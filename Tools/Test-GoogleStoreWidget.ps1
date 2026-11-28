@@ -63,7 +63,7 @@ function Get-SourceFailures([string]$csp, [string]$w, [string]$data, [string]$se
     foreach ($g in $gates) { if (-not $prep.Contains($g)) { $f.Add('S2 GoogleStoreWidgetScript deve contenere: ' + $g) } }
     $third = Get-Body $mvb 'Private Sub PrepareThirdPartyScripts\(\)'
     if ($third -notmatch 'litGoogleStoreWidget\.Text = String\.Empty[\s\S]*Dim widgetScript As String = GoogleStoreWidgetScript\(\)') { $f.Add('S3 il segnaposto si azzera prima di ogni decisione') }
-    if ($third -notmatch 'If flags <> 0 AndAlso Not KeepStoreSecurity\.AllowThirdParty\(Response, flags\) Then Return[\s\S]{0,200}litGoogleStoreWidget\.Text = widgetScript') { $f.Add('S4 prima la CSP, poi il Literal; se la CSP non si imposta niente snippet') }
+    if ($third -notmatch 'If flags <> 0 AndAlso Not KeepStoreSecurity\.AllowThirdParty\(Response, flags Or surveyBit\) Then Return[\s\S]{0,200}litGoogleStoreWidget\.Text = widgetScript') { $f.Add('S4 prima la CSP, poi il Literal; se la CSP non si imposta niente snippet') }
     if ($mas -notmatch '<asp:Literal ID="litGoogleStoreWidget" runat="server" EnableViewState="False" />') { $f.Add('S5 il segnaposto e un Literal senza ViewState') }
     if ($mas -notmatch '(?s)<head runat="server">.*<asp:Literal ID="litGoogleStoreWidget".*</head>') { $f.Add('S6 il Literal sta nella head') }
     if ($mvb -match '(?i)Header\.Controls\.Add[^
@@ -133,8 +133,8 @@ try {
         @('pagina-qualunque', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return String.Empty', ''),
         @('anche-per-chi-ha-fatto-accesso', 'mvb', 'If CurrentLoginIdSafe() > 0 Then Return String.Empty', ''),
         @('senza-id-merchant', 'mvb', 'If merchantId.Length = 0 Then Return String.Empty', ''),
-        @('csp-dopo-lo-snippet', 'mvb', ('            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return'+[char]10+'            litGoogleStoreWidget.Text = widgetScript'), ('            litGoogleStoreWidget.Text = widgetScript'+[char]10+'            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return')),
-        @('csp-non-controllata', 'mvb', 'If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return', 'If flags <> 0 Then KeepStoreSecurity.AllowThirdParty(Response, flags)'),
+        @('csp-dopo-lo-snippet', 'mvb', ('            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit) Then Return'+[char]10+'            litGoogleStoreWidget.Text = widgetScript'), ('            litGoogleStoreWidget.Text = widgetScript'+[char]10+'            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit) Then Return')),
+        @('csp-non-controllata', 'mvb', 'If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit) Then Return', 'If flags <> 0 Then KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit)'),
         @('segnaposto-non-azzerato', 'mvb', ('        litGoogleStoreWidget.Text = String.Empty'+[char]10+'        litMetaPixel.Text = String.Empty'), '        litMetaPixel.Text = String.Empty'),
         @('posizione-fissa-a-destra', 'mvb', 'KeepStoreGoogleStoreWidget.PositionFor(whatsAppOnLeft)', '"RIGHT_BOTTOM"'),
         @('anonimo-invertito', 'mvb', 'If CurrentLoginIdSafe() > 0 Then Return String.Empty', 'If Not CurrentLoginIdSafe() > 0 Then Return String.Empty'),

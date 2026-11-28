@@ -157,13 +157,14 @@ function Get-SourceFailures($s) {
     $pl = Get-Body $s.pp 'Public Shared Function TryLoad\('
     foreach ($g in @('If conn Is Nothing OrElse Not KeepStoreMetaPixel.IsEnabled() Then Return Nothing',
                      'If Not IsPending(session, companyId, utentiId, documentId) Then Return Nothing',
-                     'WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId LIMIT 1',
+                     'WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId AND p.id IS NOT NULL LIMIT 1',
                      'CAST(COALESCE(pie.TotaleDocumento,0) AS DECIMAL(15,5))',
                      'paid = (Convert.ToInt32(dr("pagato"), CultureInfo.InvariantCulture) = 1)',
                      'If Not KeepStoreMetaPixel.IsPurchaseAllowed(documentType, online, paid) Then Return Nothing',
-                     'COALESCE(SpGratis,0)=0', 'COALESCE(ArticoliId,0)>0')) {
+                     'WHERE DocumentiId=?id AND COALESCE(ArticoliId,0)>0 ORDER BY id')) {
         if (-not $pl.Contains($g)) { $f.Add('P3 TryLoad deve contenere: ' + $g) }
     }
+    if ($pl -match 'SpGratis') { $f.Add('P3c le righe con spedizione gratuita sono articoli veri e restano nell evento') }
     if ($pl -match 'ClearPending\(' -or $pl -match '(?i)payreturn|Session\(') { $f.Add('P3b TryLoad non consuma il marcatore e non guarda payreturn') }
     $pd = Get-Body $s.pp 'Public Shared Sub TryDeposit\('
     foreach ($g in @('KeepStoreMetaPixel.DepositPurchase(context.Items, data)', 'context.Response.Cache.SetCacheability(HttpCacheability.Private)', 'context.Response.Cache.SetNoStore()')) {
@@ -348,8 +349,9 @@ try {
         @('pu-marcatore-senza-interruttore', 'pp', ('            If Not KeepStoreMetaPixel.IsEnabled() Then Return'+[char]10+'            Dim key'), ('            Dim key')),
         @('pu-carico-senza-marcatore', 'pp', 'If Not IsPending(session, companyId, utentiId, documentId) Then Return Nothing', ''),
         @('pu-carico-senza-pagamento', 'pp', 'If Not KeepStoreMetaPixel.IsPurchaseAllowed(documentType, online, paid) Then Return Nothing', ''),
-        @('pu-carico-senza-utente', 'pp', 'WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId LIMIT 1', 'WHERE d.id=?id LIMIT 1'),
-        @('pu-carico-con-righe-gratis', 'pp', 'AND COALESCE(SpGratis,0)=0 ', ''),
+        @('pu-carico-senza-utente', 'pp', 'WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId AND p.id IS NOT NULL LIMIT 1', 'WHERE d.id=?id AND p.id IS NOT NULL LIMIT 1'),
+        @('pu-carico-pagamento-orfano', 'pp', ' AND p.id IS NOT NULL LIMIT 1', ' LIMIT 1'),
+        @('pu-carico-toglie-righe-spedizione-gratis', 'pp', 'WHERE DocumentiId=?id AND COALESCE(ArticoliId,0)>0 ORDER BY id', 'WHERE DocumentiId=?id AND COALESCE(SpGratis,0)=0 AND COALESCE(ArticoliId,0)>0 ORDER BY id'),
         @('pu-carico-pagato-da-sempre', 'pp', 'paid = (Convert.ToInt32(dr("pagato"), CultureInfo.InvariantCulture) = 1)', 'paid = True'),
         @('pu-carico-consuma', 'pp', '            Return New KeepStoreMetaPixel.PurchaseData(', ('            ClearPending(session, companyId, utentiId, documentId)'+[char]10+'            Return New KeepStoreMetaPixel.PurchaseData(')),
         @('pu-deposito-in-cache', 'pp', '            context.Response.Cache.SetNoStore()', ''),

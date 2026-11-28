@@ -1,5 +1,16 @@
 # KeepStore Masterplan Operativo
 
+## META-PIXEL-1C — 28/11/2026 — SOURCE (evento Purchase e rimozione del vecchio pixel)
+
+**Esito: A (SOURCE, nulla pubblicato, nessun database toccato). Livello L. PR [#704](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/704).** Con interruttore e consenso, la ricevuta dell'ordine (`ordine.aspx?c=` e `documentidettaglio.aspx`) manda a Meta `Purchase` con il totale del database, gli id articolo e `eventID` = id documento. Un ordine offline conta alla ricevuta, un ordine online solo con `documenti.Pagato=1` (mai da `payreturn`: lo scrive il cliente e Sella lo manda dal browser prima del callback). Tolto il vecchio pixel per campagne (dati anagrafici in chiaro) da `ordine.aspx` e `aggiungi.aspx` (pagina viva in POST).
+
+**Fatti e causa.** Il pacchetto aveva due errori che Opus ha corretto: l'ordine offline fa 303 verso `ordine.aspx?c=` (la ricevuta del POST non arriva al browser), Sella parte con `window.location.replace` (il vecchio pixel girava prima del pagamento). Il master sostituiva la CSP del sondaggio Google sulle stesse pagine: ora la pagina annota la richiesta e il master aggiunge il bit. `replaceState` scartato (F5 porterebbe a un secondo ordine). Marcatore di sessione separato, scritto dopo il commit, consumato dal master solo dopo gate CSP e snippet.
+
+**Revisioni.** ChatGPT: eseguita (STOP B per estratti; accolto: consumo dopo il gate, snippet solo-Purchase, oracolo; scartato: «Pagato indefinito» e «POST escluso»). Claude (Opus): pacchetto e diff, nessun bloccante finale; accolto: SpGratis sono articoli veri, pagamento orfano. Esecutore Sonnet 5.5 (AGENTS dice Opus per L su ordini: compensato dalla revisione Opus del diff).
+
+**Prove.** `Test-MetaPixelConsent.ps1`: 85 casi unitari, controlli sul sorgente, **mutanti 165/165**; `Test-PayPalPayFirst` G13 e mutante O08 riscritti (141/141, 124 mutanti); precompilazione sicura PASS.
+
+**Limiti.** Nessun pixel vero ne Events Manager; Meta vede il token `c` (opaco, legato alla sessione, 7 giorni) e l'id documento; consenso solo se dato prima; sessione persa = nessun evento; Sella puo addebitare un importo diverso dal totale (buono). **Alla consegna futura:** `KeepStoreMetaPixelPurchase.vb` (nuovo) e `KeepStoreMetaPixel.vb`, `KeepStoreSecurity.vb` per primi, poi `Page.master.vb`, `ordine.aspx(.vb)`, `documentidettaglio.aspx.vb`, `aggiungi.aspx(.vb)`.
 ## META-PIXEL-1B — 28/11/2026 — SOURCE (evento ViewContent sulla scheda prodotto)
 
 **Esito: A (SOURCE, nulla pubblicato, nessun database toccato). Livello L. PR [#703](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/703).** Con l'interruttore e il consenso del visitatore, la scheda prodotto manda a Meta `ViewContent` con id dell'articolo e prezzo lordo **pubblico** (anonimo, listino predefinito, un pezzo; mai il prezzo del rivenditore), arrotondato ai centesimi con soglie 0 < prezzo < 1.000.000, senza evento se il prezzo pubblico non si risolve.

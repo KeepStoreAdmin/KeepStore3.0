@@ -62,7 +62,7 @@ Public NotInheritable Class KeepStoreMetaPixelPurchase
                 "FROM documenti d " &
                 "LEFT JOIN pagamentitipo p ON p.id = d.PagamentiTipoId " &
                 "LEFT JOIN documentipie pie ON pie.DocumentiId = d.id " &
-                "WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId LIMIT 1", conn)
+                "WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId AND p.id IS NOT NULL LIMIT 1", conn)
                 cmd.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
                 cmd.Parameters.Add("?uid", MySqlDbType.Int64).Value = utentiId
                 cmd.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = companyId
@@ -78,7 +78,7 @@ Public NotInheritable Class KeepStoreMetaPixelPurchase
 
             Dim articleIds As New List(Of Integer)()
             Using cmd As New MySqlCommand(
-                "SELECT ArticoliId FROM vdocumentirighe WHERE DocumentiId=?id AND COALESCE(SpGratis,0)=0 AND COALESCE(ArticoliId,0)>0 ORDER BY id", conn)
+                "SELECT ArticoliId FROM vdocumentirighe WHERE DocumentiId=?id AND COALESCE(ArticoliId,0)>0 ORDER BY id", conn)
                 cmd.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
                 Using dr As MySqlDataReader = cmd.ExecuteReader()
                     While dr.Read()
