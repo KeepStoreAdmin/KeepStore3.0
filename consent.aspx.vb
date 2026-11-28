@@ -1,5 +1,6 @@
-' META-PIXEL-1A. Endpoint della scelta del consenso (banner e "Gestisci cookie"). Nessun ciclo della pagina (ProcessRequest senza MyBase: niente ViewState, validazione
-' ne eventi), nessuna sessione, nessun accesso al database. Dormiente (404) finche l'interruttore KeepStore.MetaPixel.Enabled non e acceso.
+' META-PIXEL-1A, 1D. Endpoint della scelta del consenso (banner e "Gestisci cookie"). Nessun ciclo della pagina (ProcessRequest senza MyBase: niente ViewState, validazione
+' ne eventi), nessuna sessione, nessun accesso al database. Dormiente (404) finche nessuno dei tre interruttori (KeepStore.MetaPixel.Enabled,
+' KeepStore.GoogleStoreWidget.Enabled, KeepStore.GoogleSurvey.Enabled) e acceso. Il campo s porta gli ambiti mostrati dal banner (m, s, w in ordine alfabetico).
 ' Solo POST con Origin presente e uguale all'host (altrimenti 403: una scelta non si puo indurre da un altro sito); campo c = 1 (accetta), 0 (rifiuta) o x (chiudi = rifiuta),
 ' campo r = percorso locale di ritorno (validato, altrimenti la HOME). Risposta 303, no-store. Il cookie lo scrive KeepStoreConsent.WriteChoice.
 Partial Class consent
@@ -14,7 +15,7 @@ Partial Class consent
         r.ContentType = "text/plain"
         r.Charset = "utf-8"
         Try
-            If Not KeepStoreMetaPixel.IsEnabled() Then
+            If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then
                 Reply(r, 404, "Non trovato")
                 Return
             End If
@@ -33,7 +34,12 @@ Partial Class consent
                 Reply(r, 400, "Richiesta non valida")
                 Return
             End If
-            KeepStoreConsent.WriteChoice(context, choice = 1)
+            Dim scopes As String = context.Request.Form("s")
+            If Not KeepStoreConsent.IsCanonicalScopes(scopes) Then
+                Reply(r, 400, "Richiesta non valida")
+                Return
+            End If
+            KeepStoreConsent.WriteChoice(context, choice = 1, scopes)
             r.StatusCode = 303
             r.StatusDescription = "See Other"
             r.AddHeader("Location", KeepStoreConsent.SafeReturnPath(context.Request.Form("r")))

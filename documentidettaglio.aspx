@@ -377,7 +377,6 @@
     </asp:Repeater>
     
     
-    <asp:Literal ID="litGoogleSurveyOptIn" runat="server"></asp:Literal>
 </asp:Content>
 
 <asp:Content ID="ScriptsContent" ContentPlaceHolderID="ScriptsContent" runat="server">

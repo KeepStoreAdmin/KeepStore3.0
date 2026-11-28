@@ -487,5 +487,6 @@
 <form id="ksMobileSearchForm" method="get" action="<%= ResolveUrl("~/articoli.aspx") %>">
     <input type="hidden" name="ksms" value="1" />
 </form>
+<asp:Literal ID="litGoogleSurvey" runat="server" EnableViewState="False" />
 </body>
 </html>

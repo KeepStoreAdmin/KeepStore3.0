@@ -802,13 +802,9 @@ End Sub
         If litOrderReceipt IsNot Nothing Then
             litOrderReceipt.Text = BuildOrderReceiptHtml(conn, documentId, documentLabel, documentNumber, documentDate, String.Empty, identity)
         End If
-        If litGoogleCustomerReviews IsNot Nothing Then litGoogleCustomerReviews.Text = String.Empty
-        If litGoogleCustomerReviews IsNot Nothing AndAlso documentType = KeepStoreGoogleCustomerReviews.OrderDocumentType Then
-            Dim gcr As String = KeepStoreGoogleCustomerReviews.TryBuildForDocument(conn, Me.Session, documentId, ownerUtentiId, identity.CompanyId)
-            If gcr.Length > 0 Then
-                litGoogleCustomerReviews.Text = gcr
-                KeepStoreSecurity.AllowGoogleCustomerReviews(Response)
-            End If
+        ' META-PIXEL-1D: i dati del sondaggio di Google si caricano e si depositano soltanto; consenso, CSP e consumo del marcatore sono del master.
+        If documentType = KeepStoreGoogleCustomerReviews.OrderDocumentType Then
+            KeepStoreGoogleCustomerReviews.TryDeposit(conn, HttpContext.Current, documentId, ownerUtentiId, identity.CompanyId)
         End If
         ' META-PIXEL-1C: dati dell'evento Purchase dal database (ordine offline o online pagato); il master decide se emetterlo e consuma il marcatore.
         If documentType = KeepStoreMetaPixel.OrderDocumentType Then

@@ -65,7 +65,6 @@ Partial Class documentidettaglio
         GridView1.Visible = False
         GridView2.Visible = False
         Lista_Articoli.Visible = False
-        litGoogleSurveyOptIn.Text = String.Empty
         Response.Clear()
         Response.SuppressContent = True
         If GetRequestedDocumentId() > 0 Then Session("Page") = Me.Request.Url.ToString()
@@ -112,7 +111,6 @@ Partial Class documentidettaglio
         ' ViewState may contain another document from this same page/session.
         ' Rebind only the five document consumers, after state restoration and
         ' before postback events. Leave page ViewState and financial events intact.
-        litGoogleSurveyOptIn.Text = String.Empty
         Try
             FormView1.DataBind()
             FormView2.DataBind()
@@ -144,7 +142,6 @@ Partial Class documentidettaglio
         GridView1.Visible = False
         GridView2.Visible = False
         Lista_Articoli.Visible = False
-        litGoogleSurveyOptIn.Text = String.Empty
         Response.Clear()
         Response.SuppressContent = True
         ' One terminal outcome for missing, invalid, foreign and unverifiable IDs.
@@ -179,7 +176,7 @@ Partial Class documentidettaglio
             _authorizedDocumentTypeId, GetFallbackTipoDocumentoId()).ToString(CultureInfo.InvariantCulture)
         ConfigurePayReturnMessage()
         If Not IsPostBack Then
-            TryRenderGoogleCustomerReviewsOptIn(_authorizedDocumentId)
+            TryDepositGoogleCustomerReviewsOptIn(_authorizedDocumentId)
             TryDepositMetaPixelPurchase(_authorizedDocumentId)
         End If
     End Sub
@@ -852,26 +849,19 @@ Partial Class documentidettaglio
         End Try
     End Sub
 
-    ' GCR-OPTIN-1A: attivazione di Recensioni dei clienti su Google al ritorno da un pagamento online (PayPal, Banca Sella). Il ritorno con payreturn=ok NON basta: il
-    ' cliente puo scrivere quel parametro su un ordine vecchio. Serve il marcatore di sessione scritto dal checkout subito dopo la creazione dell'ordine, per questo documento,
-    ' questo utente e questa azienda; si consuma solo dopo aver costruito lo snippet. L'e-mail e nella pagina: mai in cache.
-    Private Sub TryRenderGoogleCustomerReviewsOptIn(ByVal idDocumento As Integer)
+    ' GCR-OPTIN-1A, META-PIXEL-1D: attivazione di Recensioni dei clienti su Google al ritorno da un pagamento online (PayPal, Banca Sella). Il ritorno con payreturn=ok NON
+    ' basta: il cliente puo scrivere quel parametro su un ordine vecchio. Serve il marcatore di sessione scritto dal checkout subito dopo la creazione dell'ordine, per questo
+    ' documento, questo utente e questa azienda. La pagina CARICA e deposita soltanto: consenso, CSP e consumo del marcatore sono del master. L'e-mail e nella pagina: mai in cache.
+    Private Sub TryDepositGoogleCustomerReviewsOptIn(ByVal idDocumento As Integer)
         If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent() Then Return
         Try
             If Not String.Equals(Convert.ToString(Request.QueryString("payreturn")), "ok", StringComparison.OrdinalIgnoreCase) Then Return
 
             Dim cs As String = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
-            Dim script As String = String.Empty
             Using c As New MySqlConnection(cs)
                 c.Open()
-                script = KeepStoreGoogleCustomerReviews.TryBuildForDocument(c, Session, idDocumento, _authorizedIdentity.UtentiId, _authorizedIdentity.CompanyId)
+                KeepStoreGoogleCustomerReviews.TryDeposit(c, HttpContext.Current, idDocumento, _authorizedIdentity.UtentiId, _authorizedIdentity.CompanyId)
             End Using
-            If script.Length = 0 Then Return
-
-            litGoogleSurveyOptIn.Text = script
-            KeepStoreSecurity.AllowGoogleCustomerReviews(Response)
-            Response.Cache.SetCacheability(HttpCacheability.Private)
-            Response.Cache.SetNoStore()
         Catch
             ' Fail-closed: nessun impatto sulla pagina del documento.
         End Try

@@ -101,29 +101,7 @@ Public Module KeepStoreSecurity
         End If
     End Sub
 
-    ' Solo per la pagina che emette lo snippet di Recensioni dei clienti su Google (GCR-OPTIN-1A): sostituisce la CSP con quella che consente, in piu, lo script e la finestra
-    ' di Google. Va chiamata dopo OnPreInit (che reimposta le intestazioni) e solo con uno snippet costruito; sempre Remove+Add, una sola intestazione.
-    Public Sub AllowGoogleCustomerReviews(resp As HttpResponse)
-        If resp Is Nothing Then Return
-        SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())
-        ' META-PIXEL-1C: il master ricompone la CSP nel Render con i bit di tutti i terzi: senza questa nota cancellerebbe quella del sondaggio sulle stesse pagine.
-        Try
-            If HttpContext.Current IsNot Nothing Then HttpContext.Current.Items(GoogleSurveyItemsKey) = True
-        Catch
-        End Try
-    End Sub
-
-    Public Const GoogleSurveyItemsKey As String = "KeepStore:Csp:GoogleSurvey"
-
-    Public Function IsGoogleSurveyRequested(context As HttpContext) As Boolean
-        Try
-            Return context IsNot Nothing AndAlso context.Items(GoogleSurveyItemsKey) IsNot Nothing AndAlso CBool(context.Items(GoogleSurveyItemsKey))
-        Catch
-            Return False
-        End Try
-    End Function
-
-    ' Terzi sulla stessa pagina (GCR-BADGE-1A, META-PIXEL-1A), chiamata dal solo Page.master nel Render: UNA sola chiamata con i bit di tutti i terzi che la pagina usa
+    ' Terzi sulla stessa pagina (GCR-BADGE-1A, META-PIXEL-1A, 1D: widget, sondaggio, pixel), chiamata dal solo Page.master nel Render: UNA sola chiamata con i bit di tutti i terzi che la pagina usa
     ' (KeepStoreContentSecurityPolicy.Compose), perche SafeSetHeader sostituisce l'intestazione e due chiamate si cancellerebbero. Allarga la CSP SOLO se la risposta ne ha gia una
     ' (dove il modulo non la imposta non si aggiunge una policy stretta a un sito che non l'ha) e SOLO se dopo la sostituzione l'intestazione e una sola e identica alla attesa:
     ' il ripiego AppendHeader di SafeSetHeader potrebbe lasciarne due, il browser le applicherebbe entrambe e il terzo resterebbe bloccato senza errori. False = nessuno snippet.

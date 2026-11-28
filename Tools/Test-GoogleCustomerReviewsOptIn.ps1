@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param([switch]$SkipMutants)
 
-# GCR-OPTIN-1A - attivazione di Recensioni dei clienti su Google (opt-in) sulla conferma ordine.
+# GCR-OPTIN-1A, META-PIXEL-1D - attivazione di Recensioni dei clienti su Google (opt-in) sulla conferma ordine: le pagine caricano e depositano i dati, il solo Page.master
+# li emette (consenso, CSP, risposta finale) e consuma il marcatore.
 # (A) prova unitaria: App_Code\KeepStoreContentSecurityPolicy.vb + App_Code\KeepStoreGoogleCustomerReviews.vb + Tools\GoogleCustomerReviewsHarness.vb (compilati insieme).
 # (B) controlli sul sorgente di ordine.aspx(.vb), documentidettaglio.aspx.vb, KeepStoreSecurity.vb. (C) mutanti su A e B: ognuno deve far fallire il collaudo.
 # Nessuna rete, nessun database. Solo ASCII (Windows PowerShell 5.1).
@@ -43,22 +44,28 @@ function Run-Unit([string]$csp, [string]$gcr) {
 function Get-SourceFailures([string]$csp, [string]$gcr, [string]$sec, [string]$ord, [string]$aspx, [string]$det) {
     $f = New-Object System.Collections.Generic.List[string]
     if ($sec -notmatch 'KeepStoreContentSecurityPolicy\.Strict\(\)') { $f.Add('S1 AddSecurityHeaders usa la CSP stretta condivisa') }
-    if ($sec -notmatch 'Public Sub AllowGoogleCustomerReviews\(resp As HttpResponse\)[\s\S]{0,200}SafeSetHeader\(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy\.WithGoogleCustomerReviews\(\)\)') { $f.Add('S2 la CSP allargata si imposta con SafeSetHeader (una sola intestazione)') }
+    if ($sec -match 'AllowGoogleCustomerReviews|GoogleSurveyItemsKey|IsGoogleSurveyRequested') { $f.Add('S2 nessuna funzione della sicurezza allarga la CSP per il sondaggio: lo fa il master con la CSP composta') }
     if ($sec -match 'apis\.google\.com|default-src') { $f.Add('S3 KeepStoreSecurity non contiene testi di policy ne host Google') }
     if ($ord -notmatch 'commitCompleted = True[\s\S]{0,700}If TipoDoc = KeepStoreGoogleCustomerReviews\.OrderDocumentType Then[\s\S]{0,200}KeepStoreGoogleCustomerReviews\.MarkPending\(Me\.Session, orderIdentity\.CompanyId, orderIdentity\.UtentiId, id\)') { $f.Add('S4 il marcatore si scrive dopo il commit e solo per un ordine (tipo 4)') }
-    if ($ord -notmatch 'AndAlso documentType = KeepStoreGoogleCustomerReviews\.OrderDocumentType Then[\s\S]{0,600}KeepStoreGoogleCustomerReviews\.TryBuildForDocument\(conn, Me\.Session, documentId, ownerUtentiId, identity\.CompanyId\)[\s\S]{0,300}If gcr\.Length > 0 Then[\s\S]{0,300}litGoogleCustomerReviews\.Text = gcr[\s\S]{0,300}KeepStoreSecurity\.AllowGoogleCustomerReviews\(Response\)') { $f.Add('S5 la ricevuta emette lo snippet solo per un ordine e allarga la CSP solo se lo snippet c e') }
+    if (-not $ord.Contains("If documentType = KeepStoreGoogleCustomerReviews.OrderDocumentType Then`n            KeepStoreGoogleCustomerReviews.TryDeposit(conn, HttpContext.Current, documentId, ownerUtentiId, identity.CompanyId)`n        End If")) { $f.Add('S5 la ricevuta deposita i dati solo per un ordine, con utente e azienda dell identita') }
     if (([regex]::Matches($ord, 'KeepStoreGoogleCustomerReviews\.MarkPending')).Count -ne 1) { $f.Add('S4b il marcatore si scrive in un solo punto, dopo il commit') }
-    if (([regex]::Matches($ord, 'AllowGoogleCustomerReviews')).Count -ne 1) { $f.Add('S6 ordine.aspx.vb allarga la CSP in un solo punto') }
+    if (([regex]::Matches($ord, 'KeepStoreGoogleCustomerReviews\.TryDeposit\(')).Count -ne 1 -or $ord -match 'AllowGoogleCustomerReviews|litGoogleCustomerReviews|TryBuildForDocument|apis\.google\.com') { $f.Add('S6 ordine.aspx.vb deposita in un solo punto e non emette ne allarga la CSP') }
     if ($ord -match 'GCR_ShowOptIn_DocId' -or $det -match 'GCR_ShowOptIn_DocId') { $f.Add('S7 la chiave di sessione mai scritta non esiste piu') }
-    if ($aspx -notmatch '<asp:Panel ID="Panel1"[\s\S]*?<asp:Literal ID="litGoogleCustomerReviews"[\s\S]*?</asp:Panel>') { $f.Add('S8 il segnaposto sta dentro la ricevuta (Panel1)') }
-    if ($det -notmatch 'String\.Equals\(Convert\.ToString\(Request\.QueryString\("payreturn"\)\), "ok", StringComparison\.OrdinalIgnoreCase\)') { $f.Add('S9 documentidettaglio emette solo con payreturn=ok') }
-    if ($det -notmatch 'KeepStoreGoogleCustomerReviews\.TryBuildForDocument\(c, Session, idDocumento, _authorizedIdentity\.UtentiId, _authorizedIdentity\.CompanyId\)[\s\S]{0,200}If script\.Length = 0 Then Return[\s\S]{0,400}KeepStoreSecurity\.AllowGoogleCustomerReviews\(Response\)') { $f.Add('S10 documentidettaglio allarga la CSP solo con uno snippet costruito per il documento autorizzato') }
-    if ($det -notmatch 'AllowGoogleCustomerReviews\(Response\)[\s\S]{0,200}Response\.Cache\.SetNoStore\(\)') { $f.Add('S11 documentidettaglio con lo snippet non si memorizza (no-store)') }
-    if (([regex]::Matches($det, 'AllowGoogleCustomerReviews')).Count -ne 1 -or $det -match 'apis\.google\.com') { $f.Add('S12 documentidettaglio: un solo punto, nessun host Google nella pagina') }
-    if ($gcr -notmatch 'Dim key As String = PendingKey\([^\r\n]*\)[\s\S]{0,200}If Not IsPending\(session, companyId, utentiId, documentId\) Then Return String\.Empty') { $f.Add('S13 senza marcatore non si emette') }
+    if ($aspx -match 'litGoogleCustomerReviews') { $f.Add('S8 la ricevuta non ha piu il segnaposto del sondaggio (lo emette il master)') }
+    if ($det -notmatch 'String\.Equals\(Convert\.ToString\(Request\.QueryString\("payreturn"\)\), "ok", StringComparison\.OrdinalIgnoreCase\)') { $f.Add('S9 documentidettaglio deposita solo con payreturn=ok') }
+    if (([regex]::Matches($det, 'KeepStoreGoogleCustomerReviews\.TryDeposit\(c, HttpContext\.Current, idDocumento, _authorizedIdentity\.UtentiId, _authorizedIdentity\.CompanyId\)')).Count -ne 1) { $f.Add('S10 documentidettaglio deposita per il documento autorizzato, con utente e azienda dell identita, in un solo punto') }
+    if ($det -match 'AllowGoogleCustomerReviews|litGoogleSurveyOptIn|apis\.google\.com|TryBuildForDocument') { $f.Add('S11 documentidettaglio non emette ne allarga la CSP: nessun host Google nella pagina') }
+    $dgs = [regex]::Match($det, 'Private Sub TryDepositGoogleCustomerReviewsOptIn\([\s\S]*?\n    End Sub').Value
+    if ($dgs -notmatch 'If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent\(\) Then Return') { $f.Add('S12 il deposito del dettaglio e riservato al documento autorizzato nello scope corrente') }
+    if ($gcr -notmatch 'Dim key As String = PendingKey\([^\r\n]*\)[\s\S]{0,200}If Not IsPending\(session, companyId, utentiId, documentId\) Then Return Nothing') { $f.Add('S13 senza marcatore non si carica') }
     if ($gcr -notmatch 'd\.id=\?id AND d\.UtentiId=\?uid AND d\.AziendeId=\?aziendaId') { $f.Add('S14 il documento si legge per id, utente e azienda') }
-    if ($gcr -notmatch 'KeepStoreGoogleCustomerReviews' -or $gcr -notmatch 'If tipo <> OrderDocumentType Then Return String\.Empty') { $f.Add('S15 solo gli ordini (tipo 4)') }
-    if ($gcr -notmatch 'If script\.Length = 0 Then Return String\.Empty[\s\S]{0,200}ClearPending\(session, companyId, utentiId, documentId\)[\s\S]{0,100}Return script') { $f.Add('S16 il marcatore si toglie solo dopo aver costruito lo snippet') }
+    if ($gcr -notmatch 'If tipo <> OrderDocumentType Then Return Nothing') { $f.Add('S15 solo gli ordini (tipo 4)') }
+    if (([regex]::Matches($gcr, 'ClearPending\(')).Count -ne 1 -or $gcr -notmatch 'Public Shared Sub ClearPending\(') { $f.Add('S16 la libreria non consuma mai il marcatore: la sola definizione di ClearPending, lo consuma il master') }
+    if ($gcr -notmatch 'If script\.Length = 0 Then Return Nothing[\s\S]{0,100}Return New SurveyData\(documentId, companyId, utentiId, script\)') { $f.Add('S16b i dati escono solo con uno snippet costruito') }
+    $dep = [regex]::Match($gcr, 'Public Shared Sub TryDeposit\([\s\S]*?\n    End Sub').Value
+    foreach ($g in @('If context Is Nothing OrElse Not IsEnabled() Then Return', 'TryLoadForDocument(conn, context.Session, documentId, utentiId, companyId)', 'DepositSurvey(context.Items, data)', 'context.Response.Cache.SetCacheability(HttpCacheability.Private)', 'context.Response.Cache.SetNoStore()')) {
+        if (-not $dep.Contains($g)) { $f.Add('S21 TryDeposit deve contenere: ' + $g) }
+    }
     if ($gcr -match '"IT"' -or $gcr -match 'HtmlEncode') { $f.Add('S17 nessun paese inventato, nessun HtmlEncode dentro lo script') }
     if ($gcr -notmatch 'JavaScriptStringEncode') { $f.Add('S18 i valori si codificano per JavaScript') }
     if ($gcr -notmatch 'Try\s+documentDate = Convert\.ToDateTime\(rawDate, CultureInfo\.InvariantCulture\)\s+Catch\s+documentDate = DateTime\.Today\s+End Try') { $f.Add('S20 una data del documento non valida ripiega su oggi, non annulla lo snippet') }
@@ -77,10 +84,12 @@ try {
     $sf = @(Get-SourceFailures $cspSrc $gcrSrc $secSrc $ordVb $ordAspx $detVb)
     foreach ($x in $sf) { Add-Failure $x }
     if ($sf.Count -eq 0) { Write-Host '  ok   B controlli sul sorgente' }
-    # gli unici punti che allargano la CSP in tutto il repository
-    $callers = @(Get-ChildItem -LiteralPath $repo -Recurse -Include *.vb -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.claude|\.ai-review|Tools|\.git)\\' } | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'AllowGoogleCustomerReviews' } | ForEach-Object { $_.Name })
-    $expectedCallers = @('KeepStoreSecurity.vb', 'documentidettaglio.aspx.vb', 'ordine.aspx.vb')
-    if ($callers.Count -ne 3 -or @($callers | Where-Object { $expectedCallers -notcontains $_ }).Count -ne 0) { Add-Failure ('B20 chi allarga la CSP: ' + ($callers -join ',')) } else { Write-Host '  ok   B20 la CSP si allarga solo da ordine e documentidettaglio' }
+    # nessuno in tutto il repository allarga la CSP da una pagina; il marcatore del sondaggio lo consuma e i dati li legge il solo master
+    $files = @(Get-ChildItem -LiteralPath $repo -Recurse -Include *.vb -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.claude|\.ai-review|Tools|\.git)\\' })
+    $callers = @($files | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'AllowGoogleCustomerReviews' } | ForEach-Object { $_.Name })
+    if ($callers.Count -ne 0) { Add-Failure ('B20 chi allarga la CSP da una pagina: ' + ($callers -join ',')) } else { Write-Host '  ok   B20 nessuna pagina allarga la CSP da sola' }
+    $consumers = @($files | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'KeepStoreGoogleCustomerReviews\.(ClearPending|TakeSurvey)' } | ForEach-Object { $_.Name })
+    if ($consumers.Count -ne 1 -or $consumers[0] -ne 'Page.master.vb') { Add-Failure ('B21 chi consuma il marcatore del sondaggio e legge i dati: ' + ($consumers -join ',')) } else { Write-Host '  ok   B21 il sondaggio si emette e si consuma solo dal master' }
 
     # (C) mutanti
     $mutants = @(
@@ -95,10 +104,8 @@ try {
         @('chiave-con-pezzi-mancanti', 'gcr', 'If companyId <= 0 OrElse utentiId <= 0 OrElse documentId <= 0 Then Return String.Empty', 'If documentId <= 0 Then Return String.Empty'),
         @('marcatore-oltre-il-limite', 'gcr', 'While list.Count > MaxPending', 'While list.Count > MaxPending + 1'),
         @('marcatore-corrispondenza-parziale', 'gcr', 'Return PendingList(current).Contains(key)', 'Return Not String.IsNullOrEmpty(current) AndAlso current.Contains(key)'),
-        @('senza-marcatore-si-emette', 'gcr', 'If Not IsPending(session, companyId, utentiId, documentId) Then Return String.Empty', ''),
-        @('preventivi-ammessi', 'gcr', 'If tipo <> OrderDocumentType Then Return String.Empty', ''),
-        @('marcatore-non-consumato', 'gcr', ('            ClearPending(session, companyId, utentiId, documentId)'+[char]10+''), ''),
-        @('consumo-prima-del-controllo', 'gcr', ('            If script.Length = 0 Then Return String.Empty'+[char]10+'            ClearPending(session, companyId, utentiId, documentId)'+[char]10+''), ('            ClearPending(session, companyId, utentiId, documentId)'+[char]10+'            If script.Length = 0 Then Return String.Empty'+[char]10+'')),
+        @('senza-marcatore-si-emette', 'gcr', 'If Not IsPending(session, companyId, utentiId, documentId) Then Return Nothing', ''),
+        @('preventivi-ammessi', 'gcr', 'If tipo <> OrderDocumentType Then Return Nothing', ''),
         @('data-del-documento-senza-protezione', 'gcr', ('                        Catch'+[char]10+'                            documentDate = DateTime.Today'+[char]10+''), ('                        Catch'+[char]10+'                            Throw'+[char]10+'')),
         @('a-capo-finale-ammesso', 'gcr', '[0-9]{1,20}\z', '[0-9]{1,20}$'),
         @('documento-senza-utente', 'gcr', 'd.UtentiId=?uid AND ', ''),
@@ -109,20 +116,26 @@ try {
         @('script-src-senza-fonti-di-default', 'csp', '" script-src " & DefaultSources & " "', '" script-src ''self'' "'),
         @('frame-src-senza-self', 'csp', 'FrameSources As String = "''self'' data: blob:"', 'FrameSources As String = "data: blob:"'),
         @('csp-allargata-senza-frame', 'csp', 'If (flags And (FlagGoogleSurvey Or FlagGoogleStoreWidget)) <> 0 Then policy &= " frame-src "', 'If False Then policy &= " frame-src "'),
-        @('csp-di-default-allargata', 'sec', 'SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.Strict())', 'SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())'),
-        @('csp-doppia-intestazione', 'sec', 'SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())', 'resp.AppendHeader("Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())'),
         @('marcatore-per-ogni-documento', 'ord', 'If TipoDoc = KeepStoreGoogleCustomerReviews.OrderDocumentType Then', 'If True Then'),
         @('marcatore-non-scritto', 'ord', 'KeepStoreGoogleCustomerReviews.MarkPending(Me.Session, orderIdentity.CompanyId, orderIdentity.UtentiId, id)', ''),
         @('marcatore-anche-prima-del-commit', 'ord', ('                commitAttempted = True'+[char]10+'                trns.Commit()'), ('                commitAttempted = True'+[char]10+'                KeepStoreGoogleCustomerReviews.MarkPending(Me.Session, orderIdentity.CompanyId, orderIdentity.UtentiId, id)'+[char]10+'                trns.Commit()')),
-        @('ricevuta-anche-per-preventivi', 'ord', 'AndAlso documentType = KeepStoreGoogleCustomerReviews.OrderDocumentType Then', 'Then'),
-        @('csp-allargata-senza-snippet', 'ord', 'If gcr.Length > 0 Then', 'If True Then'),
         @('ricevuta-utente-sbagliato', 'ord', 'documentId, ownerUtentiId, identity.CompanyId)', 'documentId, 1, identity.CompanyId)'),
-        @('segnaposto-tolto', 'aspx', '<asp:Literal ID="litGoogleCustomerReviews" runat="server"></asp:Literal>', ''),
         @('payreturn-ko-invece-di-ok', 'det', 'Request.QueryString("payreturn")), "ok", StringComparison.OrdinalIgnoreCase)', 'Request.QueryString("payreturn")), "ko", StringComparison.OrdinalIgnoreCase)'),
-        @('snippet-vuoto-allarga-la-csp', 'det', 'If script.Length = 0 Then Return', ''),
-        @('documento-con-lo-snippet-in-cache', 'det', ('Response.Cache.SetNoStore()'+[char]10+'        Catch'+[char]10+'            '' Fail-closed: nessun impatto sulla pagina del documento.'), ('Catch'+[char]10+'            '' Fail-closed: nessun impatto sulla pagina del documento.')),
         @('documento-utente-sbagliato', 'det', ('_authorizedIdentity.UtentiId, _authorizedIdentity.CompanyId)'+[char]10+'            End Using'), ('0, _authorizedIdentity.CompanyId)'+[char]10+'            End Using')),
-        @('chiave-morta-ritornata', 'det', 'Fail-closed: nessun impatto sulla pagina del documento.', 'GCR_ShowOptIn_DocId')
+        @('chiave-morta-ritornata', 'det', 'Fail-closed: nessun impatto sulla pagina del documento.', 'GCR_ShowOptIn_DocId'),
+        @('carico-consuma', 'gcr', '            Return New SurveyData(documentId, companyId, utentiId, script)', ('            ClearPending(session, companyId, utentiId, documentId)'+[char]10+'            Return New SurveyData(documentId, companyId, utentiId, script)')),
+        @('deposito-senza-interruttore', 'gcr', 'If context Is Nothing OrElse Not IsEnabled() Then Return', 'If context Is Nothing Then Return'),
+        @('deposito-in-cache', 'gcr', '            context.Response.Cache.SetNoStore()', ''),
+        @('deposito-senza-controllo-dati', 'gcr', 'If data.DocumentId <= 0 OrElse data.CompanyId <= 0 OrElse data.UtentiId <= 0 OrElse String.IsNullOrEmpty(data.Script) Then Return', ''),
+        @('lettura-su-ogni-pagina', 'gcr', 'If items Is Nothing OrElse Not IsSurveyPage(appRelativeVirtualPath) Then Return Nothing', 'If items Is Nothing Then Return Nothing'),
+        @('pagina-con-prefisso', 'gcr', 'If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return True', 'If appRelativeVirtualPath.StartsWith(page, StringComparison.OrdinalIgnoreCase) Then Return True'),
+        @('interruttore-sempre-acceso', 'gcr', 'Return text IsNot Nothing AndAlso String.Equals(text.Trim(), "true", StringComparison.OrdinalIgnoreCase)', 'Return True'),
+        @('interruttore-con-altro-nome', 'gcr', 'EnabledSettingName As String = "KeepStore.GoogleSurvey.Enabled"', 'EnabledSettingName As String = "KeepStore.GoogleStoreWidget.Enabled"'),
+        @('ricevuta-anche-per-preventivi', 'ord', 'If documentType = KeepStoreGoogleCustomerReviews.OrderDocumentType Then', 'If True Then'),
+        @('ricevuta-con-il-vecchio-segnaposto', 'ord', ('        If documentType = KeepStoreGoogleCustomerReviews.OrderDocumentType Then'), ('        litGoogleCustomerReviews.Text = String.Empty'+[char]10+'        If documentType = KeepStoreGoogleCustomerReviews.OrderDocumentType Then')),
+        @('segnaposto-ritorna', 'aspx', '<asp:Literal ID="litOrderReceipt" runat="server"></asp:Literal>', ('<asp:Literal ID="litOrderReceipt" runat="server"></asp:Literal>'+[char]10+'<asp:Literal ID="litGoogleCustomerReviews" runat="server"></asp:Literal>')),
+        @('dettaglio-allarga-la-csp', 'det', 'KeepStoreGoogleCustomerReviews.TryDeposit(c, HttpContext.Current, idDocumento,', ('KeepStoreSecurity.AllowGoogleCustomerReviews(Response)'+[char]10+'                KeepStoreGoogleCustomerReviews.TryDeposit(c, HttpContext.Current, idDocumento,')),
+        @('dettaglio-senza-scope', 'det', ('    Private Sub TryDepositGoogleCustomerReviewsOptIn(ByVal idDocumento As Integer)'+[char]10+'        If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent() Then Return'), ('    Private Sub TryDepositGoogleCustomerReviewsOptIn(ByVal idDocumento As Integer)'))
     )
     if (-not $SkipMutants -and $failures.Count -eq 0) {
         Write-Host '(C) mutanti'

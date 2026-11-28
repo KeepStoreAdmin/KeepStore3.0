@@ -96,6 +96,8 @@ Partial Class PageMaster
             If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return String.Empty
             If Context.Session Is Nothing Then Return String.Empty
             If CurrentLoginIdSafe() > 0 Then Return String.Empty
+            ' META-PIXEL-1D: il widget carica script di Google: solo con il consenso (ambito w) letto dal server.
+            If KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return String.Empty
 
             Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
             If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty
@@ -122,7 +124,21 @@ Partial Class PageMaster
         End Try
     End Function
 
-    Private Function MetaPixelCompanyIdForThisRequest() As Integer
+    ' META-PIXEL-1D: l'ID Merchant di Google dell'azienda dell'host, oppure stringa vuota: serve se e acceso il widget o il sondaggio, risposta finale GET 200, ID valido.
+    ' Decide gli ambiti del banner (w e s); il widget e il sondaggio si emettono comunque solo con il proprio consenso.
+    Private Function HostGoogleMerchantId() As String
+        Try
+            If Not KeepStoreGoogleStoreWidget.IsEnabled() AndAlso Not KeepStoreGoogleCustomerReviews.IsEnabled() Then Return String.Empty
+            If Not IsFinalGetResponse() Then Return String.Empty
+            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
+            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty
+            Return KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(tenant.CompanyId)
+        Catch
+            Return String.Empty
+        End Try
+    End Function
+
+    Private Function HostCompanyIdForThisRequest() As Integer
         Try
             Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
             If tenant Is Nothing Then Return 0
@@ -132,49 +148,65 @@ Partial Class PageMaster
         End Try
     End Function
 
-    ' Terzi nella pagina (widget di Google, pixel di Meta, banner del consenso). Si decide QUI, a risposta finale (il PreRender del master e troppo presto: lo stato 421 e certe
+    ' Terzi nella pagina (widget e sondaggio di Google, pixel di Meta, banner del consenso). Si decide QUI, a risposta finale (il PreRender del master e troppo presto: lo stato 421 e certe
     ' redirect si decidono dopo). La CSP si imposta UNA volta sola con i bit di tutti i terzi richiesti, PRIMA di assegnare gli snippet: se non si imposta correttamente non esce
     ' nessuno snippet. Il pixel esce SOLO con il consenso valido letto dal server; il banner solo se qualcosa chiede il consenso (interruttore acceso e ID valido), la pagina
     ' non e del checkout o con segreti nell'indirizzo e la risposta ha una CSP. I segnaposto si azzerano a ogni richiesta (nessun ViewState).
+    ' META-PIXEL-1D: ogni terzo ha il proprio ambito di consenso (m pixel, w widget, s sondaggio) letto dal server; il banner si mostra per l'insieme degli ambiti attivi per
+    ' l'azienda dell'host; i marcatori (Purchase, sondaggio) si consumano SOLO dopo CSP impostata e snippet assegnato.
     Private Sub PrepareThirdPartyScripts()
-        If litGoogleStoreWidget Is Nothing OrElse litMetaPixel Is Nothing OrElse litConsentBanner Is Nothing Then Return
+        If litGoogleStoreWidget Is Nothing OrElse litMetaPixel Is Nothing OrElse litConsentBanner Is Nothing OrElse litGoogleSurvey Is Nothing Then Return
         litGoogleStoreWidget.Text = String.Empty
         litMetaPixel.Text = String.Empty
         litConsentBanner.Text = String.Empty
+        litGoogleSurvey.Text = String.Empty
         Try
             Dim path As String = Me.Page.AppRelativeVirtualPath
             Dim widgetScript As String = GoogleStoreWidgetScript()
             Dim pixelId As String = MetaPixelIdForThisRequest()
             Dim state As KeepStoreConsent.ConsentState = KeepStoreConsent.ConsentState.None
-            If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)
+            If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta)
             Dim pixelScript As String = String.Empty
             If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))
             ' META-PIXEL-1C: sulle pagine d'ordine solo Purchase (nessun PageView: l'indirizzo porta il token o l'id del documento), per l'azienda dell'host e con il consenso.
             Dim purchase As KeepStoreMetaPixel.PurchaseData = Nothing
             If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then
                 purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, path)
-                If purchase IsNot Nothing AndAlso purchase.CompanyId = MetaPixelCompanyIdForThisRequest() Then
+                If purchase IsNot Nothing AndAlso purchase.CompanyId = HostCompanyIdForThisRequest() Then
                     pixelScript = KeepStoreMetaPixel.BuildPurchaseOnlyScript(pixelId, KeepStoreMetaPixel.BuildPurchaseCall(purchase.DocumentId, purchase.Total, purchase.ArticleIds))
                 Else
                     purchase = Nothing
                 End If
             End If
 
+            ' META-PIXEL-1D: sondaggio Recensioni dei clienti su Google. La pagina ha solo depositato i dati; qui servono interruttore, ID Merchant dell'host, risposta finale GET 200,
+            ' pagina della ricevuta o del dettaglio, consenso (ambito s) e azienda del documento uguale a quella dell'host.
+            Dim googleMerchantId As String = HostGoogleMerchantId()
+            Dim survey As KeepStoreGoogleCustomerReviews.SurveyData = Nothing
+            If googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled() AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage(path) AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then
+                survey = KeepStoreGoogleCustomerReviews.TakeSurvey(Context.Items, path)
+                If survey IsNot Nothing AndAlso survey.CompanyId <> HostCompanyIdForThisRequest() Then survey = Nothing
+            End If
+            Dim surveyScript As String = If(survey IsNot Nothing, survey.Script, String.Empty)
+            Dim scopes As String = KeepStoreConsent.ActiveScopes(pixelId.Length > 0, googleMerchantId.Length > 0 AndAlso KeepStoreGoogleStoreWidget.IsEnabled(), googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())
+
             Dim flags As Integer = 0
             If widgetScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleStoreWidget
             If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel
-            Dim surveyBit As Integer = If(KeepStoreSecurity.IsGoogleSurveyRequested(Context), KeepStoreContentSecurityPolicy.FlagGoogleSurvey, 0)
-            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit) Then Return
+            If surveyScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleSurvey
+            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return
             litGoogleStoreWidget.Text = widgetScript
             litMetaPixel.Text = pixelScript
-            ' Il marcatore di Purchase si consuma SOLO ora: snippet assegnato e CSP impostata (altrimenti resta per la prossima visita utile).
+            litGoogleSurvey.Text = surveyScript
+            ' I marcatori (Purchase, sondaggio) si consumano SOLO ora: snippet assegnato e CSP impostata (altrimenti restano per la prossima visita utile).
             If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)
+            If survey IsNot Nothing AndAlso surveyScript.Length > 0 Then KeepStoreGoogleCustomerReviews.ClearPending(Context.Session, survey.CompanyId, survey.UtentiId, survey.DocumentId)
 
-            If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then
-                Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)
+            If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then
+                Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) = KeepStoreConsent.ConsentState.None)
                 Dim assets As String = "<link rel=""stylesheet"" href=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("css/ks-consent.css")) & "?v=20261128-meta-pixel-1a"" />" & vbCrLf &
                                        "<script src=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("js/ks-consent.js")) & "?v=20261128-meta-pixel-1a"" defer></script>" & vbCrLf
-                litConsentBanner.Text = assets & KeepStoreConsent.BuildBannerHtml(KeepStoreConsent.SafeReturnPath(Request.RawUrl), visible, ResolveUrl("~/consent.aspx"), ResolveUrl("~/privacy.aspx"))
+                litConsentBanner.Text = assets & KeepStoreConsent.BuildBannerHtml(KeepStoreConsent.SafeReturnPath(Request.RawUrl), visible, ResolveUrl("~/consent.aspx"), ResolveUrl("~/privacy.aspx"), scopes)
                 If visible Then
                     PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()
                     If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False
@@ -185,6 +217,7 @@ Partial Class PageMaster
             litGoogleStoreWidget.Text = String.Empty
             litMetaPixel.Text = String.Empty
             litConsentBanner.Text = String.Empty
+            litGoogleSurvey.Text = String.Empty
         End Try
     End Sub
 

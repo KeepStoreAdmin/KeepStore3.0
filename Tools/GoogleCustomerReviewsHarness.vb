@@ -139,6 +139,23 @@ Public Module GoogleCustomerReviewsHarness
         Check(big.Split(","c).Length = 20 AndAlso Not KeepStoreGoogleCustomerReviews.PendingContains(big, "1:7:5") AndAlso KeepStoreGoogleCustomerReviews.PendingContains(big, "1:7:6") AndAlso KeepStoreGoogleCustomerReviews.PendingContains(big, "1:7:25"), "marcatore: al massimo 20, si perdono i piu vecchi")
         Check(KeepStoreGoogleCustomerReviews.PendingAdd("1:7:1", "") = "1:7:1" AndAlso KeepStoreGoogleCustomerReviews.PendingRemove("", "1:7:1") = "" AndAlso Not KeepStoreGoogleCustomerReviews.PendingContains(Nothing, "1:7:1") AndAlso Not KeepStoreGoogleCustomerReviews.PendingContains("1:7:1", ""), "marcatore: valori vuoti non fanno danni")
 
+        ' --- META-PIXEL-1D: interruttore del sondaggio, pagine, deposito dei dati (il marcatore lo consuma il solo master) ---
+        Check(KeepStoreGoogleCustomerReviews.IsEnabledText("true") AndAlso KeepStoreGoogleCustomerReviews.IsEnabledText(" TRUE ") AndAlso Not KeepStoreGoogleCustomerReviews.IsEnabledText("") AndAlso Not KeepStoreGoogleCustomerReviews.IsEnabledText(Nothing) AndAlso Not KeepStoreGoogleCustomerReviews.IsEnabledText("1") AndAlso Not KeepStoreGoogleCustomerReviews.IsEnabledText("yes") AndAlso Not KeepStoreGoogleCustomerReviews.IsEnabledText("truee"), "sondaggio: interruttore acceso solo con true")
+        Check(KeepStoreGoogleCustomerReviews.EnabledSettingName = "KeepStore.GoogleSurvey.Enabled", "sondaggio: nome dell'interruttore")
+        Check(KeepStoreGoogleCustomerReviews.IsSurveyPage("~/ordine.aspx") AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage("~/DOCUMENTIDETTAGLIO.ASPX") AndAlso Not KeepStoreGoogleCustomerReviews.IsSurveyPage("~/default.aspx") AndAlso Not KeepStoreGoogleCustomerReviews.IsSurveyPage("~/carrello.aspx") AndAlso Not KeepStoreGoogleCustomerReviews.IsSurveyPage("~/ordine.aspx/x") AndAlso Not KeepStoreGoogleCustomerReviews.IsSurveyPage(""), "sondaggio: solo ricevuta e dettaglio documento")
+        Dim items As New System.Collections.Hashtable()
+        Dim sdata As New KeepStoreGoogleCustomerReviews.SurveyData(123, 1, 77L, "<script>x</script>")
+        KeepStoreGoogleCustomerReviews.DepositSurvey(items, sdata)
+        Check(Object.ReferenceEquals(KeepStoreGoogleCustomerReviews.TakeSurvey(items, "~/ordine.aspx"), sdata) AndAlso Object.ReferenceEquals(KeepStoreGoogleCustomerReviews.TakeSurvey(items, "~/documentidettaglio.aspx"), sdata), "sondaggio: i dati depositati si leggono sulle due pagine")
+        Check(KeepStoreGoogleCustomerReviews.TakeSurvey(items, "~/default.aspx") Is Nothing AndAlso KeepStoreGoogleCustomerReviews.TakeSurvey(New System.Collections.Hashtable(), "~/ordine.aspx") Is Nothing AndAlso KeepStoreGoogleCustomerReviews.TakeSurvey(Nothing, "~/ordine.aspx") Is Nothing, "sondaggio: su un'altra pagina o senza deposito non esce nulla")
+        Dim items2 As New System.Collections.Hashtable()
+        KeepStoreGoogleCustomerReviews.DepositSurvey(items2, New KeepStoreGoogleCustomerReviews.SurveyData(123, 0, 77L, "<script>x</script>"))
+        KeepStoreGoogleCustomerReviews.DepositSurvey(items2, New KeepStoreGoogleCustomerReviews.SurveyData(123, 1, 77L, ""))
+        KeepStoreGoogleCustomerReviews.DepositSurvey(items2, New KeepStoreGoogleCustomerReviews.SurveyData(0, 1, 77L, "<script>x</script>"))
+        KeepStoreGoogleCustomerReviews.DepositSurvey(items2, New KeepStoreGoogleCustomerReviews.SurveyData(123, 1, 0L, "<script>x</script>"))
+        KeepStoreGoogleCustomerReviews.DepositSurvey(items2, Nothing)
+        Check(items2.Count = 0, "sondaggio: senza azienda, utente, documento o snippet non si deposita nulla")
+
         Console.WriteLine("failures=" & failures.ToString(CultureInfo.InvariantCulture))
         Return If(failures = 0, 0, 1)
     End Function

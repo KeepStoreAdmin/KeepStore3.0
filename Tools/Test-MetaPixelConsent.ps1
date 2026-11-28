@@ -67,11 +67,11 @@ function Get-Body([string]$text, [string]$startPattern) {
 function Get-SourceFailures($s) {
     $f = New-Object System.Collections.Generic.List[string]
     $third = Get-Body $s.mvb 'Private Sub PrepareThirdPartyScripts\(\)'
-    foreach ($g in @('If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)',
+    foreach ($g in @('If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta)',
                      'If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))',
                      'If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel',
-                     'If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then',
-                     'Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)',
+                     'If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then',
+                     'Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) = KeepStoreConsent.ConsentState.None)',
                      'If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False',
                      'PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()',
                      'KeepStoreConsent.SafeReturnPath(Request.RawUrl)', 'Response.Cache.SetCacheability(HttpCacheability.Private)')) {
@@ -84,12 +84,12 @@ function Get-SourceFailures($s) {
     if ($s.mas -notmatch '(?s)<head runat="server">.*<asp:Literal ID="litMetaPixel" runat="server" EnableViewState="False" />.*</head>') { $f.Add('M3 il pixel e un Literal senza ViewState nella head') }
     if ($s.mas -notmatch '<body id="PageBody" runat="server">\s*<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />\s*<form id="form1" runat="server">') { $f.Add('M4 il banner e un Literal senza ViewState subito dopo body, FUORI da form1') }
     $c = $s.cons
-    if ($c -notmatch '(?s)If Not KeepStoreMetaPixel\.IsEnabled\(\) Then.*?404.*?"POST".*?405.*?IsSameOrigin\(context\.Request\.Headers\("Origin"\), url\.Scheme, url\.Host, url\.Port\).*?403.*?ChoiceFromField\(context\.Request\.Form\("c"\)\).*?If choice < 0 Then.*?400.*?WriteChoice\(context, choice = 1\).*?303') { $f.Add('M5 consent.aspx: interruttore, solo POST, origine, scelta valida, poi scrittura e 303, in quest ordine') }
-    foreach ($g in @('If Not KeepStoreMetaPixel.IsEnabled() Then', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If choice < 0 Then')) {
+    if ($c -notmatch '(?s)If Not KeepStoreConsent\.IsAnyScopeInUse\(KeepStoreMetaPixel\.IsEnabled\(\), KeepStoreGoogleStoreWidget\.IsEnabled\(\), KeepStoreGoogleCustomerReviews\.IsEnabled\(\)\) Then.*?404.*?"POST".*?405.*?IsSameOrigin\(context\.Request\.Headers\("Origin"\), url\.Scheme, url\.Host, url\.Port\).*?403.*?ChoiceFromField\(context\.Request\.Form\("c"\)\).*?If choice < 0 Then.*?400.*?If Not KeepStoreConsent\.IsCanonicalScopes\(scopes\) Then.*?400.*?WriteChoice\(context, choice = 1, scopes\).*?303') { $f.Add('M5 consent.aspx: interruttore, solo POST, origine, scelta valida, poi scrittura e 303, in quest ordine') }
+    foreach ($g in @('If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then', 'Dim scopes As String = context.Request.Form("s")', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If choice < 0 Then')) {
         if (-not $c.Contains($g)) { $f.Add('M5b consent.aspx deve contenere la riga: ' + $g) }
     }
     if ($c -notmatch 'r\.Cache\.SetNoStore\(\)' -or $c -notmatch 'KeepStoreConsent\.SafeReturnPath\(context\.Request\.Form\("r"\)\)' -or $c -match 'MyBase\.ProcessRequest' -or $c -match '(?i)Session\(') { $f.Add('M6 consent.aspx: no-store, percorso validato, nessun ciclo pagina, nessuna sessione') }
-    $w = Get-Body $s.con 'Public Shared Sub WriteChoice\(ByVal context As HttpContext, ByVal accepted As Boolean\)'
+    $w = Get-Body $s.con 'Public Shared Sub WriteChoice\(ByVal context As HttpContext, ByVal accepted As Boolean, ByVal scopes As String\)'
     foreach ($g in @('cookie.Path = "/"', 'cookie.Secure = True', 'cookie.HttpOnly = True', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.Expires = now.AddDays(ValidityDays)', 'If accepted Then Return', 'TrackingCookieDomains(context.Request.Url.Host)', '"_fbp", "_fbc"')) {
         if (-not $w.Contains($g)) { $f.Add('M7 WriteChoice deve contenere: ' + $g) }
     }
@@ -138,14 +138,13 @@ function Get-SourceFailures($s) {
     # META-PIXEL-1C: Purchase
     foreach ($g in @("If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then",
                      'purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, path)',
-                     'If purchase IsNot Nothing AndAlso purchase.CompanyId = MetaPixelCompanyIdForThisRequest() Then',
+                     'If purchase IsNot Nothing AndAlso purchase.CompanyId = HostCompanyIdForThisRequest() Then',
                      'pixelScript = KeepStoreMetaPixel.BuildPurchaseOnlyScript(pixelId, KeepStoreMetaPixel.BuildPurchaseCall(purchase.DocumentId, purchase.Total, purchase.ArticleIds))',
-                     'Dim surveyBit As Integer = If(KeepStoreSecurity.IsGoogleSurveyRequested(Context), KeepStoreContentSecurityPolicy.FlagGoogleSurvey, 0)',
-                     'If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit) Then Return',
+                     'If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return',
                      'If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)')) {
         if (-not $third.Contains($g)) { $f.Add('P1 PrepareThirdPartyScripts deve contenere: ' + $g) }
     }
-    $iGate = $third.IndexOf('KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit)')
+    $iGate = $third.IndexOf('KeepStoreSecurity.AllowThirdParty(Response, flags)')
     $iText = $third.IndexOf('litMetaPixel.Text = pixelScript')
     $iClear = $third.IndexOf('KeepStoreMetaPixelPurchase.ClearPending(')
     if (-not ($iGate -ge 0 -and $iText -gt $iGate -and $iClear -gt $iText) -or ([regex]::Matches($s.mvb, 'KeepStoreMetaPixelPurchase\.ClearPending\(')).Count -ne 1) { $f.Add('P1b il marcatore si consuma una sola volta, nel master, dopo il gate della CSP e lo snippet') }
@@ -176,14 +175,38 @@ function Get-SourceFailures($s) {
     $rc = Get-Body $s.ordvb 'Private Function RenderCompletedOrder\('
     if (-not $rc.Contains("If documentType = KeepStoreMetaPixel.OrderDocumentType Then`n            KeepStoreMetaPixelPurchase.TryDeposit(conn, HttpContext.Current, documentId, ownerUtentiId, identity.CompanyId)") -or ([regex]::Matches($s.ordvb, 'KeepStoreMetaPixelPurchase\.TryDeposit\(')).Count -ne 1) { $f.Add('P6 la ricevuta deposita i dati una sola volta, solo per un ordine, con utente e azienda dell identita') }
     if (($s.ordvb + $s.ordasp + $s.aggvb + $s.aggasp) -match '(?i)facebook|fbq\(|ks_fb_pixel|idsFbPixelsSku') { $f.Add('P7 nessun vecchio pixel in ordine e aggiungi') }
-    if (-not $s.docvb.Contains("TryRenderGoogleCustomerReviewsOptIn(_authorizedDocumentId)`n            TryDepositMetaPixelPurchase(_authorizedDocumentId)") -or ([regex]::Matches($s.docvb, 'TryDepositMetaPixelPurchase\(')).Count -ne 2) { $f.Add('P8 documentidettaglio deposita una volta, nel primo caricamento') }
+    if (-not $s.docvb.Contains("TryDepositGoogleCustomerReviewsOptIn(_authorizedDocumentId)`n            TryDepositMetaPixelPurchase(_authorizedDocumentId)") -or ([regex]::Matches($s.docvb, 'TryDepositMetaPixelPurchase\(')).Count -ne 2) { $f.Add('P8 documentidettaglio deposita una volta, nel primo caricamento') }
     $dd = Get-Body $s.docvb 'Private Sub TryDepositMetaPixelPurchase\('
     foreach ($g in @('If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent() Then Return', 'If _authorizedIdentity Is Nothing Then Return', 'KeepStoreMetaPixelPurchase.TryDeposit(c, HttpContext.Current, idDocumento, _authorizedIdentity.UtentiId, _authorizedIdentity.CompanyId)')) {
         if (-not $dd.Contains($g)) { $f.Add('P8b TryDepositMetaPixelPurchase deve contenere: ' + $g) }
     }
     if ($dd -match '(?i)payreturn') { $f.Add('P8c il deposito non dipende da payreturn') }
-    $ag = Get-Body $s.sec 'Public Sub AllowGoogleCustomerReviews\('
-    if (-not $ag.Contains('HttpContext.Current.Items(GoogleSurveyItemsKey) = True') -or -not $s.sec.Contains('Public Const GoogleSurveyItemsKey As String = "KeepStore:Csp:GoogleSurvey"') -or -not $s.sec.Contains('CBool(context.Items(GoogleSurveyItemsKey))')) { $f.Add('P9 il sondaggio di Google annota la richiesta e il master la legge') }
+    # META-PIXEL-1D: widget e sondaggio di Google dopo il consenso
+    if ($s.sec -match 'AllowGoogleCustomerReviews|GoogleSurveyItemsKey|IsGoogleSurveyRequested') { $f.Add('D0 la pagina non allarga piu la CSP da sola: niente nota ne funzione dedicata nel codice di sicurezza') }
+    foreach ($g in @('Dim googleMerchantId As String = HostGoogleMerchantId()',
+                     'If googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled() AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage(path) AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then',
+                     'survey = KeepStoreGoogleCustomerReviews.TakeSurvey(Context.Items, path)',
+                     'If survey IsNot Nothing AndAlso survey.CompanyId <> HostCompanyIdForThisRequest() Then survey = Nothing',
+                     'Dim scopes As String = KeepStoreConsent.ActiveScopes(pixelId.Length > 0, googleMerchantId.Length > 0 AndAlso KeepStoreGoogleStoreWidget.IsEnabled(), googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())',
+                     'If surveyScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleSurvey',
+                     'litGoogleSurvey.Text = surveyScript',
+                     'If survey IsNot Nothing AndAlso surveyScript.Length > 0 Then KeepStoreGoogleCustomerReviews.ClearPending(Context.Session, survey.CompanyId, survey.UtentiId, survey.DocumentId)')) {
+        if (-not $third.Contains($g)) { $f.Add('D1 PrepareThirdPartyScripts deve contenere: ' + $g) }
+    }
+    $iGate2 = $third.IndexOf('KeepStoreSecurity.AllowThirdParty(Response, flags)')
+    $iSText = $third.IndexOf('litGoogleSurvey.Text = surveyScript')
+    $iSClear = $third.IndexOf('KeepStoreGoogleCustomerReviews.ClearPending(')
+    if (-not ($iGate2 -ge 0 -and $iSText -gt $iGate2 -and $iSClear -gt $iSText) -or ([regex]::Matches($s.mvb, 'KeepStoreGoogleCustomerReviews\.ClearPending\(')).Count -ne 1) { $f.Add('D2 il marcatore del sondaggio si consuma una sola volta, nel master, dopo il gate della CSP e lo snippet') }
+    $wi = Get-Body $s.mvb 'Private Function GoogleStoreWidgetScript\(\) As String'
+    $iWc = $wi.IndexOf('If KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return String.Empty')
+    $iWm = $wi.IndexOf('KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(')
+    if ($iWc -lt 0 -or $iWm -le $iWc) { $f.Add('D3 il widget di Google richiede il consenso (ambito w) prima di leggere azienda e ID') }
+    $hm = Get-Body $s.mvb 'Private Function HostGoogleMerchantId\(\) As String'
+    foreach ($g in @('If Not KeepStoreGoogleStoreWidget.IsEnabled() AndAlso Not KeepStoreGoogleCustomerReviews.IsEnabled() Then Return String.Empty', 'If Not IsFinalGetResponse() Then Return String.Empty', 'If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty', 'KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(tenant.CompanyId)')) {
+        if (-not $hm.Contains($g)) { $f.Add('D4 HostGoogleMerchantId deve contenere: ' + $g) }
+    }
+    if ($s.mas -notmatch '<asp:Literal ID="litGoogleSurvey" runat="server" EnableViewState="False" />\s*</body>') { $f.Add('D5 il sondaggio e un Literal senza ViewState in fondo al corpo') }
+    if ($s.mvb -match 'KeepStoreSecurity\.IsGoogleSurveyRequested|surveyBit') { $f.Add('D6 il master non usa piu la nota della pagina') }
     return $f
 }
 
@@ -205,7 +228,20 @@ try {
     # (C) mutanti
     $mutants = @(
         @('cookie-un-anno', 'con', 'ValidityDays As Integer = 183', 'ValidityDays As Integer = 365'),
-        @('versione-2', 'con', 'Version As String = "v1"', 'Version As String = "v2"'),
+        @('versione-1', 'con', 'Version As String = "v2"', 'Version As String = "v1"'),
+        @('regex-ancora-v1', 'con', '"^v2:m([01]):', '"^v1:m([01]):'),
+        @('ambito-ignorato', 'con', 'If Not ScopesCover(m.Groups(2).Value, requiredScopes) Then Return ConsentState.None', ''),
+        @('ambito-solo-il-primo-richiesto', 'con', '            If recorded.IndexOf(ch) < 0 Then Return False', '            Return recorded.IndexOf(ch) >= 0'),
+        @('ambiti-in-qualunque-ordine', 'con', '"^(?=[msw])m?s?w?\z"', '"^[msw]{1,3}\z"'),
+        @('ambiti-vuoti-ammessi', 'con', '"^(?=[msw])m?s?w?\z"', '"^m?s?w?\z"'),
+        @('consenso-in-uso-solo-meta', 'con', 'Return metaEnabled OrElse widgetEnabled OrElse surveyEnabled', 'Return metaEnabled'),
+        @('testo-senza-meta', 'con', 'If scopes.IndexOf(ScopeMeta) >= 0 Then sb.Append(', 'If False Then sb.Append('),
+        @('testo-senza-widget', 'con', 'If scopes.IndexOf(ScopeWidget) >= 0 Then sb.Append(', 'If False Then sb.Append('),
+        @('testo-senza-sondaggio', 'con', 'If scopes.IndexOf(ScopeSurvey) >= 0 Then sb.Append(', 'If False Then sb.Append('),
+        @('banner-senza-ambiti-nel-modulo', 'con', '        sb.AppendLine("<input type=""hidden"" name=""s"" value=""" & HttpUtility.HtmlEncode(If(IsCanonicalScopes(scopes), scopes, String.Empty)) & """ />")', ''),
+        @('endpoint-senza-controllo-ambiti', 'cons', 'If Not KeepStoreConsent.IsCanonicalScopes(scopes) Then', 'If False Then'),
+        @('endpoint-ambiti-fissi', 'cons', 'KeepStoreConsent.WriteChoice(context, choice = 1, scopes)', 'KeepStoreConsent.WriteChoice(context, choice = 1, "m")'),
+        @('endpoint-attivo-solo-per-meta', 'cons', 'KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'KeepStoreMetaPixel.IsEnabled(), False, False)'),
         @('tolleranza-futura-10-minuti', 'con', 'FutureSkewSeconds As Integer = 300', 'FutureSkewSeconds As Integer = 600'),
         @('epoca-futura-ammessa', 'con', 'If epoch > now + FutureSkewSeconds Then Return ConsentState.None', ''),
         @('scelta-scaduta-ammessa', 'con', 'If now - epoch > CLng(ValidityDays) * 86400L Then Return ConsentState.None', ''),
@@ -254,7 +290,7 @@ try {
         @('referrer-sempre-no-referrer', 'csp', 'Return DefaultReferrerPolicy', 'Return "no-referrer"'),
         @('referrer-non-per-percorso', 'sec', 'KeepStoreContentSecurityPolicy.ReferrerPolicyFor(CurrentAppRelativePath())', '"strict-origin-when-cross-origin"'),
         @('csp-composta-con-un-solo-terzo', 'sec', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags)', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags And 4)'),
-        @('endpoint-sempre-attivo', 'cons', 'If Not KeepStoreMetaPixel.IsEnabled() Then', 'If False Then'),
+        @('endpoint-sempre-attivo', 'cons', 'If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then', 'If False Then'),
         @('endpoint-anche-con-get', 'cons', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If False Then'),
         @('endpoint-senza-origine', 'cons', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If False Then'),
         @('endpoint-scelta-non-controllata', 'cons', 'If choice < 0 Then', 'If False Then'),
@@ -269,12 +305,32 @@ try {
         @('pixel-su-pagina-qualunque', 'mvb', 'AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript', 'Then pixelScript'),
         @('pixel-senza-id', 'mvb', 'If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted', 'If state = KeepStoreConsent.ConsentState.Accepted'),
         @('pixel-senza-bit-csp', 'mvb', 'If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel', ''),
-        @('consenso-letto-senza-id', 'mvb', 'If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)', 'state = KeepStoreConsent.ReadState(Request)'),
-        @('banner-sempre-visibile', 'mvb', 'Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)', 'Dim visible As Boolean = True'),
-        @('banner-visibile-dopo-la-scelta', 'mvb', 'Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)', 'Dim visible As Boolean = (state <> KeepStoreConsent.ConsentState.Accepted)'),
+        @('consenso-letto-senza-id', 'mvb', 'If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta)', 'state = KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta)'),
+        @('banner-sempre-visibile', 'mvb', 'Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) = KeepStoreConsent.ConsentState.None)', 'Dim visible As Boolean = True'),
+        @('banner-visibile-dopo-la-scelta', 'mvb', 'Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) = KeepStoreConsent.ConsentState.None)', 'Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) <> KeepStoreConsent.ConsentState.Accepted)'),
+        @('banner-solo-per-meta', 'mvb', 'Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) = KeepStoreConsent.ConsentState.None)', 'Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta) = KeepStoreConsent.ConsentState.None)'),
         @('banner-anche-nel-checkout', 'mvb', 'AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso', 'AndAlso'),
         @('banner-senza-csp', 'mvb', ' AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then', ' Then'),
-        @('banner-senza-id-pixel', 'mvb', 'If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path)', 'If Not KeepStoreConsent.IsBannerExcludedPage(path)'),
+        @('banner-senza-ambiti', 'mvb', 'If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path)', 'If Not KeepStoreConsent.IsBannerExcludedPage(path)'),
+        @('banner-senza-google', 'mvb', 'googleMerchantId.Length > 0 AndAlso KeepStoreGoogleStoreWidget.IsEnabled(), googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())', 'False, False)'),
+        @('banner-senza-sondaggio', 'mvb', 'googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())', 'False)'),
+        @('widget-senza-consenso', 'mvb', ('            If KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return String.Empty'+[char]10), ''),
+        @('widget-con-il-consenso-di-meta', 'mvb', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta) <> KeepStoreConsent.ConsentState.Accepted Then Return'),
+        @('sondaggio-senza-consenso', 'mvb', ' AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then', ' Then'),
+        @('sondaggio-con-il-consenso-di-meta', 'mvb', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta) = KeepStoreConsent.ConsentState.Accepted Then'),
+        @('sondaggio-senza-interruttore', 'mvb', 'AndAlso KeepStoreGoogleCustomerReviews.IsEnabled() AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage(path)', 'AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage(path)'),
+        @('sondaggio-su-ogni-pagina', 'mvb', 'AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage(path) AndAlso', 'AndAlso'),
+        @('sondaggio-senza-risposta-finale', 'mvb', ('Then Return String.Empty'+[char]10+'            If Not IsFinalGetResponse() Then Return String.Empty'+[char]10+'            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)'+[char]10+'            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty'+[char]10+'            Return KeepStoreGoogleStoreWidgetData'), ('Then Return String.Empty'+[char]10+'            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)'+[char]10+'            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty'+[char]10+'            Return KeepStoreGoogleStoreWidgetData')),
+        @('sondaggio-azienda-ignorata', 'mvb', 'If survey IsNot Nothing AndAlso survey.CompanyId <> HostCompanyIdForThisRequest() Then survey = Nothing', ''),
+        @('sondaggio-pagina-sbagliata', 'mvb', 'survey = KeepStoreGoogleCustomerReviews.TakeSurvey(Context.Items, path)', 'survey = KeepStoreGoogleCustomerReviews.TakeSurvey(Context.Items, "~/ordine.aspx")'),
+        @('sondaggio-senza-bit-csp', 'mvb', 'If surveyScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleSurvey', ''),
+        @('sondaggio-senza-snippet-nella-pagina', 'mvb', '            litGoogleSurvey.Text = surveyScript', ''),
+        @('sondaggio-senza-consumo', 'mvb', 'If survey IsNot Nothing AndAlso surveyScript.Length > 0 Then KeepStoreGoogleCustomerReviews.ClearPending(Context.Session, survey.CompanyId, survey.UtentiId, survey.DocumentId)', ''),
+        @('sondaggio-consumo-anche-senza-snippet', 'mvb', 'If survey IsNot Nothing AndAlso surveyScript.Length > 0 Then KeepStoreGoogleCustomerReviews.ClearPending(', 'If survey IsNot Nothing Then KeepStoreGoogleCustomerReviews.ClearPending('),
+        @('sondaggio-consumo-prima-del-gate', 'mvb', '            Dim flags As Integer = 0', ('            KeepStoreGoogleCustomerReviews.ClearPending(Context.Session, 0, 0, 0)'+[char]10+'            Dim flags As Integer = 0')),
+        @('sondaggio-segnaposto-nella-testa', 'mas', ('<asp:Literal ID="litGoogleSurvey" runat="server" EnableViewState="False" />'+[char]10+'</body>'), ('</body>')),
+        @('sondaggio-con-viewstate', 'mas', '<asp:Literal ID="litGoogleSurvey" runat="server" EnableViewState="False" />', '<asp:Literal ID="litGoogleSurvey" runat="server" />'),
+        @('pagina-allarga-la-csp-da-sola', 'sec', '    Public Function HasContentSecurityPolicy(resp As HttpResponse) As Boolean', ('    Public Sub AllowGoogleCustomerReviews(resp As HttpResponse)'+[char]10+'    End Sub'+[char]10+'    Public Function HasContentSecurityPolicy(resp As HttpResponse) As Boolean')),
         @('popup-facebook-sotto-il-banner', 'mvb', 'If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False', ''),
         @('banner-senza-classe-del-corpo', 'mvb', 'PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()', ''),
         @('ritorno-non-validato', 'mvb', 'KeepStoreConsent.SafeReturnPath(Request.RawUrl)', 'Request.RawUrl'),
@@ -340,11 +396,10 @@ try {
         @('pu-deposito-senza-azienda', 'px', 'If items Is Nothing OrElse data Is Nothing OrElse data.CompanyId <= 0 Then Return', 'If items Is Nothing OrElse data Is Nothing Then Return'),
         @('pu-lettura-su-ogni-pagina', 'px', 'If items Is Nothing OrElse Not IsPurchasePage(appRelativeVirtualPath) Then Return Nothing', 'If items Is Nothing Then Return Nothing'),
         @('pu-master-senza-consenso', 'mvb', 'AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then', 'AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then'),
-        @('pu-master-azienda-ignorata', 'mvb', ' AndAlso purchase.CompanyId = MetaPixelCompanyIdForThisRequest() Then', ' Then'),
-        @('pu-master-senza-bit-sondaggio', 'mvb', 'flags Or surveyBit) Then Return', 'flags) Then Return'),
+        @('pu-master-azienda-ignorata', 'mvb', ' AndAlso purchase.CompanyId = HostCompanyIdForThisRequest() Then', ' Then'),
         @('pu-master-senza-consumo', 'mvb', 'If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)', ''),
         @('pu-master-consumo-anche-senza-snippet', 'mvb', 'If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(', 'If purchase IsNot Nothing Then KeepStoreMetaPixelPurchase.ClearPending('),
-        @('pu-master-consumo-prima-del-gate', 'mvb', ('            Dim surveyBit As Integer ='), ('            KeepStoreMetaPixelPurchase.ClearPending(Context.Session, 0, 0, 0)'+[char]10+'            Dim surveyBit As Integer =')),
+        @('pu-master-consumo-prima-del-gate', 'mvb', ('            Dim flags As Integer = 0'), ('            KeepStoreMetaPixelPurchase.ClearPending(Context.Session, 0, 0, 0)'+[char]10+'            Dim flags As Integer = 0')),
         @('pu-master-azienda-del-documento-per-evento', 'mvb', 'purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, path)', 'purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, "~/ordine.aspx")'),
         @('pu-marcatore-senza-interruttore', 'pp', ('            If Not KeepStoreMetaPixel.IsEnabled() Then Return'+[char]10+'            Dim key'), ('            Dim key')),
         @('pu-carico-senza-marcatore', 'pp', 'If Not IsPending(session, companyId, utentiId, documentId) Then Return Nothing', ''),
@@ -363,8 +418,6 @@ try {
         @('pu-dettaglio-senza-deposito', 'docvb', ('            TryDepositMetaPixelPurchase(_authorizedDocumentId)'+[char]10), ''),
         @('pu-dettaglio-solo-con-payreturn', 'docvb', 'If _authorizedIdentity Is Nothing Then Return', 'If _authorizedIdentity Is Nothing OrElse Request.QueryString("payreturn") <> "ok" Then Return'),
         @('pu-dettaglio-senza-scope', 'docvb', ('        If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent() Then Return'+[char]10+'        If _authorizedIdentity Is Nothing Then Return'), ('        If _authorizedIdentity Is Nothing Then Return')),
-        @('pu-sondaggio-senza-nota', 'sec', 'If HttpContext.Current IsNot Nothing Then HttpContext.Current.Items(GoogleSurveyItemsKey) = True', ''),
-        @('pu-sondaggio-sempre-richiesto', 'sec', 'Return context IsNot Nothing AndAlso context.Items(GoogleSurveyItemsKey) IsNot Nothing AndAlso CBool(context.Items(GoogleSurveyItemsKey))', 'Return True'),
         @('vc-riga-non-riletta-sul-listino-pubblico', 'art', 'If _listino <> tenant.DefaultPriceListId Then', 'If False Then'),
         @('vc-contesto-del-visitatore', 'art', 'ProductPromotionEligibilityResolver.CreateAnonymousContext(', 'ProductPromotionEligibilityResolver.CreateContext(HttpContext.Current, GetCurrentAziendaId(), _listino, '),
         @('vc-quantita-diversa-da-uno', 'art', '_id, GetRowInt(publicRow, "TCid", selectedTcid), 1D,', '_id, GetRowInt(publicRow, "TCid", selectedTcid), 2D,'),
