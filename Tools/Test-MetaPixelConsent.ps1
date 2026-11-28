@@ -27,6 +27,8 @@ $tenantSrc = Read-Repo 'App_Code\StorefrontSeoTenantContext.vb'
 $conSrc = Read-Repo 'App_Code\KeepStoreConsent.vb'
 $pxSrc = Read-Repo 'App_Code\KeepStoreMetaPixel.vb'
 $policySrc = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'
+$artSrc = Read-Repo 'articolo.aspx.vb'
+$artAspx = Read-Repo 'articolo.aspx'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('KsMeta-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $failures = New-Object System.Collections.Generic.List[string]
@@ -60,7 +62,7 @@ function Get-SourceFailures($s) {
     $f = New-Object System.Collections.Generic.List[string]
     $third = Get-Body $s.mvb 'Private Sub PrepareThirdPartyScripts\(\)'
     foreach ($g in @('If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)',
-                     'If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId)',
+                     'If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))',
                      'If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel',
                      'If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then',
                      'Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)',
@@ -97,6 +99,31 @@ function Get-SourceFailures($s) {
     if ($s.host -notmatch '"catalog_cart_async\.aspx", "consent\.aspx",') { $f.Add('M15 consent.aspx non si indicizza') }
     if (($s.con + $s.px + $s.data + $s.cons + $s.css + $s.js) -match '(?i)taikun|webaffare|onsus') { $f.Add('M16 nessun cliente nel codice condiviso') }
     if (($s.con + $s.px + $s.cons) -match '[^\x00-\x7F]') { $f.Add('M17 sorgenti VB solo ASCII') }
+    # META-PIXEL-1B: ViewContent
+    foreach ($g in @('Dim pixelScript As String = String.Empty',
+                     'pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))')) {
+        if (-not $third.Contains($g)) { $f.Add('V1 PrepareThirdPartyScripts deve contenere: ' + $g) }
+    }
+    $load = Get-Body $s.art 'Private Sub LoadPage\(' 
+    $iSeo = $load.IndexOf('        ApplySeo(row)' + "`n")
+    $iDep = $load.IndexOf('        DepositMetaPixelViewContent(row)' + "`n")
+    if ($iSeo -lt 0 -or $iDep -le $iSeo -or ([regex]::Matches($s.art, 'DepositMetaPixelViewContent\(row\)')).Count -ne 1) { $f.Add('V2 il deposito ViewContent e una sola chiamata, subito dopo ApplySeo(row) in LoadPage') }
+    if (($load.Substring($iDep + 1) -split "`n")[1] -notmatch 'BindProductReviews\(\)') { $f.Add('V2b il deposito sta subito dopo ApplySeo e prima delle recensioni') }
+    $dep = Get-Body $s.art 'Private Sub DepositMetaPixelViewContent\(ByVal row As DataRow\)'
+    foreach ($g in @('If Not KeepStoreMetaPixel.IsEnabled() Then Return', 'If row Is Nothing OrElse _id <= 0 Then Return', 'If tenant Is Nothing Then Return', 'Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)',
+                     'Dim publicPromotion As ProductPromotionEligibilityResult = GetPublicPromotionOnce(row, tenant)', 'publicPromotion.Status <> ProductPromotionEligibilityLoadStatus.Success',
+                     'KeepStoreMetaPixel.DepositViewContent(HttpContext.Current.Items, _id, publicPromotion.EffectivePriceGross)')) {
+        if (-not $dep.Contains($g)) { $f.Add('V3 DepositMetaPixelViewContent deve contenere: ' + $g) }
+    }
+    if ($dep -match '(?i)_listino|Session|GetRowDecimal|PrezzoIvato|ResolveEffective|_priceDisplayContext|ResolvePublicProductPromotion') { $f.Add('V4 il deposito usa solo il prezzo pubblico del getter con cache') }
+    $jl = Get-Body $s.art 'Private Function BuildProductJsonLd\('
+    if (-not $jl.Contains('GetPublicPromotionOnce(row, tenant)') -or $jl.Contains('ResolvePublicProductPromotion(')) { $f.Add('V5 il JSON-LD usa il getter con cache e non il risolutore diretto') }
+    $get = Get-Body $s.art 'Private Function GetPublicPromotionOnce\('
+    foreach ($g in @('If _publicPromotionResolved Then Return _publicPromotion', '_publicPromotion = ResolvePublicProductPromotion(row, tenant)', '_publicPromotionResolved = True')) {
+        if (-not $get.Contains($g)) { $f.Add('V6 GetPublicPromotionOnce deve contenere: ' + $g) }
+    }
+    if ([regex]::Matches($s.art, 'ResolvePublicProductPromotion\(').Count -ne 2) { $f.Add('V7 il risolutore pubblico ha una sola chiamata (nel getter) e la definizione') }
+    if ($s.art -match "fbq\(" -or $s.artAspx -match "fbq\(" -or $s.mvb -match "fbq\(" -or $s.mas -match "fbq\(") { $f.Add('V8 nessun altro fbq nella scheda prodotto e nel master') }
     return $f
 }
 
@@ -108,7 +135,7 @@ try {
     else { Write-Host ('  ok   A1 casi unitari: ' + (@($r.Lines | Where-Object { $_ -like 'ok *' }).Count)) }
 
     Write-Host '(B) sorgente'
-    $src = @{ csp = $cspSrc; con = $conSrc; px = $pxSrc; data = $dataSrc; sec = $secSrc; mvb = $mvbSrc; mas = $masSrc; cons = $consSrc; foot = $footSrc; css = $cssSrc; js = $jsSrc; host = $hostSrc; tenant = $tenantSrc; policy = $policySrc }
+    $src = @{ csp = $cspSrc; con = $conSrc; px = $pxSrc; data = $dataSrc; sec = $secSrc; mvb = $mvbSrc; mas = $masSrc; cons = $consSrc; foot = $footSrc; css = $cssSrc; js = $jsSrc; host = $hostSrc; tenant = $tenantSrc; policy = $policySrc; art = $artSrc; artAspx = $artAspx }
     $sf = @(Get-SourceFailures $src)
     foreach ($x in $sf) { Add-Failure $x }
     if ($sf.Count -eq 0) { Write-Host '  ok   B controlli sul sorgente' }
@@ -144,7 +171,7 @@ try {
         @('cookie-senza-samesite', 'con', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.SameSite = SameSiteMode.None'),
         @('rifiuto-senza-scadenza-dei-cookie-meta', 'con', 'If accepted Then Return', 'If False Then Return'),
         @('interruttore-sempre-acceso', 'px', 'Return text IsNot Nothing AndAlso String.Equals(text.Trim(), "true", StringComparison.OrdinalIgnoreCase)', 'Return True'),
-        @('pagina-carrello-ammessa', 'px', '{"~/default.aspx", "~/articoli.aspx", "~/articolo.aspx"}', '{"~/default.aspx", "~/articoli.aspx", "~/articolo.aspx", "~/carrello.aspx"}'),
+        @('pagina-carrello-ammessa', 'px', '{"~/default.aspx", "~/articoli.aspx", ProductPage}', '{"~/default.aspx", "~/articoli.aspx", ProductPage, "~/carrello.aspx"}'),
         @('pagina-con-prefisso', 'px', 'If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return True', 'If appRelativeVirtualPath.StartsWith(page, StringComparison.OrdinalIgnoreCase) Then Return True'),
         @('id-con-zero-iniziale', 'px', '^[1-9][0-9]{9,16}\z', '^[0-9]{10,17}\z'),
         @('id-fino-a-9-cifre', 'px', '[1-9][0-9]{9,16}', '[1-9][0-9]{8,16}'),
@@ -202,7 +229,39 @@ try {
         @('foglio-telefono-alto', 'css', 'max-height: 40vh;', 'max-height: 80vh;'),
         @('banner-con-rete', 'js', '    var title = document.getElementById(''ks-consent-title'');', ('    var title = document.getElementById(''ks-consent-title'');'+[char]10+'    fetch(''/x'');')),
         @('pagina-dalla-cache-non-ricaricata', 'js', 'if (event && event.persisted) { window.location.reload(); }', ''),
-        @('endpoint-indicizzabile', 'host', '"catalog_cart_async.aspx", "consent.aspx",', '"catalog_cart_async.aspx",')
+        @('endpoint-indicizzabile', 'host', '"catalog_cart_async.aspx", "consent.aspx",', '"catalog_cart_async.aspx",'),
+        @('vc-senza-arrotondamento', 'px', 'Dim rounded As Decimal = Math.Round(grossPrice, 2, MidpointRounding.AwayFromZero)', 'Dim rounded As Decimal = grossPrice'),
+        @('vc-arrotondamento-al-pari', 'px', 'Math.Round(grossPrice, 2, MidpointRounding.AwayFromZero)', 'Math.Round(grossPrice, 2, MidpointRounding.ToEven)'),
+        @('vc-arrotondamento-per-difetto', 'px', 'Math.Round(grossPrice, 2, MidpointRounding.AwayFromZero)', 'Math.Truncate(grossPrice * 100D) / 100D'),
+        @('vc-prezzo-zero-ammesso', 'px', 'If rounded <= 0D OrElse rounded >= ViewContentMaxExclusive Then Return String.Empty', 'If rounded < 0D OrElse rounded >= ViewContentMaxExclusive Then Return String.Empty'),
+        @('vc-un-milione-ammesso', 'px', 'rounded >= ViewContentMaxExclusive', 'rounded > ViewContentMaxExclusive'),
+        @('vc-limite-troppo-alto', 'px', 'ViewContentMaxExclusive As Decimal = 1000000D', 'ViewContentMaxExclusive As Decimal = 10000000D'),
+        @('vc-id-zero-ammesso', 'px', 'If articleId <= 0 Then Return String.Empty', ''),
+        @('vc-cultura-del-server', 'px', 'rounded.ToString("0.00", CultureInfo.InvariantCulture)', 'rounded.ToString("0.00")'),
+        @('vc-id-con-cultura-del-server', 'px', 'articleId.ToString(CultureInfo.InvariantCulture) & "''],content_type', 'articleId.ToString("N0") & "''],content_type'),
+        @('vc-valore-tra-apici', 'px', ',value:" & rounded.ToString("0.00", CultureInfo.InvariantCulture) & ",currency', ',value:''" & rounded.ToString("0.00", CultureInfo.InvariantCulture) & "'',currency'),
+        @('vc-valuta-diversa', 'px', ',currency:''EUR''});"', ',currency:''USD''});"'),
+        @('vc-tipo-diverso', 'px', 'content_type:''product''', 'content_type:''product_group'''),
+        @('vc-id-come-numero', 'px', 'content_ids:[''" & articleId.ToString(CultureInfo.InvariantCulture) & "'']', 'content_ids:[" & articleId.ToString(CultureInfo.InvariantCulture) & "]'),
+        @('vc-pagina-qualunque', 'px', 'If Not String.Equals(appRelativeVirtualPath, ProductPage, StringComparison.OrdinalIgnoreCase) Then Return String.Empty', ''),
+        @('vc-pagina-con-prefisso', 'px', 'If Not String.Equals(appRelativeVirtualPath, ProductPage, StringComparison.OrdinalIgnoreCase) Then Return String.Empty', 'If Not appRelativeVirtualPath.StartsWith("~/art", StringComparison.OrdinalIgnoreCase) Then Return String.Empty'),
+        @('vc-tipo-del-deposito-non-controllato', 'px', 'Dim data As ViewContentData = TryCast(items(ViewContentItemsKey), ViewContentData)', 'Dim data As ViewContentData = CType(items(ViewContentItemsKey), ViewContentData)'),
+        @('vc-deposito-senza-controllo', 'px', 'If BuildViewContentCall(articleId, grossPrice).Length = 0 Then Return', ''),
+        @('vc-prima-del-pageview', 'px', ('        sb.AppendLine("fbq(''track'',''PageView'');")'+[char]10+'        If Not String.IsNullOrEmpty(extraCalls) AndAlso extraCalls.StartsWith(ViewContentPrefix, StringComparison.Ordinal) Then sb.AppendLine(extraCalls)'), ('        If Not String.IsNullOrEmpty(extraCalls) AndAlso extraCalls.StartsWith(ViewContentPrefix, StringComparison.Ordinal) Then sb.AppendLine(extraCalls)'+[char]10+'        sb.AppendLine("fbq(''track'',''PageView'');")')),
+        @('vc-evento-qualunque-nello-snippet', 'px', ' AndAlso extraCalls.StartsWith(ViewContentPrefix, StringComparison.Ordinal) Then sb.AppendLine(extraCalls)', ' Then sb.AppendLine(extraCalls)'),
+        @('vc-snippet-senza-evento', 'px', 'Then sb.AppendLine(extraCalls)', 'Then sb.Append("")'),
+        @('vc-master-senza-evento', 'mvb', 'BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))', 'BuildPixelScript(pixelId)'),
+        @('vc-master-pagina-sbagliata', 'mvb', 'TakeViewContentCall(Context.Items, path)', 'TakeViewContentCall(Context.Items, "~/articolo.aspx")'),
+        @('vc-deposito-prima-di-applyseo', 'art', ('        ApplySeo(row)'+[char]10+'        DepositMetaPixelViewContent(row)'), ('        DepositMetaPixelViewContent(row)'+[char]10+'        ApplySeo(row)')),
+        @('vc-deposito-doppio', 'art', ('        DepositMetaPixelViewContent(row)'+[char]10+'        BindProductReviews()'), ('        DepositMetaPixelViewContent(row)'+[char]10+'        DepositMetaPixelViewContent(row)'+[char]10+'        BindProductReviews()')),
+        @('vc-deposito-senza-interruttore', 'art', 'If Not KeepStoreMetaPixel.IsEnabled() Then Return', ''),
+        @('vc-deposito-senza-tenant', 'art', 'If tenant Is Nothing Then Return'+[char]10+'            Dim publicPromotion', 'Dim publicPromotion'),
+        @('vc-deposito-anche-con-errore', 'art', 'publicPromotion.Status <> ProductPromotionEligibilityLoadStatus.Success', 'False'),
+        @('vc-deposito-prezzo-dell-account', 'art', 'publicPromotion.EffectivePriceGross)'+[char]10+'        Catch', 'ResolveEffectiveProductGross(row).GetValueOrDefault(0D))'+[char]10+'        Catch'),
+        @('vc-getter-senza-cache', 'art', 'If _publicPromotionResolved Then Return _publicPromotion', ''),
+        @('vc-getter-mai-segnato', 'art', '        _publicPromotionResolved = True', ''),
+        @('vc-jsonld-risolve-da-solo', 'art', 'GetPublicPromotionOnce(row, tenant)'+[char]10+'            Dim publicResolved', 'ResolvePublicProductPromotion(row, tenant)'+[char]10+'            Dim publicResolved'),
+        @('vc-deposito-risolve-da-solo', 'art', 'GetPublicPromotionOnce(row, tenant)'+[char]10+'            If publicPromotion Is Nothing', 'ResolvePublicProductPromotion(row, tenant)'+[char]10+'            If publicPromotion Is Nothing')
     )
     if (-not $SkipMutants -and $failures.Count -eq 0) {
         Write-Host '(C) mutanti'

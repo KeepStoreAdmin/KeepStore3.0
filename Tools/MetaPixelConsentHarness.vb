@@ -175,6 +175,49 @@ Public Module MetaPixelConsentHarness
         Check(CountOf(px, "fbq('init'") = 1 AndAlso CountOf(px, "fbq('track'") = 1 AndAlso Not px.Contains("noscript") AndAlso Not px.Contains("facebook.com/tr") AndAlso Not px.Contains("fbq('consent'") AndAlso CountOf(px, "<script") = 1 AndAlso CountOf(px, "</script>") = 1, "snippet: un solo init e un solo evento, nessun noscript, nessuna immagine, nessun dato personale")
         Check(KeepStoreMetaPixel.BuildPixelScript("abc") = "" AndAlso KeepStoreMetaPixel.BuildPixelScript("") = "" AndAlso KeepStoreMetaPixel.BuildPixelScript(Nothing) = "" AndAlso KeepStoreMetaPixel.BuildPixelScript("0123456789") = "" AndAlso KeepStoreMetaPixel.BuildPixelScript("1234567890'+alert(1)+'") = "", "snippet: ID non valido rifiutato")
 
+        ' --- pixel: ViewContent (META-PIXEL-1B) ---
+        Check(KeepStoreMetaPixel.BuildViewContentCall(12, 12.3D) = "fbq('track','ViewContent',{content_ids:['12'],content_type:'product',value:12.30,currency:'EUR'});", "ViewContent: id come testo, tipo, valore con due decimali, EUR")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(7, 1234.5D).Contains("value:1234.50,currency:'EUR'"), "ViewContent: 1234.5 diventa 1234.50")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(7, 0.004D) = "", "ViewContent: 0.004 arrotonda a 0.00 e non esce")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(7, 0.005D).Contains("value:0.01,"), "ViewContent: 0.005 arrotonda a 0.01")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(7, 999999.994D).Contains("value:999999.99,"), "ViewContent: 999999.994 esce come 999999.99")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(7, 999999.995D) = "", "ViewContent: 999999.995 arrotonda a 1000000.00 e non esce")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(7, 0D) = "" AndAlso KeepStoreMetaPixel.BuildViewContentCall(7, -5D) = "" AndAlso KeepStoreMetaPixel.BuildViewContentCall(7, 1000000D) = "" AndAlso KeepStoreMetaPixel.BuildViewContentCall(7, 2500000D) = "", "ViewContent: prezzo zero, negativo o oltre il limite non esce")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(0, 10D) = "" AndAlso KeepStoreMetaPixel.BuildViewContentCall(-3, 10D) = "", "ViewContent: id non valido non esce")
+        Check(KeepStoreMetaPixel.BuildViewContentCall(2147483647, 10D).Contains("content_ids:['2147483647']"), "ViewContent: id massimo")
+        Dim keptCulture As CultureInfo = System.Threading.Thread.CurrentThread.CurrentCulture
+        Dim cultureOk As Boolean = True
+        For Each cname As String In New String() {"it-IT", "ar-SA", "fr-FR"}
+            System.Threading.Thread.CurrentThread.CurrentCulture = New CultureInfo(cname)
+            If KeepStoreMetaPixel.BuildViewContentCall(33, 1234.5D) <> "fbq('track','ViewContent',{content_ids:['33'],content_type:'product',value:1234.50,currency:'EUR'});" Then cultureOk = False
+        Next
+        System.Threading.Thread.CurrentThread.CurrentCulture = keptCulture
+        Check(cultureOk, "ViewContent: la cultura del server non cambia il punto ne le cifre")
+
+        Dim items As New System.Collections.Hashtable()
+        Check(KeepStoreMetaPixel.TakeViewContentCall(items, "~/articolo.aspx") = "" AndAlso KeepStoreMetaPixel.TakeViewContentCall(Nothing, "~/articolo.aspx") = "", "ViewContent: senza deposito niente evento")
+        KeepStoreMetaPixel.DepositViewContent(items, 12, 12.3D)
+        Dim wantCall As String = KeepStoreMetaPixel.BuildViewContentCall(12, 12.3D)
+        Check(KeepStoreMetaPixel.TakeViewContentCall(items, "~/articolo.aspx") = wantCall AndAlso KeepStoreMetaPixel.TakeViewContentCall(items, "~/ARTICOLO.ASPX") = wantCall, "ViewContent: deposito letto sulla scheda prodotto")
+        Check(KeepStoreMetaPixel.TakeViewContentCall(items, "~/default.aspx") = "" AndAlso KeepStoreMetaPixel.TakeViewContentCall(items, "~/articoli.aspx") = "" AndAlso KeepStoreMetaPixel.TakeViewContentCall(items, "~/carrello.aspx") = "" AndAlso KeepStoreMetaPixel.TakeViewContentCall(items, Nothing) = "", "ViewContent: su ogni altra pagina niente evento")
+        Dim bad As New System.Collections.Hashtable()
+        bad(KeepStoreMetaPixel.ViewContentItemsKey) = "fbq('track','Purchase');"
+        Check(KeepStoreMetaPixel.TakeViewContentCall(bad, "~/articolo.aspx") = "", "ViewContent: un valore di altro tipo nel deposito non esce")
+        Dim neg As New System.Collections.Hashtable()
+        KeepStoreMetaPixel.DepositViewContent(neg, 0, 10D)
+        Check(KeepStoreMetaPixel.TakeViewContentCall(neg, "~/articolo.aspx") = "", "ViewContent: deposito con id non valido non esce")
+        Dim zero As New System.Collections.Hashtable()
+        KeepStoreMetaPixel.DepositViewContent(zero, 5, 0D)
+        Check(Not zero.Contains(KeepStoreMetaPixel.ViewContentItemsKey), "ViewContent: senza prezzo valido non si deposita nulla")
+
+        Dim full As String = KeepStoreMetaPixel.BuildPixelScript("1234567890123456", wantCall)
+        Dim iView2 As Integer = full.IndexOf("fbq('track','PageView');", StringComparison.Ordinal)
+        Dim iVc As Integer = full.IndexOf("fbq('track','ViewContent',", StringComparison.Ordinal)
+        Check(iView2 > 0 AndAlso iVc > iView2 AndAlso CountOf(full, "fbq('track','ViewContent'") = 1 AndAlso CountOf(full, "fbq('track'") = 2 AndAlso CountOf(full, "fbq('init'") = 1 AndAlso CountOf(full, "<script") = 1 AndAlso full.TrimEnd().EndsWith("</script>"), "ViewContent: dopo PageView, una sola volta, nello stesso snippet")
+        Check(KeepStoreMetaPixel.BuildPixelScript("1234567890123456", "") = px AndAlso KeepStoreMetaPixel.BuildPixelScript("1234567890123456", Nothing) = px, "ViewContent: senza eventi aggiuntivi lo snippet e invariato")
+        Check(KeepStoreMetaPixel.BuildPixelScript("abc", wantCall) = "" AndAlso KeepStoreMetaPixel.BuildPixelScript(Nothing, wantCall) = "", "ViewContent: senza ID valido nessuno snippet")
+        Check(KeepStoreMetaPixel.BuildPixelScript("1234567890123456", "alert(1)") = px, "ViewContent: una chiamata non prevista non entra nello snippet")
+
         Console.WriteLine("failures=" & failures.ToString(CultureInfo.InvariantCulture))
         Return If(failures = 0, 0, 1)
     End Function

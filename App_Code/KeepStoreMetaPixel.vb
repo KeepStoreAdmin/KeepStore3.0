@@ -17,9 +17,10 @@ Public NotInheritable Class KeepStoreMetaPixel
     End Sub
 
     Public Const EnabledSettingName As String = "KeepStore.MetaPixel.Enabled"
+    Private Const ProductPage As String = "~/articolo.aspx"
 
     ' Solo HOME, catalogo/ricerca e scheda prodotto: mai il carrello, il checkout, il login, le pagine con segreti nell'indirizzo, l'account, i documenti.
-    Private Shared ReadOnly PixelPages As String() = New String() {"~/default.aspx", "~/articoli.aspx", "~/articolo.aspx"}
+    Private Shared ReadOnly PixelPages As String() = New String() {"~/default.aspx", "~/articoli.aspx", ProductPage}
     ' Da 10 a 17 cifre ASCII senza zero iniziale; \z perche $ accetta un a-capo finale.
     Private Shared ReadOnly PixelIdRegex As New Regex("^[1-9][0-9]{9,16}\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
@@ -69,6 +70,11 @@ Public NotInheritable Class KeepStoreMetaPixel
 
     ' Lo snippet base di Meta (caricamento asincrono di fbevents.js) con autoConfig falso, init e PageView; stringa vuota se l'ID non e valido.
     Public Shared Function BuildPixelScript(ByVal pixelId As String) As String
+        Return BuildPixelScript(pixelId, String.Empty)
+    End Function
+
+    ' Come sopra, con in coda gli eventi gia costruiti da questa classe (oggi solo ViewContent): una chiamata che non comincia come ViewContent non entra mai nello snippet.
+    Public Shared Function BuildPixelScript(ByVal pixelId As String, ByVal extraCalls As String) As String
         If String.IsNullOrEmpty(pixelId) OrElse ParsePixelId(pixelId) <> pixelId Then Return String.Empty
         Dim sb As New StringBuilder()
         sb.AppendLine("<script>")
@@ -76,7 +82,46 @@ Public NotInheritable Class KeepStoreMetaPixel
         sb.AppendLine("fbq('set','autoConfig',false,'" & pixelId & "');")
         sb.AppendLine("fbq('init','" & pixelId & "');")
         sb.AppendLine("fbq('track','PageView');")
+        If Not String.IsNullOrEmpty(extraCalls) AndAlso extraCalls.StartsWith(ViewContentPrefix, StringComparison.Ordinal) Then sb.AppendLine(extraCalls)
         sb.AppendLine("</script>")
         Return sb.ToString()
+    End Function
+
+    ' META-PIXEL-1B. ViewContent sulla scheda prodotto: id dell'ARTICOLO (come il feed) e prezzo lordo PUBBLICO (anonimo, listino predefinito, un pezzo), mai il prezzo del cliente.
+    ' Il prezzo si arrotonda ai centesimi (mezzo centesimo verso l'alto) PRIMA di controllare i limiti: 0 < prezzo < 1.000.000. Formato con punto e due decimali, cultura invariante, numero senza apici.
+    Public Const ViewContentItemsKey As String = "KeepStore:MetaPixel:ViewContent"
+    Private Const ViewContentPrefix As String = "fbq('track','ViewContent',{"
+    Private Const ViewContentMaxExclusive As Decimal = 1000000D
+
+    Public NotInheritable Class ViewContentData
+        Public ReadOnly ArticleId As Integer
+        Public ReadOnly GrossPrice As Decimal
+        Public Sub New(ByVal articleId As Integer, ByVal grossPrice As Decimal)
+            Me.ArticleId = articleId
+            Me.GrossPrice = grossPrice
+        End Sub
+    End Class
+
+    Public Shared Function BuildViewContentCall(ByVal articleId As Integer, ByVal grossPrice As Decimal) As String
+        If articleId <= 0 Then Return String.Empty
+        Dim rounded As Decimal = Math.Round(grossPrice, 2, MidpointRounding.AwayFromZero)
+        If rounded <= 0D OrElse rounded >= ViewContentMaxExclusive Then Return String.Empty
+        Return ViewContentPrefix & "content_ids:['" & articleId.ToString(CultureInfo.InvariantCulture) & "'],content_type:'product',value:" & rounded.ToString("0.00", CultureInfo.InvariantCulture) & ",currency:'EUR'});"
+    End Function
+
+    ' Deposito (dalla pagina) solo con id e prezzo validi: altrimenti non si deposita nulla.
+    Public Shared Sub DepositViewContent(ByVal items As System.Collections.IDictionary, ByVal articleId As Integer, ByVal grossPrice As Decimal)
+        If items Is Nothing Then Return
+        If BuildViewContentCall(articleId, grossPrice).Length = 0 Then Return
+        items(ViewContentItemsKey) = New ViewContentData(articleId, grossPrice)
+    End Sub
+
+    ' Lettura (dal master): solo sulla scheda prodotto e solo un deposito del nostro tipo; altrimenti stringa vuota.
+    Public Shared Function TakeViewContentCall(ByVal items As System.Collections.IDictionary, ByVal appRelativeVirtualPath As String) As String
+        If items Is Nothing OrElse appRelativeVirtualPath Is Nothing Then Return String.Empty
+        If Not String.Equals(appRelativeVirtualPath, ProductPage, StringComparison.OrdinalIgnoreCase) Then Return String.Empty
+        Dim data As ViewContentData = TryCast(items(ViewContentItemsKey), ViewContentData)
+        If data Is Nothing Then Return String.Empty
+        Return BuildViewContentCall(data.ArticleId, data.GrossPrice)
     End Function
 End Class

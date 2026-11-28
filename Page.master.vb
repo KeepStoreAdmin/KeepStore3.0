@@ -138,7 +138,7 @@ Partial Class PageMaster
             Dim state As KeepStoreConsent.ConsentState = KeepStoreConsent.ConsentState.None
             If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)
             Dim pixelScript As String = String.Empty
-            If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId)
+            If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))
 
             Dim flags As Integer = 0
             If widgetScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleStoreWidget

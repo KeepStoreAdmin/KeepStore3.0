@@ -27,6 +27,9 @@ Partial Class articolo
     Private _pdpCommercialCode As String
     Private ReadOnly _promotionModelCache As New Dictionary(Of String, ProductPromotionDisplayModel)(StringComparer.Ordinal)
     Private _pdpStructuredAvailability As AvailabilityDisplayModel
+    ' Prezzo pubblico (anonimo, listino predefinito, un pezzo) risolto UNA volta per richiesta: lo usano il JSON-LD e il deposito per il pixel (META-PIXEL-1B).
+    Private _publicPromotion As ProductPromotionEligibilityResult
+    Private _publicPromotionResolved As Boolean
     Private Shared ReadOnly ItCulture As CultureInfo = CultureInfo.GetCultureInfo("it-IT")
 
     Private Class ImgItem
@@ -287,6 +290,7 @@ Partial Class articolo
         BindProductDetailPreview(row)
         TrackRecentlyViewed(_id)
         ApplySeo(row)
+        DepositMetaPixelViewContent(row)
         BindProductReviews()
         BindProductRelations(row)
     End Sub
@@ -2219,7 +2223,7 @@ Partial Class articolo
 
             ' Machine-readable offers are anonymous, on the public tenant listino.
             ' Never publish the visitor's account price, exemption or private offer.
-            Dim publicPromotion As ProductPromotionEligibilityResult = ResolvePublicProductPromotion(row, tenant)
+            Dim publicPromotion As ProductPromotionEligibilityResult = GetPublicPromotionOnce(row, tenant)
             Dim publicResolved As Boolean = (publicPromotion IsNot Nothing AndAlso
                 publicPromotion.Status = ProductPromotionEligibilityLoadStatus.Success)
             Dim publicGross As Nullable(Of Decimal) = Nothing
@@ -2540,6 +2544,28 @@ Partial Class articolo
         End If
         Return "Prezzo su richiesta"
     End Function
+
+    Private Function GetPublicPromotionOnce(ByVal row As DataRow, ByVal tenant As StorefrontSeoTenantIdentity) As ProductPromotionEligibilityResult
+        If _publicPromotionResolved Then Return _publicPromotion
+        _publicPromotion = ResolvePublicProductPromotion(row, tenant)
+        _publicPromotionResolved = True
+        Return _publicPromotion
+    End Function
+
+    ' META-PIXEL-1B: deposita per il master id dell'articolo e prezzo lordo PUBBLICO per l'evento ViewContent. Solo con l'interruttore acceso (nessuna query in piu da spento)
+    ' e solo con il prezzo pubblico risolto e positivo; mai il prezzo dell'account. Il master decide se emettere (consenso, pagina, risposta GET 200).
+    Private Sub DepositMetaPixelViewContent(ByVal row As DataRow)
+        Try
+            If Not KeepStoreMetaPixel.IsEnabled() Then Return
+            If row Is Nothing OrElse _id <= 0 Then Return
+            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
+            If tenant Is Nothing Then Return
+            Dim publicPromotion As ProductPromotionEligibilityResult = GetPublicPromotionOnce(row, tenant)
+            If publicPromotion Is Nothing OrElse publicPromotion.Status <> ProductPromotionEligibilityLoadStatus.Success Then Return
+            KeepStoreMetaPixel.DepositViewContent(HttpContext.Current.Items, _id, publicPromotion.EffectivePriceGross)
+        Catch
+        End Try
+    End Sub
 
     Private Function ResolvePublicProductPromotion(ByVal displayRow As DataRow,
                                                    ByVal tenant As StorefrontSeoTenantIdentity) As ProductPromotionEligibilityResult

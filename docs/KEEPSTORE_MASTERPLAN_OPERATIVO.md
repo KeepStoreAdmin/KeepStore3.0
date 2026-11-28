@@ -1,5 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## META-PIXEL-1B — 28/11/2026 — SOURCE (evento ViewContent sulla scheda prodotto)
+
+**Esito: A (SOURCE, nulla pubblicato, nessun database toccato). Livello L. PR da aprire (numero in START_HERE).** Con l'interruttore e il consenso del visitatore, la scheda prodotto manda a Meta `ViewContent` con id dell'articolo e prezzo lordo **pubblico** (anonimo, listino predefinito, un pezzo; mai il prezzo del rivenditore), arrotondato ai centesimi con soglie 0 < prezzo < 1.000.000, senza evento se il prezzo pubblico non si risolve.
+
+**Fatti e causa.** `BuildProductJsonLd` esce presto senza disponibilita strutturata e gira due volte nell'anteprima: il deposito non puo stare li. Soluzione: un solo getter con cache del prezzo pubblico (`GetPublicPromotionOnce`) usato dal markup e dal deposito, deposito unico in `LoadPage` dopo `ApplySeo`, passaggio al master con oggetto tipizzato in `HttpContext.Items`, evento emesso dopo `PageView` nello stesso snippet.
+
+**Revisioni.** ChatGPT: eseguita, STOP B per estratti mancanti; accolto: ordine del deposito, arrotondamento prima delle soglie, limiti di conteggio e privacy da dichiarare; scartato: prezzo con trasformazioni dell'account (la riga e rifiltrata sul listino pubblico, contesto anonimo). Claude (Opus): eseguita, accolto: getter con cache, deposito unico dopo `ApplySeo`, nessun evento senza prezzo risolto, mutanti sugli arrotondamenti 0,004/0,005/999999,994/999999,995.
+
+**Prove.** `Test-MetaPixelConsent.ps1`: 65 casi unitari, controlli sul sorgente (V1-V8), **mutanti 118/118**; precompilazione sicura 4.8 PASS.
+
+**Limiti.** Nessuna prova su un pixel vero ne su Events Manager; id dell'articolo e prezzo della variante mostrata possono non coincidere col feed; conteggio per caricamento della pagina; il vecchio pixel di `ordine.aspx` emette ancora senza consenso (1C). **Alla consegna futura:** `App_Code/KeepStoreMetaPixel.vb` (prima), poi `articolo.aspx.vb` e `Page.master.vb`.
+
 ## META-PIXEL-1A (taglio 1A) — 28/11/2026 — SOURCE (consenso dei visitatori e pixel di Meta, spento di default)
 
 **Esito: A (SOURCE, nulla pubblicato, nessun database toccato). Livello L. PR [#702](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/702).** Il sito non aveva nessun consenso ne script di terzi attivi: prima del pixel serviva il consenso. Ora: cookie tecnico `__Host-KeepStoreConsent` scritto dal server (`consent.aspx`, solo POST con Origin uguale all'host), banner non modale con Rifiuta e Accetta di pari peso e X che rifiuta, «Gestisci cookie» nel footer, pixel di Meta con solo `PageView` su HOME, catalogo e scheda dopo il consenso (ID `aziende.facebook_pixel_id`, nessun dato personale, `autoConfig` falso, nessun `noscript`), CSP composta in un solo punto (Google e Meta si sommano), `Referrer-Policy: strict-origin` per le pagine con segreti nell'indirizzo. **Spento**: `KeepStore.MetaPixel.Enabled`. Guida: [META_PIXEL_CONSENSO](META_PIXEL_CONSENSO.md).
