@@ -2545,6 +2545,8 @@ Partial Class articolo
         Return "Prezzo su richiesta"
     End Function
 
+    ' Una riga per richiesta: il risultato resta in un campo della pagina e vale per la riga e il tenant della PRIMA chiamata (LoadPage lavora su una sola riga).
+    ' Se si dovesse chiamare con un'altra riga nella stessa richiesta (cambio variante), la cache va chiavata su id e TCid.
     Private Function GetPublicPromotionOnce(ByVal row As DataRow, ByVal tenant As StorefrontSeoTenantIdentity) As ProductPromotionEligibilityResult
         If _publicPromotionResolved Then Return _publicPromotion
         _publicPromotion = ResolvePublicProductPromotion(row, tenant)

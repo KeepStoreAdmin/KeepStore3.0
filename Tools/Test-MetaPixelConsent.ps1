@@ -122,6 +122,11 @@ function Get-SourceFailures($s) {
     foreach ($g in @('If _publicPromotionResolved Then Return _publicPromotion', '_publicPromotion = ResolvePublicProductPromotion(row, tenant)', '_publicPromotionResolved = True')) {
         if (-not $get.Contains($g)) { $f.Add('V6 GetPublicPromotionOnce deve contenere: ' + $g) }
     }
+    $rp = Get-Body $s.art 'Private Function ResolvePublicProductPromotion\('
+    foreach ($g in @('If _listino <> tenant.DefaultPriceListId Then', 'publicRow = TryGetProductRowInternal(_id, selectedTcid, True, tenant.DefaultPriceListId)', 'ProductPromotionEligibilityResolver.CreateAnonymousContext(', 'tenant.DefaultPriceListId, Date.Today)', '_id, GetRowInt(publicRow, "TCid", selectedTcid), 1D,')) {
+        if (-not $rp.Contains($g)) { $f.Add('V9 ResolvePublicProductPromotion deve contenere: ' + $g) }
+    }
+    if ($rp -match 'CreateContext\(|Session|_priceDisplayContext') { $f.Add('V9b il risolutore pubblico non usa il contesto del visitatore') }
     if ([regex]::Matches($s.art, 'ResolvePublicProductPromotion\(').Count -ne 2) { $f.Add('V7 il risolutore pubblico ha una sola chiamata (nel getter) e la definizione') }
     if ($s.art -match "fbq\(" -or $s.artAspx -match "fbq\(" -or $s.mvb -match "fbq\(" -or $s.mas -match "fbq\(") { $f.Add('V8 nessun altro fbq nella scheda prodotto e nel master') }
     return $f
@@ -261,6 +266,9 @@ try {
         @('vc-getter-senza-cache', 'art', 'If _publicPromotionResolved Then Return _publicPromotion', ''),
         @('vc-getter-mai-segnato', 'art', '        _publicPromotionResolved = True', ''),
         @('vc-jsonld-risolve-da-solo', 'art', 'GetPublicPromotionOnce(row, tenant)'+[char]10+'            Dim publicResolved', 'ResolvePublicProductPromotion(row, tenant)'+[char]10+'            Dim publicResolved'),
+        @('vc-riga-non-riletta-sul-listino-pubblico', 'art', 'If _listino <> tenant.DefaultPriceListId Then', 'If False Then'),
+        @('vc-contesto-del-visitatore', 'art', 'ProductPromotionEligibilityResolver.CreateAnonymousContext(', 'ProductPromotionEligibilityResolver.CreateContext(HttpContext.Current, GetCurrentAziendaId(), _listino, '),
+        @('vc-quantita-diversa-da-uno', 'art', '_id, GetRowInt(publicRow, "TCid", selectedTcid), 1D,', '_id, GetRowInt(publicRow, "TCid", selectedTcid), 2D,'),
         @('vc-deposito-risolve-da-solo', 'art', 'GetPublicPromotionOnce(row, tenant)'+[char]10+'            If publicPromotion Is Nothing', 'ResolvePublicProductPromotion(row, tenant)'+[char]10+'            If publicPromotion Is Nothing')
     )
     if (-not $SkipMutants -and $failures.Count -eq 0) {

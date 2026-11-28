@@ -8,7 +8,7 @@
 
 **Revisioni.** ChatGPT: eseguita, STOP B per estratti mancanti; accolto: ordine del deposito, arrotondamento prima delle soglie, limiti di conteggio e privacy da dichiarare; scartato: prezzo con trasformazioni dell'account (la riga e rifiltrata sul listino pubblico, contesto anonimo). Claude (Opus): eseguita, accolto: getter con cache, deposito unico dopo `ApplySeo`, nessun evento senza prezzo risolto, mutanti sugli arrotondamenti 0,004/0,005/999999,994/999999,995.
 
-**Prove.** `Test-MetaPixelConsent.ps1`: 65 casi unitari, controlli sul sorgente (V1-V8), **mutanti 118/118**; precompilazione sicura 4.8 PASS.
+**Prove.** `Test-MetaPixelConsent.ps1`: 65 casi unitari, controlli sul sorgente (V1-V8), **mutanti 121/121**; precompilazione sicura 4.8 PASS.
 
 **Limiti.** Nessuna prova su un pixel vero ne su Events Manager; id dell'articolo e prezzo della variante mostrata possono non coincidere col feed; conteggio per caricamento della pagina; il vecchio pixel di `ordine.aspx` emette ancora senza consenso (1C). **Alla consegna futura:** `App_Code/KeepStoreMetaPixel.vb` (prima), poi `articolo.aspx.vb` e `Page.master.vb`.
 
