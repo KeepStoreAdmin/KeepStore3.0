@@ -104,7 +104,7 @@ function Get-SourceFailures($s) {
                      'pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))')) {
         if (-not $third.Contains($g)) { $f.Add('V1 PrepareThirdPartyScripts deve contenere: ' + $g) }
     }
-    $load = Get-Body $s.art 'Private Sub LoadPage\(' 
+    $load = Get-Body $s.art 'Private Sub LoadPage\('
     $iSeo = $load.IndexOf('        ApplySeo(row)' + "`n")
     $iDep = $load.IndexOf('        DepositMetaPixelViewContent(row)' + "`n")
     if ($iSeo -lt 0 -or $iDep -le $iSeo -or ([regex]::Matches($s.art, 'DepositMetaPixelViewContent\(row\)')).Count -ne 1) { $f.Add('V2 il deposito ViewContent e una sola chiamata, subito dopo ApplySeo(row) in LoadPage') }
