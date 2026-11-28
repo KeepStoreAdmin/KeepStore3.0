@@ -86,8 +86,9 @@ function Get-SourceFailures($s) {
         if (-not $w.Contains($g)) { $f.Add('M7 WriteChoice deve contenere: ' + $g) }
     }
     if ($s.sec -notmatch 'KeepStoreContentSecurityPolicy\.ReferrerPolicyFor\(CurrentAppRelativePath\(\)\)' -or $s.sec -notmatch 'Public Function HasContentSecurityPolicy' -or $s.sec -notmatch 'Dim wanted As String = KeepStoreContentSecurityPolicy\.Compose\(flags\)') { $f.Add('M8 KeepStoreSecurity: referrer per percorso, CSP composta') }
-    if ($s.foot -notmatch '<button type="button" class="link ks-consent-manage" data-ks-consent-open hidden>Gestisci cookie</button>') { $f.Add('M9 il footer ha Gestisci cookie, nascosto finche non c e il banner') }
+    if ($s.foot -notmatch '<li hidden><button type="button" class="link ks-consent-manage" data-ks-consent-open hidden>Gestisci cookie</button></li>') { $f.Add('M9 il footer ha Gestisci cookie, nascosto finche non c e il banner') }
     if ($s.js -match '(?i)fetch\(|XMLHttpRequest|sendBeacon|\.src\s*=|createElement\(.script') { $f.Add('M10 ks-consent.js non fa rete ne carica script') }
+    if ($s.js -notmatch "parentNode.tagName === 'LI'") { $f.Add('M11b ks-consent.js mostra anche il li del footer') }
     if ($s.js -notmatch 'event\.persisted' -or $s.js -notmatch 'data-ks-consent-open') { $f.Add('M11 ks-consent.js: ricarica dalla cache di navigazione e riapertura') }
     if ($s.css -notmatch '(?s)@media print\s*\{\s*\.ks-consent,\s*\.ks-consent-manage\s*\{\s*display: none !important;') { $f.Add('M12b ks-consent.css: in stampa il banner e il pulsante spariscono') }
     if ($s.css -notmatch '@media print' -or $s.css -notmatch 'max-height: 40vh' -or $s.css -notmatch 'min-height: 44px' -or $s.css -notmatch 'env\(safe-area-inset-bottom' -or $s.css -notmatch 'prefers-reduced-motion') { $f.Add('M12 ks-consent.css: stampa, 40vh, 44 px, area sicura, movimento ridotto') }
@@ -162,6 +163,7 @@ try {
         @('referrer-senza-la-reimpostazione-password', 'csp', '"~/resetpassword.aspx", ', ''),
         @('referrer-senza-il-checkout', 'csp', '"~/ordine.aspx", ', ''),
         @('referrer-senza-la-banca', 'csp', '"~/bancasella.aspx", ', ''),
+        @('referrer-lista-con-no-referrer', 'csp', 'Return OriginOnlyReferrerPolicy', 'Return "no-referrer"'),
         @('referrer-sempre-no-referrer', 'csp', 'Return DefaultReferrerPolicy', 'Return "no-referrer"'),
         @('referrer-non-per-percorso', 'sec', 'KeepStoreContentSecurityPolicy.ReferrerPolicyFor(CurrentAppRelativePath())', '"strict-origin-when-cross-origin"'),
         @('csp-composta-con-un-solo-terzo', 'sec', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags)', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags And 4)'),

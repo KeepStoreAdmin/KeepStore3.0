@@ -113,13 +113,13 @@
   }
 }
 
-/* Mentre il banner e aperto, i widget fissi in basso salgono sopra di lui (altezza massima su telefono 40vh, su computer circa 160px). */
+/* Mentre il banner e aperto, i widget fissi in basso salgono sopra di lui (altezza massima su telefono 40vh, su computer fino a circa 200px). */
 body.ks-consent-on .ks-wa-contact,
 body.ks-consent-on #goTop {
-  bottom: calc(190px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(230px + env(safe-area-inset-bottom, 0px));
 }
 body.ks-consent-on .ks-cart-feedback-toast {
-  bottom: 190px;
+  bottom: 230px;
 }
 @media (max-width: 767.98px) {
   body.ks-consent-on .ks-wa-contact,

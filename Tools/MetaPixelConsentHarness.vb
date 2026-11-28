@@ -80,9 +80,14 @@ Public Module MetaPixelConsentHarness
         Dim noRef As String() = New String() {"~/resetpassword.aspx", "~/ordine.aspx", "~/ordine_coupon.aspx", "~/bancasella.aspx", "~/paypalreturn.aspx", "~/paypalcheckout.aspx", "~/paypalpay.aspx", "~/login.aspx", "~/documentidettaglio.aspx", "~/pagamento.aspx", "~/RESETPASSWORD.ASPX"}
         Dim allNoRef As Boolean = True
         For Each p As String In noRef
-            If KeepStoreContentSecurityPolicy.ReferrerPolicyFor(p) <> "no-referrer" Then allNoRef = False
+            If KeepStoreContentSecurityPolicy.ReferrerPolicyFor(p) <> "strict-origin" Then allNoRef = False
         Next
-        Check(allNoRef, "referrer: nessun referrer dalle pagine con segreti nell'indirizzo")
+        Check(allNoRef, "referrer: dalle pagine con segreti nell'indirizzo esce solo l'origine")
+        Dim neverNull As Boolean = True
+        For Each p As String In noRef
+            If KeepStoreContentSecurityPolicy.ReferrerPolicyFor(p) = "no-referrer" Then neverNull = False
+        Next
+        Check(neverNull, "referrer: mai no-referrer (un modulo inviato da quella pagina partirebbe con Origin null e il login e il banner lo rifiuterebbero)")
         Check(KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/default.aspx") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/articoli.aspx") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor(Nothing) = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/resetpassword.aspx.bak") = "strict-origin-when-cross-origin", "referrer: le altre pagine restano come oggi")
 
         ' --- consenso: cookie ---

@@ -63,17 +63,19 @@ Public NotInheritable Class KeepStoreContentSecurityPolicy
         Return Compose(FlagGoogleSurvey)
     End Function
 
-    ' Referrer-Policy per percorso: nessun referrer dalle pagine con segreti nell'indirizzo (token di reimpostazione, conferma ordine, dati del compratore, ritorni dai
+    ' Referrer-Policy per percorso: solo l'origine (strict-origin) come referrer dalle pagine con segreti nell'indirizzo (token di reimpostazione, conferma ordine, dati del compratore, ritorni dai
     ' gateway). Con la politica di default il referrer verso una pagina dello stesso sito e l'URL intero: un pixel di terzi (rl) lo porterebbe a Meta.
-    Private Shared ReadOnly NoReferrerPages As String() = New String() {
+    Private Shared ReadOnly OriginOnlyReferrerPages As String() = New String() {
         "~/resetpassword.aspx", "~/ordine.aspx", "~/ordine_coupon.aspx", "~/bancasella.aspx", "~/paypalreturn.aspx", "~/paypalcheckout.aspx", "~/paypalpay.aspx",
         "~/login.aspx", "~/documentidettaglio.aspx", "~/pagamento.aspx"}
     Public Const DefaultReferrerPolicy As String = "strict-origin-when-cross-origin"
+    ' NON no-referrer: un POST di modulo da una pagina con no-referrer parte con Origin: null e il login (EnsureLoginPostOrigin) e il banner lo rifiuterebbero (403).
+    Public Const OriginOnlyReferrerPolicy As String = "strict-origin"
 
     Public Shared Function ReferrerPolicyFor(ByVal appRelativeVirtualPath As String) As String
         If appRelativeVirtualPath IsNot Nothing Then
-            For Each page As String In NoReferrerPages
-                If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return "no-referrer"
+            For Each page As String In OriginOnlyReferrerPages
+                If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return OriginOnlyReferrerPolicy
             Next
         End If
         Return DefaultReferrerPolicy

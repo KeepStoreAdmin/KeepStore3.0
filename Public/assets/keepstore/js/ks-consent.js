@@ -26,6 +26,7 @@
 
     for (var i = 0; i < openers.length; i++) {
         openers[i].hidden = false;
+        if (openers[i].parentNode && openers[i].parentNode.tagName === 'LI') { openers[i].parentNode.hidden = false; }
         openers[i].addEventListener('click', open);
     }
 
