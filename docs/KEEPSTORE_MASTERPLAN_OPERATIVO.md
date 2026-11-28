@@ -8,7 +8,7 @@
 
 **Revisioni.** ChatGPT: eseguita, accolto: decisione tardiva, ViewState del Literal, ID esatto, pagine private, cache e CSP unica; scartato: stato condiviso fra le due funzioni Allow (chiamanti disgiunti). Claude (Opus): eseguita, accolto: Render del master, solo anonimi, `LEFT_BOTTOM`, ID letto a parte (non nella query principale: su un database senza colonna il sito risponderebbe 421), webaffare senza CSP; seconda revisione Opus sul diff. Gate di certezza: PASS con limiti. Esecutore Sonnet 5.5 (scostamento compensato dalla revisione di Opus).
 
-**Prove.** Test nuovo `Test-GoogleStoreWidget.ps1`: 28 casi unitari, controlli sul sorgente, **mutanti 39/39** (due equivalenti scartati); misure nel browser della CSP.
+**Prove.** Test nuovo `Test-GoogleStoreWidget.ps1`: 28 casi unitari, controlli sul sorgente, **mutanti 44/44** (due equivalenti scartati); misure nel browser della CSP.
 
 **Limiti e residuo (NON AVVIATO).** Widget mai visto su un dominio verificato (sovrapposizioni sul cellulare non misurate); consenso e cookie Google (decide il PO); `google_merchant_id` accende anche il sondaggio; interruttore per applicazione IIS; scheda prodotto esclusa. **Alla consegna futura:** `KeepStoreGoogleStoreWidget.vb`, `KeepStoreGoogleStoreWidgetData.vb` (nuovi, prima), `KeepStoreContentSecurityPolicy.vb`, `KeepStoreSecurity.vb`, `Page.master`, `Page.master.vb`. CONSEGNA SERVER SOSPESA.
 

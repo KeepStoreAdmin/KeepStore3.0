@@ -94,6 +94,7 @@ Partial Class PageMaster
                                            Not Response.SuppressContent AndAlso Not IsLoginPostRejected(Context)
             If Not finalResponse Then Return
             If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return
+            If Context.Session Is Nothing Then Return
             If CurrentLoginIdSafe() > 0 Then Return
 
             Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)

@@ -54,8 +54,10 @@ function Get-SourceFailures([string]$csp, [string]$w, [string]$data, [string]$se
     $f = New-Object System.Collections.Generic.List[string]
     if ($mvb -notmatch 'Protected Overrides Sub Render\(ByVal writer As System\.Web\.UI\.HtmlTextWriter\)[\s\S]{0,300}PrepareGoogleStoreWidget\(\)[\s\S]{0,120}MyBase\.Render\(writer\)') { $f.Add('S1 il widget si decide nel Render del master, subito prima di MyBase.Render') }
     $prep = Get-Body $mvb 'Private Sub PrepareGoogleStoreWidget\(\)'
-    $gates = @('litGoogleStoreWidget.Text = String.Empty', 'KeepStoreGoogleStoreWidget.IsEnabled()', 'Request.HttpMethod', 'Response.StatusCode = 200', 'Response.IsRequestBeingRedirected', 'Response.RedirectLocation', 'Response.SuppressContent', 'IsLoginPostRejected(Context)',
-               'KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath)', 'CurrentLoginIdSafe() > 0', 'KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(', 'If merchantId.Length = 0 Then Return', 'KeepStoreGoogleStoreWidget.BuildScript(', 'KeepStoreGoogleStoreWidget.PositionFor(')
+    $gates = @('litGoogleStoreWidget.Text = String.Empty', 'If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return', 'If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return', 'IsLoginPostRejected(Context)',
+               'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return', 'If Context.Session Is Nothing Then Return', 'If CurrentLoginIdSafe() > 0 Then Return', 'If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return',
+               'KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(', 'If merchantId.Length = 0 Then Return', 'KeepStoreGoogleStoreWidget.BuildScript(', 'KeepStoreGoogleStoreWidget.PositionFor(', 'If script.Length = 0 Then Return')
+    if ($prep -notmatch '\(Response\.StatusCode = 200\) AndAlso Not Response\.IsRequestBeingRedirected AndAlso String\.IsNullOrEmpty\(Response\.RedirectLocation\) AndAlso\s+Not Response\.SuppressContent AndAlso Not IsLoginPostRejected\(Context\)') { $f.Add('S2b la risposta deve essere finale: 200, non rediretta, senza indirizzo di redirect, non soppressa, login non rifiutato (tutte insieme)') }
     foreach ($g in $gates) { if (-not $prep.Contains($g)) { $f.Add('S2 PrepareGoogleStoreWidget deve contenere: ' + $g) } }
     if ($prep -notmatch 'litGoogleStoreWidget\.Text = String\.Empty[\s\S]*IsEnabled\(\)') { $f.Add('S3 il segnaposto si azzera prima di ogni decisione') }
     if ($prep -notmatch 'If Not KeepStoreSecurity\.AllowGoogleStoreWidget\(Response\) Then Return[\s\S]{0,200}litGoogleStoreWidget\.Text = script') { $f.Add('S4 prima la CSP, poi il Literal; se la CSP non si imposta niente snippet') }
@@ -131,6 +133,11 @@ try {
         @('csp-non-controllata', 'mvb', 'If Not KeepStoreSecurity.AllowGoogleStoreWidget(Response) Then Return', 'KeepStoreSecurity.AllowGoogleStoreWidget(Response)'),
         @('segnaposto-non-azzerato', 'mvb', ('        litGoogleStoreWidget.Text = String.Empty'+[char]10+'        Try'), '        Try'),
         @('posizione-fissa-a-destra', 'mvb', 'KeepStoreGoogleStoreWidget.PositionFor(whatsAppOnLeft)', '"RIGHT_BOTTOM"'),
+        @('anonimo-invertito', 'mvb', 'If CurrentLoginIdSafe() > 0 Then Return', 'If Not CurrentLoginIdSafe() > 0 Then Return'),
+        @('interruttore-invertito', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return', 'If KeepStoreGoogleStoreWidget.IsEnabled() Then Return'),
+        @('pagina-invertita', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return', 'If KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return'),
+        @('risposta-finale-in-or', 'mvb', '(Response.StatusCode = 200) AndAlso Not Response.IsRequestBeingRedirected', '(Response.StatusCode = 200) OrElse Not Response.IsRequestBeingRedirected'),
+        @('sessione-assente-ammessa', 'mvb', 'If Context.Session Is Nothing Then Return', ''),
         @('segnaposto-con-viewstate', 'mas', '<asp:Literal ID="litGoogleStoreWidget" runat="server" EnableViewState="False" />', '<asp:Literal ID="litGoogleStoreWidget" runat="server" />')
     )
     if (-not $SkipMutants -and $failures.Count -eq 0) {

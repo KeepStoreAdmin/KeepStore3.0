@@ -37,7 +37,9 @@ Task `GCR-BADGE-1A` (28/11/2026). Stato: **SOURCE, nulla pubblicato, SPENTO di d
 3. **`google_merchant_id` accende anche il sondaggio.** Compilare l'ID per avere il widget invia a Google anche l'e-mail di chi compra, dopo ogni ordine (la finestra del sondaggio); non c'e un interruttore proprio.
 4. **Informativa privacy:** va aggiornata (widget del negozio e sondaggio di Google).
 5. **Prova sul dominio verificato.** Il widget non si mostra su `localhost`: la vista reale (dimensioni, sovrapposizione con minicarrello, menu, filtri e notifiche sul cellulare) non e stata vista. Dopo averlo acceso guardare HOME e catalogo su cellulare e computer.
-6. Il widget dipende dal programma «Qualita del negozio»: senza dati Google mostra «Nessuna valutazione disponibile».
+6. **Alla prima accensione** apri la console del browser su HOME e catalogo: non devono comparire messaggi «violates the following Content Security Policy». La CSP allarga solo script e finestra (iframe); se il widget caricasse nella pagina immagini o font di Google verrebbero bloccati: in quel caso rimetti l'interruttore su spento e dimmelo.
+7. Su un sito senza CSP dal modulo (oggi webaffare.it) il widget compare solo dove la pagina imposta la CSP da sola (il catalogo) e non nella HOME: e sicuro, ma diverso.
+8. Il widget dipende dal programma «Qualita del negozio»: senza dati Google mostra «Nessuna valutazione disponibile».
 
 ## Limiti
 
