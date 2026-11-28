@@ -218,6 +218,65 @@ Public Module MetaPixelConsentHarness
         Check(KeepStoreMetaPixel.BuildPixelScript("abc", wantCall) = "" AndAlso KeepStoreMetaPixel.BuildPixelScript(Nothing, wantCall) = "", "ViewContent: senza ID valido nessuno snippet")
         Check(KeepStoreMetaPixel.BuildPixelScript("1234567890123456", "alert(1)") = px, "ViewContent: una chiamata non prevista non entra nello snippet")
 
+        ' --- pixel: Purchase (META-PIXEL-1C) ---
+        Dim ids As New List(Of Integer)()
+        ids.Add(5) : ids.Add(9) : ids.Add(5) : ids.Add(0) : ids.Add(-3) : ids.Add(12)
+        Check(KeepStoreMetaPixel.BuildPurchaseCall(123, 12.3D, ids) = "fbq('track','Purchase',{content_ids:['5','9','12'],content_type:'product',value:12.30,currency:'EUR'},{eventID:'123'});", "Purchase: id articolo distinti e positivi come testo, valore, EUR, eventID del documento")
+        Check(KeepStoreMetaPixel.BuildPurchaseCall(7, 69.95997D, ids).Contains("value:69.96,"), "Purchase: totale a 5 decimali arrotondato al centesimo")
+        Check(KeepStoreMetaPixel.BuildPurchaseCall(7, 0.005D, ids).Contains("value:0.01,") AndAlso KeepStoreMetaPixel.BuildPurchaseCall(7, 0.004D, ids) = "", "Purchase: mezzo centesimo verso l'alto e 0.004 senza evento")
+        Check(KeepStoreMetaPixel.BuildPurchaseCall(7, 999999.994D, ids).Contains("value:999999.99,") AndAlso KeepStoreMetaPixel.BuildPurchaseCall(7, 999999.995D, ids) = "" AndAlso KeepStoreMetaPixel.BuildPurchaseCall(7, 0D, ids) = "" AndAlso KeepStoreMetaPixel.BuildPurchaseCall(7, -1D, ids) = "", "Purchase: soglie dopo l'arrotondamento")
+        Check(KeepStoreMetaPixel.BuildPurchaseCall(0, 10D, ids) = "" AndAlso KeepStoreMetaPixel.BuildPurchaseCall(-1, 10D, ids) = "", "Purchase: documento non valido senza evento")
+        Check(KeepStoreMetaPixel.BuildPurchaseCall(7, 10D, Nothing) = "fbq('track','Purchase',{value:10.00,currency:'EUR'},{eventID:'7'});" AndAlso KeepStoreMetaPixel.BuildPurchaseCall(7, 10D, New List(Of Integer)()) = "fbq('track','Purchase',{value:10.00,currency:'EUR'},{eventID:'7'});", "Purchase: senza articoli solo valore e valuta")
+        Dim manyIds As New List(Of Integer)()
+        For n As Integer = 1 To 80
+            manyIds.Add(n)
+        Next
+        Check(CountOf(KeepStoreMetaPixel.BuildPurchaseCall(7, 10D, manyIds), "','") = 50 AndAlso KeepStoreMetaPixel.BuildPurchaseCall(7, 10D, manyIds).Contains("'50'],") AndAlso Not KeepStoreMetaPixel.BuildPurchaseCall(7, 10D, manyIds).Contains("'51'"), "Purchase: al massimo 50 articoli")
+        Dim keptCulture2 As CultureInfo = System.Threading.Thread.CurrentThread.CurrentCulture
+        Dim cultureOk2 As Boolean = True
+        For Each cname2 As String In New String() {"it-IT", "ar-SA", "fr-FR"}
+            System.Threading.Thread.CurrentThread.CurrentCulture = New CultureInfo(cname2)
+            If KeepStoreMetaPixel.BuildPurchaseCall(1234, 1234.5D, ids) <> "fbq('track','Purchase',{content_ids:['5','9','12'],content_type:'product',value:1234.50,currency:'EUR'},{eventID:'1234'});" Then cultureOk2 = False
+        Next
+        System.Threading.Thread.CurrentThread.CurrentCulture = keptCulture2
+        Check(cultureOk2, "Purchase: la cultura del server non cambia il formato")
+
+        ' predicato del pagamento: ordine (tipo 4) offline sempre, online solo se pagato; mai un preventivo
+        Check(KeepStoreMetaPixel.IsPurchaseAllowed(4, False, False) AndAlso KeepStoreMetaPixel.IsPurchaseAllowed(4, False, True) AndAlso KeepStoreMetaPixel.IsPurchaseAllowed(4, True, True), "Purchase: ordine offline o online pagato")
+        Check(Not KeepStoreMetaPixel.IsPurchaseAllowed(4, True, False), "Purchase: ordine online non pagato non conta")
+        Check(Not KeepStoreMetaPixel.IsPurchaseAllowed(2, False, True) AndAlso Not KeepStoreMetaPixel.IsPurchaseAllowed(0, False, False) AndAlso Not KeepStoreMetaPixel.IsPurchaseAllowed(3, True, True), "Purchase: un documento diverso da un ordine non conta")
+
+        ' pagine: le pagine d'ordine NON sono pagine del pixel normale (niente PageView con l'indirizzo sensibile)
+        Check(KeepStoreMetaPixel.IsPurchasePage("~/ordine.aspx") AndAlso KeepStoreMetaPixel.IsPurchasePage("~/DOCUMENTIDETTAGLIO.ASPX") AndAlso Not KeepStoreMetaPixel.IsPurchasePage("~/default.aspx") AndAlso Not KeepStoreMetaPixel.IsPurchasePage("~/articolo.aspx") AndAlso Not KeepStoreMetaPixel.IsPurchasePage("~/ordine_coupon.aspx") AndAlso Not KeepStoreMetaPixel.IsPurchasePage("~/carrello.aspx") AndAlso Not KeepStoreMetaPixel.IsPurchasePage(Nothing), "Purchase: solo ordine e dettaglio documento")
+        Check(Not KeepStoreMetaPixel.IsPixelPage("~/ordine.aspx") AndAlso Not KeepStoreMetaPixel.IsPixelPage("~/documentidettaglio.aspx"), "Purchase: le pagine d'ordine non sono pagine del PageView")
+
+        ' deposito e lettura
+        Dim pItems As New System.Collections.Hashtable()
+        Dim pdata As New KeepStoreMetaPixel.PurchaseData(123, 4, 55L, 12.3D, ids)
+        Check(KeepStoreMetaPixel.TakePurchase(pItems, "~/ordine.aspx") Is Nothing AndAlso KeepStoreMetaPixel.TakePurchase(Nothing, "~/ordine.aspx") Is Nothing, "Purchase: senza deposito niente")
+        KeepStoreMetaPixel.DepositPurchase(pItems, pdata)
+        Dim taken As KeepStoreMetaPixel.PurchaseData = KeepStoreMetaPixel.TakePurchase(pItems, "~/ordine.aspx")
+        Check(taken IsNot Nothing AndAlso taken.DocumentId = 123 AndAlso taken.CompanyId = 4 AndAlso taken.UtentiId = 55L AndAlso KeepStoreMetaPixel.TakePurchase(pItems, "~/documentidettaglio.aspx") IsNot Nothing, "Purchase: deposito letto sulle due pagine d'ordine")
+        Check(KeepStoreMetaPixel.TakePurchase(pItems, "~/default.aspx") Is Nothing AndAlso KeepStoreMetaPixel.TakePurchase(pItems, "~/articolo.aspx") Is Nothing AndAlso KeepStoreMetaPixel.TakePurchase(pItems, Nothing) Is Nothing, "Purchase: su ogni altra pagina niente")
+        Dim pBad As New System.Collections.Hashtable()
+        pBad(KeepStoreMetaPixel.PurchaseItemsKey) = "fbq('track','Purchase');"
+        Check(KeepStoreMetaPixel.TakePurchase(pBad, "~/ordine.aspx") Is Nothing, "Purchase: un valore di altro tipo non esce")
+        Dim pNone As New System.Collections.Hashtable()
+        KeepStoreMetaPixel.DepositPurchase(pNone, New KeepStoreMetaPixel.PurchaseData(0, 4, 55L, 10D, ids))
+        KeepStoreMetaPixel.DepositPurchase(pNone, New KeepStoreMetaPixel.PurchaseData(5, 0, 55L, 10D, ids))
+        KeepStoreMetaPixel.DepositPurchase(pNone, New KeepStoreMetaPixel.PurchaseData(5, 4, 55L, 0D, ids))
+        KeepStoreMetaPixel.DepositPurchase(pNone, Nothing)
+        Check(pNone.Count = 0, "Purchase: dati non validi non si depositano")
+
+        ' snippet solo-Purchase: autoConfig falso prima di init, nessun PageView, una sola chiamata
+        Dim pcall As String = KeepStoreMetaPixel.BuildPurchaseCall(123, 12.3D, ids)
+        Dim ps As String = KeepStoreMetaPixel.BuildPurchaseOnlyScript("1234567890123456", pcall)
+        Dim jAuto As Integer = ps.IndexOf("fbq('set','autoConfig',false,'1234567890123456');", StringComparison.Ordinal)
+        Dim jInit As Integer = ps.IndexOf("fbq('init','1234567890123456');", StringComparison.Ordinal)
+        Dim jPur As Integer = ps.IndexOf("fbq('track','Purchase',", StringComparison.Ordinal)
+        Check(jAuto > 0 AndAlso jInit > jAuto AndAlso jPur > jInit AndAlso Not ps.Contains("PageView") AndAlso CountOf(ps, "fbq('track'") = 1 AndAlso CountOf(ps, "<script") = 1 AndAlso Not ps.Contains("noscript") AndAlso ps.Contains("https://connect.facebook.net/en_US/fbevents.js"), "Purchase: snippet senza PageView, autoConfig falso prima di init")
+        Check(KeepStoreMetaPixel.BuildPurchaseOnlyScript("abc", pcall) = "" AndAlso KeepStoreMetaPixel.BuildPurchaseOnlyScript(Nothing, pcall) = "" AndAlso KeepStoreMetaPixel.BuildPurchaseOnlyScript("1234567890123456", "") = "" AndAlso KeepStoreMetaPixel.BuildPurchaseOnlyScript("1234567890123456", "alert(1)") = "" AndAlso KeepStoreMetaPixel.BuildPurchaseOnlyScript("1234567890123456", Nothing) = "", "Purchase: senza ID o evento valido nessuno snippet")
+
         Console.WriteLine("failures=" & failures.ToString(CultureInfo.InvariantCulture))
         Return If(failures = 0, 0, 1)
     End Function

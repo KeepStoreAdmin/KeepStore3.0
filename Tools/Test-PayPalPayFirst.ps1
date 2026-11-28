@@ -84,7 +84,7 @@ function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord,
     $iFinishFn = $ord.IndexOf('Private Sub HandlePayFirstFinishGet', [StringComparison]::Ordinal)
     $finishRegion = ''
     if ($iFinishFn -ge 0) { $iNext = $ord.IndexOf('Private Sub RedirectToPayFirstDocument', $iFinishFn, [StringComparison]::Ordinal); if ($iNext -gt $iFinishFn) { $finishRegion = $ord.Substring($iFinishFn, $iNext - $iFinishFn) } }
-    [void]$list.Add(@{ Name = 'G13 il pixel non parte nel pay-first (ne dopo il commit ne nella ripresa)'; Ok = (($ord.Contains('If Not payFirst AndAlso articoliIdGlobali <> "" Then facebook_pixel(articoliIdGlobali)')) -and ($finishRegion.Length -gt 0) -and ($finishRegion -notmatch 'facebook_pixel')) })
+    [void]$list.Add(@{ Name = 'G13 il vecchio pixel non esiste piu e nel pay-first il checkout scrive solo il marcatore di Purchase (l''evento parte alla ricevuta, solo a incasso Pagato=1)'; Ok = (($ord -notmatch 'facebook_pixel|fbq\(|ks_fb_pixel') -and ($ord.Contains('KeepStoreMetaPixelPurchase.MarkPending(Me.Session, orderIdentity.CompanyId, orderIdentity.UtentiId, id)')) -and ($finishRegion.Length -gt 0) -and ($finishRegion -notmatch 'facebook_pixel|fbq\(|MarkPending')) })
     [void]$list.Add(@{ Name = 'G14 ordine.aspx annulla un''autorizzazione solo con il servizio (una volta, a fine richiesta) e mai con RecordVoiding generico'; Ok = (($ord -notmatch 'RecordVoiding(?!Unbound)') -and (([regex]::Matches($ord, 'VoidAuthorized\(')).Count -eq 1)) })
     [void]$list.Add(@{ Name = 'G15 nessun parametro della richiesta decide il pay-first (niente pp=1)'; Ok = ($ord -notmatch '"pp"') })
     $c1 = ([regex]::Matches($ord, 'RedirectToOrderConfirmation\(checkoutRequestId, orderIdentity\)')).Count

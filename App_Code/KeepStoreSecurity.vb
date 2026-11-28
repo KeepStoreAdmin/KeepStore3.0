@@ -106,7 +106,22 @@ Public Module KeepStoreSecurity
     Public Sub AllowGoogleCustomerReviews(resp As HttpResponse)
         If resp Is Nothing Then Return
         SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())
+        ' META-PIXEL-1C: il master ricompone la CSP nel Render con i bit di tutti i terzi: senza questa nota cancellerebbe quella del sondaggio sulle stesse pagine.
+        Try
+            If HttpContext.Current IsNot Nothing Then HttpContext.Current.Items(GoogleSurveyItemsKey) = True
+        Catch
+        End Try
     End Sub
+
+    Public Const GoogleSurveyItemsKey As String = "KeepStore:Csp:GoogleSurvey"
+
+    Public Function IsGoogleSurveyRequested(context As HttpContext) As Boolean
+        Try
+            Return context IsNot Nothing AndAlso context.Items(GoogleSurveyItemsKey) IsNot Nothing AndAlso CBool(context.Items(GoogleSurveyItemsKey))
+        Catch
+            Return False
+        End Try
+    End Function
 
     ' Terzi sulla stessa pagina (GCR-BADGE-1A, META-PIXEL-1A), chiamata dal solo Page.master nel Render: UNA sola chiamata con i bit di tutti i terzi che la pagina usa
     ' (KeepStoreContentSecurityPolicy.Compose), perche SafeSetHeader sostituisce l'intestazione e due chiamate si cancellerebbero. Allarga la CSP SOLO se la risposta ne ha gia una

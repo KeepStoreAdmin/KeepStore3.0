@@ -29,6 +29,12 @@ $pxSrc = Read-Repo 'App_Code\KeepStoreMetaPixel.vb'
 $policySrc = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'
 $artSrc = Read-Repo 'articolo.aspx.vb'
 $artAspx = Read-Repo 'articolo.aspx'
+$ppSrc = Read-Repo 'App_Code\KeepStoreMetaPixelPurchase.vb'
+$ordVb = Read-Repo 'ordine.aspx.vb'
+$ordAsp = Read-Repo 'ordine.aspx'
+$docVb = Read-Repo 'documentidettaglio.aspx.vb'
+$aggAsp = Read-Repo 'aggiungi.aspx'
+$aggVb = Read-Repo 'aggiungi.aspx.vb'
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('KsMeta-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $failures = New-Object System.Collections.Generic.List[string]
@@ -129,6 +135,54 @@ function Get-SourceFailures($s) {
     if ($rp -match 'CreateContext\(|Session|_priceDisplayContext') { $f.Add('V9b il risolutore pubblico non usa il contesto del visitatore') }
     if ([regex]::Matches($s.art, 'ResolvePublicProductPromotion\(').Count -ne 2) { $f.Add('V7 il risolutore pubblico ha una sola chiamata (nel getter) e la definizione') }
     if ($s.art -match "fbq\(" -or $s.artAspx -match "fbq\(" -or $s.mvb -match "fbq\(" -or $s.mas -match "fbq\(") { $f.Add('V8 nessun altro fbq nella scheda prodotto e nel master') }
+    # META-PIXEL-1C: Purchase
+    foreach ($g in @("If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then",
+                     'purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, path)',
+                     'If purchase IsNot Nothing AndAlso purchase.CompanyId = MetaPixelCompanyIdForThisRequest() Then',
+                     'pixelScript = KeepStoreMetaPixel.BuildPurchaseOnlyScript(pixelId, KeepStoreMetaPixel.BuildPurchaseCall(purchase.DocumentId, purchase.Total, purchase.ArticleIds))',
+                     'Dim surveyBit As Integer = If(KeepStoreSecurity.IsGoogleSurveyRequested(Context), KeepStoreContentSecurityPolicy.FlagGoogleSurvey, 0)',
+                     'If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit) Then Return',
+                     'If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)')) {
+        if (-not $third.Contains($g)) { $f.Add('P1 PrepareThirdPartyScripts deve contenere: ' + $g) }
+    }
+    $iGate = $third.IndexOf('KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit)')
+    $iText = $third.IndexOf('litMetaPixel.Text = pixelScript')
+    $iClear = $third.IndexOf('KeepStoreMetaPixelPurchase.ClearPending(')
+    if (-not ($iGate -ge 0 -and $iText -gt $iGate -and $iClear -gt $iText) -or ([regex]::Matches($s.mvb, 'KeepStoreMetaPixelPurchase\.ClearPending\(')).Count -ne 1) { $f.Add('P1b il marcatore si consuma una sola volta, nel master, dopo il gate della CSP e lo snippet') }
+    $pm = Get-Body $s.pp 'Public Shared Sub MarkPending\('
+    foreach ($g in @('If Not KeepStoreMetaPixel.IsEnabled() Then Return', 'Dim key As String = KeepStoreGoogleCustomerReviews.PendingKey(companyId, utentiId, documentId)', 'PendingSessionKey) = KeepStoreGoogleCustomerReviews.PendingAdd(')) {
+        if (-not $pm.Contains($g)) { $f.Add('P2 MarkPending deve contenere: ' + $g) }
+    }
+    if (-not $s.pp.Contains('PendingSessionKey As String = "KeepStore:MetaPixel:Purchase"')) { $f.Add('P2b la chiave di sessione non e quella di Google') }
+    $pl = Get-Body $s.pp 'Public Shared Function TryLoad\('
+    foreach ($g in @('If conn Is Nothing OrElse Not KeepStoreMetaPixel.IsEnabled() Then Return Nothing',
+                     'If Not IsPending(session, companyId, utentiId, documentId) Then Return Nothing',
+                     'WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId LIMIT 1',
+                     'CAST(COALESCE(pie.TotaleDocumento,0) AS DECIMAL(15,5))',
+                     'paid = (Convert.ToInt32(dr("pagato"), CultureInfo.InvariantCulture) = 1)',
+                     'If Not KeepStoreMetaPixel.IsPurchaseAllowed(documentType, online, paid) Then Return Nothing',
+                     'COALESCE(SpGratis,0)=0', 'COALESCE(ArticoliId,0)>0')) {
+        if (-not $pl.Contains($g)) { $f.Add('P3 TryLoad deve contenere: ' + $g) }
+    }
+    if ($pl -match 'ClearPending\(' -or $pl -match '(?i)payreturn|Session\(') { $f.Add('P3b TryLoad non consuma il marcatore e non guarda payreturn') }
+    $pd = Get-Body $s.pp 'Public Shared Sub TryDeposit\('
+    foreach ($g in @('KeepStoreMetaPixel.DepositPurchase(context.Items, data)', 'context.Response.Cache.SetCacheability(HttpCacheability.Private)', 'context.Response.Cache.SetNoStore()')) {
+        if (-not $pd.Contains($g)) { $f.Add('P4 TryDeposit deve contenere: ' + $g) }
+    }
+    $iMk = $s.ordvb.IndexOf('KeepStoreMetaPixelPurchase.MarkPending(Me.Session, orderIdentity.CompanyId, orderIdentity.UtentiId, id)')
+    $iCm = $s.ordvb.IndexOf('commitCompleted = True')
+    if ($iCm -lt 0 -or $iMk -le $iCm -or ([regex]::Matches($s.ordvb, 'KeepStoreMetaPixelPurchase\.MarkPending\(')).Count -ne 1 -or -not $s.ordvb.Contains("If TipoDoc = KeepStoreMetaPixel.OrderDocumentType Then`n                    KeepStoreMetaPixelPurchase.MarkPending(")) { $f.Add('P5 il marcatore si scrive una volta, dopo il commit, solo per un ordine') }
+    $rc = Get-Body $s.ordvb 'Private Function RenderCompletedOrder\('
+    if (-not $rc.Contains("If documentType = KeepStoreMetaPixel.OrderDocumentType Then`n            KeepStoreMetaPixelPurchase.TryDeposit(conn, HttpContext.Current, documentId, ownerUtentiId, identity.CompanyId)") -or ([regex]::Matches($s.ordvb, 'KeepStoreMetaPixelPurchase\.TryDeposit\(')).Count -ne 1) { $f.Add('P6 la ricevuta deposita i dati una sola volta, solo per un ordine, con utente e azienda dell identita') }
+    if (($s.ordvb + $s.ordasp + $s.aggvb + $s.aggasp) -match '(?i)facebook|fbq\(|ks_fb_pixel|idsFbPixelsSku') { $f.Add('P7 nessun vecchio pixel in ordine e aggiungi') }
+    if (-not $s.docvb.Contains("TryRenderGoogleCustomerReviewsOptIn(_authorizedDocumentId)`n            TryDepositMetaPixelPurchase(_authorizedDocumentId)") -or ([regex]::Matches($s.docvb, 'TryDepositMetaPixelPurchase\(')).Count -ne 2) { $f.Add('P8 documentidettaglio deposita una volta, nel primo caricamento') }
+    $dd = Get-Body $s.docvb 'Private Sub TryDepositMetaPixelPurchase\('
+    foreach ($g in @('If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent() Then Return', 'If _authorizedIdentity Is Nothing Then Return', 'KeepStoreMetaPixelPurchase.TryDeposit(c, HttpContext.Current, idDocumento, _authorizedIdentity.UtentiId, _authorizedIdentity.CompanyId)')) {
+        if (-not $dd.Contains($g)) { $f.Add('P8b TryDepositMetaPixelPurchase deve contenere: ' + $g) }
+    }
+    if ($dd -match '(?i)payreturn') { $f.Add('P8c il deposito non dipende da payreturn') }
+    $ag = Get-Body $s.sec 'Public Sub AllowGoogleCustomerReviews\('
+    if (-not $ag.Contains('HttpContext.Current.Items(GoogleSurveyItemsKey) = True') -or -not $s.sec.Contains('Public Const GoogleSurveyItemsKey As String = "KeepStore:Csp:GoogleSurvey"') -or -not $s.sec.Contains('CBool(context.Items(GoogleSurveyItemsKey))')) { $f.Add('P9 il sondaggio di Google annota la richiesta e il master la legge') }
     return $f
 }
 
@@ -140,11 +194,11 @@ try {
     else { Write-Host ('  ok   A1 casi unitari: ' + (@($r.Lines | Where-Object { $_ -like 'ok *' }).Count)) }
 
     Write-Host '(B) sorgente'
-    $src = @{ csp = $cspSrc; con = $conSrc; px = $pxSrc; data = $dataSrc; sec = $secSrc; mvb = $mvbSrc; mas = $masSrc; cons = $consSrc; foot = $footSrc; css = $cssSrc; js = $jsSrc; host = $hostSrc; tenant = $tenantSrc; policy = $policySrc; art = $artSrc; artAspx = $artAspx }
+    $src = @{ csp = $cspSrc; con = $conSrc; px = $pxSrc; data = $dataSrc; sec = $secSrc; mvb = $mvbSrc; mas = $masSrc; cons = $consSrc; foot = $footSrc; css = $cssSrc; js = $jsSrc; host = $hostSrc; tenant = $tenantSrc; policy = $policySrc; art = $artSrc; artAspx = $artAspx; pp = $ppSrc; ordvb = $ordVb; ordasp = $ordAsp; docvb = $docVb; aggasp = $aggAsp; aggvb = $aggVb }
     $sf = @(Get-SourceFailures $src)
     foreach ($x in $sf) { Add-Failure $x }
     if ($sf.Count -eq 0) { Write-Host '  ok   B controlli sul sorgente' }
-    $thirdCallers = @(Get-ChildItem -LiteralPath $repo -Recurse -Include *.vb -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.claude|\.ai-review|Tools|\.git)\\' } | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'KeepStoreMetaPixel\.BuildPixelScript' } | ForEach-Object { $_.Name })
+    $thirdCallers = @(Get-ChildItem -LiteralPath $repo -Recurse -Include *.vb -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.claude|\.ai-review|Tools|\.git)\\' } | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'KeepStoreMetaPixel\.(BuildPixelScript|BuildPurchaseOnlyScript)' } | ForEach-Object { $_.Name })
     if ($thirdCallers.Count -ne 1 -or $thirdCallers[0] -ne 'Page.master.vb') { Add-Failure ('B20 chi emette il pixel: ' + ($thirdCallers -join ',')) } else { Write-Host '  ok   B20 il pixel si emette solo da Page.master' }
 
     # (C) mutanti
@@ -266,6 +320,49 @@ try {
         @('vc-getter-senza-cache', 'art', 'If _publicPromotionResolved Then Return _publicPromotion', ''),
         @('vc-getter-mai-segnato', 'art', '        _publicPromotionResolved = True', ''),
         @('vc-jsonld-risolve-da-solo', 'art', 'GetPublicPromotionOnce(row, tenant)'+[char]10+'            Dim publicResolved', 'ResolvePublicProductPromotion(row, tenant)'+[char]10+'            Dim publicResolved'),
+        @('pu-pagato-ignorato', 'px', 'Return (Not paymentOnline) OrElse paid', 'Return True'),
+        @('pu-offline-non-conta', 'px', 'Return (Not paymentOnline) OrElse paid', 'Return paid'),
+        @('pu-preventivo-conta', 'px', 'If documentType <> OrderDocumentType Then Return False', ''),
+        @('pu-tipo-ordine-diverso', 'px', 'Public Const OrderDocumentType As Integer = 4', 'Public Const OrderDocumentType As Integer = 2'),
+        @('pu-pagina-carrello', 'px', '{"~/ordine.aspx", "~/documentidettaglio.aspx"}', '{"~/ordine.aspx", "~/documentidettaglio.aspx", "~/carrello.aspx"}'),
+        @('pu-pagina-ordine-col-pageview', 'px', '{"~/default.aspx", "~/articoli.aspx", ProductPage}', '{"~/default.aspx", "~/articoli.aspx", ProductPage, "~/ordine.aspx"}'),
+        @('pu-evento-libero-nello-snippet', 'px', ' OrElse Not purchaseCall.StartsWith(PurchasePrefix, StringComparison.Ordinal) Then Return String.Empty', ' Then Return String.Empty'),
+        @('pu-snippet-con-pageview', 'px', ('        sb.AppendLine("fbq(''init'',''" & pixelId & "'');")'+[char]10+'        sb.AppendLine(purchaseCall)'), ('        sb.AppendLine("fbq(''init'',''" & pixelId & "'');")'+[char]10+'        sb.AppendLine("fbq(''track'',''PageView'');")'+[char]10+'        sb.AppendLine(purchaseCall)')),
+        @('pu-evento-prima-di-init', 'px', ('        sb.AppendLine("fbq(''init'',''" & pixelId & "'');")'+[char]10+'        sb.AppendLine(purchaseCall)'), ('        sb.AppendLine(purchaseCall)'+[char]10+'        sb.AppendLine("fbq(''init'',''" & pixelId & "'');")')),
+        @('pu-senza-arrotondamento', 'px', 'Dim rounded As Decimal = Math.Round(total, 2, MidpointRounding.AwayFromZero)', 'Dim rounded As Decimal = total'),
+        @('pu-arrotondamento-al-pari', 'px', 'Math.Round(total, 2, MidpointRounding.AwayFromZero)', 'Math.Round(total, 2, MidpointRounding.ToEven)'),
+        @('pu-articoli-doppi', 'px', 'If id > 0 AndAlso Not result.Contains(id) Then', 'If id > 0 Then'),
+        @('pu-articoli-senza-limite', 'px', 'Private Const MaxPurchaseArticles As Integer = 50', 'Private Const MaxPurchaseArticles As Integer = 500'),
+        @('pu-senza-id-evento', 'px', ".Append("",currency:'EUR'},{eventID:'"")", ".Append("",currency:'EUR'},{x:'"")"),
+        @('pu-articolo-numero', 'px', 'sb.Append("''").Append(ids(i).ToString(CultureInfo.InvariantCulture)).Append("''")', 'sb.Append(ids(i).ToString(CultureInfo.InvariantCulture))'),
+        @('pu-deposito-senza-controllo', 'px', 'If BuildPurchaseCall(data.DocumentId, data.Total, data.ArticleIds).Length = 0 Then Return', ''),
+        @('pu-deposito-senza-azienda', 'px', 'If items Is Nothing OrElse data Is Nothing OrElse data.CompanyId <= 0 Then Return', 'If items Is Nothing OrElse data Is Nothing Then Return'),
+        @('pu-lettura-su-ogni-pagina', 'px', 'If items Is Nothing OrElse Not IsPurchasePage(appRelativeVirtualPath) Then Return Nothing', 'If items Is Nothing Then Return Nothing'),
+        @('pu-master-senza-consenso', 'mvb', 'AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then', 'AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then'),
+        @('pu-master-azienda-ignorata', 'mvb', ' AndAlso purchase.CompanyId = MetaPixelCompanyIdForThisRequest() Then', ' Then'),
+        @('pu-master-senza-bit-sondaggio', 'mvb', 'flags Or surveyBit) Then Return', 'flags) Then Return'),
+        @('pu-master-senza-consumo', 'mvb', 'If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)', ''),
+        @('pu-master-consumo-anche-senza-snippet', 'mvb', 'If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(', 'If purchase IsNot Nothing Then KeepStoreMetaPixelPurchase.ClearPending('),
+        @('pu-master-consumo-prima-del-gate', 'mvb', ('            Dim surveyBit As Integer ='), ('            KeepStoreMetaPixelPurchase.ClearPending(Context.Session, 0, 0, 0)'+[char]10+'            Dim surveyBit As Integer =')),
+        @('pu-master-azienda-del-documento-per-evento', 'mvb', 'purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, path)', 'purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, "~/ordine.aspx")'),
+        @('pu-marcatore-senza-interruttore', 'pp', ('            If Not KeepStoreMetaPixel.IsEnabled() Then Return'+[char]10+'            Dim key'), ('            Dim key')),
+        @('pu-carico-senza-marcatore', 'pp', 'If Not IsPending(session, companyId, utentiId, documentId) Then Return Nothing', ''),
+        @('pu-carico-senza-pagamento', 'pp', 'If Not KeepStoreMetaPixel.IsPurchaseAllowed(documentType, online, paid) Then Return Nothing', ''),
+        @('pu-carico-senza-utente', 'pp', 'WHERE d.id=?id AND d.UtentiId=?uid AND d.AziendeId=?aziendaId LIMIT 1', 'WHERE d.id=?id LIMIT 1'),
+        @('pu-carico-con-righe-gratis', 'pp', 'AND COALESCE(SpGratis,0)=0 ', ''),
+        @('pu-carico-pagato-da-sempre', 'pp', 'paid = (Convert.ToInt32(dr("pagato"), CultureInfo.InvariantCulture) = 1)', 'paid = True'),
+        @('pu-carico-consuma', 'pp', '            Return New KeepStoreMetaPixel.PurchaseData(', ('            ClearPending(session, companyId, utentiId, documentId)'+[char]10+'            Return New KeepStoreMetaPixel.PurchaseData(')),
+        @('pu-deposito-in-cache', 'pp', '            context.Response.Cache.SetNoStore()', ''),
+        @('pu-marcatore-per-un-preventivo', 'ordvb', ("If TipoDoc = KeepStoreMetaPixel.OrderDocumentType Then"+[char]10+"                    KeepStoreMetaPixelPurchase.MarkPending("), ("If True Then"+[char]10+"                    KeepStoreMetaPixelPurchase.MarkPending(")),
+        @('pu-ricevuta-senza-deposito', 'ordvb', 'KeepStoreMetaPixelPurchase.TryDeposit(conn, HttpContext.Current, documentId, ownerUtentiId, identity.CompanyId)', ''),
+        @('pu-ricevuta-deposito-per-preventivo', 'ordvb', 'If documentType = KeepStoreMetaPixel.OrderDocumentType Then', 'If True Then'),
+        @('pu-vecchio-pixel-ritorna', 'ordvb', 'KeepStoreMetaPixelPurchase.TryDeposit(conn, HttpContext.Current,', ('facebook_pixel(""0"")'+[char]10+'            KeepStoreMetaPixelPurchase.TryDeposit(conn, HttpContext.Current,')),
+        @('pu-vecchio-pixel-in-aggiungi', 'aggvb', '    Public Sub aggiungiInCarrello()', ('    Public Sub facebook_pixel(ByVal x As String)'+[char]10+'    End Sub'+[char]10+'    Public Sub aggiungiInCarrello()')),
+        @('pu-dettaglio-senza-deposito', 'docvb', ('            TryDepositMetaPixelPurchase(_authorizedDocumentId)'+[char]10), ''),
+        @('pu-dettaglio-solo-con-payreturn', 'docvb', 'If _authorizedIdentity Is Nothing Then Return', 'If _authorizedIdentity Is Nothing OrElse Request.QueryString("payreturn") <> "ok" Then Return'),
+        @('pu-dettaglio-senza-scope', 'docvb', ('        If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent() Then Return'+[char]10+'        If _authorizedIdentity Is Nothing Then Return'), ('        If _authorizedIdentity Is Nothing Then Return')),
+        @('pu-sondaggio-senza-nota', 'sec', 'If HttpContext.Current IsNot Nothing Then HttpContext.Current.Items(GoogleSurveyItemsKey) = True', ''),
+        @('pu-sondaggio-sempre-richiesto', 'sec', 'Return context IsNot Nothing AndAlso context.Items(GoogleSurveyItemsKey) IsNot Nothing AndAlso CBool(context.Items(GoogleSurveyItemsKey))', 'Return True'),
         @('vc-riga-non-riletta-sul-listino-pubblico', 'art', 'If _listino <> tenant.DefaultPriceListId Then', 'If False Then'),
         @('vc-contesto-del-visitatore', 'art', 'ProductPromotionEligibilityResolver.CreateAnonymousContext(', 'ProductPromotionEligibilityResolver.CreateContext(HttpContext.Current, GetCurrentAziendaId(), _listino, '),
         @('vc-quantita-diversa-da-uno', 'art', '_id, GetRowInt(publicRow, "TCid", selectedTcid), 1D,', '_id, GetRowInt(publicRow, "TCid", selectedTcid), 2D,'),

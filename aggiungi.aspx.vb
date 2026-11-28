@@ -110,25 +110,6 @@ Private Function IsPdpReturnUrl() As Boolean
 End Function
 
 
-    ' Dati utente per Facebook Pixel
-    Public firstName As String
-    Public lastName As String
-    Public email As String
-    Public phone As String
-    Public country As String
-    Public province As String
-    Public city As String
-    Public cap As String
-    Public facebook_pixel_id As String
-    Public utenteId As String = "-1"
-    Public idsFbPixelsSku As New Dictionary(Of String, String)
-
-    Private Function IsValidPixelId(ByVal pixelId As String) As Boolean
-        If String.IsNullOrEmpty(pixelId) Then Return False
-        Return Regex.IsMatch(pixelId, "^\d{5,20}$")
-    End Function
-
-
 
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.Load
         Dim articoliIdGlobali As String = String.Empty
@@ -331,11 +312,6 @@ End If
             End If
             CatalogAsyncCartSupport.CompleteExecution(HttpContext.Current, asyncSuccess, asyncArticleId, asyncTCId, asyncProductName)
             Return
-        End If
-
-        ' 6) Facebook Pixel (solo se abbiamo effettivamente aggiunto qualcosa)
-        If Not String.IsNullOrEmpty(articoliIdGlobali) Then
-            facebook_pixel(articoliIdGlobali)
         End If
 
         
@@ -1389,107 +1365,6 @@ End Function
         Dim rows = ExecuteQueryGetDataReader("id", "vcarrello", wherePart & " ORDER BY id DESC LIMIT 1", params)
         Return rows.Count > 0
     End Function
-
-    ' =======================================
-    '  FACEBOOK PIXEL (AddToCart)
-    ' =======================================
-    Public Sub facebook_pixel(ByVal articoliId As String)
-        ' Default: utente non identificato
-        utenteId = "-1"
-
-        ' Recupero id utente in modo sicuro
-        Dim utenteIdInt As Integer = -1
-        If Session("utentiid") IsNot Nothing Then
-            Integer.TryParse(Session("utentiid").ToString(), utenteIdInt)
-        End If
-
-        If utenteIdInt <= -1 Then
-            Exit Sub
-        End If
-
-        ' Dati utente
-        Dim paramsUtente As New Dictionary(Of String, String)
-        paramsUtente.Add("@id", utenteIdInt.ToString())
-
-        Dim dr = ExecuteQueryGetDataReader("ifnull(CognomeNome,'') as CognomeNome, RagioneSociale, ifnull(email,'') as email, coalesce(case when ifnull(cellulare,'') = '' then null else cellulare end,case when ifnull(telefono,'') = '' then null else telefono end,'') as telefono, ifnull(nazione,'') as nazione, ifnull(provincia,'') as provincia, ifnull(citta,'') as citta, ifnull(cap,'') as cap", "utenti", "WHERE id = @id", paramsUtente)
-
-        If dr.Count = 0 Then
-            Exit Sub
-        End If
-
-        Dim row = dr(0)
-        firstName = CStr(row("CognomeNome"))
-        lastName = CStr(row("RagioneSociale"))
-        email = CStr(row("email"))
-        phone = CStr(row("telefono"))
-        country = CStr(row("nazione"))
-        province = CStr(row("provincia"))
-        city = CStr(row("citta"))
-        cap = CStr(row("cap"))
-
-        utenteId = utenteIdInt.ToString()
-
-        ' Sanitizzo la lista di articoli per la clausola IN
-        Dim idList As New List(Of Integer)()
-        If Not String.IsNullOrEmpty(articoliId) Then
-            For Each part As String In articoliId.Split(","c)
-                Dim tmp As Integer
-                If Integer.TryParse(part.Trim(), tmp) AndAlso tmp > 0 Then
-                    If Not idList.Contains(tmp) Then
-                        idList.Add(tmp)
-                    End If
-                End If
-            Next
-        End If
-
-        If idList.Count = 0 Then
-            Exit Sub
-        End If
-
-        ' Preparo parametri per IN (@id0,@id1,...)
-        Dim paramsArt As New Dictionary(Of String, String)
-        paramsArt.Add("@aziendaId", Convert.ToString(Session("AziendaID")))
-        Dim inParams As New List(Of String)()
-
-        For idx As Integer = 0 To idList.Count - 1
-            Dim pname As String = "@id" & idx.ToString()
-            inParams.Add(pname)
-            paramsArt.Add(pname, idList(idx).ToString())
-        Next
-
-        Dim wherePart As String = "Left Join ks_fb_pixel_products on ks_fb_pixel_products.id_product = articoli.id "
-        wherePart &= "Left Join ks_fb_pixel on ks_fb_pixel_products.id_fb_pixel = ks_fb_pixel.id "
-        wherePart &= "WHERE articoli.id in (" & String.Join(",", inParams.ToArray()) & ") "
-        wherePart &= "And ks_fb_pixel.start_date<=CURDATE() "
-        wherePart &= "And ks_fb_pixel.stop_date>CURDATE() "
-        wherePart &= "And ks_fb_pixel.id_company = @aziendaId "
-        wherePart &= "Order by ks_fb_pixel_products.id_fb_pixel"
-
-        dr = ExecuteQueryGetDataReader("articoli.codice as sku, ks_fb_pixel.id_pixel", "articoli", wherePart, paramsArt)
-
-        Dim oldIdFbPixel As String = String.Empty
-        Dim sku As String = String.Empty
-
-        For Each subRow As Dictionary(Of String, Object) In dr
-            Dim newIdFbPixel As String = CStr(subRow("id_pixel"))
-
-            If newIdFbPixel <> oldIdFbPixel Then
-                If oldIdFbPixel <> String.Empty Then
-                    If IsValidPixelId(oldIdFbPixel) Then idsFbPixelsSku.Add(oldIdFbPixel, sku)
-                End If
-                oldIdFbPixel = newIdFbPixel
-                sku = String.Empty
-            Else
-                sku &= ","
-            End If
-
-            sku &= CStr(subRow("sku"))
-        Next
-
-        If oldIdFbPixel <> String.Empty Then
-            If IsValidPixelId(oldIdFbPixel) Then idsFbPixelsSku.Add(oldIdFbPixel, sku)
-        End If
-    End Sub
 
     Public Sub aggiungiInCarrello()
         ' placeholder storico, lasciato per compatibilità

@@ -180,6 +180,7 @@ Partial Class documentidettaglio
         ConfigurePayReturnMessage()
         If Not IsPostBack Then
             TryRenderGoogleCustomerReviewsOptIn(_authorizedDocumentId)
+            TryDepositMetaPixelPurchase(_authorizedDocumentId)
         End If
     End Sub
 
@@ -835,6 +836,21 @@ Partial Class documentidettaglio
         Return fallback
     End Function
 
+
+    ' META-PIXEL-1C: dati dell'evento Purchase dal database per questo documento, se il marcatore di sessione c'e e l'ordine e offline o pagato (Pagato=1). Nessun payreturn:
+    ' il parametro lo scrive anche il cliente e Banca Sella lo manda dal browser prima del callback. Il master decide se emettere e consuma il marcatore.
+    Private Sub TryDepositMetaPixelPurchase(ByVal idDocumento As Integer)
+        If idDocumento <> _authorizedDocumentId OrElse Not IsAuthorizedDocumentScopeCurrent() Then Return
+        If _authorizedIdentity Is Nothing Then Return
+        Try
+            Using c As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+                c.Open()
+                KeepStoreMetaPixelPurchase.TryDeposit(c, HttpContext.Current, idDocumento, _authorizedIdentity.UtentiId, _authorizedIdentity.CompanyId)
+            End Using
+        Catch
+            ' Fail-closed: nessun impatto sulla pagina del documento.
+        End Try
+    End Sub
 
     ' GCR-OPTIN-1A: attivazione di Recensioni dei clienti su Google al ritorno da un pagamento online (PayPal, Banca Sella). Il ritorno con payreturn=ok NON basta: il
     ' cliente puo scrivere quel parametro su un ordine vecchio. Serve il marcatore di sessione scritto dal checkout subito dopo la creazione dell'ordine, per questo documento,

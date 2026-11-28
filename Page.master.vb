@@ -122,6 +122,16 @@ Partial Class PageMaster
         End Try
     End Function
 
+    Private Function MetaPixelCompanyIdForThisRequest() As Integer
+        Try
+            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
+            If tenant Is Nothing Then Return 0
+            Return tenant.CompanyId
+        Catch
+            Return 0
+        End Try
+    End Function
+
     ' Terzi nella pagina (widget di Google, pixel di Meta, banner del consenso). Si decide QUI, a risposta finale (il PreRender del master e troppo presto: lo stato 421 e certe
     ' redirect si decidono dopo). La CSP si imposta UNA volta sola con i bit di tutti i terzi richiesti, PRIMA di assegnare gli snippet: se non si imposta correttamente non esce
     ' nessuno snippet. Il pixel esce SOLO con il consenso valido letto dal server; il banner solo se qualcosa chiede il consenso (interruttore acceso e ID valido), la pagina
@@ -139,13 +149,26 @@ Partial Class PageMaster
             If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)
             Dim pixelScript As String = String.Empty
             If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId, KeepStoreMetaPixel.TakeViewContentCall(Context.Items, path))
+            ' META-PIXEL-1C: sulle pagine d'ordine solo Purchase (nessun PageView: l'indirizzo porta il token o l'id del documento), per l'azienda dell'host e con il consenso.
+            Dim purchase As KeepStoreMetaPixel.PurchaseData = Nothing
+            If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPurchasePage(path) Then
+                purchase = KeepStoreMetaPixel.TakePurchase(Context.Items, path)
+                If purchase IsNot Nothing AndAlso purchase.CompanyId = MetaPixelCompanyIdForThisRequest() Then
+                    pixelScript = KeepStoreMetaPixel.BuildPurchaseOnlyScript(pixelId, KeepStoreMetaPixel.BuildPurchaseCall(purchase.DocumentId, purchase.Total, purchase.ArticleIds))
+                Else
+                    purchase = Nothing
+                End If
+            End If
 
             Dim flags As Integer = 0
             If widgetScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleStoreWidget
             If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel
-            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return
+            Dim surveyBit As Integer = If(KeepStoreSecurity.IsGoogleSurveyRequested(Context), KeepStoreContentSecurityPolicy.FlagGoogleSurvey, 0)
+            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags Or surveyBit) Then Return
             litGoogleStoreWidget.Text = widgetScript
             litMetaPixel.Text = pixelScript
+            ' Il marcatore di Purchase si consuma SOLO ora: snippet assegnato e CSP impostata (altrimenti resta per la prossima visita utile).
+            If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)
 
             If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then
                 Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)

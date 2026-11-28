@@ -31,18 +31,6 @@ End Sub
     Const Tls12 As SecurityProtocolType = DirectCast(_Tls12, SecurityProtocolType)
 
 
-    Public firstName As String
-    Public lastName As String
-    Public email As String
-    Public phone As String
-    Public country As String
-    Public province As String
-    Public city As String
-    Public cap As String
-
-    ' NB: nel markup ora usiamo pair.Key, quindi questa variabile non è più necessaria,
-    ' ma la lascio per compatibilità e per evitare effetti collaterali.
-    Public facebook_pixel_id As String
 
     ' PAYPAL-VOID-ON-STOCK-1A: tentativo pay-first esatto (chiave) della richiesta e, se la giacenza lo rifiuta dopo il rollback, tentativo da annullare fuori dal lock.
     Private payFirstAttemptKey As String = String.Empty
@@ -50,8 +38,6 @@ End Sub
     Private payFirstVoidCompanyId As Integer = 0
     Private payFirstVoidLoginId As Long = 0
 
-    Public utenteId As Integer = -1
-    Public idsFbPixelsSku As New Dictionary(Of String, String)
     Public redirect As String = ""
 
 ' === HARDENING: durable checkout token from carrello -> ordine (VB2012 safe) ===
@@ -696,21 +682,6 @@ End Sub
                " permettiPagamentoSuccessivo=" & permettiPagamentoSuccessivo.ToString(CultureInfo.InvariantCulture)
     End Function
 
-    Private Function NormalizeCsvIds(ByVal csv As String) As String
-        If String.IsNullOrWhiteSpace(csv) Then Return ""
-        Dim parts As String() = csv.Split(","c)
-        Dim outParts As New List(Of String)()
-        For Each p As String In parts
-            Dim t As String = p.Trim()
-            If t = "" Then Continue For
-            Dim n As Integer
-            If Integer.TryParse(t, n) AndAlso n > 0 Then
-                outParts.Add(n.ToString())
-            End If
-        Next
-        Return String.Join(",", outParts)
-    End Function
-
     Private Sub ShowDurableCheckoutTechnicalFailure()
         Me.Panel1.Visible = False
         Me.Panel2.Visible = True
@@ -838,6 +809,10 @@ End Sub
                 litGoogleCustomerReviews.Text = gcr
                 KeepStoreSecurity.AllowGoogleCustomerReviews(Response)
             End If
+        End If
+        ' META-PIXEL-1C: dati dell'evento Purchase dal database (ordine offline o online pagato); il master decide se emetterlo e consuma il marcatore.
+        If documentType = KeepStoreMetaPixel.OrderDocumentType Then
+            KeepStoreMetaPixelPurchase.TryDeposit(conn, HttpContext.Current, documentId, ownerUtentiId, identity.CompanyId)
         End If
         Me.Panel2.Visible = False
         Me.Panel1.Visible = True
@@ -1389,7 +1364,6 @@ CheckoutFailureRecoveryService.TracePhase(
                 CheckoutFailureRecoveryService.TracePhase(
                     HttpContext.Current, checkoutRequestId, "12-commercial-revalidation", "passed")
 
-                Dim articoliIdGlobali As String = ""
                 Using cmdCart As New MySqlCommand("SELECT ArticoliId FROM carrello WHERE LoginId=?LoginId ORDER BY ID FOR UPDATE", conn, trns)
                     cmdCart.Parameters.Add("?LoginId", MySqlDbType.Int64).Value = LoginId
                     Using drCart As MySqlDataReader = cmdCart.ExecuteReader()
@@ -1408,14 +1382,8 @@ CheckoutFailureRecoveryService.TracePhase(
                             Exit Sub
                         End If
 
-                        Dim tmp As New List(Of String)()
                         While drCart.Read()
-                            Dim aId As Integer = 0
-                            If Integer.TryParse(drCart("ArticoliId").ToString(), aId) AndAlso aId > 0 Then
-                                tmp.Add(aId.ToString(CultureInfo.InvariantCulture))
-                            End If
                         End While
-                        articoliIdGlobali = String.Join(",", tmp.ToArray())
                     End Using
                 End Using
 
@@ -1536,12 +1504,14 @@ CheckoutFailureRecoveryService.TracePhase(
                 If TipoDoc = KeepStoreGoogleCustomerReviews.OrderDocumentType Then
                     KeepStoreGoogleCustomerReviews.MarkPending(Me.Session, orderIdentity.CompanyId, orderIdentity.UtentiId, id)
                 End If
+                ' META-PIXEL-1C: marcatore dell'evento Purchase (solo con l'interruttore acceso); lo consuma il master dopo aver emesso lo snippet.
+                If TipoDoc = KeepStoreMetaPixel.OrderDocumentType Then
+                    KeepStoreMetaPixelPurchase.MarkPending(Me.Session, orderIdentity.CompanyId, orderIdentity.UtentiId, id)
+                End If
                 trns.Dispose()
                 trns = Nothing
                 CheckoutFailureRecoveryService.TracePhase(
                     HttpContext.Current, checkoutRequestId, "17-commit", "completed")
-
-                If Not payFirst AndAlso articoliIdGlobali <> "" Then facebook_pixel(articoliIdGlobali)
 
                 If Not payFirst AndAlso lblOrderReceiptStatus IsNot Nothing Then
                     lblOrderReceiptStatus.Text = "Ordine ricevuto"
@@ -1815,87 +1785,6 @@ CheckoutFailureRecoveryService.TracePhase(
             End Try
 
         End SyncLock
-
-    End Sub
-
-    Public Sub facebook_pixel(ByVal articoliId As String)
-
-        ' utenteId serve al markup (advanced matching)
-        utenteId = GetSessionInt("utentiid", -1)
-        If utenteId <= 0 Then Exit Sub
-
-        Dim idsSanitized As String = NormalizeCsvIds(articoliId)
-        If idsSanitized = "" Then Exit Sub
-
-        Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
-            Try
-                conn.Open()
-
-                ' Dati utente
-                Using cmdU As New MySqlCommand("SELECT IFNULL(CognomeNome,'') as CognomeNome, RagioneSociale, IFNULL(email,'') as email, COALESCE(CASE WHEN IFNULL(cellulare,'') = '' THEN NULL ELSE cellulare END, CASE WHEN IFNULL(telefono,'') = '' THEN NULL ELSE telefono END,'') as telefono, IFNULL(nazione,'') as nazione, IFNULL(provincia,'') as provincia, IFNULL(citta,'') as citta, IFNULL(cap,'') as cap FROM utenti WHERE id = ?utentiid", conn)
-                    cmdU.Parameters.AddWithValue("?utentiid", utenteId)
-                    Using drU As MySqlDataReader = cmdU.ExecuteReader()
-                        If drU.Read() Then
-                            firstName = drU("CognomeNome").ToString()
-                            lastName = drU("RagioneSociale").ToString()
-                            email = drU("email").ToString()
-                            phone = drU("telefono").ToString()
-                            country = drU("nazione").ToString()
-                            province = drU("provincia").ToString()
-                            city = drU("citta").ToString()
-                            cap = drU("cap").ToString()
-                        End If
-                    End Using
-                End Using
-
-                ' Pixel per prodotto
-                Dim aziendaId As Integer = GetSessionInt("AziendaID", 0)
-
-                Dim query As String = "SELECT articoli.codice as sku, ks_fb_pixel.id_pixel " &
-                                      "FROM articoli " &
-                                      "LEFT JOIN ks_fb_pixel_products ON ks_fb_pixel_products.id_product = articoli.id " &
-                                      "LEFT JOIN ks_fb_pixel ON ks_fb_pixel_products.id_fb_pixel = ks_fb_pixel.id " &
-                                      "WHERE articoli.id IN (" & idsSanitized & ") " &
-                                      "AND ks_fb_pixel.start_date<=CURDATE() AND ks_fb_pixel.stop_date>CURDATE() " &
-                                      "AND ks_fb_pixel.id_company = ?AziendaID " &
-                                      "ORDER BY ks_fb_pixel_products.id_fb_pixel"
-
-                Using cmdP As New MySqlCommand(query, conn)
-                    cmdP.Parameters.AddWithValue("?AziendaID", aziendaId)
-
-                    Using dr As MySqlDataReader = cmdP.ExecuteReader()
-                        Dim oldIdFbPixel As String = String.Empty
-                        Dim sku As String = String.Empty
-
-                        While dr.Read()
-                            Dim newIdFbPixel As String = dr("id_pixel").ToString()
-
-                            If newIdFbPixel <> oldIdFbPixel Then
-                                If oldIdFbPixel <> String.Empty Then
-                                    If Not idsFbPixelsSku.ContainsKey(oldIdFbPixel) Then
-                                        idsFbPixelsSku.Add(oldIdFbPixel, sku)
-                                    End If
-                                End If
-                                oldIdFbPixel = newIdFbPixel
-                                sku = String.Empty
-                            Else
-                                sku &= ","
-                            End If
-
-                            sku &= dr("sku").ToString()
-                        End While
-
-                        If oldIdFbPixel <> String.Empty Then
-                            If Not idsFbPixelsSku.ContainsKey(oldIdFbPixel) Then
-                                idsFbPixelsSku.Add(oldIdFbPixel, sku)
-                            End If
-                        End If
-                    End Using
-                End Using
-
-            Catch
-            End Try
-        End Using
 
     End Sub
 

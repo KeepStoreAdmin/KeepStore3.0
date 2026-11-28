@@ -124,4 +124,100 @@ Public NotInheritable Class KeepStoreMetaPixel
         If data Is Nothing Then Return String.Empty
         Return BuildViewContentCall(data.ArticleId, data.GrossPrice)
     End Function
+
+    ' META-PIXEL-1C. Purchase sulla ricevuta dell'ordine (ordine.aspx?c=... e documentidettaglio.aspx), SOLO con il consenso, l'interruttore e il pixel dell'azienda del documento.
+    ' La pagina d'ordine deposita i DATI (id documento, azienda, utente, totale del database, id articolo) in Context.Items; li legge e li consuma il solo Page.master.
+    ' Le pagine d'ordine NON sono pagine del PageView (l'indirizzo porta il token di conferma o l'id del documento): lo snippet ha solo init e Purchase.
+    ' Un ordine (tipo 4) offline conta alla ricevuta; un ordine online solo con Pagato=1 (mai da payreturn, che il cliente puo scrivere).
+    Public Const PurchaseItemsKey As String = "KeepStore:MetaPixel:Purchase"
+    Public Const OrderDocumentType As Integer = 4
+    Private Const PurchasePrefix As String = "fbq('track','Purchase',{"
+    Private Const MaxPurchaseArticles As Integer = 50
+    Private Shared ReadOnly PurchasePages As String() = New String() {"~/ordine.aspx", "~/documentidettaglio.aspx"}
+
+    Public NotInheritable Class PurchaseData
+        Public ReadOnly DocumentId As Integer
+        Public ReadOnly CompanyId As Integer
+        Public ReadOnly UtentiId As Long
+        Public ReadOnly Total As Decimal
+        Public ReadOnly ArticleIds As IList(Of Integer)
+        Public Sub New(ByVal documentId As Integer, ByVal companyId As Integer, ByVal utentiId As Long, ByVal total As Decimal, ByVal articleIds As IList(Of Integer))
+            Me.DocumentId = documentId
+            Me.CompanyId = companyId
+            Me.UtentiId = utentiId
+            Me.Total = total
+            Me.ArticleIds = articleIds
+        End Sub
+    End Class
+
+    Public Shared Function IsPurchasePage(ByVal appRelativeVirtualPath As String) As Boolean
+        If appRelativeVirtualPath Is Nothing Then Return False
+        For Each page As String In PurchasePages
+            If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return True
+        Next
+        Return False
+    End Function
+
+    Public Shared Function IsPurchaseAllowed(ByVal documentType As Integer, ByVal paymentOnline As Boolean, ByVal paid As Boolean) As Boolean
+        If documentType <> OrderDocumentType Then Return False
+        Return (Not paymentOnline) OrElse paid
+    End Function
+
+    ' Id articolo (come il feed): distinti, positivi, nell'ordine di arrivo, al massimo 50.
+    Private Shared Function CleanArticleIds(ByVal articleIds As IList(Of Integer)) As List(Of Integer)
+        Dim result As New List(Of Integer)()
+        If articleIds Is Nothing Then Return result
+        For Each id As Integer In articleIds
+            If id > 0 AndAlso Not result.Contains(id) Then
+                result.Add(id)
+                If result.Count >= MaxPurchaseArticles Then Exit For
+            End If
+        Next
+        Return result
+    End Function
+
+    ' Il totale e quello del DATABASE (documentipie.TotaleDocumento), arrotondato ai centesimi (mezzo centesimo verso l'alto) PRIMA delle soglie 0 < totale < 1.000.000.
+    ' eventID = id del documento (pronto per una futura deduplicazione). Nessun dato personale.
+    Public Shared Function BuildPurchaseCall(ByVal documentId As Integer, ByVal total As Decimal, ByVal articleIds As IList(Of Integer)) As String
+        If documentId <= 0 Then Return String.Empty
+        Dim rounded As Decimal = Math.Round(total, 2, MidpointRounding.AwayFromZero)
+        If rounded <= 0D OrElse rounded >= ViewContentMaxExclusive Then Return String.Empty
+        Dim ids As List(Of Integer) = CleanArticleIds(articleIds)
+        Dim sb As New StringBuilder(PurchasePrefix)
+        If ids.Count > 0 Then
+            sb.Append("content_ids:[")
+            For i As Integer = 0 To ids.Count - 1
+                If i > 0 Then sb.Append(",")
+                sb.Append("'").Append(ids(i).ToString(CultureInfo.InvariantCulture)).Append("'")
+            Next
+            sb.Append("],content_type:'product',")
+        End If
+        sb.Append("value:").Append(rounded.ToString("0.00", CultureInfo.InvariantCulture)).Append(",currency:'EUR'},{eventID:'").Append(documentId.ToString(CultureInfo.InvariantCulture)).Append("'});")
+        Return sb.ToString()
+    End Function
+
+    Public Shared Sub DepositPurchase(ByVal items As System.Collections.IDictionary, ByVal data As PurchaseData)
+        If items Is Nothing OrElse data Is Nothing OrElse data.CompanyId <= 0 Then Return
+        If BuildPurchaseCall(data.DocumentId, data.Total, data.ArticleIds).Length = 0 Then Return
+        items(PurchaseItemsKey) = data
+    End Sub
+
+    Public Shared Function TakePurchase(ByVal items As System.Collections.IDictionary, ByVal appRelativeVirtualPath As String) As PurchaseData
+        If items Is Nothing OrElse Not IsPurchasePage(appRelativeVirtualPath) Then Return Nothing
+        Return TryCast(items(PurchaseItemsKey), PurchaseData)
+    End Function
+
+    ' Snippet solo-Purchase: autoConfig falso PRIMA di init (come il PageView), nessun PageView, nessun noscript; stringa vuota se l'ID o l'evento non sono validi.
+    Public Shared Function BuildPurchaseOnlyScript(ByVal pixelId As String, ByVal purchaseCall As String) As String
+        If String.IsNullOrEmpty(pixelId) OrElse ParsePixelId(pixelId) <> pixelId Then Return String.Empty
+        If String.IsNullOrEmpty(purchaseCall) OrElse Not purchaseCall.StartsWith(PurchasePrefix, StringComparison.Ordinal) Then Return String.Empty
+        Dim sb As New StringBuilder()
+        sb.AppendLine("<script>")
+        sb.AppendLine("!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');")
+        sb.AppendLine("fbq('set','autoConfig',false,'" & pixelId & "');")
+        sb.AppendLine("fbq('init','" & pixelId & "');")
+        sb.AppendLine(purchaseCall)
+        sb.AppendLine("</script>")
+        Return sb.ToString()
+    End Function
 End Class
