@@ -76,7 +76,39 @@ Partial Class PageMaster
 
     Protected Overrides Sub Render(ByVal writer As System.Web.UI.HtmlTextWriter)
         If RenderRejectedLoginPost(Context, writer) Then Return
+        PrepareGoogleStoreWidget()
         MyBase.Render(writer)
+    End Sub
+
+    ' GCR-BADGE-1A: widget del negozio di Google. Si decide QUI, a risposta finale (il PreRender del master e troppo presto: lo stato 421 e certe redirect si decidono dopo) e
+    ' solo con TUTTE queste condizioni: interruttore acceso, GET con stato 200 non rediretto ne soppresso, pagina in elenco (HOME e catalogo), visitatore anonimo (lo script gira
+    ' nell'origine e leggerebbe nome ed e-mail di chi ha fatto l'accesso), azienda dell'host con un ID Merchant valido. Prima la CSP, poi il Literal: se la CSP non si imposta
+    ' correttamente non si emette nulla. Il Literal si azzera a ogni richiesta (nessun ViewState).
+    Private Sub PrepareGoogleStoreWidget()
+        If litGoogleStoreWidget Is Nothing Then Return
+        litGoogleStoreWidget.Text = String.Empty
+        Try
+            If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return
+            If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return
+            Dim finalResponse As Boolean = (Response.StatusCode = 200) AndAlso Not Response.IsRequestBeingRedirected AndAlso String.IsNullOrEmpty(Response.RedirectLocation) AndAlso
+                                           Not Response.SuppressContent AndAlso Not IsLoginPostRejected(Context)
+            If Not finalResponse Then Return
+            If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return
+            If CurrentLoginIdSafe() > 0 Then Return
+
+            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
+            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return
+            Dim merchantId As String = KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(tenant.CompanyId)
+            If merchantId.Length = 0 Then Return
+
+            Dim whatsAppOnLeft As Boolean = lnkWhatsAppContact IsNot Nothing AndAlso lnkWhatsAppContact.Visible AndAlso lnkWhatsAppContact.CssClass.Contains("ks-wa-contact--left")
+            Dim script As String = KeepStoreGoogleStoreWidget.BuildScript(merchantId, KeepStoreGoogleStoreWidget.PositionFor(whatsAppOnLeft))
+            If script.Length = 0 Then Return
+            If Not KeepStoreSecurity.AllowGoogleStoreWidget(Response) Then Return
+            litGoogleStoreWidget.Text = script
+        Catch
+            litGoogleStoreWidget.Text = String.Empty
+        End Try
     End Sub
 
     Private Shared Function TryParseLoginSource(ByVal raw As String, ByVal originOnly As Boolean, ByRef source As Uri) As Boolean

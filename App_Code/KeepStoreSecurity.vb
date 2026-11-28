@@ -108,6 +108,21 @@ Public Module KeepStoreSecurity
         SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())
     End Sub
 
+    ' Widget del negozio di Google (GCR-BADGE-1A), chiamata dal solo Page.master nel Render. Allarga la CSP SOLO se la risposta ne ha gia una (dove il modulo non la imposta non si
+    ' aggiunge una policy stretta a un sito che non l'ha) e SOLO se dopo la sostituzione l'intestazione e una sola e identica alla attesa: il ripiego AppendHeader di SafeSetHeader
+    ' potrebbe lasciarne due, il browser le applicherebbe entrambe e il widget resterebbe bloccato senza errori. False = nessuno snippet.
+    Public Function AllowGoogleStoreWidget(resp As HttpResponse) As Boolean
+        Try
+            If resp Is Nothing Then Return False
+            If String.IsNullOrEmpty(resp.Headers("Content-Security-Policy")) Then Return False
+            SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleStoreWidget())
+            Dim values As String() = resp.Headers.GetValues("Content-Security-Policy")
+            Return values IsNot Nothing AndAlso values.Length = 1 AndAlso values(0) = KeepStoreContentSecurityPolicy.WithGoogleStoreWidget()
+        Catch
+            Return False
+        End Try
+    End Function
+
     Private Sub SafeSetHeader(resp As HttpResponse, name As String, value As String)
         Try
             resp.Headers.Remove(name)

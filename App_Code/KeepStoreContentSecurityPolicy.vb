@@ -14,6 +14,7 @@ Public NotInheritable Class KeepStoreContentSecurityPolicy
     Private Const FrameSources As String = "'self' data: blob:"
     Public Const GoogleScriptHost As String = "https://apis.google.com"
     Public Const GoogleFrameHost As String = "https://www.google.com"
+    Public Const GoogleStoreWidgetScriptHost As String = "https://www.gstatic.com"
 
     Public Shared Function Strict() As String
         Return "default-src " & DefaultSources & "; " &
@@ -22,6 +23,11 @@ Public NotInheritable Class KeepStoreContentSecurityPolicy
                "font-src 'self' data:; " &
                "connect-src 'self' *; " &
                "frame-ancestors 'self';"
+    End Function
+
+    ' Widget del negozio di Google (GCR-BADGE-1A): lo script da www.gstatic.com e il suo iframe da www.google.com (misurato in un browser vero).
+    Public Shared Function WithGoogleStoreWidget() As String
+        Return Strict() & " script-src " & DefaultSources & " " & GoogleStoreWidgetScriptHost & "; frame-src " & FrameSources & " " & GoogleFrameHost & ";"
     End Function
 
     Public Shared Function WithGoogleCustomerReviews() As String

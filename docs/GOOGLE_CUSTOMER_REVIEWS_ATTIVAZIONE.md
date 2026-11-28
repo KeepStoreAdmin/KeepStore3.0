@@ -21,6 +21,24 @@ Task `GCR-OPTIN-1A` (27/11/2026). Stato: **SOURCE, nulla pubblicato**. Il badge 
 3. **Prova con un ordine vero** (bonifico o contrassegno): sulla pagina «Ordine ricevuto» deve comparire la finestra di Google; sul sorgente della pagina c'e lo script. Con la console del browser aperta non devono esserci messaggi «violates the following Content Security Policy». Poi un ordine con PayPal o carta e il ritorno sul documento.
 4. **Privacy (decide il PO):** lo snippet carica una finestra di Google che riceve l'e-mail dell'acquirente quando la pagina si apre, prima che il cliente scelga; il sondaggio parte solo se il cliente accetta. L'informativa privacy va aggiornata di conseguenza.
 
+## Il widget del negozio (ex badge) - GCR-BADGE-1A
+
+Task `GCR-BADGE-1A` (28/11/2026). Stato: **SOURCE, nulla pubblicato, SPENTO di default.** Mostra il widget di Google con la valutazione del negozio (programma «Qualita del negozio» di Merchant Center) sulle pagine pubbliche.
+
+**Come si accende.** Nel `web.config` dell'applicazione, in `appSettings`, la riga `<add key="KeepStore.GoogleStoreWidget.Enabled" value="true" />` (assente o diversa da `true` = spento, come `KeepStore.StaySignedIn.Enabled`). Va accesa solo dopo la decisione su consenso e informativa (vedi sotto). Si spegne togliendo la riga. Vale per tutta l'applicazione IIS (se taikun.it e webaffare.it sono la stessa applicazione, per entrambe); l'ID Merchant e per azienda (`aziende.google_merchant_id`): senza ID quell'azienda non mostra il widget.
+
+**Dove compare (e dove no).** Solo `default.aspx` (HOME) e `articoli.aspx` (catalogo e ricerca), solo per i **visitatori che non hanno fatto l'accesso** (lo script gira nell'origine della pagina e leggerebbe nome ed e-mail di chi e autenticato), solo con una risposta GET finale con stato 200 (mai su una redirect, un 404, un 421 o un errore). **Non** sulla scheda prodotto (c'e la barra d'acquisto fissa sul cellulare), ne su carrello, checkout, login, registrazione, account, documenti. Posizione: in basso a **sinistra** (a destra ci sono WhatsApp, la notifica del carrello e «torna su»); a destra solo se WhatsApp e a sinistra. Sul cellulare Google lo mostra al centro in basso.
+
+**Cosa cambia nella sicurezza.** Solo sulle pagine che lo mostrano la CSP aggiunge `script-src ... https://www.gstatic.com` e `frame-src 'self' data: blob: https://www.google.com` (misurato in un browser vero: bastano queste due). Se la risposta non ha gia una CSP (webaffare.it oggi risponde senza) non si aggiunge nulla e il widget non parte.
+
+**Cose da sapere prima di accenderlo (decide il PO).**
+1. **Nessun consenso.** Oggi il sito non carica nessuno script di terzi (il pixel di Meta e nel codice di `aggiungi.aspx` e `ordine.aspx` ma la CSP lo blocca) e non ha un banner di consenso. Il widget fa contattare Google (`www.gstatic.com`, `www.google.com`) a ogni visitatore anonimo di HOME e catalogo, e Google dichiara di raccogliere dati aggregati su visualizzazioni e clic.
+2. **Cookie di Google.** La finestra del widget e un iframe di `www.google.com`: puo ricevere i cookie Google del visitatore, quindi la visita al negozio puo essere collegata al suo account Google.
+3. **`google_merchant_id` accende anche il sondaggio.** Compilare l'ID per avere il widget invia a Google anche l'e-mail di chi compra, dopo ogni ordine (la finestra del sondaggio); non c'e un interruttore proprio.
+4. **Informativa privacy:** va aggiornata (widget del negozio e sondaggio di Google).
+5. **Prova sul dominio verificato.** Il widget non si mostra su `localhost`: la vista reale (dimensioni, sovrapposizione con minicarrello, menu, filtri e notifiche sul cellulare) non e stata vista. Dopo averlo acceso guardare HOME e catalogo su cellulare e computer.
+6. Il widget dipende dal programma «Qualita del negozio»: senza dati Google mostra «Nessuna valutazione disponibile».
+
 ## Limiti
 
 - La finestra visibile **non e stata vista su un ordine vero**: in un browser vero con la CSP nuova lo script parte e il frame si crea senza violazioni; Google non la mostra per un ordine finto su `localhost`.
