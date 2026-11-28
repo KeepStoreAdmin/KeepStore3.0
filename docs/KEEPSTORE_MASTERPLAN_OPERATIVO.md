@@ -1,5 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## META-PIXEL-1D — 28/11/2026 — SOURCE (widget e sondaggio di Google dopo il consenso)
+
+**Esito: A (SOURCE, nulla pubblicato, nessun database toccato). Livello L. PR [#705](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/705).** Il widget del negozio e il sondaggio Recensioni dei clienti di Google partono solo con il consenso del visitatore. Cookie `v2:m<0|1>:<ambiti>:<epoca>` con ambiti `m` (Meta), `s` (sondaggio), `w` (widget): una scelta vale per una finalita solo se l'ambito registrato la contiene (anche un rifiuto), quindi accendere un nuovo terzo ripropone il banner; il cookie `v1` non vale piu. Il banner nomina i fornitori attivi per l'azienda dell'host e dichiara che il sondaggio invia a Google e-mail e dati dell'ordine. Nuovo interruttore `KeepStore.GoogleSurvey.Enabled` (assente = spento): il sondaggio non parte piu con il solo ID Merchant.
+
+**Fatti e causa.** Il sondaggio consumava il marcatore prima di CSP e assegnazione e non passava dal controllo di risposta finale (nessuno lo aveva visto nel pacchetto: ChatGPT e Opus). Ora segue il modello `Purchase`: le pagine (ricevuta, dettaglio) caricano e depositano i dati, il solo `Page.master` verifica consenso, risposta finale GET 200, azienda dell'host, compone la CSP una volta, assegna lo snippet e solo dopo consuma il marcatore. Tolti `AllowGoogleCustomerReviews`, la nota in `Items` e i due segnaposto delle pagine.
+
+**Revisioni.** ChatGPT: eseguita (STOP B su tre bloccanti, tutti accolti: ambito del consenso, consumo prima del gate, testo del banner; scartati: GET/POST non certificabili, bfcache ricevuta). Claude (Opus): pacchetto e diff, nessun bloccante finale; scartato C1 (campo `s` assente) perche nulla e pubblicato. Esecutore Sonnet 5.5 (AGENTS dice Opus per L su ordini: compensato dalla revisione Opus del diff).
+
+**Prove.** `Test-MetaPixelConsent` 98 casi, **mutanti 195/195**; `Test-GoogleCustomerReviewsOptIn` 40 casi, 43/43; `Test-GoogleStoreWidget` 44/44; `Test-PayPalPayFirst` 141/141; precompilazione sicura PASS; test correlati senza nuovi fallimenti.
+
+**Limiti.** Banner assente sulle pagine d'ordine (il sondaggio parte solo con consenso dato altrove); cookie di Google non azzerabili dal sito; nessuna prova con widget o sondaggio veri; senza CSP di base il sondaggio non parte. **Alla consegna futura:** `KeepStoreConsent.vb`, `KeepStoreGoogleCustomerReviews.vb`, `KeepStoreSecurity.vb` per primi, poi `Page.master`, `Page.master.vb`, `consent.aspx.vb`, `ordine.aspx(.vb)`, `documentidettaglio.aspx(.vb)`; nessun file nuovo.
+
 ## META-PIXEL-1C — 28/11/2026 — SOURCE (evento Purchase e rimozione del vecchio pixel)
 
 **Esito: A (SOURCE, nulla pubblicato, nessun database toccato). Livello L. PR [#704](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/704).** Con interruttore e consenso, la ricevuta dell'ordine (`ordine.aspx?c=` e `documentidettaglio.aspx`) manda a Meta `Purchase` con il totale del database, gli id articolo e `eventID` = id documento. Un ordine offline conta alla ricevuta, un ordine online solo con `documenti.Pagato=1` (mai da `payreturn`: lo scrive il cliente e Sella lo manda dal browser prima del callback). Tolto il vecchio pixel per campagne (dati anagrafici in chiaro) da `ordine.aspx` e `aggiungi.aspx` (pagina viva in POST).
