@@ -52,23 +52,27 @@ function Get-Body([string]$text, [string]$startPattern) {
 # --- (B) controlli sul sorgente: restituisce l'elenco dei fallimenti ---
 function Get-SourceFailures([string]$csp, [string]$w, [string]$data, [string]$sec, [string]$mvb, [string]$mas, [string]$tenant, [string]$policy) {
     $f = New-Object System.Collections.Generic.List[string]
-    if ($mvb -notmatch 'Protected Overrides Sub Render\(ByVal writer As System\.Web\.UI\.HtmlTextWriter\)[\s\S]{0,300}PrepareGoogleStoreWidget\(\)[\s\S]{0,120}MyBase\.Render\(writer\)') { $f.Add('S1 il widget si decide nel Render del master, subito prima di MyBase.Render') }
-    $prep = Get-Body $mvb 'Private Sub PrepareGoogleStoreWidget\(\)'
-    $gates = @('litGoogleStoreWidget.Text = String.Empty', 'If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return', 'If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return', 'IsLoginPostRejected(Context)',
-               'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return', 'If Context.Session Is Nothing Then Return', 'If CurrentLoginIdSafe() > 0 Then Return', 'If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return',
-               'KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(', 'If merchantId.Length = 0 Then Return', 'KeepStoreGoogleStoreWidget.BuildScript(', 'KeepStoreGoogleStoreWidget.PositionFor(', 'If script.Length = 0 Then Return')
-    if ($prep -notmatch '\(Response\.StatusCode = 200\) AndAlso Not Response\.IsRequestBeingRedirected AndAlso String\.IsNullOrEmpty\(Response\.RedirectLocation\) AndAlso\s+Not Response\.SuppressContent AndAlso Not IsLoginPostRejected\(Context\)') { $f.Add('S2b la risposta deve essere finale: 200, non rediretta, senza indirizzo di redirect, non soppressa, login non rifiutato (tutte insieme)') }
-    foreach ($g in $gates) { if (-not $prep.Contains($g)) { $f.Add('S2 PrepareGoogleStoreWidget deve contenere: ' + $g) } }
-    if ($prep -notmatch 'litGoogleStoreWidget\.Text = String\.Empty[\s\S]*IsEnabled\(\)') { $f.Add('S3 il segnaposto si azzera prima di ogni decisione') }
-    if ($prep -notmatch 'If Not KeepStoreSecurity\.AllowGoogleStoreWidget\(Response\) Then Return[\s\S]{0,200}litGoogleStoreWidget\.Text = script') { $f.Add('S4 prima la CSP, poi il Literal; se la CSP non si imposta niente snippet') }
+    if ($mvb -notmatch 'Protected Overrides Sub Render\(ByVal writer As System\.Web\.UI\.HtmlTextWriter\)[\s\S]{0,300}PrepareThirdPartyScripts\(\)[\s\S]{0,120}MyBase\.Render\(writer\)') { $f.Add('S1 i terzi si decidono nel Render del master, subito prima di MyBase.Render') }
+    $prep = Get-Body $mvb 'Private Function GoogleStoreWidgetScript\(\) As String'
+    $gates = @('If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return String.Empty', 'If Not IsFinalGetResponse() Then Return String.Empty', 'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return String.Empty',
+               'If Context.Session Is Nothing Then Return String.Empty', 'If CurrentLoginIdSafe() > 0 Then Return String.Empty', 'If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty',
+               'KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(', 'If merchantId.Length = 0 Then Return String.Empty', 'KeepStoreGoogleStoreWidget.BuildScript(', 'KeepStoreGoogleStoreWidget.PositionFor(')
+    $final = Get-Body $mvb 'Private Function IsFinalGetResponse\(\) As Boolean'
+    if ($final -notmatch 'If Not String\.Equals\(Request\.HttpMethod, "GET", StringComparison\.OrdinalIgnoreCase\) Then Return False') { $f.Add('S2a solo GET') }
+    if ($final -notmatch '\(Response\.StatusCode = 200\) AndAlso Not Response\.IsRequestBeingRedirected AndAlso String\.IsNullOrEmpty\(Response\.RedirectLocation\) AndAlso\s+Not Response\.SuppressContent AndAlso Not IsLoginPostRejected\(Context\)') { $f.Add('S2b la risposta deve essere finale: 200, non rediretta, senza indirizzo di redirect, non soppressa, login non rifiutato (tutte insieme)') }
+    foreach ($g in $gates) { if (-not $prep.Contains($g)) { $f.Add('S2 GoogleStoreWidgetScript deve contenere: ' + $g) } }
+    $third = Get-Body $mvb 'Private Sub PrepareThirdPartyScripts\(\)'
+    if ($third -notmatch 'litGoogleStoreWidget\.Text = String\.Empty[\s\S]*Dim widgetScript As String = GoogleStoreWidgetScript\(\)') { $f.Add('S3 il segnaposto si azzera prima di ogni decisione') }
+    if ($third -notmatch 'If flags <> 0 AndAlso Not KeepStoreSecurity\.AllowThirdParty\(Response, flags\) Then Return[\s\S]{0,200}litGoogleStoreWidget\.Text = widgetScript') { $f.Add('S4 prima la CSP, poi il Literal; se la CSP non si imposta niente snippet') }
     if ($mas -notmatch '<asp:Literal ID="litGoogleStoreWidget" runat="server" EnableViewState="False" />') { $f.Add('S5 il segnaposto e un Literal senza ViewState') }
     if ($mas -notmatch '(?s)<head runat="server">.*<asp:Literal ID="litGoogleStoreWidget".*</head>') { $f.Add('S6 il Literal sta nella head') }
     if ($mvb -match '(?i)Header\.Controls\.Add[^
 ]*(Widget|Merchant)') { $f.Add('S7 niente Header.Controls.Add (la head contiene blocchi server)') }
-    $allow = Get-Body $sec 'Public Function AllowGoogleStoreWidget\(resp As HttpResponse\) As Boolean'
-    if ($allow -notmatch 'resp\.Headers\("Content-Security-Policy"\)' -or $allow -notmatch 'SafeSetHeader\(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy\.WithGoogleStoreWidget\(\)\)' -or $allow -notmatch 'GetValues\("Content-Security-Policy"\)' -or $allow -notmatch '\.Length = 1') { $f.Add('S8 AllowGoogleStoreWidget: solo se c e gia una CSP, la sostituisce e verifica che sia una sola') }
+    $allow = Get-Body $sec 'Public Function AllowThirdParty\(resp As HttpResponse, flags As Integer\) As Boolean'
+    if ($allow -notmatch 'resp\.Headers\("Content-Security-Policy"\)' -or $allow -notmatch 'KeepStoreContentSecurityPolicy\.Compose\(flags\)' -or $allow -notmatch 'SafeSetHeader\(resp, "Content-Security-Policy", wanted\)' -or $allow -notmatch 'GetValues\("Content-Security-Policy"\)' -or $allow -notmatch '\.Length = 1') { $f.Add('S8 AllowThirdParty: solo se c e gia una CSP, la sostituisce con la composta e verifica che sia una sola') }
     if ($sec -match 'apis\.google\.com|gstatic|default-src') { $f.Add('S9 KeepStoreSecurity senza testi di policy ne host Google') }
     if ($data -notmatch 'ConfiguredDatabaseScopeKey\(\)' -or $data -notmatch 'AddMinutes\(10\)' -or $data -notmatch 'AddSeconds\(60\)' -or $data -notmatch 'KeepStoreGoogleStoreWidget\.PickMerchantIds\(') { $f.Add('S10 ID Merchant: cache per database e azienda, 10 minuti, 60 secondi se errore, scelta senza ambiguita') }
+    if ($data -notmatch 'Dim key As String = CachePrefix & scope') { $f.Add('S10b la chiave della cache include il database configurato') }
     if ($data -notmatch 'Dim key As String = CachePrefix & scope') { $f.Add('S10b la chiave della cache include il database configurato') }
     if ($data -notmatch 'Dim key As String = CachePrefix & scope') { $f.Add('S10b la chiave della cache include il database configurato') }
     if ($data -notmatch '(?s)Catch.*AddSeconds\(60\)') { $f.Add('S11 una lettura fallita non resta in cache a lungo') }
@@ -89,7 +93,7 @@ try {
     $sf = @(Get-SourceFailures $cspSrc $wSrc $dataSrc $secSrc $mvb $mas $tenantSrc $policySrc)
     foreach ($x in $sf) { Add-Failure $x }
     if ($sf.Count -eq 0) { Write-Host '  ok   B controlli sul sorgente' }
-    $callers = @(Get-ChildItem -LiteralPath $repo -Recurse -Include *.vb -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.claude|\.ai-review|Tools|\.git)\\' } | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'AllowGoogleStoreWidget' } | ForEach-Object { $_.Name })
+    $callers = @(Get-ChildItem -LiteralPath $repo -Recurse -Include *.vb -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.claude|\.ai-review|Tools|\.git)\\' } | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'AllowThirdParty' } | ForEach-Object { $_.Name })
     $expectedCallers = @('KeepStoreSecurity.vb', 'Page.master.vb')
     if ($callers.Count -ne 2 -or @($callers | Where-Object { $expectedCallers -notcontains $_ }).Count -ne 0) { Add-Failure ('B20 chi imposta la CSP del widget: ' + ($callers -join ',')) } else { Write-Host '  ok   B20 la CSP del widget si imposta solo da Page.master' }
 
@@ -113,31 +117,31 @@ try {
         @('snippet-id-vuoto', 'w', 'String.IsNullOrEmpty(merchantId) OrElse ParseMerchantId(merchantId) <> merchantId', 'ParseMerchantId(merchantId) <> merchantId'),
         @('snippet-id-non-canonico', 'w', ' OrElse ParseMerchantId(merchantId) <> merchantId', ''),
         @('host-script-sbagliato', 'csp', 'GoogleStoreWidgetScriptHost As String = "https://www.gstatic.com"', 'GoogleStoreWidgetScriptHost As String = "https://apis.google.com"'),
-        @('script-src-senza-fonti-di-default', 'csp', 'Return Strict() & " script-src " & DefaultSources & " " & GoogleStoreWidgetScriptHost', 'Return Strict() & " script-src ''self'' " & GoogleStoreWidgetScriptHost'),
-        @('frame-src-senza-blob-e-data', 'csp', '& GoogleStoreWidgetScriptHost & "; frame-src " & FrameSources & " "', '& GoogleStoreWidgetScriptHost & "; frame-src ''self'' "'),
+        @('script-src-senza-fonti-di-default', 'csp', '" script-src " & DefaultSources & " " & String.Join(" ", scripts.ToArray()) & ";"', '" script-src ''self'' " & String.Join(" ", scripts.ToArray()) & ";"'),
+        @('frame-src-senza-blob-e-data', 'csp', '" frame-src " & FrameSources & " " & GoogleFrameHost & ";"', '" frame-src ''self'' " & GoogleFrameHost & ";"'),
         @('csp-senza-controllo-di-una-esistente', 'sec', 'If String.IsNullOrEmpty(resp.Headers("Content-Security-Policy")) Then Return False', ''),
-        @('csp-senza-controllo-di-una-sola', 'sec', 'Return values IsNot Nothing AndAlso values.Length = 1 AndAlso values(0) = KeepStoreContentSecurityPolicy.WithGoogleStoreWidget()', 'Return True'),
+        @('csp-senza-controllo-di-una-sola', 'sec', 'Return values IsNot Nothing AndAlso values.Length = 1 AndAlso values(0) = wanted', 'Return True'),
         @('cache-senza-database', 'data', 'Dim key As String = CachePrefix & scope', 'Dim key As String = CachePrefix'),
         @('errore-in-cache-per-10-minuti', 'data', 'DateTime.UtcNow.AddSeconds(60)', 'DateTime.UtcNow.AddMinutes(10)'),
-        @('render-senza-il-widget', 'mvb', ('        PrepareGoogleStoreWidget()'+[char]10+'        MyBase.Render(writer)'), '        MyBase.Render(writer)'),
-        @('interruttore-ignorato', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return', ''),
-        @('anche-con-post', 'mvb', 'If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return', ''),
+        @('render-senza-i-terzi', 'mvb', ('        PrepareThirdPartyScripts()'+[char]10+'        MyBase.Render(writer)'), '        MyBase.Render(writer)'),
+        @('interruttore-ignorato', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return String.Empty', ''),
+        @('anche-con-post', 'mvb', 'If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return False', ''),
         @('stato-diverso-da-200', 'mvb', '(Response.StatusCode = 200) AndAlso ', ''),
         @('durante-una-redirect', 'mvb', 'Not Response.IsRequestBeingRedirected AndAlso ', ''),
         @('con-indirizzo-di-redirect', 'mvb', 'String.IsNullOrEmpty(Response.RedirectLocation) AndAlso', 'True AndAlso'),
         @('risposta-soppressa', 'mvb', 'Not Response.SuppressContent AndAlso ', ''),
-        @('pagina-qualunque', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return', ''),
-        @('anche-per-chi-ha-fatto-accesso', 'mvb', ('If CurrentLoginIdSafe() > 0 Then Return'+[char]10+''+[char]10+'            Dim tenant As StorefrontSeoTenantIdentity'), 'Dim tenant As StorefrontSeoTenantIdentity'),
-        @('senza-id-merchant', 'mvb', 'If merchantId.Length = 0 Then Return', ''),
-        @('csp-dopo-lo-snippet', 'mvb', ('            If Not KeepStoreSecurity.AllowGoogleStoreWidget(Response) Then Return'+[char]10+'            litGoogleStoreWidget.Text = script'), ('            litGoogleStoreWidget.Text = script'+[char]10+'            If Not KeepStoreSecurity.AllowGoogleStoreWidget(Response) Then Return')),
-        @('csp-non-controllata', 'mvb', 'If Not KeepStoreSecurity.AllowGoogleStoreWidget(Response) Then Return', 'KeepStoreSecurity.AllowGoogleStoreWidget(Response)'),
-        @('segnaposto-non-azzerato', 'mvb', ('        litGoogleStoreWidget.Text = String.Empty'+[char]10+'        Try'), '        Try'),
+        @('pagina-qualunque', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return String.Empty', ''),
+        @('anche-per-chi-ha-fatto-accesso', 'mvb', 'If CurrentLoginIdSafe() > 0 Then Return String.Empty', ''),
+        @('senza-id-merchant', 'mvb', 'If merchantId.Length = 0 Then Return String.Empty', ''),
+        @('csp-dopo-lo-snippet', 'mvb', ('            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return'+[char]10+'            litGoogleStoreWidget.Text = widgetScript'), ('            litGoogleStoreWidget.Text = widgetScript'+[char]10+'            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return')),
+        @('csp-non-controllata', 'mvb', 'If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return', 'If flags <> 0 Then KeepStoreSecurity.AllowThirdParty(Response, flags)'),
+        @('segnaposto-non-azzerato', 'mvb', ('        litGoogleStoreWidget.Text = String.Empty'+[char]10+'        litMetaPixel.Text = String.Empty'), '        litMetaPixel.Text = String.Empty'),
         @('posizione-fissa-a-destra', 'mvb', 'KeepStoreGoogleStoreWidget.PositionFor(whatsAppOnLeft)', '"RIGHT_BOTTOM"'),
-        @('anonimo-invertito', 'mvb', 'If CurrentLoginIdSafe() > 0 Then Return', 'If Not CurrentLoginIdSafe() > 0 Then Return'),
-        @('interruttore-invertito', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return', 'If KeepStoreGoogleStoreWidget.IsEnabled() Then Return'),
-        @('pagina-invertita', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return', 'If KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return'),
+        @('anonimo-invertito', 'mvb', 'If CurrentLoginIdSafe() > 0 Then Return String.Empty', 'If Not CurrentLoginIdSafe() > 0 Then Return String.Empty'),
+        @('interruttore-invertito', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return String.Empty', 'If KeepStoreGoogleStoreWidget.IsEnabled() Then Return String.Empty'),
+        @('pagina-invertita', 'mvb', 'If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return String.Empty', 'If KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return String.Empty'),
         @('risposta-finale-in-or', 'mvb', '(Response.StatusCode = 200) AndAlso Not Response.IsRequestBeingRedirected', '(Response.StatusCode = 200) OrElse Not Response.IsRequestBeingRedirected'),
-        @('sessione-assente-ammessa', 'mvb', 'If Context.Session Is Nothing Then Return', ''),
+        @('sessione-assente-ammessa', 'mvb', 'If Context.Session Is Nothing Then Return String.Empty', ''),
         @('segnaposto-con-viewstate', 'mas', '<asp:Literal ID="litGoogleStoreWidget" runat="server" EnableViewState="False" />', '<asp:Literal ID="litGoogleStoreWidget" runat="server" />')
     )
     if (-not $SkipMutants -and $failures.Count -eq 0) {

@@ -1,0 +1,233 @@
+[CmdletBinding()]
+param([switch]$SkipMutants)
+
+# META-PIXEL-1A (primo taglio) - consenso del visitatore, banner, pixel di Meta (PageView) spento di default, CSP composta, Referrer-Policy.
+# (A) prova unitaria: App_Code\KeepStoreContentSecurityPolicy.vb + KeepStoreConsent.vb + KeepStoreMetaPixel.vb + Tools\MetaPixelConsentHarness.vb (compilati insieme).
+# (B) controlli sul sorgente di Page.master(.vb), KeepStoreSecurity.vb, consent.aspx.vb, KeepStoreMetaPixelData.vb, SiteFooter.ascx, ks-consent.css/js. (C) mutanti su A e B.
+# Nessuna rete, nessun database. Solo ASCII (Windows PowerShell 5.1).
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$repo = Split-Path -Parent $PSScriptRoot
+$vbc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+function Read-Repo([string]$rel) { return ([IO.File]::ReadAllText((Join-Path $repo $rel), $utf8)).Replace("`r`n", "`n") }
+
+$cspSrc = Read-Repo 'App_Code\KeepStoreContentSecurityPolicy.vb'
+$dataSrc = Read-Repo 'App_Code\KeepStoreMetaPixelData.vb'
+$secSrc = Read-Repo 'App_Code\KeepStoreSecurity.vb'
+$mvbSrc = Read-Repo 'Page.master.vb'
+$masSrc = Read-Repo 'Page.master'
+$consSrc = Read-Repo 'consent.aspx.vb'
+$footSrc = Read-Repo 'Public\ui\controls\SiteFooter.ascx'
+$cssSrc = Read-Repo 'Public\assets\keepstore\css\ks-consent.css'
+$jsSrc = Read-Repo 'Public\assets\keepstore\js\ks-consent.js'
+$hostSrc = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'
+$tenantSrc = Read-Repo 'App_Code\StorefrontSeoTenantContext.vb'
+$conSrc = Read-Repo 'App_Code\KeepStoreConsent.vb'
+$pxSrc = Read-Repo 'App_Code\KeepStoreMetaPixel.vb'
+$policySrc = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('KsMeta-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tmp | Out-Null
+$failures = New-Object System.Collections.Generic.List[string]
+function Add-Failure([string]$m) { $failures.Add($m); Write-Host ('  FAIL ' + $m) }
+
+function Run-Unit([string]$csp, [string]$con, [string]$px) {
+    $dir = Join-Path $tmp ([Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $a = Join-Path $dir 'KeepStoreContentSecurityPolicy.vb'; $b = Join-Path $dir 'KeepStoreConsent.vb'; $c = Join-Path $dir 'KeepStoreMetaPixel.vb'
+    [IO.File]::WriteAllText($a, $csp, $utf8); [IO.File]::WriteAllText($b, $con, $utf8); [IO.File]::WriteAllText($c, $px, $utf8)
+    $exe = Join-Path $dir 'h.exe'
+    $out = & $vbc /nologo /target:exe /optionstrict+ /optionexplicit+ ('/out:' + $exe) /reference:System.dll /reference:System.Core.dll /reference:System.Web.dll /reference:System.Configuration.dll $a $b $c (Join-Path $PSScriptRoot 'MetaPixelConsentHarness.vb') 2>&1
+    if ($LASTEXITCODE -ne 0) { return [pscustomobject]@{ Compiled = $false; Fails = @(); Text = ($out -join "`n") } }
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $lines = @(& $exe 2>&1 | ForEach-Object { [string]$_ }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
+    $fails = @($lines | Where-Object { $_ -like 'FAIL *' })
+    return [pscustomobject]@{ Compiled = $true; Fails = $fails; Code = $code; Lines = $lines }
+}
+
+function Get-Body([string]$text, [string]$startPattern) {
+    $m = [regex]::Match($text, $startPattern)
+    if (-not $m.Success) { return '' }
+    $rest = $text.Substring($m.Index)
+    $e = [regex]::Match($rest, '\n    End (Sub|Function)')
+    if (-not $e.Success) { return $rest }
+    return $rest.Substring(0, $e.Index)
+}
+
+# --- (B) controlli sul sorgente: restituisce l'elenco dei fallimenti ---
+function Get-SourceFailures($s) {
+    $f = New-Object System.Collections.Generic.List[string]
+    $third = Get-Body $s.mvb 'Private Sub PrepareThirdPartyScripts\(\)'
+    foreach ($g in @('If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)',
+                     'If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId)',
+                     'If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel',
+                     'If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then',
+                     'Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)',
+                     'If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False',
+                     'PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()',
+                     'KeepStoreConsent.SafeReturnPath(Request.RawUrl)', 'Response.Cache.SetCacheability(HttpCacheability.Private)')) {
+        if (-not $third.Contains($g)) { $f.Add('M1 PrepareThirdPartyScripts deve contenere: ' + $g) }
+    }
+    $px = Get-Body $s.mvb 'Private Function MetaPixelIdForThisRequest\(\) As String'
+    foreach ($g in @('If Not KeepStoreMetaPixel.IsEnabled() Then Return String.Empty', 'If Not IsFinalGetResponse() Then Return String.Empty', 'If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty', 'KeepStoreMetaPixelData.PixelIdForCompany(tenant.CompanyId)')) {
+        if (-not $px.Contains($g)) { $f.Add('M2 MetaPixelIdForThisRequest deve contenere: ' + $g) }
+    }
+    if ($s.mas -notmatch '(?s)<head runat="server">.*<asp:Literal ID="litMetaPixel" runat="server" EnableViewState="False" />.*</head>') { $f.Add('M3 il pixel e un Literal senza ViewState nella head') }
+    if ($s.mas -notmatch '<body id="PageBody" runat="server">\s*<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />\s*<form id="form1" runat="server">') { $f.Add('M4 il banner e un Literal senza ViewState subito dopo body, FUORI da form1') }
+    $c = $s.cons
+    if ($c -notmatch '(?s)If Not KeepStoreMetaPixel\.IsEnabled\(\) Then.*?404.*?"POST".*?405.*?IsSameOrigin\(context\.Request\.Headers\("Origin"\), url\.Scheme, url\.Host, url\.Port\).*?403.*?ChoiceFromField\(context\.Request\.Form\("c"\)\).*?If choice < 0 Then.*?400.*?WriteChoice\(context, choice = 1\).*?303') { $f.Add('M5 consent.aspx: interruttore, solo POST, origine, scelta valida, poi scrittura e 303, in quest ordine') }
+    foreach ($g in @('If Not KeepStoreMetaPixel.IsEnabled() Then', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If choice < 0 Then')) {
+        if (-not $c.Contains($g)) { $f.Add('M5b consent.aspx deve contenere la riga: ' + $g) }
+    }
+    if ($c -notmatch 'r\.Cache\.SetNoStore\(\)' -or $c -notmatch 'KeepStoreConsent\.SafeReturnPath\(context\.Request\.Form\("r"\)\)' -or $c -match 'MyBase\.ProcessRequest' -or $c -match '(?i)Session\(') { $f.Add('M6 consent.aspx: no-store, percorso validato, nessun ciclo pagina, nessuna sessione') }
+    $w = Get-Body $s.con 'Public Shared Sub WriteChoice\(ByVal context As HttpContext, ByVal accepted As Boolean\)'
+    foreach ($g in @('cookie.Path = "/"', 'cookie.Secure = True', 'cookie.HttpOnly = True', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.Expires = now.AddDays(ValidityDays)', 'If accepted Then Return', 'TrackingCookieDomains(context.Request.Url.Host)', '"_fbp", "_fbc"')) {
+        if (-not $w.Contains($g)) { $f.Add('M7 WriteChoice deve contenere: ' + $g) }
+    }
+    if ($s.sec -notmatch 'KeepStoreContentSecurityPolicy\.ReferrerPolicyFor\(CurrentAppRelativePath\(\)\)' -or $s.sec -notmatch 'Public Function HasContentSecurityPolicy' -or $s.sec -notmatch 'Dim wanted As String = KeepStoreContentSecurityPolicy\.Compose\(flags\)') { $f.Add('M8 KeepStoreSecurity: referrer per percorso, CSP composta') }
+    if ($s.foot -notmatch '<button type="button" class="link ks-consent-manage" data-ks-consent-open hidden>Gestisci cookie</button>') { $f.Add('M9 il footer ha Gestisci cookie, nascosto finche non c e il banner') }
+    if ($s.js -match '(?i)fetch\(|XMLHttpRequest|sendBeacon|\.src\s*=|createElement\(.script') { $f.Add('M10 ks-consent.js non fa rete ne carica script') }
+    if ($s.js -notmatch 'event\.persisted' -or $s.js -notmatch 'data-ks-consent-open') { $f.Add('M11 ks-consent.js: ricarica dalla cache di navigazione e riapertura') }
+    if ($s.css -notmatch '(?s)@media print\s*\{\s*\.ks-consent,\s*\.ks-consent-manage\s*\{\s*display: none !important;') { $f.Add('M12b ks-consent.css: in stampa il banner e il pulsante spariscono') }
+    if ($s.css -notmatch '@media print' -or $s.css -notmatch 'max-height: 40vh' -or $s.css -notmatch 'min-height: 44px' -or $s.css -notmatch 'env\(safe-area-inset-bottom' -or $s.css -notmatch 'prefers-reduced-motion') { $f.Add('M12 ks-consent.css: stampa, 40vh, 44 px, area sicura, movimento ridotto') }
+    if ($s.data -notmatch 'Dim key As String = CachePrefix & scope' -or $s.data -notmatch 'AddMinutes\(10\)' -or $s.data -notmatch 'AddSeconds\(60\)' -or $s.data -notmatch 'KeepStoreMetaPixel\.PickPixelIds\(' -or $s.data -notmatch 'FROM aziende ORDER BY Id') { $f.Add('M13 ID del pixel: lettura separata, cache per database, 10 minuti, 60 secondi su errore, scelta senza ambiguita') }
+    if ($s.tenant -match 'facebook_pixel_id' -or $s.policy -match 'facebook_pixel_id') { $f.Add('M14 l ID del pixel non entra nella query principale delle aziende') }
+    if ($s.host -notmatch '"catalog_cart_async\.aspx", "consent\.aspx",') { $f.Add('M15 consent.aspx non si indicizza') }
+    if (($s.con + $s.px + $s.data + $s.cons + $s.css + $s.js) -match '(?i)taikun|webaffare|onsus') { $f.Add('M16 nessun cliente nel codice condiviso') }
+    if (($s.con + $s.px + $s.cons) -match '[^\x00-\x7F]') { $f.Add('M17 sorgenti VB solo ASCII') }
+    return $f
+}
+
+try {
+    Write-Host '(A) prova unitaria'
+    $r = Run-Unit $cspSrc $conSrc $pxSrc
+    if (-not $r.Compiled) { Add-Failure ('A0 il codice compila con il collaudo: ' + $r.Text) }
+    elseif ($r.Fails.Count -gt 0 -or $r.Code -ne 0) { foreach ($x in $r.Fails) { Add-Failure ('A1 ' + $x) } }
+    else { Write-Host ('  ok   A1 casi unitari: ' + (@($r.Lines | Where-Object { $_ -like 'ok *' }).Count)) }
+
+    Write-Host '(B) sorgente'
+    $src = @{ csp = $cspSrc; con = $conSrc; px = $pxSrc; data = $dataSrc; sec = $secSrc; mvb = $mvbSrc; mas = $masSrc; cons = $consSrc; foot = $footSrc; css = $cssSrc; js = $jsSrc; host = $hostSrc; tenant = $tenantSrc; policy = $policySrc }
+    $sf = @(Get-SourceFailures $src)
+    foreach ($x in $sf) { Add-Failure $x }
+    if ($sf.Count -eq 0) { Write-Host '  ok   B controlli sul sorgente' }
+    $thirdCallers = @(Get-ChildItem -LiteralPath $repo -Recurse -Include *.vb -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(\.claude|\.ai-review|Tools|\.git)\\' } | Where-Object { ([IO.File]::ReadAllText($_.FullName, $utf8)) -match 'KeepStoreMetaPixel\.BuildPixelScript' } | ForEach-Object { $_.Name })
+    if ($thirdCallers.Count -ne 1 -or $thirdCallers[0] -ne 'Page.master.vb') { Add-Failure ('B20 chi emette il pixel: ' + ($thirdCallers -join ',')) } else { Write-Host '  ok   B20 il pixel si emette solo da Page.master' }
+
+    # (C) mutanti
+    $mutants = @(
+        @('cookie-un-anno', 'con', 'ValidityDays As Integer = 183', 'ValidityDays As Integer = 365'),
+        @('versione-2', 'con', 'Version As String = "v1"', 'Version As String = "v2"'),
+        @('tolleranza-futura-10-minuti', 'con', 'FutureSkewSeconds As Integer = 300', 'FutureSkewSeconds As Integer = 600'),
+        @('epoca-futura-ammessa', 'con', 'If epoch > now + FutureSkewSeconds Then Return ConsentState.None', ''),
+        @('scelta-scaduta-ammessa', 'con', 'If now - epoch > CLng(ValidityDays) * 86400L Then Return ConsentState.None', ''),
+        @('stato-invertito', 'con', 'Return If(m.Groups(1).Value = "1", ConsentState.Accepted, ConsentState.Rejected)', 'Return If(m.Groups(1).Value = "1", ConsentState.Rejected, ConsentState.Accepted)'),
+        @('epoca-con-zero-iniziale', 'con', '([1-9][0-9]{0,15})\z', '([0-9]{1,16})\z'),
+        @('valore-con-coda-ammesso', 'con', '[0-9]{0,15})\z"', '[0-9]{0,15})$"'),
+        @('origine-con-confronto-parziale', 'con', 'Return String.Equals(originHeader, expected, StringComparison.OrdinalIgnoreCase)', 'Return originHeader.StartsWith(expected, StringComparison.OrdinalIgnoreCase)'),
+        @('porta-di-default-ignorata', 'con', 'If port > 0 AndAlso port <> defaultPort Then expected &= ":" & port.ToString(CultureInfo.InvariantCulture)', ''),
+        @('ritorno-con-doppia-barra', 'con', 'If raw.StartsWith("//", StringComparison.Ordinal) Then Return "/"', ''),
+        @('ritorno-lungo-ammesso', 'con', 'If String.IsNullOrEmpty(raw) OrElse raw.Length > 2048 Then Return "/"', 'If String.IsNullOrEmpty(raw) Then Return "/"'),
+        @('ritorno-sull-endpoint', 'con', 'If raw.StartsWith(EndpointPath, StringComparison.OrdinalIgnoreCase) Then Return "/"', ''),
+        @('chiudi-vale-accetta', 'con', 'If value = "1" Then Return 1', 'If value = "1" OrElse value = "x" Then Return 1'),
+        @('chiusura-non-rifiuta', 'con', 'If value = "0" OrElse value = "x" Then Return 0', 'If value = "0" Then Return 0'),
+        @('banner-pagina-ordine', 'con', '"~/ordine.aspx", ', ''),
+        @('banner-pagina-token', 'con', '"~/resetpassword.aspx", ', ''),
+        @('cookie-senza-padre', 'con', 'For i As Integer = 1 To labels.Length - 2', 'For i As Integer = 1 To 0'),
+        @('banner-pulsanti-diversi', 'con', 'class=""ks-consent__btn"">Accetta', 'class=""ks-consent__btn ks-consent__btn--primary"">Accetta'),
+        @('banner-senza-chiusura-che-rifiuta', 'con', 'name=""c"" value=""x"" class=""ks-consent__close""', 'name=""c"" value=""1"" class=""ks-consent__close""'),
+        @('banner-nascosto-sempre', 'con', 'If Not visible Then sb.Append(" hidden=""hidden""")', 'sb.Append(" hidden=""hidden""")'),
+        @('banner-ritorno-non-codificato', 'con', '"<input type=""hidden"" name=""r"" value=""" & HttpUtility.HtmlEncode(returnPath) & """ />"', '"<input type=""hidden"" name=""r"" value=""" & returnPath & """ />"'),
+        @('cookie-senza-secure', 'con', 'cookie.Secure = True', 'cookie.Secure = False'),
+        @('cookie-senza-httponly', 'con', 'cookie.HttpOnly = True', 'cookie.HttpOnly = False'),
+        @('cookie-senza-samesite', 'con', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.SameSite = SameSiteMode.None'),
+        @('rifiuto-senza-scadenza-dei-cookie-meta', 'con', 'If accepted Then Return', 'If False Then Return'),
+        @('interruttore-sempre-acceso', 'px', 'Return text IsNot Nothing AndAlso String.Equals(text.Trim(), "true", StringComparison.OrdinalIgnoreCase)', 'Return True'),
+        @('pagina-carrello-ammessa', 'px', '{"~/default.aspx", "~/articoli.aspx", "~/articolo.aspx"}', '{"~/default.aspx", "~/articoli.aspx", "~/articolo.aspx", "~/carrello.aspx"}'),
+        @('pagina-con-prefisso', 'px', 'If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return True', 'If appRelativeVirtualPath.StartsWith(page, StringComparison.OrdinalIgnoreCase) Then Return True'),
+        @('id-con-zero-iniziale', 'px', '^[1-9][0-9]{9,16}\z', '^[0-9]{10,17}\z'),
+        @('id-fino-a-9-cifre', 'px', '[1-9][0-9]{9,16}', '[1-9][0-9]{8,16}'),
+        @('elenco-con-id-su-piu-righe', 'px', ' OrElse counts(row.Key) <> 1', ''),
+        @('elenco-senza-trim', 'px', 'ParsePixelId(If(row.Value, String.Empty).Trim())', 'ParsePixelId(If(row.Value, String.Empty))'),
+        @('snippet-con-autoconfig-dopo-init', 'px', ('        sb.AppendLine("fbq(''set'',''autoConfig'',false,''" & pixelId & "'');")'+[char]10+'        sb.AppendLine("fbq(''init'',''" & pixelId & "'');")'), ('        sb.AppendLine("fbq(''init'',''" & pixelId & "'');")'+[char]10+'        sb.AppendLine("fbq(''set'',''autoConfig'',false,''" & pixelId & "'');")')),
+        @('snippet-con-raccolta-automatica', 'px', 'fbq(''set'',''autoConfig'',false,''', 'fbq(''set'',''autoConfig'',true,'''),
+        @('snippet-senza-pageview', 'px', '        sb.AppendLine("fbq(''track'',''PageView'');")', ''),
+        @('snippet-id-non-validato', 'px', 'If String.IsNullOrEmpty(pixelId) OrElse ParsePixelId(pixelId) <> pixelId Then Return String.Empty', 'If String.IsNullOrEmpty(pixelId) Then Return String.Empty'),
+        @('meta-script-host-sbagliato', 'csp', 'MetaScriptHost As String = "https://connect.facebook.net"', 'MetaScriptHost As String = "https://www.facebook.com"'),
+        @('meta-immagini-non-ammesse', 'csp', 'If((flags And FlagMetaPixel) <> 0, " " & MetaImageHost, "")', 'If(False, " " & MetaImageHost, "")'),
+        @('meta-script-non-ammesso', 'csp', 'If (flags And FlagMetaPixel) <> 0 Then scripts.Add(MetaScriptHost)', ''),
+        @('google-sondaggio-non-ammesso', 'csp', 'If (flags And FlagGoogleSurvey) <> 0 Then scripts.Add(GoogleScriptHost)', ''),
+        @('google-widget-non-ammesso', 'csp', 'If (flags And FlagGoogleStoreWidget) <> 0 Then scripts.Add(GoogleStoreWidgetScriptHost)', ''),
+        @('frame-anche-per-meta', 'csp', 'If (flags And (FlagGoogleSurvey Or FlagGoogleStoreWidget)) <> 0 Then policy', 'If (flags And (FlagGoogleSurvey Or FlagGoogleStoreWidget Or FlagMetaPixel)) <> 0 Then policy'),
+        @('referrer-senza-la-reimpostazione-password', 'csp', '"~/resetpassword.aspx", ', ''),
+        @('referrer-senza-il-checkout', 'csp', '"~/ordine.aspx", ', ''),
+        @('referrer-senza-la-banca', 'csp', '"~/bancasella.aspx", ', ''),
+        @('referrer-sempre-no-referrer', 'csp', 'Return DefaultReferrerPolicy', 'Return "no-referrer"'),
+        @('referrer-non-per-percorso', 'sec', 'KeepStoreContentSecurityPolicy.ReferrerPolicyFor(CurrentAppRelativePath())', '"strict-origin-when-cross-origin"'),
+        @('csp-composta-con-un-solo-terzo', 'sec', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags)', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags And 4)'),
+        @('endpoint-sempre-attivo', 'cons', 'If Not KeepStoreMetaPixel.IsEnabled() Then', 'If False Then'),
+        @('endpoint-anche-con-get', 'cons', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If False Then'),
+        @('endpoint-senza-origine', 'cons', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If False Then'),
+        @('endpoint-scelta-non-controllata', 'cons', 'If choice < 0 Then', 'If False Then'),
+        @('endpoint-ritorno-libero', 'cons', 'KeepStoreConsent.SafeReturnPath(context.Request.Form("r"))', 'context.Request.Form("r")'),
+        @('endpoint-in-cache', 'cons', '        r.Cache.SetNoStore()', ''),
+        @('endpoint-senza-303', 'cons', 'r.StatusCode = 303', 'r.StatusCode = 302'),
+        @('endpoint-con-ciclo-pagina', 'cons', '            r.AddHeader("Location", KeepStoreConsent.SafeReturnPath(context.Request.Form("r")))', ('            r.AddHeader("Location", KeepStoreConsent.SafeReturnPath(context.Request.Form("r")))'+[char]10+'            MyBase.ProcessRequest(context)')),
+        @('cache-senza-database', 'data', 'Dim key As String = CachePrefix & scope', 'Dim key As String = CachePrefix'),
+        @('errore-in-cache-per-10-minuti', 'data', 'DateTime.UtcNow.AddSeconds(60)', 'DateTime.UtcNow.AddMinutes(10)'),
+        @('pixel-senza-consenso', 'mvb', 'AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso', 'AndAlso'),
+        @('pixel-con-consenso-rifiutato', 'mvb', 'state = KeepStoreConsent.ConsentState.Accepted', 'state <> KeepStoreConsent.ConsentState.None'),
+        @('pixel-su-pagina-qualunque', 'mvb', 'AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript', 'Then pixelScript'),
+        @('pixel-senza-id', 'mvb', 'If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted', 'If state = KeepStoreConsent.ConsentState.Accepted'),
+        @('pixel-senza-bit-csp', 'mvb', 'If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel', ''),
+        @('consenso-letto-senza-id', 'mvb', 'If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)', 'state = KeepStoreConsent.ReadState(Request)'),
+        @('banner-sempre-visibile', 'mvb', 'Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)', 'Dim visible As Boolean = True'),
+        @('banner-visibile-dopo-la-scelta', 'mvb', 'Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)', 'Dim visible As Boolean = (state <> KeepStoreConsent.ConsentState.Accepted)'),
+        @('banner-anche-nel-checkout', 'mvb', 'AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso', 'AndAlso'),
+        @('banner-senza-csp', 'mvb', ' AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then', ' Then'),
+        @('banner-senza-id-pixel', 'mvb', 'If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path)', 'If Not KeepStoreConsent.IsBannerExcludedPage(path)'),
+        @('popup-facebook-sotto-il-banner', 'mvb', 'If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False', ''),
+        @('banner-senza-classe-del-corpo', 'mvb', 'PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()', ''),
+        @('ritorno-non-validato', 'mvb', 'KeepStoreConsent.SafeReturnPath(Request.RawUrl)', 'Request.RawUrl'),
+        @('pixel-senza-interruttore', 'mvb', 'If Not KeepStoreMetaPixel.IsEnabled() Then Return String.Empty', ''),
+        @('pixel-senza-risposta-finale', 'mvb', ('If Not IsFinalGetResponse() Then Return String.Empty'+[char]10+'            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)'+[char]10+'            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty'+[char]10+'            Return KeepStoreMetaPixelData'), ('Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)'+[char]10+'            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty'+[char]10+'            Return KeepStoreMetaPixelData')),
+        @('pixel-con-viewstate', 'mas', '<asp:Literal ID="litMetaPixel" runat="server" EnableViewState="False" />', '<asp:Literal ID="litMetaPixel" runat="server" />'),
+        @('banner-con-viewstate', 'mas', '<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />', '<asp:Literal ID="litConsentBanner" runat="server" />'),
+        @('banner-dentro-il-modulo', 'mas', ('<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />'+[char]10+'<form id="form1" runat="server">'), ('<form id="form1" runat="server">'+[char]10+'<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />')),
+        @('gestisci-cookie-visibile-sempre', 'foot', 'data-ks-consent-open hidden>', 'data-ks-consent-open>'),
+        @('banner-stampato', 'css', ('  .ks-consent,'+[char]10+'  .ks-consent-manage {'+[char]10+'    display: none !important;'), ('  .ks-consent-none,'+[char]10+'  .ks-consent-manage-none {'+[char]10+'    display: none !important;')),
+        @('pulsanti-bassi', 'css', ('min-height: 44px;'+[char]10+'  padding: 10px 16px;'), ('min-height: 30px;'+[char]10+'  padding: 10px 16px;')),
+        @('foglio-telefono-alto', 'css', 'max-height: 40vh;', 'max-height: 80vh;'),
+        @('banner-con-rete', 'js', '    var title = document.getElementById(''ks-consent-title'');', ('    var title = document.getElementById(''ks-consent-title'');'+[char]10+'    fetch(''/x'');')),
+        @('pagina-dalla-cache-non-ricaricata', 'js', 'if (event && event.persisted) { window.location.reload(); }', ''),
+        @('endpoint-indicizzabile', 'host', '"catalog_cart_async.aspx", "consent.aspx",', '"catalog_cart_async.aspx",')
+    )
+    if (-not $SkipMutants -and $failures.Count -eq 0) {
+        Write-Host '(C) mutanti'
+        $killed = 0
+        foreach ($m in $mutants) {
+            $name = $m[0]; $file = $m[1]; $find = $m[2]; $rep = $m[3]
+            $cur = @{}; foreach ($k in $src.Keys) { $cur[$k] = $src[$k] }
+            if (-not $cur[$file].Contains($find)) { Add-Failure ('mutante ' + $name + ': testo da mutare non trovato'); continue }
+            $cur[$file] = $cur[$file].Replace($find, $rep)
+            $dead = $false
+            if ($file -eq 'csp' -or $file -eq 'con' -or $file -eq 'px') {
+                $mr = Run-Unit $cur['csp'] $cur['con'] $cur['px']
+                if (-not $mr.Compiled) { Add-Failure ('mutante ' + $name + ' non compila (uccisione falsa)'); continue }
+                if ($mr.Fails.Count -gt 0 -or $mr.Code -ne 0) { $dead = $true }
+            }
+            if (-not $dead) {
+                $sf2 = @(Get-SourceFailures $cur)
+                if ($sf2.Count -gt 0) { $dead = $true }
+            }
+            if ($dead) { $killed++; Write-Host ('  ok   mutante ' + $name + ' ucciso') } else { Add-Failure ('mutante ' + $name + ' SOPRAVVISSUTO') }
+        }
+        Write-Host ('  mutanti uccisi ' + $killed + '/' + $mutants.Count)
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+if ($failures.Count -gt 0) { Write-Host ('META_PIXEL_CONSENT FAIL (' + $failures.Count + ')'); exit 1 }
+Write-Host 'META_PIXEL_CONSENT PASS'

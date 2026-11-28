@@ -76,39 +76,92 @@ Partial Class PageMaster
 
     Protected Overrides Sub Render(ByVal writer As System.Web.UI.HtmlTextWriter)
         If RenderRejectedLoginPost(Context, writer) Then Return
-        PrepareGoogleStoreWidget()
+        PrepareThirdPartyScripts()
         MyBase.Render(writer)
     End Sub
 
-    ' GCR-BADGE-1A: widget del negozio di Google. Si decide QUI, a risposta finale (il PreRender del master e troppo presto: lo stato 421 e certe redirect si decidono dopo) e
-    ' solo con TUTTE queste condizioni: interruttore acceso, GET con stato 200 non rediretto ne soppresso, pagina in elenco (HOME e catalogo), visitatore anonimo (lo script gira
-    ' nell'origine e leggerebbe nome ed e-mail di chi ha fatto l'accesso), azienda dell'host con un ID Merchant valido. Prima la CSP, poi il Literal: se la CSP non si imposta
-    ' correttamente non si emette nulla. Il Literal si azzera a ogni richiesta (nessun ViewState).
-    Private Sub PrepareGoogleStoreWidget()
-        If litGoogleStoreWidget Is Nothing Then Return
-        litGoogleStoreWidget.Text = String.Empty
+    ' La risposta e quella finale di una pagina normale: GET con stato 200, non rediretta, senza indirizzo di redirect, non soppressa, login non rifiutato.
+    Private Function IsFinalGetResponse() As Boolean
+        If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return False
+        Return (Response.StatusCode = 200) AndAlso Not Response.IsRequestBeingRedirected AndAlso String.IsNullOrEmpty(Response.RedirectLocation) AndAlso
+               Not Response.SuppressContent AndAlso Not IsLoginPostRejected(Context)
+    End Function
+
+    ' GCR-BADGE-1A: widget del negozio di Google. Lo snippet, oppure stringa vuota, solo con TUTTE queste condizioni: interruttore acceso, risposta finale GET 200, pagina in elenco
+    ' (HOME e catalogo), visitatore anonimo (lo script gira nell'origine e leggerebbe nome ed e-mail di chi ha fatto l'accesso), azienda dell'host con un ID Merchant valido.
+    Private Function GoogleStoreWidgetScript() As String
         Try
-            If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return
-            If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return
-            Dim finalResponse As Boolean = (Response.StatusCode = 200) AndAlso Not Response.IsRequestBeingRedirected AndAlso String.IsNullOrEmpty(Response.RedirectLocation) AndAlso
-                                           Not Response.SuppressContent AndAlso Not IsLoginPostRejected(Context)
-            If Not finalResponse Then Return
-            If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return
-            If Context.Session Is Nothing Then Return
-            If CurrentLoginIdSafe() > 0 Then Return
+            If Not KeepStoreGoogleStoreWidget.IsEnabled() Then Return String.Empty
+            If Not IsFinalGetResponse() Then Return String.Empty
+            If Not KeepStoreGoogleStoreWidget.IsAllowedPage(Me.Page.AppRelativeVirtualPath) Then Return String.Empty
+            If Context.Session Is Nothing Then Return String.Empty
+            If CurrentLoginIdSafe() > 0 Then Return String.Empty
 
             Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
-            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return
+            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty
             Dim merchantId As String = KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(tenant.CompanyId)
-            If merchantId.Length = 0 Then Return
+            If merchantId.Length = 0 Then Return String.Empty
 
             Dim whatsAppOnLeft As Boolean = lnkWhatsAppContact IsNot Nothing AndAlso lnkWhatsAppContact.Visible AndAlso lnkWhatsAppContact.CssClass.Contains("ks-wa-contact--left")
-            Dim script As String = KeepStoreGoogleStoreWidget.BuildScript(merchantId, KeepStoreGoogleStoreWidget.PositionFor(whatsAppOnLeft))
-            If script.Length = 0 Then Return
-            If Not KeepStoreSecurity.AllowGoogleStoreWidget(Response) Then Return
-            litGoogleStoreWidget.Text = script
+            Return KeepStoreGoogleStoreWidget.BuildScript(merchantId, KeepStoreGoogleStoreWidget.PositionFor(whatsAppOnLeft))
+        Catch
+            Return String.Empty
+        End Try
+    End Function
+
+    ' META-PIXEL-1A: l'ID del pixel di Meta dell'azienda dell'host, oppure stringa vuota: interruttore acceso, risposta finale GET 200, ID valido.
+    Private Function MetaPixelIdForThisRequest() As String
+        Try
+            If Not KeepStoreMetaPixel.IsEnabled() Then Return String.Empty
+            If Not IsFinalGetResponse() Then Return String.Empty
+            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
+            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty
+            Return KeepStoreMetaPixelData.PixelIdForCompany(tenant.CompanyId)
+        Catch
+            Return String.Empty
+        End Try
+    End Function
+
+    ' Terzi nella pagina (widget di Google, pixel di Meta, banner del consenso). Si decide QUI, a risposta finale (il PreRender del master e troppo presto: lo stato 421 e certe
+    ' redirect si decidono dopo). La CSP si imposta UNA volta sola con i bit di tutti i terzi richiesti, PRIMA di assegnare gli snippet: se non si imposta correttamente non esce
+    ' nessuno snippet. Il pixel esce SOLO con il consenso valido letto dal server; il banner solo se qualcosa chiede il consenso (interruttore acceso e ID valido), la pagina
+    ' non e del checkout o con segreti nell'indirizzo e la risposta ha una CSP. I segnaposto si azzerano a ogni richiesta (nessun ViewState).
+    Private Sub PrepareThirdPartyScripts()
+        If litGoogleStoreWidget Is Nothing OrElse litMetaPixel Is Nothing OrElse litConsentBanner Is Nothing Then Return
+        litGoogleStoreWidget.Text = String.Empty
+        litMetaPixel.Text = String.Empty
+        litConsentBanner.Text = String.Empty
+        Try
+            Dim path As String = Me.Page.AppRelativeVirtualPath
+            Dim widgetScript As String = GoogleStoreWidgetScript()
+            Dim pixelId As String = MetaPixelIdForThisRequest()
+            Dim state As KeepStoreConsent.ConsentState = KeepStoreConsent.ConsentState.None
+            If pixelId.Length > 0 Then state = KeepStoreConsent.ReadState(Request)
+            Dim pixelScript As String = String.Empty
+            If pixelId.Length > 0 AndAlso state = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreMetaPixel.IsPixelPage(path) Then pixelScript = KeepStoreMetaPixel.BuildPixelScript(pixelId)
+
+            Dim flags As Integer = 0
+            If widgetScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleStoreWidget
+            If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel
+            If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return
+            litGoogleStoreWidget.Text = widgetScript
+            litMetaPixel.Text = pixelScript
+
+            If pixelId.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then
+                Dim visible As Boolean = (state = KeepStoreConsent.ConsentState.None)
+                Dim assets As String = "<link rel=""stylesheet"" href=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("css/ks-consent.css")) & "?v=20261128-meta-pixel-1a"" />" & vbCrLf &
+                                       "<script src=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("js/ks-consent.js")) & "?v=20261128-meta-pixel-1a"" defer></script>" & vbCrLf
+                litConsentBanner.Text = assets & KeepStoreConsent.BuildBannerHtml(KeepStoreConsent.SafeReturnPath(Request.RawUrl), visible, ResolveUrl("~/consent.aspx"), ResolveUrl("~/privacy.aspx"))
+                If visible Then
+                    PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()
+                    If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False
+                End If
+                Response.Cache.SetCacheability(HttpCacheability.Private)
+            End If
         Catch
             litGoogleStoreWidget.Text = String.Empty
+            litMetaPixel.Text = String.Empty
+            litConsentBanner.Text = String.Empty
         End Try
     End Sub
 

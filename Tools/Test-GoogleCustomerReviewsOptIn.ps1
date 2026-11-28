@@ -108,7 +108,7 @@ try {
         @('host-frame-con-jolly', 'csp', 'GoogleFrameHost As String = "https://www.google.com"', 'GoogleFrameHost As String = "https://*.google.com"'),
         @('script-src-senza-fonti-di-default', 'csp', '" script-src " & DefaultSources & " "', '" script-src ''self'' "'),
         @('frame-src-senza-self', 'csp', 'FrameSources As String = "''self'' data: blob:"', 'FrameSources As String = "data: blob:"'),
-        @('csp-allargata-perde-direttive', 'csp', 'Return Strict() & " script-src "', 'Return Strict().Replace("frame-ancestors ''self'';", "") & " script-src "'),
+        @('csp-allargata-senza-frame', 'csp', 'If (flags And (FlagGoogleSurvey Or FlagGoogleStoreWidget)) <> 0 Then policy &= " frame-src "', 'If False Then policy &= " frame-src "'),
         @('csp-di-default-allargata', 'sec', 'SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.Strict())', 'SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())'),
         @('csp-doppia-intestazione', 'sec', 'SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())', 'resp.AppendHeader("Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())'),
         @('marcatore-per-ogni-documento', 'ord', 'If TipoDoc = KeepStoreGoogleCustomerReviews.OrderDocumentType Then', 'If True Then'),

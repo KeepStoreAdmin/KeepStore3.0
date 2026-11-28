@@ -18,6 +18,7 @@
                                     <li><a class="link" href="condizioni-vendita.aspx#diritto-recesso">Diritto di recesso</a></li>
                                     <li><a class="link" href="faq.aspx">Domande frequenti</a></li>
                                     <li><a class="link" href="privacy.aspx">Privacy</a></li>
+                                    <li><button type="button" class="link ks-consent-manage" data-ks-consent-open hidden>Gestisci cookie</button></li>
                                 </ul>
                             </div>
                         </li>

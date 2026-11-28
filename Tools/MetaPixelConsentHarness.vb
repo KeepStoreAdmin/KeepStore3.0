@@ -1,0 +1,176 @@
+Option Strict On
+Option Explicit On
+
+Imports System
+Imports System.Collections.Generic
+Imports System.Globalization
+
+' META-PIXEL-1A. Prova unitaria del consenso (cookie, origine, percorso di ritorno, banner), del pixel di Meta (ID, pagine, snippet) e della CSP composta
+' (App_Code\KeepStoreContentSecurityPolicy.vb, KeepStoreConsent.vb, KeepStoreMetaPixel.vb, compilati con questo file da Tools\Test-MetaPixelConsent.ps1).
+' Gli attesi sono scritti a mano, non derivati dal codice. Stampa "ok <nome>" o "FAIL <nome>"; esce con 1 se un caso fallisce.
+Public Module MetaPixelConsentHarness
+    Private failures As Integer = 0
+
+    Private Sub Check(ByVal ok As Boolean, ByVal name As String)
+        If ok Then
+            Console.WriteLine("ok " & name)
+        Else
+            failures += 1
+            Console.WriteLine("FAIL " & name)
+        End If
+    End Sub
+
+    Private Function CountOf(ByVal text As String, ByVal part As String) As Integer
+        Dim n As Integer = 0
+        Dim i As Integer = text.IndexOf(part, StringComparison.Ordinal)
+        While i >= 0
+            n += 1
+            i = text.IndexOf(part, i + part.Length, StringComparison.Ordinal)
+        End While
+        Return n
+    End Function
+
+    Private Function Directives(ByVal policy As String) As List(Of String)
+        Dim result As New List(Of String)()
+        For Each part As String In policy.Split(";"c)
+            Dim d As String = part.Trim()
+            If d.Length > 0 Then result.Add(d)
+        Next
+        Return result
+    End Function
+
+    Private Function DirectiveNamed(ByVal policy As String, ByVal name As String) As String
+        For Each d As String In Directives(policy)
+            If d.StartsWith(name & " ", StringComparison.Ordinal) Then Return d
+        Next
+        Return String.Empty
+    End Function
+
+    Private Function Row(ByVal id As Integer, ByVal text As String) As KeyValuePair(Of Integer, String)
+        Return New KeyValuePair(Of Integer, String)(id, text)
+    End Function
+
+    Public Function Main() As Integer
+        Dim strictWanted As String = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' *; frame-ancestors 'self';"
+        Dim imgMeta As String = "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; img-src 'self' data: blob: https://www.facebook.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' *; frame-ancestors 'self';"
+        Dim dfl As String = "'self' 'unsafe-inline' 'unsafe-eval' data: blob:"
+
+        ' --- CSP composta ---
+        Check(KeepStoreContentSecurityPolicy.Strict() = strictWanted AndAlso KeepStoreContentSecurityPolicy.Compose(0) = strictWanted, "csp: la stretta e Compose(0) sono identiche a quella in uso")
+        Check(KeepStoreContentSecurityPolicy.Compose(1) = strictWanted & " script-src " & dfl & " https://apis.google.com; frame-src 'self' data: blob: https://www.google.com;" AndAlso KeepStoreContentSecurityPolicy.Compose(1) = KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews(), "csp: solo sondaggio Google, testo invariato")
+        Check(KeepStoreContentSecurityPolicy.Compose(2) = strictWanted & " script-src " & dfl & " https://www.gstatic.com; frame-src 'self' data: blob: https://www.google.com;" AndAlso KeepStoreContentSecurityPolicy.Compose(2) = KeepStoreContentSecurityPolicy.WithGoogleStoreWidget(), "csp: solo widget Google, testo invariato")
+        Check(KeepStoreContentSecurityPolicy.Compose(4) = imgMeta & " script-src " & dfl & " https://connect.facebook.net;", "csp: solo pixel Meta (script, immagine, nessun frame)")
+        Check(KeepStoreContentSecurityPolicy.Compose(6) = imgMeta & " script-src " & dfl & " https://www.gstatic.com https://connect.facebook.net; frame-src 'self' data: blob: https://www.google.com;", "csp: widget Google e pixel Meta insieme (si sommano, non si cancellano)")
+        Check(KeepStoreContentSecurityPolicy.Compose(3) = strictWanted & " script-src " & dfl & " https://apis.google.com https://www.gstatic.com; frame-src 'self' data: blob: https://www.google.com;", "csp: sondaggio e widget Google insieme, un solo host dei frame")
+        Check(KeepStoreContentSecurityPolicy.Compose(7) = imgMeta & " script-src " & dfl & " https://apis.google.com https://www.gstatic.com https://connect.facebook.net; frame-src 'self' data: blob: https://www.google.com;", "csp: tutti e tre i flag")
+        Check(KeepStoreContentSecurityPolicy.Compose(8) = strictWanted AndAlso KeepStoreContentSecurityPolicy.Compose(-1) = KeepStoreContentSecurityPolicy.Compose(7), "csp: i bit sconosciuti si ignorano")
+        Dim allWays As Boolean = True
+        For flags As Integer = 0 To 7
+            Dim p As String = KeepStoreContentSecurityPolicy.Compose(flags)
+            Dim hasAnyScript As Boolean = flags <> 0
+            Dim scripts As Integer = CountOf(p, "script-src ")
+            Dim frames As Integer = CountOf(p, "frame-src ")
+            Dim wantFrames As Boolean = (flags And 3) <> 0
+            If scripts <> If(hasAnyScript, 1, 0) OrElse frames <> If(wantFrames, 1, 0) OrElse CountOf(p, "img-src ") <> 1 OrElse CountOf(p, "frame-ancestors 'self'") <> 1 OrElse CountOf(p, "*") <> 1 Then allWays = False
+            If DirectiveNamed(p, "media-src") <> "media-src 'self' data: blob:" OrElse DirectiveNamed(p, "font-src") <> "font-src 'self' data:" OrElse DirectiveNamed(p, "default-src") <> "default-src " & dfl Then allWays = False
+        Next
+        Check(allWays, "csp: per ogni combinazione una sola direttiva per tipo, nessun jolly nuovo, le altre direttive invariate")
+
+        ' --- Referrer-Policy ---
+        Dim noRef As String() = New String() {"~/resetpassword.aspx", "~/ordine.aspx", "~/ordine_coupon.aspx", "~/bancasella.aspx", "~/paypalreturn.aspx", "~/paypalcheckout.aspx", "~/paypalpay.aspx", "~/login.aspx", "~/documentidettaglio.aspx", "~/pagamento.aspx", "~/RESETPASSWORD.ASPX"}
+        Dim allNoRef As Boolean = True
+        For Each p As String In noRef
+            If KeepStoreContentSecurityPolicy.ReferrerPolicyFor(p) <> "no-referrer" Then allNoRef = False
+        Next
+        Check(allNoRef, "referrer: nessun referrer dalle pagine con segreti nell'indirizzo")
+        Check(KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/default.aspx") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/articoli.aspx") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor(Nothing) = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/resetpassword.aspx.bak") = "strict-origin-when-cross-origin", "referrer: le altre pagine restano come oggi")
+
+        ' --- consenso: cookie ---
+        Dim t0 As New DateTime(2026, 11, 28, 10, 0, 0, DateTimeKind.Utc)
+        Check(KeepStoreConsent.BuildValue(True, t0) = "v1:m1:1795860000" AndAlso KeepStoreConsent.BuildValue(False, t0) = "v1:m0:1795860000", "consenso: valore del cookie con epoca esatta")
+        Check(KeepStoreConsent.ParseValue("v1:m1:1795860000", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v1:m0:1795860000", t0) = KeepStoreConsent.ConsentState.Rejected, "consenso: accettato e rifiutato")
+        Check(KeepStoreConsent.ParseValue("v1:m1:1795860000", t0.AddDays(183)) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v1:m1:1795860000", t0.AddDays(183).AddSeconds(1)) = KeepStoreConsent.ConsentState.None, "consenso: vale 183 giorni, non un secondo di piu")
+        Check(KeepStoreConsent.ParseValue("v1:m1:1795860300", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v1:m1:1795860301", t0) = KeepStoreConsent.ConsentState.None, "consenso: epoca nel futuro fino a 5 minuti")
+        Dim badValues As String() = New String() {"", "v2:m1:1795860000", "V1:m1:1795860000", "v1:m2:1795860000", "v1:M1:1795860000", "v1:m1:abc", "v1:m1:-5", "v1:m1:01795860000", "v1:m1:1795860000:4", "v1:m1", "v1:m1:", "v1:m1:1795860000 ", "v1:m1:1795860000" & vbLf, "v1:m1:99999999999999999999999", "m1", "v1:m1:1.5"}
+        Dim allBad As Boolean = True
+        For Each v As String In badValues
+            If KeepStoreConsent.ParseValue(v, t0) <> KeepStoreConsent.ConsentState.None Then allBad = False
+        Next
+        Check(allBad AndAlso KeepStoreConsent.ParseValue(Nothing, t0) = KeepStoreConsent.ConsentState.None, "consenso: versione, stato, epoca o forma sbagliati = nessuna scelta")
+
+        ' --- consenso: origine ---
+        Check(KeepStoreConsent.IsSameOrigin("https://www.taikun.it", "https", "www.taikun.it", 443) AndAlso KeepStoreConsent.IsSameOrigin("HTTPS://WWW.TAIKUN.IT", "https", "www.taikun.it", 443) AndAlso KeepStoreConsent.IsSameOrigin("https://www.taikun.it:18843", "https", "www.taikun.it", 18843), "origine: stessa origine, anche con porta diversa da quella di default")
+        Check(Not KeepStoreConsent.IsSameOrigin("https://evil.example", "https", "www.taikun.it", 443) AndAlso Not KeepStoreConsent.IsSameOrigin("http://www.taikun.it", "https", "www.taikun.it", 443) AndAlso Not KeepStoreConsent.IsSameOrigin("https://www.taikun.it.evil.com", "https", "www.taikun.it", 443) AndAlso
+              Not KeepStoreConsent.IsSameOrigin("https://www.taikun.it/", "https", "www.taikun.it", 443) AndAlso Not KeepStoreConsent.IsSameOrigin("https://www.taikun.it:8443", "https", "www.taikun.it", 443) AndAlso Not KeepStoreConsent.IsSameOrigin("null", "https", "www.taikun.it", 443) AndAlso
+              Not KeepStoreConsent.IsSameOrigin("", "https", "www.taikun.it", 443) AndAlso Not KeepStoreConsent.IsSameOrigin(Nothing, "https", "www.taikun.it", 443) AndAlso Not KeepStoreConsent.IsSameOrigin("https://www.webaffare.it", "https", "www.taikun.it", 443) AndAlso Not KeepStoreConsent.IsSameOrigin("https://www.taikun.it:443", "https", "www.taikun.it", 443), "origine: altro sito, altro schema, altro host, porta diversa, valore nullo, vuoto o con percorso rifiutati")
+
+        ' --- consenso: percorso di ritorno e scelta ---
+        Check(KeepStoreConsent.SafeReturnPath("/articoli.aspx?id=5&x=a%20b") = "/articoli.aspx?id=5&x=a%20b" AndAlso KeepStoreConsent.SafeReturnPath("/") = "/" AndAlso KeepStoreConsent.SafeReturnPath("/default.aspx") = "/default.aspx", "ritorno: percorso locale valido")
+        Dim badPaths As String() = New String() {"", "//evil.com", "/\evil.com", "https://evil.com", "javascript:alert(1)", "evil", "/a b", "/a" & vbLf & "b", "/a" & ChrW(0) & "b", "/a""b", "/a<b", "/consent.aspx", "/CONSENT.ASPX?x=1", "/" & New String("a"c, 2100), "\\evil"}
+        Dim allBadPaths As Boolean = True
+        For Each p As String In badPaths
+            If KeepStoreConsent.SafeReturnPath(p) <> "/" Then allBadPaths = False
+        Next
+        Check(allBadPaths AndAlso KeepStoreConsent.SafeReturnPath(Nothing) = "/", "ritorno: indirizzi esterni, a-capo, virgolette, spazi, troppo lunghi o dell'endpoint stesso tornano alla HOME")
+        Check(KeepStoreConsent.ChoiceFromField("1") = 1 AndAlso KeepStoreConsent.ChoiceFromField("0") = 0 AndAlso KeepStoreConsent.ChoiceFromField("x") = 0, "scelta: accetta, rifiuta, chiudi = rifiuta")
+        Check(KeepStoreConsent.ChoiceFromField("") = -1 AndAlso KeepStoreConsent.ChoiceFromField(Nothing) = -1 AndAlso KeepStoreConsent.ChoiceFromField("2") = -1 AndAlso KeepStoreConsent.ChoiceFromField("11") = -1 AndAlso KeepStoreConsent.ChoiceFromField("1 ") = -1 AndAlso KeepStoreConsent.ChoiceFromField("X") = -1, "scelta: ogni altro valore e un errore")
+
+        ' --- consenso: pagine e cookie del pixel ---
+        Check(KeepStoreConsent.IsBannerExcludedPage("~/ordine.aspx") AndAlso KeepStoreConsent.IsBannerExcludedPage("~/BANCASELLA.ASPX") AndAlso KeepStoreConsent.IsBannerExcludedPage("~/resetpassword.aspx") AndAlso KeepStoreConsent.IsBannerExcludedPage("~/paypalreturn.aspx") AndAlso KeepStoreConsent.IsBannerExcludedPage("~/documentidettaglio.aspx") AndAlso KeepStoreConsent.IsBannerExcludedPage("~/consent.aspx"), "banner: escluso dal checkout, dalle pagine con segreti e dall'endpoint")
+        Check(Not KeepStoreConsent.IsBannerExcludedPage("~/default.aspx") AndAlso Not KeepStoreConsent.IsBannerExcludedPage("~/articoli.aspx") AndAlso Not KeepStoreConsent.IsBannerExcludedPage("~/articolo.aspx") AndAlso Not KeepStoreConsent.IsBannerExcludedPage("~/carrello.aspx") AndAlso Not KeepStoreConsent.IsBannerExcludedPage("~/privacy.aspx") AndAlso Not KeepStoreConsent.IsBannerExcludedPage(""), "banner: presente nelle pagine normali")
+        Dim d1 As String() = KeepStoreConsent.TrackingCookieDomains("www.taikun.it")
+        Dim d2 As String() = KeepStoreConsent.TrackingCookieDomains("a.b.c.example.it")
+        Check(d1.Length = 2 AndAlso d1(0) = "www.taikun.it" AndAlso d1(1) = "taikun.it", "cookie del tracciamento: dominio dell'host e quello padre")
+        Check(d2.Length = 4 AndAlso d2(0) = "a.b.c.example.it" AndAlso d2(1) = "b.c.example.it" AndAlso d2(2) = "c.example.it" AndAlso d2(3) = "example.it", "cookie del tracciamento: tutti i padri fino al dominio a due etichette")
+        Check(KeepStoreConsent.TrackingCookieDomains("taikun.it").Length = 1 AndAlso KeepStoreConsent.TrackingCookieDomains("localhost").Length = 1 AndAlso KeepStoreConsent.TrackingCookieDomains("127.0.0.1").Length = 1 AndAlso KeepStoreConsent.TrackingCookieDomains("").Length = 0 AndAlso KeepStoreConsent.TrackingCookieDomains(Nothing).Length = 0, "cookie del tracciamento: dominio a due etichette, nome locale, indirizzo IP, vuoto")
+
+        ' --- banner ---
+        Dim qd As String = ChrW(34)
+        Dim shown As String = KeepStoreConsent.BuildBannerHtml("/articoli.aspx?id=5", True, "/consent.aspx", "/privacy.aspx")
+        Dim kept As String = KeepStoreConsent.BuildBannerHtml("/", False, "/consent.aspx", "/privacy.aspx")
+        Check(shown.Contains("role=" & qd & "region" & qd) AndAlso shown.Contains("aria-labelledby=" & qd & "ks-consent-title" & qd) AndAlso shown.Contains("id=" & qd & "ks-consent-title" & qd) AndAlso shown.Contains("<form method=" & qd & "post" & qd & " action=" & qd & "/consent.aspx" & qd), "banner: regione con titolo e modulo che funziona anche senza JavaScript")
+        Check(shown.Contains("name=" & qd & "c" & qd & " value=" & qd & "0" & qd & " class=" & qd & "ks-consent__btn" & qd & ">Rifiuta<") AndAlso shown.Contains("name=" & qd & "c" & qd & " value=" & qd & "1" & qd & " class=" & qd & "ks-consent__btn" & qd & ">Accetta<"), "banner: Rifiuta e Accetta con la stessa classe (stesso peso)")
+        Check(shown.Contains("value=" & qd & "x" & qd) AndAlso shown.Contains("aria-label=" & qd & "Chiudi e rifiuta" & qd) AndAlso shown.Contains("href=" & qd & "/privacy.aspx" & qd), "banner: chiusura che rifiuta e collegamento all'informativa")
+        Check(Not shown.Contains(" hidden") AndAlso kept.Contains("hidden=" & qd & "hidden" & qd), "banner: nascosto solo quando c'e gia una scelta")
+        Check(shown.Contains("<input type=" & qd & "hidden" & qd & " name=" & qd & "r" & qd & " value=" & qd & "/articoli.aspx?id=5" & qd & " />"), "banner: percorso di ritorno nel modulo")
+        Dim evil As String = KeepStoreConsent.BuildBannerHtml(qd & "><script>alert(1)</script>", True, "/consent.aspx", "/privacy.aspx")
+        Check(Not evil.Contains("<script") AndAlso evil.Contains("&lt;script&gt;alert(1)&lt;/script&gt;") AndAlso evil.Contains("&quot;"), "banner: il percorso di ritorno e sempre codificato")
+        Check(CountOf(shown, "<button") = 3 AndAlso CountOf(shown, "<form") = 1 AndAlso CountOf(shown, "<script") = 0, "banner: tre pulsanti, un modulo, nessuno script")
+
+        ' --- pixel: interruttore, pagine, ID ---
+        Check(KeepStoreMetaPixel.IsEnabledText("true") AndAlso KeepStoreMetaPixel.IsEnabledText(" TRUE ") AndAlso Not KeepStoreMetaPixel.IsEnabledText("") AndAlso Not KeepStoreMetaPixel.IsEnabledText(Nothing) AndAlso Not KeepStoreMetaPixel.IsEnabledText("1") AndAlso Not KeepStoreMetaPixel.IsEnabledText("yes") AndAlso Not KeepStoreMetaPixel.IsEnabledText("truee"), "pixel: interruttore acceso solo con true")
+        Check(KeepStoreMetaPixel.IsPixelPage("~/default.aspx") AndAlso KeepStoreMetaPixel.IsPixelPage("~/ARTICOLI.ASPX") AndAlso KeepStoreMetaPixel.IsPixelPage("~/articolo.aspx"), "pixel: HOME, catalogo e scheda prodotto")
+        Dim notPixel As String() = New String() {"~/carrello.aspx", "~/ordine.aspx", "~/documentidettaglio.aspx", "~/resetpassword.aspx", "~/login.aspx", "~/bancasella.aspx", "~/paypalreturn.aspx", "~/privacy.aspx", "", "default.aspx", "~/default.aspx/x", "~/sub/default.aspx", "~/default.aspx.bak", "~/"}
+        Dim allNot As Boolean = True
+        For Each p As String In notPixel
+            If KeepStoreMetaPixel.IsPixelPage(p) Then allNot = False
+        Next
+        Check(allNot AndAlso Not KeepStoreMetaPixel.IsPixelPage(Nothing), "pixel: carrello, checkout, pagine con segreti, account e percorsi strani esclusi")
+        Check(KeepStoreMetaPixel.ParsePixelId("1234567890123456") = "1234567890123456" AndAlso KeepStoreMetaPixel.ParsePixelId("1234567890") = "1234567890" AndAlso KeepStoreMetaPixel.ParsePixelId("12345678901234567") = "12345678901234567", "pixel: ID da 10 a 17 cifre")
+        Check(KeepStoreMetaPixel.ParsePixelId("123456789") = "" AndAlso KeepStoreMetaPixel.ParsePixelId("123456789012345678") = "" AndAlso KeepStoreMetaPixel.ParsePixelId("0123456789") = "" AndAlso KeepStoreMetaPixel.ParsePixelId("123456789012345a") = "" AndAlso KeepStoreMetaPixel.ParsePixelId("1234567890123456" & vbLf) = "" AndAlso
+              KeepStoreMetaPixel.ParsePixelId(" 1234567890123456") = "" AndAlso KeepStoreMetaPixel.ParsePixelId("") = "" AndAlso KeepStoreMetaPixel.ParsePixelId(Nothing) = "" AndAlso KeepStoreMetaPixel.ParsePixelId("1234567890'+alert(1)+'") = "", "pixel: troppo corto, troppo lungo, zero iniziale, lettere, a-capo finale, spazi o codice rifiutati")
+        Dim rows As New List(Of KeyValuePair(Of Integer, String))()
+        rows.Add(Row(1, "1234567890123456"))
+        rows.Add(Row(2, " 9876543210987654 "))
+        rows.Add(Row(3, "1111111111"))
+        rows.Add(Row(3, "1111111111"))
+        rows.Add(Row(4, ""))
+        rows.Add(Row(5, "abc"))
+        rows.Add(Row(0, "2222222222"))
+        Dim picked As Dictionary(Of Integer, String) = KeepStoreMetaPixel.PickPixelIds(rows)
+        Check(picked.Count = 2 AndAlso picked(1) = "1234567890123456" AndAlso picked(2) = "9876543210987654" AndAlso Not picked.ContainsKey(3) AndAlso Not picked.ContainsKey(0) AndAlso KeepStoreMetaPixel.PickPixelIds(Nothing).Count = 0, "elenco ID: spazi tagliati, id su piu righe, vuoti, non validi e non positivi esclusi")
+
+        ' --- pixel: snippet ---
+        Dim px As String = KeepStoreMetaPixel.BuildPixelScript("1234567890123456")
+        Check(px.Length > 0 AndAlso px.Contains("https://connect.facebook.net/en_US/fbevents.js"), "snippet: script ufficiale di Meta")
+        Dim iAuto As Integer = px.IndexOf("fbq('set','autoConfig',false,'1234567890123456');", StringComparison.Ordinal)
+        Dim iInit As Integer = px.IndexOf("fbq('init','1234567890123456');", StringComparison.Ordinal)
+        Dim iView As Integer = px.IndexOf("fbq('track','PageView');", StringComparison.Ordinal)
+        Check(iAuto > 0 AndAlso iInit > iAuto AndAlso iView > iInit, "snippet: prima autoConfig falso, poi init, poi PageView")
+        Check(CountOf(px, "fbq('init'") = 1 AndAlso CountOf(px, "fbq('track'") = 1 AndAlso Not px.Contains("noscript") AndAlso Not px.Contains("facebook.com/tr") AndAlso Not px.Contains("fbq('consent'") AndAlso CountOf(px, "<script") = 1 AndAlso CountOf(px, "</script>") = 1, "snippet: un solo init e un solo evento, nessun noscript, nessuna immagine, nessun dato personale")
+        Check(KeepStoreMetaPixel.BuildPixelScript("abc") = "" AndAlso KeepStoreMetaPixel.BuildPixelScript("") = "" AndAlso KeepStoreMetaPixel.BuildPixelScript(Nothing) = "" AndAlso KeepStoreMetaPixel.BuildPixelScript("0123456789") = "" AndAlso KeepStoreMetaPixel.BuildPixelScript("1234567890'+alert(1)+'") = "", "snippet: ID non valido rifiutato")
+
+        Console.WriteLine("failures=" & failures.ToString(CultureInfo.InvariantCulture))
+        Return If(failures = 0, 0, 1)
+    End Function
+End Module

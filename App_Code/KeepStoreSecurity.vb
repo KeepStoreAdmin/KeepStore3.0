@@ -21,7 +21,7 @@ Public Module KeepStoreSecurity
 
         SafeSetHeader(resp, "X-Frame-Options", "SAMEORIGIN")
         SafeSetHeader(resp, "X-Content-Type-Options", "nosniff")
-        SafeSetHeader(resp, "Referrer-Policy", "strict-origin-when-cross-origin")
+        SafeSetHeader(resp, "Referrer-Policy", KeepStoreContentSecurityPolicy.ReferrerPolicyFor(CurrentAppRelativePath()))
         SafeSetHeader(resp, "Permissions-Policy", "geolocation=(), microphone=(), camera=()")
 
         ' CSP "compatibile" (per template legacy): molto permissiva, ma aggiunge frame-ancestors.
@@ -108,18 +108,36 @@ Public Module KeepStoreSecurity
         SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleCustomerReviews())
     End Sub
 
-    ' Widget del negozio di Google (GCR-BADGE-1A), chiamata dal solo Page.master nel Render. Allarga la CSP SOLO se la risposta ne ha gia una (dove il modulo non la imposta non si
-    ' aggiunge una policy stretta a un sito che non l'ha) e SOLO se dopo la sostituzione l'intestazione e una sola e identica alla attesa: il ripiego AppendHeader di SafeSetHeader
-    ' potrebbe lasciarne due, il browser le applicherebbe entrambe e il widget resterebbe bloccato senza errori. False = nessuno snippet.
-    Public Function AllowGoogleStoreWidget(resp As HttpResponse) As Boolean
+    ' Terzi sulla stessa pagina (GCR-BADGE-1A, META-PIXEL-1A), chiamata dal solo Page.master nel Render: UNA sola chiamata con i bit di tutti i terzi che la pagina usa
+    ' (KeepStoreContentSecurityPolicy.Compose), perche SafeSetHeader sostituisce l'intestazione e due chiamate si cancellerebbero. Allarga la CSP SOLO se la risposta ne ha gia una
+    ' (dove il modulo non la imposta non si aggiunge una policy stretta a un sito che non l'ha) e SOLO se dopo la sostituzione l'intestazione e una sola e identica alla attesa:
+    ' il ripiego AppendHeader di SafeSetHeader potrebbe lasciarne due, il browser le applicherebbe entrambe e il terzo resterebbe bloccato senza errori. False = nessuno snippet.
+    Public Function AllowThirdParty(resp As HttpResponse, flags As Integer) As Boolean
         Try
             If resp Is Nothing Then Return False
             If String.IsNullOrEmpty(resp.Headers("Content-Security-Policy")) Then Return False
-            SafeSetHeader(resp, "Content-Security-Policy", KeepStoreContentSecurityPolicy.WithGoogleStoreWidget())
+            Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags)
+            SafeSetHeader(resp, "Content-Security-Policy", wanted)
             Dim values As String() = resp.Headers.GetValues("Content-Security-Policy")
-            Return values IsNot Nothing AndAlso values.Length = 1 AndAlso values(0) = KeepStoreContentSecurityPolicy.WithGoogleStoreWidget()
+            Return values IsNot Nothing AndAlso values.Length = 1 AndAlso values(0) = wanted
         Catch
             Return False
+        End Try
+    End Function
+
+    Public Function HasContentSecurityPolicy(resp As HttpResponse) As Boolean
+        Try
+            Return resp IsNot Nothing AndAlso Not String.IsNullOrEmpty(resp.Headers("Content-Security-Policy"))
+        Catch
+            Return False
+        End Try
+    End Function
+
+    Private Function CurrentAppRelativePath() As String
+        Try
+            Return HttpContext.Current.Request.AppRelativeCurrentExecutionFilePath
+        Catch
+            Return String.Empty
         End Try
     End Function
 
