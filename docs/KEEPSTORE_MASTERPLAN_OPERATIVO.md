@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## DPAPI-SECRET-CORE-1A — 29/11/2026 — SOURCE (nucleo comune del deposito protetto dei segreti)
+
+**Esito: A (SOURCE, nulla pubblicato, nessun database). Livello L, esecutore Opus 5.5. PR [#706](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/706).** Primo dei due task della Conversions API (`META-CAPI-1A` spezzato: lo standard vieta funzioni crittografiche isolate). Nuovo `App_Code/KeepStoreDpapiSecretDeposit.vb`: dominio = header 8 byte ASCII + etichetta versionata senza "|" (factory), entropia `SHA256(UTF8(etichetta|contesto grezzo))`, `Protect`/`Unprotect` dell'envelope con esito tipizzato, cattura solo `CryptographicException`. `EmailCredentialStore.vb` delega solo entropia ed envelope; riferimento, ambito, radice, percorso, file, codici e precedenze restano. `ProtectedData` ora solo nel nucleo.
+
+**Revisioni.** ChatGPT: tre bloccanti, accolti (entropia ambigua `etichetta|contesto`, invarianza da congelare, elenchi dei sorgenti incompleti con `Verify-EmailTransportConnection.ps1`); superato «script troncato». Opus: nucleo solo crittografico, riferimento grezzo nell'entropia (il parser fa `Trim`, DPAPI no), PowerShell non estratto ora (pin e sanificazione `EMAIL_*`), harness separato per non toccare i 260 controlli, pin LocalMachine.
+
+**Prove.** `Test-KeepStoreDpapiSecretDeposit.ps1`: 33 casi (vettori di entropia storici, copia storica del formato come oracolo nei due sensi, matrice degli esiti), prova incrociata con lo script PowerShell invariato nei due sensi, **mutanti 22/22**; test e-mail correlati 5/5, provisioning 21 controlli, precompilazione sicura PASS.
+
+**Limiti.** Lettura da parte dell'identita del pool IIS non provabile qui; lo script di provisioning ha ancora una seconda implementazione PowerShell del formato (debito nella mappa dello standard). **Alla consegna futura:** `KeepStoreDpapiSecretDeposit.vb` insieme o prima di `EmailCredentialStore.vb`.
+
 ## META-PIXEL-1D — 28/11/2026 — SOURCE (widget e sondaggio di Google dopo il consenso)
 
 **Esito: A (SOURCE, nulla pubblicato, nessun database toccato). Livello L. PR [#705](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/705).** Il widget del negozio e il sondaggio Recensioni dei clienti di Google partono solo con il consenso del visitatore. Cookie `v2:m<0|1>:<ambiti>:<epoca>` con ambiti `m` (Meta), `s` (sondaggio), `w` (widget): una scelta vale per una finalita solo se l'ambito registrato la contiene (anche un rifiuto), quindi accendere un nuovo terzo ripropone il banner; il cookie `v1` non vale piu. Il banner nomina i fornitori attivi per l'azienda dell'host e dichiara che il sondaggio invia a Google e-mail e dati dell'ordine. Nuovo interruttore `KeepStore.GoogleSurvey.Enabled` (assente = spento): il sondaggio non parte piu con il solo ID Merchant.
