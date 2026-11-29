@@ -2,6 +2,8 @@
 
 `EXPORT-FEED-ENGINE-1A` (task 3 del progetto feed, [manuale](KEEPSTORE_FEED_COMPARATORI_AUDIT_2026_11_25.md)). Questa pagina serve al PO (consegna e controlli sul server) e a Enzo (che disegna le maschere del gestionale, task 4). Un solo codice, identico per ogni database e per ogni cliente: nessun comparatore, nessun nome di cliente o di database. **SOURCE soltanto: nulla e pubblicato.**
 
+**Vecchi export (29/11/2026):** `export.aspx` ed `export_csv.aspx` restano finche il gestionale (`frmSettaggiExportGest`, che genera ancora quei link) e i comparatori non passano a `feed.aspx`; il PO ha deciso di toglierli e il ritiro si fa con quel passaggio (registro dei task, `LEGACY-PAGES-CLEANUP-1A`).
+
 **Prerequisito:** la migrazione dei dati dei feed ([EXPORT_FEED_DB_TABLES](EXPORT_FEED_DB_TABLES.md): tabelle `export_opzioni`, `export_colonne`, `export_stato`; `export` non cambia) applicata sul database. Senza, `feed.aspx` risponde 503 per ogni codice. Il gestionale che le compila: [EXPORT_FEED_GESTIONALE_ENZO](EXPORT_FEED_GESTIONALE_ENZO.md).
 
 ## 1. Come funziona (in breve)

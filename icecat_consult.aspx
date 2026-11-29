@@ -1,1 +1,1 @@
-﻿<%@ Page Language="VB" AutoEventWireup="false" CodeFile="icecat_consult.aspx.vb" Inherits="icecat_consult" %>
+﻿<%@ Page Language="VB" AutoEventWireup="false" Inherits="KeepStoreRetiredPage" %>

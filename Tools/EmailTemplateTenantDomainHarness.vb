@@ -50,21 +50,6 @@ Module EmailTemplateTenantDomainHarness
         Dim withSite As String = Render("https://shop.example.test")
         Assert(withSite.IndexOf("<img src=""https://shop.example.test/Public/assets/images/logo/logo.png""", StringComparison.Ordinal) >= 0, "13_RENDER_LOGO_FROM_TENANT_SITE")
 
-        ' 4) Icone si/no di Icecat (metodo REALE estratto da icecat_consult.aspx.vb, risolutore sostituito da un finto):
-        ' markup identico a prima per i sei valori, URL assoluto della vetrina anche con un trattino nell'host,
-        ' nessuna immagine con indirizzo vuoto quando la vetrina non si risolve.
-        StorefrontSeoTenantContext.StubBase = "https://my-shop.example.test"
-        Dim yesImg As String = "<img alt="""" src=""https://my-shop.example.test/Images/icecat/yes.png"" />"
-        Dim noImg As String = "<img alt="""" src=""https://my-shop.example.test/Images/icecat/no.png"" />"
-        Assert(IcecatFlagMarkupHost.IcecatFlagMarkup("Y", True) = yesImg, "14_ICECAT_Y_NO_SPACES")
-        Assert(IcecatFlagMarkupHost.IcecatFlagMarkup("Si", True) = " " & yesImg & " " AndAlso IcecatFlagMarkupHost.IcecatFlagMarkup("S", True) = " " & yesImg & " ", "15_ICECAT_SI_AND_S_WITH_SPACES")
-        Assert(IcecatFlagMarkupHost.IcecatFlagMarkup("N", False) = noImg, "16_ICECAT_N_NO_SPACES")
-        Assert(IcecatFlagMarkupHost.IcecatFlagMarkup("No", False) = " " & noImg & " " AndAlso IcecatFlagMarkupHost.IcecatFlagMarkup("-", False) = " " & noImg & " ", "17_ICECAT_NO_AND_DASH_WITH_SPACES")
-        Dim dashed As String = IcecatFlagMarkupHost.IcecatFlagMarkup("-", False)
-        Assert(dashed.Split(New String() {"my-shop.example.test"}, StringSplitOptions.None).Length = 2 AndAlso dashed.Split(New String() {"<img"}, StringSplitOptions.None).Length = 2, "18_ICECAT_HOST_WITH_DASH_NOT_CORRUPTED")
-        StorefrontSeoTenantContext.StubBase = ""
-        Assert(IcecatFlagMarkupHost.IcecatFlagMarkup("Si", True) = "Si" AndAlso IcecatFlagMarkupHost.IcecatFlagMarkup("-", False) = "-", "19_ICECAT_UNRESOLVED_TENANT_KEEPS_TEXT")
-
         Console.WriteLine("FAILURES=" & _failures.ToString())
         Return If(_failures = 0, 0, 1)
     End Function

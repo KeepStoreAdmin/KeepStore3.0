@@ -8,9 +8,12 @@ Tre dimensioni SEPARATE (non un solo stato): **Avanzamento** NON AVVIATO · IN C
 
 | Task | Cosa | Avanzamento | Riferimento |
 | --- | --- | --- | --- |
+| VETRINA-INTERNA-TOTEM-1A | vetrina per TV o totem (`vetrina_interna.aspx` + gestionale `frmBollini` + vista `vArticolixVetrinaInterna`): aggiornarla e metterla in sicurezza (oggi mostra i prezzi di qualunque listino passato con `?n=`) | IN CODA (dopo il SEO, deciso dal PO 29/11/2026) | docs/KEEPSTORE_PAGINE_ASPX_INVENTARIO.md |
+| EXPORT-LEGACY-RETIRE-1A | ritiro di `export.aspx` ed `export_csv.aspx` (decisione PO 29/11/2026) insieme al passaggio ai nuovi feed: dopo `feed.aspx` in produzione, maschera del gestionale aggiornata e ultimo prelievo per comparatore | IN CODA (dipende dal programma feed) | docs/EXPORT_FEED_ENGINE.md |
+| REPO-PUBLIC-EXPORT-FILES-1A | 59 file versionati in `Public/Export/` (vecchi feed con prezzi ed `export.sql`) in un repository pubblico: togliere dal repository (decisione del PO sullo storico) | IN CODA (proposto) | docs/decisioni/LEGACY-PAGES-CLEANUP-1A.md |
+| REPO-VS-CACHE-1A | 6 file della cache di Visual Studio (`.vs/`) versionati: togliere dal repository e ignorarli | IN CODA (proposto) | docs/decisioni/LEGACY-PAGES-CLEANUP-1A.md |
 | META-CAPI-1B | Conversions API di Meta sopra il nucleo DPAPI | IN CODA (decisione pronta, prossimo) | docs/decisioni/META-CAPI-1A.md |
-| DIAGNOSTIC-PAGE-TOKEN-1A | diagnostic.aspx ha un token fisso nel codice: verificare e ritirare (sicurezza) | IN CODA (proposto) | docs/KEEPSTORE_PAGINE_ASPX_INVENTARIO.md |
-| LEGACY-PAGES-CLEANUP-1A | export vecchi e pagine senza link: decidere con il PO e ritirare con ponte | IN CODA (serve il si del PO) | docs/KEEPSTORE_PAGINE_ASPX_INVENTARIO.md |
+| DIAGNOSTIC-PAGE-PUBLISH-1A | `diagnostic.aspx` ritirata nel sorgente (410, PR 709): pubblicarla sul server prima delle altre (token fisso nel codice, repository pubblico): serve una deroga del PO alla CONSEGNA SERVER SOSPESA | IN CODA (decisione del PO) | docs/decisioni/LEGACY-PAGES-CLEANUP-1A.md |
 | GESTIONALE-MENU-REORG-1A | proposta di riorganizzazione delle maschere e del menu del gestionale (per PO ed Enzo) | IN CODA (domande al PO) | docs/KEEPSTORE_GESTIONALE_SCHERMATE.md |
 | KS-GOV-AGENTS-SLIM-1A | AGENTS.md piu leggero con mappa clausola per clausola (token) | IN CODA (proposto) | docs/KEEPSTORE_TEAM_E_FLUSSO.md |
 | PRIVACY-COOKIE-BANNER-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
@@ -30,7 +33,8 @@ Le righe «da confermare» vengono dalle frasi «NON AVVIATO» di START_HERE e R
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| MARKETPLACE-HUB-HANDOFF-1A | 29/11/2026 | DOCS | A | (questa PR) | (dal merge) | non serve | passaggio di Amazon, eBay e marketplace al progetto Marketplace Hub: `docs/KEEPSTORE_MARKETPLACE_HUB_PASSAGGIO.md` |
+| LEGACY-PAGES-CLEANUP-1A | 29/11/2026 | SOURCE | A | [#709](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/709) | (dal merge) | NON PUBBLICATO | dieci pagine senza chiamanti ritirate con il ponte 410; vecchi export e vetrina restano |
+| MARKETPLACE-HUB-HANDOFF-1A | 29/11/2026 | DOCS | A | [#708](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/708) | 437e3206 | non serve | passaggio di Amazon, eBay e marketplace al progetto Marketplace Hub: `docs/KEEPSTORE_MARKETPLACE_HUB_PASSAGGIO.md` |
 | KS-GOV-TEAM-1A | 29/11/2026 | DOCS + STRUMENTI | A | [#707](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/707) | 71f87075 | non serve (nessun file del sito) | ripresa da GitHub, registro unico, team e flusso, manuale Word/PDF |
 | DPAPI-SECRET-CORE-1A | 29/11/2026 | SOURCE | A | [#706](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/706) | 05d20c95 | SCONOSCIUTO | nucleo comune del deposito protetto dei segreti |
 | META-PIXEL-1D | 28/11/2026 | SOURCE | A | [#705](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/705) | 1e9bae28 | SCONOSCIUTO | widget e sondaggio di Google dopo il consenso |

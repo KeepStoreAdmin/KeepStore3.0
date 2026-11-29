@@ -22,7 +22,6 @@ Public NotInheritable Class PostLoginReturnUrlPolicy
         "coupon.aspx",
         "coupon_dettagli.aspx",
         "faq.aspx",
-        "lastminute.aspx",
         "lista_coupon.aspx",
         "privacy.aspx",
         "promo.aspx",
@@ -30,8 +29,7 @@ Public NotInheritable Class PostLoginReturnUrlPolicy
         "settore_disabilitato.aspx",
         "sitemap.aspx",
         "track-your-order.aspx",
-        "vetrina_interna.aspx",
-        "wellcome.aspx"
+        "vetrina_interna.aspx"
     }
 
     Private Shared ReadOnly AllowedProtectedPages As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {

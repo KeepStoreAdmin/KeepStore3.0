@@ -1,5 +1,7 @@
 # KEEPSTORE_PAGINE_ASPX_INVENTARIO - pagine e controlli del sito (inventario 29/11/2026)
 
+**Aggiornamento 29/11/2026 (LEGACY-PAGES-CLEANUP-1A, PR 709):** dieci pagine senza chiamanti ritirate con il ponte 410; i vecchi export restano (chiamati dal gestionale e dai comparatori); `vetrina_interna` resta (task del PO dopo il SEO); `art_stampabile` resta (e gia un ponte).
+
 Inventario prodotto dal task `KS-GOV-TEAM-1A` (sottoagente in sola lettura, base `frontend-rebuild` 05d20c95). Serve al passaggio 1 del flusso (`docs/KEEPSTORE_TEAM_E_FLUSSO.md`): prima di toccare una pagina si confronta con le esistenti e si decide se modificarla o sostituirla. **E un controllo preliminare, non un'autorizzazione a eliminare**: zero link interni non prova che una pagina non sia usata (callback esterni, link salvati, caricamento dinamico). Ogni eliminazione e un task proprio, con il si del PO, un ponte (301/410) e prove su POST, postback, autenticazione, azienda e callback. Si aggiorna quando un task aggiunge, sostituisce o ritira una pagina.
 
 ## Inventario (Inventario pagine e controlli (sola lettura, 2026-11-29))
@@ -14,7 +16,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | Default.aspx | HOME del negozio | ATTIVA | Page.master + 54 file | 2026-11-22 | tenere |
 | articoli.aspx | catalogo, filtri, ricerca, offerte (`inpromo=1`) | ATTIVA | 39 file in ingresso | 2026-11-22 | tenere |
 | articolo.aspx | scheda prodotto (PDP) | ATTIVA | 44 file in ingresso | 2026-11-22 | tenere |
-| articolix.aspx | vecchia scheda articolo, binding `TCid` rotto (HTTP 500) | LEGACY | solo `App_Code/articolix_fix.vb`; Blueprint:621 | 2026-09-04 | chiedere al PO (eliminare con ponte verso articolo.aspx) |
+| articolix.aspx | vecchia scheda articolo (HTTP 500) | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
 | compare.aspx | confronto prodotti | ATTIVA | Page.master, catalog_cart_async.aspx.vb | 2026-11-22 | tenere |
 | compare-commercial-snapshot.ashx | JSON prezzi commerciali del confronto | ATTIVA | compare.aspx | 2026-10-11 | tenere |
 | search_suggest.aspx | suggerimenti di ricerca (JSON) | ATTIVA | Default.aspx, ks-page-flags.js, ks-shopping-guide.js | 2026-10-21 | tenere |
@@ -29,14 +31,14 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | listini.aspx | gestione listini cliente (GridView, GROUP BY non rigoroso) | LEGACY | 0 link; STANDBY PO 2026-11-24 (START_HERE) | 2026-02-26 | chiedere al PO (non toccare: standby deciso) |
 | Listino_Personalizzato.aspx | pagina vuota (solo content placeholder) | LEGACY | aspx 7 righe, 0 link | 2026-02-26 | eliminare con ponte |
 | Setup_Listino_Personalizzato.aspx | setup listino personalizzato (SQL diretto) | LEGACY | 0 link | 2026-02-26 | chiedere al PO |
-| vetrina_interna.aspx | vecchia vetrina con slider esterno | LEGACY | 0 link; CSS da meyerweb.com via http | 2026-08-30 | eliminare con ponte |
-| lastminute.aspx | countdown JS "last minute" | LEGACY | 0 link | 2026-02-26 | eliminare con ponte |
-| wellcome.aspx | iframe sul volantino di un negozio terzo | LEGACY | 0 link | 2026-02-26 | eliminare con ponte |
-| soundmp3.aspx | pagina audio di prova | LEGACY | 0 link | 2026-02-26 | eliminare con ponte |
-| xml_banner.aspx | feed XML di banner (richiama click.aspx) | LEGACY | 0 link in ingresso; si auto-richiama | 2026-02-26 | chiedere al PO |
-| click.aspx | contatore clic banner e redirect | LEGACY | solo xml_banner.aspx.vb | 2026-02-26 | chiedere al PO (con xml_banner) |
-| icecat.aspx | prova di arricchimento schede da Icecat (EAN) | LEGACY | 0 link | 2026-02-26 | chiedere al PO |
-| icecat_consult.aspx | consultazione Icecat | LEGACY | 0 link | 2026-02-26 | chiedere al PO (con icecat) |
+| vetrina_interna.aspx | vetrina per TV o totem: link creato dal gestionale (`frmBollini`), scorrimento di foto, offerte e prezzi | ATTIVA | aperta dal gestionale `frmBollini.vb:35,47,74` (vista `vArticolixVetrinaInterna`) | 2026-08-30 | tenere: task `VETRINA-INTERNA-TOTEM-1A` dopo il SEO (decisione PO 29/11/2026); oggi mostra a un anonimo i prezzi di qualunque listino passato con `?n=` |
+| lastminute.aspx | countdown JS «last minute» | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
+| wellcome.aspx | iframe sul volantino di un negozio terzo | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
+| soundmp3.aspx | pagina audio di prova | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
+| xml_banner.aspx | feed XML di banner (tabella vecchia pubblicita) | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
+| click.aspx | contatore clic banner | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
+| icecat.aspx | prova di arricchimento schede da Icecat | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
+| icecat_consult.aspx | consultazione Icecat | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
 | main.aspx | pagina testo da tabella `pagine` (CMS) | INCERTO | link da registrazione.aspx:802,819 e Coupon.master:271; non dal Page.master | 2026-02-26 | chiedere al PO |
 
 ## Carrello, checkout, ordine
@@ -101,8 +103,8 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | file | a cosa serve | stato | prova | ultimo commit | raccomandazione |
 |---|---|---|---|---|---|
 | feed.aspx | motore feed nuovo (file pronto, XML) | ATTIVA | KeepStoreFeedService.vb; feed.aspx.vb:7 | 2026-11-25 | tenere |
-| export.aspx | vecchio export comparatori (707 righe) | DUPLICATO | sostituito da feed.aspx; docs EXPORT_FEED_ENGINE.md:39 "restano fino a decisione PO" | 2026-02-26 | eliminare con ponte (decisione PO prevista, task 4-6) |
-| export_csv.aspx | vecchio export CSV (761 righe) | DUPLICATO | idem; 0 link | 2026-02-26 | eliminare con ponte (decisione PO) |
+| export.aspx | vecchio export comparatori (707 righe) | DUPLICATO | sostituito da feed.aspx; docs EXPORT_FEED_ENGINE.md:39 "restano fino a decisione PO" | 2026-02-26 | tenere finche il gestionale (`frmSettaggiExportGest.vb:474-486`) e i comparatori non passano a `feed.aspx`: il ritiro e una parte del passaggio ai nuovi feed |
+| export_csv.aspx | vecchio export CSV (761 righe) | DUPLICATO | idem; 0 link | 2026-02-26 | tenere finche il gestionale (`frmSettaggiExportGest.vb:474-486`) e i comparatori non passano a `feed.aspx`: il ritiro e una parte del passaggio ai nuovi feed |
 | export_amazon.aspx | export Amazon chiuso, risponde 410 | PONTE | export_amazon.aspx.vb:9-12 | 2026-02-26 | tenere (410) |
 | amazon.aspx | generatore feed Amazon (683 righe, SQL storico) | LEGACY | 0 link; Amazon fuori programma (PO 2026-11-25) | 2026-02-26 | eliminare con ponte (410), chiedere al PO |
 | ebay.aspx | generatore feed eBay (1082 righe) | LEGACY | 0 link | 2026-02-26 | chiedere al PO |
@@ -118,9 +120,9 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | faq.aspx | FAQ | ATTIVA | SiteFooter.ascx | 2026-11-22 | tenere |
 | privacy.aspx | informativa | ATTIVA | Page.master.vb, carrello.aspx | 2026-11-22 | tenere |
 | 404.aspx | pagina di errore 404 | ATTIVA | citata in web.config:80,125 (commenti: nessun loop) | 2026-11-22 | tenere |
-| diagnostic.aspx | diagnostica con token fisso nel codice ("IL_TUO_TOKEN") | LEGACY | diagnostic.aspx.vb:11-12; 0 link | 2026-02-26 | eliminare con ponte (sempre 404 senza token) |
+| diagnostic.aspx | diagnostica con token fisso nel codice | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
 | barcode.ashx | immagine codice a barre | ATTIVA | coupon_esito_acquisto.aspx | 2026-02-26 | tenere (legato a coupon: STANDBY) |
-| codebar.ashx | immagine codice a barre (variante) | DUPLICATO | 0 link; stessa funzione di barcode.ashx | 2026-02-26 | eliminare con ponte |
+| codebar.ashx | codice a barre GIF (doppione di barcode.ashx) | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
 
 ## Coupon / Groupon (STANDBY per decisione PO: non toccare)
 
