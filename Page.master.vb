@@ -192,7 +192,8 @@ Partial Class PageMaster
                 If survey IsNot Nothing AndAlso survey.CompanyId <> HostCompanyIdForThisRequest() Then survey = Nothing
             End If
             Dim surveyScript As String = If(survey IsNot Nothing, survey.Script, String.Empty)
-            Dim scopes As String = KeepStoreConsent.ActiveScopes(pixelId.Length > 0, googleMerchantId.Length > 0 AndAlso KeepStoreGoogleStoreWidget.IsEnabled(), googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())
+            ' PRIVACY-COOKIE-BANNER-1A: stessa regola di consent.aspx (KeepStoreConsent.ScopesFor).
+            Dim scopes As String = KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())
 
             Dim flags As Integer = 0
             If widgetScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleStoreWidget
@@ -213,9 +214,12 @@ Partial Class PageMaster
 
             If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then
                 Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) = KeepStoreConsent.ConsentState.None)
-                Dim assets As String = "<link rel=""stylesheet"" href=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("css/ks-consent.css")) & "?v=20261128-meta-pixel-1a"" />" & vbCrLf &
-                                       "<script src=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("js/ks-consent.js")) & "?v=20261128-meta-pixel-1a"" defer></script>" & vbCrLf
-                litConsentBanner.Text = assets & KeepStoreConsent.BuildBannerHtml(KeepStoreConsent.SafeReturnPath(Request.RawUrl), visible, ResolveUrl("~/consent.aspx"), ResolveUrl("~/privacy.aspx"), scopes)
+                Dim assets As String = "<link rel=""stylesheet"" href=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("css/ks-consent.css")) & "?v=20261129-cookie-1a"" />" & vbCrLf &
+                                       "<script src=""" & HttpUtility.HtmlEncode(ThemeManager.Asset("js/ks-consent.js")) & "?v=20261129-cookie-1a"" defer></script>" & vbCrLf
+                Dim returnPath As String = KeepStoreConsent.SafeReturnPath(Request.RawUrl)
+                litConsentBanner.Text = assets & KeepStoreConsent.BuildBannerHtml(returnPath, visible, ResolveUrl("~/consent.aspx"), ResolveUrl("~/privacy.aspx"), scopes, KeepStoreConsent.ReadAcceptedScopes(Request), False)
+                ' Il piede mostra "Gestisci cookie" (link vero, funziona anche senza JavaScript) solo quando il banner e nella pagina: mai sulle pagine escluse.
+                Context.Items(KeepStoreConsent.ManageHrefItemKey) = KeepStoreConsent.ManageHref(ResolveUrl("~/consent.aspx"), returnPath)
                 If visible Then
                     PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()
                     If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False
@@ -227,6 +231,7 @@ Partial Class PageMaster
             litMetaPixel.Text = String.Empty
             litConsentBanner.Text = String.Empty
             litGoogleSurvey.Text = String.Empty
+            Context.Items.Remove(KeepStoreConsent.ManageHrefItemKey)
         End Try
         If capiPurchase IsNot Nothing Then
             Try

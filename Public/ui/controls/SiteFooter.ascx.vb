@@ -530,4 +530,21 @@ Partial Class SiteFooter
             Return False
         End Try
     End Function
+
+    ' PRIVACY-COOKIE-BANNER-1A: il collegamento "Gestisci cookie" lo decide il master durante il suo Render (che precede quello del piede), solo quando il banner e
+    ' nella pagina: link vero verso consent.aspx (funziona anche senza JavaScript). Senza indirizzo dal master il collegamento non c'e.
+    Protected Overrides Sub Render(ByVal writer As System.Web.UI.HtmlTextWriter)
+        Dim href As String = String.Empty
+        Try
+            ' Stessa chiave di KeepStoreConsent.ManageHrefItemKey (scritta qui per esteso: il piede non dipende dalla versione del consenso; la prova controlla che coincidano).
+            href = Convert.ToString(Context.Items("KeepStore:ConsentManageHref"), System.Globalization.CultureInfo.InvariantCulture)
+        Catch
+            href = String.Empty
+        End Try
+        If phConsentManage IsNot Nothing AndAlso lnkConsentManage IsNot Nothing Then
+            phConsentManage.Visible = href.Length > 0
+            lnkConsentManage.HRef = href
+        End If
+        MyBase.Render(writer)
+    End Sub
 End Class

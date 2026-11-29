@@ -68,7 +68,7 @@ function Get-SourceFailures($s) {
         $clear = '            If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)'
         $pick = $clear + $nl + '            If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then' + $nl + '                capiPurchase = purchase' + $nl + '                capiPixel = pixelId' + $nl + '                capiPath = path' + $nl + '            End If'
         if (-not $body.Contains($pick)) { $f.Add('master: scelta del Purchase per il server non subito dopo ClearPending con la stessa condizione') }
-        $tail = '            litGoogleSurvey.Text = String.Empty' + $nl + '        End Try' + $nl + '        If capiPurchase IsNot Nothing Then' + $nl + '            Try' + $nl + '                KeepStoreMetaConversionsSender.TrySendPurchase(Context, capiPath, capiPixel, capiPurchase)' + $nl + '            Catch' + $nl + '            End Try' + $nl + '        End If'
+        $tail = '            litGoogleSurvey.Text = String.Empty' + $nl + '            Context.Items.Remove(KeepStoreConsent.ManageHrefItemKey)' + $nl + '        End Try' + $nl + '        If capiPurchase IsNot Nothing Then' + $nl + '            Try' + $nl + '                KeepStoreMetaConversionsSender.TrySendPurchase(Context, capiPath, capiPixel, capiPurchase)' + $nl + '            Catch' + $nl + '            End Try' + $nl + '        End If'
         if (-not $body.EndsWith($tail)) { $f.Add('master: invio non dopo l''End Try del browser o senza Try proprio') }
         $tryAt = $body.IndexOf($nl + '        Try' + $nl)
         $declAt = $body.IndexOf('        Dim capiPurchase As KeepStoreMetaPixel.PurchaseData = Nothing')

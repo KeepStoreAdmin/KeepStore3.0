@@ -8,12 +8,14 @@ Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Web
 
-' META-PIXEL-1A, 1D. Consenso del visitatore agli strumenti di terzi: pixel di Meta (ambito m), widget del negozio di Google (w), sondaggio Recensioni dei clienti (s).
-' Contratto: cookie tecnico __Host-KeepStoreConsent = "v2:m1:<ambiti>:<epoca>" (accettato) o "v2:m0:<ambiti>:<epoca>" (rifiutato), con <ambiti> = le lettere m, s, w in ordine
-' alfabetico senza ripetizioni (le finalita mostrate nel banner quando e stata data la scelta). Path=/, Secure, SameSite=Lax, HttpOnly, scritto SOLO dal server (consent.aspx),
-' valido 183 giorni. La scelta vale per una finalita solo se l'ambito registrato la contiene (anche per un rifiuto): accendere un nuovo terzo ripropone il banner. La versione 1
-' (solo Meta, senza ambiti) non e piu valida. La scelta si legge solo sul server: nessun terzo esce nel markup senza un consenso valido. Il rifiuto (o la X) fa scadere anche i
-' cookie del tracciamento di Meta. Funzioni pure e testabili; la scrittura dei cookie e in WriteChoice (System.Web).
+' META-PIXEL-1A, 1D, PRIVACY-COOKIE-BANNER-1A. Consenso del visitatore agli strumenti di terzi, PER SINGOLA FINALITA: pixel e Conversions API di Meta (ambito m),
+' widget del negozio di Google (w), sondaggio Recensioni dei clienti (s).
+' Contratto: cookie tecnico __Host-KeepStoreConsent = "v3:<mostrati>:<accettati o ->:<epoca>", con <mostrati> = le finalita mostrate quando e stata data la scelta e
+' <accettati> = quelle accettate (sottoinsieme dei mostrati), entrambe con le lettere m, s, w in ordine alfabetico senza ripetizioni. Path=/, Secure, SameSite=Lax, HttpOnly,
+' scritto SOLO dal server (consent.aspx), valido 183 giorni. Una finalita non mostrata = nessuna scelta (accenderne una nuova ripropone il banner); mostrata e accettata =
+' consenso; mostrata e non accettata = rifiuto. Le versioni 1 e 2 (una sola scelta per tutto) non valgono piu: la scelta si richiede (decisione del PO, 29/11/2026).
+' La scelta si legge solo sul server: nessun terzo esce nel markup senza un consenso valido. Se Meta non e accettato scadono anche i cookie del suo tracciamento.
+' Funzioni pure e testabili; la scrittura dei cookie e in WriteChoice (System.Web).
 Public NotInheritable Class KeepStoreConsent
     Private Sub New()
     End Sub
@@ -25,7 +27,7 @@ Public NotInheritable Class KeepStoreConsent
     End Enum
 
     Public Const CookieName As String = "__Host-KeepStoreConsent"
-    Public Const Version As String = "v2"
+    Public Const Version As String = "v3"
     Public Const ScopeMeta As String = "m"
     Public Const ScopeSurvey As String = "s"
     Public Const ScopeWidget As String = "w"
@@ -33,9 +35,11 @@ Public NotInheritable Class KeepStoreConsent
     Public Const FutureSkewSeconds As Integer = 300
     Public Const EndpointPath As String = "/consent.aspx"
     Public Const BodyClass As String = "ks-consent-on"
+    ' Il master lo scrive solo quando emette il banner; il piede lo legge per il collegamento "Gestisci cookie".
+    Public Const ManageHrefItemKey As String = "KeepStore:ConsentManageHref"
 
     Private Shared ReadOnly EpochOrigin As New DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-    Private Shared ReadOnly ValueRegex As New Regex("^v2:m([01]):((?=[msw])m?s?w?):([1-9][0-9]{0,15})\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private Shared ReadOnly ValueRegex As New Regex("^v3:((?=[msw])m?s?w?):(-|(?=[msw])m?s?w?):([1-9][0-9]{0,15})\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
     Private Shared ReadOnly ScopesRegex As New Regex("^(?=[msw])m?s?w?\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
     Private Shared ReadOnly ReturnPathRegex As New Regex("^/[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]*\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
@@ -58,7 +62,24 @@ Public NotInheritable Class KeepStoreConsent
         Return If(meta, ScopeMeta, String.Empty) & If(survey, ScopeSurvey, String.Empty) & If(widget, ScopeWidget, String.Empty)
     End Function
 
-    ' Il consenso e in uso quando almeno uno dei tre terzi e acceso (interruttori): altrimenti consent.aspx risponde 404.
+    ' Le finalita attive per un'azienda, UNA regola per il master e per consent.aspx: Meta con un ID pixel valido (gia vuoto se l'interruttore e spento),
+    ' widget e sondaggio con un ID Merchant valido e il proprio interruttore acceso.
+    Public Shared Function ScopesFor(ByVal pixelId As String, ByVal merchantId As String, ByVal widgetEnabled As Boolean, ByVal surveyEnabled As Boolean) As String
+        Dim hasMerchant As Boolean = Not String.IsNullOrEmpty(merchantId)
+        Return ActiveScopes(Not String.IsNullOrEmpty(pixelId), hasMerchant AndAlso widgetEnabled, hasMerchant AndAlso surveyEnabled)
+    End Function
+
+    ' Le lettere presenti in entrambi, in forma canonica (vuota se nessuna o se un argomento non e canonico).
+    Public Shared Function IntersectScopes(ByVal first As String, ByVal second As String) As String
+        If Not IsCanonicalScopes(first) OrElse Not IsCanonicalScopes(second) Then Return String.Empty
+        Dim sb As New StringBuilder()
+        For Each ch As Char In first
+            If second.IndexOf(ch) >= 0 Then sb.Append(ch)
+        Next
+        Return sb.ToString()
+    End Function
+
+    ' Il consenso e in uso quando almeno uno dei tre terzi e acceso (interruttori).
     Public Shared Function IsAnyScopeInUse(ByVal metaEnabled As Boolean, ByVal widgetEnabled As Boolean, ByVal surveyEnabled As Boolean) As Boolean
         Return metaEnabled OrElse widgetEnabled OrElse surveyEnabled
     End Function
@@ -70,11 +91,27 @@ Public NotInheritable Class KeepStoreConsent
         Return True
     End Function
 
-    Public Shared Function BuildValue(ByVal accepted As Boolean, ByVal scopes As String, ByVal nowUtc As DateTime) As String
-        Return Version & ":" & If(accepted, "m1", "m0") & ":" & scopes & ":" & EpochOf(nowUtc).ToString(CultureInfo.InvariantCulture)
+    ' accepted vuoto = nessuna finalita accettata ("-"). Gli argomenti devono essere canonici (li prepara consent.aspx).
+    Public Shared Function BuildValue(ByVal shown As String, ByVal accepted As String, ByVal nowUtc As DateTime) As String
+        Return Version & ":" & shown & ":" & If(String.IsNullOrEmpty(accepted), "-", accepted) & ":" & EpochOf(nowUtc).ToString(CultureInfo.InvariantCulture)
     End Function
 
-    ' META-CAPI-1B: l'epoca (secondi UTC) di una scelta v2 ben formata, oppure 0. Non dice se la scelta e valida o accettata: per quello c'e ParseValue.
+    ' Valore valido in TUTTE le sue parti (forma, accettati compresi nei mostrati, epoca non futura oltre la tolleranza e non scaduta), oppure Nothing.
+    Private Shared Function MatchValid(ByVal value As String, ByVal nowUtc As DateTime) As Match
+        If value Is Nothing Then Return Nothing
+        Dim m As Match = ValueRegex.Match(value)
+        If Not m.Success Then Return Nothing
+        Dim accepted As String = m.Groups(2).Value
+        If accepted <> "-" AndAlso Not ScopesCover(m.Groups(1).Value, accepted) Then Return Nothing
+        Dim epoch As Long
+        If Not Long.TryParse(m.Groups(3).Value, NumberStyles.None, CultureInfo.InvariantCulture, epoch) Then Return Nothing
+        Dim now As Long = EpochOf(nowUtc)
+        If epoch > now + FutureSkewSeconds Then Return Nothing
+        If now - epoch > CLng(ValidityDays) * 86400L Then Return Nothing
+        Return m
+    End Function
+
+    ' META-CAPI-1B: l'epoca (secondi UTC) di una scelta v3 ben formata, oppure 0. Non dice se la scelta e valida o accettata: per quello c'e ParseValue.
     Public Shared Function ParseEpoch(ByVal value As String) As Long
         If value Is Nothing Then Return 0L
         Dim m As Match = ValueRegex.Match(value)
@@ -84,19 +121,58 @@ Public NotInheritable Class KeepStoreConsent
         Return epoch
     End Function
 
-    ' Nessuna scelta (None) se la forma, la versione, gli ambiti o l'epoca non sono quelli attesi, se la scelta e scaduta o se l'ambito registrato non contiene TUTTI gli
-    ' ambiti richiesti (che devono essere canonici e non vuoti).
+    ' None se il valore non e valido o se un ambito richiesto (canonico, non vuoto) non era fra i mostrati; Accepted se TUTTI i richiesti sono accettati; Rejected altrimenti.
+    ' I consumatori chiedono una finalita alla volta; il banner chiede tutte quelle attive e guarda solo None.
     Public Shared Function ParseValue(ByVal value As String, ByVal requiredScopes As String, ByVal nowUtc As DateTime) As ConsentState
-        If value Is Nothing OrElse Not IsCanonicalScopes(requiredScopes) Then Return ConsentState.None
-        Dim m As Match = ValueRegex.Match(value)
-        If Not m.Success Then Return ConsentState.None
-        If Not ScopesCover(m.Groups(2).Value, requiredScopes) Then Return ConsentState.None
-        Dim epoch As Long
-        If Not Long.TryParse(m.Groups(3).Value, NumberStyles.None, CultureInfo.InvariantCulture, epoch) Then Return ConsentState.None
-        Dim now As Long = EpochOf(nowUtc)
-        If epoch > now + FutureSkewSeconds Then Return ConsentState.None
-        If now - epoch > CLng(ValidityDays) * 86400L Then Return ConsentState.None
-        Return If(m.Groups(1).Value = "1", ConsentState.Accepted, ConsentState.Rejected)
+        If Not IsCanonicalScopes(requiredScopes) Then Return ConsentState.None
+        Dim m As Match = MatchValid(value, nowUtc)
+        If m Is Nothing Then Return ConsentState.None
+        If Not ScopesCover(m.Groups(1).Value, requiredScopes) Then Return ConsentState.None
+        Dim accepted As String = m.Groups(2).Value
+        If accepted <> "-" AndAlso ScopesCover(accepted, requiredScopes) Then Return ConsentState.Accepted
+        Return ConsentState.Rejected
+    End Function
+
+    ' Le finalita accettate di una scelta valida (per le caselle), oppure stringa vuota.
+    Public Shared Function AcceptedScopes(ByVal value As String, ByVal nowUtc As DateTime) As String
+        Dim m As Match = MatchValid(value, nowUtc)
+        If m Is Nothing OrElse m.Groups(2).Value = "-" Then Return String.Empty
+        Return m.Groups(2).Value
+    End Function
+
+    ' Le caselle del modulo "Configura": ogni valore e UNA lettera fra quelle mostrate, senza doppioni (nessuna casella = nessuna finalita). ok = False su qualunque altra cosa.
+    Public Shared Function AcceptedFromFields(ByVal values As String(), ByVal shown As String, ByRef ok As Boolean) As String
+        ok = False
+        If Not IsCanonicalScopes(shown) Then Return String.Empty
+        Dim picked As String = String.Empty
+        If values IsNot Nothing Then
+            For Each v As String In values
+                If v Is Nothing OrElse v.Length <> 1 OrElse shown.IndexOf(v(0)) < 0 OrElse picked.IndexOf(v(0)) >= 0 Then Return String.Empty
+                picked &= v
+            Next
+        End If
+        Dim sb As New StringBuilder()
+        For Each ch As Char In shown
+            If picked.IndexOf(ch) >= 0 Then sb.Append(ch)
+        Next
+        ok = True
+        Return sb.ToString()
+    End Function
+
+    ' Le finalita accettate per la scelta del modulo (1 tutte quelle mostrate, 0 nessuna, 2 le caselle). ok = False per una scelta o caselle non valide.
+    Public Shared Function AcceptedForChoice(ByVal choice As Integer, ByVal shown As String, ByVal fieldValues As String(), ByRef ok As Boolean) As String
+        ok = False
+        If Not IsCanonicalScopes(shown) Then Return String.Empty
+        If choice = 1 Then
+            ok = True
+            Return shown
+        End If
+        If choice = 0 Then
+            ok = True
+            Return String.Empty
+        End If
+        If choice = 2 Then Return AcceptedFromFields(fieldValues, shown, ok)
+        Return String.Empty
     End Function
 
     ' L'Origin di un POST deve essere esattamente schema://host (con :porta solo se non e quella di default). Origin assente o "null" = rifiutato.
@@ -117,10 +193,11 @@ Public NotInheritable Class KeepStoreConsent
         Return raw
     End Function
 
-    ' 1 = accetta, 0 = rifiuta, "x" = chiudi (vale rifiuta), -1 = valore non ammesso.
+    ' 1 = accetta tutti, 0 = solo tecnici, "x" = chiudi (vale solo tecnici), "p" = salva le caselle (2), -1 = valore non ammesso.
     Public Shared Function ChoiceFromField(ByVal value As String) As Integer
         If value = "1" Then Return 1
         If value = "0" OrElse value = "x" Then Return 0
+        If value = "p" Then Return 2
         Return -1
     End Function
 
@@ -147,36 +224,113 @@ Public NotInheritable Class KeepStoreConsent
         Return result.ToArray()
     End Function
 
-    ' Il banner: regione non modale (nessuna trappola del focus) con un modulo che funziona anche senza JavaScript. Rifiuta e Accetta hanno la stessa classe (stesso peso),
-    ' la X rifiuta. Con una scelta gia fatta il banner resta nella pagina ma nascosto (il pulsante "Gestisci cookie" lo riapre).
+    ' Una frase per ogni finalita (solo testo con entita HTML, nessun markup). La riga di Meta dichiara anche l'invio dal server (Conversions API, META-CAPI-1B).
+    Private Shared Function PurposeText(ByVal scope As Char) As String
+        Select Case scope
+            Case "m"c
+                Return "Con il tuo consenso usiamo il pixel di Meta e inviamo a Meta, anche dal nostro server, i dati dei tuoi acquisti (importo e articoli), l&rsquo;indirizzo IP e il tipo di browser, per misurare le visite e mostrarti annunci pertinenti."
+            Case "w"c
+                Return "Con il tuo consenso mostriamo il widget del negozio di Google, che raccoglie dati aggregati su visualizzazioni e clic."
+            Case "s"c
+                Return "Con il tuo consenso, dopo un ordine, inviamo a Google la tua e-mail e i dati dell&rsquo;ordine per proporti il sondaggio Recensioni dei clienti."
+        End Select
+        Return String.Empty
+    End Function
+
+    Private Shared Function PurposeLabel(ByVal scope As Char) As String
+        Select Case scope
+            Case "m"c
+                Return "Meta: pubblicit&agrave; e misura degli acquisti"
+            Case "w"c
+                Return "Google: widget del negozio"
+            Case "s"c
+                Return "Google: sondaggio dopo l&rsquo;ordine"
+        End Select
+        Return String.Empty
+    End Function
+
     ' Il testo: una frase per ogni finalita attiva (ambiti canonici), poi la frase del rifiuto; vuoto senza ambiti validi. Solo testo con entita HTML, nessun markup.
     Public Shared Function BannerText(ByVal scopes As String) As String
         If Not IsCanonicalScopes(scopes) Then Return String.Empty
         Dim sb As New StringBuilder()
-        If scopes.IndexOf(ScopeMeta) >= 0 Then sb.Append("Con il tuo consenso usiamo il pixel di Meta per misurare le visite e mostrarti annunci pertinenti. ")
-        If scopes.IndexOf(ScopeWidget) >= 0 Then sb.Append("Con il tuo consenso mostriamo il widget del negozio di Google, che raccoglie dati aggregati su visualizzazioni e clic. ")
-        If scopes.IndexOf(ScopeSurvey) >= 0 Then sb.Append("Con il tuo consenso, dopo un ordine, inviamo a Google la tua e-mail e i dati dell&rsquo;ordine per proporti il sondaggio Recensioni dei clienti. ")
+        For Each ch As Char In scopes
+            sb.Append(PurposeText(ch)).Append(" ")
+        Next
         sb.Append("Se rifiuti il sito funziona allo stesso modo. Puoi cambiare idea in ogni momento da &laquo;Gestisci cookie&raquo; in fondo alla pagina.")
         Return sb.ToString()
     End Function
 
-    Public Shared Function BuildBannerHtml(ByVal returnPath As String, ByVal visible As Boolean, ByVal formAction As String, ByVal privacyHref As String, ByVal scopes As String) As String
+    ' Il banner: regione non modale (nessuna trappola del focus) con DUE moduli che funzionano anche senza JavaScript.
+    ' Modulo rapido: X (chiude = solo tecnici), "Solo tecnici" e "Accetta tutti" con la stessa classe (stesso peso). Nessun campo di testo: Invio non sceglie nulla per caso.
+    ' "Configura i cookie" (details nativo): una casella per ogni finalita attiva, spuntata SOLO se gia accettata nel cookie (al primo ingresso tutte spente, una finalita nuova
+    ' spenta), e "Salva le scelte", unico pulsante del secondo modulo. Con una scelta gia fatta il banner resta nella pagina ma nascosto ("Gestisci cookie" lo riapre).
+    Public Shared Function BuildBannerHtml(ByVal returnPath As String, ByVal visible As Boolean, ByVal formAction As String, ByVal privacyHref As String, ByVal scopes As String, ByVal acceptedScopes As String, ByVal openConfigure As Boolean) As String
+        Dim validScopes As String = If(IsCanonicalScopes(scopes), scopes, String.Empty)
+        Dim accepted As String = If(acceptedScopes, String.Empty)
+        Dim hiddenFields As String = "<input type=""hidden"" name=""r"" value=""" & HttpUtility.HtmlEncode(returnPath) & """ />" & vbCrLf &
+                                     "<input type=""hidden"" name=""s"" value=""" & HttpUtility.HtmlEncode(validScopes) & """ />"
         Dim sb As New StringBuilder()
         sb.Append("<section id=""ks-consent"" class=""ks-consent"" role=""region"" aria-labelledby=""ks-consent-title""")
         If Not visible Then sb.Append(" hidden=""hidden""")
         sb.AppendLine(">")
         sb.AppendLine("<form method=""post"" action=""" & HttpUtility.HtmlEncode(formAction) & """ class=""ks-consent__form"">")
-        sb.AppendLine("<input type=""hidden"" name=""r"" value=""" & HttpUtility.HtmlEncode(returnPath) & """ />")
-        sb.AppendLine("<input type=""hidden"" name=""s"" value=""" & HttpUtility.HtmlEncode(If(IsCanonicalScopes(scopes), scopes, String.Empty)) & """ />")
+        sb.AppendLine(hiddenFields)
         sb.AppendLine("<button type=""submit"" name=""c"" value=""x"" class=""ks-consent__close"" aria-label=""Chiudi e rifiuta"">&times;</button>")
         sb.AppendLine("<h2 id=""ks-consent-title"" class=""ks-consent__title"">La tua privacy</h2>")
-        sb.AppendLine("<p class=""ks-consent__text"">" & BannerText(scopes) & " <a href=""" & HttpUtility.HtmlEncode(privacyHref) & """>Informativa privacy</a></p>")
+        sb.AppendLine("<p class=""ks-consent__text"">" & BannerText(validScopes) & " <a href=""" & HttpUtility.HtmlEncode(privacyHref) & """>Informativa privacy</a></p>")
         sb.AppendLine("<div class=""ks-consent__actions"">")
-        sb.AppendLine("<button type=""submit"" name=""c"" value=""0"" class=""ks-consent__btn"">Rifiuta</button>")
-        sb.AppendLine("<button type=""submit"" name=""c"" value=""1"" class=""ks-consent__btn"">Accetta</button>")
+        sb.AppendLine("<button type=""submit"" name=""c"" value=""0"" class=""ks-consent__btn"">Solo tecnici</button>")
+        sb.AppendLine("<button type=""submit"" name=""c"" value=""1"" class=""ks-consent__btn"">Accetta tutti</button>")
         sb.AppendLine("</div>")
         sb.AppendLine("</form>")
+        sb.Append("<details class=""ks-consent__configure""")
+        If openConfigure Then sb.Append(" open=""open""")
+        sb.AppendLine(">")
+        sb.AppendLine("<summary class=""ks-consent__summary"">Configura i cookie</summary>")
+        sb.AppendLine("<form method=""post"" action=""" & HttpUtility.HtmlEncode(formAction) & """ class=""ks-consent__prefs"">")
+        sb.AppendLine(hiddenFields)
+        sb.AppendLine("<fieldset class=""ks-consent__purposes"">")
+        sb.AppendLine("<legend class=""ks-consent__legend"">Scegli le finalit&agrave;: le caselle spente non danno il consenso</legend>")
+        For Each ch As Char In validScopes
+            Dim id As String = "ks-consent-a-" & ch
+            sb.Append("<div class=""ks-consent__purpose""><input type=""checkbox"" id=""" & id & """ name=""a"" value=""" & ch & """")
+            If accepted.IndexOf(ch) >= 0 Then sb.Append(" checked=""checked""")
+            sb.AppendLine(" /> <label for=""" & id & """><strong>" & PurposeLabel(ch) & "</strong> " & PurposeText(ch) & "</label></div>")
+        Next
+        sb.AppendLine("</fieldset>")
+        sb.AppendLine("<p class=""ks-consent__note"">I cookie tecnici (sessione, carrello, accesso, sicurezza) sono sempre attivi: servono al funzionamento del sito.</p>")
+        sb.AppendLine("<button type=""submit"" name=""c"" value=""p"" class=""ks-consent__btn"">Salva le scelte</button>")
+        sb.AppendLine("</form>")
+        sb.AppendLine("</details>")
         sb.AppendLine("</section>")
+        Return sb.ToString()
+    End Function
+
+    ' Il collegamento "Gestisci cookie": funziona anche senza JavaScript (pagina di consent.aspx in GET); il ritorno e validato e codificato.
+    Public Shared Function ManageHref(ByVal endpointUrl As String, ByVal returnPath As String) As String
+        Return endpointUrl & "?r=" & HttpUtility.UrlEncode(SafeReturnPath(returnPath))
+    End Function
+
+    ' La pagina di consent.aspx in GET (senza JavaScript): il banner aperto con il pannello "Configura" gia aperto, la scelta registrata, il ritorno al sito. Nessuno script.
+    Public Shared Function BuildManagePageHtml(ByVal returnPath As String, ByVal formAction As String, ByVal privacyHref As String, ByVal scopes As String, ByVal acceptedScopes As String, ByVal stylesheetHref As String) As String
+        Dim back As String = SafeReturnPath(returnPath)
+        Dim sb As New StringBuilder()
+        sb.AppendLine("<!DOCTYPE html>")
+        sb.AppendLine("<html lang=""it"">")
+        sb.AppendLine("<head>")
+        sb.AppendLine("<meta charset=""utf-8"" />")
+        sb.AppendLine("<meta name=""viewport"" content=""width=device-width, initial-scale=1"" />")
+        sb.AppendLine("<meta name=""robots"" content=""noindex, nofollow"" />")
+        sb.AppendLine("<title>Gestisci cookie</title>")
+        sb.AppendLine("<link rel=""stylesheet"" href=""" & HttpUtility.HtmlEncode(stylesheetHref) & """ />")
+        sb.AppendLine("</head>")
+        sb.AppendLine("<body class=""ks-consent-page"">")
+        sb.AppendLine("<main class=""ks-consent--page"">")
+        sb.Append(BuildBannerHtml(back, True, formAction, privacyHref, scopes, acceptedScopes, True))
+        sb.AppendLine("<p class=""ks-consent__back""><a href=""" & HttpUtility.HtmlEncode(back) & """>Torna al sito</a></p>")
+        sb.AppendLine("</main>")
+        sb.AppendLine("</body>")
+        sb.AppendLine("</html>")
         Return sb.ToString()
     End Function
 
@@ -193,17 +347,29 @@ Public NotInheritable Class KeepStoreConsent
         End Try
     End Function
 
-    ' Scrive la scelta (solo dal server) e, se e un rifiuto, fa scadere i cookie del tracciamento sull'host e sui domini padre.
-    Public Shared Sub WriteChoice(ByVal context As HttpContext, ByVal accepted As Boolean, ByVal scopes As String)
+    ' Le finalita accettate nella scelta registrata (per le caselle), oppure stringa vuota.
+    Public Shared Function ReadAcceptedScopes(ByVal request As HttpRequest) As String
+        Try
+            If request Is Nothing Then Return String.Empty
+            Dim cookie As HttpCookie = request.Cookies(CookieName)
+            If cookie Is Nothing Then Return String.Empty
+            Return AcceptedScopes(cookie.Value, DateTime.UtcNow)
+        Catch
+            Return String.Empty
+        End Try
+    End Function
+
+    ' Scrive la scelta (solo dal server) e, se Meta non e fra le finalita accettate, fa scadere i cookie del suo tracciamento sull'host e sui domini padre.
+    Public Shared Sub WriteChoice(ByVal context As HttpContext, ByVal shownScopes As String, ByVal acceptedScopes As String)
         Dim now As DateTime = DateTime.UtcNow
-        Dim cookie As New HttpCookie(CookieName, BuildValue(accepted, scopes, now))
+        Dim cookie As New HttpCookie(CookieName, BuildValue(shownScopes, acceptedScopes, now))
         cookie.Path = "/"
         cookie.Secure = True
         cookie.HttpOnly = True
         cookie.SameSite = SameSiteMode.Lax
         cookie.Expires = now.AddDays(ValidityDays)
         context.Response.Cookies.Add(cookie)
-        If accepted Then Return
+        If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return
         For Each name As String In New String() {"_fbp", "_fbc"}
             For Each domain As String In TrackingCookieDomains(context.Request.Url.Host)
                 Dim gone As New HttpCookie(name, String.Empty)

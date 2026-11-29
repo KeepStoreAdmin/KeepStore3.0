@@ -90,25 +90,78 @@ Public Module MetaPixelConsentHarness
         Check(neverNull, "referrer: mai no-referrer (un modulo inviato da quella pagina partirebbe con Origin null e il login e il banner lo rifiuterebbero)")
         Check(KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/default.aspx") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/articoli.aspx") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("") = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor(Nothing) = "strict-origin-when-cross-origin" AndAlso KeepStoreContentSecurityPolicy.ReferrerPolicyFor("~/resetpassword.aspx.bak") = "strict-origin-when-cross-origin", "referrer: le altre pagine restano come oggi")
 
-        ' --- consenso: cookie ---
+        ' --- consenso: cookie v3 (PRIVACY-COOKIE-BANNER-1A): mostrati, accettati (o -), epoca ---
         Dim t0 As New DateTime(2026, 11, 28, 10, 0, 0, DateTimeKind.Utc)
-        Check(KeepStoreConsent.BuildValue(True, "msw", t0) = "v2:m1:msw:1795860000" AndAlso KeepStoreConsent.BuildValue(False, "m", t0) = "v2:m0:m:1795860000", "consenso: valore del cookie con ambiti ed epoca esatta")
-        Check(KeepStoreConsent.ParseValue("v2:m1:m:1795860000", "m", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v2:m0:m:1795860000", "m", t0) = KeepStoreConsent.ConsentState.Rejected, "consenso: accettato e rifiutato")
-        Check(KeepStoreConsent.ParseValue("v2:m1:m:1795860000", "m", t0.AddDays(183)) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v2:m1:m:1795860000", "m", t0.AddDays(183).AddSeconds(1)) = KeepStoreConsent.ConsentState.None, "consenso: vale 183 giorni, non un secondo di piu")
-        Check(KeepStoreConsent.ParseValue("v2:m1:m:1795860300", "m", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v2:m1:m:1795860301", "m", t0) = KeepStoreConsent.ConsentState.None, "consenso: epoca nel futuro fino a 5 minuti")
-        Dim badValues As String() = New String() {"", "v1:m1:1795860000", "v1:m1:m:1795860000", "V2:m1:m:1795860000", "v2:m2:m:1795860000", "v2:M1:m:1795860000", "v2:m1:m:abc", "v2:m1:m:-5", "v2:m1:m:01795860000", "v2:m1:m:1795860000:4", "v2:m1:m", "v2:m1:m:", "v2:m1:m:1795860000 ", "v2:m1:m:1795860000" & vbLf, "v2:m1:m:99999999999999999999999", "m1", "v2:m1:m:1.5",
-                                           "v2:m1::1795860000", "v2:m1:x:1795860000", "v2:m1:M:1795860000", "v2:m1:mm:1795860000", "v2:m1:wm:1795860000", "v2:m1:sm:1795860000", "v2:m1:mswm:1795860000", "v2:m1:m,w:1795860000"}
+        Check(KeepStoreConsent.BuildValue("msw", "m", t0) = "v3:msw:m:1795860000" AndAlso KeepStoreConsent.BuildValue("m", "", t0) = "v3:m:-:1795860000" AndAlso KeepStoreConsent.BuildValue("msw", "msw", t0) = "v3:msw:msw:1795860000", "consenso: valore v3 con mostrati, accettati ed epoca esatta")
+        Check(KeepStoreConsent.ParseValue("v3:m:m:1795860000", "m", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v3:m:-:1795860000", "m", t0) = KeepStoreConsent.ConsentState.Rejected, "consenso: accettato e rifiutato")
+        Check(KeepStoreConsent.ParseValue("v3:m:m:1795860000", "m", t0.AddDays(183)) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v3:m:m:1795860000", "m", t0.AddDays(183).AddSeconds(1)) = KeepStoreConsent.ConsentState.None, "consenso: vale 183 giorni, non un secondo di piu")
+        Check(KeepStoreConsent.ParseValue("v3:m:m:1795860300", "m", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v3:m:m:1795860301", "m", t0) = KeepStoreConsent.ConsentState.None, "consenso: epoca nel futuro fino a 5 minuti")
+        Dim badValues As String() = New String() {"", "v1:m1:1795860000", "v2:m1:m:1795860000", "v2:m0:m:1795860000", "v2:m1:msw:1795860000", "V3:m:m:1795860000", "v3:m:x:1795860000", "v3:m:M:1795860000", "v3:m:mm:1795860000", "v3:m:w:1795860000", "v3:ms:sm:1795860000", "v3:m:mw:1795860000",
+                                           "v3::-:1795860000", "v3:-:-:1795860000", "v3:m::1795860000", "v3:m:m:abc", "v3:m:m:-5", "v3:m:m:01795860000", "v3:m:m:1795860000:4", "v3:m:m", "v3:m:m:", "v3:m:m:1795860000 ", "v3:m:m:1795860000" & vbLf, "v3:m:m:99999999999999999999999",
+                                           "v2:m:m:1795860000", "v3:wm:-:1795860000", "v3:mm:-:1795860000", "v3:m:-m:1795860000", "v3:m,w:m:1795860000", "v3:m:m:1.5", "m1"}
         Dim allBad As Boolean = True
         For Each v As String In badValues
-            If KeepStoreConsent.ParseValue(v, "m", t0) <> KeepStoreConsent.ConsentState.None Then allBad = False
+            If KeepStoreConsent.ParseValue(v, "m", t0) <> KeepStoreConsent.ConsentState.None OrElse KeepStoreConsent.AcceptedScopes(v, t0).Length > 0 Then allBad = False
         Next
-        Check(allBad AndAlso KeepStoreConsent.ParseValue(Nothing, "m", t0) = KeepStoreConsent.ConsentState.None, "consenso: versione 1, stato, ambiti, epoca o forma sbagliati = nessuna scelta")
-        ' L'ambito registrato deve contenere TUTTI gli ambiti richiesti (anche per un rifiuto): una scelta data per Meta non vale per Google e viceversa.
-        Check(KeepStoreConsent.ParseValue("v2:m1:m:1795860000", "w", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v2:m1:m:1795860000", "s", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v2:m1:m:1795860000", "mw", t0) = KeepStoreConsent.ConsentState.None, "consenso: una scelta per Meta non copre Google")
-        Check(KeepStoreConsent.ParseValue("v2:m0:m:1795860000", "mw", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v2:m0:m:1795860000", "m", t0) = KeepStoreConsent.ConsentState.Rejected, "consenso: aggiungere uno scopo ripropone anche un rifiuto")
-        Check(KeepStoreConsent.ParseValue("v2:m1:msw:1795860000", "w", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v2:m1:msw:1795860000", "ms", t0) = KeepStoreConsent.ConsentState.Accepted AndAlso KeepStoreConsent.ParseValue("v2:m1:mw:1795860000", "m", t0) = KeepStoreConsent.ConsentState.Accepted, "consenso: l'ambito registrato piu ampio copre i richiesti")
-        Check(KeepStoreConsent.ParseValue("v2:m1:msw:1795860000", "", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v2:m1:msw:1795860000", Nothing, t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v2:m1:msw:1795860000", "x", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v2:m1:msw:1795860000", "wm", t0) = KeepStoreConsent.ConsentState.None, "consenso: ambiti richiesti vuoti, ignoti o non canonici = nessuna scelta")
+        Check(allBad AndAlso KeepStoreConsent.ParseValue(Nothing, "m", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.AcceptedScopes(Nothing, t0) = "", "consenso: v1, v2 (scelte vecchie da richiedere), accettati non compresi nei mostrati, forma o epoca sbagliate = nessuna scelta")
+        ' i 26 abbinamenti: per ogni insieme mostrato, ogni sottoinsieme accettato; ogni ambito vale per se
+        Dim matrixOk As Boolean = True
+        Dim combos As Integer = 0
+        For Each shownSet As String In New String() {"m", "s", "w", "ms", "mw", "sw", "msw"}
+            Dim n As Integer = shownSet.Length
+            For mask As Integer = 0 To (1 << n) - 1
+                Dim acc As String = String.Empty
+                For i As Integer = 0 To n - 1
+                    If (mask And (1 << i)) <> 0 Then acc &= shownSet(i)
+                Next
+                combos += 1
+                Dim v As String = KeepStoreConsent.BuildValue(shownSet, acc, t0)
+                For Each sc As Char In "msw"
+                    Dim want As KeepStoreConsent.ConsentState
+                    If shownSet.IndexOf(sc) < 0 Then
+                        want = KeepStoreConsent.ConsentState.None
+                    ElseIf acc.IndexOf(sc) >= 0 Then
+                        want = KeepStoreConsent.ConsentState.Accepted
+                    Else
+                        want = KeepStoreConsent.ConsentState.Rejected
+                    End If
+                    If KeepStoreConsent.ParseValue(v, sc.ToString(), t0) <> want Then matrixOk = False
+                Next
+                Dim wantAll As KeepStoreConsent.ConsentState = If(acc = shownSet, KeepStoreConsent.ConsentState.Accepted, KeepStoreConsent.ConsentState.Rejected)
+                If KeepStoreConsent.ParseValue(v, shownSet, t0) <> wantAll Then matrixOk = False
+                If KeepStoreConsent.AcceptedScopes(v, t0) <> acc Then matrixOk = False
+                If KeepStoreConsent.ParseEpoch(v) <> 1795860000L Then matrixOk = False
+            Next
+        Next
+        Check(matrixOk AndAlso combos = 26, "consenso: i 26 abbinamenti mostrati/accettati, ogni finalita per se, tutte insieme solo se tutte accettate")
+        Check(KeepStoreConsent.ParseValue("v3:m:m:1795860000", "w", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v3:m:m:1795860000", "mw", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v3:m:-:1795860000", "mw", t0) = KeepStoreConsent.ConsentState.None, "consenso: una finalita nuova ripropone la scelta")
+        Check(KeepStoreConsent.ParseValue("v3:msw:msw:1795860000", "", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v3:msw:msw:1795860000", Nothing, t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v3:msw:msw:1795860000", "x", t0) = KeepStoreConsent.ConsentState.None AndAlso KeepStoreConsent.ParseValue("v3:msw:msw:1795860000", "wm", t0) = KeepStoreConsent.ConsentState.None, "consenso: ambiti richiesti vuoti, ignoti o non canonici = nessuna scelta")
+        Check(KeepStoreConsent.AcceptedScopes("v3:msw:mw:1795860000", t0.AddDays(184)) = "" AndAlso KeepStoreConsent.ParseEpoch("v2:m1:m:1795860000") = 0L, "consenso: scelta scaduta senza finalita accettate; epoca solo dal v3")
         Check(KeepStoreConsent.ActiveScopes(True, True, True) = "msw" AndAlso KeepStoreConsent.ActiveScopes(True, False, False) = "m" AndAlso KeepStoreConsent.ActiveScopes(False, True, False) = "w" AndAlso KeepStoreConsent.ActiveScopes(False, False, True) = "s" AndAlso KeepStoreConsent.ActiveScopes(True, False, True) = "ms" AndAlso KeepStoreConsent.ActiveScopes(False, False, False) = "", "ambiti: costruiti in ordine canonico dalle finalita attive")
+        Check(KeepStoreConsent.ScopesFor("1234567890", "", True, True) = "m" AndAlso KeepStoreConsent.ScopesFor("", "999", True, False) = "w" AndAlso KeepStoreConsent.ScopesFor("", "999", False, True) = "s" AndAlso KeepStoreConsent.ScopesFor("1234567890", "999", True, True) = "msw" AndAlso KeepStoreConsent.ScopesFor("", "", True, True) = "" AndAlso KeepStoreConsent.ScopesFor(Nothing, Nothing, True, True) = "" AndAlso KeepStoreConsent.ScopesFor("1", "9", False, False) = "m", "ambiti dell'azienda: pixel valido = m; ID Merchant con widget o sondaggio acceso = w o s")
+        Check(KeepStoreConsent.IntersectScopes("msw", "mw") = "mw" AndAlso KeepStoreConsent.IntersectScopes("m", "w") = "" AndAlso KeepStoreConsent.IntersectScopes("sw", "msw") = "sw" AndAlso KeepStoreConsent.IntersectScopes(Nothing, "m") = "" AndAlso KeepStoreConsent.IntersectScopes("m", "") = "", "ambiti: intersezione fra quelli del modulo e quelli dell'azienda")
+        Dim okF As Boolean = False
+        Dim accF As String = KeepStoreConsent.AcceptedFromFields(New String() {"w", "m"}, "msw", okF)
+        Dim okNone As Boolean = False
+        Dim accNone As String = KeepStoreConsent.AcceptedFromFields(Nothing, "msw", okNone)
+        Check(okF AndAlso accF = "mw" AndAlso okNone AndAlso accNone = "", "caselle: valori ripetuti per finalita diverse riordinati; nessuna casella = nessuna finalita")
+        Dim badFields As Boolean = True
+        For Each fv As String() In New String()() {New String() {"m", "m"}, New String() {"m,w"}, New String() {"x"}, New String() {""}, New String() {"M"}, New String() {"mw"}}
+            Dim okB As Boolean = True
+            KeepStoreConsent.AcceptedFromFields(fv, "msw", okB)
+            If okB Then badFields = False
+        Next
+        Dim okNotShown As Boolean = True
+        KeepStoreConsent.AcceptedFromFields(New String() {"w"}, "m", okNotShown)
+        Check(badFields AndAlso Not okNotShown, "caselle: doppioni, virgole, valori estranei, vuoti, maiuscoli, multipli o non mostrati = errore")
+        Dim okC1, okC0, okC2, okBad, okUnknown As Boolean
+        Dim c1 As String = KeepStoreConsent.AcceptedForChoice(1, "mw", New String() {"m"}, okC1)
+        Dim c0 As String = KeepStoreConsent.AcceptedForChoice(0, "mw", New String() {"m", "w"}, okC0)
+        Dim c2 As String = KeepStoreConsent.AcceptedForChoice(2, "mw", New String() {"w"}, okC2)
+        KeepStoreConsent.AcceptedForChoice(2, "mw", New String() {"x"}, okBad)
+        KeepStoreConsent.AcceptedForChoice(3, "mw", Nothing, okUnknown)
+        Check(okC1 AndAlso c1 = "mw" AndAlso okC0 AndAlso c0 = "" AndAlso okC2 AndAlso c2 = "w" AndAlso Not okBad AndAlso Not okUnknown, "scelta: Accetta tutti = tutte le mostrate; Solo tecnici e X = nessuna anche con caselle spuntate; Salva = le caselle valide")
+        Check(KeepStoreConsent.ChoiceFromField("p") = 2 AndAlso KeepStoreConsent.ChoiceFromField("P") = -1, "scelta: p = salva le caselle")
         Check(KeepStoreConsent.IsCanonicalScopes("m") AndAlso KeepStoreConsent.IsCanonicalScopes("msw") AndAlso KeepStoreConsent.IsCanonicalScopes("sw") AndAlso Not KeepStoreConsent.IsCanonicalScopes("") AndAlso Not KeepStoreConsent.IsCanonicalScopes(Nothing) AndAlso Not KeepStoreConsent.IsCanonicalScopes("wm") AndAlso Not KeepStoreConsent.IsCanonicalScopes("mm") AndAlso Not KeepStoreConsent.IsCanonicalScopes("x") AndAlso Not KeepStoreConsent.IsCanonicalScopes("m ") AndAlso Not KeepStoreConsent.IsCanonicalScopes("M") AndAlso Not KeepStoreConsent.IsCanonicalScopes("msw" & vbLf), "ambiti: solo m, s, w in ordine alfabetico senza ripetizioni")
         Check(KeepStoreConsent.IsAnyScopeInUse(True, False, False) AndAlso KeepStoreConsent.IsAnyScopeInUse(False, True, False) AndAlso KeepStoreConsent.IsAnyScopeInUse(False, False, True) AndAlso KeepStoreConsent.IsAnyScopeInUse(True, True, True) AndAlso Not KeepStoreConsent.IsAnyScopeInUse(False, False, False), "consenso in uso: basta uno dei tre interruttori")
 
@@ -138,30 +191,43 @@ Public Module MetaPixelConsentHarness
         Check(d2.Length = 4 AndAlso d2(0) = "a.b.c.example.it" AndAlso d2(1) = "b.c.example.it" AndAlso d2(2) = "c.example.it" AndAlso d2(3) = "example.it", "cookie del tracciamento: tutti i padri fino al dominio a due etichette")
         Check(KeepStoreConsent.TrackingCookieDomains("taikun.it").Length = 1 AndAlso KeepStoreConsent.TrackingCookieDomains("localhost").Length = 1 AndAlso KeepStoreConsent.TrackingCookieDomains("127.0.0.1").Length = 1 AndAlso KeepStoreConsent.TrackingCookieDomains("").Length = 0 AndAlso KeepStoreConsent.TrackingCookieDomains(Nothing).Length = 0, "cookie del tracciamento: dominio a due etichette, nome locale, indirizzo IP, vuoto")
 
-        ' --- banner ---
+        ' --- banner (PRIVACY-COOKIE-BANNER-1A): modulo rapido (X, Solo tecnici, Accetta tutti) + Configura i cookie (details con il modulo delle caselle) ---
         Dim qd As String = ChrW(34)
-        Dim shown As String = KeepStoreConsent.BuildBannerHtml("/articoli.aspx?id=5", True, "/consent.aspx", "/privacy.aspx", "m")
-        Dim kept As String = KeepStoreConsent.BuildBannerHtml("/", False, "/consent.aspx", "/privacy.aspx", "m")
+        Dim shown As String = KeepStoreConsent.BuildBannerHtml("/articoli.aspx?id=5", True, "/consent.aspx", "/privacy.aspx", "m", "", False)
+        Dim kept As String = KeepStoreConsent.BuildBannerHtml("/", False, "/consent.aspx", "/privacy.aspx", "m", "m", False)
         Check(shown.Contains("role=" & qd & "region" & qd) AndAlso shown.Contains("aria-labelledby=" & qd & "ks-consent-title" & qd) AndAlso shown.Contains("id=" & qd & "ks-consent-title" & qd) AndAlso shown.Contains("<form method=" & qd & "post" & qd & " action=" & qd & "/consent.aspx" & qd), "banner: regione con titolo e modulo che funziona anche senza JavaScript")
-        Check(shown.Contains("name=" & qd & "c" & qd & " value=" & qd & "0" & qd & " class=" & qd & "ks-consent__btn" & qd & ">Rifiuta<") AndAlso shown.Contains("name=" & qd & "c" & qd & " value=" & qd & "1" & qd & " class=" & qd & "ks-consent__btn" & qd & ">Accetta<"), "banner: Rifiuta e Accetta con la stessa classe (stesso peso)")
+        Check(shown.Contains("name=" & qd & "c" & qd & " value=" & qd & "0" & qd & " class=" & qd & "ks-consent__btn" & qd & ">Solo tecnici<") AndAlso shown.Contains("name=" & qd & "c" & qd & " value=" & qd & "1" & qd & " class=" & qd & "ks-consent__btn" & qd & ">Accetta tutti<"), "banner: Solo tecnici e Accetta tutti con la stessa classe (stesso peso)")
         Check(shown.Contains("value=" & qd & "x" & qd) AndAlso shown.Contains("aria-label=" & qd & "Chiudi e rifiuta" & qd) AndAlso shown.Contains("href=" & qd & "/privacy.aspx" & qd), "banner: chiusura che rifiuta e collegamento all'informativa")
-        Check(Not shown.Contains(" hidden") AndAlso kept.Contains("hidden=" & qd & "hidden" & qd), "banner: nascosto solo quando c'e gia una scelta")
-        Check(shown.Contains("<input type=" & qd & "hidden" & qd & " name=" & qd & "r" & qd & " value=" & qd & "/articoli.aspx?id=5" & qd & " />"), "banner: percorso di ritorno nel modulo")
-        Dim evil As String = KeepStoreConsent.BuildBannerHtml(qd & "><script>alert(1)</script>", True, "/consent.aspx", "/privacy.aspx", "m")
+        Check(Not shown.Contains(" hidden=") AndAlso kept.Contains("hidden=" & qd & "hidden" & qd), "banner: nascosto solo quando c'e gia una scelta")
+        Check(CountOf(shown, "<input type=" & qd & "hidden" & qd & " name=" & qd & "r" & qd & " value=" & qd & "/articoli.aspx?id=5" & qd & " />") = 2, "banner: percorso di ritorno in entrambi i moduli")
+        Dim evil As String = KeepStoreConsent.BuildBannerHtml(qd & "><script>alert(1)</script>", True, "/consent.aspx", "/privacy.aspx", "m", "", False)
         Check(Not evil.Contains("<script") AndAlso evil.Contains("&lt;script&gt;alert(1)&lt;/script&gt;") AndAlso evil.Contains("&quot;"), "banner: il percorso di ritorno e sempre codificato")
-        Check(CountOf(shown, "<button") = 3 AndAlso CountOf(shown, "<form") = 1 AndAlso CountOf(shown, "<script") = 0, "banner: tre pulsanti, un modulo, nessuno script")
-        ' --- banner: ambiti e testo per ogni finalita attiva ---
-        Dim bannerAll As String = KeepStoreConsent.BuildBannerHtml("/", True, "/consent.aspx", "/privacy.aspx", "msw")
-        Check(shown.Contains("<input type=" & qd & "hidden" & qd & " name=" & qd & "s" & qd & " value=" & qd & "m" & qd & " />") AndAlso bannerAll.Contains("name=" & qd & "s" & qd & " value=" & qd & "msw" & qd), "banner: gli ambiti mostrati stanno nel modulo")
+        Check(CountOf(shown, "<button") = 4 AndAlso CountOf(shown, "<form") = 2 AndAlso CountOf(shown, "<script") = 0 AndAlso CountOf(shown, "<details") = 1 AndAlso shown.Contains(">Configura i cookie</summary>"), "banner: quattro pulsanti, due moduli, un pannello Configura i cookie, nessuno script")
+        Dim iQuick As Integer = shown.IndexOf("<form")
+        Dim iDetails As Integer = shown.IndexOf("<details")
+        Dim iPrefs As Integer = shown.IndexOf("<form", iQuick + 1)
+        Dim iQuickEnd As Integer = shown.IndexOf("</form>")
+        Check(iQuick >= 0 AndAlso iQuickEnd < iDetails AndAlso iDetails < iPrefs AndAlso shown.IndexOf("value=" & qd & "x" & qd) < iQuickEnd AndAlso shown.IndexOf(">Salva le scelte<") > iPrefs, "banner: X e comandi rapidi nel primo modulo; caselle e Salva nel secondo, dentro il pannello (Invio non sceglie la X)")
+        Check(CountOf(shown.Substring(iPrefs), "<button") = 1 AndAlso shown.Contains("name=" & qd & "c" & qd & " value=" & qd & "p" & qd & " class=" & qd & "ks-consent__btn" & qd & ">Salva le scelte<"), "banner: un solo pulsante nel modulo delle caselle (Salva le scelte)")
+        Check(shown.Contains("<input type=" & qd & "checkbox" & qd & " id=" & qd & "ks-consent-a-m" & qd & " name=" & qd & "a" & qd & " value=" & qd & "m" & qd & " />") AndAlso Not shown.Contains("checked") AndAlso kept.Contains("value=" & qd & "m" & qd & " checked=" & qd & "checked" & qd), "caselle: spente al primo ingresso, spuntate solo per le finalita accettate")
+        Dim bannerAll As String = KeepStoreConsent.BuildBannerHtml("/", True, "/consent.aspx", "/privacy.aspx", "msw", "m", False)
+        Check(CountOf(bannerAll, "type=" & qd & "checkbox" & qd) = 3 AndAlso CountOf(bannerAll, "checked=" & qd & "checked" & qd) = 1 AndAlso bannerAll.Contains("value=" & qd & "m" & qd & " checked=") AndAlso Not bannerAll.Contains("value=" & qd & "w" & qd & " checked="), "caselle: una finalita nuova resta spenta, quella gia accettata resta spuntata")
+        Dim staleAccepted As String = KeepStoreConsent.BuildBannerHtml("/", True, "/consent.aspx", "/privacy.aspx", "m", "w", False)
+        Check(Not staleAccepted.Contains("checked") AndAlso Not staleAccepted.Contains("value=" & qd & "w" & qd), "caselle: solo le finalita attive, mai una accettata ma non piu attiva")
+        Check(CountOf(shown, "<input type=" & qd & "hidden" & qd & " name=" & qd & "s" & qd & " value=" & qd & "m" & qd & " />") = 2 AndAlso bannerAll.Contains("name=" & qd & "s" & qd & " value=" & qd & "msw" & qd), "banner: gli ambiti mostrati stanno in entrambi i moduli")
+        Check(Not shown.Contains(" open=") AndAlso KeepStoreConsent.BuildBannerHtml("/", True, "/consent.aspx", "/privacy.aspx", "m", "", True).Contains("<details class=" & qd & "ks-consent__configure" & qd & " open=" & qd & "open" & qd & ">"), "banner: pannello chiuso nella pagina, aperto quando si chiede di configurare")
         Dim tM As String = KeepStoreConsent.BannerText("m")
         Dim tW As String = KeepStoreConsent.BannerText("w")
         Dim tS As String = KeepStoreConsent.BannerText("s")
         Dim tAll As String = KeepStoreConsent.BannerText("msw")
-        Check(tM.Contains("Meta") AndAlso Not tM.Contains("Google") AndAlso Not tM.Contains("e-mail"), "testo del banner: solo Meta")
+        Check(tM.Contains("Meta") AndAlso tM.Contains("server") AndAlso tM.Contains("indirizzo IP") AndAlso Not tM.Contains("Google") AndAlso Not tM.Contains("e-mail"), "testo del banner: Meta, anche l'invio dal server (Conversions API) con indirizzo IP")
         Check(tW.Contains("widget") AndAlso tW.Contains("Google") AndAlso Not tW.Contains("Meta") AndAlso Not tW.Contains("e-mail"), "testo del banner: solo il widget di Google")
         Check(tS.Contains("e-mail") AndAlso tS.Contains("ordine") AndAlso tS.Contains("Google") AndAlso Not tS.Contains("Meta") AndAlso Not tS.Contains("widget"), "testo del banner: il sondaggio dichiara l'invio dell'e-mail dell'ordine a Google")
         Check(tAll.Contains("Meta") AndAlso tAll.Contains("widget") AndAlso tAll.Contains("e-mail") AndAlso KeepStoreConsent.BannerText("").Length = 0 AndAlso KeepStoreConsent.BannerText("x").Length = 0 AndAlso KeepStoreConsent.BannerText(Nothing).Length = 0, "testo del banner: tutte le finalita attive, nessun testo senza ambiti validi")
         Check(Not tAll.Contains("<") AndAlso Not tAll.Contains(qd) AndAlso tAll.Contains("Se rifiuti il sito funziona allo stesso modo"), "testo del banner: nessun markup, la frase del rifiuto resta")
+        Check(KeepStoreConsent.ManageHref("/consent.aspx", "/articoli.aspx?id=5&x=1") = "/consent.aspx?r=%2farticoli.aspx%3fid%3d5%26x%3d1" AndAlso KeepStoreConsent.ManageHref("/consent.aspx", "//evil") = "/consent.aspx?r=%2f", "gestisci cookie: link con il ritorno validato e codificato")
+        Dim page As String = KeepStoreConsent.BuildManagePageHtml("/articoli.aspx?id=5", "/consent.aspx", "/privacy.aspx", "msw", "w", "/css/ks-consent.css?v=1")
+        Check(page.StartsWith("<!DOCTYPE html>") AndAlso page.Contains("<meta name=" & qd & "robots" & qd & " content=" & qd & "noindex, nofollow" & qd & " />") AndAlso page.Contains(" open=" & qd & "open" & qd) AndAlso Not page.Contains("hidden=" & qd & "hidden" & qd & ">") AndAlso page.Contains("value=" & qd & "w" & qd & " checked=") AndAlso page.Contains("href=" & qd & "/articoli.aspx?id=5" & qd & ">Torna al sito<") AndAlso page.Contains("href=" & qd & "/css/ks-consent.css?v=1" & qd) AndAlso CountOf(page, "<script") = 0 AndAlso page.Contains("ks-consent--page"), "pagina Gestisci cookie senza JavaScript: noindex, pannello aperto, scelta registrata, ritorno al sito, nessuno script")
 
         ' --- pixel: interruttore, pagine, ID ---
         Check(KeepStoreMetaPixel.IsEnabledText("true") AndAlso KeepStoreMetaPixel.IsEnabledText(" TRUE ") AndAlso Not KeepStoreMetaPixel.IsEnabledText("") AndAlso Not KeepStoreMetaPixel.IsEnabledText(Nothing) AndAlso Not KeepStoreMetaPixel.IsEnabledText("1") AndAlso Not KeepStoreMetaPixel.IsEnabledText("yes") AndAlso Not KeepStoreMetaPixel.IsEnabledText("truee"), "pixel: interruttore acceso solo con true")

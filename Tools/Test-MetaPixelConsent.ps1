@@ -20,6 +20,7 @@ $mvbSrc = Read-Repo 'Page.master.vb'
 $masSrc = Read-Repo 'Page.master'
 $consSrc = Read-Repo 'consent.aspx.vb'
 $footSrc = Read-Repo 'Public\ui\controls\SiteFooter.ascx'
+$footVbSrc = Read-Repo 'Public\ui\controls\SiteFooter.ascx.vb'
 $cssSrc = Read-Repo 'Public\assets\keepstore\css\ks-consent.css'
 $jsSrc = Read-Repo 'Public\assets\keepstore\js\ks-consent.js'
 $hostSrc = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'
@@ -84,22 +85,32 @@ function Get-SourceFailures($s) {
     if ($s.mas -notmatch '(?s)<head runat="server">.*<asp:Literal ID="litMetaPixel" runat="server" EnableViewState="False" />.*</head>') { $f.Add('M3 il pixel e un Literal senza ViewState nella head') }
     if ($s.mas -notmatch '<body id="PageBody" runat="server">\s*<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />\s*<form id="form1" runat="server">') { $f.Add('M4 il banner e un Literal senza ViewState subito dopo body, FUORI da form1') }
     $c = $s.cons
-    if ($c -notmatch '(?s)If Not KeepStoreConsent\.IsAnyScopeInUse\(KeepStoreMetaPixel\.IsEnabled\(\), KeepStoreGoogleStoreWidget\.IsEnabled\(\), KeepStoreGoogleCustomerReviews\.IsEnabled\(\)\) Then.*?404.*?"POST".*?405.*?IsSameOrigin\(context\.Request\.Headers\("Origin"\), url\.Scheme, url\.Host, url\.Port\).*?403.*?ChoiceFromField\(context\.Request\.Form\("c"\)\).*?If choice < 0 Then.*?400.*?If Not KeepStoreConsent\.IsCanonicalScopes\(scopes\) Then.*?400.*?WriteChoice\(context, choice = 1, scopes\).*?303') { $f.Add('M5 consent.aspx: interruttore, solo POST, origine, scelta valida, poi scrittura e 303, in quest ordine') }
-    foreach ($g in @('If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then', 'Dim scopes As String = context.Request.Form("s")', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If choice < 0 Then')) {
+    if ($c -notmatch '(?s)If Not KeepStoreConsent\.IsAnyScopeInUse\(KeepStoreMetaPixel\.IsEnabled\(\), KeepStoreGoogleStoreWidget\.IsEnabled\(\), KeepStoreGoogleCustomerReviews\.IsEnabled\(\)\) Then.*?404.*?"POST".*?405.*?IsSameOrigin\(context\.Request\.Headers\("Origin"\), url\.Scheme, url\.Host, url\.Port\).*?403.*?ChoiceFromField\(context\.Request\.Form\("c"\)\).*?If choice < 0 Then.*?400.*?If Not KeepStoreConsent\.IsCanonicalScopes\(scopes\) Then.*?400.*?IntersectScopes\(scopes, active\).*?AcceptedForChoice\(choice, shown, context\.Request\.Form\.GetValues\("a"\), ok\).*?If Not ok Then.*?400.*?WriteChoice\(context, shown, accepted\).*?303') { $f.Add('M5 consent.aspx: interruttore, solo POST, origine, scelta valida, ambiti comuni con quelli dell azienda, caselle, poi scrittura e 303, in quest ordine') }
+    foreach ($g in @('If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then', 'Dim scopes As String = context.Request.Form("s")', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If choice < 0 Then', 'Dim active As String = ActiveScopesForHost(context)', 'If active.Length = 0 Then', 'Dim shown As String = KeepStoreConsent.IntersectScopes(scopes, active)', 'Dim accepted As String = KeepStoreConsent.AcceptedForChoice(choice, shown, context.Request.Form.GetValues("a"), ok)', 'Return KeepStoreConsent.ScopesFor(pixelId, merchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'r.Write(KeepStoreConsent.BuildManagePageHtml(')) {
         if (-not $c.Contains($g)) { $f.Add('M5b consent.aspx deve contenere la riga: ' + $g) }
     }
     if ($c -notmatch 'r\.Cache\.SetNoStore\(\)' -or $c -notmatch 'KeepStoreConsent\.SafeReturnPath\(context\.Request\.Form\("r"\)\)' -or $c -match 'MyBase\.ProcessRequest' -or $c -match '(?i)Session\(') { $f.Add('M6 consent.aspx: no-store, percorso validato, nessun ciclo pagina, nessuna sessione') }
-    $w = Get-Body $s.con 'Public Shared Sub WriteChoice\(ByVal context As HttpContext, ByVal accepted As Boolean, ByVal scopes As String\)'
-    foreach ($g in @('cookie.Path = "/"', 'cookie.Secure = True', 'cookie.HttpOnly = True', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.Expires = now.AddDays(ValidityDays)', 'If accepted Then Return', 'TrackingCookieDomains(context.Request.Url.Host)', '"_fbp", "_fbc"')) {
+    $w = Get-Body $s.con 'Public Shared Sub WriteChoice\(ByVal context As HttpContext, ByVal shownScopes As String, ByVal acceptedScopes As String\)'
+    foreach ($g in @('cookie.Path = "/"', 'cookie.Secure = True', 'cookie.HttpOnly = True', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.Expires = now.AddDays(ValidityDays)', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return', 'TrackingCookieDomains(context.Request.Url.Host)', '"_fbp", "_fbc"')) {
         if (-not $w.Contains($g)) { $f.Add('M7 WriteChoice deve contenere: ' + $g) }
     }
     if ($s.sec -notmatch 'KeepStoreContentSecurityPolicy\.ReferrerPolicyFor\(CurrentAppRelativePath\(\)\)' -or $s.sec -notmatch 'Public Function HasContentSecurityPolicy' -or $s.sec -notmatch 'Dim wanted As String = KeepStoreContentSecurityPolicy\.Compose\(flags\)') { $f.Add('M8 KeepStoreSecurity: referrer per percorso, CSP composta') }
-    if ($s.foot -notmatch '<li hidden><button type="button" class="link ks-consent-manage" data-ks-consent-open hidden>Gestisci cookie</button></li>') { $f.Add('M9 il footer ha Gestisci cookie, nascosto finche non c e il banner') }
+    if (-not $s.foot.Contains('<asp:PlaceHolder ID="phConsentManage" runat="server" Visible="false"><li><a id="lnkConsentManage" runat="server" class="link ks-consent-manage" data-ks-consent-open>Gestisci cookie</a></li></asp:PlaceHolder>')) { $f.Add('M9 il footer ha Gestisci cookie come link vero, nascosto di partenza') }
+    $iBan = $third.IndexOf('If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then')
+    $iHref = $third.IndexOf('Context.Items(KeepStoreConsent.ManageHrefItemKey) = KeepStoreConsent.ManageHref(ResolveUrl("~/consent.aspx"), returnPath)')
+    $iCache = $third.IndexOf('Response.Cache.SetCacheability(HttpCacheability.Private)')
+    if (-not ($iBan -ge 0 -and $iHref -gt $iBan -and $iCache -gt $iHref) -or -not $third.Contains('Context.Items.Remove(KeepStoreConsent.ManageHrefItemKey)')) { $f.Add('M9b il link Gestisci cookie si prepara solo dentro il ramo del banner (mai sulle pagine escluse) e si toglie se qualcosa va storto') }
+    if (-not $third.Contains('KeepStoreConsent.BuildBannerHtml(returnPath, visible, ResolveUrl("~/consent.aspx"), ResolveUrl("~/privacy.aspx"), scopes, KeepStoreConsent.ReadAcceptedScopes(Request), False)')) { $f.Add('M9c il banner riceve le finalita accettate nel cookie (caselle)') }
+    $fr = Get-Body $s.footvb 'Protected Overrides Sub Render\(ByVal writer As System\.Web\.UI\.HtmlTextWriter\)'
+    if (-not $s.con.Contains('Public Const ManageHrefItemKey As String = "KeepStore:ConsentManageHref"')) { $f.Add('M9e chiave del link nel consenso cambiata: va cambiata anche nel piede') }
+    foreach ($g in @('href = Convert.ToString(Context.Items("KeepStore:ConsentManageHref"), System.Globalization.CultureInfo.InvariantCulture)', 'phConsentManage.Visible = href.Length > 0', 'lnkConsentManage.HRef = href', 'MyBase.Render(writer)')) {
+        if (-not $fr.Contains($g)) { $f.Add('M9d il piede mostra il link solo con l indirizzo del master, nel suo Render: ' + $g) }
+    }
     if ($s.js -match '(?i)fetch\(|XMLHttpRequest|sendBeacon|\.src\s*=|createElement\(.script') { $f.Add('M10 ks-consent.js non fa rete ne carica script') }
-    if ($s.js -notmatch "parentNode.tagName === 'LI'") { $f.Add('M11b ks-consent.js mostra anche il li del footer') }
+    if (-not $s.js.Contains('if (event) { event.preventDefault(); }')) { $f.Add('M11b ks-consent.js apre il banner nella pagina invece di seguire il link') }
     if ($s.js -notmatch 'event\.persisted' -or $s.js -notmatch 'data-ks-consent-open') { $f.Add('M11 ks-consent.js: ricarica dalla cache di navigazione e riapertura') }
     if ($s.css -notmatch '(?s)@media print\s*\{\s*\.ks-consent,\s*\.ks-consent-manage\s*\{\s*display: none !important;') { $f.Add('M12b ks-consent.css: in stampa il banner e il pulsante spariscono') }
-    if ($s.css -notmatch '@media print' -or $s.css -notmatch 'max-height: 40vh' -or $s.css -notmatch 'min-height: 44px' -or $s.css -notmatch 'env\(safe-area-inset-bottom' -or $s.css -notmatch 'prefers-reduced-motion') { $f.Add('M12 ks-consent.css: stampa, 40vh, 44 px, area sicura, movimento ridotto') }
+    if ($s.css -notmatch '@media print' -or $s.css -notmatch 'max-height: 40vh' -or $s.css -notmatch '(?s)\.ks-consent__btn \{\s*flex: 1 1 140px;\s*min-height: 44px;' -or $s.css -notmatch 'env\(safe-area-inset-bottom' -or $s.css -notmatch 'prefers-reduced-motion') { $f.Add('M12 ks-consent.css: stampa, 40vh, 44 px, area sicura, movimento ridotto') }
     if ($s.data -notmatch 'Dim key As String = CachePrefix & scope' -or $s.data -notmatch 'AddMinutes\(10\)' -or $s.data -notmatch 'AddSeconds\(60\)' -or $s.data -notmatch 'KeepStoreMetaPixel\.PickPixelIds\(' -or $s.data -notmatch 'FROM aziende ORDER BY Id') { $f.Add('M13 ID del pixel: lettura separata, cache per database, 10 minuti, 60 secondi su errore, scelta senza ambiguita') }
     if ($s.tenant -match 'facebook_pixel_id' -or $s.policy -match 'facebook_pixel_id') { $f.Add('M14 l ID del pixel non entra nella query principale delle aziende') }
     if ($s.host -notmatch '"catalog_cart_async\.aspx", "consent\.aspx",') { $f.Add('M15 consent.aspx non si indicizza') }
@@ -187,7 +198,7 @@ function Get-SourceFailures($s) {
                      'If googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled() AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage(path) AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then',
                      'survey = KeepStoreGoogleCustomerReviews.TakeSurvey(Context.Items, path)',
                      'If survey IsNot Nothing AndAlso survey.CompanyId <> HostCompanyIdForThisRequest() Then survey = Nothing',
-                     'Dim scopes As String = KeepStoreConsent.ActiveScopes(pixelId.Length > 0, googleMerchantId.Length > 0 AndAlso KeepStoreGoogleStoreWidget.IsEnabled(), googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())',
+                     'Dim scopes As String = KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())',
                      'If surveyScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleSurvey',
                      'litGoogleSurvey.Text = surveyScript',
                      'If survey IsNot Nothing AndAlso surveyScript.Length > 0 Then KeepStoreGoogleCustomerReviews.ClearPending(Context.Session, survey.CompanyId, survey.UtentiId, survey.DocumentId)')) {
@@ -218,7 +229,7 @@ try {
     else { Write-Host ('  ok   A1 casi unitari: ' + (@($r.Lines | Where-Object { $_ -like 'ok *' }).Count)) }
 
     Write-Host '(B) sorgente'
-    $src = @{ csp = $cspSrc; con = $conSrc; px = $pxSrc; data = $dataSrc; sec = $secSrc; mvb = $mvbSrc; mas = $masSrc; cons = $consSrc; foot = $footSrc; css = $cssSrc; js = $jsSrc; host = $hostSrc; tenant = $tenantSrc; policy = $policySrc; art = $artSrc; artAspx = $artAspx; pp = $ppSrc; ordvb = $ordVb; ordasp = $ordAsp; docvb = $docVb; aggasp = $aggAsp; aggvb = $aggVb }
+    $src = @{ csp = $cspSrc; con = $conSrc; px = $pxSrc; data = $dataSrc; sec = $secSrc; mvb = $mvbSrc; mas = $masSrc; cons = $consSrc; foot = $footSrc; footvb = $footVbSrc; css = $cssSrc; js = $jsSrc; host = $hostSrc; tenant = $tenantSrc; policy = $policySrc; art = $artSrc; artAspx = $artAspx; pp = $ppSrc; ordvb = $ordVb; ordasp = $ordAsp; docvb = $docVb; aggasp = $aggAsp; aggvb = $aggVb }
     $sf = @(Get-SourceFailures $src)
     foreach ($x in $sf) { Add-Failure $x }
     if ($sf.Count -eq 0) { Write-Host '  ok   B controlli sul sorgente' }
@@ -228,24 +239,41 @@ try {
     # (C) mutanti
     $mutants = @(
         @('cookie-un-anno', 'con', 'ValidityDays As Integer = 183', 'ValidityDays As Integer = 365'),
-        @('versione-1', 'con', 'Version As String = "v2"', 'Version As String = "v1"'),
-        @('regex-ancora-v1', 'con', '"^v2:m([01]):', '"^v1:m([01]):'),
-        @('ambito-ignorato', 'con', 'If Not ScopesCover(m.Groups(2).Value, requiredScopes) Then Return ConsentState.None', ''),
+        @('versione-2', 'con', 'Version As String = "v3"', 'Version As String = "v2"'),
+        @('v2-ancora-valida', 'con', '"^v3:((?=[msw])', '"^v[23]:((?=[msw])'),
+        @('ambito-ignorato', 'con', 'If Not ScopesCover(m.Groups(1).Value, requiredScopes) Then Return ConsentState.None', ''),
+        @('tutti-diventa-almeno-uno', 'con', 'If accepted <> "-" AndAlso ScopesCover(accepted, requiredScopes) Then Return ConsentState.Accepted', 'If accepted <> "-" AndAlso accepted.IndexOf(requiredScopes(0)) >= 0 Then Return ConsentState.Accepted'),
+        @('accettati-non-compresi-nei-mostrati', 'con', 'If accepted <> "-" AndAlso Not ScopesCover(m.Groups(1).Value, accepted) Then Return Nothing', ''),
+        @('caselle-doppioni-ammessi', 'con', ' OrElse picked.IndexOf(v(0)) >= 0 Then Return String.Empty', ' Then Return String.Empty'),
+        @('caselle-non-mostrate-ammesse', 'con', ' OrElse shown.IndexOf(v(0)) < 0 OrElse', ' OrElse'),
+        @('caselle-dallo-stato-aggregato', 'con', 'If accepted.IndexOf(ch) >= 0 Then sb.Append(" checked=""checked""")', 'If accepted.Length > 0 Then sb.Append(" checked=""checked""")'),
+        @('caselle-gia-spuntate', 'con', 'If accepted.IndexOf(ch) >= 0 Then sb.Append(" checked=""checked""")', 'sb.Append(" checked=""checked""")'),
+        @('pannello-sempre-aperto', 'con', 'If openConfigure Then sb.Append(" open=""open""")', 'sb.Append(" open=""open""")'),
+        @('salva-nel-modulo-rapido', 'con', '<button type=""submit"" name=""c"" value=""1"" class=""ks-consent__btn"">Accetta tutti</button>")', '<button type=""submit"" name=""c"" value=""1"" class=""ks-consent__btn"">Accetta tutti</button><button type=""submit"" name=""c"" value=""p"" class=""ks-consent__btn"">Salva le scelte</button>")'),
+        @('link-gestione-non-codificato', 'con', 'Return endpointUrl & "?r=" & HttpUtility.UrlEncode(SafeReturnPath(returnPath))', 'Return endpointUrl & "?r=" & returnPath'),
+        @('pagina-gestione-indicizzabile', 'con', 'sb.AppendLine("<meta name=""robots"" content=""noindex, nofollow"" />")', ''),
+        @('scelta-p-non-ammessa', 'con', '        If value = "p" Then Return 2', ''),
         @('ambito-solo-il-primo-richiesto', 'con', '            If recorded.IndexOf(ch) < 0 Then Return False', '            Return recorded.IndexOf(ch) >= 0'),
         @('ambiti-in-qualunque-ordine', 'con', '"^(?=[msw])m?s?w?\z"', '"^[msw]{1,3}\z"'),
         @('ambiti-vuoti-ammessi', 'con', '"^(?=[msw])m?s?w?\z"', '"^m?s?w?\z"'),
         @('consenso-in-uso-solo-meta', 'con', 'Return metaEnabled OrElse widgetEnabled OrElse surveyEnabled', 'Return metaEnabled'),
-        @('testo-senza-meta', 'con', 'If scopes.IndexOf(ScopeMeta) >= 0 Then sb.Append(', 'If False Then sb.Append('),
-        @('testo-senza-widget', 'con', 'If scopes.IndexOf(ScopeWidget) >= 0 Then sb.Append(', 'If False Then sb.Append('),
-        @('testo-senza-sondaggio', 'con', 'If scopes.IndexOf(ScopeSurvey) >= 0 Then sb.Append(', 'If False Then sb.Append('),
-        @('banner-senza-ambiti-nel-modulo', 'con', '        sb.AppendLine("<input type=""hidden"" name=""s"" value=""" & HttpUtility.HtmlEncode(If(IsCanonicalScopes(scopes), scopes, String.Empty)) & """ />")', ''),
+        @('testo-senza-meta', 'con', 'Return "Con il tuo consenso usiamo il pixel di Meta e inviamo a Meta,', 'Return "Con il tuo consenso usiamo il pixel di X e inviamo a X,'),
+        @('testo-meta-senza-server', 'con', 'anche dal nostro server, i dati dei tuoi acquisti (importo e articoli), l&rsquo;indirizzo IP e il tipo di browser,', 'i dati delle visite,'),
+        @('testo-senza-widget', 'con', 'Return "Con il tuo consenso mostriamo il widget del negozio di Google,', 'Return "Con il tuo consenso mostriamo un riquadro,'),
+        @('testo-senza-sondaggio', 'con', 'inviamo a Google la tua e-mail e i dati dell&rsquo;ordine', 'inviamo a Google alcuni dati'),
+        @('banner-senza-ambiti-nel-modulo', 'con', '"<input type=""hidden"" name=""s"" value=""" & HttpUtility.HtmlEncode(validScopes) & """ />"', '""'),
         @('endpoint-senza-controllo-ambiti', 'cons', 'If Not KeepStoreConsent.IsCanonicalScopes(scopes) Then', 'If False Then'),
-        @('endpoint-ambiti-fissi', 'cons', 'KeepStoreConsent.WriteChoice(context, choice = 1, scopes)', 'KeepStoreConsent.WriteChoice(context, choice = 1, "m")'),
+        @('endpoint-ambiti-fissi', 'cons', 'KeepStoreConsent.WriteChoice(context, shown, accepted)', 'KeepStoreConsent.WriteChoice(context, "m", accepted)'),
+        @('endpoint-ambiti-del-browser', 'cons', 'Dim shown As String = KeepStoreConsent.IntersectScopes(scopes, active)', 'Dim shown As String = scopes'),
+        @('endpoint-caselle-senza-controllo', 'cons', '                If Not ok Then', '                If False Then'),
+        @('accetta-tutti-anche-col-rifiuto', 'con', '        If choice = 0 Then', '        If choice = -9 Then'),
+        @('caselle-anche-con-accetta-tutti', 'con', '        If choice = 1 Then', '        If choice = -9 Then'),
+        @('endpoint-get-senza-azienda', 'cons', '            If active.Length = 0 Then', '            If False Then'),
         @('endpoint-attivo-solo-per-meta', 'cons', 'KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'KeepStoreMetaPixel.IsEnabled(), False, False)'),
         @('tolleranza-futura-10-minuti', 'con', 'FutureSkewSeconds As Integer = 300', 'FutureSkewSeconds As Integer = 600'),
-        @('epoca-futura-ammessa', 'con', 'If epoch > now + FutureSkewSeconds Then Return ConsentState.None', ''),
-        @('scelta-scaduta-ammessa', 'con', 'If now - epoch > CLng(ValidityDays) * 86400L Then Return ConsentState.None', ''),
-        @('stato-invertito', 'con', 'Return If(m.Groups(1).Value = "1", ConsentState.Accepted, ConsentState.Rejected)', 'Return If(m.Groups(1).Value = "1", ConsentState.Rejected, ConsentState.Accepted)'),
+        @('epoca-futura-ammessa', 'con', 'If epoch > now + FutureSkewSeconds Then Return Nothing', ''),
+        @('scelta-scaduta-ammessa', 'con', 'If now - epoch > CLng(ValidityDays) * 86400L Then Return Nothing', ''),
+        @('stato-invertito', 'con', 'ScopesCover(accepted, requiredScopes) Then Return ConsentState.Accepted', 'ScopesCover(accepted, requiredScopes) Then Return ConsentState.Rejected'),
         @('epoca-con-zero-iniziale', 'con', '([1-9][0-9]{0,15})\z', '([0-9]{1,16})\z'),
         @('valore-con-coda-ammesso', 'con', '[0-9]{0,15})\z"', '[0-9]{0,15})$"'),
         @('origine-con-confronto-parziale', 'con', 'Return String.Equals(originHeader, expected, StringComparison.OrdinalIgnoreCase)', 'Return originHeader.StartsWith(expected, StringComparison.OrdinalIgnoreCase)'),
@@ -265,7 +293,8 @@ try {
         @('cookie-senza-secure', 'con', 'cookie.Secure = True', 'cookie.Secure = False'),
         @('cookie-senza-httponly', 'con', 'cookie.HttpOnly = True', 'cookie.HttpOnly = False'),
         @('cookie-senza-samesite', 'con', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.SameSite = SameSiteMode.None'),
-        @('rifiuto-senza-scadenza-dei-cookie-meta', 'con', 'If accepted Then Return', 'If False Then Return'),
+        @('rifiuto-senza-scadenza-dei-cookie-meta', 'con', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return', 'If True Then Return'),
+        @('cookie-meta-scaduti-solo-col-rifiuto-totale', 'con', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.Length > 0 Then Return'),
         @('interruttore-sempre-acceso', 'px', 'Return text IsNot Nothing AndAlso String.Equals(text.Trim(), "true", StringComparison.OrdinalIgnoreCase)', 'Return True'),
         @('pagina-carrello-ammessa', 'px', '{"~/default.aspx", "~/articoli.aspx", ProductPage}', '{"~/default.aspx", "~/articoli.aspx", ProductPage, "~/carrello.aspx"}'),
         @('pagina-con-prefisso', 'px', 'If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return True', 'If appRelativeVirtualPath.StartsWith(page, StringComparison.OrdinalIgnoreCase) Then Return True'),
@@ -312,8 +341,8 @@ try {
         @('banner-anche-nel-checkout', 'mvb', 'AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso', 'AndAlso'),
         @('banner-senza-csp', 'mvb', ' AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then', ' Then'),
         @('banner-senza-ambiti', 'mvb', 'If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path)', 'If Not KeepStoreConsent.IsBannerExcludedPage(path)'),
-        @('banner-senza-google', 'mvb', 'googleMerchantId.Length > 0 AndAlso KeepStoreGoogleStoreWidget.IsEnabled(), googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())', 'False, False)'),
-        @('banner-senza-sondaggio', 'mvb', 'googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled())', 'False)'),
+        @('banner-senza-google', 'mvb', 'KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'KeepStoreConsent.ScopesFor(pixelId, "", False, False)'),
+        @('banner-senza-sondaggio', 'mvb', 'googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), False)'),
         @('widget-senza-consenso', 'mvb', ('            If KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return String.Empty'+[char]10), ''),
         @('widget-con-il-consenso-di-meta', 'mvb', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta) <> KeepStoreConsent.ConsentState.Accepted Then Return'),
         @('sondaggio-senza-consenso', 'mvb', ' AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then', ' Then'),
@@ -339,7 +368,10 @@ try {
         @('pixel-con-viewstate', 'mas', '<asp:Literal ID="litMetaPixel" runat="server" EnableViewState="False" />', '<asp:Literal ID="litMetaPixel" runat="server" />'),
         @('banner-con-viewstate', 'mas', '<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />', '<asp:Literal ID="litConsentBanner" runat="server" />'),
         @('banner-dentro-il-modulo', 'mas', ('<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />'+[char]10+'<form id="form1" runat="server">'), ('<form id="form1" runat="server">'+[char]10+'<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />')),
-        @('gestisci-cookie-visibile-sempre', 'foot', 'data-ks-consent-open hidden>', 'data-ks-consent-open>'),
+        @('gestisci-cookie-visibile-sempre', 'footvb', 'phConsentManage.Visible = href.Length > 0', 'phConsentManage.Visible = True'),
+        @('gestisci-cookie-visibile-di-partenza', 'foot', '<asp:PlaceHolder ID="phConsentManage" runat="server" Visible="false">', '<asp:PlaceHolder ID="phConsentManage" runat="server">'),
+        @('link-gestione-fuori-dal-banner', 'mvb', ('                Context.Items(KeepStoreConsent.ManageHrefItemKey) = KeepStoreConsent.ManageHref(ResolveUrl("~/consent.aspx"), returnPath)'+[char]10), ''),
+        @('caselle-senza-scelta-registrata', 'mvb', 'scopes, KeepStoreConsent.ReadAcceptedScopes(Request), False)', 'scopes, "", False)'),
         @('banner-stampato', 'css', ('  .ks-consent,'+[char]10+'  .ks-consent-manage {'+[char]10+'    display: none !important;'), ('  .ks-consent-none,'+[char]10+'  .ks-consent-manage-none {'+[char]10+'    display: none !important;')),
         @('pulsanti-bassi', 'css', ('min-height: 44px;'+[char]10+'  padding: 10px 16px;'), ('min-height: 30px;'+[char]10+'  padding: 10px 16px;')),
         @('foglio-telefono-alto', 'css', 'max-height: 40vh;', 'max-height: 80vh;'),

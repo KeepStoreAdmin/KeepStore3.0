@@ -1,5 +1,6 @@
-/* META-PIXEL-1A: banner del consenso. Il modulo funziona anche senza JavaScript (POST a consent.aspx); questo file solo riapre il banner da "Gestisci cookie"
-   e ricarica la pagina se torna dalla cache di navigazione (cosi lo stato del consenso e quello vero). Nessun dato personale, nessuna rete. */
+/* META-PIXEL-1A, PRIVACY-COOKIE-BANNER-1A: banner del consenso. I moduli funzionano anche senza JavaScript (POST a consent.aspx) e "Gestisci cookie" e un link vero
+   alla pagina di consent.aspx; questo file soltanto apre il banner nella stessa pagina quando si clicca il link e ricarica la pagina se torna dalla cache di
+   navigazione (cosi lo stato del consenso e quello vero). Nessun dato personale, nessuna rete. */
 (function () {
     'use strict';
     var banner = document.getElementById('ks-consent');
@@ -15,7 +16,8 @@
         }
     }
 
-    function open() {
+    function open(event) {
+        if (event) { event.preventDefault(); }
         banner.hidden = false;
         refreshBodyClass();
         if (title) {
@@ -25,8 +27,6 @@
     }
 
     for (var i = 0; i < openers.length; i++) {
-        openers[i].hidden = false;
-        if (openers[i].parentNode && openers[i].parentNode.tagName === 'LI') { openers[i].parentNode.hidden = false; }
         openers[i].addEventListener('click', open);
     }
 

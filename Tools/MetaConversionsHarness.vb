@@ -60,7 +60,7 @@ Public Module MetaConversionsHarness
         Check(KeepStoreMetaConversions.IsConsentRecentEnough(1796083200L, 1796083200L) AndAlso KeepStoreMetaConversions.IsConsentRecentEnough(1796083201L, 1796083200L) AndAlso Not KeepStoreMetaConversions.IsConsentRecentEnough(1796083199L, 1796083200L), "data minima: scelta dalla data in poi")
         Check(KeepStoreMetaConversions.IsConsentRecentEnough(1L, 0L) AndAlso Not KeepStoreMetaConversions.IsConsentRecentEnough(1796083200L, -1L) AndAlso Not KeepStoreMetaConversions.IsConsentRecentEnough(0L, 0L), "data minima: nessuna data = ogni scelta valida; data non valida = nessun invio; epoca assente = nessun invio")
         Dim t0 As New DateTime(2026, 11, 28, 10, 0, 0, DateTimeKind.Utc)
-        Check(KeepStoreConsent.ParseEpoch("v2:m1:m:1795860000") = 1795860000L AndAlso KeepStoreConsent.ParseEpoch("v1:m1:1795860000") = 0L AndAlso KeepStoreConsent.ParseEpoch("x") = 0L AndAlso KeepStoreConsent.ParseEpoch(Nothing) = 0L, "consenso: epoca letta solo da un valore v2 valido")
+        Check(KeepStoreConsent.ParseEpoch("v3:m:m:1795860000") = 1795860000L AndAlso KeepStoreConsent.ParseEpoch("v3:ms:-:1795860000") = 1795860000L AndAlso KeepStoreConsent.ParseEpoch("v2:m1:m:1795860000") = 0L AndAlso KeepStoreConsent.ParseEpoch("v1:m1:1795860000") = 0L AndAlso KeepStoreConsent.ParseEpoch("x") = 0L AndAlso KeepStoreConsent.ParseEpoch(Nothing) = 0L, "consenso: epoca letta solo da un valore v3 valido (le scelte v2 si richiedono)")
 
         ' --- IP, user agent, cookie ---
         Check(KeepStoreMetaConversions.PublicClientIp("93.184.216.34") = "93.184.216.34" AndAlso KeepStoreMetaConversions.PublicClientIp(" 93.184.216.34 ") = "93.184.216.34", "IP pubblico IPv4")
