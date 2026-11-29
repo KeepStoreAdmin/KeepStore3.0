@@ -58,7 +58,9 @@ Public NotInheritable Class DpapiEmailCredentialStore
 
     Public Const DefaultRoot As String = "C:\ProgramData\KeepStore\EmailCredentials"
     Private Const ReferencePrefix As String = "dpapi-v1"
-    Private Shared ReadOnly Header As Byte() = Encoding.ASCII.GetBytes("KSEMAIL1")
+    ' DPAPI-SECRET-CORE-1A: la crittografia (header, entropia, DPAPI LocalMachine del dominio e-mail) e nel nucleo comune App_Code\KeepStoreDpapiSecretDeposit.vb; qui restano
+    ' riferimento, ambito, radice, percorso, file e codici di esito, con le stesse precedenze di prima.
+    Private Shared ReadOnly EmailDomain As KeepStoreDpapiSecretDomain = KeepStoreDpapiSecretDomain.ForEmailCredential()
     Private Shared ReadOnly ReferencePattern As New Regex("^dpapi-v1:([0-9a-f]{64}):([1-9][0-9]{0,9}):(TRANSACTIONAL|MARKETING):([0-9a-f]{32})$", RegexOptions.CultureInvariant Or RegexOptions.Compiled)
 
     Private ReadOnly _rootPath As String
@@ -119,20 +121,22 @@ Public NotInheritable Class DpapiEmailCredentialStore
             Return result
         End If
 
-        Dim protectedBytes As Byte() = Nothing
         Dim clearBytes As Byte() = Nothing
         Try
             Dim envelope As Byte() = File.ReadAllBytes(credentialPath)
-            If envelope.Length <= Header.Length OrElse Not HasHeader(envelope) Then
+            ' Il riferimento si passa grezzo, come nel formato storico (nessun Trim: un riferimento con spazi supera il parser ma non DPAPI).
+            Dim status As KeepStoreDpapiUnprotectStatus = KeepStoreDpapiSecretDeposit.Unprotect(EmailDomain, envelope, Convert.ToString(credentialReference), clearBytes)
+            If status = KeepStoreDpapiUnprotectStatus.FormatInvalid Then
                 result.State = EmailCredentialState.Invalid
                 result.Code = "CREDENTIAL_FORMAT_INVALID"
                 Return result
             End If
-
-            protectedBytes = New Byte(envelope.Length - Header.Length - 1) {}
-            Buffer.BlockCopy(envelope, Header.Length, protectedBytes, 0, protectedBytes.Length)
-            clearBytes = ProtectedData.Unprotect(protectedBytes, BuildEntropy(credentialReference), DataProtectionScope.LocalMachine)
-            If clearBytes Is Nothing OrElse clearBytes.Length = 0 OrElse Array.IndexOf(clearBytes, CByte(0)) >= 0 Then
+            If status = KeepStoreDpapiUnprotectStatus.DpapiInvalid Then
+                result.State = EmailCredentialState.Invalid
+                result.Code = "CREDENTIAL_DPAPI_INVALID"
+                Return result
+            End If
+            If status <> KeepStoreDpapiUnprotectStatus.Ok OrElse clearBytes Is Nothing Then
                 result.State = EmailCredentialState.Invalid
                 result.Code = "CREDENTIAL_PAYLOAD_INVALID"
                 Return result
@@ -159,7 +163,6 @@ Public NotInheritable Class DpapiEmailCredentialStore
             result.Code = "CREDENTIAL_UNAVAILABLE"
             Return result
         Finally
-            If protectedBytes IsNot Nothing Then Array.Clear(protectedBytes, 0, protectedBytes.Length)
             If clearBytes IsNot Nothing Then Array.Clear(clearBytes, 0, clearBytes.Length)
         End Try
     End Function
@@ -177,15 +180,7 @@ Public NotInheritable Class DpapiEmailCredentialStore
     Friend Shared Function ProtectForFixture(ByVal secretBytes As Byte(),
                                              ByVal credentialReference As String) As Byte()
         If secretBytes Is Nothing OrElse secretBytes.Length = 0 Then Throw New ArgumentException("EMAIL_CREDENTIAL_SECRET_REQUIRED", "secretBytes")
-        Dim protectedBytes As Byte() = ProtectedData.Protect(secretBytes, BuildEntropy(credentialReference), DataProtectionScope.LocalMachine)
-        Try
-            Dim envelope(Header.Length + protectedBytes.Length - 1) As Byte
-            Buffer.BlockCopy(Header, 0, envelope, 0, Header.Length)
-            Buffer.BlockCopy(protectedBytes, 0, envelope, Header.Length, protectedBytes.Length)
-            Return envelope
-        Finally
-            Array.Clear(protectedBytes, 0, protectedBytes.Length)
-        End Try
+        Return KeepStoreDpapiSecretDeposit.Protect(EmailDomain, secretBytes, credentialReference)
     End Function
 
     Friend Shared Function TryParseReference(ByVal value As String,
@@ -230,18 +225,5 @@ Public NotInheritable Class DpapiEmailCredentialStore
         Catch
             Return False
         End Try
-    End Function
-
-    Private Shared Function HasHeader(ByVal envelope As Byte()) As Boolean
-        For index As Integer = 0 To Header.Length - 1
-            If envelope(index) <> Header(index) Then Return False
-        Next
-        Return True
-    End Function
-
-    Private Shared Function BuildEntropy(ByVal credentialReference As String) As Byte()
-        Using digest As SHA256 = SHA256.Create()
-            Return digest.ComputeHash(Encoding.UTF8.GetBytes("KeepStore.EmailCredential.v1|" & Convert.ToString(credentialReference)))
-        End Using
     End Function
 End Class

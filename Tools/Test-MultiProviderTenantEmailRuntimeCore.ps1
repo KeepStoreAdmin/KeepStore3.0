@@ -25,6 +25,7 @@ try {
         'App_Code\TenantEmailTransportContracts.vb',
         'App_Code\TenantEmailTransportProfileResolver.vb',
         'App_Code\EmailCredentialStore.vb',
+        'App_Code\KeepStoreDpapiSecretDeposit.vb',
         'App_Code\MailKitEmailTransport.vb',
         'App_Code\TenantEmailDeliveryService.vb'
     )

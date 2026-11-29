@@ -424,7 +424,7 @@ End Module
     $frameworkRefs=@('System.dll','System.Core.dll','System.Data.dll','System.Web.dll','System.Configuration.dll','System.Security.dll','System.Xml.dll')
     $dependencies=@('MySql.Data.dll','MailKit.dll','MimeKit.dll','BouncyCastle.Cryptography.dll','System.Formats.Asn1.dll','System.Buffers.dll','System.Memory.dll','System.Numerics.Vectors.dll','System.Runtime.CompilerServices.Unsafe.dll','System.Threading.Tasks.Extensions.dll')
     $references=@($frameworkRefs)+@($dependencies|ForEach-Object {Join-Path $RepositoryRoot ('Bin\'+$_)})+@(Join-Path $work 'IsolationBridge.dll')
-    $sources=@('App_Code\TenantEmailTransportContracts.vb','App_Code\TenantEmailTransportProfileResolver.vb','App_Code\EmailCredentialStore.vb','App_Code\MailKitEmailTransport.vb','App_Code\TenantEmailDeliveryService.vb','App_Code\KeepStoreTestIsolation.vb')|ForEach-Object {Join-Path $RepositoryRoot $_}
+    $sources=@('App_Code\TenantEmailTransportContracts.vb','App_Code\TenantEmailTransportProfileResolver.vb','App_Code\EmailCredentialStore.vb','App_Code\KeepStoreDpapiSecretDeposit.vb','App_Code\MailKitEmailTransport.vb','App_Code\TenantEmailDeliveryService.vb','App_Code\KeepStoreTestIsolation.vb')|ForEach-Object {Join-Path $RepositoryRoot $_}
     $sources+=@(Join-Path $work 'ExistingEmailDoubles.vb')
     $sources+=@(Join-Path $work 'IsolationHarness.vb')
     & $vbc /nologo /target:exe /optionstrict+ /main:IsolationHarness ('/out:'+(Join-Path $work 'IsolationHarness.exe')) ('/reference:'+($references -join ',')) $sources

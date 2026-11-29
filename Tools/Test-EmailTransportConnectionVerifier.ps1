@@ -167,7 +167,7 @@ End Module
     $references = @('System.dll','System.Core.dll','System.Data.dll','System.Xml.dll','System.Web.dll','System.Configuration.dll','System.Security.dll',
         (Join-Path $repo 'Bin\MySql.Data.dll'), (Join-Path $repo 'Bin\MimeKit.dll'))
     $sources = @('Tools\EmailTransportConnectionVerifier.vb','Tools\KeepStoreConfigurationReader.vb',
-        'App_Code\TenantEmailTransportContracts.vb','App_Code\TenantEmailTransportProfileResolver.vb','App_Code\EmailCredentialStore.vb') | ForEach-Object { Join-Path $repo $_ }
+        'App_Code\TenantEmailTransportContracts.vb','App_Code\TenantEmailTransportProfileResolver.vb','App_Code\EmailCredentialStore.vb','App_Code\KeepStoreDpapiSecretDeposit.vb') | ForEach-Object { Join-Path $repo $_ }
     $probe = Join-Path $temporaryRoot 'EmailOfflineProbe.exe'
     $compilerOutput = @(& (Get-EmailVerifierCompiler) /nologo /target:exe /main:EmailOfflineProbe /optionstrict+ ('/out:' + $probe) ('/reference:' + ($references -join ',')) $sources $fixturePath 2>&1)
     if ($LASTEXITCODE -ne 0) {
