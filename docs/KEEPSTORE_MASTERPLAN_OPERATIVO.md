@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CONTACT-MAP-LINK-1A — 29/11/2026 — SOURCE (mappa di Contattaci: solo collegamento)
+
+**Esito: A (SOURCE, nulla pubblicato, nessun database). Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Dalla coda di PRIVACY-COOKIE-BANNER-1B: il riquadro Google Maps di `Contattaci.aspx` era bloccato dalla CSP (spazio vuoto di 585 px) e senza CSP si sarebbe caricato senza consenso. Tolti riquadro, riga e campo `MapEmbedUrl`; nuova `ApplyMapLink`: il collegamento all'indirizzo porta alla mappa dell'azienda dell'host, dichiara «apre Google Maps in una nuova scheda» (testo nascosto) e sparisce senza azienda valida.
+
+**Revisioni.** Entrambi: prova insufficiente (bloccante) accolta: `Test-Markup` toglie i commenti, rifiuta qualunque riquadro o incorporamento, vuole un solo collegamento completo; mutanti nuovi anche sul markup; indici della vista riallineati. Registrati: jQuery da Google in `listini.aspx` (STANDBY) e `vetrina_interna.aspx` (task VETRINA).
+
+**Prove.** `Test-ContactHostIdentity.ps1` (61 mutazioni scoperte, 4 nuove sul markup e 3 sul collegamento), test dei collegamenti, SEO, e-mail, titoli e loghi sul LAB verdi; misura sul LAB a 1280/390/320 px: nessun riquadro, collegamento giusto, nessuno scorrimento laterale, titolo dove prima c'era il riquadro. `Test-HeadingLevels` copia ora anche `Contattaci.aspx.vb`.
+
 ## PRIVACY-COOKIE-BANNER-1B — 29/11/2026 — SOURCE (censimento dei cookie e informativa)
 
 **Esito: A (SOURCE, nulla pubblicato, testo in BOZZA da approvare dal PO). Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Censimento reale: 8 cookie tecnici, 4 cookie funzionali, 3 chiavi dell'archivio locale (senza scadenza), 7 gruppi di chiavi dell'archivio di sessione, 3 strumenti di terzi a consenso. Nuovi `App_Code/KeepStoreCookieCatalog.vb` (catalogo e sezione HTML, testi dei terzi dalla stessa fonte del banner), `App_Code/KeepStoreConsentHost.vb` (regola delle finalita attive per l'host, ora usata anche da `consent.aspx`), `privacy.aspx.vb` (titolare dal profilo legale con lo stesso CompanyId, sezione «Cookie e strumenti simili», «Gestisci cookie» solo con finalita attive).

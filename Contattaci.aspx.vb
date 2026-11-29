@@ -48,8 +48,7 @@ Partial Class Contattaci
             litAddress.Text = view.AddressHtml
             litPhone.Text = view.PhoneHtml
             litEmail.Text = view.EmailHtml
-            lnkMap.HRef = view.MapUrl
-            iframeMap.Attributes("src") = view.MapEmbedUrl
+            ApplyMapLink(lnkMap, view)
             ApplyContactLinks(lnkPhone, lnkEmail, view)
         Catch
             ' fail-open
@@ -63,10 +62,16 @@ Partial Class Contattaci
         Public PhoneHtml As String = "-"
         Public EmailHtml As String = "-"
         Public MapUrl As String = String.Empty
-        Public MapEmbedUrl As String = String.Empty
         Public TelHref As String = String.Empty
         Public MailHref As String = String.Empty
     End Class
+
+    ' CONTACT-MAP-LINK-1A: nessuna mappa incorporata (Google caricato senza consenso, e bloccato dalla CSP): solo il collegamento all'indirizzo, che apre Google Maps
+    ' in una nuova scheda quando lo si clicca. Senza azienda valida (indirizzo vuoto) nessun collegamento, invece di una ricerca vuota.
+    Friend Shared Sub ApplyMapLink(ByVal mapLink As HtmlAnchor, ByVal view As ContactView)
+        mapLink.HRef = view.MapUrl
+        mapLink.Visible = view.AddressHtml.Length > 0
+    End Sub
 
     ' I collegamenti telefono ed e-mail si assegnano SEMPRE, anche vuoti: un valore vuoto toglie l'attributo href, anche quello rimasto dalla
     ' richiesta precedente nel ViewState (la pagina rilegge i dati a ogni richiesta). Mai un ripiego sulla mappa.
@@ -131,7 +136,6 @@ Partial Class Contattaci
         If addrForMap = "" Then addrForMap = ragione
         Dim mapQ As String = HttpUtility.UrlEncode(addrForMap)
         view.MapUrl = "https://www.google.com/maps?q=" & mapQ
-        view.MapEmbedUrl = "https://www.google.com/maps?q=" & mapQ & "&output=embed"
 
         view.TelHref = KeepStoreContactLinks.BuildTelHref(telefono)
         view.MailHref = KeepStoreContactLinks.BuildMailtoHref(mail)

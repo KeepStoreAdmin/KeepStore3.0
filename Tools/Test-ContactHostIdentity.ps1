@@ -38,8 +38,14 @@ $emailSource = Read-Repo 'App_Code/KeepStoreEmailTemplate.vb'
 $links = Read-Repo 'App_Code/KeepStoreContactLinks.vb'
 
 # --- Oracolo 1: il markup non cambia e il collegamento del codice -----------------------------------------------------------------------------------
+function Strip-HtmlComments([string]$t) { return ([regex]::Replace([regex]::Replace($t, '(?s)<!--.*?-->', ''), '(?s)<%--.*?--%>', '')) }
 function Test-Markup([string]$text, [string]$aspxText) {
-    foreach ($id in @('iframeMap', 'pnlAlert', 'lblAlert', 'txtNome', 'txtEmail', 'txtOggetto', 'txtMessaggio', 'btnInvia', 'lnkMap', 'litAddress', 'lnkPhone', 'litPhone', 'lnkEmail', 'litEmail')) {
+    # CONTACT-MAP-LINK-1A: nessun riquadro di terzi (qualunque id), solo il collegamento all'indirizzo, che dichiara Google Maps e la nuova scheda
+    $aspxText = Strip-HtmlComments $aspxText
+    if ($aspxText -match '(?i)<iframe|<embed|<object|output=embed|maps/embed') { return $false }
+    $mapLinks = [regex]::Matches($aspxText, '<a id="lnkMap" runat="server" class="link" target="_blank" rel="noopener noreferrer">\s*<asp:Literal ID="litAddress" runat="server" />\s*<span class="visually-hidden"> \(apre Google Maps in una nuova scheda\)</span>\s*</a>')
+    if ($mapLinks.Count -ne 1 -or [regex]::Matches($aspxText, 'id="lnkMap"').Count -ne 1) { return $false }
+    foreach ($id in @('pnlAlert', 'lblAlert', 'txtNome', 'txtEmail', 'txtOggetto', 'txtMessaggio', 'btnInvia', 'lnkMap', 'litAddress', 'lnkPhone', 'litPhone', 'lnkEmail', 'litEmail')) {
         if ($aspxText -notmatch ('\bid="' + $id + '"') -and $aspxText -notmatch ('\bID="' + $id + '"')) { return $false }
     }
     # ogni controllo usato dal codice esiste nel markup (un controllo mancante non lo vede nessun altro test: la pagina darebbe errore al primo accesso)
@@ -64,8 +70,8 @@ function Test-Glue([string]$text) {
     if ([regex]::Matches($code, [regex]::Escape('Dim tenant As StorefrontSeoTenantIdentity = ResolveContactTenant()')).Count -ne 2) { return $false }
     if ([regex]::Matches($code, [regex]::Escape('If Response.StatusCode = 421 Then Return')).Count -ne 2) { return $false }
     foreach ($line in @('LoadCompanyInfo(tenant)', 'ApplySeoBasics(tenant)', 'Dim view As ContactView = BuildContactView(tenant)',
-                        'litAddress.Text = view.AddressHtml', 'litPhone.Text = view.PhoneHtml', 'litEmail.Text = view.EmailHtml', 'lnkMap.HRef = view.MapUrl',
-                        'iframeMap.Attributes("src") = view.MapEmbedUrl', 'ApplyContactLinks(lnkPhone, lnkEmail, view)',
+                        'litAddress.Text = view.AddressHtml', 'litPhone.Text = view.PhoneHtml', 'litEmail.Text = view.EmailHtml', 'ApplyMapLink(lnkMap, view)',
+                        'ApplyContactLinks(lnkPhone, lnkEmail, view)',
                         'If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then', 'Dim aziendaId As Integer = tenant.CompanyId', '.AziendaId = aziendaId',
                         'RenderContactEmail(tenant, nome, fromEmailUser, oggetto, messaggio)',
                         'Dim brand As KeepStoreEmailBrandInfo = BuildContactBrand(tenant, BuildSiteHomeUrl(), EmailLogoFileExists(tenant))',
@@ -148,7 +154,16 @@ $region
         Return Pack(BuildContactView(Nothing))
     End Function
     Private Shared Function Pack(ByVal v As ContactView) As String()
-        Return New String() {v.AddressHtml, v.PhoneHtml, v.EmailHtml, v.MapUrl, v.MapEmbedUrl, v.TelHref, v.MailHref}
+        Return New String() {v.AddressHtml, v.PhoneHtml, v.EmailHtml, v.MapUrl, v.TelHref, v.MailHref}
+    End Function
+    Public Function MapLinks(ByVal withCompany As Boolean) As String
+        Dim link As New HtmlAnchor()
+        If withCompany Then
+            ApplyMapLink(link, BuildContactView(Make(1, "ZZAalfa", "", "", "", 0, Nothing)))
+        Else
+            ApplyMapLink(link, BuildContactView(Nothing))
+        End If
+        Return Render(link)
     End Function
     Private Shared Function Render(ByVal link As HtmlAnchor) As String
         Dim sw As New StringWriter()
@@ -197,11 +212,12 @@ function Test-Behaviour([string]$vbText, [string]$policyText, [string]$emailText
     $profA = Lg 'ZZA Alfa Srl' '11111111111' 'ZZAvia Legale 9' '10199' 'ZZAcittaL' 'TO' 'ZZAvia Uno 1' '10100' 'ZZAcitta' 'MI'
     $profB = Lg 'ZZB Beta SpA' '22222222222' 'ZZBvia Legale 8' '20299' 'ZZBcittaL' 'PD' 'ZZBvia Due 2' '20200' 'ZZBcitta' 'VE'
     $viewA = $p.View(1, 'ZZAalfa', '+39 02 12.34-56 7', 'a@zza.example.it', 1, $profA)
-    $expA = @('ZZAvia Uno 1<br />10100 ZZAcitta (MI)', '+39 02 12.34-56 7', 'a@zza.example.it', ($map + 'ZZAvia+Uno+1+10100+ZZAcitta+MI'), ($map + 'ZZAvia+Uno+1+10100+ZZAcitta+MI&output=embed'), 'tel:+39021234567', 'mailto:a@zza.example.it')
-    for ($i = 0; $i -lt 7; $i++) { if ($viewA[$i] -cne $expA[$i]) { Show-Failure ('A' + $i) $viewA[$i]; return $false } }
+    $expA = @('ZZAvia Uno 1<br />10100 ZZAcitta (MI)', '+39 02 12.34-56 7', 'a@zza.example.it', ($map + 'ZZAvia+Uno+1+10100+ZZAcitta+MI'), 'tel:+39021234567', 'mailto:a@zza.example.it')
+    if ($viewA.Count -ne 6) { return $false }
+    for ($i = 0; $i -lt 6; $i++) { if ($viewA[$i] -cne $expA[$i]) { Show-Failure ('A' + $i) $viewA[$i]; return $false } }
     $viewB = $p.View(2, 'ZZBbeta', '', '', 2, $profB)
-    $expB = @('ZZBvia Due 2<br />20200 ZZBcitta (VE)', '-', '-', ($map + 'ZZBvia+Due+2+20200+ZZBcitta+VE'), ($map + 'ZZBvia+Due+2+20200+ZZBcitta+VE&output=embed'), '', '')
-    for ($i = 0; $i -lt 7; $i++) { if ($viewB[$i] -cne $expB[$i]) { Show-Failure ('B' + $i) $viewB[$i]; return $false } }
+    $expB = @('ZZBvia Due 2<br />20200 ZZBcitta (VE)', '-', '-', ($map + 'ZZBvia+Due+2+20200+ZZBcitta+VE'), '', '')
+    for ($i = 0; $i -lt 6; $i++) { if ($viewB[$i] -cne $expB[$i]) { Show-Failure ('B' + $i) $viewB[$i]; return $false } }
     if (($viewB -join '|') -cmatch 'ZZA|tel:|mailto:') { return $false }
     if (($p.View(1, 'ZZAalfa', '+39 02 12.34-56 7', 'a@zza.example.it', 1, $profA) -join '|') -cne ($viewA -join '|')) { return $false }
     # il profilo di un'altra azienda non si mostra: ripiego sul nome dell'azienda dell'host, mai un marcatore dell'altra
@@ -213,10 +229,12 @@ function Test-Behaviour([string]$vbText, [string]$policyText, [string]$emailText
     $neutral = @(@(0, 'ZZAalfa', '+39 02 1234567', 'a@zza.example.it', 0, $profA), @(-1, 'ZZAalfa', '+39 02 1234567', 'a@zza.example.it', -1, $profA))
     foreach ($case in $neutral) {
         $n = $p.View($case[0], $case[1], $case[2], $case[3], $case[4], $case[5])
-        if ($n[0] -cne '' -or $n[1] -cne '-' -or $n[2] -cne '-' -or $n[3] -cne $map -or $n[4] -cne ($map + '&output=embed') -or $n[5] -cne '' -or $n[6] -cne '') { Show-Failure 'neutral' ($n -join '|'); return $false }
+        if ($n[0] -cne '' -or $n[1] -cne '-' -or $n[2] -cne '-' -or $n[3] -cne $map -or $n[4] -cne '' -or $n[5] -cne '') { Show-Failure 'neutral' ($n -join '|'); return $false }
     }
     $n = $p.ViewOfNothing()
-    if ($n[0] -cne '' -or $n[1] -cne '-' -or $n[2] -cne '-' -or $n[3] -cne $map -or $n[5] -cne '' -or $n[6] -cne '') { return $false }
+    if ($n[0] -cne '' -or $n[1] -cne '-' -or $n[2] -cne '-' -or $n[3] -cne $map -or $n[4] -cne '' -or $n[5] -cne '') { return $false }
+    # il collegamento della mappa: destinazione dell'azienda dell'host; senza azienda valida nessun collegamento (prima: href verso una ricerca vuota)
+    if ($p.MapLinks($true) -cne ('<a href="' + $map + 'ZZAalfa"></a>') -or $p.MapLinks($false) -cne '') { Show-Failure 'maplink' ($p.MapLinks($true) + ' / ' + $p.MapLinks($false)); return $false }
     # ripiego: profilo senza indirizzo = ragione sociale; nessun profilo o ragione vuota = nome dell'azienda
     $r = $p.View(1, 'ZZAalfa', '', '', 1, (Lg 'ZZA Alfa Srl' '' '' '' '' '' '' '' '' ''))
     if ($r[0] -cne 'ZZA Alfa Srl' -or $r[3] -cne ($map + 'ZZA+Alfa+Srl')) { Show-Failure 'legalname' ($r -join '|'); return $false }
@@ -226,7 +244,7 @@ function Test-Behaviour([string]$vbText, [string]$policyText, [string]$emailText
     if ($r[0] -cne 'ZZAalfa') { return $false }
     # differenze VOLUTE rispetto a oggi: spazi attorno ai valori tolti; provincia di soli spazi senza parentesi
     $sp = $p.View(1, '  ZZAalfa  ', '  02 1234567  ', '  s@zza.example.it  ', 0, $null)
-    if ($sp[0] -cne 'ZZAalfa' -or $sp[1] -cne '02 1234567' -or $sp[2] -cne 's@zza.example.it' -or $sp[5] -cne 'tel:021234567' -or $sp[6] -cne 'mailto:s@zza.example.it') { Show-Failure 'spaces' ($sp -join '|'); return $false }
+    if ($sp[0] -cne 'ZZAalfa' -or $sp[1] -cne '02 1234567' -or $sp[2] -cne 's@zza.example.it' -or $sp[4] -cne 'tel:021234567' -or $sp[5] -cne 'mailto:s@zza.example.it') { Show-Failure 'spaces' ($sp -join '|'); return $false }
     $pv = $p.View(1, 'N', '', '', 1, (Lg '' '' '' '' '' '' 'Via Roma 1' '20100' 'Milano' '   '))
     if ($pv[0] -cne 'Via Roma 1<br />20100 Milano') { Show-Failure 'blankprov' ($pv -join '|'); return $false }
     # equivalenza con il formato ATTUALE su 768 combinazioni (ingressi gia tagliati; ragione = nome non vuoto per escludere la differenza voluta)
@@ -240,8 +258,8 @@ function Test-Behaviour([string]$vbText, [string]$policyText, [string]$emailText
     foreach ($s in $streets) { foreach ($c in $caps) { foreach ($ci in $cities) { foreach ($pr in $provs) { foreach ($ph in $phones) { foreach ($em in $emails) { foreach ($nm in $names) {
         $got = $p.View(1, $nm, $ph, $em, 1, (Lg $nm '' '' '' '' '' $s $c $ci $pr))
         $exp = $legacy.Invoke($null, @($nm, $s, $c, $ci, $pr, $ph, $em))
-        for ($i = 0; $i -lt 5; $i++) { if ($got[$i] -cne $exp[$i]) { Show-Failure ('equiv ' + $count + ' field ' + $i) ($got[$i] + ' <> ' + $exp[$i]); return $false } }
-        if ($got[5] -cne $telExp[$ph] -or $got[6] -cne $mailExp[$em]) { Show-Failure ('equiv ' + $count + ' links') ($got[5] + ' | ' + $got[6]); return $false }
+        for ($i = 0; $i -lt 4; $i++) { if ($got[$i] -cne $exp[$i]) { Show-Failure ('equiv ' + $count + ' field ' + $i) ($got[$i] + ' <> ' + $exp[$i]); return $false } }
+        if ($got[4] -cne $telExp[$ph] -or $got[5] -cne $mailExp[$em]) { Show-Failure ('equiv ' + $count + ' links') ($got[4] + ' | ' + $got[5]); return $false }
         $count++
     } } } } } } }
     if ($count -ne 768) { return $false }
@@ -249,7 +267,7 @@ function Test-Behaviour([string]$vbText, [string]$policyText, [string]$emailText
     $e = $p.View(1, '<script>alert(1)</script>', '"><img src=x onerror=1>', '<b>x</b>@y.it', 1, (Lg '<i>Ragione</i>' '' '' '' '' '' 'Via "Roma" & <b>1</b>' '2<0' 'Mi&lano' ''))
     if ((($e[0], $e[1], $e[2]) -join '|') -cmatch '<script|<img|<b>|<i>|"><') { return $false }
     if (-not $e[0].Contains('&quot;Roma&quot; &amp; &lt;b&gt;1&lt;/b&gt;') -or -not $e[1].Contains('&quot;&gt;&lt;img') -or -not $e[2].Contains('&lt;b&gt;x&lt;/b&gt;@y.it')) { return $false }
-    if ($e[3] -cmatch '[<>" ]' -or $e[4] -cmatch '[<>" ]' -or -not $e[3].StartsWith($map + 'Via')) { return $false }
+    if ($e[3] -cmatch '[<>" ]' -or -not $e[3].StartsWith($map + 'Via')) { return $false }
     if (-not $e[0].EndsWith('<br />2&lt;0 Mi&amp;lano')) { return $false }
     $lc = $p.View(1, 'N', '', '', 1, (Lg '' '' '' '' '' '' '' '2<0' 'Mi&lano' ''))
     if ($lc[0] -cne '2&lt;0 Mi&amp;lano') { return $false }
@@ -317,7 +335,9 @@ MutCode 'phoneLink.HRef = view.TelHref' 'phoneLink.HRef = view.MailHref' 'M08b' 
 MutCode 'mailLink.HRef = view.MailHref' 'mailLink.HRef = view.TelHref' 'M08c' 'M08C_THE_MAIL_LINK_GETS_THE_PHONE_HREF'
 MutCode 'phoneLink.HRef = view.TelHref' 'If view.TelHref.Length > 0 Then phoneLink.HRef = view.TelHref' 'M08d' 'M08D_AN_OLD_PHONE_HREF_SURVIVES_A_VALUE_THAT_IS_NOT_VALID'
 MutCode 'mailLink.HRef = view.MailHref' 'If view.MailHref.Length > 0 Then mailLink.HRef = view.MailHref' 'M08e' 'M08E_AN_OLD_MAIL_HREF_SURVIVES_A_VALUE_THAT_IS_NOT_VALID'
-MutCode 'iframeMap.Attributes("src") = view.MapEmbedUrl' 'iframeMap.Attributes("src") = view.MapUrl' 'M09' 'M09_THE_MAP_FRAME_USES_THE_NON_EMBED_URL'
+MutCode 'mapLink.HRef = view.MapUrl' 'mapLink.HRef = ""' 'M09' 'M09_THE_MAP_LINK_LOSES_ITS_DESTINATION'
+MutCode 'mapLink.Visible = view.AddressHtml.Length > 0' 'mapLink.Visible = True' 'M09b' 'M09B_THE_MAP_LINK_IS_SHOWN_WITHOUT_A_COMPANY'
+MutCode 'ApplyMapLink(lnkMap, view)' 'lnkMap.HRef = view.MapUrl' 'M09c' 'M09C_THE_PAGE_BYPASSES_THE_TESTED_MAP_LINK_RULE'
 MutCode 'litAddress.Text = view.AddressHtml' 'litAddress.Text = view.PhoneHtml' 'M10' 'M10_THE_ADDRESS_CONTROL_SHOWS_THE_PHONE'
 MutCode 'Dim brand As KeepStoreEmailBrandInfo = BuildContactBrand(tenant, BuildSiteHomeUrl(), EmailLogoFileExists(tenant))' 'Dim brand As KeepStoreEmailBrandInfo = BuildContactBrand(tenant, BuildSiteHomeUrl(), True)' 'M11' 'M11_THE_LOGO_FILE_IS_NEVER_CHECKED'
 MutCode 'If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then' 'If tenant Is Nothing Then' 'M12' 'M12_A_MESSAGE_IS_SENT_FOR_AN_INVALID_COMPANY'
@@ -351,7 +371,15 @@ MutCode 'If String.IsNullOrWhiteSpace(htmlAddress) Then htmlAddress = HttpUtilit
 MutCode 'view.PhoneHtml = HttpUtility.HtmlEncode(If(String.IsNullOrWhiteSpace(telefono), "-", telefono))' 'view.PhoneHtml = If(String.IsNullOrWhiteSpace(telefono), "-", telefono)' 'M38' 'M38_THE_PHONE_TEXT_IS_NOT_ENCODED'
 MutCode 'view.EmailHtml = HttpUtility.HtmlEncode(If(String.IsNullOrWhiteSpace(mail), "-", mail))' 'view.EmailHtml = If(String.IsNullOrWhiteSpace(mail), "-", mail)' 'M39' 'M39_THE_EMAIL_TEXT_IS_NOT_ENCODED'
 MutCode 'Dim mapQ As String = HttpUtility.UrlEncode(addrForMap)' 'Dim mapQ As String = addrForMap' 'M40' 'M40_THE_MAP_QUERY_IS_NOT_ENCODED'
-MutCode 'view.MapEmbedUrl = "https://www.google.com/maps?q=" & mapQ & "&output=embed"' 'view.MapEmbedUrl = "https://www.google.com/maps?q=" & mapQ' 'M41' 'M41_THE_MAP_EMBED_PARAMETER_IS_MISSING'
+# CONTACT-MAP-LINK-1A: mutanti sul markup (prima i mutanti cambiavano solo il code-behind)
+function MutAspx([string]$old, [string]$new, [string]$code, [string]$name) {
+    $m = Mutate-Text $aspx $old $new $code
+    Assert-Detected (Test-Markup $vb $m) $name
+}
+MutAspx '        <section class="tf-sp-2">' ('        <section class="tf-sp-2">' + "`n" + '            <iframe src="https://www.google.com/maps?q=Italy&amp;output=embed"></iframe>') 'A01' 'A01_AN_ANONYMOUS_MAP_FRAME_COMES_BACK'
+MutAspx '<a id="lnkMap" runat="server"' '<!-- <a id="lnkMap" runat="server"></a> --><a id="lnkMapX" runat="server"' 'A02' 'A02_THE_MAP_LINK_SURVIVES_ONLY_IN_A_COMMENT'
+MutAspx 'class="link" target="_blank" rel="noopener noreferrer">' 'class="link" rel="noopener noreferrer">' 'A03' 'A03_THE_MAP_LINK_LOSES_THE_NEW_TAB'
+MutAspx '<span class="visually-hidden"> (apre Google Maps in una nuova scheda)</span>' '' 'A04' 'A04_THE_MAP_LINK_NO_LONGER_SAYS_WHERE_IT_GOES'
 MutCode 'If addrForMap = "" Then addrForMap = ragione' '' 'M42' 'M42_THE_MAP_HAS_NO_NAME_FALLBACK'
 MutCode '        If s.Length > maxLen Then s = s.Substring(0, maxLen)
 ' '' 'M46' 'M46_THE_TEXT_IS_NOT_CUT_TO_THE_MAXIMUM_LENGTH'

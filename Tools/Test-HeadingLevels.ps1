@@ -19,6 +19,8 @@ $css = 'Public\assets\keepstore\css\type-scale.css'
 $files = @('Page.master', 'carrello.aspx', 'carrello.aspx.vb', 'myaccount.aspx', 'documenti.aspx', 'datiutente.aspx', 'password.aspx', 'my-account-edit.aspx', 'wishlist.aspx', $css,
     'registrazione.aspx', 'remind.aspx', 'Contattaci.aspx', 'faq.aspx', 'privacy.aspx', 'condizioni-vendita.aspx', 'condizioni-vendita.aspx.vb', 'about.aspx', 'compare.aspx', 'track-your-order.aspx', '404.aspx',
     # PRIVACY-COOKIE-BANNER-1B: privacy.aspx ha un code-behind che usa il catalogo dei cookie; sul LAB queste classi mancano (aggiunta compilata fuori linea con l'App_Code del LAB: 0 errori).
+    # CONTACT-MAP-LINK-1A: Contattaci.aspx e il suo code-behind vanno copiati insieme (il riquadro della mappa e il suo controllo sono stati tolti da entrambi).
+    'Contattaci.aspx.vb',
     'privacy.aspx.vb', 'App_Code\KeepStoreConsent.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\KeepStoreMetaPixel.vb', 'App_Code\KeepStoreMetaPixelData.vb', 'App_Code\KeepStoreGoogleStoreWidget.vb',
     'App_Code\KeepStoreGoogleStoreWidgetData.vb', 'App_Code\KeepStoreGoogleCustomerReviews.vb', 'App_Code\KeepStoreConsentHost.vb', 'App_Code\KeepStoreCookieCatalog.vb')
 foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $root $f))) { Write-Host ('HEADING_LEVELS FAIL: file mancante ' + $f); exit 1 } }

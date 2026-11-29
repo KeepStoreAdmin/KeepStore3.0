@@ -25,13 +25,6 @@
         <section class="tf-sp-2">
             <div class="container">
 
-                <iframe id="iframeMap" runat="server"
-                        src="https://www.google.com/maps?q=Italy&output=embed"
-                        height="585" style="border:0;"
-                        allowfullscreen="allowfullscreen"
-                        referrerpolicy="no-referrer-when-downgrade">
-                </iframe>
-
                 <div class="bottom">
                     <div class="row g-3">
 
@@ -98,6 +91,7 @@
                                         <span class="icon"><i class="icon-location"></i></span>
                                         <a id="lnkMap" runat="server" class="link" target="_blank" rel="noopener noreferrer">
                                             <asp:Literal ID="litAddress" runat="server" />
+                                            <span class="visually-hidden"> (apre Google Maps in una nuova scheda)</span>
                                         </a>
                                     </li>
                                     <li>
