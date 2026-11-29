@@ -4,7 +4,7 @@ param()
 # KS-GOV-TEAM-1A - controllo in SOLA LETTURA della postazione di lavoro (PC attuale o PC nuovo dopo la ripresa da GitHub, docs\KEEPSTORE_RIPRESA_DA_GITHUB.md).
 # Dice cosa c'e e cosa manca; non installa nulla, non legge segreti (solo esistenza di percorsi), non usa la rete salvo `gh auth status`.
 # Esito: righe OK / MANCA / AVVISO e una riga finale WORKSTATION OK|INCOMPLETA. Solo ASCII (Windows PowerShell 5.1).
-# Uso:  powershell -NoProfile -ExecutionPolicy RemoteSigned -File Tools\Test-KeepStoreWorkstation.ps1
+# Uso:  powershell -NoProfile -ExecutionPolicy RemoteSigned -File Tools\Get-KeepStoreWorkstationStatus.ps1
 
 $ErrorActionPreference = 'Continue'
 $repo = Split-Path -Parent $PSScriptRoot
