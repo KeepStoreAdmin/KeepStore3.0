@@ -1,4 +1,4 @@
-<%@ Page Language="VB" MasterPageFile="~/Page.master" AutoEventWireup="false" Inherits="System.Web.UI.Page" %>
+<%@ Page Language="VB" MasterPageFile="~/Page.master" AutoEventWireup="false" CodeFile="privacy.aspx.vb" Inherits="privacy" %>
 
 <asp:Content ID="TitleContent" ContentPlaceHolderID="TitleContent" runat="server">Privacy Policy</asp:Content>
 
@@ -26,7 +26,7 @@
                 <div class="col-lg-9">
                     <div class="tf-privacy">
                         <h5 class="mb-2">Titolare del trattamento</h5>
-                        <p class="text-main-2">I dati sono trattati dal titolare del sito. Per richieste e diritti dell’interessato usa la pagina <a class="text-secondary link" href="Contattaci.aspx">Contatti</a>.</p>
+                        <asp:Literal ID="litOwner" runat="server" EnableViewState="false" />
 
                         <h5 class="mt-4 mb-2">Dati trattati</h5>
                         <ul class="text-main-2">
@@ -40,8 +40,10 @@
                             <li>Esecuzione del contratto e gestione dell’ordine.</li>
                             <li>Obblighi legali (contabilità/fatturazione).</li>
                             <li>Legittimo interesse (sicurezza, prevenzione frodi).</li>
-                            <li>Consenso (marketing dove previsto).</li>
+                            <li>Consenso (marketing dove previsto; strumenti di terzi per misura e pubblicità, solo se li accetti).</li>
                         </ul>
+
+                        <asp:Literal ID="litCookieCatalog" runat="server" EnableViewState="false" />
 
                         <section class="mt-4" aria-labelledby="persistentCartCookiesTitle">
                             <h5 id="persistentCartCookiesTitle" class="mb-2">Cookie tecnici e carrello persistente</h5>

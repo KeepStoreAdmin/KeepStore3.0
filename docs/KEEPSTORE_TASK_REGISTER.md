@@ -15,7 +15,9 @@ Tre dimensioni SEPARATE (non un solo stato): **Avanzamento** NON AVVIATO · IN C
 | DIAGNOSTIC-PAGE-PUBLISH-1A | `diagnostic.aspx` ritirata nel sorgente (410, PR 709): pubblicarla sul server prima delle altre (token fisso nel codice, repository pubblico): serve una deroga del PO alla CONSEGNA SERVER SOSPESA | IN CODA (decisione del PO) | docs/decisioni/LEGACY-PAGES-CLEANUP-1A.md |
 | GESTIONALE-MENU-REORG-1A | proposta di riorganizzazione delle maschere e del menu del gestionale (per PO ed Enzo) | IN CODA (domande al PO) | docs/KEEPSTORE_GESTIONALE_SCHERMATE.md |
 | KS-GOV-AGENTS-SLIM-1A | AGENTS.md piu leggero con mappa clausola per clausola (token) | IN CODA (proposto) | docs/KEEPSTORE_TEAM_E_FLUSSO.md |
-| PRIVACY-COOKIE-BANNER-1B | censimento reale dei cookie e degli script per azienda e sezione cookie di `privacy.aspx` (bozza dai fatti, testo da approvare dal PO prima di accendere pixel, Conversions API e Google) | IN CODA (prossimo, deciso dal PO 29/11/2026) | docs/decisioni/PRIVACY-COOKIE-BANNER-1A.md |
+| PRIVACY-TEXT-APPROVAL-1A | il PO legge e approva (o corregge) il testo di banner e informativa (`privacy.aspx`, sezione cookie e titolare, scritti come bozza dai fatti) PRIMA di pubblicare e di accendere pixel, Conversions API e strumenti Google | IN CODA (decisione del PO) | docs/META_PIXEL_CONSENSO.md |
+| CONTACT-MAP-LINK-1A | la mappa Google di `Contattaci.aspx` e bloccata dalla CSP (riquadro vuoto, misurato sul LAB) e senza CSP si caricherebbe senza consenso: sostituirla con il solo collegamento alla mappa | IN CODA (proposto) | docs/decisioni/PRIVACY-COOKIE-BANNER-1B.md |
+| NEWSLETTER-SUBMIT-1A | la newsletter (piede e finestra) mostra «Iscrizione completata» senza inviare nulla (`Page.master` circa 345-360): collegarla a un invio vero o toglierla | IN CODA (proposto) | docs/decisioni/PRIVACY-COOKIE-BANNER-1B.md |
 | BANCASELLA-PAY-FIRST-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | KS-C01-CART-CHECKOUT-REMAINING-GATES-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | SECURITY-DB-CREDENTIALS-HARDENING-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
@@ -32,7 +34,8 @@ Le righe «da confermare» vengono dalle frasi «NON AVVIATO» di START_HERE e R
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PRIVACY-COOKIE-BANNER-1A | 29/11/2026 | SOURCE | A | (questa PR) | (dal merge) | NON PUBBLICATO | consenso per singola finalita: Configura i cookie, Solo tecnici, Accetta tutti; Gestisci cookie anche senza JavaScript |
+| PRIVACY-COOKIE-BANNER-1B | 29/11/2026 | SOURCE | A | (questa PR) | (dal merge) | NON PUBBLICATO (testo da approvare dal PO) | censimento reale dei cookie e sezione cookie di privacy.aspx con il titolare dai dati dell'azienda |
+| PRIVACY-COOKIE-BANNER-1A | 29/11/2026 | SOURCE | A | [#713](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/713) | f31da7c6 | NON PUBBLICATO | consenso per singola finalita: Configura i cookie, Solo tecnici, Accetta tutti; Gestisci cookie anche senza JavaScript |
 | META-CAPI-1C | 29/11/2026 | SOURCE + STRUMENTI | A | [#712](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/712) | 2ecec275 | NON PUBBLICATO (nessun token depositato) | script che deposita, verifica o toglie il token della Conversions API per azienda e pixel |
 | META-CAPI-1B | 29/11/2026 | SOURCE | A | [#711](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/711) | 914e8501 | NON PUBBLICATO | Purchase inviato anche dal server (Conversions API), stesso event_id del browser, spento di default |
 | PUBLIC-EXPORT-SQL-REMOVE-1A | 29/11/2026 | DATI | A | [#710](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/710) | 1d90dbe4 | NON PUBBLICATO (sul server va tolto anche il file) | `Public/Export/export.sql` cancellato su richiesta del PO (vecchio dump di prova, nessun riferimento nel codice) |

@@ -21,7 +21,7 @@ Partial Class consent
                 Reply(r, 404, "Non trovato")
                 Return
             End If
-            Dim active As String = ActiveScopesForHost(context)
+            Dim active As String = KeepStoreConsentHost.ActiveScopesForHost(context)
             If active.Length = 0 Then
                 Reply(r, 404, "Non trovato")
                 Return
@@ -72,17 +72,6 @@ Partial Class consent
             r.Write("Errore")
         End Try
     End Sub
-
-    ' Le finalita attive per l'azienda dell'host, con le stesse regole del master (KeepStoreConsent.ScopesFor).
-    Private Shared Function ActiveScopesForHost(ByVal context As System.Web.HttpContext) As String
-        Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(context)
-        If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty
-        Dim pixelId As String = String.Empty
-        If KeepStoreMetaPixel.IsEnabled() Then pixelId = KeepStoreMetaPixelData.PixelIdForCompany(tenant.CompanyId)
-        Dim merchantId As String = String.Empty
-        If KeepStoreGoogleStoreWidget.IsEnabled() OrElse KeepStoreGoogleCustomerReviews.IsEnabled() Then merchantId = KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(tenant.CompanyId)
-        Return KeepStoreConsent.ScopesFor(pixelId, merchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())
-    End Function
 
     Private Shared Sub Reply(ByVal r As System.Web.HttpResponse, ByVal status As Integer, ByVal text As String)
         r.StatusCode = status

@@ -17,7 +17,10 @@ $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 $css = 'Public\assets\keepstore\css\type-scale.css'
 $files = @('Page.master', 'carrello.aspx', 'carrello.aspx.vb', 'myaccount.aspx', 'documenti.aspx', 'datiutente.aspx', 'password.aspx', 'my-account-edit.aspx', 'wishlist.aspx', $css,
-    'registrazione.aspx', 'remind.aspx', 'Contattaci.aspx', 'faq.aspx', 'privacy.aspx', 'condizioni-vendita.aspx', 'condizioni-vendita.aspx.vb', 'about.aspx', 'compare.aspx', 'track-your-order.aspx', '404.aspx')
+    'registrazione.aspx', 'remind.aspx', 'Contattaci.aspx', 'faq.aspx', 'privacy.aspx', 'condizioni-vendita.aspx', 'condizioni-vendita.aspx.vb', 'about.aspx', 'compare.aspx', 'track-your-order.aspx', '404.aspx',
+    # PRIVACY-COOKIE-BANNER-1B: privacy.aspx ha un code-behind che usa il catalogo dei cookie; sul LAB queste classi mancano (aggiunta compilata fuori linea con l'App_Code del LAB: 0 errori).
+    'privacy.aspx.vb', 'App_Code\KeepStoreConsent.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\KeepStoreMetaPixel.vb', 'App_Code\KeepStoreMetaPixelData.vb', 'App_Code\KeepStoreGoogleStoreWidget.vb',
+    'App_Code\KeepStoreGoogleStoreWidgetData.vb', 'App_Code\KeepStoreGoogleCustomerReviews.vb', 'App_Code\KeepStoreConsentHost.vb', 'App_Code\KeepStoreCookieCatalog.vb')
 foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $root $f))) { Write-Host ('HEADING_LEVELS FAIL: file mancante ' + $f); exit 1 } }
 $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $root $f)) }
 function Get-Text([byte[]]$bytes) { $o = 0; if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $o = 3 }; return $utf8.GetString($bytes, $o, $bytes.Length - $o) }

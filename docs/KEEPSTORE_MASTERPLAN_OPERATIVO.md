@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## PRIVACY-COOKIE-BANNER-1B — 29/11/2026 — SOURCE (censimento dei cookie e informativa)
+
+**Esito: A (SOURCE, nulla pubblicato, testo in BOZZA da approvare dal PO). Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Censimento reale: 8 cookie tecnici, 4 cookie funzionali, 3 chiavi dell'archivio locale (senza scadenza), 7 gruppi di chiavi dell'archivio di sessione, 3 strumenti di terzi a consenso. Nuovi `App_Code/KeepStoreCookieCatalog.vb` (catalogo e sezione HTML, testi dei terzi dalla stessa fonte del banner), `App_Code/KeepStoreConsentHost.vb` (regola delle finalita attive per l'host, ora usata anche da `consent.aspx`), `privacy.aspx.vb` (titolare dal profilo legale con lo stesso CompanyId, sezione «Cookie e strumenti simili», «Gestisci cookie» solo con finalita attive).
+
+**Decisioni del PO (domanda dopo il disaccordo dei revisori).** Elenco nel codice, dati dell'azienda dal database (nessuna tabella nuova; BLOCCANTE di ChatGPT scartato). Cookie del nome utente (1 anno, resta dopo «Esci»): lasciato com'e, descritto per quello che fa.
+
+**Revisioni.** Accolti: inventario incompleto (sette chiavi di sessione mancanti, secondo scrittore del nome utente nel master), link 404 senza finalita, titolare solo dalla stessa azienda, fornitore separato dalla finalita. Rilievi in coda: mappa di Contattaci bloccata dalla CSP (misurato sul LAB), newsletter che non invia nulla, approvazione del testo.
+
+**Prove.** `Tools/Test-CookieCatalog.ps1`: prova unitaria, oracolo dal SORGENTE (scritture contate per file, nomi scritti coperti, voci con riscontro), pagine, **mutanti 13/13**; `Test-MetaPixelConsent` 216/216; pagina di prova a 320 px senza scorrimento orizzontale. **Limiti:** nessuna cattura `Set-Cookie` con login sul LAB (il sorgente e coperto dall'oracolo); cookie e durate di Meta e Google decisi da loro. **Alla consegna futura:** `privacy.aspx(.vb)`, i due file nuovi di `App_Code`, `KeepStoreConsent.vb`, `consent.aspx.vb`.
+
 ## PRIVACY-COOKIE-BANNER-1A — 29/11/2026 — SOURCE (consenso per singola finalita)
 
 **Esito: A (SOURCE, nulla pubblicato, spento di default con i tre interruttori). Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO alla domanda sul task (previsto alla fine col SEO): «Ora, completo»; spezzato in 1A (scelta per finalita) e 1B (censimento e privacy.aspx). Cookie `v3:<mostrate>:<accettate o ->:<epoca>`, scelte v2 da richiedere; banner con Solo tecnici / Accetta tutti (stesso stile, sempre visibili) / X / Configura i cookie (`details`, caselle spente al primo ingresso, Salva in un secondo modulo); finalita calcolate dal server (`KeepStoreConsent.ScopesFor` nel master e in `consent.aspx`, intersezione col modulo, caselle da `GetValues("a")`); `consent.aspx` in GET = pagina «Gestisci cookie» senza JavaScript; link nel piede scritto dal server solo col banner; testo di Meta con l'invio dal server.

@@ -225,7 +225,8 @@ Public NotInheritable Class KeepStoreConsent
     End Function
 
     ' Una frase per ogni finalita (solo testo con entita HTML, nessun markup). La riga di Meta dichiara anche l'invio dal server (Conversions API, META-CAPI-1B).
-    Private Shared Function PurposeText(ByVal scope As Char) As String
+    ' PRIVACY-COOKIE-BANNER-1B: pubbliche, UNA sola fonte per il banner e per l'informativa (KeepStoreCookieCatalog).
+    Public Shared Function PurposeText(ByVal scope As Char) As String
         Select Case scope
             Case "m"c
                 Return "Con il tuo consenso usiamo il pixel di Meta e inviamo a Meta, anche dal nostro server, i dati dei tuoi acquisti (importo e articoli), l&rsquo;indirizzo IP e il tipo di browser, per misurare le visite e mostrarti annunci pertinenti."
@@ -237,7 +238,7 @@ Public NotInheritable Class KeepStoreConsent
         Return String.Empty
     End Function
 
-    Private Shared Function PurposeLabel(ByVal scope As Char) As String
+    Public Shared Function PurposeLabel(ByVal scope As Char) As String
         Select Case scope
             Case "m"c
                 Return "Meta: pubblicit&agrave; e misura degli acquisti"
