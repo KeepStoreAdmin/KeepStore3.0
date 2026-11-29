@@ -30,7 +30,8 @@ Le righe «da confermare» vengono dalle frasi «NON AVVIATO» di START_HERE e R
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| KS-GOV-TEAM-1A | 29/11/2026 | DOCS + STRUMENTI | A | [#707](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/707) | (dal merge) | non serve (nessun file del sito) | ripresa da GitHub, registro unico, team e flusso, manuale Word/PDF |
+| MARKETPLACE-HUB-HANDOFF-1A | 29/11/2026 | DOCS | A | (questa PR) | (dal merge) | non serve | passaggio di Amazon, eBay e marketplace al progetto Marketplace Hub: `docs/KEEPSTORE_MARKETPLACE_HUB_PASSAGGIO.md` |
+| KS-GOV-TEAM-1A | 29/11/2026 | DOCS + STRUMENTI | A | [#707](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/707) | 71f87075 | non serve (nessun file del sito) | ripresa da GitHub, registro unico, team e flusso, manuale Word/PDF |
 | DPAPI-SECRET-CORE-1A | 29/11/2026 | SOURCE | A | [#706](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/706) | 05d20c95 | SCONOSCIUTO | nucleo comune del deposito protetto dei segreti |
 | META-PIXEL-1D | 28/11/2026 | SOURCE | A | [#705](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/705) | 1e9bae28 | SCONOSCIUTO | widget e sondaggio di Google dopo il consenso |
 | META-PIXEL-1C | 28/11/2026 | SOURCE | A | [#704](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/704) | 5fa8b7c8 | SCONOSCIUTO | evento Purchase e rimozione del vecchio pixel |
