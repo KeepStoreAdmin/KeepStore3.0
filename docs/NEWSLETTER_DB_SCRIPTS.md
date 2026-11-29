@@ -14,13 +14,16 @@ SELECT VERSION() AS Versione, DATABASE() AS DatabaseCorrente, @@global.log_bin A
        (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sysparametristored') AS RegistroParametri_su_1,
        (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('newsletter_iscritti', 'vnewsletter_iscritti')) AS OggettiNewsletterGiaPresenti,
        (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'utenti') AS TriggerSuUtenti,
-       (SELECT COUNT(*) FROM utenti WHERE Email REGEXP '^[[:space:]]') AS EmailConSpazioIniziale_da_correggere;
+       (SELECT COUNT(*) FROM utenti WHERE Email REGEXP '^[[:space:]]') AS EmailConSpazioIniziale_da_correggere,
+       (SELECT COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND COLUMN_NAME = 'Email') AS CollazioneEmail_deve_finire_in_ci;
 SET @ks_ver = SUBSTRING_INDEX(VERSION(), '-', 1);
 SET @ks_ck_version = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(@ks_ver, '.', 1) AS UNSIGNED) * 10000 + CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(@ks_ver, '.', 2), '.', -1) AS UNSIGNED) * 100 + CAST(SUBSTRING_INDEX(@ks_ver, '.', -1) AS UNSIGNED) >= 80019, 1, 0);
 SET @ks_ck_binlog = IF(@@global.log_bin = 1 AND (@@global.binlog_format = 'STATEMENT' OR @@session.binlog_format = 'STATEMENT'), 0, 1);
 SET @ks_ck_utenti = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND ((COLUMN_NAME = 'Id' AND DATA_TYPE = 'int') OR (COLUMN_NAME = 'AziendeId' AND DATA_TYPE = 'int') OR (COLUMN_NAME = 'Email' AND DATA_TYPE = 'varchar') OR (COLUMN_NAME = 'NewsLetter' AND DATA_TYPE = 'int') OR (COLUMN_NAME = 'UtentiTipoId' AND DATA_TYPE = 'int'))) = 5, 1, 0);
 SET @ks_ck_registro = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sysparametristored') = 1, 1, 0);
-SET @ks_s = IF(@ks_ck_version = 1 AND @ks_ck_binlog = 1 AND @ks_ck_utenti = 1 AND @ks_ck_registro = 1, 'SELECT ''NEWSLETTER_DB_PREFLIGHT_OK'' AS Esito', 'SELECT * FROM information_schema.KEEPSTORE_STOP_NEWSLETTER_DB_PRECONDITION');
+-- il prefiltro LIKE delle routine richiede una collation di utenti.Email che non distingua maiuscole e minuscole (nome che finisce in _ci)
+SET @ks_ck_collation = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND COLUMN_NAME = 'Email' AND COLLATION_NAME LIKE '%\_ci') = 1, 1, 0);
+SET @ks_s = IF(@ks_ck_version = 1 AND @ks_ck_binlog = 1 AND @ks_ck_utenti = 1 AND @ks_ck_registro = 1 AND @ks_ck_collation = 1, 'SELECT ''NEWSLETTER_DB_PREFLIGHT_OK'' AS Esito', 'SELECT * FROM information_schema.KEEPSTORE_STOP_NEWSLETTER_DB_PRECONDITION');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
@@ -51,7 +54,8 @@ SET @ks_ver = SUBSTRING_INDEX(VERSION(), '-', 1);
 SET @ks_ck_version = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(@ks_ver, '.', 1) AS UNSIGNED) * 10000 + CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(@ks_ver, '.', 2), '.', -1) AS UNSIGNED) * 100 + CAST(SUBSTRING_INDEX(@ks_ver, '.', -1) AS UNSIGNED) >= 80019, 1, 0);
 SET @ks_ck_binlog = IF(@@global.log_bin = 1 AND (@@global.binlog_format = 'STATEMENT' OR @@session.binlog_format = 'STATEMENT'), 0, 1);
 SET @ks_ck_utenti = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND ((COLUMN_NAME = 'Id' AND DATA_TYPE = 'int') OR (COLUMN_NAME = 'AziendeId' AND DATA_TYPE = 'int') OR (COLUMN_NAME = 'Email' AND DATA_TYPE = 'varchar') OR (COLUMN_NAME = 'NewsLetter' AND DATA_TYPE = 'int') OR (COLUMN_NAME = 'UtentiTipoId' AND DATA_TYPE = 'int'))) = 5, 1, 0);
-SET @ks_go = IF(@ks_ck_version = 1 AND @ks_ck_binlog = 1 AND @ks_ck_utenti = 1 AND (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sysparametristored') = 1, 1, 0);
+SET @ks_go = IF(@ks_ck_version = 1 AND @ks_ck_binlog = 1 AND @ks_ck_utenti = 1 AND (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sysparametristored') = 1
+                AND (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND COLUMN_NAME = 'Email' AND COLLATION_NAME LIKE '%\_ci') = 1, 1, 0);
 SET @ks_s = IF(@ks_go = 1, 'SELECT ''NEWSLETTER_DB_FORWARD_START'' AS Esito', 'SELECT * FROM information_schema.KEEPSTORE_STOP_NEWSLETTER_DB_PRECONDITION');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
@@ -189,9 +193,10 @@ END$$
 DROP TRIGGER IF EXISTS `NewsletterUtenti_au`$$
 CREATE TRIGGER `NewsletterUtenti_au` AFTER UPDATE ON `utenti` FOR EACH ROW
 BEGIN
-    IF NOT (OLD.NewsLetter <=> NEW.NewsLetter) OR NOT (OLD.Email <=> NEW.Email) OR NOT (OLD.AziendeId <=> NEW.AziendeId) OR NOT (OLD.UtentiTipoId <=> NEW.UtentiTipoId) THEN
+    -- l'e-mail si confronta come indirizzo normalizzato, non con la collation della colonna (con ai_ci a@ e a accentata@ risultano uguali: NEWSLETTER-VIEWS-1A)
+    IF NOT (OLD.NewsLetter <=> NEW.NewsLetter) OR NOT (NewsletterEmail(OLD.Email) <=> NewsletterEmail(NEW.Email)) OR NOT (OLD.AziendeId <=> NEW.AziendeId) OR NOT (OLD.UtentiTipoId <=> NEW.UtentiTipoId) THEN
         CALL NewsletterRicalcola(NEW.AziendeId, NEW.Email);
-        IF NOT (OLD.Email <=> NEW.Email) OR NOT (OLD.AziendeId <=> NEW.AziendeId) THEN
+        IF NOT (NewsletterEmail(OLD.Email) <=> NewsletterEmail(NEW.Email)) OR NOT (OLD.AziendeId <=> NEW.AziendeId) THEN
             CALL NewsletterRicalcola(OLD.AziendeId, OLD.Email);
         END IF;
     END IF;
@@ -252,6 +257,7 @@ SET @ks_ck_struttura = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE 
     AND (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('NewsletterEmail', 'NewsletterRicalcola', 'NewsletterImposta')) = 3
     AND (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'utenti' AND TRIGGER_NAME IN ('NewsletterUtenti_bi', 'NewsletterUtenti_bu', 'NewsletterUtenti_ai', 'NewsletterUtenti_au', 'NewsletterUtenti_ad')) = 5
     AND (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sysparametristored') = 1
+    AND (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND COLUMN_NAME = 'Email' AND COLLATION_NAME LIKE '%\_ci') = 1
     AND (SELECT GROUP_CONCAT(PARAMETER_NAME ORDER BY ORDINAL_POSITION) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME = 'NewsletterImposta' AND ROUTINE_TYPE = 'PROCEDURE') = 'parAziendeId,parEmail,parIscritto,parOrigine,parConsenso,parRetVal', 1, 0);
 SET @ks_s = IF(@ks_ck_struttura = 1, 'SELECT ''NEWSLETTER_DB_DATI_START'' AS Esito', 'SELECT * FROM information_schema.KEEPSTORE_STOP_NEWSLETTER_DB_STRUCTURE_MISSING');
 PREPARE ks_st FROM @ks_s;
@@ -325,7 +331,12 @@ DEALLOCATE PREPARE ks_st;
 -- NEWSLETTER-TABLE-1A (rollback). Toglie TUTTO cio che il forward ha creato: trigger, routine, funzione, vista, righe del registro, indice su utenti e la tabella
 -- newsletter_iscritti CON LE SCELTE REGISTRATE (iscrizioni, disiscrizioni, consensi). I valori di utenti.NewsLetter cambiati da NewsletterImposta restano come sono.
 -- Serve la conferma esplicita: prima dello script eseguire  SET @KeepStoreConfirmDropNewsletter = 1;
+-- Ordine: se e applicata NEWSLETTER-VIEWS-1A (vista vnewsletter_destinatari o archivio delle vecchie viste), prima il SUO rollback (docs/NEWSLETTER_VIEWS_DB_SCRIPTS.md).
 SET @ks_s = IF(@KeepStoreConfirmDropNewsletter = 1, 'SELECT ''NEWSLETTER_DB_ROLLBACK_START'' AS Esito', 'SELECT * FROM information_schema.KEEPSTORE_STOP_NEWSLETTER_DB_ROLLBACK_NOT_CONFIRMED');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('vnewsletter_destinatari', 'newsletter_viste_archivio')) = 0, 'DO 0', 'SELECT * FROM information_schema.KEEPSTORE_STOP_NEWSLETTER_DB_ROLLBACK_VIEWS_FIRST');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;

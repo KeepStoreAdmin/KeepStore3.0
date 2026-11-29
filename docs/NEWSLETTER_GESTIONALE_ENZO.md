@@ -10,7 +10,7 @@ Task `NEWSLETTER-TABLE-1A` (29/11/2026). Richiesta del PO: una tabella per gesti
 ## Chi fa che cosa, in quale ordine
 | Fase | Chi | Cosa |
 | --- | --- | --- |
-| 1 | PO | Su `taikun`: preflight, forward, verify (script nel documento). Poi riavvia il gestionale (il registro dei parametri si legge all'avvio). |
+| 1 | PO | Su `taikun`: preflight, forward, verify (script nel documento; fatto il 29/11/2026). Poi gli script di [NEWSLETTER_VIEWS_DB_SCRIPTS](NEWSLETTER_VIEWS_DB_SCRIPTS.md) (preflight, forward, verify): elenchi per le campagne separati per azienda e listino al posto delle viste di prova `1_pubblico` ... `10_webaffare`, che si tolgono, e correzione del trigger `NewsletterUtenti_au`. Poi riavvia il gestionale (il registro dei parametri si legge all'avvio). |
 | 2 | Enzo | Il tab «Iscritti newsletter» in `frmListaMailing` (sotto) e il collaudo su `taikun`. |
 | 3 | Enzo | Ogni altro database: il programma di confronto porta la struttura (tabella, indice su `utenti`, funzione, due routine, cinque trigger, vista), poi si esegue lo script **dati**, poi **verify**. |
 | 4 | Sito | `NEWSLETTER-WEB-1B` (casella «Voglio ricevere la newsletter» alla registrazione): dopo la fase 1. |
@@ -36,26 +36,26 @@ Il campo «NewsLetter» che gia c'e alimenta da solo la tabella: spunta = iscrit
 +-----------------------------------------------------------------------------------+
 ```
 - **Origine dei dati:** la vista `vnewsletter_iscritti`, SEMPRE filtrata per l'azienda scelta, con parametro: `SELECT * FROM vnewsletter_iscritti WHERE AziendeId = ?` (mai il valore concatenato nel testo). Profilo griglia nuovo in `sysimpostazionigriglia` (per esempio `ListaIscrittiNewsletter`) con le colonne e didascalie dell'Appendice A; `UtentiId` nascosta.
-- **Filtri:** Stato (Tutti / Iscritti `Iscritto = 1` / Disiscritti `Iscritto = 0`), Consenso (Tutti / Verificato / Non verificato), Listino (quello del cliente collegato).
+- **Filtri:** Stato (Tutti / Iscritti `Iscritto = 1` / Disiscritti `Iscritto = 0`), Consenso (Tutti / Verificato / Non verificato), Listino (Tutti / un listino / Senza listino). Il filtro Listino **non** usa la colonna `Listino` di `vnewsletter_iscritti` (e quella del solo cliente collegato, il piu recente: un indirizzo con piu clienti finirebbe nel listino sbagliato, misurati 39 casi su `taikun`), ma la vista `vnewsletter_destinatari`: `... WHERE AziendeId = ? AND Email IN (SELECT Email FROM vnewsletter_destinatari WHERE AziendeId = ? AND Listino = ?)` (per «Senza listino»: `Listino IS NULL`). Le colonne Cliente e Listino della griglia restano quelle del cliente collegato, solo da leggere.
 - **Iscrivi** (riga selezionata o indirizzo nuovo): chiede «Il cliente ha dato il consenso esplicito? Si / No» e chiama `NewsletterImposta(azienda, email, 1, 'gestionale', 1 se Si altrimenti 0, @RetVal)`. Toglie anche un'eventuale disiscrizione esplicita e mette `NewsLetter = 1` a tutti i clienti di quell'azienda con quell'indirizzo.
 - **Disiscrivi:** conferma, poi `NewsletterImposta(azienda, email, 0, 'gestionale', 0, @RetVal)`: disiscrizione esplicita (la spunta della scheda non la annulla) e `NewsLetter = 0` a tutti i clienti dell'azienda con quell'indirizzo.
 - **Nuovo indirizzo:** per chi non e cliente (per esempio chi chiede di iscriversi in negozio): campo e-mail + domanda sul consenso, poi Iscrivi.
 - **Esito della routine:** `@RetVal` = Id della riga; `-1` = e-mail non valida (messaggio «Indirizzo e-mail non valido»). Si chiama come le altre routine col registro `sysparametristored` (le righe le crea lo script).
-- **Esporta CSV:** solo `Iscritto = 1` e `UtentiTipoId` diverso da 5 (come le viste), filtrato per azienda e, se scelto, per listino; colonne `Email;Cliente;Listino;ConsensoVerificato`; testo UTF-8; un valore che inizia con `=`, `+`, `-` o `@` va preceduto da un apostrofo (protezione dei fogli di calcolo).
+- **Esporta CSV:** dalla vista `vnewsletter_destinatari` (gia solo iscritti; un indirizzo compare nel listino di ogni suo cliente iscritto della stessa azienda, flag NewsLetter = 1 e tipo diverso da 5), SEMPRE con l'azienda: un listino `SELECT Email, Listino, ConsensoVerificato FROM vnewsletter_destinatari WHERE AziendeId = ? AND Listino = ?`; senza listino `... AND Listino IS NULL` (clienti iscritti senza listino e iscritti senza un cliente iscritto); tutti `SELECT Email, MAX(ConsensoVerificato) FROM vnewsletter_destinatari WHERE AziendeId = ? GROUP BY Email` (un indirizzo una volta sola). Colonne `Email;Listino;ConsensoVerificato` (nell'export «tutti» senza Listino); il totale mostrato e il numero di indirizzi diversi (`COUNT(DISTINCT Email)`). Testo UTF-8; un valore che inizia con `=`, `+`, `-` o `@` va preceduto da un apostrofo (protezione dei fogli di calcolo).
 - **Permessi:** il tab lo vedono gli operatori che oggi aprono la Lista Mailing.
 
 ### 2.3 Dopo (facoltativo): destinatari nel mailing
-Oggi `frmMailing` prepara solo la pagina HTML delle offerte (FTP), senza destinatari ne invio. Se in futuro serve, un tab «Destinatari» potra leggere la stessa vista con gli stessi filtri: non fa parte di questo task.
+Oggi `frmMailing` prepara solo la pagina HTML delle offerte (FTP), senza destinatari ne invio. Se in futuro serve, un tab «Destinatari» potra leggere `vnewsletter_destinatari` con gli stessi filtri dell'export: non fa parte di questo task.
 
 ### 2.4 Collaudo della fase 2 (su `taikun`, con indirizzi di prova)
 1. Nuovo indirizzo `prova1@example.test` con consenso Si: compare iscritto, consenso Si.
 2. Disiscrivi: Iscritto No. Apri un cliente con quell'indirizzo, spunta NewsLetter e salva: dopo la ricarica la spunta e tolta.
 3. Iscrivi di nuovo: iscritto, spunta del cliente a 1.
-4. Esporta CSV con il filtro di un listino: solo iscritti di quel listino, nessun cliente di tipo 5.
+4. Esporta CSV con il filtro di un listino: solo iscritti di quel listino e di quell'azienda, nessun cliente di tipo 5; un indirizzo con due clienti iscritti in due listini compare in tutti e due gli export; lo stesso indirizzo in Azienda 1 e Azienda 2 compare solo nell'export dell'azienda scelta.
 5. Cancella gli indirizzi di prova.
 
 ## Fase 3 - Allineare ogni altro database (tu, con il programma di confronto)
-Il programma deve portare: tabella `newsletter_iscritti` (con indici e vincolo), indice `ix_utenti_azienda_email` su `utenti`, funzione `NewsletterEmail`, routine `NewsletterRicalcola` e `NewsletterImposta`, i cinque trigger `NewsletterUtenti_*` su `utenti`, vista `vnewsletter_iscritti`. **Da confermare:** che porti anche trigger e indici (se non li porta, si esegue il forward su quel database invece del dati). Poi: script **dati** (carica gli indirizzi e il registro; si ferma senza scrivere se manca la struttura) e **verify** (deve dire `NEWSLETTER_DB_VERIFY_OK`).
+Il programma deve portare: tabella `newsletter_iscritti` (con indici e vincolo), indice `ix_utenti_azienda_email` su `utenti`, funzione `NewsletterEmail`, routine `NewsletterRicalcola` e `NewsletterImposta`, i cinque trigger `NewsletterUtenti_*` su `utenti`, vista `vnewsletter_iscritti`. **Da confermare:** che porti anche trigger e indici (se non li porta, si esegue il forward su quel database invece del dati). Poi: script **dati** (carica gli indirizzi e il registro; si ferma senza scrivere se manca la struttura) e **verify** (deve dire `NEWSLETTER_DB_VERIFY_OK`). Poi, su ogni database, gli script di [NEWSLETTER_VIEWS_DB_SCRIPTS](NEWSLETTER_VIEWS_DB_SCRIPTS.md) (preflight, forward, verify): il preflight elenca le viste di prova che quel database ha (si riconoscono dal contenuto, non dal nome) e il forward le archivia e le toglie, crea `vnewsletter_destinatari` e corregge il trigger `NewsletterUtenti_au`. **Da confermare:** che il programma di confronto non ricrei su un database le viste di prova tolte (o non le cancelli dove servono) e come tratta la tabella `newsletter_viste_archivio` (e solo un archivio per il ritorno indietro: non serve copiarla).
 
 ## Appendice A - Campi della tabella `newsletter_iscritti`
 | Campo | Tipo | Null | Predefinito | Significato |
@@ -77,6 +77,6 @@ Il programma deve portare: tabella `newsletter_iscritti` (con indici e vincolo),
 | Note | varchar(250) | si | NULL | nota libera |
 
 ## Appendice B - Difetti gia presenti, non toccati
-- Le viste `1_pubblico` ... `10_webaffare` non filtrano per azienda: un cliente di due negozi compare per entrambi.
+- Le viste `1_pubblico` ... `10_webaffare` non filtravano per azienda (su `taikun` `10_webaffare` univa 6.602 iscritti di Azienda 2 e 13 di Azienda 1): **risolto** da `NEWSLETTER-VIEWS-1A` (viste tolte su decisione del PO, sostituite da `vnewsletter_destinatari`).
 - `frmListaMailing` carica i mailing senza filtro per azienda.
 - La disiscrizione oggi e solo un testo («scrivi al mittente», frmLoginUser): nessuna funzione la registrava.

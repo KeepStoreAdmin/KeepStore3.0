@@ -146,6 +146,11 @@ function Run-Scenarios([string]$datiText) {
     Check ($ok15 -and (State 1 's3@example.test') -eq '0/1/0/0/S/utenti' -and (State 1 's4@example.test') -eq '1/0/1/1/S/utenti') 'S15 dati rieseguito non annulla disiscrizioni e consensi'
     # S16 routine con e-mail non valida
     Check ((Get-Value "CALL NewsletterImposta(1, 'senza chiocciola', 1, 'gestionale', 1, @r); SELECT @r;") -eq '-1') 'S16 NewsletterImposta con e-mail non valida = -1, nessuna scrittura'
+    # S17 cambio di e-mail che la collation ai_ci della colonna giudica uguale (a@ -> a accentata @, byte C3 A1): il vecchio indirizzo va ricalcolato
+    $null = Run-Write (Ins 1 'm1' 'a@s17.example.test' 1)
+    $s17a = State 1 'a@s17.example.test'
+    $null = Run-Write "UPDATE utenti SET Email = CONVERT(X'c3a1407331372e6578616d706c652e74657374' USING utf8mb4) WHERE RagioneSociale = 'KSNLTEST' AND CognomeNome = 'm1';"
+    Check ($s17a -eq '1/0/0/0/S/utenti' -and (State 1 'a@s17.example.test') -eq '0/0/0/0/N/utenti') 'S17 cambio da a@ ad a accentata@: vecchio indirizzo disiscritto e scollegato'
     return ($failures.Count - $before)
 }
 
@@ -222,7 +227,8 @@ try {
         $mutants = @(
             @('ricalcolo-senza-azienda', 'WHERE u.AziendeId = parAziendeId AND u.Email LIKE eLike', 'WHERE u.Email LIKE eLike'),
             @('vecchio-indirizzo-ignorato', "            CALL NewsletterRicalcola(OLD.AziendeId, OLD.Email);`n", "            DO 0;`n"),
-            @('confronto-non-null-safe', 'OR NOT (OLD.Email <=> NEW.Email) OR NOT (OLD.AziendeId <=> NEW.AziendeId) OR NOT (OLD.UtentiTipoId', 'OR OLD.Email <> NEW.Email OR NOT (OLD.AziendeId <=> NEW.AziendeId) OR NOT (OLD.UtentiTipoId'),
+            @('confronto-non-null-safe', 'OR NOT (NewsletterEmail(OLD.Email) <=> NewsletterEmail(NEW.Email)) OR NOT (OLD.AziendeId <=> NEW.AziendeId) OR NOT (OLD.UtentiTipoId', 'OR NewsletterEmail(OLD.Email) <> NewsletterEmail(NEW.Email) OR NOT (OLD.AziendeId <=> NEW.AziendeId) OR NOT (OLD.UtentiTipoId'),
+            @('cambio-email-con-collation', 'NOT (NewsletterEmail(OLD.Email) <=> NewsletterEmail(NEW.Email))', 'NOT (OLD.Email <=> NEW.Email)'),
             @('scheda-vecchia-reiscrive', '        SET NEW.NewsLetter = 0;', '        SET NEW.NewsLetter = NEW.NewsLetter;'),
             @('ordine-invertito', "            UPDATE newsletter_iscritti SET DisiscrittoEsplicito = 0, IscrittoDiretto = 1, ConsensoVerificato = IF(parConsenso = 1, 1, ConsensoVerificato), DataConsenso = IF(parConsenso = 1, NOW(), DataConsenso) WHERE AziendeId = parAziendeId AND Email = e;`n            UPDATE utenti SET NewsLetter = 1 WHERE AziendeId = parAziendeId AND Email LIKE eLike ESCAPE '!' AND NewsletterEmail(Email) = e AND NOT (NewsLetter <=> 1);",
               "            UPDATE utenti SET NewsLetter = 1 WHERE AziendeId = parAziendeId AND Email LIKE eLike ESCAPE '!' AND NewsletterEmail(Email) = e AND NOT (NewsLetter <=> 1);`n            UPDATE newsletter_iscritti SET DisiscrittoEsplicito = 0, IscrittoDiretto = 1, ConsensoVerificato = IF(parConsenso = 1, 1, ConsensoVerificato), DataConsenso = IF(parConsenso = 1, NOW(), DataConsenso) WHERE AziendeId = parAziendeId AND Email = e;"),
