@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## NEWSLETTER-TABLE-1A — 29/11/2026 — DOCS + SCRIPT (tabella della newsletter)
+
+**Esito: A (script provati sul LAB, NON applicati ai database reali; nessun file del sito cambia). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta del PO: tabella per la newsletter alimentata da e-mail e flag NewsLetter dei clienti, script, schermata del gestionale integrando l'esistente. Nuovi `docs/NEWSLETTER_DB_SCRIPTS.md` (preflight, forward a 8 passi rieseguibili, dati per i database allineati da Enzo, verify, rollback con conferma): tabella `newsletter_iscritti` (una riga per azienda e indirizzo), funzione `NewsletterEmail`, routine `NewsletterRicalcola` e `NewsletterImposta`, cinque trigger su `utenti` (nessuna colonna nuova: il gestionale salva per posizione), indice `ix_utenti_azienda_email`, vista `vnewsletter_iscritti`, registro `sysparametristored`. `docs/NEWSLETTER_GESTIONALE_ENZO.md`: tab «Iscritti newsletter» in `frmListaMailing`, scheda cliente invariata.
+
+**Decisioni del PO.** Export: tutti gli iscritti come oggi, con la colonna del consenso; default della scheda nuova resta 1; disiscrizione solo per quell'azienda; nuova registrazione con la casella spuntata = nuovo consenso.
+
+**Revisioni.** Accolti (entrambi o uno): precedenza della disiscrizione esplicita con trigger BEFORE, regola di iscrizione con EXISTS e tipo diverso da 5, ordine tabella-poi-clienti in `NewsletterImposta`, trigger anche su DELETE e confronti null-safe, import senza data ne consenso inventati, registro dei parametri. Scartato con prova: atomicita a rischio (trigger nella stessa istruzione).
+
+**Prove.** `Tools/Test-NewsletterDb.ps1` sul LAB: 17 sequenze con clienti sintetici, due connessioni concorrenti, piano con l'indice, ripresa prima di ogni passo, rollback allo stato iniziale (42 controlli verdi), 8 mutanti su 8 scoperti; un mutante che rompe il forward ora e segnalato, non contato. Trovato in prova: `utenti.Email` sul LAB e `utf8mb4_0900_ai_ci` (errore 1267): confronto reso indipendente dalla collation. Limite: e-mail con spazio iniziale non importate (il preflight le conta). Seguono `NEWSLETTER-WEB-1B` (sito) e il tab di Enzo.
+
 ## CONTACT-MAP-LINK-1A — 29/11/2026 — SOURCE (mappa di Contattaci: solo collegamento)
 
 **Esito: A (SOURCE, nulla pubblicato, nessun database). Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Dalla coda di PRIVACY-COOKIE-BANNER-1B: il riquadro Google Maps di `Contattaci.aspx` era bloccato dalla CSP (spazio vuoto di 585 px) e senza CSP si sarebbe caricato senza consenso. Tolti riquadro, riga e campo `MapEmbedUrl`; nuova `ApplyMapLink`: il collegamento all'indirizzo porta alla mappa dell'azienda dell'host, dichiara «apre Google Maps in una nuova scheda» (testo nascosto) e sparisce senza azienda valida.

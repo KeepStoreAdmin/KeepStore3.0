@@ -16,7 +16,8 @@ Tre dimensioni SEPARATE (non un solo stato): **Avanzamento** NON AVVIATO · IN C
 | GESTIONALE-MENU-REORG-1A | proposta di riorganizzazione delle maschere e del menu del gestionale (per PO ed Enzo) | IN CODA (domande al PO) | docs/KEEPSTORE_GESTIONALE_SCHERMATE.md |
 | KS-GOV-AGENTS-SLIM-1A | AGENTS.md piu leggero con mappa clausola per clausola (token) | IN CODA (proposto) | docs/KEEPSTORE_TEAM_E_FLUSSO.md |
 | PRIVACY-TEXT-APPROVAL-1A | il PO legge e approva (o corregge) il testo di banner e informativa (`privacy.aspx`, sezione cookie e titolare, scritti come bozza dai fatti) PRIMA di pubblicare e di accendere pixel, Conversions API e strumenti Google | IN CODA (decisione del PO) | docs/META_PIXEL_CONSENSO.md |
-| NEWSLETTER-SUBMIT-1A | la newsletter (piede e finestra) mostra «Iscrizione completata» senza inviare nulla (`Page.master` circa 345-360): collegarla a un invio vero o toglierla | IN CODA (proposto) | docs/decisioni/PRIVACY-COOKIE-BANNER-1B.md |
+| NEWSLETTER-WEB-1B | sito: casella «Voglio ricevere la newsletter» alla registrazione (non spuntata, chiama `NewsletterImposta` con il consenso) e tolta la finestra newsletter che oggi mostra «Iscrizione completata» senza registrare nulla (`Page.master`); sostituisce NEWSLETTER-SUBMIT-1A | IN CODA (dopo gli script su `taikun`) | docs/decisioni/NEWSLETTER-TABLE-1A.md |
+| NEWSLETTER-GESTIONALE-1A | gestionale (Enzo): tab «Iscritti newsletter» in `frmListaMailing` secondo la guida, poi allineamento degli altri database | IN CODA (Enzo, dopo gli script su `taikun`) | docs/NEWSLETTER_GESTIONALE_ENZO.md |
 | BANCASELLA-PAY-FIRST-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | KS-C01-CART-CHECKOUT-REMAINING-GATES-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | SECURITY-DB-CREDENTIALS-HARDENING-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
@@ -33,7 +34,8 @@ Le righe «da confermare» vengono dalle frasi «NON AVVIATO» di START_HERE e R
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CONTACT-MAP-LINK-1A | 29/11/2026 | SOURCE | A | (questa PR) | (dal merge) | NON PUBBLICATO | mappa Google tolta da Contattaci: resta il collegamento all'indirizzo (apre Google Maps in una nuova scheda) |
+| NEWSLETTER-TABLE-1A | 29/11/2026 | DOCS + STRUMENTI (script del database) | A | (questa PR) | (dal merge) | NON APPLICATO (script da eseguire dal PO su `taikun`) | tabella `newsletter_iscritti` alimentata dal flag NewsLetter dei clienti (trigger), routine di iscrizione e disiscrizione, guida per il tab del gestionale |
+| CONTACT-MAP-LINK-1A | 29/11/2026 | SOURCE | A | [#715](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/715) | 5c40f1c4 | NON PUBBLICATO | mappa Google tolta da Contattaci: resta il collegamento all'indirizzo (apre Google Maps in una nuova scheda) |
 | PRIVACY-COOKIE-BANNER-1B | 29/11/2026 | SOURCE | A | [#714](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/714) | 0c5130f5 | NON PUBBLICATO (testo da approvare dal PO) | censimento reale dei cookie e sezione cookie di privacy.aspx con il titolare dai dati dell'azienda |
 | PRIVACY-COOKIE-BANNER-1A | 29/11/2026 | SOURCE | A | [#713](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/713) | f31da7c6 | NON PUBBLICATO | consenso per singola finalita: Configura i cookie, Solo tecnici, Accetta tutti; Gestisci cookie anche senza JavaScript |
 | META-CAPI-1C | 29/11/2026 | SOURCE + STRUMENTI | A | [#712](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/712) | 2ecec275 | NON PUBBLICATO (nessun token depositato) | script che deposita, verifica o toglie il token della Conversions API per azienda e pixel |
