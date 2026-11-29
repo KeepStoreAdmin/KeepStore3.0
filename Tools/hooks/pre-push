@@ -1,0 +1,46 @@
+#!/bin/sh
+# KeepStore - guardia locale pre-push. Versionata in Tools/hooks/pre-push (KS-GOV-TEAM-1A, 2026-11-29) e
+# installata in .git/hooks/pre-push da Tools/Install-KeepStoreGitSetup.ps1 (anche su un PC nuovo).
+# Approvata dal PO il 2026-11-13 per sostituire la protezione dei rami che GitHub non
+# offre piu sul repository privato (piano gratuito). Vedi AGENTS.md, "Decisione PO
+# 2026-11-13 - Repository privato, regole dei rami e CI" (il repository e oggi pubblico: la guardia resta).
+#
+# Regole, applicate a ogni ref che il push vuole aggiornare:
+#   1. nessun push verso refs/heads/main (congelato a 976e99f1);
+#   2. nessuna cancellazione di refs/heads/frontend-rebuild;
+#   3. su refs/heads/frontend-rebuild solo fast-forward: il vecchio SHA remoto deve essere
+#      un antenato del nuovo. Se il vecchio SHA remoto non e noto localmente (serve un
+#      git fetch) il push e rifiutato (fail closed).
+# Protegge soltanto i push partiti da questa copia: non sostituisce la protezione di GitHub.
+# Aggirabile con "git push --no-verify": e una guardia contro gli errori, non contro la
+# volonta; l'uso di --no-verify e vietato dalle regole del progetto.
+
+zero_re='^0+$'
+
+while read -r local_ref local_sha remote_ref remote_sha
+do
+    case "$remote_ref" in
+        refs/heads/main)
+            echo "KEEPSTORE GUARD: push verso 'main' vietato (main e congelato a 976e99f1)." >&2
+            exit 1
+            ;;
+        refs/heads/frontend-rebuild)
+            if printf '%s' "$local_sha" | grep -Eq "$zero_re"; then
+                echo "KEEPSTORE GUARD: cancellazione di 'frontend-rebuild' vietata." >&2
+                exit 1
+            fi
+            if ! printf '%s' "$remote_sha" | grep -Eq "$zero_re"; then
+                if ! git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+                    echo "KEEPSTORE GUARD: lo SHA remoto di 'frontend-rebuild' (${remote_sha}) non e noto in locale: esegui 'git fetch origin' e riprova." >&2
+                    exit 1
+                fi
+                if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+                    echo "KEEPSTORE GUARD: push non fast-forward verso 'frontend-rebuild' vietato (${remote_sha} non e antenato di ${local_sha})." >&2
+                    exit 1
+                fi
+            fi
+            ;;
+    esac
+done
+
+exit 0

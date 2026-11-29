@@ -1,0 +1,308 @@
+# KEEPSTORE_TASK_REGISTER - registro unico dello stato dei task
+
+Fonte UNICA dello stato dei task (decisione PO 2026-11-29, task `KS-GOV-TEAM-1A`). START_HERE, Roadmap e Masterplan non ripetono lo stato: rimandano qui. Si aggiorna **nello stesso commit** del task (una riga per task) e alla pubblicazione sul server (colonna Pubblicato). Il dettaglio resta nel Masterplan (voce del task) e in `docs/decisioni/<task>.md`.
+
+Tre dimensioni SEPARATE (non un solo stato): **Avanzamento** NON AVVIATO · IN CODA · IN CORSO · STOP B · STANDBY · CHIUSO (con esito A/B/E). **Integrazione** = PR e SHA revisionato, cioe lo SHA di `frontend-rebuild` dopo il merge FF della PR (quello che CI e revisione hanno visto); si legge dal merge della PR e si scrive al primo commit successivo che tocca il registro (la riga non contiene lo SHA del proprio commit). **Pubblicazione** per ambiente: SCONOSCIUTO (storico non tracciato) · NON PUBBLICATO · PUBBLICATO <ambiente, data, SHA, esito di `Tools/Get-KeepStoreReleaseManifest.ps1 -VerifyFolder`>. Si pubblica soltanto da uno SHA revisionato.
+
+## 1. In corso e in coda
+
+| Task | Cosa | Avanzamento | Riferimento |
+| --- | --- | --- | --- |
+| META-CAPI-1B | Conversions API di Meta sopra il nucleo DPAPI | IN CODA (decisione pronta, prossimo) | docs/decisioni/META-CAPI-1A.md |
+| DIAGNOSTIC-PAGE-TOKEN-1A | diagnostic.aspx ha un token fisso nel codice: verificare e ritirare (sicurezza) | IN CODA (proposto) | docs/KEEPSTORE_PAGINE_ASPX_INVENTARIO.md |
+| LEGACY-PAGES-CLEANUP-1A | export vecchi e pagine senza link: decidere con il PO e ritirare con ponte | IN CODA (serve il si del PO) | docs/KEEPSTORE_PAGINE_ASPX_INVENTARIO.md |
+| GESTIONALE-MENU-REORG-1A | proposta di riorganizzazione delle maschere e del menu del gestionale (per PO ed Enzo) | IN CODA (domande al PO) | docs/KEEPSTORE_GESTIONALE_SCHERMATE.md |
+| KS-GOV-AGENTS-SLIM-1A | AGENTS.md piu leggero con mappa clausola per clausola (token) | IN CODA (proposto) | docs/KEEPSTORE_TEAM_E_FLUSSO.md |
+| PRIVACY-COOKIE-BANNER-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| BANCASELLA-PAY-FIRST-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| KS-C01-CART-CHECKOUT-REMAINING-GATES-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| SECURITY-DB-CREDENTIALS-HARDENING-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| PAYMENT-GUIDE-ONSUS-STYLE-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| ORDER-DETAIL-PAYMENT-HERO-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| SOCIAL-CHANNELS-2A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| I18N-ENGLISH-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| PDP-STOCK-ALERT-AUTO-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| BANCASELLA-ATTEMPTS-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+
+Le righe «da confermare» vengono dalle frasi «NON AVVIATO» di START_HERE e Roadmap e non hanno una voce di chiusura nel Masterplan: alla prima ripresa di ciascuna si verifica prima se e gia superata (regola anti-rifacimento).
+
+## 2. Task con voce di chiusura nel Masterplan (dal piu recente)
+
+| Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| KS-GOV-TEAM-1A | 29/11/2026 | DOCS + STRUMENTI | A | [#707](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/707) | (dal merge) | non serve (nessun file del sito) | ripresa da GitHub, registro unico, team e flusso, manuale Word/PDF |
+| DPAPI-SECRET-CORE-1A | 29/11/2026 | SOURCE | A | [#706](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/706) | 05d20c95 | SCONOSCIUTO | nucleo comune del deposito protetto dei segreti |
+| META-PIXEL-1D | 28/11/2026 | SOURCE | A | [#705](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/705) | 1e9bae28 | SCONOSCIUTO | widget e sondaggio di Google dopo il consenso |
+| META-PIXEL-1C | 28/11/2026 | SOURCE | A | [#704](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/704) | 5fa8b7c8 | SCONOSCIUTO | evento Purchase e rimozione del vecchio pixel |
+| META-PIXEL-1B | 28/11/2026 | SOURCE | A | [#703](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/703) | ac564837 | SCONOSCIUTO | evento ViewContent sulla scheda prodotto |
+| META-PIXEL-1A (taglio 1A) | 28/11/2026 | SOURCE | A | [#702](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/702) | dc672645 | SCONOSCIUTO | consenso dei visitatori e pixel di Meta, spento di default |
+| GCR-BADGE-1A | 28/11/2026 | SOURCE | A | [#701](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/701) | 5122649d | SCONOSCIUTO | widget del negozio di Google, spento di default |
+| GCR-OPTIN-1A | 27/11/2026 | SOURCE | A | [#700](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/700) | 333c2062 | SCONOSCIUTO | attivazione di Recensioni dei clienti su Google sulla conferma ordine |
+| FEED-TITLES-1B | 27/11/2026 | SOURCE | A | [#699](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/699) | 13a48040 | SCONOSCIUTO | titoli del feed Google ricomposti con una regola piu fedele, pollici e citazioni |
+| GOOGLE-MERCHANT-CENTER-FEED-1A | 26/11/2026 | SOURCE | A | [#698](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/698) | 3c9ec7cc | SCONOSCIUTO | feed Google conforme alle regole pubblicate, quattro campi nuovi del motore, guida al collegamento |
+| FEED-EXAMPLES-1A | 26/11/2026 | SOURCE | A | [#697](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/697) | 01d0d8fd | SCONOSCIUTO | tre feed di esempio come dati: Google Merchant, Trovaprezzi 7Pixel, idealo |
+| EXPORT-FEED-ENZO-GUIDE-1A | 26/11/2026 | SOURCE | A | [#696](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/696) | 790b5640 | SCONOSCIUTO | guida passo passo per Enzo, script `dati`, controlli di `verify` piu severi, disegni aggiornati |
+| EXPORT-FEED-GESTIONALE-1A | 26/11/2026 | SOURCE | A | [#695](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/695) | 4cc000b1 | SCONOSCIUTO | task 4: schema corretto, routine per il gestionale, anteprima, impronta, consegna per Enzo |
+| EXPORT-FEED-ENGINE-1A | 25/11/2026 | SOURCE | A | [#694](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/694) | 00a93c3a | SCONOSCIUTO | motore dei feed: `feed.aspx`, file pronto, un solo lavoratore |
+| EXPORT-FEED-DB-1A | 25/11/2026 | SOURCE | A | [#693](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/693) | df803b88 | SCONOSCIUTO | dati dei feed: colonne di opzione, codice del link, export_colonne, export_stato |
+| EXPORT-FEED-REPAIR-1A | 25/11/2026 | SOURCE | A | [#691](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/691) | 776bcc1c | SCONOSCIUTO | vecchi indirizzi dei feed completi e corretti |
+| KS-H04-FEED-DESIGN-1A | 25/11/2026 | AUDIT E PROGETTO | A |  |  | SCONOSCIUTO | docs |
+| EXPORT-AMAZON-CLOSE-1A | 25/11/2026 | SOURCE | A | [#687](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/687) | b5efd182 | SCONOSCIUTO | pagina export_amazon chiusa |
+| EXPORT-SQL-PARAMS-1A | 25/11/2026 | SOURCE | A | [#684](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/684) | b3745654 | SCONOSCIUTO | iniezione SQL in export.aspx |
+| AUTH-ATTEMPT-LIMIT-1A | 24/11/2026 | SOURCE | A | [#683](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/683) | 189be7a3 | SCONOSCIUTO | limite ai tentativi sulla password |
+| PAYPAL-EXPIRED-ORDER-RETRY-1A | 24/11/2026 | SOURCE | A | [#679](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/679) | 35c0dde3 | SCONOSCIUTO | ordine PayPal abbandonato sostituibile |
+| DB-MYSQL-8-4-UPGRADE-1A | 24/11/2026 | NON AVVIATO |  |  |  | SCONOSCIUTO | documentato |
+| CATALOG-DOWNLOAD-1D | 24/11/2026 | SOURCE | A | [#673](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/673) | c4e7c743 | SCONOSCIUTO | Excel rifinito, descrizione azienda in prima pagina |
+| CATALOG-DOWNLOAD-1C | 24/11/2026 | SOURCE | A | [#671](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/671) | 8baaef41 | SCONOSCIUTO | Excel: prezzi corretti, filtri; data del nome |
+| CATALOG-DOWNLOAD-FILENAME-1A | 24/11/2026 | SOURCE | A | [#669](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/669) | 46d11455 | SCONOSCIUTO | nome del file del listino |
+| LEGACY-PROMO-PAGES-RETIRE-1A | 24/11/2026 | SOURCE | A | [#665](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/665) | c8d38732 | SCONOSCIUTO | pagine promo legacy ridotte a ponti |
+| WISHLIST-PRICE-DISPLAY-1A | 23/11/2026 | SOURCE | A | [#664](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/664) | 6c6f4458 | SCONOSCIUTO | la pagina Preferiti mostra il prezzo |
+| AUTH-PASSWORD-CHANGE-REVOKES-CODES-1A | 23/11/2026 | SOURCE | A | [#663](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/663) | 2e31f5fe | SCONOSCIUTO | il cambio password revoca i codici di reset |
+| WISHLIST-MYSQL8-GROUPBY-1A | 23/11/2026 | SOURCE | A | [#661](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/661) | 55b4cfb4 | SCONOSCIUTO | la pagina Preferiti si apre con ONLY_FULL_GROUP_BY |
+| AUTH-PRIVATE-PAGES-NO-STORE-1A | 23/11/2026 | SOURCE | A | [#659](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/659) | 99565646 | SCONOSCIUTO | le pagine private non restano nella cache del browser |
+| AUTH-LOGIN-SESSION-RENEW-1A | 23/11/2026 | SOURCE | A | [#657](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/657) | 7ed616e6 | SCONOSCIUTO | sessione nuova dopo l'accesso con password |
+| CHECKOUT-ERROR-PANEL-STICKY-1A | 23/11/2026 | SOURCE | A | [#655](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/655) | c9b615b9 | SCONOSCIUTO | l'avviso «Ordine non inviato» non resta dopo la correzione |
+| CHECKOUT-COD-REFUSAL-MESSAGE-1A | 23/11/2026 | SOURCE | A | [#653](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/653) | cdf5096e | SCONOSCIUTO | messaggio dedicato: contrassegno non offerto dalla spedizione scelta |
+| CHECKOUT-COD-CARRIER-SERVER-CHECK-1A | 22/11/2026 | SOURCE | A | [#651](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/651) | 85fe0210 | SCONOSCIUTO | il server rifiuta il contrassegno se il vettore non lo offre |
+| CHECKOUT-PAYMENT-FALLBACK-ORDER-1A | 22/11/2026 | SOURCE | A | [#649](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/649) | c1f966d0 | SCONOSCIUTO | nessun ordine col contrassegno quando il vettore non lo offre |
+| SESSION-TIMEOUT-REGISTRATION-1A | 22/11/2026 | SOURCE | A | [#647](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/647) | 6fe7f2f8 | SCONOSCIUTO | la pagina di registrazione / dati non accorcia piu la sessione a 10 minuti |
+| REGISTRATION-TITLE-SIGNED-IN-1A | 22/11/2026 | SOURCE | A | [#645](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/645) | c2eeebef | SCONOSCIUTO | la pagina dei dati dice «I tuoi dati» a chi e collegato |
+| A11Y-HEADING-LEVELS-1B | 22/11/2026 | SOURCE | A | [#643](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/643) | 07eefbd0 | SCONOSCIUTO | dieci pagine informative e di accesso con un titolo principale h1 |
+| A11Y-HEADING-LEVELS-1A | 22/11/2026 | SOURCE | A | [#641](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/641) | 7bfea777 | SCONOSCIUTO | carrello e area cliente con un titolo principale h1 |
+| HOME-MOBILE-MENU-1B | 22/11/2026 | SOURCE | A | [#639](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/639) | a0013b4b | SCONOSCIUTO | menu del telefono: voce senza sottolivelli come collegamento diretto, posizione corrente segnata |
+| STYLE-PRICE-STATES-1C | 22/11/2026 | SOURCE | A | [#637](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/637) | 79be1e64 | SCONOSCIUTO | anteprima rapida: sconto mostrato come nella scheda da cui si apre |
+| STYLE-PRICE-STATES-1B | 22/11/2026 | SOURCE | A | [#635](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/635) | 0c13f25b | SCONOSCIUTO | anteprima rapida e suggerimenti di ricerca: prezzo non più rosso per una classe generica |
+| PAYMENT-LOGOS-1B | 22/11/2026 | SOURCE | A | [#633](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/633) | 64dcd329 | SCONOSCIUTO | scheda prodotto: tolta la fascia dei riquadri a testo fisso |
+| PAYMENT-LOGOS-1A | 21/11/2026 | SOURCE | A | [#631](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/631) | fdd98858 | SCONOSCIUTO | piede di pagina: marchi dei pagamenti solo per i metodi davvero nominati |
+| PDP-OFFER-BOX-1A | 21/11/2026 | SOURCE | A | [#629](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/629) | c420061e | SCONOSCIUTO | scheda prodotto: riquadro d'acquisto con risparmio e scadenza dell'offerta |
+| PDP-LAYOUT-ORDER-1A | 21/11/2026 | SOURCE | A | [#627](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/627) | d913e725 | SCONOSCIUTO | scheda prodotto su telefono: sezioni lunghe a scomparsa |
+| HOME-MOBILE-HEADER-1A | 21/11/2026 | SOURCE | A | [#625](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/625) | ed9a03b5 | SCONOSCIUTO | intestazione su telefono più bassa, senza togliere funzioni |
+| HOME-MOBILE-MENU-1A | 21/11/2026 | SOURCE | A | [#623](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/623) | 36f33e1b | SCONOSCIUTO | menu su telefono più compatto e ordinato |
+| STYLE-TYPE-TITLES-1A | 21/11/2026 | SOURCE | A | [#621](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/621) | 313536bc | SCONOSCIUTO | un carattere e una scala dei titoli su tutto il sito |
+| STYLE-PRICE-STATES-1A | 21/11/2026 | SOURCE | A | [#619](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/619) | 02d2c388 | SCONOSCIUTO | il colore del prezzo dice lo stato commerciale, uguale su HOME, elenco e scheda prodotto |
+| STYLE-BASELINE-1A | 21/11/2026 | SOURCE | A | [#617](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/617) | f8d0491c | SCONOSCIUTO | strumento: fotografia riproducibile dello stile del negozio |
+| CHECKOUT-SEND-RESEAL-DIVERGENCE-1A | 20/11/2026 | SOURCE | A | [#615](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/615) | 21819c73 | SCONOSCIUTO | l'ordine non parte con condizioni diverse dalla conferma mostrata |
+| CART-DRAFT-RESTORE-OVERRIDES-CARRIER-1A | 20/11/2026 | SOURCE | A | [#613](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/613) | e0bc49bf | SCONOSCIUTO | dopo la conferma il cliente può cambiare vettore e pagamento |
+| CART-SUMMARY-AFTER-INVALID-DELIVERY-1A | 20/11/2026 | SOURCE | A | [#611](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/611) | 1d04071f | SCONOSCIUTO | riepilogo senza gli importi del vettore non più valido |
+| CART-INSURANCE-UNCHECK-ORDER-1A | 20/11/2026 | SOURCE | A | [#609](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/609) | 9fd36912 | SCONOSCIUTO | nessun importo di assicurazione per un vettore che non la offre |
+| STYLE-TENANT-ACCENT-1B | 20/11/2026 | SOURCE | A | [#607](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/607) | bef62787 | SCONOSCIUTO | accento della vetrina su carrello, area cliente e documenti |
+| STYLE-TENANT-ACCENT-1A | 20/11/2026 | SOURCE | A | [#605](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/605) | 57e35296 | SCONOSCIUTO | un solo colore di accento per vetrina |
+| CART-SHIPPING-NUMERIC-READ-1A | 20/11/2026 | SOURCE | A | [#603](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/603) | 7e79207c | SCONOSCIUTO | assicurazione e contrassegno del vettore letti come numeri |
+| CART-RECENT-LAYOUT-1B | 20/11/2026 | SOURCE | A | [#601](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/601) | 8f556bf7 | SCONOSCIUTO | schede dei «Visti di recente» del carrello allineate |
+| CART-RECENT-PRICE-1A | 20/11/2026 | SOURCE | A | [#599](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/599) | 71308236 | SCONOSCIUTO | prezzi giusti nei «Visti di recente» del carrello |
+| PHOTO-HOME-HOVER-SHARP-1A | 20/11/2026 | SOURCE | A | [#597](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/597) | ab057c57 | SCONOSCIUTO | seconda immagine delle schede della HOME nitida |
+| PRODUCT-PHOTOS-SYSTEM-1A | 20/11/2026 | DOCS | A |  |  | SCONOSCIUTO | foto dei prodotti piu nitide e belle: il sistema |
+| PDP-BUNDLE-PRICE-GAP-1A | 20/11/2026 | SOURCE | A | [#594](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/594) | 97e78e39 | SCONOSCIUTO | prezzi separati in «Spesso acquistati insieme» |
+| UX-STYLE-DIRECTION-1A | 19/11/2026 | DOCS | A |  |  | SCONOSCIUTO | linea di stile del negozio, decisa con ChatGPT |
+| CATALOG-DEAL-PROGRESS-1B | 19/11/2026 | SOURCE | A | [#591](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/591) | c7b45f38 | SCONOSCIUTO | barra delle vendite nelle schede in offerta dell'elenco |
+| CART-BOTTOM-BLANK-LINES-1A | 19/11/2026 | SOURCE | A | [#589](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/589) | 50d2b22b | SCONOSCIUTO | via le due righe vuote in fondo al carrello |
+| HOME-DEAL-PROGRESS-1A | 19/11/2026 | SOURCE | A | [#583](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/583) | 003a3431 | SCONOSCIUTO | barra delle vendite e scheda compatta nelle occasioni della HOME |
+| AUTH-RESET-ISSUE-LOCK-1C | 19/11/2026 | SOURCE | A | [#579](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/579) | 3e744168 | SCONOSCIUTO | emissione dei codici di recupero sotto blocco |
+| AUTH-EMAIL-CHANGE-PASSWORD-1B | 19/11/2026 | SOURCE | A | [#573](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/573) | aa2d8f21 | SCONOSCIUTO | password attuale per cambiare l'e-mail di accesso |
+| AUTH-CREDENTIALS-OLD-PASSWORD-1A | 19/11/2026 | SOURCE | A | [#571](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/571) | a3109e01 | SCONOSCIUTO | dati di accesso: mai la password verso il browser |
+| AUTH-SESSION-EXPIRED-NOTICE-1A | 19/11/2026 | SOURCE | A | [#564](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/564) | 3340bc9a | SCONOSCIUTO | a sessione scaduta il cliente legge perche e torna dov'era |
+| KS-GOV-WORKFLOW-2026-11-19 | 19/11/2026 | DOCS | A |  |  | SCONOSCIUTO | nuovo metodo di lavoro: la catena vale per ogni task |
+| BANCASELLA-CALLBACK-AUTH-1A | 19/11/2026 | SOURCE | A | [#561](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/561) | c7fa96e1 | SCONOSCIUTO | la conferma di pagamento della carta prova chi parla e non torna indietro |
+| PAYPAL-RETURN-NULL-QUERY-1A | 19/11/2026 | SOURCE | A | [#560](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/560) | 222d85a5 | SCONOSCIUTO | il ritorno da PayPal non cade piu |
+| KS-DASHBOARD-ORDERS-1B | 18/11/2026 | SOURCE | A | [#554](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/554) | 92ffe4ae | SCONOSCIUTO | Dashboard a riquadri e «I miei ordini» corretto |
+| KS-GOV-SOCIAL-CHANNELS-DESIGN-1A | 18/11/2026 | DOCS | A |  |  | SCONOSCIUTO | canali social: schermata del gestionale per Enzo, adeguamento del database, coda del PO |
+| PDP-REVIEW-STARS-1A | 18/11/2026 | SOURCE | A | [#552](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/552) | 0cbaa155 | SCONOSCIUTO | recensioni della scheda: stelle invertite e diciture non vere |
+| PDP-TOOLS-1A | 18/11/2026 | SOURCE | A | [#551](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/551) | 3e59d2ff | SCONOSCIUTO | strumenti della scheda prodotto e contatto WhatsApp del sito |
+| PDP-SECTIONS-RESTYLE-1A | 18/11/2026 | SOURCE | A | [#549](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/549) | 233bfb1b | SCONOSCIUTO | scheda prodotto a sezioni con indice, informazioni a gruppi, offerte ridisegnate |
+| KS-QA-BROWSER-1B | 18/11/2026 | SOURCE | A | [#547](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/547) | 641a345d | SCONOSCIUTO | carrello, uscita e nome «La tua Dashboard» dopo il giro di prova del PO |
+| KS-QA-BROWSER-1A | 18/11/2026 | SOURCE | A | [#546](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/546) | 2ba9e43d | SCONOSCIUTO | giro di prova nel browser reale e correzione dei difetti trovati |
+| ORDER-WEB-LATER-PAYMENT-1A | 18/11/2026 | SOURCE | A | [#545](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/545) | 4824a051 | SCONOSCIUTO | ordine del sito col pagamento non riuscito ripagabile da MyAccount |
+| KS-MYACCOUNT-1B | 18/11/2026 | SOURCE | A | [#544](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/544) | 2358cb29 | SCONOSCIUTO | pannello account con le utilita e lista documenti a schede |
+| KS-MYACCOUNT-1A | 17/11/2026 | SOURCE | A | [#543](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/543) | 3c7082d7 | SCONOSCIUTO | avanzamento e tracking dell'ordine nel dettaglio, stile Amazon |
+| ORDER-REMOTE-PAYMENT-1A | 17/11/2026 | SOURCE | A | [#542](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/542) | a9a113f0 | SCONOSCIUTO | «Paga adesso» in MyAccount per ordini cambiati o creati dal gestionale |
+| PAYPAL-RESUBMIT-WORDING-1A | 17/11/2026 | SOURCE | A |  |  | SCONOSCIUTO | testi veri nei messaggi del pay-first |
+| PAYPAL-FAILED-PAYMENT-GUIDE-1A | 17/11/2026 | SOURCE | A | [#539](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/539) | 747bb768 | SCONOSCIUTO | guida visuale nel carrello dopo un pagamento PayPal pay-first non riuscito |
+| PAYPAL-VOID-ON-STOCK-1A | 17/11/2026 | SOURCE | A |  |  | SCONOSCIUTO | pay-first: se la giacenza e finita dopo l'autorizzazione PayPal, l'autorizzazione si annulla subito |
+| PAYPAL-CAPTURE-REPRESENTATION-1A | 17/11/2026 | SOURCE | A | [#533](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/533) | fe9340cf | SCONOSCIUTO | il percorso CAPTURE accetta la rappresentazione documentata da PayPal |
+| PAYPAL-ATTEMPTS-TABLE-1A | 17/11/2026 | SOURCE + SQL in docs | A | [#531](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/531) | d1048933 | SCONOSCIUTO | P2 del pay-first: tabella dei tentativi di pagamento PayPal |
+| PAYPAL-AUTHORIZE-CLIENT-1A | 16/11/2026 | SOURCE | A | [#528](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/528) | a4f9c994 | SCONOSCIUTO | P1 del pay-first: client PayPal per autorizzare, incassare l'autorizzazione e annullare |
+| PAYPAL-PAY-FIRST-DESIGN-1A | 16/11/2026 | DOCS | A | [#527](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/527) | 9ec16f01 | SCONOSCIUTO | progetto «l'ordine si salva solo se il pagamento PayPal va a buon fine» e numero progressivo |
+| PAYPAL-FAIL-DIAGNOSTICS-1A | 16/11/2026 | SOURCE | A | [#526](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/526) | bc1de08f | SCONOSCIUTO | ogni fallimento del percorso PayPal lascia il motivo nel registro |
+| PAYPAL-FIRST-PAYMENT-RUNBOOK-1A | 16/11/2026 | DOCS | A | [#525](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/525) | 27e2a996 | SCONOSCIUTO | piano di pubblicazione e primo pagamento PayPal reale |
+| PAYPAL-TINYINT-FLAGS-1A | 16/11/2026 | SOURCE | A | [#524](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/524) | 03836d11 | SCONOSCIUTO | PayPal torna offribile dal carrello: i flag tinyint(1) si leggono come numeri; totale al centesimo |
+| KS-B02F-FOOTER-PAYPAL-1A | 16/11/2026 | SOURCE | A | [#523](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/523) | 20c4e946 | SCONOSCIUTO | PayPal nel piede solo dove il carrello lo offre; trovato un difetto che oggi nasconde PayPal ovunque |
+| KS-B02E-FOOTER-CARDS-1A | 16/11/2026 | SOURCE | A | [#522](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/522) | 5e43d3e2 | SCONOSCIUTO | regola dei gateway nel piede; la carta si nomina solo se il pagamento funzionera davvero |
+| KS-B02D-FOOTER-PAYMENTS-1A | 16/11/2026 | SOURCE | A | [#521](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/521) | 98932298 | SCONOSCIUTO | il piede dice i metodi di pagamento veri dell'azienda |
+| KS-A04-GUIDE-CLS-1A | 16/11/2026 | SOURCE | A | [#520](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/520) | fd74ac33 | SCONOSCIUTO | la guida acquisti della HOME non sposta piu la pagina quando parte il JavaScript |
+| KS-A04-HOME-BODY-CLASS-1A | 16/11/2026 | SOURCE | A | [#519](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/519) | 82b3e27d | SCONOSCIUTO | la HOME porta le sue classi nell'HTML servito |
+| KS-GOV-AGENTS-ARCHIVE-3A | 16/11/2026 | DOCS | A | [#518](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/518) | b223e959 | SCONOSCIUTO | regola «Schema unico» in allegato |
+| KS-GOV-AGENTS-ARCHIVE-2A | 16/11/2026 | DOCS | A | [#517](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/517) | bf22d7e2 | SCONOSCIUTO | sezione Coordinamento in allegato |
+| KS-A04-FOOTER-TOUCH-44-1A | 16/11/2026 | SOURCE | A | [#516](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/516) | 70755165 | SCONOSCIUTO | area di tocco di 44 px nei titoli del piede |
+| KS-GOV-AGENTS-ARCHIVE-1A | 16/11/2026 | DOCS | A | [#515](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/515) | a4bdf6d6 | SCONOSCIUTO | AGENTS.md alleggerito |
+| KS-GOV-FLOW-CANONICAL-1A | 16/11/2026 | DOCS | A | [#514](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/514) | 18ceca1f | SCONOSCIUTO | flusso di lavoro unico |
+| KS-A04-CONTACT-LINKS-1A | 16/11/2026 | SOURCE | A | [#513](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/513) | 13698d43 | SCONOSCIUTO | un solo validatore per i link tel: e mailto: |
+| KS-A04-FOOTER-ACCORDION-KBD-1A | 16/11/2026 | SOURCE | A | [#512](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/512) | 3a615cf1 | SCONOSCIUTO | le sezioni del piede si aprono da tastiera e con lo screen reader |
+| KS-B02C-CONTATTACI-HOST-1A | 15/11/2026 | SOURCE | A | [#511](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/511) | eaf66184 | SCONOSCIUTO | la pagina Contattaci legge l'azienda dall'host, non dalla sessione |
+| KS-B02B-FOOTER-LEGAL-1A | 15/11/2026 | SOURCE | A | [#510](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/510) | 6c997217 | SCONOSCIUTO | il piede mostra ragione sociale, P.IVA e sedi vere dell'azienda dell'host |
+| KS-B02A-FOOTER-TRUTH-1A | 15/11/2026 | SOURCE | A | [#509](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/509) | 0af867d2 | SCONOSCIUTO | il piede dice solo cio che e vero per l'azienda |
+| KS-A04-NAV-ACTIVE-1A | 15/11/2026 | SOURCE | A | [#508](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/508) | 9d4bdc49 | SCONOSCIUTO | voce attiva del menu principale dalla pagina corrente |
+| KS-A04-FOCUS-NOT-OBSCURED-1A | 15/11/2026 | SOURCE | A | [#507](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/507) | f417809f | SCONOSCIUTO | focus non coperto dalla barra di acquisto fissa |
+| KS-GOV-METHOD-OPTIMIZE-1A | 15/11/2026 | DOCS + STRUMENTI | A | [#506](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/506) | a2983246 | SCONOSCIUTO | metodo ottimizzato: ruoli, livelli S/M/L, budget di tempo |
+| KS-A04-FOCUS-FORCED-COLORS-1A | 15/11/2026 | SOURCE + PROVA SMOKE | A | [#505](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/505) | 0e84c52c | SCONOSCIUTO | focus da tastiera sempre visibile e colori forzati; seconda applicazione della catena a tre passaggi |
+| KS-A04-PALETTE-AA-1A | 15/11/2026 | SOURCE + PROVA SMOKE | A | [#503](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/503) | db01d121 | SCONOSCIUTO | rosso di marca e grigi del tema a contrasto AA; prima applicazione della catena a tre passaggi |
+| KS-GOV-REVIEW-CHAIN-3STEP-1A | 15/11/2026 | DOCS | A |  |  | SCONOSCIUTO | catena di revisione a tre passaggi: ChatGPT, Claude, CODE |
+| KS-A04-CATALOG-GREY-AA-1A | 15/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | riquadro e grigio del testo delle card del catalogo |
+| KS-A04-RETTIFICA-MAGAZZINO-1A | 15/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | ritiro di `rettificaMagazzino.aspx` |
+| KS-A04-SEARCH-COMPLETE-1A | 15/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | ritiro della maschera «Ricerca Avanzata» |
+| KS-A04-HOME-CARDS-1A | 15/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | card della HOME come quelle del catalogo |
+| KS-A04-HOME-DEADCODE-C-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | codice morto parte c |
+| KS-A04-HOME-PRICE-AUDIT-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | audit di prezzi e sconti della HOME, visibilita degli articoli, rotazione a ogni richiesta |
+| KS-A04-HOME-VETRINA-2A | 14/11/2026 | SOURCE + MISURE SMOKE | A |  |  | SCONOSCIUTO | vetrina HOME su desktop e tablet |
+| KS-A04-HOME-PERF-1A | 14/11/2026 | SOURCE + MISURE SMOKE | A |  |  | SCONOSCIUTO | meno viaggi al database e meno byte per la HOME |
+| KS-A04-HOME-VETRINA-1A | 14/11/2026 | SOURCE + MISURE SMOKE | A |  |  | SCONOSCIUTO | HOME piu corta da telefono: rail orizzontali |
+| KS-A04-HOME-DEADCODE-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | codice morto della HOME e file mai referenziati |
+| KS-A04-SEARCH-PANEL-UX-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | pannello dei suggerimenti della ricerca in alto |
+| KS-A04-HOME-IMG-ENCODE-1A | 14/11/2026 | SOURCE + PROVA | A |  |  | SCONOSCIUTO | URL immagine sicuri negli attributi HTML |
+| KS-A04-SEARCH-SUGGEST-UNPRICED-1A | 14/11/2026 | SOURCE + PROVA LAB E SMOKE | A |  |  | SCONOSCIUTO | suggerimenti della ricerca morti sul catalogo reale |
+| KS-A03-DEPARTMENT-FILTERS-AUDIT-1A | 14/11/2026 | AUDIT DEI DATI + DOCS | A |  |  | SCONOSCIUTO | filtri per reparto |
+| KS-A03-FILTER-BUTTONS-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | pulsanti del pannello filtri mobile |
+| KS-A03-PDP-BUYBAR-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | batch 1 bis: barra fissa di acquisto sulla scheda mobile |
+| KS-A03-CARDS-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | batch 2: card prodotto del catalogo |
+| KS-A03-DEPARTMENTS-NAV-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | batch 3, seconda parte: barra dei reparti e riquadri di reparto |
+| KS-A03-CATALOG-NAV-1A | 14/11/2026 | SOURCE + PROVA SMOKE | A |  |  | SCONOSCIUTO | batch 3, prima parte: filtri del catalogo |
+| KS-A03-PDP-HIERARCHY-1A | 14/11/2026 | SOURCE + PROVA LAB | A |  |  | SCONOSCIUTO | batch 1: scheda articolo |
+| KS-GOV-LAB-ADMIN-RECOVERY-1A | 12/11/2026 | DOCS ONLY |  | [#445](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/445) | ec584155 | SCONOSCIUTO | LAB locale |
+
+SCONOSCIUTO = la pubblicazione non era tracciata prima del 29/11/2026 (CONSEGNA SERVER SOSPESA; alcune copie manuali del PO sono citate nel Masterplan): NON significa «non pubblicato». Da ora la colonna si aggiorna a ogni pubblicazione. Un task spezzato ha una riga per ciascuna parte; piu PR per un task = la prima PR qui, le altre nella voce del Masterplan.
+
+## 3. Voci storiche del Masterplan con un formato diverso
+
+Sezioni precedenti al modello di voce attuale (checkpoint, decisioni PO, stati di area). Riga = numero di riga del Masterplan al 29/11/2026.
+
+| Riga | Titolo della sezione | PR citata |
+| --- | --- | --- |
+| 244 | AUTH-ATTEMPT-LIMIT-1A e AUTH-EMAIL-UNIQUE-1A — 24/11/2026 — STUDIO (NON AVVIATI) |  |
+| 306 | CATALOG-DOWNLOAD-1B (task B, Excel) — 24/11/2026 — SOURCE (listino in XLS) | #667 |
+| 318 | CATALOG-DOWNLOAD-1A (task A, PDF) — 24/11/2026 — SOURCE (scarica listino e offerte dalla dashboard) | #666 |
+| 890 | UX-COMPACT-SPACING-SITEWIDE-1B (seconda tranche) — 19/11/2026 — SOURCE (schede dei correlati, griglie HOME, pagine di servizio su telefono) | #587 |
+| 902 | UX-COMPACT-SPACING-SITEWIDE-1A (prima tranche) — 19/11/2026 — SOURCE (schede prodotto compatte e controlli sugli spazi) | #585 |
+| 938 | AUTH-RESET-EMAIL-RACE-1C (parte a) — 19/11/2026 — SOURCE (codici di recupero annullati al cambio dell'e-mail) | #576 |
+| 974 | AUTH-STAY-SIGNED-IN-2B (fase 2) â€” 19/11/2026 â€” SOURCE (Â«Resta collegatoÂ»: casella, rientro, uscita, cambio password) | #568 |
+| 985 | AUTH-STAY-SIGNED-IN-2A (fase 1) — 19/11/2026 — SOURCE (servizio e tabella di «Resta collegato», inerti) | #566 |
+| 1029 | PAYMENT-PAY-FIRST-BY-FLAG-1A (T1) — 18/11/2026 — SOURCE (il flag del metodo decide: mai un ordine creato contro il flag) | #558 |
+| 1040 | KS-CATALOG-COMPACT-1A + PDP-PRINT-A4-1A — 18/11/2026 — SOURCE (titoli senza sfondo rosso, schede compatte, stampa A4 della scheda) | #556 |
+| 1195 | PAYPAL-PAY-FIRST-PAGES-1A (P3a1, P3a2, P3b) — 17/11/2026 — SOURCE (pay-first nel checkout: l'ordine nasce solo dopo l'autorizzazione PayPal) | #534 |
+| 1788 | KS-A04-SEARCH-LATENCY-1A — 14/11/2026 — SOURCE + PROVA LAB E SMOKE (una sola query pesante per suggerimento) — CRITICAL |  |
+| 1812 | KS-A04-HOME-AUDIT-1A — 14/11/2026 — AUDIT + PIANO (HOME «effetto wow» e ricerca in alto) — DOCS | #486 |
+| 1978 | KS-A03-PDP-NAVIGATION-AUDIT-1A — 14/11/2026 — AUDIT E PROPOSTA + DOCS |  |
+| 1989 | KS-C01-LAB-BROWSER-CART-CHECKOUT-1A — 14/11/2026 — LAB TEST + DOCS |  |
+| 2002 | KS-ENV-LOCAL-IIS-RESUME-1A — 14/11/2026 — AMBIENTE DI TEST LOCALE, DECISIONI DEL PO + DOCS | #474 |
+| 2013 | KS-STD-CHECKOUT-COMPARATOR-TRACKERS-1A — 14/11/2026 — SOURCE ONLY |  |
+| 2026 | KS-STD-RUNTIME-TENANT-DOMAIN-1A — 14/11/2026 — SOURCE ONLY |  |
+| 2041 | KS-GOV-ALIGN-PROGRAM-1A — 13/11/2026 — SOLO `taikun`, ALLINEAMENTO CON IL PROGRAMMA DI ENZO + DOCS |  |
+| 2057 | KS-DB-ORDER-CHAIN-DEBUG-REHEARSAL-1A — 13/11/2026 — PROVA COMPLETA SULLA COPIA DEBUG (SQLYOG), RISPOSTE PER ENZO DAL CODICE, NOTA `LiquidazioniCompresso` + DOCS |  |
+| 2071 | KS-DB-ORDER-CHAIN-SQLYOG-CANONICAL-1A — 13/11/2026 — PRIMA ESECUZIONE REALE (COPIA DEBUG DEL PO, SQLYOG): CORREZIONE DEL CONFRONTO DEL TESTO + DOCS |  |
+| 2091 | KS-DB-ORDER-CHAIN-UNIVERSAL-1A — 13/11/2026 — CATENA UNIVERSALE ORDINI PER I DATABASE DEL PO (SOLO LAB, NESSUN DATABASE OPERATIVO TOCCATO) + DOCS |  |
+| 2128 | KS-GOV-UNIVERSAL-STANDARD-1A — 13/11/2026 — REGOLA «SCHEMA UNICO, CODICE STANDARD E UNIVERSALE» + SCRIPT DI SOLA LETTURA STANDARD + DOCS |  |
+| 2137 | KS-DB-ROLLOUT-DIAG-1A — 13/11/2026 — FASE 0: DIAGNOSI DEL DATABASE LOCALE DEL PO (SOLA LETTURA) + DOCS |  |
+| 2158 | CI-PRIVATE-REPO-1A — 13/11/2026 — CI E REGOLE DEI RAMI + DOCS | #464 |
+| 2184 | KS-GOV-GESTIONALE-CONSULT-1A — 13/11/2026 — CONSULTAZIONE (SOLA LETTURA) + DOCS | #462 |
+| 2208 | WEB-TOTALS-CART-READ-1A — 13/11/2026 — SOURCE + PROVA LAB + DOCS | #460 |
+| 2240 | KS-GOV-LAB-TOTALS-APPLY-1A — 12/11/2026 — CICLO ADMIN LAB + MIGRAZIONE DEL TOTALE APPLICATA + DOCS | #459 |
+| 2269 | ORDER-TOTALS-DB-SOURCE-1A — 12/11/2026 — MIGRAZIONE DATABASE (SOURCE) + PROVA LAB + DOCS |  |
+| 2300 | WEB-TOTALS-DB-AUTHORITATIVE-1A — 12/11/2026 — ANALISI (SOLA LETTURA) + DOCS |  |
+| 2318 | KS-GOV-LAB-ROUND-APPLY-1A — 12/11/2026 — CICLO ADMIN LAB + MIGRAZIONE DI ARROTONDAMENTO APPLICATA + DOCS | #455 |
+| 2346 | ORDER-ROUNDING-HALF-UP-1A — 12/11/2026 — MIGRAZIONE DATABASE (SOURCE) + PROVA LAB + DOCS | #453 |
+| 2386 | ORDER-ROUNDING-HALF-UP-1A — 12/11/2026 — ANALISI (SOLA LETTURA) + DOCS |  |
+| 2404 | KS-GOV-LAB-P0B-APPLY-1A — 12/11/2026 — CICLO ADMIN LAB + MIGRAZIONE APPLICATA + DOCS | #451 |
+| 2434 | KS-C01-ORDER-NUMBER-OUT-P0B-1A — 12/11/2026 — MIGRAZIONE DATABASE (SOURCE) + PROVA LAB + DOCS | #450 |
+| 2471 | KS-C01-LAB-ORDER-CONCURRENCY-1A — 12/11/2026 — LAB TEST + DOCS | #449 |
+| 2508 | KS-C01-LAB-ORDER-SQL-MATRIX-1A — 12/11/2026 — LAB TEST + DOCS | #448 |
+| 2550 | KS-GOV-LAB-SHOW-ROUTINE-1A — 12/11/2026 — LAB + DOCS | #447 |
+| 2570 | KS-C01-LAB-CART-OWNER-INDEXES-1A — 12/11/2026 — LAB DDL + DOCS | #446 |
+| 2618 | KS-GOV-LAB-STARTUP-1A — 12/11/2026 — DOCS ONLY | #444 |
+| 2632 | KS-C02-ADDRESS-OWNER-TENANT-BARRIER-1A — 12/11/2026 — SOURCE ONLY | #443 |
+| 2648 | KS-GOV-CHATGPT-REVIEW-LAB-DB-1A — 12/11/2026 — DOCS ONLY | #442 |
+| 2660 | KS-C02-TRACK-ORDER-TENANT-SCOPE-1A — 12/11/2026 — SOURCE ONLY | #441 |
+| 2674 | KS-C02-WISHLIST-HEADER-OWNER-KEY-1A — 12/11/2026 — SOURCE ONLY | #440 |
+| 2688 | KS-GOV-AUTONOMOUS-CLAUDE-CODE-1A — 12/11/2026 — DOCS ONLY |  |
+| 2696 | KS-T09-ENZO-MERCHANDISING-HANDOFF-1A — 11/11/2026 — candidato DOCS ONLY |  |
+| 2702 | KS-T08-CATALOG-SORT-SIGNALS-1A — 11/11/2026 — candidato SOURCE ONLY |  |
+| 2714 | KS-CATALOG-DEPARTMENTS-UX-1A — 11/11/2026 — candidato SOURCE ONLY |  |
+| 2726 | KS-C01-REPLAY-OUTCOME-CLARITY-1A — 11/11/2026 — candidato SOURCE ONLY |  |
+| 2736 | KS-C01-ORDER-RECOVERY-NAVIGATION-1A — 10/11/2026 — candidato SOURCE ONLY |  |
+| 2744 | KS-A02-CATALOG-VARIANT-FACET-ALTERNATIVES-1A — 10/11/2026 — candidato SOURCE ONLY |  |
+| 2760 | KS-A02-CATALOG-VARIANT-FILTER-AUTHORITY-1A — 10/11/2026 — candidato SOURCE ONLY |  |
+| 2774 | KS-C01-G3-FINAL-CLOSEOUT-1A — checkpoint prevalente 09/11/2026 |  |
+| 2799 | 2026-11-09 — KS-MOBILE-SEARCH-REACHABILITY-1A REV2 QA-CLOSURE — candidato SOURCE / nuove review richieste |  |
+| 2825 | 2026-11-08 — KS-CATALOG-MOBILE-FILTER-BATCH-1A — PR DRAFT — review in corso — gate IIS aperto |  |
+| 2838 | KS-CATALOG-SEARCH-CONTEXT-1A — 2026-11-08 |  |
+| 2848 | KS-GOVERNANCE-DUAL-REVIEW-ALIGNMENT-1A — 2026-11-08 | #426 |
+| 2858 | KS-C01 G6 — COMMERCIAL PROFILE CONSISTENCY, 2026-11-08 |  |
+| 2872 | KS-C01-LISTINO-AUTHORITY-1A — 2026-11-07 |  |
+| 2884 | KS-F01-SHOPPING-ASSISTANT-UX-1E — 2026-11-07 |  |
+| 2896 | KS-F01-SHOPPING-ASSISTANT-UX-1D — 2026-11-07 |  |
+| 2912 | DOCS-COORDINATION-CLAUDE-1A — 2026-11-07 |  |
+| 2916 | F01-1C REV2 — continuita tassonomica, 2026-11-07 |  |
+| 2924 | F01-1C REV1 QUALITY & NON-REGRESSION — 2026-11-06 |  |
+| 2938 | Decisione PO permanente su permessi e deroga ACL — 2026-11-07 |  |
+| 2944 | F01 CATALOG-DRIVEN ADVISOR 1C — 2026-11-06 |  |
+| 2971 | SHOPPING-ASSISTANT-NEED-TO-CHOICE-1B — 2026-11-06 |  |
+| 2987 | SHOPPING-ASSISTANT-DECISION-JOURNEY-1A — 2026-11-06 |  |
+| 3005 | MOBILE-SHOPPING-CHECKOUT-EXCELLENCE-1A — 2026-11-06 |  |
+| 3023 | CATALOG-PDP-SHOPPING-CONTINUITY-1A — 2026-11-06 |  |
+| 3037 | HOME-ADAPTIVE-EXPERIENCE-COMPLETION-1B — 2026-11-06 |  |
+| 3056 | HOME-DISCOVERY-WITH-INCOMING-ONLY-1A — 2026-11-06 |  |
+| 3068 | ACCOUNT-ORDER-CONTINUITY-1A — 2026-11-05 |  |
+| 3080 | HOME-ARRIVALS-CTA-CLARITY-1A — 2026-11-05 |  |
+| 3086 | HOME-OFFERS-CATALOG-HANDOFF-1A — 2026-11-05 |  |
+| 3096 | HOME-HERO-MOBILE-USABILITY-1A — 2026-11-05 |  |
+| 3111 | HOME-DIRECT-CATEGORIES-PREMIUM-1A — 2026-11-05 |  |
+| 3126 | STOREFRONT-CARD-LAYOUT-STABILITY-1A — 2026-11-05 |  |
+| 3143 | KS-A02-CATALOG-RANGE-FACET-ALIAS-1A — 2026-11-04 |  |
+| 3153 | COMMERCIAL-PROMOTION-VARIANT-QTY1-PARITY-1A — 2026-11-02 |  |
+| 3167 | COMMERCIAL-PDP-VARIANT-PARITY-1A — 2026-11-01 |  |
+| 3181 | COMMERCIAL-VARIANT-IDENTITY-INTEGRITY-1A — 2026-10-31 |  |
+| 3197 | Decisione PO — ORDINE ROADMAP PO 2026-10-30 |  |
+| 3205 | SHOPPING-ASSISTANT-CATALOG-HANDOFF-1A — 2026-10-30 |  |
+| 3231 | HOME-CATEGORY-DIRECT-ACCESS-1A — 2026-10-30 |  |
+| 3248 | HOME-NAVIGATION-REAL-ASSORTMENT-1A — 2026-10-30 |  |
+| 3258 | CART-REV1-FINAL-CLOSEOUT-1A — 2026-10-30 |  |
+| 3270 | CART-NATIVE-SINGLE-OUTCOME-RECOVERY-1A — 2026-10-28 |  |
+| 3280 | CART-BUNDLE-FAILURE-CLASSIFICATION-1A — 2026-10-28 |  |
+| 3290 | QUICKVIEW-MODAL-STACKING-CONTEXT-1A — FOCUS-REV1, 2026-10-28 |  |
+| 3298 | DOCUMENT-HISTORY-CALENDAR-CONTROLS-1A — 2026-10-27 |  |
+| 3308 | ORDER-VAT-ID-SEMANTICS-P1-1A — FIX-AND-TEST 2026-10-27 |  |
+| 3340 | STOREFRONT-PRODUCT-IMAGE-SLOTS-1A — 2026-10-27 |  |
+| 3380 | REGORDER-SQL8-COMPAT-1A — 2026-10-26 |  |
+| 3510 | REGISTRATION-ORDER-LAB-RUNTIME-1A — 2026-10-26 |  |
+| 3549 | KEEPSTORE-ISOLATED-REGORDER-LAB-1A — 2026-10-25 |  |
+| 3603 | KEEPSTORE-TEST-EMAIL-ISOLATION-1A — 2026-10-25 |  |
+| 3627 | Chiusura login e CART-RUNTIME-CONTINUITY-1A — 2026-10-25 |  |
+| 3657 | LOGIN-IIS-COMPATIBILITY-GATE-1A — 2026-10-24 |  |
+| 3700 | REGISTRATION-FORM-CONTINUITY-1A — 2026-10-24 |  |
+| 3730 | ACCOUNT-PROFILE-TENANT-SCOPE-1A — 2026-10-24 |  |
+| 3752 | LOGIN-POST-ORIGIN-GUARD-1A — 2026-10-24 |  |
+| 3772 | CART-RECOMMENDATIONS-COMMERCIAL-1A — 2026-10-24 |  |
+| 3798 | HOME-CATALOG-DISCOVERY-1A — 2026-10-23 |  |
+| 3838 | CI-FOUNDATION-1A — 2026-10-23 |  |
+| 3850 | MYACCOUNT-RECENT-ORDERS-TENANT-SCOPE-1A — 2026-10-23 |  |
+| 3864 | Decisione PO prevalente — Coupon in standby, 2026-10-23 |  |
+| 3870 | Evidenza operativa storica — registrazione coupon (stato superato) | #379 |
+| 4678 | Archivio dei checkpoint e delle decisioni precedenti | #346 |
+| 5754 | Contratto operativo Germano / ChatGPT / Codex |  |
+| 6256 | 1. Metodo ChatGPT + Codex |  |
+| 6312 | 2. Regola ONSUS per refactor UI |  |
+| 6336 | 3. Stato Git storico — prevale il checkpoint 2026-10-01 |  |
+| 6461 | 4. Roadmap sintetica |  |
+| 6504 | 5. Stato PayPal |  |
+| 6625 | 6. Stato Document Detail |  |
+| 6662 | 7. Stato My Orders / documenti.aspx |  |
+| 6780 | 8. Stato Account Dashboard / myaccount.aspx |  |
+| 6825 | 9. Stato Account Profile / my-account-edit.aspx |  |
+| 7009 | 10. Stato Account Address / my-account-address.aspx |  |
+| 7090 | 11. Debito UI residuo sidebar inline account |  |
+| 7302 | 12. Stato Login / Registrazione / Reminder |  |
+| 7908 | 13. Prossimi step consigliati |  |
+| 7959 | 14. Guardrail permanenti |  |
+| 7971 | Chiusura CART-MOBILE-RESPONSIVE-UX-1A |  |
+| 7981 | Chiusura CART-REMOVE-TRANSACTION-HARDENING-1A |  |
+| 7986 | Regola permanente multi-database KeepStore |  |
+| 7994 | Checkpoint MULTI-STOREFRONT-CART-ISOLATION-1A |  |
+| 8013 | Checkpoint MULTI-STOREFRONT-ORDER-PROVENANCE-EMAIL-1A |  |
+| 8042 | Checkpoint storico MULTIPROVIDER-TENANT-EMAIL-TRANSPORT-1A — stato locale 2026-09-21 |  |

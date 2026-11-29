@@ -1,3 +1,6 @@
 # The rollback of ORDER_CHAIN_UNIVERSAL_1A embeds the historical Carrello_Documento body byte for byte: its SHA-256 is one of the known starting texts,
 # and the body carries trailing blanks that are part of the text. Only this path is exempt from the trailing-space check of git diff --check.
 Database?Taikun/Migrations/20261113_ORDER_CHAIN_UNIVERSAL_1A_rollback.sql whitespace=-trailing-space
+
+# KS-GOV-TEAM-1A: il hook pre-push e uno script sh, deve restare con fine riga LF anche dopo il checkout su Windows.
+Tools/hooks/pre-push text eol=lf

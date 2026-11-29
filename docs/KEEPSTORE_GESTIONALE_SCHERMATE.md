@@ -1,0 +1,128 @@
+# KEEPSTORE_GESTIONALE_SCHERMATE - maschere del gestionale e proposta di riorganizzazione (29/11/2026)
+
+Inventario e prima proposta del task `KS-GOV-TEAM-1A`, letti in SOLA LETTURA dai repository privati del gestionale `KeepStoreAdmin/KeepStoreRepo` (master) e `KeepStoreAdmin/KeepStoreRepository2` (main), su mandato del PO (consultazione permanente, AGENTS.md). Nessuna scrittura sul gestionale ne sul database: la riorganizzazione delle schermate e una **proposta per il PO e per Enzo**, da decidere. Le tabelle sono ricavate dal codice con ricerche testuali (approssimate dove le maschere usano viste e routine) e il gestionale apre maschere anche in modo dinamico: «mai aperta» e un'analisi statica da confermare. Il PO ha chiesto (29/11/2026) una gestione meno dispersiva e piu intuitiva: le domande in fondo servono a scegliere la direzione.
+
+## Inventario (Inventario del gestionale KeepStore (sola lettura) - 2026-11-29)
+
+Fonti: `KeepStoreAdmin/KeepStoreRepo` (master, clone temporaneo depth 1 in %TEMP%, poi cancellato), `KeepStoreAdmin/KeepStoreRepository2` (main, solo elenco file via API) e la configurazione del menu letta in sola lettura dal LAB (`sysmenuroot`, `sysmenuitems`, nessun dato personale). Nessun segreto copiato. Le tabelle sono estratte da SELECT/INSERT/UPDATE e CALL nel codice (approssimate: molte maschere usano viste e routine). Legenda: **[W]** = scrive una tabella condivisa col sito.
+
+## 0. Fatti generali
+- KeepStoreRepo: 160 maschere (`KeepStore/Forms/<area>/frm*.vb`, 17 cartelle); ultimo commit 2026-11-24.
+- KeepStoreRepository2: **ultimo commit 2025-08-12** (nessun commit negli ultimi 60 giorni). Copia vecchia dello stesso progetto (`KeepStore/KeepStore/Forms`, 154 maschere) piu Amazon/, Keepstore_FatturaElettronica/, KS/, KS_TEST/, ImpostazioniGriglie/, SvuotaDb/ e 38.7k file di icone. Non e la fonte attuale.
+- `aziende_email_transport` e `carrello`: **nessun riferimento** nel gestionale (0 hit). Sono tabelle del sito che il gestionale non conosce.
+- Nel repo c'e anche `MySqlSchemaAligner` (programma di Enzo che allinea gli schemi) e `AutoStoredProcedure/CreaStoreProcedure`.
+
+## 1. Menu principale
+- **Dove e definito**: `Forms/Principale/frmMain.vb` (titolo "Menu"; barra Janus `bBarMenu` a gruppi, ribbon `rbContainer` solo per la barra attivita). La barra NON e nel designer: la costruisce `Moduli/HelpMe.vb:1022` `CostruisciMenu`, che chiama le routine `MenuRoot` e `MenuItem` sulle tabelle **`sysmenuroot`** (gruppi) e **`sysmenuitems`** (Descrizione, NomeMaschera, Proprieta, Valore). Apertura: `frmMain.vb:335` `ApriForm`, che risolve la voce da `sysmenuitems` (`frmMain.vb:347`) e istanzia la maschera per nome.
+- **Permessi per operatore**: tabella `profilioperatore_menubar` (stato -1 nascondi, 1 visualizza, 2 disabilitato), modificata da `frmPermessiOperatoriBase.vb:94-166`; controllo `IsUserEnabled` a `frmMain.vb:357`.
+- **Com'e oggi (dal LAB, specchio di taikun)**: **20 gruppi, 99 voci, profondita 2** (gruppo > voce, nessun sottomenu). Voci per gruppo: Anagrafica 16, Utility 15, Contabilita 13, BannerWeb 9, Gestione Magazzini 7, Documenti 5, Gestione Agenti 5, Assistenza 4, Documenti-OneClick 3, Pagamenti Web 3, Policy di Accesso 3, Amazon 3, Offerte e Promo 2, Statistiche 2, Manutenzione 2, Ebay 2, Produzione 1, Contratti 1, Spedizioni 1, Uscita 1.
+- **Duplicati e voci morte**:
+  - `frmSettori2` e aperta da 6 voci (Settori, Categorie, Tipologie, Gruppi, Sotto Gruppi, Marche) con Proprieta/Valore NULL: la distinzione sta nel testo della voce (`ApriForm` cerca per `descrizione`), non in un parametro: fragile.
+  - `frmListaUtenti2` aperta da 4 voci in 4 gruppi (Clienti e Fornitori, Lista Casse, Agenti, Operatori), con Proprieta=ProfiloUtenti.
+  - `frmDocumenti2` aperta da "Documenti Ingresso" e "Documenti Uscita".
+  - **Voci morte**: `frmChiusura` (voce "Uscita": gestita a mano in `ApriForm`) e `frmImpostazioniGriglia` (nel repo il file ha uno spazio nel nome, `frmImpostazioniGriglia .vb`) non risultano come maschere con quel nome.
+  - Gruppi di una sola voce: Uscita, Produzione, Contratti, Spedizioni.
+  - Gruppi di prodotti probabilmente dismessi: **Amazon** (3 voci; sul sito `export_amazon.aspx` e gia 410) ed Ebay (2).
+  - Maschere mai istanziate (analisi statica, non in menu): `frmDocumento3`, `frmOfferta`, `frmNewSpeedSearch`, `frmCreaBuonoSconto`, `frmPAYPALCHECKOUT_IMPOSTAZIONI AZIENDA`.
+  - 73 maschere non sono nel menu: in gran parte finestre figlie legittime (frmArticoli2, frmUtente, frmDocumento2...).
+
+## 2. Inventario schermate per area
+Formato: maschera "titolo" | tabelle principali | **[W]** scrive condivise col sito. Cartelle: `KeepStore/Forms/...`
+
+### Anagrafiche
+- frmListaUtenti2 "Gestione Utenti" (60k) | utenti, vutenti, utentitipo, city_registry | **[W] utenti** (i clienti web sono utenti).
+- frmUtente "Utente" (39k) | accessi, utentitipo, city_registry (scheda; modificata il 2026-11-23).
+- frmLoginUser "Pannello riabilitazione utenti web" | vlogin2, utenti | **[W] utenti**.
+- frmAzienda "Dati Azienda" | `Select * from aziende` in griglia (`frmAzienda.vb:28`) | **aziende** (griglia modificabile).
+- frmGestioneAggiornamentiAziende | aziende | **[W] aziende**. frmGestioneFoto "Gestione Immagini Web" | aziende. frmGestioneListini | articoli_listini, articoli_listini_descrizione, aziende, utenti | **[W] aziende, utenti** (listino per utente).
+- frmListiniAbilitati "Listini Gestiti" | articoli_listini_descrizione.
+- frmListaBanche2/frmBanca2 | banche. frmListaUM | unitadimisura. frmIva | iva.
+
+### Articoli, listini, promozioni
+- frmListaArticoli (19k) e **frmArticoli2 "Scheda Articolo" (140k)** | articoli, articoli_giacenze, articoli_listini, articoli_correlati, articoli_padcom, articoli_provvigioni, articoli_tagliecolori, categorie, colori | **[W] articoli** (e foto via FTP, `HelpMe.FtpFoto`).
+- frmSettori2 (41k) Settori/Categorie/Tipologie/Gruppi/Sottogruppi/Marche | settori, categorie, tipologie, gruppi, marche, trmacro | tassonomia del catalogo web.
+- frmTaglieColori | taglie, colori. frmDistinta / frmListaDistinta | articoli_distinta, articoli_padcom.
+- frmListaOfferte "Gestione Offerte" (33k) + frmOfferta2 (36k) + frmPeriodoOfferte | offerte, offertadettaglio, voffertearticoli | promozioni del sito (la tabella si chiama `offerte`).
+- frmBuoniSconto / frmBSconto (38k) | buoni_sconti, buoni_sconti_righe | buoni sconto condivisi col sito. frmCreaBuonoSconto (48k) pare una versione piu nuova non collegata.
+- frmListaSpedizioniGratis / frmSpedizioneGratis (22k) | articoli, articoli_listini_descrizione, vettori_operazioni | **[W] articoli**.
+- frmTagArticoli / frmTagArticoli_Dett | articoli_tag.
+- frmExportArticoli "Esportazione Articoli" | articoli, varticolilistini | **[W] articoli**.
+
+### Documenti e ordini
+- frmDocumenti2 "Lista Documenti" (42k) | documenti, documentipie, documentirighe, configurazionereportdocumenti, inviadocumenti | **[W] documenti**.
+- **frmDocumento2 "Documento" (459k, designer di 3.768 righe)** | documenti, documentipie, documentirighe, articoli, aziende, bancasella_ordini_pagati, controllaarrotondamento | **[W] documenti, documentipie, documentirighe**; `controllaArrotondamento` allinea il gestionale al totale web.
+- frmDocumento3 (370k, "non ancora utilizzabile"): mai istanziata.
+- frmDocRapido, frmDocumentoWizard + frmConfiguratoreT/R (OneClick) | documentirapidi, configuratore, configuratoredettaglio, documentiwizard.
+- frmVenditaBanco (56k) | vvenditabancor. frmPrelevaDoc (documentirighe), frmImportRigheDoc, frmCambiaStati (**[W] documenti**, anche stati ordini Amazon), frmRecuperoDoc (**[W] documenti, documentipie**), frmListaDocInterrotti, frmAllineaContabilita, frmTracking, frmStampaListaDocumenti ("Lista Documenti XML"), frmParametriDoc (tipodocumenti, documentistati_contatori), frmContatori / frmContatoriAnno, frmCheckNumerazione, frmImpostazioniOrdiniEsterni (documenti, documentipie, documentirighe).
+- Assistenza: frmSchedaIn (75k), frmListaInterventi, frmTipoBene, frmVarianti, frmTipoDocumentoInt, frmLiquidazioneCollaboratori, frmFirma | schedeinterventoin e simili.
+- Produzione: frmListaProduzione, frmProduzione | produzione, articoli_distinta. Contratti: frmListaContratti, frmContratto | contratto.
+
+### Magazzino
+- frmRettificaInventario (articoli_giacenze, articoli_inventariati), frmManutenzioneArticoli (34k, **[W] articoli**), frmValoreMagazzino, frmArticoloHistory, frmArticoloInDoc, frmSerials / frmSeriali2, frmSpeedSearch / frmSpeedSearch2 / frmNewSpeedSearch (ricerca articolo), frmGeSpe "Gestione Spedizioni" (velencodocumenti, utenti).
+
+### Pagamenti e vettori
+- frmTipoPagamento2 "Tipi di Pagamento" | pagamentitipo, documenti | **[W] pagamentitipo**. frmModalitaPagamento | pagamentimodalita.
+- frmVettori | vettori | **[W] vettori**. frmVettoriCosti | vettoricosti.
+- Pagamenti Web: frmImpostazioniBancaSella (bancasella_impostazioni_azienda), frmBancaSella (log: bancasella_log), frmPayPalImpostazioni (32k, tabella paypal_checkout_account tramite `PayPalCheckoutRepository.vb`).
+
+### E-commerce, web, export, feed
+- **frmSettaggiExport "Settaggio Export Web" (lista) e frmSettaggiExportGest (31k)** | export, export_filtri, exportcampi, vexport_filtri, varticoli | **[W] export, exportcampi** (tabelle del feed del sito). La Gest si apre dalla lista (`frmSettaggiExport.vb:39,52`), non dal menu. Il gestionale non conosce `export_opzioni` ne le routine nuove del sito.
+- frmCanaliSocial "Canali social" (29k, nuova) | aziende, social_buttons, social_buttons_rules | **[W] social_buttons**.
+- BannerWeb: frmBanner + frmBannerV2 (banner, pubblicita, bannerv2, pubblicitav2), frmSlideShow (slideshows, slideshows_parts), frmPopup, frmSfondi, frmPartners (partners, aziende), frmBollini "Vetrina Interna" (bollini_vetrina, vetrinainterna), frmListaMailing / frmMailing (mailing, 33k).
+- Mail: frmMailConfig / frmListaMailConfig | `mailconfig` (non `aziende_email_transport`), frmSendMail.
+- Marketplace: frmArticoliAmazon, frmImpostazioniAmazon, frmFeedForzato (ks_amazon_*); frmArticoliEbay, frmEbayUtilities (ks_ebay_*).
+
+### Configurazione e utilita
+- frmPermessiOperatori / frmPermessiOperatoriBase / frmDuplicaProfilo (utentitipo, profilioperatore_menubar), frmImpostaColori (sysvisualizzazione), frmImpostazioniGriglia, frmGestioneStampe, frmBackup / frmRestore, frmUnlock.
+
+### Contabilita (13 voci; tocca il sito solo in lettura di documenti*)
+- frmListaScadenze, frmIncassiePagamenti (50k), frmPN, frmInsPn, frmPartitari, frmContabilizza (legge documenti, documentipie, documentirighe), frmCorrispettivi, frmSaldi, frmFineAnno, frmRigeneraScadenza, frmConti / frmConto, frmCausaliContabili, frmPagamento / frmPagamentoM, frmScontrini, frmWiz_Scadenza, frmCollegaScadenze.
+
+### Agenti e statistiche
+- frmProvvigioni, frmLiquidazioneAgenti, frmFatturatoAgenti, frmStatisticaAgenti, frmAgenteClienti, frmAgentiClientiArticoli; frmStatistica, frmListaZone / frmZona.
+
+## 3. Problemi di usabilita (con prove)
+1. **Maschere duplicate o morte**: frmDocumento2 (459k) e frmDocumento3 (370k, `frmDocumento3.designer.vb:4375` "non ancora utilizzabile", mai istanziata); frmOfferta mai usata (`frmListaOfferte.vb:421` apre solo frmOfferta2); frmNewSpeedSearch mai usata; frmCreaBuonoSconto mai istanziata; vecchia maschera PayPal `frmPAYPALCHECKOUT_IMPOSTAZIONI AZIENDA.vb:6`.
+2. **Coppie quasi uguali**: frmBanner / frmBannerV2 (stesso titolo "Gestione Banner", `frmBannerV2.Designer.vb:1092`, `frmBanner.Designer.vb:1330`, entrambe in menu); frmSpeedSearch / frmSpeedSearch2 scelte a runtime in `frmDocumento2.vb:3990-3996`; frmPermessiOperatori e frmPermessiOperatoriBase (due voci in Policy di Accesso); frmPagamento / frmPagamentoM (entrambe "Registrazione", `frmPagamento.Designer.vb:611`, `frmPagamentoM.Designer.vb:459`); frmStatistica / frmStatisticaAgenti (stesso titolo "Statistica articoli", `Designer.vb:1264` e `1099`); frmSerials / frmSeriali2 (titolo "Seriali"); frmSettaggiExport / frmSettaggiExportGest; frmMailConfig + frmListaMailConfig + frmMailing + frmSendMail.
+3. **Funzioni sparse**: (a) spedizioni: Vettori e Spedizioni Gratis in Anagrafica, costi dentro frmVettori, Gestione Spedizioni in un gruppo a parte, Tracking fuori menu. (b) pagamenti: Tipi di Pagamento (Anagrafica), Modalita (fuori menu), Banca Sella e PayPal (Pagamenti Web), Banche (Anagrafica). (c) prezzi e promozioni: Gestione Listini (Utility), Listini Gestiti (fuori menu), Offerte e Buoni Sconto (Offerte e Promo), Spedizioni Gratis (Anagrafica). (d) sito web: BannerWeb (9 voci) piu Canali Social, Tag Articoli, Accesso Utenti Web, Impostazioni Export e Gestione Mail in Utility, Esporta Articoli in Gestione Magazzini. (e) utenti: 4 voci in 4 gruppi per la stessa maschera.
+4. **Flussi a piu finestre**: export feed = lista, poi Gest (`frmSettaggiExport.vb:39`); offerte = lista, periodo, offerta2; documento = lista, documento, ricerca articolo, scheda articolo (`frmArticoli2.vb:789`); utente web = lista utenti, frmUtente, poi frmLoginUser per riabilitare.
+5. **Nomi poco chiari**: gruppo "Utility" con 15 voci eterogenee; "Documenti-OneClick" con "Wizard", "Impostazioni Configurazioni", "Gestione Configurazioni"; "Documenti Ingresso/Uscita"; "Lista Documenti XML"; refusi ("Gesione Articoli", "Bakup Dati", "Elenco Cofigurazione Email", "Permessi Opertatori Base"); file con spazio nel nome.
+6. **Selezione fragile**: le voci si risolvono per testo (`frmMain.vb:347`, `descrizione='...'`): rinominare una voce rompe l'apertura.
+7. **Maschere monolitiche**: frmDocumento2 459k, frmArticoli2 140k, frmSchedaIn 75k: ogni correzione tocca file enormi.
+8. **Regole condivise in piu punti**: arrotondamento, numerazione e giacenze toccati nella maschera documento (`controllaArrotondamento`) oltre che in routine del database.
+
+## 4. Commit degli ultimi 60 giorni (dal 2026-09-30)
+**KeepStoreRepository2: nessuno** (ultimo 2025-08-12, "Aggiornamento e nuove implementazioni per CreaStoredProcedure").
+**KeepStoreRepo: 20 commit.** Rilevanti per il sito:
+- 2026-11-24 `1958a0f1` "#Commit dopo release 2026.11.23.1": **frmCanaliSocial.vb nuova** (scrive social_buttons e social_buttons_rules), **frmDocumento2.vb** (il rollback del documento esegue SQL salvato, operazione "sql").
+- 2026-11-23 `c2962a3c` rilascio 2026.11.23.1: frmUtente.vb.
+- 2026-11-14 `623ae588` rilascio 2026.11.14.1: HelpMe.vb.
+- 2026-11-12 `cc18e460` e `563b8645`: **maschera account PayPal** (PayPalCheckoutRepository.vb, frmPayPalImpostazioni.vb, MSqlConnection.vb).
+- 2026-11-11 `ffe59f7c` BugFix articoli (foto): frmArticoli2.vb, **frmDocumento2.vb**, HelpMe.vb; `6eea4c03` rilascio (script).
+- 2026-11-08 `0e00f2a9` fix documenti e manutenzione articoli: **frmDocumento2.vb**, frmManutenzioneArticoli.vb.
+- 2026-11-03 `5a7a0cc1`: **frmDocumento2.vb**.
+- 2026-10-29 `2f7e5077`, 10-22 `606530ae`, 10-20 `44709fe0`, 10-15 `f4595642`: frmArticoli2.vb (articoli e foto; listini mancanti).
+- 2026-10-20 `af434136`: classe FTP (upload foto).
+- 2026-11-10 `cfe68253` (scadenze negative: frmIncassiePagamenti, frmListaScadenze; non tocca il sito), 10-15 `094b6084` e `b6967775`, 10-14 `c01e4102`, 10-02 `946580a1`: ricerca multicombo e lista articoli, rettifica inventario, contabilita.
+- 2026-09-30 `8b33e921`: inizio del nuovo PayPal (frmMain, MSqlConnection).
+Nessun commit tocca schema, routine o SQL versionati (AutoStoredProcedure e MySqlSchemaAligner invariati), ne le maschere export/feed, vettori, pagamentitipo o aziende_email_transport. Eventuali campi creati a mano sul DB non sono versionati: da chiedere a Enzo. Fonti: `gh api .../commits?since=2026-09-30`, file per commit via `commits/<sha>`.
+
+## 5. Prima proposta di riorganizzazione
+Principio: 8 aree con un hub ciascuno (lista in alto, dettaglio a schede), 8 gruppi di menu invece di 20, e voci che si aprono per **chiave tecnica stabile** (NomeMaschera piu Valore) e non per testo.
+1. **Clienti e Fornitori**: una maschera Anagrafiche con filtro tipo (clienti, fornitori, agenti, operatori, casse); scheda con tab Dati / Indirizzi / Listino / Accesso web (assorbe frmLoginUser).
+2. **Catalogo**: Articoli, tassonomia (Settori, Categorie, Marche, Tag) in un albero unico, Taglie e Colori, Distinta, Foto, Unita di misura; magazzino (rettifica, valore, storia) come tab.
+3. **Prezzi e promozioni**: Listini + Listini gestiti, Offerte, Buoni sconto, Spedizione gratis in una maschera a schede con elenco "attive oggi".
+4. **Vendite e documenti**: lista documenti unica con filtro ingresso/uscita/ordini web, Vendita al banco, Wizard e Documento rapido; Preleva, Recupera, Cambia stato come azioni della lista.
+5. **Pagamenti e spedizioni**: tipi e modalita di pagamento, Banca Sella, PayPal, vettori e costi, spedizioni e tracking in un hub a tab.
+6. **Sito web**: Banner (una sola versione), Slideshow, Popup, Sfondi, Partners, Vetrina interna, Canali social, Mailing, Mail, Export/feed in un hub "Sito".
+7. **Contabilita**: lasciata com'e, solo riordinata.
+8. **Azienda e sistema**: Dati azienda, Contatori, Parametri documenti, Permessi (base e avanzati unificati), Colori, Griglie, Backup/Restore, Aggiornamenti aziende.
+Da eliminare previa conferma: frmDocumento3, frmOfferta, frmNewSpeedSearch, frmCreaBuonoSconto, vecchia maschera PayPal, voci morte (frmChiusura, frmImpostazioniGriglia), gruppi Amazon ed Ebay se dismessi.
+
+### Domande per il PO
+1. Amazon (3 voci) ed Ebay (2): ancora usati da qualche cliente o da togliere dal menu (il sito ha gia chiuso export_amazon)?
+2. Le maschere mai istanziate (frmDocumento3 e le altre) si possono cancellare dal repository del gestionale? Decide Enzo?
+3. Il nuovo menu a 8 gruppi va fatto nel gestionale (nuove righe di `sysmenuroot` e `sysmenuitems` per tutti i database) o resta un documento di indirizzo per Enzo?
+4. Gli operatori usano Banner o BannerV2? Per vettori e pagamenti preferisci un hub unico a tab o due maschere vicine?
+5. Quale area ha priorita per il sito: Sito web (export/feed, social, mail) o Pagamenti e spedizioni?
+6. Il gestionale deve conoscere le tabelle nuove del sito (`export_opzioni`, `aziende_email_transport`, `carrello`) o restano solo da web?
