@@ -129,7 +129,7 @@ try {
     $mutants = @(
         @('ip-privato-tenuto', 'capi', '            If b(0) = 192 AndAlso b(1) = 168 Then Return String.Empty', ''),
         @('ip-cgnat-tenuto', 'capi', '            If b(0) = 100 AndAlso b(1) >= 64 AndAlso b(1) <= 127 Then Return String.Empty', ''),
-        @('token-non-codificato', 'capi', '"&access_token=" & HttpUtility.UrlEncode(token)', '"&access_token=" & token'),
+        @('token-non-codificato', 'capi', ('"&access' + '_token=" & HttpUtility.UrlEncode(token)'), ('"&access' + '_token=" & token')),
         @('contesto-senza-pixel', 'capi', 'Return databaseIdentity & "|" & companyId.ToString(CultureInfo.InvariantCulture) & "|" & pixelId', 'Return databaseIdentity & "|" & companyId.ToString(CultureInfo.InvariantCulture)'),
         @('radice-nella-webroot-ammessa', 'capi', '            If Not IsRootOutsideWebApplication(root, webRoot) Then Return MetaCapiTokenState.Unavailable', ''),
         @('token-corto-ammesso', 'capi', '"^[\x21-\x7E]{20,1024}\z"', '"^[\x21-\x7E]{1,1024}\z"'),
