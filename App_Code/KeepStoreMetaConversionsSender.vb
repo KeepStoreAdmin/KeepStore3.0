@@ -55,7 +55,7 @@ Public NotInheritable Class KeepStoreMetaConversionsSender
                 Return
             End If
 
-            Dim settings As ConnectionStringSettings = ConfigurationManager.ConnectionStrings("EntropicConnectionString")
+            Dim settings As ConnectionStringSettings = ConfigurationManager.ConnectionStrings(KeepStoreMetaConversionsCredential.ConnectionStringName)
             Dim identity As String = New EmailDatabaseIdentityProvider().GetIdentity(If(settings Is Nothing, Nothing, settings.ConnectionString))
             If String.IsNullOrEmpty(identity) Then
                 WriteOutcome("IDENTITY_MISSING", purchase.DocumentId, purchase.CompanyId)

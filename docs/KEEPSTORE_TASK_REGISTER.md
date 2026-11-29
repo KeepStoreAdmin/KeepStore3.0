@@ -12,7 +12,6 @@ Tre dimensioni SEPARATE (non un solo stato): **Avanzamento** NON AVVIATO · IN C
 | EXPORT-LEGACY-RETIRE-1A | ritiro di `export.aspx` ed `export_csv.aspx` (decisione PO 29/11/2026) insieme al passaggio ai nuovi feed: dopo `feed.aspx` in produzione, maschera del gestionale aggiornata e ultimo prelievo per comparatore | IN CODA (dipende dal programma feed) | docs/EXPORT_FEED_ENGINE.md |
 | REPO-PUBLIC-EXPORT-FILES-1A | 58 vecchi feed versionati in `Public/Export/` (prezzi) in un repository pubblico: li scrive ancora `export.aspx`, quindi si tolgono con il passaggio ai nuovi feed (`EXPORT-LEGACY-RETIRE-1A`) | IN CODA (con EXPORT-LEGACY-RETIRE-1A) | docs/decisioni/LEGACY-PAGES-CLEANUP-1A.md |
 | REPO-VS-CACHE-1A | 6 file della cache di Visual Studio (`.vs/`) versionati: togliere dal repository e ignorarli | IN CODA (proposto) | docs/decisioni/LEGACY-PAGES-CLEANUP-1A.md |
-| META-CAPI-1C | script che deposita il token della Conversions API per azienda e pixel (nucleo VB compilato in memoria, ACL per uno o piu pool, `-Remove`, `-CheckOnly`, prova di parita dell'identita del database) | IN CODA (prossimo) | docs/decisioni/META-CAPI-1B.md |
 | DIAGNOSTIC-PAGE-PUBLISH-1A | `diagnostic.aspx` ritirata nel sorgente (410, PR 709): pubblicarla sul server prima delle altre (token fisso nel codice, repository pubblico): serve una deroga del PO alla CONSEGNA SERVER SOSPESA | IN CODA (decisione del PO) | docs/decisioni/LEGACY-PAGES-CLEANUP-1A.md |
 | GESTIONALE-MENU-REORG-1A | proposta di riorganizzazione delle maschere e del menu del gestionale (per PO ed Enzo) | IN CODA (domande al PO) | docs/KEEPSTORE_GESTIONALE_SCHERMATE.md |
 | KS-GOV-AGENTS-SLIM-1A | AGENTS.md piu leggero con mappa clausola per clausola (token) | IN CODA (proposto) | docs/KEEPSTORE_TEAM_E_FLUSSO.md |
@@ -33,7 +32,8 @@ Le righe «da confermare» vengono dalle frasi «NON AVVIATO» di START_HERE e R
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| META-CAPI-1B | 29/11/2026 | SOURCE | A | (questa PR) | (dal merge) | NON PUBBLICATO | Purchase inviato anche dal server (Conversions API), stesso event_id del browser, spento di default |
+| META-CAPI-1C | 29/11/2026 | SOURCE + STRUMENTI | A | (questa PR) | (dal merge) | NON PUBBLICATO (nessun token depositato) | script che deposita, verifica o toglie il token della Conversions API per azienda e pixel |
+| META-CAPI-1B | 29/11/2026 | SOURCE | A | [#711](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/711) | 914e8501 | NON PUBBLICATO | Purchase inviato anche dal server (Conversions API), stesso event_id del browser, spento di default |
 | PUBLIC-EXPORT-SQL-REMOVE-1A | 29/11/2026 | DATI | A | [#710](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/710) | 1d90dbe4 | NON PUBBLICATO (sul server va tolto anche il file) | `Public/Export/export.sql` cancellato su richiesta del PO (vecchio dump di prova, nessun riferimento nel codice) |
 | LEGACY-PAGES-CLEANUP-1A | 29/11/2026 | SOURCE | A | [#709](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/709) | 40d5d1d4 | NON PUBBLICATO | dieci pagine senza chiamanti ritirate con il ponte 410; vecchi export e vetrina restano |
 | MARKETPLACE-HUB-HANDOFF-1A | 29/11/2026 | DOCS | A | [#708](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/708) | 437e3206 | non serve | passaggio di Amazon, eBay e marketplace al progetto Marketplace Hub: `docs/KEEPSTORE_MARKETPLACE_HUB_PASSAGGIO.md` |

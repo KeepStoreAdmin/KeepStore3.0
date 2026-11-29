@@ -299,6 +299,8 @@ Public NotInheritable Class KeepStoreMetaConversionsCredential
     End Sub
 
     Public Const DefaultRoot As String = "C:\ProgramData\KeepStore\MetaConversions"
+    ' META-CAPI-1C: la connessione da cui si calcola l'identita del database (la stessa per il sito e per lo script che deposita il token).
+    Public Const ConnectionStringName As String = "EntropicConnectionString"
     Private Shared ReadOnly IdentityRegex As New Regex("^[0-9a-f]{64}\z", RegexOptions.CultureInvariant)
     Private Shared ReadOnly TokenRegex As New Regex("^[\x21-\x7E]{20,1024}\z", RegexOptions.CultureInvariant)
     Private Shared ReadOnly Domain As KeepStoreDpapiSecretDomain = KeepStoreDpapiSecretDomain.ForMetaConversionsToken()
@@ -321,32 +323,53 @@ Public NotInheritable Class KeepStoreMetaConversionsCredential
         token = Nothing
         Dim context As String = BuildContext(databaseIdentity, companyId, pixelId)
         If context.Length = 0 Then Return MetaCapiTokenState.Invalid
-        Dim clear As Byte() = Nothing
         Try
             If Not IsRootOutsideWebApplication(root, webRoot) Then Return MetaCapiTokenState.Unavailable
             Dim filePath As String = BuildPath(root, databaseIdentity, companyId, pixelId)
             If Not File.Exists(filePath) Then Return MetaCapiTokenState.Missing
             Dim envelope As Byte() = File.ReadAllBytes(filePath)
-            If KeepStoreDpapiSecretDeposit.Unprotect(Domain, envelope, context, clear) <> KeepStoreDpapiUnprotectStatus.Ok OrElse clear Is Nothing Then Return MetaCapiTokenState.Invalid
-            Dim text As String = Encoding.UTF8.GetString(clear)
-            If Not TokenRegex.IsMatch(text) Then Return MetaCapiTokenState.Invalid
-            token = text
-            Return MetaCapiTokenState.Found
+            Return CheckEnvelope(envelope, databaseIdentity, companyId, pixelId, token)
         Catch ex As UnauthorizedAccessException
             Return MetaCapiTokenState.Unavailable
         Catch ex As IOException
             Return MetaCapiTokenState.Unavailable
         Catch
             Return MetaCapiTokenState.Unavailable
+        End Try
+    End Function
+
+    ' META-CAPI-1C: la regola del token, UNA sola per il sito e per lo script che lo deposita (tramite Tools\KeepStoreMetaConversionsTokenBridge.vb).
+    Friend Shared Function IsValidTokenText(ByVal text As String) As Boolean
+        Return text IsNot Nothing AndAlso TokenRegex.IsMatch(text)
+    End Function
+
+    ' Decifratura e regola su un envelope gia in memoria: la usa Read e lo script la usa PRIMA di scrivere il file.
+    Friend Shared Function CheckEnvelope(ByVal envelope As Byte(), ByVal databaseIdentity As String, ByVal companyId As Integer, ByVal pixelId As String, ByRef token As String) As MetaCapiTokenState
+        token = Nothing
+        Dim context As String = BuildContext(databaseIdentity, companyId, pixelId)
+        If context.Length = 0 OrElse envelope Is Nothing Then Return MetaCapiTokenState.Invalid
+        Dim clear As Byte() = Nothing
+        Try
+            If KeepStoreDpapiSecretDeposit.Unprotect(Domain, envelope, context, clear) <> KeepStoreDpapiUnprotectStatus.Ok OrElse clear Is Nothing Then Return MetaCapiTokenState.Invalid
+            Dim text As String = Encoding.UTF8.GetString(clear)
+            If Not IsValidTokenText(text) Then Return MetaCapiTokenState.Invalid
+            token = text
+            Return MetaCapiTokenState.Found
+        Catch
+            Return MetaCapiTokenState.Invalid
         Finally
             If clear IsNot Nothing Then Array.Clear(clear, 0, clear.Length)
         End Try
     End Function
 
-    Friend Shared Function ProtectForFixture(ByVal token As String, ByVal databaseIdentity As String, ByVal companyId As Integer, ByVal pixelId As String) As Byte()
+    Friend Shared Function ProtectBytes(ByVal tokenBytes As Byte(), ByVal databaseIdentity As String, ByVal companyId As Integer, ByVal pixelId As String) As Byte()
         Dim context As String = BuildContext(databaseIdentity, companyId, pixelId)
         If context.Length = 0 Then Throw New ArgumentException("META_CAPI_CONTEXT_INVALID")
-        Return KeepStoreDpapiSecretDeposit.Protect(Domain, Encoding.UTF8.GetBytes(token), context)
+        Return KeepStoreDpapiSecretDeposit.Protect(Domain, tokenBytes, context)
+    End Function
+
+    Friend Shared Function ProtectForFixture(ByVal token As String, ByVal databaseIdentity As String, ByVal companyId As Integer, ByVal pixelId As String) As Byte()
+        Return ProtectBytes(Encoding.UTF8.GetBytes(token), databaseIdentity, companyId, pixelId)
     End Function
 
     Private Shared Function IsRootOutsideWebApplication(ByVal root As String, ByVal webRoot As String) As Boolean
