@@ -160,6 +160,10 @@ Partial Class PageMaster
         litMetaPixel.Text = String.Empty
         litConsentBanner.Text = String.Empty
         litGoogleSurvey.Text = String.Empty
+        ' META-CAPI-1B: il Purchase da inviare anche dal server si sceglie dentro il Try ma si invia DOPO il suo End Try (un errore della Conversions API non azzera il pixel).
+        Dim capiPurchase As KeepStoreMetaPixel.PurchaseData = Nothing
+        Dim capiPixel As String = String.Empty
+        Dim capiPath As String = String.Empty
         Try
             Dim path As String = Me.Page.AppRelativeVirtualPath
             Dim widgetScript As String = GoogleStoreWidgetScript()
@@ -200,6 +204,11 @@ Partial Class PageMaster
             litGoogleSurvey.Text = surveyScript
             ' I marcatori (Purchase, sondaggio) si consumano SOLO ora: snippet assegnato e CSP impostata (altrimenti restano per la prossima visita utile).
             If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)
+            If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then
+                capiPurchase = purchase
+                capiPixel = pixelId
+                capiPath = path
+            End If
             If survey IsNot Nothing AndAlso surveyScript.Length > 0 Then KeepStoreGoogleCustomerReviews.ClearPending(Context.Session, survey.CompanyId, survey.UtentiId, survey.DocumentId)
 
             If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then
@@ -219,6 +228,12 @@ Partial Class PageMaster
             litConsentBanner.Text = String.Empty
             litGoogleSurvey.Text = String.Empty
         End Try
+        If capiPurchase IsNot Nothing Then
+            Try
+                KeepStoreMetaConversionsSender.TrySendPurchase(Context, capiPath, capiPixel, capiPurchase)
+            Catch
+            End Try
+        End If
     End Sub
 
     Private Shared Function TryParseLoginSource(ByVal raw As String, ByVal originOnly As Boolean, ByRef source As Uri) As Boolean

@@ -74,6 +74,16 @@ Public NotInheritable Class KeepStoreConsent
         Return Version & ":" & If(accepted, "m1", "m0") & ":" & scopes & ":" & EpochOf(nowUtc).ToString(CultureInfo.InvariantCulture)
     End Function
 
+    ' META-CAPI-1B: l'epoca (secondi UTC) di una scelta v2 ben formata, oppure 0. Non dice se la scelta e valida o accettata: per quello c'e ParseValue.
+    Public Shared Function ParseEpoch(ByVal value As String) As Long
+        If value Is Nothing Then Return 0L
+        Dim m As Match = ValueRegex.Match(value)
+        If Not m.Success Then Return 0L
+        Dim epoch As Long
+        If Not Long.TryParse(m.Groups(3).Value, NumberStyles.None, CultureInfo.InvariantCulture, epoch) Then Return 0L
+        Return epoch
+    End Function
+
     ' Nessuna scelta (None) se la forma, la versione, gli ambiti o l'epoca non sono quelli attesi, se la scelta e scaduta o se l'ambito registrato non contiene TUTTI gli
     ' ambiti richiesti (che devono essere canonici e non vuoti).
     Public Shared Function ParseValue(ByVal value As String, ByVal requiredScopes As String, ByVal nowUtc As DateTime) As ConsentState

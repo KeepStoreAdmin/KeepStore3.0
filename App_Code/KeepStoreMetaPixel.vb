@@ -176,13 +176,24 @@ Public NotInheritable Class KeepStoreMetaPixel
         Return result
     End Function
 
+    ' META-CAPI-1B: valore (testo con il punto, due decimali) e id articolo di un Purchase, UNA sola regola per browser e server. False = nessun evento.
+    Public Shared Function TryGetPurchaseValues(ByVal total As Decimal, ByVal articleIds As IList(Of Integer), ByRef valueText As String, ByRef ids As List(Of Integer)) As Boolean
+        valueText = String.Empty
+        ids = New List(Of Integer)()
+        Dim rounded As Decimal = Math.Round(total, 2, MidpointRounding.AwayFromZero)
+        If rounded <= 0D OrElse rounded >= ViewContentMaxExclusive Then Return False
+        valueText = rounded.ToString("0.00", CultureInfo.InvariantCulture)
+        ids = CleanArticleIds(articleIds)
+        Return True
+    End Function
+
     ' Il totale e quello del DATABASE (documentipie.TotaleDocumento), arrotondato ai centesimi (mezzo centesimo verso l'alto) PRIMA delle soglie 0 < totale < 1.000.000.
-    ' eventID = id del documento (pronto per una futura deduplicazione). Nessun dato personale.
+    ' eventID = id del documento (lo stesso dell'evento inviato dal server: deduplicazione di Meta). Nessun dato personale.
     Public Shared Function BuildPurchaseCall(ByVal documentId As Integer, ByVal total As Decimal, ByVal articleIds As IList(Of Integer)) As String
         If documentId <= 0 Then Return String.Empty
-        Dim rounded As Decimal = Math.Round(total, 2, MidpointRounding.AwayFromZero)
-        If rounded <= 0D OrElse rounded >= ViewContentMaxExclusive Then Return String.Empty
-        Dim ids As List(Of Integer) = CleanArticleIds(articleIds)
+        Dim valueText As String = Nothing
+        Dim ids As List(Of Integer) = Nothing
+        If Not TryGetPurchaseValues(total, articleIds, valueText, ids) Then Return String.Empty
         Dim sb As New StringBuilder(PurchasePrefix)
         If ids.Count > 0 Then
             sb.Append("content_ids:[")
@@ -192,7 +203,7 @@ Public NotInheritable Class KeepStoreMetaPixel
             Next
             sb.Append("],content_type:'product',")
         End If
-        sb.Append("value:").Append(rounded.ToString("0.00", CultureInfo.InvariantCulture)).Append(",currency:'EUR'},{eventID:'").Append(documentId.ToString(CultureInfo.InvariantCulture)).Append("'});")
+        sb.Append("value:").Append(valueText).Append(",currency:'EUR'},{eventID:'").Append(documentId.ToString(CultureInfo.InvariantCulture)).Append("'});")
         Return sb.ToString()
     End Function
 

@@ -40,6 +40,11 @@ Public NotInheritable Class KeepStoreDpapiSecretDomain
         Return Create("KSEMAIL1", "KeepStore.EmailCredential.v1")
     End Function
 
+    ' META-CAPI-1B: token della Conversions API di Meta per azienda e pixel (contesto <identita database>|<azienda>|<pixel>, App_Code\KeepStoreMetaConversions.vb).
+    Friend Shared Function ForMetaConversionsToken() As KeepStoreDpapiSecretDomain
+        Return Create("KSMCAPI1", "KeepStore.MetaConversionsToken.v1")
+    End Function
+
     ' Header di esattamente 8 caratteri ASCII stampabili, etichetta KeepStore.<parti>.v<numero>. Altrimenti ArgumentException.
     Friend Shared Function Create(ByVal header As String, ByVal label As String) As KeepStoreDpapiSecretDomain
         If header Is Nothing OrElse header.Length <> 8 Then Throw New ArgumentException("DPAPI_DOMAIN_HEADER_INVALID", "header")
