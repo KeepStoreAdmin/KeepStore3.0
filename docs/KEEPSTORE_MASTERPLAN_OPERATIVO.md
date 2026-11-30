@@ -1,5 +1,9 @@
 # KeepStore Masterplan Operativo
 
+## KS-GOV-DB-OBJECTS-TAIKUN-USER-1A — 30/11/2026 — DOCS (utente di tutti gli oggetti del database)
+
+**Esito: A (solo regole, nessun file del sito).** Richiesta del PO della sera del 30/11/2026: «Anche tabelle e routine vanno create con ks_taikun, insieme alle viste.» La regola IMPORTANTE di [AGENTS](../AGENTS.md) ora vale per tabelle, indici, viste, routine, trigger ed eventi, e per tutti gli script (anche preflight, verify, dati): solo su `taikun`, PO collegato come `ks_taikun`, nessun `DEFINER` negli script, stop con l'errore di MySQL se mancano privilegi (funzioni e trigger con log binario attivo: `SUPER` o `log_bin_trust_function_creators`, errore 1419). Gli oggetti creati prima come `ADMINROOT` restano finche un task dedicato deciso dal PO non li ricrea. Note in testa alle guide di [NEWSLETTER_DB_SCRIPTS](NEWSLETTER_DB_SCRIPTS.md), [NEWSLETTER_VIEWS_DB_SCRIPTS](NEWSLETTER_VIEWS_DB_SCRIPTS.md) e [NEWSLETTER_OPTIN_DB_SCRIPTS](NEWSLETTER_OPTIN_DB_SCRIPTS.md). Fatto misurato dalle schermate del PO: `vnewsletter_destinatari` era di `ks_taikun@%`, `vnewsletter_iscritti` di `adminroot@%`; la nuova esecuzione dei due `CREATE OR REPLACE VIEW` alle 22:43 e avvenuta dalla connessione `adminroot` (titolo della finestra di SQLyog), quindi entrambe le viste vanno ricreate da una connessione `ks_taikun`.
+
 ## NEWSLETTER-DOUBLE-OPTIN-1A — 30/11/2026 — SOURCE + SCRIPT (conferma dell'indirizzo via e-mail)
 
 **Esito: A (SOURCE, non pubblicato; script del database provati sul LAB, non applicati). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5. Gate di certezza PASS.** Richiesta del PO: «la conferma dell'indirizzo va verificata via e-mail, e poi avviene la conferma».
