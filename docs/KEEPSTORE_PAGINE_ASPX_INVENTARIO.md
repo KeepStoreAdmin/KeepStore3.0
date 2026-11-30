@@ -63,6 +63,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | login.aspx | accesso | ATTIVA | 18 file | 2026-11-19 | tenere |
 | logout.aspx | uscita | ATTIVA | Page.master.vb, KeepStoreAccountTiles.vb | 2026-11-18 | tenere |
 | registrazione.aspx | registrazione nuovo cliente | ATTIVA | login.aspx, Coupon.master | 2026-11-22 | tenere |
+| newsletter-conferma.aspx | conferma dell'iscrizione alla newsletter dal link dell'e-mail (pulsante, nessuna scrittura al GET); NEWSLETTER-DOUBLE-OPTIN-1A, nessuna pagina esistente faceva questo | NUOVA | NewsletterConfirmationService.vb | 2026-11-30 | tenere |
 | registrazioneok.aspx | esito registrazione | ATTIVA | registrazione.aspx.vb | 2026-10-16 | tenere |
 | remind.aspx | richiesta recupero password | ATTIVA | login.aspx, resetpassword | 2026-11-22 | tenere |
 | resetpassword.aspx | reimposta password con codice | ATTIVA | PasswordResetTokenService.vb | 2026-06-16 | tenere |

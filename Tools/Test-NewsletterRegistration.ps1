@@ -3,6 +3,7 @@ param([switch]$SkipMutants, [switch]$SkipLab, [string]$SitePath = 'C:\Temp\KeepS
 
 # NEWSLETTER-WEB-1B. Registrazione dal sito: casella "Voglio ricevere la newsletter" NON spuntata e non obbligatoria.
 # Decisioni del PO: casella vuota = iscritto come oggi (utenti.NewsLetter = 1, consenso NON verificato); casella spuntata = iscrizione
+# (NEWSLETTER-DOUBLE-OPTIN-1A: la casella spuntata manda l'e-mail di conferma; il consenso nasce solo alla conferma, Tools/Test-NewsletterConfirmation.ps1)
 # esplicita con consenso (routine NewsletterImposta del database, origine registrazione_web), anche se l'indirizzo era disiscritto.
 # Se la routine manca (database non ancora allineato) o rifiuta, l'account si crea lo stesso. Tolta la finestra newsletter di Page.master
 # che diceva "Iscrizione completata" senza registrare nulla.
@@ -38,25 +39,19 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     }
     # S02 la casella vuota non cambia il flag del cliente (decisione del PO)
     if ($c -notmatch 'cmd\.Parameters\.AddWithValue\("\?parNewsLetter", "1"\)') { $fail.Add('S02 parNewsLetter non e piu 1') }
-    # S03 la routine si chiama solo con la casella spuntata, con iscrizione 1, consenso 1, origine registrazione_web
+    # S03 con la casella spuntata si chiede la conferma via e-mail (il consenso nasce solo alla conferma), con azienda ed e-mail della registrazione
     $call = [regex]::Match($c, '(?s)If Me\.cbNewsletter\.Checked Then\s+(.*?)End If')
     if (-not $call.Success) { $fail.Add('S03 chiamata non condizionata alla casella') }
+    elseif ($call.Groups[1].Value -notmatch 'RequestNewsletterConfirmation\(registeredCompanyId, registeredEmail\)') { $fail.Add('S03 la casella non chiede la conferma con azienda ed e-mail della registrazione') }
+    $s = [regex]::Match($c, '(?s)Private Sub RequestNewsletterConfirmation\(.*?End Sub').Value
+    if ($s -eq '') { $fail.Add('S03 manca RequestNewsletterConfirmation') }
     else {
-        $b = $call.Groups[1].Value
-        if ($b -notmatch 'RegisterNewsletterConsent\(') { $fail.Add('S03 la casella non registra il consenso') }
-    }
-    if ($c -notmatch '(?s)Private Sub RegisterNewsletterConsent\(.*?"NewsletterImposta".*?End Sub') { $fail.Add('S03 routine NewsletterImposta non chiamata') }
-    else {
-        $s = [regex]::Match($c, '(?s)Private Sub RegisterNewsletterConsent\(.*?End Sub').Value
-        if ($s -notmatch '"\?parIscritto",\s*1\)' -or $s -notmatch '"\?parConsenso",\s*1\)' -or $s -notmatch '"\?parOrigine",\s*"registrazione_web"\)') { $fail.Add('S03 parametri della routine') }
-        if ($s -notmatch '"\?parAziendeId",\s*companyId\)') { $fail.Add('S03 azienda non quella della registrazione') }
-        if ($s -notmatch '(?s)Catch ex As Exception\s+KeepStoreLog\.') { $fail.Add('S04 errore della routine non tollerato o non registrato') }
-        if ($s -match 'Throw') { $fail.Add('S04 errore della routine rilanciato') }
+        if ($s -notmatch '(?s)Catch ex As Exception\s+KeepStoreLog\.') { $fail.Add('S04 errore non tollerato o non registrato') }
+        if ($s -match 'Throw') { $fail.Add('S04 errore rilanciato') }
         if ($s -match 'KeepStoreLog\.[A-Za-z]+\([^\r\n]*email') { $fail.Add('S05 e-mail nel registro') }
         if ($s -match 'ex\.Message|ex\.ToString|KeepStoreLog\.Error') { $fail.Add('S05 eccezione nel registro') }
-        if ($s -notmatch 'Using nl As New MySqlCommand\("NewsletterImposta", conn, tx\)' -or $s -match '\bcmd\.') { $fail.Add('S09 comando non locale') }
-        if ($s -notmatch 'tx = conn\.BeginTransaction\(\)' -or $s -notmatch '(?s)If newsletterId > 0 Then\s+tx\.Commit\(\)\s+KeepStoreLog\.Info\([^\r\n]*"result=ok"\)\s+Else\s+tx\.Rollback\(\)' -or $s -notmatch '(?s)Catch ex As Exception.*?tx\.Rollback\(\)') { $fail.Add('S10 transazione della sola chiamata') }
     }
+    if ($c -match '"NewsletterImposta"') { $fail.Add('S09 la registrazione scrive ancora il consenso senza conferma') }
     # S06 ordine: dopo l'account creato, prima della e-mail di conferma
     $iAdd = $c.IndexOf('If Not AggiungiUtente(codice) Then', [StringComparison]::Ordinal)
     $iBox = $c.IndexOf('If Me.cbNewsletter.Checked Then', [StringComparison]::Ordinal)
@@ -82,16 +77,12 @@ if (-not $SkipMutants -and -not $sourceFailed) {
         @{ Id = 'M01_BOX_CHECKED'; File = 'page'; Old = 'ID="cbNewsletter" runat="server"'; New = 'ID="cbNewsletter" Checked="True" runat="server"' },
         @{ Id = 'M02_FLAG_FROM_BOX'; File = 'code'; Old = 'cmd.Parameters.AddWithValue("?parNewsLetter", "1")'; New = 'cmd.Parameters.AddWithValue("?parNewsLetter", If(Me.cbNewsletter.Checked, "1", "0"))' },
         @{ Id = 'M03_CALL_ALWAYS'; File = 'code'; Old = 'If Me.cbNewsletter.Checked Then'; New = 'If True Then' },
-        @{ Id = 'M04_NO_CONSENT'; File = 'code'; Old = '"?parConsenso", 1)'; New = '"?parConsenso", 0)' },
-        @{ Id = 'M05_WRONG_ORIGIN'; File = 'code'; Old = '"?parOrigine", "registrazione_web")'; New = '"?parOrigine", "gestionale")' },
-        @{ Id = 'M06_RETHROW'; File = 'code'; Old = 'KeepStoreLog.Info("registrazione-newsletter", "result=failed code=" & NewsletterFailureCode(ex))'; New = 'KeepStoreLog.Info("registrazione-newsletter", "result=failed code=" & NewsletterFailureCode(ex)) : Throw' },
-        @{ Id = 'M10_SHARED_CMD'; File = 'code'; Old = 'Using nl As New MySqlCommand("NewsletterImposta", conn, tx)'; New = 'Using nl As MySqlCommand = cmd' },
-        @{ Id = 'M11_NO_TRANSACTION'; File = 'code'; Old = 'tx = conn.BeginTransaction()'; New = 'tx = Nothing' },
-        @{ Id = 'M12_LOG_EXCEPTION'; File = 'code'; Old = '"result=failed code=" & NewsletterFailureCode(ex))'; New = '"result=failed " & ex.Message)' },
-        @{ Id = 'M13_COMMIT_ON_REJECT'; File = 'code'; Old = 'If newsletterId > 0 Then'; New = 'If newsletterId > -2 Then' },
+        @{ Id = 'M04_WRONG_COMPANY'; File = 'code'; Old = 'RequestNewsletterConfirmation(registeredCompanyId, registeredEmail)'; New = 'RequestNewsletterConfirmation(1, registeredEmail)' },
+        @{ Id = 'M06_RETHROW'; File = 'code'; Old = 'KeepStoreLog.Info("newsletter-conferma", "result=failed code=" & ex.GetType().Name)'; New = 'KeepStoreLog.Info("newsletter-conferma", "result=failed code=" & ex.GetType().Name) : Throw' },
+        @{ Id = 'M12_LOG_EXCEPTION'; File = 'code'; Old = '"result=failed code=" & ex.GetType().Name)'; New = '"result=failed " & ex.Message)' },
+        @{ Id = 'M14_DIRECT_CONSENT'; File = 'code'; Old = 'RequestNewsletterConfirmation(registeredCompanyId, registeredEmail)'; New = 'RequestNewsletterConfirmation(registeredCompanyId, registeredEmail) : Dim ksDirect As String = "NewsletterImposta"' },
         @{ Id = 'M07_MODAL_KEPT'; File = 'master'; Old = '</form>'; New = '<div id="ksNewsletterModal"></div></form>' },
-        @{ Id = 'M08_CATALOG_KEY_KEPT'; File = 'catalog'; Old = 'Keys("showPopup")'; New = 'Keys("showPopup", "ks_newsletter_shown")' },
-        @{ Id = 'M09_UNSUBSCRIBE'; File = 'code'; Old = '"?parIscritto", 1)'; New = '"?parIscritto", 0)' }
+        @{ Id = 'M08_CATALOG_KEY_KEPT'; File = 'catalog'; Old = 'Keys("showPopup")'; New = 'Keys("showPopup", "ks_newsletter_shown")' }
     )
     $survived = New-Object Collections.Generic.List[string]
     foreach ($mu in $mutants) {
@@ -116,28 +107,40 @@ foreach ($k in @('forward', 'rollback')) {
     if (-not $mm.Success) { throw ('script non trovato nel documento: ' + $k) }
     $mig[$k] = ($mm.Groups[1].Value -replace '\r\n', "`n")
 }
+$docOpt = Read-Repo 'docs\NEWSLETTER_OPTIN_DB_SCRIPTS.md'
+foreach ($k in @('forward', 'rollback')) {
+    $mm = [regex]::Match($docOpt, '(?s)## 20261130_NEWSLETTER_OPTIN_1A_' + $k + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
+    if (-not $mm.Success) { throw ('script delle conferme non trovato nel documento: ' + $k) }
+    $mig['opt_' + $k] = ($mm.Groups[1].Value -replace '\r\n', "`n")
+}
 function Sql-Out([string]$sql, [switch]$Write) { return ((@(Invoke-Sql $sql -Write:$Write) | ForEach-Object { [string]$_ }) -join "`n") }
 function Sql-Failed([string]$o) { return ($o -match '(?m)^stderr:' -or $o -match 'ERROR \d+' -or $o -notmatch 'client exit=0') }
-function Objects { return (Get-Scalar "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'newsletter_iscritti'), '/', (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME LIKE 'Newsletter%'), '/', (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME LIKE 'NewsletterUtenti%')) AS ksval;") }
+function Objects { return (Get-Scalar "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('newsletter_iscritti', 'newsletter_conferme')), '/', (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME LIKE 'Newsletter%'), '/', (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME LIKE 'NewsletterUtenti%')) AS ksval;") }
 function Footprint { return (Get-Scalar "SELECT CONCAT(COUNT(*), ':', COALESCE(SUM(CRC32(CONCAT_WS('|', Id, COALESCE(Email, ''), COALESCE(NewsLetter, -1)))), 0)) AS ksval FROM utenti WHERE COALESCE(Email, '') NOT LIKE 'ks.nlweb.%@example.t%';") }
 function Remove-Synthetic {
-    $sql = "DELETE l FROM login l INNER JOIN utenti u ON u.id = l.UtentiId WHERE u.Email LIKE 'ks.nlweb.%@example.t%';" +
-           " DELETE i FROM utentiindirizzi i INNER JOIN utenti u ON u.id = i.UtenteId WHERE u.Email LIKE 'ks.nlweb.%@example.t%';" +
-           " DELETE r FROM utentirapporto r INNER JOIN utenti u ON u.id = r.UtenteId WHERE u.Email LIKE 'ks.nlweb.%@example.t%';" +
-           " DELETE FROM utenti WHERE Email LIKE 'ks.nlweb.%@example.t%';"
+    # il trigger IndirizziPredefiniti_Del vieta di cancellare l'ultimo indirizzo di un cliente che esiste: prima i clienti, poi i LORO indirizzi (id raccolti prima)
+    $sql = "CREATE TEMPORARY TABLE ks_nlweb_ids AS SELECT id FROM utenti WHERE Email LIKE 'ks.nlweb.%@example.t%';" +
+           " DELETE FROM login WHERE UtentiId IN (SELECT id FROM ks_nlweb_ids);" +
+           " DELETE FROM utentirapporto WHERE UtenteId IN (SELECT id FROM ks_nlweb_ids);" +
+           " DELETE FROM utenti WHERE id IN (SELECT id FROM ks_nlweb_ids);" +
+           " DELETE FROM utentiindirizzi WHERE UtenteId IN (SELECT id FROM ks_nlweb_ids);" +
+           " DROP TEMPORARY TABLE ks_nlweb_ids;"
     if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'newsletter_iscritti';") -eq '1') { $sql += " DELETE FROM newsletter_iscritti WHERE Email LIKE 'ks.nlweb.%@example.t%';" }
+    if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'newsletter_conferme';") -eq '1') { $sql += " DELETE FROM newsletter_conferme WHERE Email LIKE 'ks.nlweb.%@example.t%';" }
     $null = Invoke-Sql $sql -Write
 }
 # Stato del cliente e della riga newsletter: NewsLetter|Iscritto/IscrittoDiretto/DisiscrittoEsplicito/ConsensoVerificato/DataConsenso/stessa azienda
 function State([string]$mail) {
     return (Get-Scalar ("SELECT CONCAT_WS('|', (SELECT GROUP_CONCAT(u.NewsLetter) FROM utenti u WHERE u.Email = '" + $mail + "'), COALESCE((SELECT CONCAT_WS('/', n.Iscritto, n.IscrittoDiretto, n.DisiscrittoEsplicito, n.ConsensoVerificato, IF(n.DataConsenso IS NULL, 'N', 'S'), IF(n.AziendeId = (SELECT MAX(u.AziendeId) FROM utenti u WHERE u.Email = '" + $mail + "'), 'A', 'X')) FROM newsletter_iscritti n WHERE n.Email = '" + $mail + "'), 'nessuna')) AS ksval;"))
 }
-$logFile = Join-Path $SitePath 'App_Data\Logs\registrazione-newsletter.log'
+$logFile = Join-Path $SitePath 'App_Data\Logs\newsletter-conferma.log'
 function Log-Text { if (Test-Path -LiteralPath $logFile) { return [IO.File]::ReadAllText($logFile) } else { return '' } }
+# richieste di conferma dell'indirizzo, in ordine: U usata / A annullata / - no (vuoto se nessuna)
+function Conf([string]$mail) { return (Get-Scalar ("SELECT COALESCE(GROUP_CONCAT(CONCAT(IF(DataUso IS NULL, '-', 'U'), IF(DataAnnullo IS NULL, '-', 'A')) ORDER BY Id), '') AS ksval FROM newsletter_conferme WHERE Email = '" + $mail + "';")) }
 function Count-Users([string]$mail) { return (Get-Scalar ("SELECT COUNT(*) AS ksval FROM utenti WHERE Email = '" + $mail + "';")) }
 
 # file del sito LAB: copia del candidato (registrazione.aspx.vb con il servizio delle citta sostituito), originali rimessi alla fine
-$siteFiles = @('registrazione.aspx', 'registrazione.aspx.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb')
+$siteFiles = @('registrazione.aspx', 'registrazione.aspx.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Put-Site([string]$rel, [string]$text) { [IO.File]::WriteAllText((Join-Path $SitePath $rel), $text, $utf8) }
@@ -183,8 +186,9 @@ try {
     $fp0 = Footprint
     $o = Sql-Out $mig['forward'] -Write
     $applied = $true
-    Check (-not (Sql-Failed $o) -and (Objects) -eq '1/3/5') 'C01 script della newsletter applicati al LAB (dal documento)'
-    foreach ($f in @('registrazione.aspx', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb')) { Put-Site $f (Read-Repo $f) }
+    $o2 = Sql-Out $mig['opt_forward'] -Write
+    Check (-not (Sql-Failed $o) -and -not (Sql-Failed $o2) -and (Objects) -eq '2/6/5') 'C01 script della newsletter e delle conferme applicati al LAB (dal documento)'
+    foreach ($f in @('registrazione.aspx', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')) { Put-Site $f (Read-Repo $f) }
     Put-Site 'registrazione.aspx.vb' $stub
 
     # R01 casella presente, non spuntata, con etichetta
@@ -197,11 +201,15 @@ try {
     $hp = Invoke-Http '/' $jar0
     Check ($hp.Status -eq 200 -and $hp.Body -notmatch 'ksNewsletterModal' -and $hp.Body -notmatch 'ks_newsletter_shown' -and $hp.Body -notmatch 'Iscrizione completata') 'R02 HOME senza la finestra newsletter'
 
-    # R03 casella spuntata: account creato, iscritto con consenso verificato, stessa azienda
+    # R03 casella spuntata: account creato, richiesta di conferma aperta, NESSUN consenso (nasce solo alla conferma dal link). Il sito LAB e in modalita
+    # cattura (KeepStoreTestIsolation, misurato il 30/11/2026): l'e-mail e intercettata, non spedita, e risulta inviata. Link e conferma: Tools/Test-NewsletterConfirmation.ps1.
+    $log0 = Log-Text
     $t1 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
     $r = Register $t1 $true
+    $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
     Check ($r.Status -eq 302 -and $r.Location -match 'registrazioneok\.aspx') ('R03a casella spuntata: registrazione riuscita (' + $r.Status + ')')
-    Check ((State $r.Mail) -eq '1|1/1/0/1/S/A') ('R03b casella spuntata: iscritto con consenso (' + (State $r.Mail) + ')')
+    Check ((State $r.Mail) -eq '1|1/0/0/0/N/A' -and (Conf $r.Mail) -eq '--') ('R03b casella spuntata: richiesta di conferma, nessun consenso (' + (State $r.Mail) + ' ' + (Conf $r.Mail) + ')')
+    Check ($added -match 'result=sent' -and $added -notmatch '(?i)example|ks\.nlweb|@') 'R03c registro: e-mail di conferma inviata (catturata sul LAB), senza indirizzo'
 
     # R04 casella vuota: iscritto come oggi, consenso NON verificato
     $t2 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -216,7 +224,7 @@ try {
     $r = Register $t3 $false
     Check ($r.Status -eq 302 -and (State $r.Mail) -eq '0|0/0/1/0/N/A') ('R05 disiscritto + casella vuota: resta disiscritto (' + (State $r.Mail) + ')')
     $r = Register $t4 $true
-    Check ($r.Status -eq 302 -and (State $r.Mail) -eq '1|1/1/0/1/S/A') ('R06 disiscritto + casella spuntata: reiscritto con consenso (' + (State $r.Mail) + ')')
+    Check ($r.Status -eq 302 -and (State $r.Mail) -eq '0|0/0/1/0/N/A' -and (Conf $r.Mail) -eq '--') ('R06 disiscritto + casella spuntata: resta disiscritto fino alla conferma (' + (State $r.Mail) + ' ' + (Conf $r.Mail) + ')')
 
     # R08 consenso gia verificato (azione esplicita prima) + casella vuota: consenso invariato
     $t6 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -229,22 +237,19 @@ try {
     $t7 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
     $r = Register $t7 $true 'example.t1'
     $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
-    Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|nessuna') ('R09a e-mail rifiutata dalla routine: account creato, nessuna iscrizione (' + $r.Status + ' ' + (State $r.Mail) + ')')
+    Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|nessuna' -and (Conf $r.Mail) -eq '') ('R09a e-mail rifiutata dalla routine: account creato, nessuna iscrizione (' + $r.Status + ' ' + (State $r.Mail) + ')')
     Check ($added -match 'result=rejected' -and $added -notmatch '(?i)example|ks\.nlweb|@') 'R09b registro: esito rifiutato, senza indirizzo'
 
-    # R10 guasto dopo l'iscrizione esplicita (ricalcolo che fallisce): tutto annullato, account creato, registro con il solo codice
-    $mm = [regex]::Match($mig['forward'], '(?s)CREATE PROCEDURE `NewsletterRicalcola`(.*?END)\$\$')
-    $inj = "DELIMITER `$`$`nDROP PROCEDURE IF EXISTS KsTestRicalcolaOrig`$`$`nCREATE PROCEDURE KsTestRicalcolaOrig" + $mm.Groups[1].Value + "`$`$`nDROP PROCEDURE IF EXISTS NewsletterRicalcola`$`$`n" +
-           "CREATE PROCEDURE NewsletterRicalcola(IN parAziendeId int, IN parEmail varchar(254))`nBEGIN`n  IF parEmail LIKE 'ks.nlweb.guasto%' AND EXISTS (SELECT 1 FROM newsletter_iscritti WHERE AziendeId = parAziendeId AND Email = NewsletterEmail(parEmail) AND IscrittoDiretto = 1) THEN`n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ks test guasto';`n  END IF;`n  CALL KsTestRicalcolaOrig(parAziendeId, parEmail);`nEND`$`$`nDELIMITER ;`n"
-    $o = Sql-Out $inj -Write
-    Check ($mm.Success -and -not (Sql-Failed $o)) 'C03 guasto iniettato nel ricalcolo (solo LAB)'
+    # R10 routine delle conferme assenti (database con la sola tabella newsletter): l'account si crea, il registro dice il codice
+    $null = Invoke-Sql "DELETE FROM newsletter_conferme WHERE Email LIKE 'ks.nlweb.%';" -Write
+    $o = Sql-Out ("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $mig['opt_rollback']) -Write
+    Check (-not (Sql-Failed $o) -and (Objects) -eq '1/3/5') 'C03 conferme tolte dal LAB (resta la tabella newsletter)'
     $log0 = Log-Text
-    $t8 = 'guasto' + [Guid]::NewGuid().ToString('N').Substring(0, 6)
+    $t8 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
     $r = Register $t8 $true
     $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
-    Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|1/0/0/0/N/A') ('R10a guasto a meta: nessun consenso rimasto, account creato (' + $r.Status + ' ' + (State $r.Mail) + ')')
-    Check ($added -match 'result=failed code=1644' -and $added -notmatch '(?i)guasto|example|@') 'R10b registro: solo il codice dell errore'
-    $null = Invoke-Sql 'DROP PROCEDURE IF EXISTS KsTestRicalcolaOrig;' -Write
+    Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|1/0/0/0/N/A') ('R10a routine delle conferme assenti: account creato, nessun consenso (' + $r.Status + ' ' + (State $r.Mail) + ')')
+    Check ($added -match 'result=failed code=1305' -and $added -notmatch '(?i)example|@') 'R10b registro: solo il codice dell errore'
 
     # R07 routine assente (database non allineato): l'account si crea lo stesso
     Remove-Synthetic
@@ -259,12 +264,15 @@ try {
 } finally {
     try { Remove-Synthetic } catch { $e2e.Add('pulizia') }
     try { $null = Invoke-Sql 'DROP PROCEDURE IF EXISTS KsTestRicalcolaOrig;' -Write } catch { }
-    if ($applied) { $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write }
-    foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($p, $original[$f]) } }
+    if ($applied) {
+        $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $mig['opt_rollback']) -Write
+        $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write
+    }
+    foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($p, $original[$f]) } elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
     try {
-        $same = ((Objects) -eq '0/0/0')
+        $same = ((Objects) -eq '0/0/0') -and ((Get-Scalar "SELECT COUNT(*) AS ksval FROM utenti WHERE Email LIKE 'ks.nlweb.%';") -eq '0')
         if ($fp0 -ne '') { $same = $same -and ((Footprint) -eq $fp0) }
-        Check $same 'C99 LAB riportato allo stato di partenza (oggetti newsletter tolti, clienti come prima, file del sito rimessi)'
+        Check $same 'C99 LAB riportato allo stato di partenza (oggetti newsletter tolti, nessun cliente di prova, clienti come prima, file del sito rimessi)'
     } catch { $e2e.Add('C99') }
     Close-LabSite
 }

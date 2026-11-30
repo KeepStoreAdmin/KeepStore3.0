@@ -165,7 +165,7 @@ Public Class __CLASS__
     Private registeredCompanyId As Integer
     Private registeredEmail As String = ""
     Public NewsletterCalls As Integer
-    Private Sub RegisterNewsletterConsent(companyId As Integer, email As String)
+    Private Sub RequestNewsletterConfirmation(companyId As Integer, email As String)
         NewsletterCalls += 1
     End Sub
     Private Sub RunAfterSave()

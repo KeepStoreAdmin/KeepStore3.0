@@ -340,6 +340,11 @@ SET @ks_s = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEM
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
+-- NEWSLETTER-DOUBLE-OPTIN-1A: con le conferme presenti (tabella newsletter_conferme) prima il loro rollback (docs/NEWSLETTER_OPTIN_DB_SCRIPTS.md)
+SET @ks_s = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'newsletter_conferme') = 0, 'DO 0', 'SELECT * FROM information_schema.KEEPSTORE_STOP_NEWSLETTER_DB_ROLLBACK_OPTIN_FIRST');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
 DROP TRIGGER IF EXISTS `NewsletterUtenti_bi`;
 DROP TRIGGER IF EXISTS `NewsletterUtenti_bu`;
 DROP TRIGGER IF EXISTS `NewsletterUtenti_ai`;

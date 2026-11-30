@@ -46,7 +46,7 @@ Public NotInheritable Class KeepStoreConsent
     ' Pagine in cui il banner NON si mostra: checkout, ritorni dai gateway, pagine con segreti nell'indirizzo e l'endpoint stesso.
     Private Shared ReadOnly ExcludedPages As String() = New String() {
         "~/ordine.aspx", "~/ordine_coupon.aspx", "~/pagamento.aspx", "~/bancasella.aspx", "~/paypalcheckout.aspx", "~/paypalpay.aspx", "~/paypalreturn.aspx",
-        "~/paypalrecheck.aspx", "~/paypalwebhook.aspx", "~/resetpassword.aspx", "~/documentidettaglio.aspx", "~/consent.aspx"}
+        "~/paypalrecheck.aspx", "~/paypalwebhook.aspx", "~/resetpassword.aspx", "~/documentidettaglio.aspx", "~/consent.aspx", "~/newsletter-conferma.aspx"}
 
     Public Shared Function EpochOf(ByVal utc As DateTime) As Long
         Return CLng(Math.Floor((utc.ToUniversalTime() - EpochOrigin).TotalSeconds))

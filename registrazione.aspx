@@ -825,6 +825,7 @@
                                 <td colspan="2" class="ks-register-newsletter" style="text-align:left; padding:8px 10px; border-top:1px dotted gray;">
                                     <%-- NEWSLETTER-WEB-1B: facoltativa e non spuntata; spuntata = iscrizione con consenso registrata dal database (NewsletterImposta) --%>
                                     <asp:CheckBox ID="cbNewsletter" runat="server" Text="Voglio ricevere la newsletter con offerte e novità (facoltativo)" />
+                                    <div class="ks-register-newsletter-hint" style="font-size:9pt; margin-left:6px;">Ti invieremo un'e-mail con un link per confermare l'iscrizione.</div>
                                 </td>
                             </tr>
                             <tr>

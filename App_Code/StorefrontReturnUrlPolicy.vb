@@ -50,6 +50,7 @@ Public NotInheritable Class StorefrontReturnUrlPolicy
         "paypalrecheck.aspx",
         "paypalreturn.aspx",
         "paypalwebhook.aspx",
+        "newsletter-conferma.aspx",
         "registrazione.aspx",
         "registrazioneok.aspx",
         "remind.aspx",

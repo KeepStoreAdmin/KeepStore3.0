@@ -7,6 +7,7 @@ Public NotInheritable Class TenantEmailMessageClassifications
     Public Const AccountRegistration As String = "ACCOUNT_REGISTRATION"
     Public Const AccountProfileUpdated As String = "ACCOUNT_PROFILE_UPDATED"
     Public Const PasswordReset As String = "PASSWORD_RESET"
+    Public Const NewsletterConfirmation As String = "NEWSLETTER_CONFIRMATION"
     Public Const ContactRequest As String = "CONTACT_REQUEST"
     Public Const AdministrativeNotification As String = "ADMINISTRATIVE_NOTIFICATION"
     Public Const DocumentDelivery As String = "DOCUMENT_DELIVERY"

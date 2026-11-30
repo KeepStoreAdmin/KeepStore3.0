@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## NEWSLETTER-DOUBLE-OPTIN-1A — 30/11/2026 — SOURCE + SCRIPT (conferma dell'indirizzo via e-mail)
+
+**Esito: A (SOURCE, non pubblicato; script del database provati sul LAB, non applicati). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5. Gate di certezza PASS.** Richiesta del PO: «la conferma dell'indirizzo va verificata via e-mail, e poi avviene la conferma».
+- **Fatto:** casella spuntata alla registrazione = richiesta nel database (`NewsletterConfermaRichiedi`, solo l'impronta SHA-256 del codice) ed e-mail con il link dell'URL canonico dell'azienda; pagina nuova `newsletter-conferma.aspx`: il GET mostra solo il pulsante, il POST conferma (`NewsletterConfermaEsegui` -> `NewsletterImposta` con consenso) in una transazione e torna senza il codice. Fino alla conferma il cliente resta «come la casella vuota»; un indirizzo disiscritto resta disiscritto. Regole nel database: 7 giorni, al massimo 3 richieste in 24 ore, una sola aperta, invio fallito = annullata solo quella, disiscritto dopo la richiesta = rifiuto, non confermate cancellate 30 giorni dopo la scadenza. Rollback della tabella newsletter fermato finche esistono le conferme.
+- **Revisione ChatGPT:** eseguita. Accolti i tre bloccanti (atomicita, revoca della sola richiesta, prova del link vero), limite, casi HTTP. **Revisione Claude (Opus):** eseguita. Accolti: ordine iscrizione -> consumo condizionato, colonna di annullamento, URL canonico e controllo dell'azienda dell'host, niente `AntiCsrfPage`, «gia confermata», guardia nel rollback. Scartato: vincolo UNIQUE con colonna generata (programma di Enzo non provato).
+- **Test:** `Tools/Test-NewsletterOptinDb.ps1` (24 controlli, 6 mutazioni sul LAB), `Tools/Test-NewsletterConfirmation.ps1` (harness col servizio reale e invio finto, link letto dall'e-mail, GET/POST sul sito LAB; 12 mutazioni), `Tools/Test-NewsletterRegistration.ps1` aggiornato (9 mutazioni). Il sito LAB e in modalita cattura delle e-mail (misurato).
+- **Limiti:** e-mail reale provata solo dopo la pubblicazione; sul LAB il referrer della pagina non si misura (modulo di sicurezza piu vecchio nella copia LAB: lista provata dal sorgente); nessun link di disiscrizione nelle campagne (task separato).
+
 ## NEWSLETTER-WEB-1B — 30/11/2026 — SOURCE (casella newsletter alla registrazione)
 
 **Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5. Gate di certezza PASS.** Richiesta del PO: avviare la casella della newsletter in registrazione. Decisione del PO (30/11/2026): casella vuota = iscritto come oggi (consenso non verificato); spuntata = iscrizione esplicita con consenso (routine `NewsletterImposta`, reiscrive anche un indirizzo disiscritto).

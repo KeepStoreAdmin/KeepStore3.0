@@ -186,6 +186,11 @@ Public NotInheritable Class KeepStoreEmailSubjects
         Return Company(companyName) & " - Reimposta la password"
     End Function
 
+    ' NEWSLETTER-DOUBLE-OPTIN-1A
+    Public Shared Function NewsletterConfirmation(ByVal companyName As String) As String
+        Return Company(companyName) & " - Conferma l'iscrizione alla newsletter"
+    End Function
+
     Public Shared Function PasswordChanged(ByVal companyName As String) As String
         Return Company(companyName) & " - Password aggiornata"
     End Function
@@ -428,6 +433,39 @@ Public NotInheritable Class KeepStorePasswordEmailMessages
         Next
 
         Return ""
+    End Function
+End Class
+
+' NEWSLETTER-DOUBLE-OPTIN-1A: e-mail con il link per confermare l'iscrizione (il consenso nasce solo dalla conferma nella pagina del link).
+Public NotInheritable Class KeepStoreNewsletterEmailMessages
+    Private Sub New()
+    End Sub
+
+    Public Shared Function RenderConfirmation(ByVal brand As KeepStoreEmailBrandInfo,
+                                              ByVal displayName As String,
+                                              ByVal confirmUrl As String,
+                                              ByVal validityDays As Integer) As KeepStoreEmailRenderResult
+        If brand Is Nothing Then
+            brand = New KeepStoreEmailBrandInfo()
+        End If
+
+        Dim cleanName As String = If(String.IsNullOrWhiteSpace(displayName), "cliente", displayName.Trim())
+        Dim model As New KeepStoreEmailMessageModel()
+        model.Brand = brand
+        model.Recipient.DisplayName = cleanName
+        model.Title = "Conferma l'iscrizione alla newsletter"
+        model.StatusBadge = "Newsletter"
+        model.Preheader = "Un clic per confermare che vuoi ricevere la newsletter."
+        model.Intro = "Gentile " & cleanName & ", durante la registrazione hai chiesto di ricevere la nostra newsletter con offerte e novità."
+        model.BodyLines.Add("Per completare l'iscrizione conferma il tuo indirizzo con il pulsante qui sotto. Il link resta valido per " & validityDays.ToString(System.Globalization.CultureInfo.InvariantCulture) & " giorni.")
+        model.BodyLines.Add("Se non sei stato tu, ignora questa email: senza conferma l'iscrizione non viene attivata.")
+        model.ActionIntro = "Il link e personale: non inoltrarlo."
+        model.ActionLink = New KeepStoreEmailActionLink()
+        model.ActionLink.Text = "Conferma l'iscrizione"
+        model.ActionLink.Url = confirmUrl
+        model.FooterNote = "Comunicazione automatica di servizio inviata a seguito della richiesta fatta sul sito."
+
+        Return KeepStoreEmailRenderer.Render(model)
     End Function
 End Class
 
