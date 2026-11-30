@@ -160,6 +160,14 @@ Public Class __CLASS__
         MailCalls += 1
         If MailThrows Then Throw New InvalidOperationException("SYNTHETIC-MAIL-FAILURE")
     End Sub
+    ' NEWSLETTER-WEB-1B: casella non spuntata e consenso finto (nessun database): il percorso dopo il salvataggio resta quello di prima.
+    Public ReadOnly cbNewsletter As New CheckBox()
+    Private registeredCompanyId As Integer
+    Private registeredEmail As String = ""
+    Public NewsletterCalls As Integer
+    Private Sub RegisterNewsletterConsent(companyId As Integer, email As String)
+        NewsletterCalls += 1
+    End Sub
     Private Sub RunAfterSave()
         Dim codice As Integer = 1
 __POSTSAVE__

@@ -12,6 +12,9 @@ Partial Class registrazione
     Dim conn As New MySqlConnection
     Dim cmd As New MySqlCommand
     Dim strSql As String = ""
+    ' NEWSLETTER-WEB-1B: azienda ed e-mail scritte da Newutenti in questa richiesta
+    Private registeredCompanyId As Integer = 0
+    Private registeredEmail As String = ""
 	Dim cityRegistry As New CityRegistry.CityRegistrySoapClient
 	
 	Enum Panel
@@ -595,6 +598,12 @@ Partial Class registrazione
                 Return
             End If
 
+            ' NEWSLETTER-WEB-1B: casella vuota = nessuna chiamata (il cliente resta iscritto come oggi, consenso non verificato);
+            ' spuntata = iscrizione esplicita con consenso. Un errore qui non ferma la registrazione: l'account e gia creato.
+            If Me.cbNewsletter.Checked Then
+                RegisterNewsletterConsent(registeredCompanyId, registeredEmail)
+            End If
+
             Try
                 'Invio l'email di registrazione effettuata
                 Email("Conferma registrazione al sito ", 1)
@@ -733,6 +742,10 @@ Partial Class registrazione
                 Return False
             End If
 
+            ' NEWSLETTER-WEB-1B: azienda ed e-mail ESATTAMENTE quelle scritte da Newutenti, per il consenso alla newsletter.
+            registeredCompanyId = assignment.CompanyId
+            registeredEmail = Me.tbEmail.Text.ToString.Trim.ToLower
+
             'If (tbRagioneSocialeA.Text.ToString.Trim <> "") Or (tbNomeA.Text.ToString.Trim <> "") Then
             AggiungiUtenteIndirizzo(Session("UTENTIID"))
             'End If
@@ -743,6 +756,54 @@ Partial Class registrazione
             AggiungiLogin(Session("UTENTIID"))
 
             Return True
+    End Function
+
+    ' NEWSLETTER-WEB-1B. Iscrizione esplicita con consenso: la regola sta nel database (routine NewsletterImposta), il sito la chiama soltanto.
+    ' Comando LOCALE (cmd della pagina puo avere parametri rimasti da un passo precedente che ha assorbito un errore), transazione attorno
+    ' alla sola chiamata (la routine fa piu istruzioni: un errore a meta non lascia un consenso parziale), successo solo con Id > 0.
+    ' Il registro non contiene mai l'eccezione ne l'indirizzo: solo l'esito e un codice numerico (messaggi MySQL possono nominare database e utenti).
+    Private Sub RegisterNewsletterConsent(ByVal companyId As Integer, ByVal email As String)
+        Dim tx As MySqlTransaction = Nothing
+        Try
+            If companyId <= 0 OrElse String.IsNullOrEmpty(email) Then
+                KeepStoreLog.Info("registrazione-newsletter", "result=rejected code=input")
+                Return
+            End If
+            tx = conn.BeginTransaction()
+            Dim newsletterId As Integer = 0
+            Using nl As New MySqlCommand("NewsletterImposta", conn, tx)
+                nl.CommandType = CommandType.StoredProcedure
+                nl.Parameters.AddWithValue("?parAziendeId", companyId)
+                nl.Parameters.AddWithValue("?parEmail", email)
+                nl.Parameters.AddWithValue("?parIscritto", 1)
+                nl.Parameters.AddWithValue("?parOrigine", "registrazione_web")
+                nl.Parameters.AddWithValue("?parConsenso", 1)
+                nl.Parameters.Add("?parRetVal", MySqlDbType.Int32).Direction = ParameterDirection.Output
+                nl.ExecuteNonQuery()
+                Integer.TryParse(Convert.ToString(nl.Parameters("?parRetVal").Value), newsletterId)
+            End Using
+            If newsletterId > 0 Then
+                tx.Commit()
+                KeepStoreLog.Info("registrazione-newsletter", "result=ok")
+            Else
+                tx.Rollback()
+                KeepStoreLog.Info("registrazione-newsletter", "result=rejected code=" & newsletterId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            End If
+        Catch ex As Exception
+            KeepStoreLog.Info("registrazione-newsletter", "result=failed code=" & NewsletterFailureCode(ex))
+            Try
+                If tx IsNot Nothing AndAlso tx.Connection IsNot Nothing Then tx.Rollback()
+            Catch
+            End Try
+        Finally
+            If tx IsNot Nothing Then tx.Dispose()
+        End Try
+    End Sub
+
+    Private Shared Function NewsletterFailureCode(ByVal ex As Exception) As String
+        Dim mysqlEx As MySqlException = TryCast(ex, MySqlException)
+        If mysqlEx IsNot Nothing Then Return mysqlEx.Number.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        Return ex.GetType().Name
     End Function
 
     Protected Sub AggiungiUtenteRapporto(ByVal aziendaId As Integer, ByVal utenteId As String)

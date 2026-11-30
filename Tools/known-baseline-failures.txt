@@ -33,7 +33,7 @@ Test-OrderDocumentNumberOut # preflight "LF line endings only": la copia di lavo
 Test-OrderConcurrencyLab # SESSION_A_NEVER_SIGNALLED sul LAB di questa macchina (verificato su 4fa056b2)
 Test-CartRecommendationsCommercial # richiede il parametro obbligatorio EvidenceDirectory: l'harness non lo passa (verificato su d4f5bdba)
 Test-KeepStoreTenantOnboarding # richiede parametri obbligatori (CanonicalUrl, HomePath, CatalogPath, ProductPath, PrivatePaths): non eseguibile dall'harness (verificato su d4f5bdba)
-Test-RegistrationPostSaveRouting # richiede il parametro obbligatorio EvidenceDirectory: l'harness non lo passa (verificato su d4f5bdba)
+Test-RegistrationPostSaveRouting # richiede il parametro obbligatorio EvidenceDirectory: l'harness non lo passa (verificato su d4f5bdba); con il parametro fallisce sul pin "only helper, PreInit and authorized post-save route changed" contro la baseline storica 44588358 (verificato su 5e04363d, worktree pulito)
 Test-LabCartCheckoutSmoke # S01_LOGIN_SYNTHETIC_USER: serve il sito LAB acceso con l'utente sintetico (verificato su d4f5bdba, worktree pulito)
 Test-LabAvailabilityVisitorRule # V05_PRODUCT_SHOWS_WORDS synthetic=0: serve il sito LAB con i dati sintetici (verificato su d4f5bdba, worktree pulito)
 Test-AccountOrderContinuity # richiede -EvidenceDirectory (nuova cartella in TEMP); e con la cartella fallisce gia sulla stable con OUTSIDE_PAYMENT_PRESENTATION_CHANGED documenti.aspx.vb: il confronto con una base vecchia (verificato su 8541cf57, worktree pulito) | dopo KS-DASHBOARD-ORDERS-1B (2026-11-18) fallisce prima, con METHOD_NOT_UNIQUE GetPaymentStatusLabel in myaccount.aspx.vb (funzioni dell elenco recente rimosse)

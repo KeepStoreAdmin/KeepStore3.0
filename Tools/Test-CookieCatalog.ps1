@@ -49,7 +49,7 @@ function Run-Unit($set, [string]$mode) {
 $expectedWrites = [ordered]@{
     'App_Code\AntiCsrfPage.vb' = '2,0'; 'App_Code\KeepStoreConsent.vb' = '6,0'; 'App_Code\KeepStoreSignInSessionRenew.vb' = '3,0'; 'App_Code\KeepStoreStaySignedInWeb.vb' = '5,0'
     'App_Code\PersistentAnonymousCartLifecycleService.vb' = '3,0'; 'App_Code\PersistentAnonymousCartLoginMergeService.vb' = '2,0'; 'App_Code\PersistentAnonymousCartMutationActivation.vb' = '2,0'
-    'Page.master' = '0,1'; 'Page.master.vb' = '5,0'; 'articolo.aspx.vb' = '4,0'; 'listino-catalogo.aspx' = '0,1'; 'listino-catalogo.aspx.vb' = '2,0'; 'login.aspx.vb' = '2,0'
+    'Page.master.vb' = '5,0'; 'articolo.aspx.vb' = '4,0'; 'listino-catalogo.aspx' = '0,1'; 'listino-catalogo.aspx.vb' = '2,0'; 'login.aspx.vb' = '2,0'
     'Public\assets\keepstore\js\cart-ui.js' = '0,1'; 'Public\assets\keepstore\js\catalog-product-flow.js' = '0,1'; 'Public\assets\keepstore\js\checkout-ui.js' = '0,4'
     'Public\assets\keepstore\js\keepstore-cart-state.js' = '0,2'; 'Public\assets\keepstore\js\keepstore-product.js' = '0,1'; 'Public\assets\keepstore\js\keepstore-recently-viewed.js' = '0,2'
     'Public\assets\keepstore\js\ks-page-flags.js' = '0,2'; 'Public\assets\keepstore\js\main.js' = '0,1'
