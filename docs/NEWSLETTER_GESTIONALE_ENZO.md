@@ -69,13 +69,16 @@ Il programma deve portare: tabella `newsletter_iscritti` (con indici e vincolo),
 | IscrittoDiretto | int (0/1) | no | 0 | iscrizione esplicita (tab o sito) |
 | DisiscrittoEsplicito | int (0/1) | no | 0 | disiscrizione esplicita: la spunta della scheda non la annulla |
 | ConsensoVerificato | int (0/1) | no | 0 | consenso esplicito registrato |
-| Origine | varchar(30) ascii | no | utenti | import_utenti, utenti, gestionale, registrazione_web, modulo_web |
+| Origine | varchar(30) ascii | no | utenti | dove e nata la riga, non cambia piu: quasi sempre `utenti` (la crea il database appena esiste un cliente) o `import_utenti`; `gestionale`, `registrazione_web`, `modulo_web` solo per un indirizzo senza cliente |
 | DataIscrizione | datetime | si | NULL | ultima iscrizione (NULL per gli importati: data non nota) |
 | DataDisiscrizione | datetime | si | NULL | ultima disiscrizione |
 | DataConsenso | datetime | si | NULL | quando il consenso e stato registrato |
 | DataModifica | timestamp | no | adesso, aggiornata | ultima modifica della riga |
 | CodiceDisiscrizione | char(32) ascii_bin | no | casuale | per un futuro link «disiscriviti» (non mostrarlo) |
 | Note | varchar(250) | si | NULL | nota libera |
+| OrigineConsenso | varchar(30) ascii, collation ascii_general_ci | si | NULL | da dove e arrivato l'ultimo consenso (`registrazione_web` = link e-mail confermato, `gestionale` = tab «Iscritti newsletter», `modulo_web`); NULL = nessun consenso dopo `NEWSLETTER-ORIGIN-1A` o provenienza non nota. Lo scrive solo `NewsletterImposta` (con consenso = 1), insieme a `DataConsenso`; in coda alla tabella e alla vista `vnewsletter_iscritti`. Script: [NEWSLETTER_ORIGIN_DB_SCRIPTS](NEWSLETTER_ORIGIN_DB_SCRIPTS.md) |
+
+**Campo nuovo `OrigineConsenso` (NEWSLETTER-ORIGIN-1A, 01/12/2026).** Sugli altri database il programma di allineamento aggiunge la colonna nella stessa posizione e porta la routine `NewsletterImposta` e la vista `vnewsletter_iscritti` nuove; dopo, ridare `EXECUTE` su `NewsletterImposta` agli account del sito e del gestionale se diversi da quello che ha creato la routine. Nel tab «Iscritti newsletter» la colonna si puo mostrare con didascalia «Provenienza consenso» (vuota = non nota).
 
 ## Appendice B - Difetti gia presenti, non toccati
 - Le viste `1_pubblico` ... `10_webaffare` non filtravano per azienda (su `taikun` `10_webaffare` univa 6.602 iscritti di Azienda 2 e 13 di Azienda 1): **risolto** da `NEWSLETTER-VIEWS-1A` (viste tolte su decisione del PO, sostituite da `vnewsletter_destinatari`).

@@ -14,6 +14,8 @@ Regola IMPORTANTE del PO del 30/11/2026 ([AGENTS](../AGENTS.md), «Oggetti del d
 
 **Dopo il forward.** Ricreare una routine cancella i permessi `EXECUTE` dati su di essa ad altri account: se il sito usa un account diverso da `ks_taikun`, ridargli `EXECUTE` su `NewsletterImposta` (oggi il sito che la chiama non e ancora pubblicato) e, quando saranno applicate, sulle routine di [NEWSLETTER_OPTIN_DB_SCRIPTS](NEWSLETTER_OPTIN_DB_SCRIPTS.md).
 
+**Dopo [NEWSLETTER_ORIGIN_DB_SCRIPTS](NEWSLETTER_ORIGIN_DB_SCRIPTS.md) questi script non si rieseguono** (01/12/2026): `NewsletterImposta` ha un testo nuovo e il forward si fermerebbe sul controllo iniziale senza cambiare nulla (giusto: riscriverebbe la routine vecchia). ORIGIN si applica DOPO questi script e lo controlla da solo.
+
 **Se il forward si ferma.** Un errore su `information_schema.KEEPSTORE_STOP_NEWSLETTER_OWNER_PRECONDITION` vuol dire che qualcosa non e come previsto (un oggetto con un testo diverso, un trigger non ultimo, impostazioni miste): nulla e cambiato, mandare la schermata del preflight. Un errore a meta (per esempio dopo la cancellazione di una routine): chiudere la connessione, riaprirla come `ks_taikun` e rieseguire il forward preceduto da `SET @KeepStoreRepairNewsletterOwner = 1;`: ricrea cio che manca.
 
 **Altri database.** Gli script sono uguali per tutti i database KeepStore (nessun nome di database, cliente o account, nessun `DEFINER`), ma gli altri database li allinea Enzo con il suo programma, con l'utente giusto per ciascuno: nessuna esecuzione da parte del PO.

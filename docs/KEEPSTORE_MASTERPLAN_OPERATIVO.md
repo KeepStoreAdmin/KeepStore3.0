@@ -1,5 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## NEWSLETTER-ORIGIN-1A — 01/12/2026 — DOCS + STRUMENTI (provenienza del consenso alla newsletter)
+
+**Esito: A (script del database, non applicati). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Campo nuovo `OrigineConsenso` in `newsletter_iscritti`: la provenienza dell'ultimo consenso (`registrazione_web` quando il cliente conferma il link e-mail, `gestionale` dal tab di Enzo), scritta da `NewsletterImposta` insieme a `DataConsenso`; `Origine` resta dove e nata la riga. Script in `docs/NEWSLETTER_ORIGIN_DB_SCRIPTS.md` (preflight, forward, verify, rollback), decisione in `docs/decisioni/NEWSLETTER-ORIGIN-1A.md`.
+
+**Fatti e causa.** `NewsletterImposta` scriveva l'origine solo alla nascita della riga (`ON DUPLICATE KEY UPDATE Id = Id`) e la riga di un cliente la crea il trigger con `utenti`: sul LAB un consenso confermato dal link restava `utenti` senza provenienza (riprodotto). Nessun lettore della tabella nei due repository del gestionale; il programma di Enzo aggiunge la colonna nella stessa posizione.
+
+**Revisioni.** ChatGPT: eseguita — accolto: colonna nullable, nessun recupero dello storico (attribuzione errata e falso -5 per `DataModifica`), rollback coerente, VIEWS fra i prerequisiti; scartato: prova dell'origine oltre 30 caratteri (comportamento invariato). Claude Opus: eseguita — accolto: ORIGIN solo dopo OWNER (10 oggetti dell'utente collegato, OWNER non riesegue), rollback con routine compatibile che azzera la provenienza, vista aggiornata, normalizzazione unica, controllo del verify. Gate di certezza: PASS.
+
+**Prove.** `Tools/Test-NewsletterOriginDb.ps1` sul LAB sopra TABLE, VIEWS e DOUBLE-OPTIN veri: rosso prima (provenienza vuota), percorsi veri, ripresa, arresti senza scrivere, rollback e forward di nuovo, mutazioni.
+
+**Limiti e residuo (NON AVVIATO).** Un solo account e log binario spento sul LAB (proprietario e permessi reali li controllano preflight e verify su `taikun`). Ordine su `taikun`: TABLE, VIEWS, OWNER (dopo che Enzo sistema `ks_taikun`), OPTIN, ORIGIN; poi `EXECUTE` su `NewsletterImposta` agli account del sito e del gestionale se diversi. Nessun file del sito. CONSEGNA SERVER SOSPESA.
+
 ## REGISTRATION-EMAIL-TRIM-1A — 01/12/2026 — SOURCE (e-mail doppie e P.IVA in registrazione)
 
 **Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** In registrazione il controllo «Email già esistente» cerca ora l'e-mail come si salva (spazi ai lati tolti, minuscole), anche fra le vecchie salvate con spazi; chi compila la P.IVA torna a registrarsi. Solo `registrazione.aspx.vb`; nessun database. Decisione: [docs/decisioni/REGISTRATION-EMAIL-TRIM-1A.md](decisioni/REGISTRATION-EMAIL-TRIM-1A.md).
