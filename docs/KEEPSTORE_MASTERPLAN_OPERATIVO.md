@@ -1,5 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## REGISTRATION-EMAIL-TRIM-1A — 01/12/2026 — SOURCE (e-mail doppie e P.IVA in registrazione)
+
+**Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** In registrazione il controllo «Email già esistente» cerca ora l'e-mail come si salva (spazi ai lati tolti, minuscole), anche fra le vecchie salvate con spazi; chi compila la P.IVA torna a registrarsi. Solo `registrazione.aspx.vb`; nessun database. Decisione: [docs/decisioni/REGISTRATION-EMAIL-TRIM-1A.md](decisioni/REGISTRATION-EMAIL-TRIM-1A.md).
+
+**Fatti e causa.** Controllo con l'e-mail grezza e colonna `utf8mb4_0900_ai_ci` NO PAD: uno spazio ai lati (ammesso dal validatore `[\s]*`) scavalcava il doppione. Piu grave, trovato dai revisori e misurato: il comando condiviso della pagina riceveva un secondo `?Piva` (`MySql.Data 8.0.33`: «already been defined», anche dopo `Dispose`), inghiottito dal `Catch` vuoto: sul LAB un'azienda con P.IVA finiva su pagina 200 senza account ne messaggio.
+
+**Revisioni.** ChatGPT: eseguita — accolto: parametri del comando condiviso, normalizzazione storica (`ToLower` con cultura fissa it-IT, non `ToLowerInvariant`), oracolo con spazio finale, maiuscole e confronto binario, validatore esistente (audit corretto); scartato: `AggiornaDati` (senza chiamanti). Claude Opus: eseguita — accolto: `Clear()` in ControllaEmail (la parametrizzazione dell'azienda avrebbe rotto anche i privati), ramo P.IVA nello stesso task, R15/R16 per le aziende. Gate di certezza: PASS.
+
+**Prove.** `Tools/Test-NewsletterRegistration.ps1`: S10-S12, mutazioni 16/16; LAB R11-R16 (doppioni con spazi, maiuscole, vecchio indirizzo con spazio finale, azienda con P.IVA) rossi prima R11b/R13/R15/R16, verdi dopo; test correlati.
+
+**Limiti e residuo (NON AVVIATO).** Il LAB risponde a una sola azienda. Restano ad AUTH-EMAIL-UNIQUE-1A la gara fra due registrazioni, il cambio e-mail in «Dati account» e i 95 gruppi di e-mail doppie gia esistenti. Non si sa da quando il sito pubblicato abbia il guasto della P.IVA. **Alla consegna futura:** `registrazione.aspx.vb`. CONSEGNA SERVER SOSPESA.
+
 ## NEWSLETTER-DB-OWNER-1A — 30/11/2026 — DOCS + SCRIPT (oggetti della newsletter con il proprietario ks_taikun)
 
 **Esito: A (script provati sul LAB, NON applicati a taikun; nessun file del sito). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta del PO: ricreare come `ks_taikun` funzione, routine e trigger creati come `adminroot` il 29-30/11. Nuovo [NEWSLETTER_OWNER_DB_SCRIPTS](NEWSLETTER_OWNER_DB_SCRIPTS.md) (preflight, forward, verify): stessi corpi di TABLE-1A e VIEWS-1A, proprietario = utente collegato, nessun dato cambia.

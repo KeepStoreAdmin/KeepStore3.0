@@ -690,7 +690,7 @@ Partial Class registrazione
 			else 
 				cmd.Parameters.AddWithValue("?parFax", dbNull.value)
 			end if
-            cmd.Parameters.AddWithValue("?parEmail", Me.tbEmail.Text.ToString.Trim.ToLower)
+            cmd.Parameters.AddWithValue("?parEmail", RegistrationEmail())
             cmd.Parameters.AddWithValue("?parListino", assignment.InitialPriceListId)
             cmd.Parameters.AddWithValue("?parUrl", Me.tbSito.Text.ToString.Trim)
             cmd.Parameters.AddWithValue("?parPrivacy", "1")
@@ -744,7 +744,7 @@ Partial Class registrazione
 
             ' NEWSLETTER-WEB-1B: azienda ed e-mail ESATTAMENTE quelle scritte da Newutenti, per il consenso alla newsletter.
             registeredCompanyId = assignment.CompanyId
-            registeredEmail = Me.tbEmail.Text.ToString.Trim.ToLower
+            registeredEmail = RegistrationEmail()
 
             'If (tbRagioneSocialeA.Text.ToString.Trim <> "") Or (tbNomeA.Text.ToString.Trim <> "") Then
             AggiungiUtenteIndirizzo(Session("UTENTIID"))
@@ -931,7 +931,11 @@ Partial Class registrazione
         If tbPartitaIva.Text <> "" Then
             cmd.Connection = conn
             cmd.CommandType = CommandType.Text
-            cmd.CommandText = "Select id from vlogin where AziendeID=" & aziendaId & " and (Piva=?Piva )"
+            ' REGISTRATION-EMAIL-TRIM-1A: il comando e condiviso con ControllaUser, che ha gia aggiunto ?aziendaId e ?Piva (lo username): senza
+            ' toglierli il connettore rifiutava il secondo ?Piva ("already been defined") e chi compilava la P.IVA non si registrava.
+            cmd.Parameters.Clear()
+            cmd.CommandText = "Select id from vlogin where AziendeID=?aziendaId and (Piva=?Piva )"
+            cmd.Parameters.AddWithValue("?aziendaId", aziendaId)
             cmd.Parameters.AddWithValue("?Piva", Me.tbPartitaIva.Text)
 
             Dim dr As MySqlDataReader = cmd.ExecuteReader()
@@ -958,10 +962,13 @@ Partial Class registrazione
     End Sub
 
     Public Sub ControllaEmail(ByVal aziendaId As Integer)
-
+        ' REGISTRATION-EMAIL-TRIM-1A: si tolgono i parametri dei controlli precedenti (comando condiviso) e si cerca l'e-mail come si salva
+        ' (RegistrationEmail), anche fra quelle salvate in passato con spazi ai lati (TRIM); le maiuscole non contano (collation della colonna).
+        cmd.Parameters.Clear()
         cmd.CommandType = CommandType.Text
-        cmd.CommandText = "Select id from vlogin where AziendeID=" & aziendaId & " and (Email=?Email )"
-        cmd.Parameters.AddWithValue("?Email", Me.tbEmail.Text)
+        cmd.CommandText = "Select id from vlogin where AziendeID=?aziendaId and (TRIM(Email)=?Email )"
+        cmd.Parameters.AddWithValue("?aziendaId", aziendaId)
+        cmd.Parameters.AddWithValue("?Email", RegistrationEmail())
 
         Dim dr As MySqlDataReader = cmd.ExecuteReader()
         dr.Read()
@@ -991,7 +998,7 @@ Partial Class registrazione
             cmd.Parameters.AddWithValue("?parUtentiId", UtenteId)
             cmd.Parameters.AddWithValue("?parUsername", Me.tbUsername.Text.ToString.Trim.ToLower)
             cmd.Parameters.AddWithValue("?parPassword", Me.tbPassword.Text.ToString.Trim)
-            cmd.Parameters.AddWithValue("?parEmail", Me.tbEmail.Text.ToString.Trim.ToLower)
+            cmd.Parameters.AddWithValue("?parEmail", RegistrationEmail())
             cmd.Parameters.AddWithValue("?parCognomeNome", Me.tbRagioneSociale.Text.ToString.Trim.ToUpper)
             cmd.Parameters.AddWithValue("?parUltimoAccesso", System.DateTime.Now)
             cmd.Parameters.AddWithValue("?parUltimoIp", Me.Request.UserHostAddress)
@@ -1119,6 +1126,12 @@ Partial Class registrazione
         Catch
             Return ""
         End Try
+    End Function
+
+    ' REGISTRATION-EMAIL-TRIM-1A: l'e-mail della registrazione come si salva (spazi ai lati tolti, minuscole con la cultura del sito, fissa it-IT
+    ' nel web.config): la stessa per il controllo dei doppioni (ControllaEmail) e per le scritture (Newutenti, Newlogin, newsletter).
+    Private Function RegistrationEmail() As String
+        Return Me.tbEmail.Text.ToString.Trim.ToLower
     End Function
 
     Private Function TextBoxText(ByVal tb As TextBox) As String

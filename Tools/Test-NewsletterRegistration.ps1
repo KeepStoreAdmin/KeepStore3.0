@@ -10,6 +10,9 @@ param([switch]$SkipMutants, [switch]$SkipLab, [string]$SitePath = 'C:\Temp\KeepS
 # (A) controlli del sorgente, (B) mutazioni, (C) prova reale sul sito LAB (https, 127.0.0.1, porta 18843) con il database LAB:
 # applica gli script della newsletter dal documento se mancano e li toglie alla fine; registra clienti sintetici (@example.test) e li cancella.
 # Sulla sola copia LAB il servizio esterno delle citta (CityRegistry) e sostituito da un valore fisso: dal LAB non e raggiungibile.
+# REGISTRATION-EMAIL-TRIM-1A (S10-S12, M15-M21, R11-R16): il controllo "Email gia esistente" cerca l'e-mail come si salva (spazi ai lati tolti,
+# minuscole) anche fra le vecchie salvate con spazi, nella sola azienda; i controlli dei doppioni tolgono i parametri del comando condiviso
+# (prima chi compilava la P.IVA non si registrava: "Parameter '?Piva' has already been defined" inghiottito in silenzio).
 # Mai password, cookie o dati personali in output. Solo ASCII (Windows PowerShell 5.1).
 
 Set-StrictMode -Version Latest
@@ -64,6 +67,18 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     # S08 catalogo dei cookie senza la chiave tolta, showPopup resta (main.js)
     if ($k.IndexOf('ks_newsletter_shown', [StringComparison]::Ordinal) -ge 0) { $fail.Add('S08 catalogo con ks_newsletter_shown') }
     if ($k -notmatch 'Keys\("showPopup"\)') { $fail.Add('S08 catalogo senza showPopup') }
+    # REGISTRATION-EMAIL-TRIM-1A. S10 il controllo dei doppioni cerca l'e-mail come si salva, anche fra le vecchie con spazi ai lati, nella sola azienda
+    $ce = [regex]::Match($c, '(?s)Public Sub ControllaEmail\(.*?End Sub').Value
+    if ($ce -notmatch '(?s)^Public Sub ControllaEmail\([^\r\n]*\r?\n(\s*''[^\r\n]*\r?\n)*\s*cmd\.Parameters\.Clear\(\)') { $fail.Add('S10 ControllaEmail non toglie per primi i parametri dei controlli precedenti') }
+    if ($ce -notmatch 'AziendeID=\?aziendaId and \(\bTRIM\(Email\)=\?Email \)' -or $ce -notmatch 'AddWithValue\("\?aziendaId", aziendaId\)') { $fail.Add('S10 ControllaEmail senza TRIM(Email) o senza azienda come parametro') }
+    if ($ce -notmatch 'AddWithValue\("\?Email", RegistrationEmail\(\)\)' -or $ce -match 'tbEmail\.Text') { $fail.Add('S10 ControllaEmail non usa RegistrationEmail()') }
+    # S11 ControllaPIVA: parametri dei controlli precedenti tolti prima di aggiungere ?Piva (il connettore rifiuta un nome doppio)
+    $cp = [regex]::Match($c, '(?s)Public Sub ControllaPIVA\(.*?End Sub').Value
+    if ($cp -notmatch '(?s)cmd\.Parameters\.Clear\(\)\s*\r?\n\s*cmd\.CommandText = "Select id from vlogin where AziendeID=\?aziendaId and \(Piva=\?Piva \)"' -or $cp -notmatch 'AddWithValue\("\?aziendaId", aziendaId\)') { $fail.Add('S11 ControllaPIVA senza Clear prima dei parametri o senza azienda come parametro') }
+    # S12 una sola trasformazione dell'e-mail per controllo e scritture (Newutenti, Newlogin, newsletter)
+    if ($c -notmatch '(?s)Private Function RegistrationEmail\(\) As String\s*\r?\n\s*Return Me\.tbEmail\.Text\.ToString\.Trim\.ToLower\s*\r?\n\s*End Function') { $fail.Add('S12 RegistrationEmail assente o diversa da Trim.ToLower') }
+    if ([regex]::Matches($c, 'AddWithValue\("\?parEmail", RegistrationEmail\(\)\)').Count -ne 2 -or $c -notmatch 'registeredEmail = RegistrationEmail\(\)') { $fail.Add('S12 una scrittura dell e-mail non usa RegistrationEmail()') }
+    if ($c -match 'AddWithValue\("\?parEmail", Me\.tbEmail\.Text') { $fail.Add('S12 scrittura grezza dell e-mail rimasta') }
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
     return ($fail.Count -eq 0)
 }
@@ -82,7 +97,14 @@ if (-not $SkipMutants -and -not $sourceFailed) {
         @{ Id = 'M12_LOG_EXCEPTION'; File = 'code'; Old = '"result=failed code=" & ex.GetType().Name)'; New = '"result=failed " & ex.Message)' },
         @{ Id = 'M14_DIRECT_CONSENT'; File = 'code'; Old = 'RequestNewsletterConfirmation(registeredCompanyId, registeredEmail)'; New = 'RequestNewsletterConfirmation(registeredCompanyId, registeredEmail) : Dim ksDirect As String = "NewsletterImposta"' },
         @{ Id = 'M07_MODAL_KEPT'; File = 'master'; Old = '</form>'; New = '<div id="ksNewsletterModal"></div></form>' },
-        @{ Id = 'M08_CATALOG_KEY_KEPT'; File = 'catalog'; Old = 'Keys("showPopup")'; New = 'Keys("showPopup", "ks_newsletter_shown")' }
+        @{ Id = 'M08_CATALOG_KEY_KEPT'; File = 'catalog'; Old = 'Keys("showPopup")'; New = 'Keys("showPopup", "ks_newsletter_shown")' },
+        @{ Id = 'M15_EMAIL_RAW'; File = 'code'; Old = 'cmd.Parameters.AddWithValue("?Email", RegistrationEmail())'; New = 'cmd.Parameters.AddWithValue("?Email", Me.tbEmail.Text)' },
+        @{ Id = 'M16_NO_TRIM'; File = 'code'; Old = '(TRIM(Email)=?Email )'; New = '(Email=?Email )' },
+        @{ Id = 'M17_LTRIM'; File = 'code'; Old = '(TRIM(Email)=?Email )'; New = '(LTRIM(Email)=?Email )' },
+        @{ Id = 'M18_EMAIL_NO_CLEAR'; File = 'code'; Old = "cmd.Parameters.Clear()`r`n        cmd.CommandType = CommandType.Text`r`n        cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (TRIM("; New = "cmd.CommandType = CommandType.Text`r`n        cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (TRIM(" },
+        @{ Id = 'M19_PIVA_NO_CLEAR'; File = 'code'; Old = "cmd.Parameters.Clear()`r`n            cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (Piva"; New = "cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (Piva" },
+        @{ Id = 'M20_WRITE_RAW'; File = 'code'; Old = 'registeredEmail = RegistrationEmail()'; New = 'registeredEmail = Me.tbEmail.Text' },
+        @{ Id = 'M21_TOLOWER_INVARIANT'; File = 'code'; Old = 'Return Me.tbEmail.Text.ToString.Trim.ToLower'; New = 'Return Me.tbEmail.Text.ToString.Trim.ToLowerInvariant' }
     )
     $survived = New-Object Collections.Generic.List[string]
     foreach ($mu in $mutants) {
@@ -151,12 +173,18 @@ $stub = $stub.Substring(0, $iEnd) + "Private Shared Function KsLabCityStub(ByVal
 
 $applied = $false
 $fp0 = ''
-function Register([string]$tag, [bool]$box, [string]$domain = 'example.test') {
+function Register([string]$tag, [bool]$box, [string]$domain = 'example.test', [string]$mailIn = '', [string]$piva = '') {
     $jar = Join-Path $tmp ('r' + $tag + '.txt')
     $p = Invoke-Http '/registrazione.aspx' $jar
-    if ($p.Status -ne 200) { return [pscustomobject]@{ Status = $p.Status; Location = 'GET'; Box = '' } }
-    $boxTag = [regex]::Match($p.Body, '<input\b[^>]*name="[^"]*cbNewsletter"[^>]*>')
+    if ($p.Status -ne 200) { return [pscustomobject]@{ Status = $p.Status; Location = 'GET'; Box = ''; Body = '' } }
     $pre = 'ctl00$MainContent$'; $n = Get-FieldName $p.Body 'tbCap'; if ($n -ne '') { $pre = $n.Substring(0, $n.Length - 5) }
+    if ($piva -ne '') {
+        # REGISTRATION-EMAIL-TRIM-1A: cliente azienda (postback del pulsante "Azienda": compaiono P.IVA e dati della fattura elettronica)
+        $f = New-FullFormFile $p.Body @{ '__EVENTTARGET' = ($pre + 'rTipoAzienda'); '__EVENTARGUMENT' = ''; ($pre + 'tipo') = 'rTipoAzienda' }
+        $p = Invoke-Http '/registrazione.aspx' $jar $f '/registrazione.aspx'
+        if ($p.Status -ne 200 -or $p.Body -notmatch 'tbPartitaIva') { return [pscustomobject]@{ Status = $p.Status; Location = 'AZIENDA'; Box = ''; Body = '' } }
+    }
+    $boxTag = [regex]::Match($p.Body, '<input\b[^>]*name="[^"]*cbNewsletter"[^>]*>')
     # la casella si spunta PRIMA del postback intermedio del CAP: la pagina rigenerata deve riportarla spuntata (il POST finale la rilegge da li)
     $capSet = @{ '__EVENTTARGET' = ($pre + 'tbCap'); '__EVENTARGUMENT' = ''; ($pre + 'tbCap') = '80100' }
     if ($box) { $capSet[($pre + 'cbNewsletter')] = 'on' }
@@ -168,15 +196,28 @@ function Register([string]$tag, [bool]$box, [string]$domain = 'example.test') {
     $letters = 'BCDFGHLMNPRSTVZ'; $rnd = New-Object Random
     $cf = (-join (1..6 | ForEach-Object { $letters[$rnd.Next($letters.Length)] })) + '80A01F839' + $letters[$rnd.Next($letters.Length)]
     $mail = 'ks.nlweb.' + $tag + '@' + $domain
+    if ($mailIn -ne '') { $mail = $mailIn }
     $word = 'Kx' + [Guid]::NewGuid().ToString('N').Substring(0, 12)
     $set = @{ ($pre + 'btRegistrati') = 'REGISTRATI'; ($pre + 'tbNomeCognome') = 'KSNLWEB PROVA'; ($pre + 'tbRagioneSociale') = 'KSNLWEB PROVA'; ($pre + 'tbCodiceFiscale') = $cf; ($pre + 'tbIndirizzo') = 'VIA PROVA 1'
         ($pre + 'tbTelefono') = '0810000000'; ($pre + 'tbUsername') = ('ksnlweb' + $tag); ($pre + 'tbPassword') = $word; ($pre + 'tbPasswordConferma') = $word
         ($pre + 'tbEmail') = $mail; ($pre + 'tbEmailConferma') = $mail; ($pre + 'cbPrivacy') = 'on'; ($pre + 'cbCondizioniVendita') = 'on' }
+    if ($piva -ne '') {
+        $set[($pre + 'tbPartitaIva')] = $piva; $set[($pre + 'tbCsdi')] = 'KSTST01'
+        # in modalita azienda alcuni campi non sono nella pagina (per esempio nome e cognome): un valore inviato per un campo non mostrato
+        # fa fallire la convalida degli eventi di ASP.NET, quindi si inviano solo i campi presenti
+        foreach ($k in @($set.Keys)) { if ($k -ne ($pre + 'btRegistrati') -and $p2.Body.IndexOf(('name="' + $k + '"'), [StringComparison]::Ordinal) -lt 0) { $set.Remove($k) } }
+    }
     $f = New-FullFormFile $p2.Body $set
     $r = Invoke-Http '/registrazione.aspx' $jar $f '/registrazione.aspx'
-    if ($env:KS_NL_DUMP -and $r.Status -ne 302) { [IO.File]::WriteAllText($env:KS_NL_DUMP, $r.Body, $utf8) }
-    return [pscustomobject]@{ Status = $r.Status; Location = $r.Location; Box = $boxTag.Value; Mail = $mail }
+    if ($env:KS_NL_DUMP -and $r.Status -ne 302) { [IO.File]::WriteAllText(($env:KS_NL_DUMP + '.' + $tag + '.html'), $r.Body, $utf8) }
+    return [pscustomobject]@{ Status = $r.Status; Location = $r.Location; Box = $boxTag.Value; Mail = $mail; Body = $r.Body; User = ('ksnlweb' + $tag) }
 }
+# REGISTRATION-EMAIL-TRIM-1A: login con quel nome utente (0 = registrazione rifiutata) ed e-mail salvate in utenti e login, tra parentesi quadre per vedere spazi e maiuscole
+function Logins([string]$user) { return (Get-Scalar ("SELECT COUNT(*) AS ksval FROM login WHERE UserName = '" + $user + "';")) }
+function Saved([string]$user) { return (Get-Scalar ("SELECT CONCAT('[', COALESCE((SELECT u.Email FROM utenti u JOIN login l ON l.UtentiId = u.Id WHERE l.UserName = '" + $user + "' LIMIT 1), 'N'), '][', COALESCE((SELECT l.email FROM login l WHERE l.UserName = '" + $user + "' LIMIT 1), 'N'), ']') AS ksval;")) }
+function Rejected($r) { return ($r.Status -eq 200 -and $r.Body -match 'Email gi(\u00e0|&#224;|&agrave;) esistente' -and (Logins $r.User) -eq '0') }
+function Why($r) { return ('stato ' + $r.Status + ', messaggio ' + ($r.Body -match 'Email gi(\u00e0|&#224;|&agrave;) esistente') + ', login ' + (Logins $r.User)) }
+function New-Piva { return ('0' + ([Math]::Abs([Guid]::NewGuid().GetHashCode()) % 10000000000).ToString('0000000000')) }
 
 try {
     $o0 = Objects
@@ -250,6 +291,32 @@ try {
     $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
     Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|1/0/0/0/N/A') ('R10a routine delle conferme assenti: account creato, nessun consenso (' + $r.Status + ' ' + (State $r.Mail) + ')')
     Check ($added -match 'result=failed code=1305' -and $added -notmatch '(?i)example|@') 'R10b registro: solo il codice dell errore'
+
+    # REGISTRATION-EMAIL-TRIM-1A. R11-R16: il controllo "Email gia esistente" vede la stessa e-mail che si salva; chi compila la P.IVA si registra.
+    Remove-Synthetic
+    $g = [Guid]::NewGuid().ToString('N').Substring(0, 6)
+    $m11 = 'ks.nlweb.d' + $g + '@example.test'
+    $r = Register ('d' + $g + 'a') $false 'example.test' $m11
+    Check ($r.Status -eq 302 -and (Logins $r.User) -eq '1') ('R11a primo cliente con l indirizzo: creato (' + $r.Status + ')')
+    $r = Register ('d' + $g + 'b') $false 'example.test' ('  ' + $m11 + ' ')
+    Check (Rejected $r) ('R11b stesso indirizzo con spazi ai lati in entrambi i campi: "Email gia esistente", nessun nuovo account (' + (Why $r) + ')')
+    $r = Register ('d' + $g + 'c') $false 'example.test' $m11.ToUpperInvariant()
+    Check (Rejected $r) ('R12 stesso indirizzo in maiuscolo: rifiutato (' + (Why $r) + ')')
+    $m13 = 'ks.nlweb.e' + $g + '@example.test'
+    $r = Register ('e' + $g + 'a') $false 'example.test' $m13
+    $null = Invoke-Sql ("UPDATE login SET email = CONCAT(email, ' ') WHERE UserName = '" + $r.User + "';") -Write
+    $r = Register ('e' + $g + 'b') $false 'example.test' $m13
+    Check (Rejected $r) ('R13 indirizzo salvato in passato con uno spazio finale: il nuovo con l indirizzo pulito e rifiutato (' + (Why $r) + ')')
+    $m14 = 'ks.nlweb.f' + $g + '@example.test'
+    $r = Register ('f' + $g + 'a') $false 'example.test' ('  ' + $m14.ToUpperInvariant().Replace('KS.NLWEB', 'Ks.NlWeb') + '  ')
+    $saved = Saved $r.User
+    Check ($r.Status -eq 302 -and $saved -ceq ('[' + $m14 + '][' + $m14 + ']')) ('R14 indirizzo nuovo con spazi e maiuscole: creato e salvato pulito e minuscolo in utenti e login (' + $saved + ')')
+    $m15 = 'ks.nlweb.g' + $g + '@example.test'
+    $r = Register ('g' + $g + 'a') $false 'example.test' $m15 (New-Piva)
+    Check ($r.Status -eq 302 -and $r.Location -match 'registrazioneok\.aspx' -and (Logins $r.User) -eq '1') ('R15 azienda con P.IVA: registrata, utente e login creati (' + $r.Status + ' ' + $r.Location + ')')
+    $r = Register ('g' + $g + 'b') $false 'example.test' (' ' + $m11) (New-Piva)
+    Check (Rejected $r) ('R16 azienda con P.IVA e un indirizzo gia usato: "Email gia esistente" (' + (Why $r) + ')')
+    Remove-Synthetic
 
     # R07 routine assente (database non allineato): l'account si crea lo stesso
     Remove-Synthetic
