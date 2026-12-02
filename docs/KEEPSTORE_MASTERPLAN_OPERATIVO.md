@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## VETRINA-INTERNA-TOTEM-1A — 02/12/2026 — SOURCE + DOCS (vetrina per TV senza prezzi riservati)
+
+**Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus (due passaggi), esecutore Opus 5.5.** `vetrina_interna.aspx?n=` mostrava a chiunque i prezzi di qualunque listino (LAB: `n=2` = 15 articoli del listino riservato). Decisioni del PO: senza chiave solo il listino pubblico dell'azienda del sito; gli altri con la chiave dell'azienda (`&k=`, tabella nuova `vetrina_interna_chiavi`, non una colonna di `aziende` che il gestionale salva per posizione); altrimenti 404 senza articoli. Cifre del prezzo corrette (`{0:C}` it-IT = `12,99 €` le tagliava). Script e guida per Enzo in `docs/VETRINA_INTERNA_DB_SCRIPTS.md`.
+
+**Revisioni.** ChatGPT e Opus: accolti binding esplicito, `n`/`k` una sola volta, confronto a tempo costante, oracolo sui prezzi reali, mutazioni sul sito, referrer ridotto, noindex, no-store, script come i feed. ChatGPT ha letto il dump del database (dati personali): prova scartata, divieto aggiunto al prompt di `Tools/Invoke-KeepStoreCodexReview.ps1`.
+
+**Prove.** `Tools/Test-VetrinaInterna.ps1`: regole compilate con 5 mutazioni, sorgenti con 4, sito LAB V0-V6 e K0-K9 (tabella creata e tolta con gli script del documento, prezzi in centesimi = database), 2 mutazioni eseguite sul sito. **Limiti:** la CSP blocca gli script esterni (scorrimento fermo, task `VETRINA-INTERNA-REFRESH-1A`); percorso remoto e azienda 2 non provati dal LAB. CONSEGNA SERVER SOSPESA.
+
 ## REGISTRATION-IP-LENGTH-1A — 02/12/2026 — SOURCE (IP IPv6 salvato in registrazione dove il database lo permette)
 
 **Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO ha portato `Newlogin.parUltimoIp` a 45 su `taikun`. Il sito legge la lunghezza del parametro da `information_schema.PARAMETERS` (schema della connessione, comando proprio, prima di costruire `Newlogin`): IP intero se ci sta, altrimenti NULL; sconosciuta = 15, il valore storico, cosi i database non ancora allineati da Enzo non falliscono. Funzione pura `App_Code/KeepStoreClientIpFit.vb`. Beneficio piccolo e detto al PO: il primo accesso riscrive comunque l'IP.

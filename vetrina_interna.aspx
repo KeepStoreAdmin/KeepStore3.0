@@ -55,11 +55,11 @@
             ProviderName="<%$ ConnectionStrings:EntropicConnectionString.ProviderName %>"
             SelectCommand="SELECT vsuperarticoli.Descrizione1, vsuperarticoli.Descrizione2, vsuperarticoli.DescrizioneLunga, vsuperarticoli.Marche_img, vsuperarticoli.MarcheDescrizione, vsuperarticoli.Ean, vsuperarticoli.id, vsuperarticoli.Codice, vsuperarticoli.Img1, vsuperarticoli.NListino, vsuperarticoli.PrezzoIvato, bollini_vetrina.path, vsuperarticoli.InOfferta, vsuperarticoli.OfferteQntMinima, vsuperarticoli.PrezzoPromoIvato FROM vetrinainterna INNER JOIN vsuperarticoli ON vetrinainterna.idArticolo = vsuperarticoli.id LEFT OUTER JOIN bollini_vetrina ON vetrinainterna.id_bollino = bollini_vetrina.idBollino WHERE (vsuperarticoli.NListino = @NListino) Limit 200">
             <SelectParameters>
-                <asp:QueryStringParameter Name="NListino" QueryStringField="n" />
+                <asp:Parameter Name="NListino" Type="Int32" />
             </SelectParameters>
         </asp:SqlDataSource>
         </div>
-<asp:Repeater ID="Repeater1" runat="server" DataSourceID="SqlData_ArticoliVetrina">
+<asp:Repeater ID="Repeater1" runat="server" DataSourceID="SqlData_ArticoliVetrina" EnableViewState="false">
             <ItemTemplate>
             <div id='<%# "div" & genera_id() %>' class="slidingSpaces demo4" title="" style=" width:100%; height:100%;">
 			    <img src="" class="bg"/>

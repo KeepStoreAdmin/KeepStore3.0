@@ -26,7 +26,7 @@ $stderr = [IO.Path]::GetTempFileName()
 $stdout = [IO.Path]::GetTempFileName()
 
 $prompt = 'Sei un revisore tecnico indipendente e avversariale (esperto del dominio del task: WebForms/VB.NET, CSS, accessibilita, ecommerce mobile-first, sicurezza), in modalita approfondita. ' +
-    'Leggi proposta.md e i file della cartella corrente (sola lettura, non modificare nulla, non usare la rete). Rispondi in italiano, in modo verificabile, in quest ordine: ' +
+    'Leggi proposta.md e i file della cartella corrente (sola lettura, non modificare nulla, non usare la rete; non aprire ne cercare i dump del database, per esempio la cartella Database Taikun: contengono dati personali). Rispondi in italiano, in modo verificabile, in quest ordine: ' +
     '1) diagnosi indipendente delle domande della proposta PRIMA di giudicare la soluzione (cita file e riga); ' +
     '2) verdetto su ogni affermazione e su ogni punto della soluzione: CONFERMATO / SMENTITO / NON VERIFICABILE, con la prova; controlla specificita, ordine, chiamanti e casi limite riga per riga; ' +
     '3) che cosa nessuno ha visto: classi di casi, stati, regressioni, falsi positivi o negativi dell oracolo di test, mutazioni mancanti; ' +

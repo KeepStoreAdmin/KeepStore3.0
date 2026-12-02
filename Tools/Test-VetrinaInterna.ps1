@@ -1,0 +1,221 @@
+[CmdletBinding()]
+param([switch]$SkipLab, [switch]$SkipMutants, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
+
+# VETRINA-INTERNA-TOTEM-1A. La vetrina per TV o totem (vetrina_interna.aspx, link del gestionale frmBollini con ?n=<listino>) mostrava a chiunque i
+# prezzi di qualunque listino e, con la cultura it-IT ("12,99 €"), cifre del prezzo sbagliate. Decisioni del PO (02/12/2026): senza chiave solo il
+# listino pubblico dell'azienda del sito; un altro listino solo con la chiave dell'azienda (?k=, tabella vetrina_interna_chiavi,
+# docs/VETRINA_INTERNA_DB_SCRIPTS.md); altrimenti pagina vuota (404). (A) sorgenti, (B) funzioni pure compilate con casi limite e mutazioni,
+# (C) sito LAB (https, 127.0.0.1:18843, host www.taikun.it): tabella creata con lo script forward del documento e tolta con il suo rollback,
+# prezzi mostrati (centesimi ricostruiti dalle immagini) confrontati con il database, due mutazioni eseguite sul sito. La chiave non si stampa mai.
+# Solo ASCII (Windows PowerShell 5.1).
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$utf8 = New-Object Text.UTF8Encoding($false)
+function Read-Repo([string]$rel) { return [IO.File]::ReadAllText((Join-Path $root $rel), $utf8) }
+$files = @{ page = Read-Repo 'vetrina_interna.aspx'; code = Read-Repo 'vetrina_interna.aspx.vb'; rules = Read-Repo 'App_Code\KeepStoreVetrinaInterna.vb'
+    csp = Read-Repo 'App_Code\KeepStoreContentSecurityPolicy.vb'; host = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb' }
+
+# ---------------------------------------------------------------- (A) sorgenti
+function Test-Source([hashtable]$f, [switch]$Quiet) {
+    $fail = New-Object Collections.Generic.List[string]
+    $p = [string]$f.page; $c = [string]$f.code
+    if ($p -match 'QueryStringParameter' -or $p -notmatch '<asp:Parameter Name="NListino" Type="Int32" />') { $fail.Add('S1 listino ancora preso dall indirizzo') }
+    if ($p -notmatch 'DataSourceID="SqlData_ArticoliVetrina" EnableViewState="false"') { $fail.Add('S1 Repeater con ViewState') }
+    if ($c -notmatch 'Protected Sub Page_Load\([^)]*\) Handles Me\.Load' -or $c -notmatch 'StorefrontSeoTenantContext\.Resolve\(Context\)' -or $c -notmatch 'StorefrontCommercialIsolationPolicy\.ResolveAnonymousPriceList\(' -or $c -match 'Session\(') { $fail.Add('S2 listino non ricavato dall azienda del sito') }
+    if ($c -notmatch '(?s)If allowedPriceListId <= 0 Then\s+Repeater1\.DataSourceID = String\.Empty\s+Repeater1\.Visible = False\s+Response\.StatusCode = 404') { $fail.Add('S3 rifiuto senza 404 o con il Repeater ancora legato') }
+    if ($c -notmatch 'SelectParameters\("NListino"\)\.DefaultValue = allowedPriceListId\.ToString') { $fail.Add('S3 parametro non dal listino consentito') }
+    if ($c -notmatch 'FROM vetrina_interna_chiavi WHERE AziendeId = @AziendeId' -or $c -notmatch 'Catch ex As MySqlException\s+Return Nothing') { $fail.Add('S4 chiave non letta dalla tabella dell azienda') }
+    if ($c -notmatch 'KeepStoreVetrinaInterna\.PriceDigitImages\(price\)' -or $c -match 'Substring\(2\)') { $fail.Add('S5 cifre del prezzo ancora dal testo formattato') }
+    if ([string]$f.csp -notmatch '"~/vetrina_interna\.aspx"') { $fail.Add('S6 vetrina senza referrer ridotto (chiave nell indirizzo)') }
+    if ([string]$f.host -notmatch '"vetrina_interna\.aspx"') { $fail.Add('S6 vetrina indicizzabile') }
+    if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
+    return ($fail.Count -eq 0)
+}
+$sourceOk = Test-Source $files
+if ($sourceOk) { Write-Host '  ok   sorgenti' }
+if (-not $SkipMutants -and $sourceOk) {
+    $mutants = @(
+        @{ Id = 'M1_QUERYSTRING'; File = 'page'; Old = '<asp:Parameter Name="NListino" Type="Int32" />'; New = '<asp:QueryStringParameter Name="NListino" QueryStringField="n" />' },
+        @{ Id = 'M2_NO_404'; File = 'code'; Old = 'Response.StatusCode = 404'; New = 'Response.StatusCode = 200' },
+        @{ Id = 'M3_BOUND'; File = 'code'; Old = 'Repeater1.DataSourceID = String.Empty'; New = 'Repeater1.Visible = True' },
+        @{ Id = 'M4_OLD_DIGITS'; File = 'code'; Old = 'KeepStoreVetrinaInterna.PriceDigitImages(price)'; New = 'KeepStoreVetrinaInterna.PriceDigitImages(Convert.ToString(price).Substring(2))' }
+    )
+    $survived = @()
+    foreach ($mu in $mutants) {
+        $text = [string]$files[$mu.File]
+        if ($text.IndexOf($mu.Old, [StringComparison]::Ordinal) -lt 0) { $survived += ($mu.Id + ' (non trovata)'); continue }
+        $copy = $files.Clone(); $copy[$mu.File] = $text.Replace($mu.Old, $mu.New)
+        if (Test-Source $copy -Quiet) { $survived += $mu.Id }
+    }
+    if ($survived.Count -gt 0) { Write-Host ('VETRINA_INTERNA FAIL mutanti sopravvissuti: ' + ($survived -join ', ')); exit 1 }
+    Write-Host ('  ok   mutanti dei sorgenti uccisi: ' + $mutants.Count)
+}
+
+# ---------------------------------------------------------------- (B) funzioni pure compilate
+function Test-Rules([string]$src) {
+    $fails = New-Object Collections.Generic.List[string]
+    $provider = New-Object Microsoft.VisualBasic.VBCodeProvider
+    $opt = New-Object CodeDom.Compiler.CompilerParameters
+    $opt.GenerateInMemory = $true; $opt.CompilerOptions = '/optionexplicit+ /optionstrict+'
+    [void]$opt.ReferencedAssemblies.Add('System.dll')
+    $res = $provider.CompileAssemblyFromSource($opt, $src); $provider.Dispose()
+    if ($res.Errors.HasErrors) { $fails.Add('U00 compilazione'); return ,$fails }
+    $t = $res.CompiledAssembly.GetType('KeepStoreVetrinaInterna')
+    $pl = $t.GetMethod('ParsePriceList'); $pk = $t.GetMethod('ParseKey'); $km = $t.GetMethod('KeysMatch'); $al = $t.GetMethod('AllowedPriceList'); $pd = $t.GetMethod('PriceDigitImages')
+    $k1 = ('A1' * 24); $k2 = ('A1' * 23) + 'A2'
+    $plCases = @(@('U01 assente', $null, 0), @('U02 uno', [string[]]@('3'), 3), @('U03 zeri', [string[]]@('03'), 3), @('U04 vuoto', [string[]]@(''), -1), @('U05 ripetuto', [string[]]@('1', '1'), -1),
+        @('U06 segno', [string[]]@('+1'), -1), @('U07 spazi', [string[]]@(' 1'), -1), @('U08 lettere', [string[]]@('1a'), -1), @('U09 zero', [string[]]@('0'), -1), @('U10 troppo grande', [string[]]@('99999999999'), -1))
+    foreach ($k in $plCases) { $v = $pl.Invoke($null, [object[]]@(,$k[1])); if ($v -ne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
+    $pkCases = @(@('U11 chiave valida', [string[]]@($k1), $k1), @('U12 minuscola', [string[]]@($k1.ToLowerInvariant()), $null), @('U13 corta', [string[]]@($k1.Substring(1)), $null), @('U14 ripetuta', [string[]]@($k1, $k1), $null), @('U15 assente', $null, $null))
+    foreach ($k in $pkCases) { $v = $pk.Invoke($null, [object[]]@(,$k[1])); if ($v -ne $k[2]) { $fails.Add($k[0]) } }
+    if (-not $km.Invoke($null, [object[]]@($k1, $k1))) { $fails.Add('U16 chiavi uguali') }
+    if ($km.Invoke($null, [object[]]@($k1, $k2))) { $fails.Add('U17 ultima cifra diversa') }
+    if ($km.Invoke($null, [object[]]@($null, $null))) { $fails.Add('U18 entrambe assenti') }
+    if ($km.Invoke($null, [object[]]@($k1.Substring(2), $k1.Substring(2)))) { $fails.Add('U19 lunghezza sbagliata') }
+    $alCases = @(@('U20 assente = pubblico', 0, 1, $null, $k1, 1), @('U21 pubblico con chiave sbagliata', 1, 1, $k2, $k1, 1), @('U22 riservato senza chiave', 2, 1, $null, $k1, 0),
+        @('U23 riservato chiave sbagliata', 2, 1, $k2, $k1, 0), @('U24 riservato chiave giusta', 2, 1, $k1, $k1, 2), @('U25 riservato senza chiave in archivio', 2, 1, $k1, $null, 0), @('U26 non valido', -1, 1, $k1, $k1, 0), @('U27 pubblico sconosciuto', 0, 0, $k1, $k1, 0))
+    foreach ($k in $alCases) { $v = $al.Invoke($null, [object[]]@($k[1], $k[2], $k[3], $k[4])); if ($v -ne $k[5]) { $fails.Add($k[0] + ' = ' + $v) } }
+    $pdCases = @(@('U30 12,99', [decimal]12.99, '12v99'), @('U31 0,05', [decimal]0.05, '0v05'), @('U32 mezzo centesimo in su', [decimal]1.005, '1v01'), @('U33 99999,99', [decimal]99999.99, '99999v99'),
+        @('U34 oltre', [decimal]100000, $null), @('U35 zero', [decimal]0, $null), @('U36 nullo', [DBNull]::Value, $null), @('U37 negativo', [decimal]-3, $null), @('U38 double', [double]8.9, '8v90'), @('U39 0,004', [decimal]0.004, $null))
+    foreach ($k in $pdCases) { $v = $pd.Invoke($null, [object[]]@(,$k[1])); $s = if ($null -eq $v) { $null } else { $v -join '' }; if ($s -ne $k[2]) { $fails.Add($k[0] + ' = ' + $s) } }
+    return ,$fails
+}
+$ruleFails = Test-Rules ([string]$files.rules)
+if ($ruleFails.Count -gt 0) { foreach ($x in $ruleFails) { Write-Host ('  FAIL ' + $x) }; $sourceOk = $false } else { Write-Host '  ok   regole della vetrina: casi limite' }
+if (-not $SkipMutants -and $ruleFails.Count -eq 0) {
+    $ruleMutants = @(
+        @{ Id = 'MR1_MATCH_ALWAYS'; Old = 'Return diff = 0'; New = 'Return True' },
+        @{ Id = 'MR2_KEY_IGNORED'; Old = 'If KeysMatch(keyGiven, keyStored) Then Return requested'; New = 'Return requested' },
+        @{ Id = 'MR3_SIGN_ALLOWED'; Old = 'NumberStyles.None'; New = 'NumberStyles.Integer' },
+        @{ Id = 'MR4_BANKER'; Old = 'MidpointRounding.AwayFromZero'; New = 'MidpointRounding.ToEven' },
+        @{ Id = 'MR5_SIX_DIGITS'; Old = 'Public Const MaxIntegerDigits As Integer = 5'; New = 'Public Const MaxIntegerDigits As Integer = 6' }
+    )
+    $ruleSurvived = @()
+    foreach ($mu in $ruleMutants) {
+        $s = [string]$files.rules
+        if ($s.IndexOf($mu.Old, [StringComparison]::Ordinal) -lt 0) { $ruleSurvived += ($mu.Id + ' (non trovata)'); continue }
+        if ((Test-Rules ($s.Replace($mu.Old, $mu.New))).Count -eq 0) { $ruleSurvived += $mu.Id }
+    }
+    if ($ruleSurvived.Count -gt 0) { Write-Host ('VETRINA_INTERNA FAIL mutanti delle regole sopravvissuti: ' + ($ruleSurvived -join ', ')); exit 1 }
+    Write-Host ('  ok   mutanti delle regole uccisi: ' + $ruleMutants.Count)
+}
+if ($SkipLab) { if (-not $sourceOk) { exit 1 }; Write-Host 'VETRINA_INTERNA PASS (senza sito LAB)'; exit 0 }
+
+# ---------------------------------------------------------------- (C) sito LAB
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
+$doc = Read-Repo 'docs\VETRINA_INTERNA_DB_SCRIPTS.md'
+$mig = @{}
+foreach ($k in @('forward', 'rollback')) {
+    $mm = [regex]::Match($doc, '(?s)## 20261202_VETRINA_INTERNA_KEY_1A_' + $k + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
+    if (-not $mm.Success) { throw ('script non trovato nel documento: ' + $k) }
+    $mig[$k] = ($mm.Groups[1].Value -replace '\r\n', "`n")
+}
+$siteFiles = @('vetrina_interna.aspx', 'vetrina_interna.aspx.vb', 'App_Code\KeepStoreVetrinaInterna.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\StorefrontCanonicalHostPolicy.vb', 'App_Code\KeepStoreSecurity.vb')
+$original = @{}
+foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
+function Put-Site([string]$rel, [string]$text) { [IO.File]::WriteAllText((Join-Path $SitePath $rel), $text, $utf8) }
+function Sql-Out([string]$sql, [switch]$Write) { return ((@(Invoke-Sql $sql -Write:$Write) | ForEach-Object { [string]$_ }) -join "`n") }
+function Table-Exists { return ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vetrina_interna_chiavi';") -eq '1') }
+# centesimi per slide (immagini delle cifre, senza euro e virgola), ordinati; slide senza cifre escluse
+function Page-Cents([string]$html) {
+    $chunks = $html -split 'class="slidingSpaces'
+    $out = New-Object Collections.Generic.List[long]
+    for ($i = 1; $i -lt $chunks.Length; $i++) {
+        $d = -join ([regex]::Matches($chunks[$i], 'cifre_vetrina/([0-9])\.png') | ForEach-Object { $_.Groups[1].Value })
+        if ($d -ne '') { $out.Add([long]$d) }
+    }
+    return ,(@($out | Sort-Object))
+}
+function Db-Cents([int]$l) {
+    $o = @(Invoke-Sql ("SELECT CAST(ROUND(p * 100) AS SIGNED) AS c FROM (SELECT IF(v.InOfferta = 1 AND v.OfferteQntMinima = 1, v.PrezzoPromoIvato, v.PrezzoIvato) AS p FROM vetrinainterna vi INNER JOIN vsuperarticoli v ON vi.idArticolo = v.id WHERE v.NListino = $l LIMIT 200) x WHERE p > 0 AND p < 100000;"))
+    return ,(@($o | Where-Object { [string]$_ -match '^\d+$' } | ForEach-Object { [long]$_ } | Sort-Object))
+}
+function Same-Cents($a, $b) {
+    if ($a.Count -eq 0 -or $a.Count -ne $b.Count) { return $false }
+    for ($i = 0; $i -lt $a.Count; $i++) { if ([Math]::Abs($a[$i] - $b[$i]) -gt 1) { return $false } }
+    return $true
+}
+function Slides([string]$html) { return ([regex]::Matches($html, 'class="slidingSpaces')).Count }
+$tableCreated = $false
+try {
+    if (Table-Exists) { throw 'la tabella vetrina_interna_chiavi esiste gia sul LAB: non la tocco' }
+    foreach ($f in $siteFiles) { Put-Site $f (Read-Repo $f) }
+    $pub = [int](Get-Scalar "SELECT ListinoDefault AS ksval FROM aziende WHERE url1 LIKE '%www.taikun.it%' OR url2 LIKE '%www.taikun.it%' ORDER BY id LIMIT 1;")
+    $az = Get-Scalar "SELECT id AS ksval FROM aziende WHERE url1 LIKE '%www.taikun.it%' OR url2 LIKE '%www.taikun.it%' ORDER BY id LIMIT 1;"
+    $other = [int](Get-Scalar ("SELECT MIN(v.NListino) AS ksval FROM vetrinainterna vi JOIN vsuperarticoli v ON v.id = vi.idArticolo WHERE v.NListino <> " + $pub + ";"))
+    $cPub = Db-Cents $pub; $cOther = Db-Cents $other
+    Check ($cPub.Count -gt 0 -and -not (Same-Cents $cPub $cOther)) ('V0 listino pubblico ' + $pub + ' e riservato ' + $other + ' con prezzi diversi in vetrina (' + $cPub.Count + ' e ' + $cOther.Count + ' prezzi)')
+    $jar = Join-Path $tmp 'v.txt'
+    # senza tabella delle chiavi (database non allineato)
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $pub) $jar
+    Check ($r.Status -eq 200 -and (Same-Cents (Page-Cents $r.Body) $cPub)) ('V1 listino pubblico: i prezzi mostrati sono quelli del listino ' + $pub + ' (stato ' + $r.Status + ')')
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other) $jar
+    Check ($r.Status -eq 404 -and (Slides $r.Body) -eq 0) ('V2 listino riservato senza chiave: 404 senza articoli (stato ' + $r.Status + ')')
+    $r = Invoke-Http '/vetrina_interna.aspx' $jar
+    Check ($r.Status -eq 200 -and (Same-Cents (Page-Cents $r.Body) $cPub)) ('V3 senza n: listino pubblico (stato ' + $r.Status + ')')
+    foreach ($bad in @('abc', '1%20OR%201%3D1', '-1', '%2B1', '', ('1&n=' + $pub))) {
+        $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $bad) $jar
+        Check ($r.Status -eq 404 -and (Slides $r.Body) -eq 0) ('V4 n=' + $bad + ': 404 senza articoli (stato ' + $r.Status + ')')
+    }
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=0' + $pub) $jar
+    Check ($r.Status -eq 200 -and (Same-Cents (Page-Cents $r.Body) $cPub)) ('V5 n=0' + $pub + ': stesso listino pubblico (stato ' + $r.Status + ')')
+    $hdr = & curl.exe --noproxy '*' -sk --max-time 120 --resolve 'www.taikun.it:18843:127.0.0.1' -D - -o NUL ($base + '/vetrina_interna.aspx?n=' + $pub)
+    $h = ($hdr -join "`n")
+    Check ($h -match '(?im)^Referrer-Policy:\s*strict-origin\s*$' -and $h -match '(?im)^X-Robots-Tag:\s*noindex' -and $h -match '(?im)^Cache-Control:.*no-store') 'V6 referrer ridotto, noindex e no-store sulla vetrina'
+    # tabella delle chiavi creata con lo script del documento
+    $o = Sql-Out $mig['forward'] -Write
+    $tableCreated = Table-Exists
+    $key = Get-Scalar ("SELECT ChiaveAccesso AS ksval FROM vetrina_interna_chiavi WHERE AziendeId = " + [int]$az + ";")
+    Check ($tableCreated -and $o -match 'VETRINA_INTERNA_KEY_FORWARD_OK' -and $key -match '^[0-9A-F]{48}$') 'K0 script forward del documento: tabella e chiave per azienda (chiave non mostrata)'
+    $wrong = if ($key.Substring(47) -eq '0') { $key.Substring(0, 47) + '1' } else { $key.Substring(0, 47) + '0' }
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other) $jar
+    Check ($r.Status -eq 404 -and (Slides $r.Body) -eq 0) ('K1 riservato senza chiave: 404 (stato ' + $r.Status + ')')
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $wrong) $jar
+    Check ($r.Status -eq 404 -and (Slides $r.Body) -eq 0) ('K2 riservato con chiave sbagliata (ultima cifra): 404 (stato ' + $r.Status + ')')
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $key) $jar
+    $pc = Page-Cents $r.Body
+    Check ($r.Status -eq 200 -and (Same-Cents $pc $cOther) -and -not (Same-Cents $pc $cPub)) ('K3 riservato con la chiave giusta: prezzi del listino ' + $other + ' (stato ' + $r.Status + ')')
+    $k3 = $r
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $key + '&k=' + $key) $jar
+    Check ($r.Status -eq 404 -and (Slides $r.Body) -eq 0) ('K4 chiave ripetuta: 404 (stato ' + $r.Status + ')')
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $key.ToLowerInvariant()) $jar
+    Check ($r.Status -eq 404) ('K5 chiave minuscola: 404 (stato ' + $r.Status + ')')
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $pub + '&k=' + $wrong) $jar
+    Check ($r.Status -eq 200 -and (Same-Cents (Page-Cents $r.Body) $cPub)) ('K6 pubblico con chiave sbagliata: si mostra il pubblico (stato ' + $r.Status + ')')
+    # POST con il ViewState della pagina riservata, verso il riservato senza chiave
+    $f = New-FullFormFile $k3.Body @{}
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other) $jar $f ('/vetrina_interna.aspx?n=' + $other)
+    Check ($r.Status -eq 404 -and (Slides $r.Body) -eq 0) ('K7 POST con il ViewState della pagina riservata, senza chiave: 404 (stato ' + $r.Status + ')')
+    # mutazioni eseguite sul sito
+    if (-not $SkipMutants) {
+        $rules = Read-Repo 'App_Code\KeepStoreVetrinaInterna.vb'
+        Put-Site 'App_Code\KeepStoreVetrinaInterna.vb' ($rules.Replace('Return diff = 0', 'Return True'))
+        $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $wrong) $jar
+        Check ($r.Status -eq 200 -and (Slides $r.Body) -gt 0) ('ML1 mutazione "chiave sempre giusta" sul sito: il caso K2 la scopre (stato ' + $r.Status + ')')
+        Put-Site 'App_Code\KeepStoreVetrinaInterna.vb' $rules
+        $code = Read-Repo 'vetrina_interna.aspx.vb'
+        Put-Site 'vetrina_interna.aspx.vb' ($code.Replace('.DefaultValue = allowedPriceListId.ToString(CultureInfo.InvariantCulture)', '.DefaultValue = "' + $other + '"'))
+        $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $pub) $jar
+        Check ($r.Status -eq 200 -and -not (Same-Cents (Page-Cents $r.Body) $cPub)) ('ML2 mutazione "listino sbagliato dopo il controllo" sul sito: il confronto dei prezzi la scopre (stato ' + $r.Status + ')')
+        Put-Site 'vetrina_interna.aspx.vb' $code
+    }
+    # rollback del documento: tabella tolta, la chiave non apre piu il riservato
+    $o = Sql-Out ("SET @KeepStoreConfirmDropVetrinaKeys = 1;`n" + $mig['rollback']) -Write
+    $tableCreated = Table-Exists
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $key) $jar
+    Check (-not $tableCreated -and $o -match 'VETRINA_INTERNA_KEY_ROLLBACK_OK' -and $r.Status -eq 404) ('K8 rollback del documento: tabella tolta e riservato chiuso anche con la vecchia chiave (stato ' + $r.Status + ')')
+    $o = Sql-Out $mig['rollback'] -Write
+    Check ($o -notmatch 'VETRINA_INTERNA_KEY_ROLLBACK_OK') 'K9 rollback senza conferma: si ferma'
+    $key = $null
+} catch {
+    Write-Host ('  FAIL eccezione: ' + $_.Exception.Message); $e2e.Add('eccezione')
+} finally {
+    if ($tableCreated) { try { $null = Sql-Out ("SET @KeepStoreConfirmDropVetrinaKeys = 1;`n" + $mig['rollback']) -Write } catch { $e2e.Add('rollback') } }
+    foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($p, $original[$f]) } elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+    try { Check (-not (Table-Exists)) 'C99 LAB senza la tabella delle chiavi e file del sito rimessi' } catch { $e2e.Add('C99') }
+    Close-LabSite
+}
+if ($e2e.Count -gt 0 -or -not $sourceOk) { Write-Host ('VETRINA_INTERNA FAIL (' + $e2e.Count + ' controlli sul LAB)'); exit 1 }
+Write-Host 'VETRINA_INTERNA PASS'

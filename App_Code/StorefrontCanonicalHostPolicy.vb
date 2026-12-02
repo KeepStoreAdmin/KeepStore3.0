@@ -208,7 +208,7 @@ End Class
 
 Public NotInheritable Class StorefrontCanonicalHostPolicy
     Private Shared ReadOnly NonIndexablePages As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {
-        "accessonegato.aspx", "aggiungi.aspx", "cart_add.aspx", "catalog_cart_async.aspx", "consent.aspx",
+        "accessonegato.aspx", "aggiungi.aspx", "vetrina_interna.aspx", "cart_add.aspx", "catalog_cart_async.aspx", "consent.aspx",
         "carrello.aspx", "cambiapassword.aspx", "click.aspx", "compare.aspx", "confronta.aspx",
         "datiutente.aspx", "documenti.aspx", "documentidettaglio.aspx", "login.aspx", "logout.aspx",
         "myaccount.aspx", "ordine.aspx", "ordine_coupon.aspx", "pagamento.aspx", "password.aspx",

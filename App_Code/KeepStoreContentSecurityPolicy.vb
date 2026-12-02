@@ -67,7 +67,7 @@ Public NotInheritable Class KeepStoreContentSecurityPolicy
     ' gateway). Con la politica di default il referrer verso una pagina dello stesso sito e l'URL intero: un pixel di terzi (rl) lo porterebbe a Meta.
     Private Shared ReadOnly OriginOnlyReferrerPages As String() = New String() {
         "~/resetpassword.aspx", "~/ordine.aspx", "~/ordine_coupon.aspx", "~/bancasella.aspx", "~/paypalreturn.aspx", "~/paypalcheckout.aspx", "~/paypalpay.aspx",
-        "~/login.aspx", "~/documentidettaglio.aspx", "~/pagamento.aspx", "~/newsletter-conferma.aspx"}
+        "~/login.aspx", "~/documentidettaglio.aspx", "~/pagamento.aspx", "~/newsletter-conferma.aspx", "~/vetrina_interna.aspx"}
     Public Const DefaultReferrerPolicy As String = "strict-origin-when-cross-origin"
     ' NON no-referrer: un POST di modulo da una pagina con no-referrer parte con Origin: null e il login (EnsureLoginPostOrigin) e il banner lo rifiuterebbero (403).
     Public Const OriginOnlyReferrerPolicy As String = "strict-origin"
