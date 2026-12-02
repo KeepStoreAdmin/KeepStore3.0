@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## REGISTRATION-LOGIN-INSERT-1A — 02/12/2026 — SOURCE (registrazione senza clienti a meta)
+
+**Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `AggiungiLogin` ignorava ogni errore: se l'accesso non si scriveva il sito confermava la registrazione e il cliente restava senza accesso e bloccato dal suo CF/P.IVA (riprodotto sul LAB). Ora `Newutenti`, indirizzo, rapporto e `Newlogin` sono in una transazione (come il gestionale), commit solo dopo l'accesso, rollback con messaggio e registro (passo, tipo, numero MySQL, mai il testo). Limiti delle routine controllati sul server (nome utente/e-mail 50, telefono/cellulare/fax 20, nome/zona 50); IP oltre 15 caratteri (IPv6) salvato NULL.
+
+**Revisioni.** ChatGPT ed Opus eseguite: accolti oracolo completo, successo solo dopo il commit, redirect escluso dal log, log senza dati, limiti dei parametri (Opus), IPv6 (Opus); rimandati `MaxLength` della pagina e accessibilita del messaggio. Gate: PASS.
+
+**Prove.** `Tools/Test-NewsletterRegistration.ps1` R19-R23 (rossi sul codice vecchio: conferma con 0 accessi, cliente a meta, pagina muta), S13-S18 e 5 mutazioni. **Limiti:** IPv6 provato solo nel sorgente (LAB su 127.0.0.1); i 39 clienti con la firma del sito senza accesso (LAB) restano al PO/Enzo; proposta per Enzo: `Newlogin.parUltimoIp` a 45. CONSEGNA SERVER SOSPESA.
+
 ## AUTH-EMAIL-UNIQUE-1A — 02/12/2026 — SOURCE (e-mail unica per account nella stessa azienda)
 
 **Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Registrazione e cambio e-mail in «Dati account» usano un solo controllo (`App_Code/KeepStoreEmailUniqueness.vb`): indirizzo di `login` o, se vuoto, dell'anagrafica, nella stessa azienda, sotto un blocco MySQL per azienda su connessione senza pool. «Indirizzo gia usato» solo dopo la password giusta; salvare solo il telefono non riscrive piu l'e-mail; il nuovo indirizzo si salva minuscolo. Nessun database toccato.

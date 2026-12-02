@@ -655,6 +655,23 @@ Partial Class registrazione
                 Return False
             End If
 
+            ' REGISTRATION-LOGIN-INSERT-1A: i limiti del modulo valgono solo nel browser; quelli delle routine del database si controllano qui, prima di scrivere.
+            Dim lengthProblem As String = RegistrationLengthProblem()
+            If lengthProblem <> "" Then
+                Me.lblEmail.Text = lengthProblem
+                Me.lblEmail.Visible = True
+                Return False
+            End If
+
+            ' REGISTRATION-LOGIN-INSERT-1A: cliente, indirizzo, rapporto e accesso in UNA transazione (come il gestionale, frmUtente): se una scrittura fallisce
+            ' non resta un cliente senza accesso (prima: conferma mostrata e cliente che non poteva entrare ne registrarsi di nuovo con lo stesso CF/P.IVA).
+            ' Il commit avviene qui, prima della newsletter, che apre una sua transazione sulla stessa connessione.
+            Dim previousUserId As Object = Session("UTENTIID")
+            Dim stage As String = "cliente"
+            Dim tr As MySqlTransaction = conn.BeginTransaction()
+            Try
+            cmd.Connection = conn
+            cmd.Transaction = tr
             cmd.CommandType = CommandType.StoredProcedure
             cmd.CommandText = "Newutenti"
             cmd.Parameters.Clear()
@@ -729,45 +746,98 @@ Partial Class registrazione
             cmd.Parameters.Clear()
             'UtentiID = cmd.Parameters("?parRetVal").Value
 
+            stage = "lettura cliente"
             cmd.CommandType = CommandType.Text
             cmd.CommandText = "SELECT Id FROM utenti WHERE Codice=?codice AND AziendeID=?aziendaId ORDER BY Id DESC LIMIT 1"
 			cmd.Parameters.AddWithValue("?codice", cod)
 			cmd.Parameters.AddWithValue("?aziendaId", assignment.CompanyId)
-			
-            Dim dr As MySqlDataReader = cmd.ExecuteReader()
 
-            Dim createdUserFound As Boolean = dr.HasRows
-            If createdUserFound Then
-                dr.Read()
-                Session("UTENTIID") = dr.Item("Id")
-            End If
-
-            dr.Close()
-            dr.Dispose()
+            Dim createdUserFound As Boolean = False
+            Using dr As MySqlDataReader = cmd.ExecuteReader()
+                If dr.Read() Then
+                    Session("UTENTIID") = dr.Item("Id")
+                    createdUserFound = True
+                End If
+            End Using
 
             cmd.Parameters.Clear()
-            cmd.Dispose()
 
             If Not createdUserFound Then
-                Me.lblEmail.Text = "Si e' verificato un errore durante la registrazione. Contatta il supporto."
+                Throw New InvalidOperationException("cliente non trovato dopo Newutenti")
+            End If
+
+            'If (tbRagioneSocialeA.Text.ToString.Trim <> "") Or (tbNomeA.Text.ToString.Trim <> "") Then
+            stage = "indirizzo"
+            AggiungiUtenteIndirizzo(Session("UTENTIID"))
+            'End If
+
+            stage = "rapporto"
+            AggiungiUtenteRapporto(Session("AZIENDAID"), Session("UTENTIID"))
+
+            'Aggiungo l'utente alle credenziali di Accesso WEB
+            stage = "accesso"
+            AggiungiLogin(Session("UTENTIID"))
+
+            stage = "commit"
+            tr.Commit()
+            Catch ex As Exception
+                Try
+                    tr.Rollback()
+                Catch
+                End Try
+                Session("UTENTIID") = previousUserId
+                ' Mai il testo di MySQL nel registro: puo contenere i valori inseriti (per esempio un doppione); solo passo, tipo e numero.
+                KeepStoreLog.Error("registrazione", "Registrazione annullata al passo " & stage & ": " & DescribeRegistrationError(ex), Nothing, HttpContext.Current)
+                Me.lblEmail.Text = RegistrationFailedMessage
                 Me.lblEmail.Visible = True
                 Return False
-            End If
+            Finally
+                cmd.Transaction = Nothing
+                tr.Dispose()
+            End Try
 
             ' NEWSLETTER-WEB-1B: azienda ed e-mail ESATTAMENTE quelle scritte da Newutenti, per il consenso alla newsletter.
             registeredCompanyId = assignment.CompanyId
             registeredEmail = RegistrationEmail()
 
-            'If (tbRagioneSocialeA.Text.ToString.Trim <> "") Or (tbNomeA.Text.ToString.Trim <> "") Then
-            AggiungiUtenteIndirizzo(Session("UTENTIID"))
-            'End If
-
-            AggiungiUtenteRapporto(Session("AZIENDAID"), Session("UTENTIID"))
-			
-            'Aggiungo l'utente alle credenziali di Accesso WEB
-            AggiungiLogin(Session("UTENTIID"))
-
             Return True
+    End Function
+
+    Private Const RegistrationFailedMessage As String = "Si e' verificato un errore durante la registrazione: la registrazione non e stata completata. Riprova fra qualche minuto o contatta il supporto."
+
+    Private Shared Function DescribeRegistrationError(ByVal ex As Exception) As String
+        Dim mysqlError As MySqlException = TryCast(ex, MySqlException)
+        If mysqlError IsNot Nothing Then
+            Return "MySqlException " & mysqlError.Number.ToString()
+        End If
+        Return ex.GetType().Name
+    End Function
+
+    ' REGISTRATION-LOGIN-INSERT-1A. Lunghezze massime dei parametri delle routine (Newutenti, Newutentiindirizzi, Newlogin), sugli stessi valori che si salvano;
+    ' il modulo ne permette di piu (telefono, cellulare e fax 25, nome e cognome e zona 100) e una richiesta costruita a mano non ha limiti.
+    Private Function RegistrationLengthProblem() As String
+        Dim separate As Boolean = UsesSeparateShippingAddress()
+        Dim problem As String = LengthProblem("Nome utente", Me.tbUsername.Text.ToString.Trim.ToLower, 50)
+        If problem = "" Then problem = LengthProblem("Email", RegistrationEmail(), 50)
+        If problem = "" Then problem = LengthProblem("Telefono", If(separate, Me.tbTelefono2.Text, Me.tbTelefono.Text).ToString.ToUpper, 20)
+        If problem = "" Then problem = LengthProblem("Cellulare", Me.tbCellulare.Text.ToString.ToUpper, 20)
+        If problem = "" Then problem = LengthProblem("Fax", Me.tbFax.Text.ToString.ToUpper, 20)
+        If problem = "" Then problem = LengthProblem("Nome", If(separate, Me.tbNomeA.Text, Me.tbNomeCognome.Text).ToString.ToUpper, 50)
+        If problem = "" AndAlso separate Then problem = LengthProblem("Zona", Me.tbZona.Text.ToString.ToUpper, 50)
+        If problem = "" Then problem = LengthProblem("Note", Me.TextBoxNote.Text.ToUpper.Trim, 250)
+        Return problem
+    End Function
+
+    Private Shared Function LengthProblem(ByVal label As String, ByVal value As String, ByVal maxLength As Integer) As String
+        If value IsNot Nothing AndAlso value.Length > maxLength Then
+            Return label & ": al massimo " & maxLength.ToString() & " caratteri."
+        End If
+        Return ""
+    End Function
+
+    ' Destinazione diversa compilata per intero: l'indirizzo si scrive con i suoi campi (stessa condizione di AggiungiUtenteIndirizzo).
+    Private Function UsesSeparateShippingAddress() As Boolean
+        Return (tbRagioneSocialeA.Text <> "") AndAlso (tbIndirizzo2.Text <> "") AndAlso (getDdlCittaValue(ddlCitta2) <> "") AndAlso (tbProvincia2.Text <> "") AndAlso (tbCap2.Text <> "") AndAlso (tbTelefono2.Text <> "")
     End Function
 
     ' NEWSLETTER-DOUBLE-OPTIN-1A. Casella spuntata = richiesta di conferma via e-mail: il consenso (e la reiscrizione di un indirizzo disiscritto)
@@ -799,14 +869,15 @@ Partial Class registrazione
         cmd.CommandText = "Select id from pagamentitipo where AziendeID=?aziendaId and Predefinito = 1"
         cmd.Parameters.AddWithValue("?aziendaId", aziendaId)
 
-        Dim dr As MySqlDataReader = cmd.ExecuteReader()
-        dr.Read()
+        ' REGISTRATION-LOGIN-INSERT-1A: lettore sempre chiuso, anche su errore (un lettore aperto impedirebbe l'annullamento della transazione)
+        Dim pagamentoTipo As String = Nothing
+        Using dr As MySqlDataReader = cmd.ExecuteReader()
+            If dr.Read() Then
+                pagamentoTipo = dr.Item("id").ToString
+            End If
+        End Using
 
-        If dr.HasRows Then
-            Dim pagamentoTipo As String = dr.Item("id").ToString
-            dr.Close()
-            dr.Dispose()
-
+        If pagamentoTipo IsNot Nothing Then
             cmd.CommandType = CommandType.StoredProcedure
             cmd.CommandText = "Newutentirapporto"
             cmd.Parameters.AddWithValue("?parUtenteId", utenteId)
@@ -823,8 +894,6 @@ Partial Class registrazione
             cmd.Parameters.Clear()
             cmd.Dispose()
         Else
-            dr.Close()
-            dr.Dispose()
             cmd.Dispose()
         End If
 
@@ -845,10 +914,10 @@ Partial Class registrazione
         Dim UtentiID As Integer = UtenteId
 		'Response.Write("<script language='javascript'> alert('1'); </script>")
 		
-        Try
+        ' REGISTRATION-LOGIN-INSERT-1A: un errore qui non si inghiotte piu: lo raccoglie AggiungiUtente, che annulla tutta la registrazione.
             cmd.CommandType = CommandType.StoredProcedure
             cmd.CommandText = "Newutentiindirizzi"	
-            If (tbRagioneSocialeA.Text <> "") And (tbIndirizzo2.Text <> "") And (getDdlCittaValue(ddlCitta2) <> "") And (tbProvincia2.Text <> "") And (tbCap2.Text <> "") And (tbTelefono2.Text <> "") Then
+            If UsesSeparateShippingAddress() Then
 				cmd.Parameters.AddWithValue("?parUtenteId", UtenteId)
                 cmd.Parameters.AddWithValue("?parRagioneSocialeA", Me.tbRagioneSocialeA.Text.ToString.ToUpper)
                 cmd.Parameters.AddWithValue("?parNomeA", Me.tbNomeA.Text.ToString.ToUpper)
@@ -904,11 +973,6 @@ Partial Class registrazione
             cmd.Parameters.Clear()
 
             cmd.Dispose()
-        Catch ex As Exception
-            Me.lblEmail.Text = "Si e' verificato un errore durante la registrazione. Contatta il supporto."
-            Me.lblEmail.Visible = True
-
-        End Try
     End Sub
 
     Public Sub ControllaUser(ByVal aziendaId As Integer)
@@ -992,8 +1056,8 @@ Partial Class registrazione
         cmd.Dispose()
     End Sub
 
+    ' REGISTRATION-LOGIN-INSERT-1A: niente piu Catch vuoto (l'accesso non scritto lasciava un cliente che non poteva entrare): l'errore arriva ad AggiungiUtente.
     Public Sub AggiungiLogin(ByVal UtenteId As Integer)
-        Try
             cmd.CommandType = CommandType.StoredProcedure
             cmd.CommandText = "Newlogin"
 
@@ -1003,7 +1067,7 @@ Partial Class registrazione
             cmd.Parameters.AddWithValue("?parEmail", RegistrationEmail())
             cmd.Parameters.AddWithValue("?parCognomeNome", Me.tbRagioneSociale.Text.ToString.Trim.ToUpper)
             cmd.Parameters.AddWithValue("?parUltimoAccesso", System.DateTime.Now)
-            cmd.Parameters.AddWithValue("?parUltimoIp", Me.Request.UserHostAddress)
+            cmd.Parameters.AddWithValue("?parUltimoIp", RegistrationClientIp())
             cmd.Parameters.AddWithValue("?parAbilitato", "1")
             cmd.Parameters.AddWithValue("?parPrivacy", "1")
             cmd.Parameters.AddWithValue("?parDataPassword", System.DateTime.Today)
@@ -1017,15 +1081,17 @@ Partial Class registrazione
             cmd.Parameters.Clear()
 
             cmd.Dispose()
-
-            'Me.MyAccordion.Visible = False
-            Me.btRegistrati.Visible = False
-
-            Session.Item("Inserimento_User") = ""
-            Session.Item("Inserimento_Password") = ""
-        Catch ex As Exception
-        End Try
     End Sub
+
+    ' REGISTRATION-LOGIN-INSERT-1A: il parametro parUltimoIp di Newlogin tiene 15 caratteri: un indirizzo IPv6 faceva fallire la scrittura dell'accesso.
+    ' Indirizzo normalizzato; vuoto o oltre 15 caratteri = NULL (si perde solo l'IP del primo accesso, non la registrazione).
+    Private Function RegistrationClientIp() As Object
+        Dim ip As String = LoginAccessAuditRecorder.NormalizeClientIp(Me.Request.UserHostAddress)
+        If String.IsNullOrEmpty(ip) OrElse ip.Length > 15 Then
+            Return DBNull.Value
+        End If
+        Return ip
+    End Function
 
     Public Sub Email(ByVal oggetto As String, ByVal tipo As Integer)
         Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
@@ -1732,7 +1798,13 @@ REM next
 					End If
 				End If
 
+			Catch ex As System.Threading.ThreadAbortException
+				' REGISTRATION-LOGIN-INSERT-1A: e il Response.Redirect di una registrazione riuscita, non un errore (ASP.NET la rilancia da solo).
 			Catch ex As Exception
+				' REGISTRATION-LOGIN-INSERT-1A: prima nessun messaggio e nessuna traccia; ora registro (passo, tipo, numero MySQL, mai il testo) e avviso.
+				KeepStoreLog.Error("registrazione", "Registrazione interrotta: " & DescribeRegistrationError(ex), Nothing, HttpContext.Current)
+				Me.lblEmail.Text = RegistrationFailedMessage
+				Me.lblEmail.Visible = True
 
 			Finally
 

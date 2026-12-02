@@ -81,6 +81,29 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($c -notmatch '(?s)Private Function RegistrationEmail\(\) As String\s*\r?\n\s*Return Me\.tbEmail\.Text\.ToString\.Trim\.ToLower\s*\r?\n\s*End Function') { $fail.Add('S12 RegistrationEmail assente o diversa da Trim.ToLower') }
     if ([regex]::Matches($c, 'AddWithValue\("\?parEmail", RegistrationEmail\(\)\)').Count -ne 2 -or $c -notmatch 'registeredEmail = RegistrationEmail\(\)') { $fail.Add('S12 una scrittura dell e-mail non usa RegistrationEmail()') }
     if ($c -match 'AddWithValue\("\?parEmail", Me\.tbEmail\.Text') { $fail.Add('S12 scrittura grezza dell e-mail rimasta') }
+    # REGISTRATION-LOGIN-INSERT-1A. S13 cliente, indirizzo, rapporto e accesso in una transazione; commit solo dopo l'accesso; rollback sull'errore
+    $au = [regex]::Match($c, '(?s)Public Function AggiungiUtente\(.*?End Function').Value
+    $iBegin = $au.IndexOf('conn.BeginTransaction()', [StringComparison]::Ordinal); $iNew = $au.IndexOf('cmd.CommandText = "Newutenti"', [StringComparison]::Ordinal)
+    $iLogin = $au.IndexOf('AggiungiLogin(Session("UTENTIID"))', [StringComparison]::Ordinal); $iCommit = $au.IndexOf('tr.Commit()', [StringComparison]::Ordinal)
+    if ($iBegin -lt 0 -or $iNew -lt $iBegin -or $iLogin -lt 0 -or $iCommit -lt $iLogin -or $au -notmatch '(?s)Catch ex As Exception\s+Try\s+tr\.Rollback\(\)') { $fail.Add('S13 transazione assente, commit prima dell accesso o rollback mancante') }
+    # S14 nessun errore inghiottito nelle scritture dell'indirizzo e dell'accesso
+    $ai = [regex]::Match($c, '(?s)Public Sub AggiungiUtenteIndirizzo\(.*?End Sub').Value
+    $al = [regex]::Match($c, '(?s)Public Sub AggiungiLogin\(.*?End Sub').Value
+    if ($ai -eq '' -or $al -eq '' -or $ai -match 'Catch' -or $al -match 'Catch') { $fail.Add('S14 errore dell indirizzo o dell accesso inghiottito') }
+    # S15 limiti delle routine controllati prima della transazione, sugli stessi valori che si salvano
+    $lp = [regex]::Match($c, '(?s)Private Function RegistrationLengthProblem\(\).*?End Function').Value
+    foreach ($need in @('"Nome utente", Me.tbUsername.Text.ToString.Trim.ToLower, 50)', '"Email", RegistrationEmail(), 50)', 'Me.tbTelefono.Text).ToString.ToUpper, 20)', '"Cellulare", Me.tbCellulare.Text.ToString.ToUpper, 20)', '"Fax", Me.tbFax.Text.ToString.ToUpper, 20)', 'Me.tbNomeCognome.Text).ToString.ToUpper, 50)', '"Zona", Me.tbZona.Text.ToString.ToUpper, 50)')) {
+        if ($lp.IndexOf($need, [StringComparison]::Ordinal) -lt 0) { $fail.Add('S15 limite mancante: ' + $need) }
+    }
+    $iLen = $au.IndexOf('RegistrationLengthProblem()', [StringComparison]::Ordinal)
+    if ($iLen -lt 0 -or $iLen -gt $iBegin) { $fail.Add('S15 limiti non controllati prima della transazione') }
+    # S16 registro senza il testo di MySQL (puo contenere i valori inseriti)
+    foreach ($ln in ($c -split "`n")) { if ($ln -match 'Registrazione (annullata|interrotta)' -and ($ln -match 'ex\.Message|ex\.ToString' -or $ln -notmatch ', Nothing, HttpContext\.Current\)')) { $fail.Add('S16 eccezione nel registro della registrazione') } }
+    if ([regex]::Match($c, '(?s)Private Shared Function DescribeRegistrationError\(.*?End Function').Value -match '\.Message') { $fail.Add('S16 testo dell errore nel registro') }
+    # S17 IP dell'accesso entro i 15 caratteri del parametro di Newlogin (IPv6 = NULL)
+    if ($al -notmatch 'AddWithValue\("\?parUltimoIp", RegistrationClientIp\(\)\)' -or $c -notmatch 'ip\.Length > 15 Then\s+Return DBNull\.Value') { $fail.Add('S17 IP dell accesso senza tetto di 15 caratteri') }
+    # S18 il redirect di una registrazione riuscita non e registrato come errore
+    if ($c -notmatch '(?s)Catch ex As System\.Threading\.ThreadAbortException\s+''[^\r\n]*\r?\n\s+Catch ex As Exception\s+''[^\r\n]*\r?\n\s+KeepStoreLog\.Error\("registrazione", "Registrazione interrotta') { $fail.Add('S18 catch esterno senza esclusione del redirect') }
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
     return ($fail.Count -eq 0)
 }
@@ -105,6 +128,11 @@ if (-not $SkipMutants -and -not $sourceFailed) {
         @{ Id = 'M17_NO_COMPANY'; File = 'uniq'; Old = 'u.AziendeId = @KsEmailCompany AND '; New = '' },
         @{ Id = 'M19_PIVA_NO_CLEAR'; File = 'code'; Old = "cmd.Parameters.Clear()`r`n            cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (Piva"; New = "cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (Piva" },
         @{ Id = 'M20_WRITE_RAW'; File = 'code'; Old = 'registeredEmail = RegistrationEmail()'; New = 'registeredEmail = Me.tbEmail.Text' },
+        @{ Id = 'M22_COMMIT_EARLY'; File = 'code'; Old = 'stage = "indirizzo"'; New = 'tr.Commit() : stage = "indirizzo"' },
+        @{ Id = 'M23_ADDRESS_CATCH'; File = 'code'; Old = 'cmd.CommandText = "Newutentiindirizzi"'; New = 'cmd.CommandText = "Newutentiindirizzi" : Try : Catch ex As Exception : End Try' },
+        @{ Id = 'M24_PHONE_25'; File = 'code'; Old = 'Me.tbTelefono.Text).ToString.ToUpper, 20)'; New = 'Me.tbTelefono.Text).ToString.ToUpper, 25)' },
+        @{ Id = 'M25_LOG_MESSAGE'; File = 'code'; Old = '"Registrazione annullata al passo " & stage & ": " & DescribeRegistrationError(ex)'; New = '"Registrazione annullata al passo " & stage & ": " & ex.Message' },
+        @{ Id = 'M26_IP_45'; File = 'code'; Old = 'ip.Length > 15 Then'; New = 'ip.Length > 45 Then' },
         @{ Id = 'M21_TOLOWER_INVARIANT'; File = 'code'; Old = 'Return Me.tbEmail.Text.ToString.Trim.ToLower'; New = 'Return Me.tbEmail.Text.ToString.Trim.ToLowerInvariant' }
     )
     $survived = New-Object Collections.Generic.List[string]
@@ -174,7 +202,7 @@ $stub = $stub.Substring(0, $iEnd) + "Private Shared Function KsLabCityStub(ByVal
 
 $applied = $false
 $fp0 = ''
-function Register([string]$tag, [bool]$box, [string]$domain = 'example.test', [string]$mailIn = '', [string]$piva = '') {
+function Register([string]$tag, [bool]$box, [string]$domain = 'example.test', [string]$mailIn = '', [string]$piva = '', [hashtable]$extra = @{}) {
     $jar = Join-Path $tmp ('r' + $tag + '.txt')
     $p = Invoke-Http '/registrazione.aspx' $jar
     if ($p.Status -ne 200) { return [pscustomobject]@{ Status = $p.Status; Location = 'GET'; Box = ''; Body = '' } }
@@ -208,10 +236,11 @@ function Register([string]$tag, [bool]$box, [string]$domain = 'example.test', [s
         # fa fallire la convalida degli eventi di ASP.NET, quindi si inviano solo i campi presenti
         foreach ($k in @($set.Keys)) { if ($k -ne ($pre + 'btRegistrati') -and $p2.Body.IndexOf(('name="' + $k + '"'), [StringComparison]::Ordinal) -lt 0) { $set.Remove($k) } }
     }
+    foreach ($k in $extra.Keys) { $set[($pre + $k)] = $extra[$k] }
     $f = New-FullFormFile $p2.Body $set
     $r = Invoke-Http '/registrazione.aspx' $jar $f '/registrazione.aspx'
     if ($env:KS_NL_DUMP -and $r.Status -ne 302) { [IO.File]::WriteAllText(($env:KS_NL_DUMP + '.' + $tag + '.html'), $r.Body, $utf8) }
-    return [pscustomobject]@{ Status = $r.Status; Location = $r.Location; Box = $boxTag.Value; Mail = $mail; Body = $r.Body; User = ('ksnlweb' + $tag) }
+    return [pscustomobject]@{ Status = $r.Status; Location = $r.Location; Box = $boxTag.Value; Mail = $mail; Body = $r.Body; User = ('ksnlweb' + $tag); Jar = $jar; Set = $set }
 }
 # REGISTRATION-EMAIL-TRIM-1A: login con quel nome utente (0 = registrazione rifiutata) ed e-mail salvate in utenti e login, tra parentesi quadre per vedere spazi e maiuscole
 function Logins([string]$user) { return (Get-Scalar ("SELECT COUNT(*) AS ksval FROM login WHERE UserName = '" + $user + "';")) }
@@ -219,6 +248,19 @@ function Saved([string]$user) { return (Get-Scalar ("SELECT CONCAT('[', COALESCE
 function Rejected($r) { return ($r.Status -eq 200 -and $r.Body -match 'Email gi(\u00e0|&#224;|&agrave;) esistente' -and (Logins $r.User) -eq '0') }
 function Why($r) { return ('stato ' + $r.Status + ', messaggio ' + ($r.Body -match 'Email gi(\u00e0|&#224;|&agrave;) esistente') + ', login ' + (Logins $r.User)) }
 function New-Piva { return ('0' + ([Math]::Abs([Guid]::NewGuid().GetHashCode()) % 10000000000).ToString('0000000000')) }
+# REGISTRATION-LOGIN-INSERT-1A: nuovo invio dello stesso modulo dalla pagina restituita (stessa sessione); conteggi delle tabelle scritte da una registrazione;
+# registro del sito della pagina (area registrazione)
+function Resubmit($r) {
+    $f = New-FullFormFile $r.Body $r.Set
+    $x = Invoke-Http '/registrazione.aspx' $r.Jar $f '/registrazione.aspx'
+    return [pscustomobject]@{ Status = $x.Status; Location = $x.Location; Body = $x.Body; User = $r.User; Mail = $r.Mail; Jar = $r.Jar; Set = $r.Set }
+}
+function Totals {
+    $parts = foreach ($t in @('utenti', 'login', 'utentiindirizzi', 'utentirapporto', 'logoperazioni', 'newsletter_iscritti')) { $t + '=' + (Get-Scalar ('SELECT COUNT(*) AS ksval FROM ' + $t + ';')) }
+    return ($parts -join '/')
+}
+$regLog = Join-Path $SitePath 'App_Data\Logs\registrazione.log'
+function RegLog { if (Test-Path -LiteralPath $regLog) { return [IO.File]::ReadAllText($regLog) } else { return '' } }
 
 try {
     $o0 = Objects
@@ -339,6 +381,50 @@ try {
     Check ($r.Status -eq 302 -and (Logins $r.User) -eq '1' -and (Get-Scalar ("SELECT IS_FREE_LOCK(CONCAT('ks-email-', $azLab, '-', MD5(DATABASE()))) AS ksval;")) -eq '1') 'R18b blocco libero: registrazione riuscita e nessun blocco rimasto'
     Remove-Synthetic
 
+    # REGISTRATION-LOGIN-INSERT-1A. R19 la scrittura dell'accesso (login) fallisce: tutto annullato (clienti, accessi, indirizzi, rapporti, registro operazioni,
+    # newsletter), messaggio, nessuna conferma; il registro del sito annota l'errore senza il testo di MySQL (che puo contenere i valori inseriti)
+    $t0 = Totals; $l0 = (RegLog).Length
+    $null = Invoke-Sql "DROP TRIGGER IF EXISTS KsTestLoginFail; CREATE TRIGGER KsTestLoginFail BEFORE INSERT ON login FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ks test login fail';" -Write
+    $trg = Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME = 'KsTestLoginFail';"
+    $m19 = 'ks.nlweb.k' + $g + '@example.test'
+    $r = Register ('k' + $g + 'a') $true 'example.test' $m19
+    $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestLoginFail;' -Write
+    $t1 = Totals; $lg = (RegLog).Substring([Math]::Min($l0, (RegLog).Length))
+    Check ($trg -eq '1' -and $r.Status -eq 200 -and $r.Body -match 'errore durante la registrazione' -and $t1 -eq $t0 -and $t0 -notmatch '=(/|$)') ('R19 accesso non scritto: tutto annullato, messaggio, nessuna conferma (stato ' + $r.Status + ', tabelle ' + $t0 + ' -> ' + $t1 + ')')
+    Check ($lg -match '\| ERROR \|' -and $lg -notmatch 'ks test login fail' -and $lg.IndexOf($m19, [StringComparison]::OrdinalIgnoreCase) -lt 0 -and $lg.IndexOf($r.User, [StringComparison]::OrdinalIgnoreCase) -lt 0) 'R19p errore annotato nel registro del sito senza testo di MySQL, e-mail o nome utente'
+    # R19c stessa sessione, stesso modulo, di nuovo (senza guasto): il pulsante c'e ancora e la registrazione riesce
+    $r = Resubmit $r
+    Check ($r.Status -eq 302 -and (Logins $r.User) -eq '1' -and (Count-Users $m19) -eq '1') ('R19c nuovo invio dalla pagina dell errore: registrazione riuscita (stato ' + $r.Status + ')')
+    # R22 la scrittura dell'indirizzo fallisce: prima l'errore era inghiottito e la registrazione proseguiva; ora tutto annullato
+    $t0 = Totals
+    $null = Invoke-Sql "DROP TRIGGER IF EXISTS KsTestAddressFail; CREATE TRIGGER KsTestAddressFail BEFORE INSERT ON utentiindirizzi FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ks test address fail';" -Write
+    $m22 = 'ks.nlweb.p' + $g + '@example.test'
+    $r = Register ('p' + $g) $false 'example.test' $m22
+    $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestAddressFail;' -Write
+    $t1 = Totals
+    Check ($r.Status -eq 200 -and $r.Body -match 'errore durante la registrazione' -and $t1 -eq $t0 -and $t0 -notmatch '=(/|$)') ('R22 indirizzo non scritto: tutto annullato e messaggio (stato ' + $r.Status + ', tabelle ' + $t0 + ' -> ' + $t1 + ')')
+    # R20 nome utente di 51 caratteri (il limite di 50 del modulo vale solo nel browser): rifiutato prima di scrivere; R20b 50 caratteri: accettato
+    $m20 = 'ks.nlweb.l' + $g + '@example.test'
+    $r = Register ('l' + $g + ('x' * 37)) $false 'example.test' $m20
+    $c20 = Count-Users $m20
+    Check ($r.Status -eq 200 -and $r.Body -match 'al massimo 50 caratteri' -and $c20 -eq '0') ('R20 nome utente troppo lungo: messaggio e nessun cliente (stato ' + $r.Status + ', clienti ' + $c20 + ')')
+    $r = Register ('l' + $g + ('x' * 36)) $false 'example.test' $m20
+    Check ($r.Status -eq 302 -and $r.User.Length -eq 50 -and (Logins $r.User) -eq '1') ('R20b nome utente di 50 caratteri: registrazione riuscita (stato ' + $r.Status + ')')
+    # R21 e-mail di 59 caratteri (la colonna ne tiene 50): rifiutata con un messaggio, non piu una pagina muta; R21b 50 caratteri: accettata
+    $m21 = 'ks.nlweb.m' + $g + ('y' * 30) + '@example.test'
+    $r = Register ('m' + $g) $false 'example.test' $m21
+    $c21 = Count-Users $m21
+    Check ($r.Status -eq 200 -and $r.Body -match 'al massimo 50 caratteri' -and $c21 -eq '0') ('R21 e-mail troppo lunga: messaggio e nessun cliente (stato ' + $r.Status + ', clienti ' + $c21 + ')')
+    $m21b = 'ks.nlweb.n' + $g + ('z' * 21) + '@example.test'
+    $r = Register ('n' + $g) $false 'example.test' $m21b
+    Check ($r.Status -eq 302 -and $m21b.Length -eq 50 -and (Count-Users $m21b) -eq '1') ('R21b e-mail di 50 caratteri: registrazione riuscita (stato ' + $r.Status + ')')
+    # R23 telefono di 21 caratteri (la scheda indirizzo ne tiene 20): prima cliente creato senza indirizzo; ora messaggio e nessun cliente
+    $m23 = 'ks.nlweb.q' + $g + '@example.test'
+    $r = Register ('q' + $g) $false 'example.test' $m23 '' @{ 'tbTelefono' = ('3' * 21) }
+    $c23 = Count-Users $m23
+    Check ($r.Status -eq 200 -and $r.Body -match 'al massimo 20 caratteri' -and $c23 -eq '0') ('R23 telefono troppo lungo: messaggio e nessun cliente (stato ' + $r.Status + ', clienti ' + $c23 + ')')
+    Remove-Synthetic
+
     # R07 routine assente (database non allineato): l'account si crea lo stesso
     Remove-Synthetic
     $o = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write
@@ -352,6 +438,8 @@ try {
 } finally {
     try { Remove-Synthetic } catch { $e2e.Add('pulizia') }
     try { $null = Invoke-Sql 'DROP PROCEDURE IF EXISTS KsTestRicalcolaOrig;' -Write } catch { }
+    try { $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestLoginFail;' -Write } catch { }
+    try { $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestAddressFail;' -Write } catch { }
     if ($applied) {
         $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $mig['opt_rollback']) -Write
         $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write
