@@ -25,6 +25,7 @@ $files = @{
     code = Read-Repo 'registrazione.aspx.vb'
     master = Read-Repo 'Page.master'
     catalog = Read-Repo 'App_Code\KeepStoreCookieCatalog.vb'
+    uniq = Read-Repo 'App_Code\KeepStoreEmailUniqueness.vb'
 }
 
 # ---------------------------------------------------------------- (A) sorgente
@@ -56,7 +57,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     }
     if ($c -match '"NewsletterImposta"') { $fail.Add('S09 la registrazione scrive ancora il consenso senza conferma') }
     # S06 ordine: dopo l'account creato, prima della e-mail di conferma
-    $iAdd = $c.IndexOf('If Not AggiungiUtente(codice) Then', [StringComparison]::Ordinal)
+    $iAdd = $c.IndexOf('Dim added As Boolean = AggiungiUtente(codice)', [StringComparison]::Ordinal)
     $iBox = $c.IndexOf('If Me.cbNewsletter.Checked Then', [StringComparison]::Ordinal)
     $iMail = $c.IndexOf('Email("Conferma registrazione al sito ", 1)', [StringComparison]::Ordinal)
     if ($iAdd -lt 0 -or $iBox -lt 0 -or $iMail -lt 0 -or -not ($iAdd -lt $iBox -and $iBox -lt $iMail)) { $fail.Add('S06 ordine account, consenso, e-mail') }
@@ -70,8 +71,9 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     # REGISTRATION-EMAIL-TRIM-1A. S10 il controllo dei doppioni cerca l'e-mail come si salva, anche fra le vecchie con spazi ai lati, nella sola azienda
     $ce = [regex]::Match($c, '(?s)Public Sub ControllaEmail\(.*?End Sub').Value
     if ($ce -notmatch '(?s)^Public Sub ControllaEmail\([^\r\n]*\r?\n(\s*''[^\r\n]*\r?\n)*\s*cmd\.Parameters\.Clear\(\)') { $fail.Add('S10 ControllaEmail non toglie per primi i parametri dei controlli precedenti') }
-    if ($ce -notmatch 'AziendeID=\?aziendaId and \(\bTRIM\(Email\)=\?Email \)' -or $ce -notmatch 'AddWithValue\("\?aziendaId", aziendaId\)') { $fail.Add('S10 ControllaEmail senza TRIM(Email) o senza azienda come parametro') }
-    if ($ce -notmatch 'AddWithValue\("\?Email", RegistrationEmail\(\)\)' -or $ce -match 'tbEmail\.Text') { $fail.Add('S10 ControllaEmail non usa RegistrationEmail()') }
+    # AUTH-EMAIL-UNIQUE-1A: il controllo e quello unico del sito (App_Code/KeepStoreEmailUniqueness.vb), con l'e-mail come si salva
+    if ($ce -notmatch 'KeepStoreEmailUniqueness\.IsTaken\(conn, Nothing, aziendaId, RegistrationEmail\(\), 0\)' -or $ce -match 'tbEmail\.Text') { $fail.Add('S10 ControllaEmail senza il controllo unico con RegistrationEmail()') }
+    if ([string]$f.uniq -notmatch "u\.AziendeId = @KsEmailCompany" -or [string]$f.uniq -notmatch "TRIM\(COALESCE\(NULLIF\(TRIM\(l\.email\), ''\), u\.Email\)\)") { $fail.Add('S10 controllo unico senza azienda o senza TRIM') }
     # S11 ControllaPIVA: parametri dei controlli precedenti tolti prima di aggiungere ?Piva (il connettore rifiuta un nome doppio)
     $cp = [regex]::Match($c, '(?s)Public Sub ControllaPIVA\(.*?End Sub').Value
     if ($cp -notmatch '(?s)cmd\.Parameters\.Clear\(\)\s*\r?\n\s*cmd\.CommandText = "Select id from vlogin where AziendeID=\?aziendaId and \(Piva=\?Piva \)"' -or $cp -notmatch 'AddWithValue\("\?aziendaId", aziendaId\)') { $fail.Add('S11 ControllaPIVA senza Clear prima dei parametri o senza azienda come parametro') }
@@ -98,10 +100,9 @@ if (-not $SkipMutants -and -not $sourceFailed) {
         @{ Id = 'M14_DIRECT_CONSENT'; File = 'code'; Old = 'RequestNewsletterConfirmation(registeredCompanyId, registeredEmail)'; New = 'RequestNewsletterConfirmation(registeredCompanyId, registeredEmail) : Dim ksDirect As String = "NewsletterImposta"' },
         @{ Id = 'M07_MODAL_KEPT'; File = 'master'; Old = '</form>'; New = '<div id="ksNewsletterModal"></div></form>' },
         @{ Id = 'M08_CATALOG_KEY_KEPT'; File = 'catalog'; Old = 'Keys("showPopup")'; New = 'Keys("showPopup", "ks_newsletter_shown")' },
-        @{ Id = 'M15_EMAIL_RAW'; File = 'code'; Old = 'cmd.Parameters.AddWithValue("?Email", RegistrationEmail())'; New = 'cmd.Parameters.AddWithValue("?Email", Me.tbEmail.Text)' },
-        @{ Id = 'M16_NO_TRIM'; File = 'code'; Old = '(TRIM(Email)=?Email )'; New = '(Email=?Email )' },
-        @{ Id = 'M17_LTRIM'; File = 'code'; Old = '(TRIM(Email)=?Email )'; New = '(LTRIM(Email)=?Email )' },
-        @{ Id = 'M18_EMAIL_NO_CLEAR'; File = 'code'; Old = "cmd.Parameters.Clear()`r`n        cmd.CommandType = CommandType.Text`r`n        cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (TRIM("; New = "cmd.CommandType = CommandType.Text`r`n        cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (TRIM(" },
+        @{ Id = 'M15_EMAIL_RAW'; File = 'code'; Old = 'IsTaken(conn, Nothing, aziendaId, RegistrationEmail(), 0)'; New = 'IsTaken(conn, Nothing, aziendaId, Me.tbEmail.Text, 0)' },
+        @{ Id = 'M16_NO_TRIM'; File = 'uniq'; Old = "TRIM(COALESCE(NULLIF(TRIM(l.email), ''), u.Email))"; New = "COALESCE(NULLIF(TRIM(l.email), ''), u.Email)" },
+        @{ Id = 'M17_NO_COMPANY'; File = 'uniq'; Old = 'u.AziendeId = @KsEmailCompany AND '; New = '' },
         @{ Id = 'M19_PIVA_NO_CLEAR'; File = 'code'; Old = "cmd.Parameters.Clear()`r`n            cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (Piva"; New = "cmd.CommandText = ""Select id from vlogin where AziendeID=?aziendaId and (Piva" },
         @{ Id = 'M20_WRITE_RAW'; File = 'code'; Old = 'registeredEmail = RegistrationEmail()'; New = 'registeredEmail = Me.tbEmail.Text' },
         @{ Id = 'M21_TOLOWER_INVARIANT'; File = 'code'; Old = 'Return Me.tbEmail.Text.ToString.Trim.ToLower'; New = 'Return Me.tbEmail.Text.ToString.Trim.ToLowerInvariant' }
@@ -162,7 +163,7 @@ function Conf([string]$mail) { return (Get-Scalar ("SELECT COALESCE(GROUP_CONCAT
 function Count-Users([string]$mail) { return (Get-Scalar ("SELECT COUNT(*) AS ksval FROM utenti WHERE Email = '" + $mail + "';")) }
 
 # file del sito LAB: copia del candidato (registrazione.aspx.vb con il servizio delle citta sostituito), originali rimessi alla fine
-$siteFiles = @('registrazione.aspx', 'registrazione.aspx.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')
+$siteFiles = @('registrazione.aspx', 'registrazione.aspx.vb', 'App_Code\KeepStoreEmailUniqueness.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Put-Site([string]$rel, [string]$text) { [IO.File]::WriteAllText((Join-Path $SitePath $rel), $text, $utf8) }
@@ -229,7 +230,7 @@ try {
     $applied = $true
     $o2 = Sql-Out $mig['opt_forward'] -Write
     Check (-not (Sql-Failed $o) -and -not (Sql-Failed $o2) -and (Objects) -eq '2/6/5') 'C01 script della newsletter e delle conferme applicati al LAB (dal documento)'
-    foreach ($f in @('registrazione.aspx', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')) { Put-Site $f (Read-Repo $f) }
+    foreach ($f in @('registrazione.aspx', 'App_Code\KeepStoreEmailUniqueness.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')) { Put-Site $f (Read-Repo $f) }
     Put-Site 'registrazione.aspx.vb' $stub
 
     # R01 casella presente, non spuntata, con etichetta
@@ -290,7 +291,7 @@ try {
     $r = Register $t8 $true
     $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
     Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|1/0/0/0/N/A') ('R10a routine delle conferme assenti: account creato, nessun consenso (' + $r.Status + ' ' + (State $r.Mail) + ')')
-    Check ($added -match 'result=failed code=1305' -and $added -notmatch '(?i)example|@') 'R10b registro: solo il codice dell errore'
+    Check ($added -match 'result=failed code=(1305|0)\s' -and $added -notmatch '(?i)example|@') 'R10b registro: solo il codice dell errore (1305, o 0 dal connettore senza pool: AUTH-EMAIL-UNIQUE-1A)'
 
     # REGISTRATION-EMAIL-TRIM-1A. R11-R16: il controllo "Email gia esistente" vede la stessa e-mail che si salva; chi compila la P.IVA si registra.
     Remove-Synthetic
@@ -316,6 +317,26 @@ try {
     Check ($r.Status -eq 302 -and $r.Location -match 'registrazioneok\.aspx' -and (Logins $r.User) -eq '1') ('R15 azienda con P.IVA: registrata, utente e login creati (' + $r.Status + ' ' + $r.Location + ')')
     $r = Register ('g' + $g + 'b') $false 'example.test' (' ' + $m11) (New-Piva)
     Check (Rejected $r) ('R16 azienda con P.IVA e un indirizzo gia usato: "Email gia esistente" (' + (Why $r) + ')')
+    # AUTH-EMAIL-UNIQUE-1A. R17 un account con l'e-mail solo nell'anagrafica (login.email vuota) occupa l'indirizzo
+    $m17 = 'ks.nlweb.h' + $g + '@example.test'
+    $r = Register ('h' + $g + 'a') $false 'example.test' $m17
+    $null = Invoke-Sql ("UPDATE login SET email = NULL WHERE UserName = '" + $r.User + "';") -Write
+    $r = Register ('h' + $g + 'b') $false 'example.test' $m17
+    Check (Rejected $r) ('R17 indirizzo presente solo nell anagrafica di un account: rifiutato (' + (Why $r) + ')')
+    # R18 blocco dell'azienda tenuto da un'altra connessione: la registrazione aspetta e poi chiede di riprovare, nessun account
+    $azLab = Get-Scalar ("SELECT u.AziendeId AS ksval FROM utenti u WHERE u.Email = '" + $m17 + "' LIMIT 1;")
+    $hold = Join-Path $env:TEMP ('ks-hold-' + $g + '.sql')
+    [IO.File]::WriteAllText($hold, "SELECT GET_LOCK(CONCAT('ks-email-', $azLab, '-', MD5(DATABASE())), 0) AS preso; DO SLEEP(15);", $utf8)
+    $job = Start-Job -ScriptBlock { param($t, $f) & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $t -SqlFile $f 2>&1 } -ArgumentList (Join-Path $root 'Tools\Invoke-KeepStoreLabSql.ps1'), $hold
+    Start-Sleep -Seconds 4
+    $m18 = 'ks.nlweb.i' + $g + '@example.test'
+    $r = Register ('i' + $g + 'a') $false 'example.test' $m18
+    $busy = ($r.Status -eq 200 -and $r.Body -match 'Il sistema e occupato, riprova' -and (Logins $r.User) -eq '0')
+    $held = (@(Receive-Job -Job (Wait-Job $job)) -join ' ') -match 'preso\s+1'
+    Remove-Job $job -Force; Remove-Item -LiteralPath $hold -Force -ErrorAction SilentlyContinue
+    Check ($held -and $busy) ('R18 blocco dell azienda tenuto altrove: "riprova", nessun account (stato ' + $r.Status + ', blocco preso ' + $held + ')')
+    $r = Register ('i' + $g + 'b') $false 'example.test' $m18
+    Check ($r.Status -eq 302 -and (Logins $r.User) -eq '1' -and (Get-Scalar ("SELECT IS_FREE_LOCK(CONCAT('ks-email-', $azLab, '-', MD5(DATABASE()))) AS ksval;")) -eq '1') 'R18b blocco libero: registrazione riuscita e nessun blocco rimasto'
     Remove-Synthetic
 
     # R07 routine assente (database non allineato): l'account si crea lo stesso

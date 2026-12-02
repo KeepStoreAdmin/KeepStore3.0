@@ -12,6 +12,15 @@ Partial Class registrazione
     Dim conn As New MySqlConnection
     Dim cmd As New MySqlCommand
     Dim strSql As String = ""
+    ' AUTH-EMAIL-UNIQUE-1A: blocco dell'azienda tenuto da questa richiesta durante controlli e scrittura dell'account
+    Private registrationLockCompanyId As Integer = 0
+    Private registrationLockHeld As Boolean = False
+
+    Private Sub ReleaseRegistrationLock()
+        If Not registrationLockHeld Then Return
+        registrationLockHeld = False
+        KeepStoreEmailUniqueness.ReleaseCompanyLock(conn, registrationLockCompanyId)
+    End Sub
     ' NEWSLETTER-WEB-1B: azienda ed e-mail scritte da Newutenti in questa richiesta
     Private registeredCompanyId As Integer = 0
     Private registeredEmail As String = ""
@@ -594,7 +603,10 @@ Partial Class registrazione
             End If
 
 
-            If Not AggiungiUtente(codice) Then
+            Dim added As Boolean = AggiungiUtente(codice)
+            ' AUTH-EMAIL-UNIQUE-1A: account scritto (o fallito): il blocco si libera prima di newsletter ed e-mail, che possono essere lente.
+            ReleaseRegistrationLock()
+            If Not added Then
                 Return
             End If
 
@@ -964,26 +976,16 @@ Partial Class registrazione
     Public Sub ControllaEmail(ByVal aziendaId As Integer)
         ' REGISTRATION-EMAIL-TRIM-1A: si tolgono i parametri dei controlli precedenti (comando condiviso) e si cerca l'e-mail come si salva
         ' (RegistrationEmail), anche fra quelle salvate in passato con spazi ai lati (TRIM); le maiuscole non contano (collation della colonna).
+        ' AUTH-EMAIL-UNIQUE-1A: controllo unico del sito (anche gli account con l'e-mail solo nell'anagrafica), sotto il blocco dell'azienda
+        ' preso in btRegistrati_Click: due registrazioni insieme non passano entrambe.
         cmd.Parameters.Clear()
-        cmd.CommandType = CommandType.Text
-        cmd.CommandText = "Select id from vlogin where AziendeID=?aziendaId and (TRIM(Email)=?Email )"
-        cmd.Parameters.AddWithValue("?aziendaId", aziendaId)
-        cmd.Parameters.AddWithValue("?Email", RegistrationEmail())
-
-        Dim dr As MySqlDataReader = cmd.ExecuteReader()
-        dr.Read()
-
-        If dr.HasRows Then
+        If KeepStoreEmailUniqueness.IsTaken(conn, Nothing, aziendaId, RegistrationEmail(), 0) Then
             'Se l'email esiste già lo blocco
             Me.lblEmail.Text = "Email già esistente!"
             Me.tbEmail.Focus()
-            dr.Close()
-            dr.Dispose()
         Else
             'Altrimenti procedo
             Me.lblEmail.Text = ""
-            dr.Close()
-            dr.Dispose()
             ControllaUtente(Session("AziendaID"))
         End If
 
@@ -1709,7 +1711,8 @@ REM next
 		if Page.IsValid AndAlso datiFatturaElettronicaValidi Then
 		
 			Try
-				conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+				' AUTH-EMAIL-UNIQUE-1A: connessione senza pool, perche tiene il blocco dell'azienda: chiusa, MySQL lo libera comunque.
+				conn.ConnectionString = KeepStoreEmailUniqueness.WithoutPooling(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
 				conn.Open()
 
 				If Not Me.Session("LoginId") Is Nothing Then
@@ -1719,13 +1722,21 @@ REM next
 				Else
 				
 					'Caso di Registrazione
-					Registrazione()
+					Integer.TryParse(Convert.ToString(Session("AziendaID")), registrationLockCompanyId)
+					If KeepStoreEmailUniqueness.AcquireCompanyLock(conn, registrationLockCompanyId) Then
+						registrationLockHeld = True
+						Registrazione()
+					Else
+						Me.lblEmail.Text = KeepStoreEmailUniqueness.BusyMessage
+						Me.lblEmail.Visible = True
+					End If
 				End If
 
 			Catch ex As Exception
 
 			Finally
 
+				ReleaseRegistrationLock()
 				If conn.State = ConnectionState.Open Then
 					conn.Close()
 					conn.Dispose()

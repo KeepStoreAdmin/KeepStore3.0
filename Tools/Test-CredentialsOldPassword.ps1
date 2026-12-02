@@ -43,7 +43,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($c -match 'Case Panel\.Accesso\s+BindLstDestinazione\(\)\s+enable_Accesso\(True\)') { $fail.Add('S03 il riquadro si puo ancora aprire in modifica') }
     # S07 il pulsante di registrazione, per chi e gia collegato, non aggiorna nulla (prima riscriveva anche l'e-mail)
     if ($c -match '(?<!Sub )AggiornaDati\(\)') { $fail.Add('S07 REGISTRATI da collegati aggiorna ancora i dati') }
-    if ($c -notmatch 'If Not Me\.Session\("LoginId"\) Is Nothing Then\s+''[^\r\n]*\s+''[^\r\n]*\s+Else\s+''Caso di Registrazione\s+Registrazione\(\)') { $fail.Add('S07 ramo della registrazione nuova cambiato') }
+    if ($c -notmatch 'If Not Me\.Session\("LoginId"\) Is Nothing Then\s+''[^\r\n]*\s+''[^\r\n]*\s+Else\s+''Caso di Registrazione\s+Integer\.TryParse\(Convert\.ToString\(Session\("AziendaID"\)\), registrationLockCompanyId\)\s+If KeepStoreEmailUniqueness\.AcquireCompanyLock\(conn, registrationLockCompanyId\) Then\s+registrationLockHeld = True\s+Registrazione\(\)') { $fail.Add('S07 ramo della registrazione nuova cambiato') }
     # S04 da collegati: pulsante spento, righe della password nascoste, collegamenti accesi; da anonimi il contrario
     $apply = Get-Block $c 'Private Sub ApplySignedInAccessPanel(' 'End Sub'
     foreach ($need in 'Me.imgModAccesso.Visible = False', 'Me.rowAccessoPassword.Visible = Not signedIn', 'Me.rowAccessoPasswordConferma.Visible = Not signedIn', 'Me.rowAccessoEmailConferma.Visible = Not signedIn', 'Me.rowAccessoLinks.Visible = signedIn') {

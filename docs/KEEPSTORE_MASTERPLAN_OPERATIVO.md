@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## AUTH-EMAIL-UNIQUE-1A — 02/12/2026 — SOURCE (e-mail unica per account nella stessa azienda)
+
+**Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Registrazione e cambio e-mail in «Dati account» usano un solo controllo (`App_Code/KeepStoreEmailUniqueness.vb`): indirizzo di `login` o, se vuoto, dell'anagrafica, nella stessa azienda, sotto un blocco MySQL per azienda su connessione senza pool. «Indirizzo gia usato» solo dopo la password giusta; salvare solo il telefono non riscrive piu l'e-mail; il nuovo indirizzo si salva minuscolo. Nessun database toccato.
+
+**Revisioni.** ChatGPT ed Opus eseguite: accolti controllo con l'anagrafica, blocco senza pool, ordine password/indirizzo, rilascio prima delle e-mail, nessuna scrittura nascosta; rimandato `AggiungiLogin` che ignora gli errori. Gate: PASS.
+
+**Prove.** `Tools/Test-AuthEmailUnique.ps1` (sito LAB U1-U6, rossi U2-U5 sul codice vecchio, 5 mutazioni) e `Tools/Test-NewsletterRegistration.ps1` R17-R18 (indirizzo solo in anagrafica, blocco tenuto altrove = «riprova»). Il connettore senza pool riporta 0 invece di 1305 per una routine mancante (solo il registro).
+
+**Limiti.** Il gestionale non prende il blocco; i 95 gruppi doppi storici restano. **Alla consegna futura:** i tre file del sito. CONSEGNA SERVER SOSPESA.
+
 ## NEWSLETTER-ORIGIN-1A — 01/12/2026 — DOCS + STRUMENTI (provenienza del consenso alla newsletter)
 
 **Esito: A (script del database, non applicati). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Campo nuovo `OrigineConsenso` in `newsletter_iscritti`: la provenienza dell'ultimo consenso (`registrazione_web` quando il cliente conferma il link e-mail, `gestionale` dal tab di Enzo), scritta da `NewsletterImposta` insieme a `DataConsenso`; `Origine` resta dove e nata la riga. Script in `docs/NEWSLETTER_ORIGIN_DB_SCRIPTS.md` (preflight, forward, verify, rollback), decisione in `docs/decisioni/NEWSLETTER-ORIGIN-1A.md`.

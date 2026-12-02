@@ -57,6 +57,8 @@ Partial Class my_account_edit
             ' This is local to the save connection; no installed configuration is changed.
             Dim settings As New MySqlConnectionStringBuilder(ConnString)
             settings.UseAffectedRows = False
+            ' AUTH-EMAIL-UNIQUE-1A: senza pool, perche la connessione puo tenere il blocco dell'azienda: chiusa, MySQL lo libera comunque.
+            settings.Pooling = False
             Using conn As New MySqlConnection(settings.ConnectionString)
                 conn.Open()
 
@@ -86,6 +88,8 @@ Partial Class my_account_edit
                     Dim currentPassword As String = If(txtCurrentPassword.Text, String.Empty)
                     txtCurrentPassword.Text = String.Empty
                     Dim emailChanged As Boolean = Not String.Equals(If(updated.Email, String.Empty).Trim(), If(current.Email, String.Empty).Trim(), StringComparison.OrdinalIgnoreCase)
+                    ' AUTH-EMAIL-UNIQUE-1A: un indirizzo nuovo si salva come in registrazione (senza spazi ai lati, minuscolo); quello vecchio non si tocca.
+                    If emailChanged Then updated.Email = KeepStoreEmailUniqueness.Normalize(updated.Email)
 
                     Dim validationMessage As String = ""
                     If Not ValidateProfileInput(updated, validationMessage) Then
@@ -101,6 +105,11 @@ Partial Class my_account_edit
                     ' transazione si annulla (ogni Return la annulla) l'errore resta registrato.
                     Dim limitReserved As Boolean = False
                     If emailChanged Then
+                        ' AUTH-EMAIL-UNIQUE-1A: blocco dell'azienda PRIMA del tentativo: con il sistema occupato non si consuma nessun tentativo.
+                        If Not KeepStoreEmailUniqueness.AcquireCompanyLock(conn, scope.CompanyId) Then
+                            ShowMessage(KeepStoreEmailUniqueness.BusyMessage, False)
+                            Return
+                        End If
                         Dim limitDecision As AttemptLimitDecision = KeepStoreAuthAttemptLimitWeb.Reserve(HttpContext.Current, scope.CompanyId, KeepStoreAuthAttemptLimit.ScopeCurrentPassword, KeepStoreAuthAttemptLimitWeb.LoginKey(loginId))
                         If limitDecision = AttemptLimitDecision.Blocked Then
                             ShowMessage(KeepStoreAuthAttemptLimitWeb.BlockedMessage, False)
@@ -113,7 +122,7 @@ Partial Class my_account_edit
                     Dim sqlUtente As String =
                         "UPDATE utenti u " &
                         "INNER JOIN login l ON l.UtentiId = u.id " &
-                        "SET u.Email = @Email, " &
+                        "SET u.Email = IF(@EmailChanged = 1, @Email, u.Email), " &
                         "u.Indirizzo = @Indirizzo, " &
                         "u.Cap = @Cap, " &
                         "u.Citta = @Citta, " &
@@ -128,6 +137,7 @@ Partial Class my_account_edit
 
                     Using cmd As New MySqlCommand(sqlUtente, conn, tr)
                         cmd.Parameters.Add("@Email", MySqlDbType.VarChar).Value = updated.Email
+                        cmd.Parameters.Add("@EmailChanged", MySqlDbType.Int32).Value = If(emailChanged, 1, 0)
                         cmd.Parameters.Add("@Indirizzo", MySqlDbType.VarChar).Value = updated.Indirizzo
                         cmd.Parameters.Add("@Cap", MySqlDbType.VarChar).Value = updated.Cap
                         cmd.Parameters.Add("@Citta", MySqlDbType.VarChar).Value = updated.Citta
@@ -153,14 +163,21 @@ Partial Class my_account_edit
                         If affectedUsers <> 1 Then Throw New InvalidOperationException("Profile update was not authorized.")
                     End Using
 
+                    ' AUTH-EMAIL-UNIQUE-1A: solo dopo la password giusta si dice che l'indirizzo e di un altro account (nessuna informazione a chi non la conosce).
+                    If emailChanged AndAlso KeepStoreEmailUniqueness.IsTaken(conn, tr, scope.CompanyId, updated.Email, loginId) Then
+                        ShowMessage(KeepStoreEmailUniqueness.TakenMessage, False)
+                        Return
+                    End If
+
                     RequireProfileScope(scope)
                     Dim sqlLogin As String =
                         "UPDATE login l INNER JOIN utenti u ON l.UtentiId = u.id " &
-                        "SET l.Email = @Email WHERE l.id = @LoginId AND u.id = @UtentiId " &
+                        "SET l.Email = IF(@EmailChanged = 1, @Email, l.Email) WHERE l.id = @LoginId AND u.id = @UtentiId " &
                         "AND u.AziendeId = @AziendaId AND u.Abilitato = 1 AND l.Abilitato = 1"
 
                     Using cmdLogin As New MySqlCommand(sqlLogin, conn, tr)
                         cmdLogin.Parameters.Add("@Email", MySqlDbType.VarChar).Value = updated.Email
+                        cmdLogin.Parameters.Add("@EmailChanged", MySqlDbType.Int32).Value = If(emailChanged, 1, 0)
                         AddProfileScopeParameters(cmdLogin, scope)
                         If cmdLogin.ExecuteNonQuery() <> 1 Then Throw New InvalidOperationException("Login update was not authorized.")
                     End Using
@@ -176,6 +193,7 @@ Partial Class my_account_edit
 
                     RequireProfileScope(scope)
                     tr.Commit()
+                    If emailChanged Then KeepStoreEmailUniqueness.ReleaseCompanyLock(conn, scope.CompanyId)
                     If emailChanged Then Session("LoginEmail") = updated.Email
                 End Using
             End Using
