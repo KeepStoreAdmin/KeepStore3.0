@@ -49,3 +49,4 @@ Test-StaySignedIn # B1 'chiamanti non previsti: KeepStoreCookieCatalog.vb' (il c
 Test-SessionTimeoutPages # sorgente ok, prova nel browser 'NON PROVATO: errore del browser: ORIGINE_INATTESA': fallisce gia sulla stable (verificato il 01/12/2026 su b2f8c34d, worktree pulito)
 Test-AuthAttemptLimitPages # E13 'il nome inesistente ha il suo conteggio separato' e altri 5: il test non copia file del repository sul sito LAB, quindi il risultato non dipende dal ramo (visto il 02/12/2026 durante AUTH-EMAIL-UNIQUE-1A)
 Test-CredentialsOldPassword # E01, E04, E07, E09 sul sito LAB: identici sulla stable a6397df1 (copia pulita, 02/12/2026, durante REGISTRATION-LOGIN-INSERT-1A); sorgenti e 16 mutazioni ok
+Test-HeadingLevels # 1280, 390, 320 errore del browser ORIGINE_INATTESA: identico sulla stable 5b79e836 (copia pulita, 02/12/2026, durante VETRINA-INTERNA-TOTEM-1A)
