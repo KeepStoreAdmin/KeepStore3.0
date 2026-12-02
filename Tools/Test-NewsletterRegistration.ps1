@@ -26,6 +26,7 @@ $files = @{
     master = Read-Repo 'Page.master'
     catalog = Read-Repo 'App_Code\KeepStoreCookieCatalog.vb'
     uniq = Read-Repo 'App_Code\KeepStoreEmailUniqueness.vb'
+    ipfit = Read-Repo 'App_Code\KeepStoreClientIpFit.vb'
 }
 
 # ---------------------------------------------------------------- (A) sorgente
@@ -100,8 +101,10 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     # S16 registro senza il testo di MySQL (puo contenere i valori inseriti)
     foreach ($ln in ($c -split "`n")) { if ($ln -match 'Registrazione (annullata|interrotta)' -and ($ln -match 'ex\.Message|ex\.ToString' -or $ln -notmatch ', Nothing, HttpContext\.Current\)')) { $fail.Add('S16 eccezione nel registro della registrazione') } }
     if ([regex]::Match($c, '(?s)Private Shared Function DescribeRegistrationError\(.*?End Function').Value -match '\.Message') { $fail.Add('S16 testo dell errore nel registro') }
-    # S17 IP dell'accesso entro i 15 caratteri del parametro di Newlogin (IPv6 = NULL)
-    if ($al -notmatch 'AddWithValue\("\?parUltimoIp", RegistrationClientIp\(\)\)' -or $c -notmatch 'ip\.Length > 15 Then\s+Return DBNull\.Value') { $fail.Add('S17 IP dell accesso senza tetto di 15 caratteri') }
+    # S17 (REGISTRATION-IP-LENGTH-1A) IP dell'accesso: calcolato prima di costruire Newlogin; capacita letta dal database con un comando proprio, nello schema della connessione
+    $iIp = $al.IndexOf('Dim clientIp As Object = RegistrationClientIp()', [StringComparison]::Ordinal); $iNl = $al.IndexOf('cmd.CommandText = "Newlogin"', [StringComparison]::Ordinal)
+    $rc = [regex]::Match($c, '(?s)Private Function ReadNewloginIpCapacity\(\).*?End Function').Value
+    if ($iIp -lt 0 -or $iNl -lt $iIp -or $al -notmatch 'AddWithValue\("\?parUltimoIp", clientIp\)' -or $rc -notmatch 'New MySqlCommand\(' -or $rc -match '\bcmd\.(CommandText|Parameters|Execute)' -or $rc -notmatch 'SPECIFIC_SCHEMA = DATABASE\(\)' -or $rc -notmatch "ROUTINE_TYPE = 'PROCEDURE'" -or $c -notmatch 'KeepStoreClientIpFit\.Fit\(') { $fail.Add('S17 IP dell accesso senza capacita letta dal database con un comando proprio') }
     # S18 il redirect di una registrazione riuscita non e registrato come errore
     if ($c -notmatch '(?s)Catch ex As System\.Threading\.ThreadAbortException\s+''[^\r\n]*\r?\n\s+Catch ex As Exception\s+''[^\r\n]*\r?\n\s+KeepStoreLog\.Error\("registrazione", "Registrazione interrotta') { $fail.Add('S18 catch esterno senza esclusione del redirect') }
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
@@ -132,7 +135,8 @@ if (-not $SkipMutants -and -not $sourceFailed) {
         @{ Id = 'M23_ADDRESS_CATCH'; File = 'code'; Old = 'cmd.CommandText = "Newutentiindirizzi"'; New = 'cmd.CommandText = "Newutentiindirizzi" : Try : Catch ex As Exception : End Try' },
         @{ Id = 'M24_PHONE_25'; File = 'code'; Old = 'Me.tbTelefono.Text).ToString.ToUpper, 20)'; New = 'Me.tbTelefono.Text).ToString.ToUpper, 25)' },
         @{ Id = 'M25_LOG_MESSAGE'; File = 'code'; Old = '"Registrazione annullata al passo " & stage & ": " & DescribeRegistrationError(ex)'; New = '"Registrazione annullata al passo " & stage & ": " & ex.Message' },
-        @{ Id = 'M26_IP_45'; File = 'code'; Old = 'ip.Length > 15 Then'; New = 'ip.Length > 45 Then' },
+        @{ Id = 'M26_NO_SCHEMA'; File = 'code'; Old = 'SPECIFIC_SCHEMA = DATABASE() AND '; New = '' },
+        @{ Id = 'M27_SHARED_CMD'; File = 'code'; Old = 'declared = q.ExecuteScalar()'; New = 'declared = cmd.ExecuteScalar()' },
         @{ Id = 'M21_TOLOWER_INVARIANT'; File = 'code'; Old = 'Return Me.tbEmail.Text.ToString.Trim.ToLower'; New = 'Return Me.tbEmail.Text.ToString.Trim.ToLowerInvariant' }
     )
     $survived = New-Object Collections.Generic.List[string]
@@ -146,6 +150,42 @@ if (-not $SkipMutants -and -not $sourceFailed) {
     }
     if ($survived.Count -gt 0) { Write-Host ('NEWSLETTER_REGISTRATION FAIL mutanti sopravvissuti: ' + ($survived -join ', ')); exit 1 }
     Write-Host ('  ok   mutanti uccisi: ' + $mutants.Count)
+}
+# ---------------------------------------------------------------- (A2) REGISTRATION-IP-LENGTH-1A: quale IP salvare (funzione pura compilata, casi limite e mutazioni)
+function Test-IpFit([string]$src) {
+    $fails = New-Object Collections.Generic.List[string]
+    $provider = New-Object Microsoft.VisualBasic.VBCodeProvider
+    $opt = New-Object CodeDom.Compiler.CompilerParameters
+    $opt.GenerateInMemory = $true; $opt.CompilerOptions = '/optionexplicit+ /optionstrict+'
+    [void]$opt.ReferencedAssemblies.Add('System.dll')
+    $res = $provider.CompileAssemblyFromSource($opt, $src); $provider.Dispose()
+    if ($res.Errors.HasErrors) { $fails.Add('U00 compilazione'); return ,$fails }
+    $t = $res.CompiledAssembly.GetType('KeepStoreClientIpFit')
+    $eff = $t.GetMethod('EffectiveCapacity'); $fit = $t.GetMethod('Fit')
+    $ip28 = '2001:db8:85a3::8a2e:370:7334'; $ip45 = '0000:0000:0000:0000:0000:ffff:255.255.255.255'; $ip46 = $ip45 + '9'; $ip50 = 'fe80:ffff:ffff:ffff:ffff:ffff:ffff:ffff%2147483647'
+    $capCases = @(@('U01 sconosciuta', $null, 15), @('U02 NULL', [DBNull]::Value, 15), @('U03 capacita 6 rispettata', [long]6, 6), @('U04 oltre la colonna', [long]50, 45), @('U05 45', [long]45, 45), @('U06 non numerica', 'abc', 15), @('U07 zero', [long]0, 15))
+    foreach ($k in $capCases) { $v = $eff.Invoke($null, [object[]]@(,$k[1])); if ($v -ne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
+    $fitCases = @(@('U10 IPv4 di 15 su 15', '255.255.255.255', 15, '255.255.255.255'), @('U11 16 su 15', '1234:5678::abcd1', 15, $null), @('U12 IPv6 su 45', $ip28, 45, $ip28), @('U13 zona di 50 su 50', $ip50, 50, $null), @('U14 ::1 su 15', '::1', 15, '::1'), @('U15 7 su 6', '1.2.3.4', 6, $null), @('U16 vuoto', '', 45, $null), @('U17 45 su 45', $ip45, 45, $ip45), @('U18 46 su 45', $ip46, 45, $null))
+    foreach ($k in $fitCases) { $v = $fit.Invoke($null, [object[]]@($k[1], $k[2])); if ($v -ne $k[3]) { $fails.Add($k[0] + ' = ' + $v) } }
+    return ,$fails
+}
+$ipFails = Test-IpFit ([string]$files.ipfit)
+if ($ipFails.Count -gt 0) { foreach ($x in $ipFails) { Write-Host ('  FAIL ' + $x) }; $sourceFailed = $true } else { Write-Host '  ok   scelta dell IP: casi limite' }
+if (-not $SkipMutants -and $ipFails.Count -eq 0) {
+    $ipMutants = @(
+        @{ Id = 'MF1_NO_COLUMN_CAP'; Old = ' OrElse normalizedIp.Length > ColumnCapacity'; New = '' },
+        @{ Id = 'MF2_UNKNOWN_45'; Old = 'Public Const UnknownCapacity As Integer = 15'; New = 'Public Const UnknownCapacity As Integer = 45' },
+        @{ Id = 'MF3_NO_MIN'; Old = 'Return CInt(Math.Min(value, CLng(ColumnCapacity)))'; New = 'Return CInt(value)' },
+        @{ Id = 'MF4_SMALL_TO_15'; Old = 'OrElse value <= 0 Then'; New = 'OrElse value < 7 Then' }
+    )
+    $ipSurvived = @()
+    foreach ($mu in $ipMutants) {
+        $s = [string]$files.ipfit
+        if ($s.IndexOf($mu.Old, [StringComparison]::Ordinal) -lt 0) { $ipSurvived += ($mu.Id + ' (non trovata)'); continue }
+        if ((Test-IpFit ($s.Replace($mu.Old, $mu.New))).Count -eq 0) { $ipSurvived += $mu.Id }
+    }
+    if ($ipSurvived.Count -gt 0) { Write-Host ('NEWSLETTER_REGISTRATION FAIL mutanti dell IP sopravvissuti: ' + ($ipSurvived -join ', ')); exit 1 }
+    Write-Host ('  ok   mutanti dell IP uccisi: ' + $ipMutants.Count)
 }
 if ($SkipLab) { if ($sourceFailed) { exit 1 }; Write-Host 'NEWSLETTER_REGISTRATION PASS (senza prova sul sito LAB)'; exit 0 }
 
@@ -191,11 +231,12 @@ function Conf([string]$mail) { return (Get-Scalar ("SELECT COALESCE(GROUP_CONCAT
 function Count-Users([string]$mail) { return (Get-Scalar ("SELECT COUNT(*) AS ksval FROM utenti WHERE Email = '" + $mail + "';")) }
 
 # file del sito LAB: copia del candidato (registrazione.aspx.vb con il servizio delle citta sostituito), originali rimessi alla fine
-$siteFiles = @('registrazione.aspx', 'registrazione.aspx.vb', 'App_Code\KeepStoreEmailUniqueness.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')
+$siteFiles = @('registrazione.aspx', 'registrazione.aspx.vb', 'App_Code\KeepStoreEmailUniqueness.vb', 'App_Code\KeepStoreClientIpFit.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Put-Site([string]$rel, [string]$text) { [IO.File]::WriteAllText((Join-Path $SitePath $rel), $text, $utf8) }
 $stub = $files.code
+$stub = $stub.Replace('LoginAccessAuditRecorder.NormalizeClientIp(Me.Request.UserHostAddress)', 'LoginAccessAuditRecorder.NormalizeClientIp("2001:db8:85a3:0:0:8a2e:370:7334")')
 $stub = $stub.Replace('cityRegistry.GetCitiesFromPostcodeCode(cap)', 'KsLabCityStub("name_city", "NAPOLI")').Replace('cityRegistry.GetProvinceFromCity(citta)', 'KsLabCityStub("abbreviation", "NA")')
 $iEnd = $stub.LastIndexOf('End Class', [StringComparison]::Ordinal)
 $stub = $stub.Substring(0, $iEnd) + "Private Shared Function KsLabCityStub(ByVal col As String, ByVal v As String) As DataSet`r`nDim ds As New DataSet()`r`nDim t As DataTable = ds.Tables.Add()`r`nt.Columns.Add(col)`r`nt.Rows.Add(v)`r`nReturn ds`r`nEnd Function`r`n" + $stub.Substring($iEnd)
@@ -255,6 +296,24 @@ function Resubmit($r) {
     $x = Invoke-Http '/registrazione.aspx' $r.Jar $f '/registrazione.aspx'
     return [pscustomobject]@{ Status = $x.Status; Location = $x.Location; Body = $x.Body; User = $r.User; Mail = $r.Mail; Jar = $r.Jar; Set = $r.Set }
 }
+# REGISTRATION-IP-LENGTH-1A: Newlogin del LAB ricreata con lo stesso testo (impronta del corpo verificata) e il parametro dell'IP a 15 o 45
+$newloginMd5 = 'f895860bf0e5b028f923920a13b5e8e5'
+function Newlogin-State { return (Get-Scalar "SELECT CONCAT(MD5(r.ROUTINE_DEFINITION), '/', p.CHARACTER_MAXIMUM_LENGTH) AS ksval FROM information_schema.ROUTINES r JOIN information_schema.PARAMETERS p ON p.SPECIFIC_SCHEMA = r.ROUTINE_SCHEMA AND p.SPECIFIC_NAME = r.ROUTINE_NAME AND p.PARAMETER_NAME = 'parUltimoIp' WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Newlogin' AND r.ROUTINE_TYPE = 'PROCEDURE';") }
+function Set-NewloginIpLength([int]$len) {
+    if (-not ((Newlogin-State) -like ($newloginMd5 + '/*'))) { throw 'Newlogin del LAB diversa da quella attesa: non la tocco' }
+    # corpo e parametri letti dal LAB (nessun testo della routine scritto qui), solo la lunghezza dell'IP cambia
+    $hex = Get-Scalar "SELECT HEX(ROUTINE_DEFINITION) AS ksval FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'Newlogin' AND ROUTINE_TYPE = 'PROCEDURE';"
+    $bytes = New-Object byte[] ($hex.Length / 2); for ($x = 0; $x -lt $bytes.Length; $x++) { $bytes[$x] = [Convert]::ToByte($hex.Substring($x * 2, 2), 16) }
+    $body = [Text.Encoding]::UTF8.GetString($bytes)
+    $params = Get-Scalar "SELECT GROUP_CONCAT(CONCAT(PARAMETER_MODE, ' ', PARAMETER_NAME, ' ', DTD_IDENTIFIER) ORDER BY ORDINAL_POSITION SEPARATOR ', ') AS ksval FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME = 'Newlogin' AND ROUTINE_TYPE = 'PROCEDURE';"
+    $params = [regex]::Replace($params, 'parUltimoIp varchar\(\d+\)', ('parUltimoIp varchar(' + $len + ')'))
+    if ($params -notmatch ('parUltimoIp varchar\(' + $len + '\)') -or $body -notmatch '^BEGIN') { throw 'Newlogin del LAB non leggibile' }
+    $nl = "`n"
+    $sql = "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';" + $nl + 'SET NAMES utf8mb3;' + $nl + 'DROP PROCEDURE IF EXISTS Newlogin;' + $nl + 'DELIMITER $$' + $nl +
+        'CREATE PROCEDURE Newlogin(' + $params + ')' + $nl + $body + '$$' + $nl + 'DELIMITER ;' + $nl
+    return (Sql-Out $sql -Write)
+}
+function UltimoIp([string]$user) { return (Get-Scalar ("SELECT COALESCE(l.UltimoIp, '<NULL>') AS ksval FROM login l WHERE l.UserName = '" + $user + "' LIMIT 1;")) }
 function Totals {
     $parts = foreach ($t in @('utenti', 'login', 'utentiindirizzi', 'utentirapporto', 'logoperazioni', 'newsletter_iscritti')) { $t + '=' + (Get-Scalar ('SELECT COUNT(*) AS ksval FROM ' + $t + ';')) }
     return ($parts -join '/')
@@ -272,7 +331,7 @@ try {
     $applied = $true
     $o2 = Sql-Out $mig['opt_forward'] -Write
     Check (-not (Sql-Failed $o) -and -not (Sql-Failed $o2) -and (Objects) -eq '2/6/5') 'C01 script della newsletter e delle conferme applicati al LAB (dal documento)'
-    foreach ($f in @('registrazione.aspx', 'App_Code\KeepStoreEmailUniqueness.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')) { Put-Site $f (Read-Repo $f) }
+    foreach ($f in @('registrazione.aspx', 'App_Code\KeepStoreEmailUniqueness.vb', 'App_Code\KeepStoreClientIpFit.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')) { Put-Site $f (Read-Repo $f) }
     Put-Site 'registrazione.aspx.vb' $stub
 
     # R01 casella presente, non spuntata, con etichetta
@@ -425,6 +484,28 @@ try {
     Check ($r.Status -eq 200 -and $r.Body -match 'al massimo 20 caratteri' -and $c23 -eq '0') ('R23 telefono troppo lungo: messaggio e nessun cliente (stato ' + $r.Status + ', clienti ' + $c23 + ')')
     Remove-Synthetic
 
+    # REGISTRATION-IP-LENGTH-1A. R24-R25 sulla copia LAB l'indirizzo del visitatore e un IPv6 di documentazione (28 caratteri normalizzato)
+    $ip6 = '2001:db8:85a3::8a2e:370:7334'
+    if ((Newlogin-State) -eq ($newloginMd5 + '/45')) { $null = Set-NewloginIpLength 15 }
+    $st = Newlogin-State
+    Check ($st -eq ($newloginMd5 + '/15')) ('R24a Newlogin del LAB come attesa, parametro a 15 (' + $st + ')')
+    $r = Register ('r' + $g) $false 'example.test' ('ks.nlweb.r' + $g + '@example.test')
+    $u = UltimoIp $r.User
+    Check ($r.Status -eq 302 -and (Logins $r.User) -eq '1' -and $u -eq '<NULL>') ('R24 parametro a 15: registrazione riuscita, IP non salvato (stato ' + $r.Status + ', IP ' + $u + ')')
+    if ($st -eq ($newloginMd5 + '/15')) {
+        $null = Set-NewloginIpLength 45
+        $st = Newlogin-State
+        Check ($st -eq ($newloginMd5 + '/45')) ('R25a Newlogin del LAB a 45 con lo stesso corpo (' + $st + ')')
+        $r = Register ('s' + $g) $false 'example.test' ('ks.nlweb.s' + $g + '@example.test')
+        $u = UltimoIp $r.User
+        $null = Set-NewloginIpLength 15
+        Check ($r.Status -eq 302 -and (Logins $r.User) -eq '1' -and $u -eq $ip6) ('R25 parametro a 45: IPv6 salvato intero (stato ' + $r.Status + ', IP ' + $u + ')')
+        $st = Newlogin-State
+        $r = Register ('t' + $g) $false 'example.test' ('ks.nlweb.t' + $g + '@example.test')
+        Check ($st -eq ($newloginMd5 + '/15') -and $r.Status -eq 302 -and (Logins $r.User) -eq '1') ('R25b Newlogin rimessa com era e registrazione riuscita dopo il ripristino (' + $st + ', stato ' + $r.Status + ')')
+    }
+    Remove-Synthetic
+
     # R07 routine assente (database non allineato): l'account si crea lo stesso
     Remove-Synthetic
     $o = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write
@@ -440,6 +521,7 @@ try {
     try { $null = Invoke-Sql 'DROP PROCEDURE IF EXISTS KsTestRicalcolaOrig;' -Write } catch { }
     try { $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestLoginFail;' -Write } catch { }
     try { $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestAddressFail;' -Write } catch { }
+    try { if ((Newlogin-State) -eq ($newloginMd5 + '/45')) { $null = Set-NewloginIpLength 15 } } catch { $e2e.Add('ripristino Newlogin') }
     if ($applied) {
         $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $mig['opt_rollback']) -Write
         $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write

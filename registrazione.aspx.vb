@@ -1058,6 +1058,8 @@ Partial Class registrazione
 
     ' REGISTRATION-LOGIN-INSERT-1A: niente piu Catch vuoto (l'accesso non scritto lasciava un cliente che non poteva entrare): l'errore arriva ad AggiungiUtente.
     Public Sub AggiungiLogin(ByVal UtenteId As Integer)
+            ' REGISTRATION-IP-LENGTH-1A: prima di costruire il comando condiviso (la lettura della capacita usa un comando suo).
+            Dim clientIp As Object = RegistrationClientIp()
             cmd.CommandType = CommandType.StoredProcedure
             cmd.CommandText = "Newlogin"
 
@@ -1067,7 +1069,7 @@ Partial Class registrazione
             cmd.Parameters.AddWithValue("?parEmail", RegistrationEmail())
             cmd.Parameters.AddWithValue("?parCognomeNome", Me.tbRagioneSociale.Text.ToString.Trim.ToUpper)
             cmd.Parameters.AddWithValue("?parUltimoAccesso", System.DateTime.Now)
-            cmd.Parameters.AddWithValue("?parUltimoIp", RegistrationClientIp())
+            cmd.Parameters.AddWithValue("?parUltimoIp", clientIp)
             cmd.Parameters.AddWithValue("?parAbilitato", "1")
             cmd.Parameters.AddWithValue("?parPrivacy", "1")
             cmd.Parameters.AddWithValue("?parDataPassword", System.DateTime.Today)
@@ -1083,14 +1085,33 @@ Partial Class registrazione
             cmd.Dispose()
     End Sub
 
-    ' REGISTRATION-LOGIN-INSERT-1A: il parametro parUltimoIp di Newlogin tiene 15 caratteri: un indirizzo IPv6 faceva fallire la scrittura dell'accesso.
-    ' Indirizzo normalizzato; vuoto o oltre 15 caratteri = NULL (si perde solo l'IP del primo accesso, non la registrazione).
+    ' REGISTRATION-LOGIN-INSERT-1A / REGISTRATION-IP-LENGTH-1A: un IP piu lungo del parametro parUltimoIp di Newlogin farebbe fallire la registrazione.
+    ' Il parametro e di 15 caratteri sui database non ancora allineati e di 45 dopo l'allineamento: la capacita la dichiara il database.
+    ' Indirizzo normalizzato intero se ci sta, altrimenti NULL (mai troncato). Il primo accesso lo riscrive comunque (LoginAccessAuditRecorder).
     Private Function RegistrationClientIp() As Object
         Dim ip As String = LoginAccessAuditRecorder.NormalizeClientIp(Me.Request.UserHostAddress)
-        If String.IsNullOrEmpty(ip) OrElse ip.Length > 15 Then
+        If String.IsNullOrEmpty(ip) Then
             Return DBNull.Value
         End If
-        Return ip
+        Dim fitted As String = KeepStoreClientIpFit.Fit(ip, ReadNewloginIpCapacity())
+        If fitted Is Nothing Then
+            Return DBNull.Value
+        End If
+        Return fitted
+    End Function
+
+    ' Lunghezza del parametro parUltimoIp nello schema della connessione, con un comando proprio dentro la transazione della registrazione.
+    ' Nessuna riga, NULL o errore di lettura = capacita sconosciuta (15, il valore storico).
+    Private Function ReadNewloginIpCapacity() As Integer
+        Dim declared As Object = Nothing
+        Try
+            Using q As New MySqlCommand("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME = 'Newlogin' AND ROUTINE_TYPE = 'PROCEDURE' AND PARAMETER_NAME = 'parUltimoIp' LIMIT 1", conn, cmd.Transaction)
+                declared = q.ExecuteScalar()
+            End Using
+        Catch ex As MySqlException
+            declared = Nothing
+        End Try
+        Return KeepStoreClientIpFit.EffectiveCapacity(declared)
     End Function
 
     Public Sub Email(ByVal oggetto As String, ByVal tipo As Integer)

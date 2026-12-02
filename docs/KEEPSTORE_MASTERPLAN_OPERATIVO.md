@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## REGISTRATION-IP-LENGTH-1A — 02/12/2026 — SOURCE (IP IPv6 salvato in registrazione dove il database lo permette)
+
+**Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO ha portato `Newlogin.parUltimoIp` a 45 su `taikun`. Il sito legge la lunghezza del parametro da `information_schema.PARAMETERS` (schema della connessione, comando proprio, prima di costruire `Newlogin`): IP intero se ci sta, altrimenti NULL; sconosciuta = 15, il valore storico, cosi i database non ancora allineati da Enzo non falliscono. Funzione pura `App_Code/KeepStoreClientIpFit.vb`. Beneficio piccolo e detto al PO: il primo accesso riscrive comunque l'IP.
+
+**Revisioni.** ChatGPT e Opus: accolti comando separato, capacita positiva rispettata, tetto 45 (zona IPv6 fino a 50), oracolo con funzione compilata; ripristino del LAB provato (stessa impronta del corpo). **Prove:** `Tools/Test-NewsletterRegistration.ps1` U01-U18 con 4 mutazioni vere, S17, R24-R25b (`Newlogin` del LAB a 45 e rimessa a 15; R25 rosso sul codice vecchio). CONSEGNA SERVER SOSPESA.
+
 ## REGISTRATION-LOGIN-INSERT-1A — 02/12/2026 — SOURCE (registrazione senza clienti a meta)
 
 **Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `AggiungiLogin` ignorava ogni errore: se l'accesso non si scriveva il sito confermava la registrazione e il cliente restava senza accesso e bloccato dal suo CF/P.IVA (riprodotto sul LAB). Ora `Newutenti`, indirizzo, rapporto e `Newlogin` sono in una transazione (come il gestionale), commit solo dopo l'accesso, rollback con messaggio e registro (passo, tipo, numero MySQL, mai il testo). Limiti delle routine controllati sul server (nome utente/e-mail 50, telefono/cellulare/fax 20, nome/zona 50); IP oltre 15 caratteri (IPv6) salvato NULL.
