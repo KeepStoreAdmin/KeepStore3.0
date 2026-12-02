@@ -15,7 +15,9 @@ $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 function Read-Repo([string]$rel) { return [IO.File]::ReadAllText((Join-Path $root $rel), $utf8) }
 $files = @{ page = Read-Repo 'vetrina_interna.aspx'; code = Read-Repo 'vetrina_interna.aspx.vb'; rules = Read-Repo 'App_Code\KeepStoreVetrinaInterna.vb'
-    csp = Read-Repo 'App_Code\KeepStoreContentSecurityPolicy.vb'; host = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb' }
+    csp = Read-Repo 'App_Code\KeepStoreContentSecurityPolicy.vb'; host = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'; doc = Read-Repo 'docs\VETRINA_INTERNA_DB_SCRIPTS.md' }
+# DB-SCRIPTS-ACCOUNT-GUARD-1A: controllo di database e account (confronto esatto) che ogni istruzione che scrive deve contenere
+$guard = "CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY)"
 
 # ---------------------------------------------------------------- (A) sorgenti
 function Test-Source([hashtable]$f, [switch]$Quiet) {
@@ -30,6 +32,19 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($c -notmatch 'KeepStoreVetrinaInterna\.PriceDigitImages\(price\)' -or $c -match 'Substring\(2\)') { $fail.Add('S5 cifre del prezzo ancora dal testo formattato') }
     if ([string]$f.csp -notmatch '"~/vetrina_interna\.aspx"') { $fail.Add('S6 vetrina senza referrer ridotto (chiave nell indirizzo)') }
     if ([string]$f.host -notmatch '"vetrina_interna\.aspx"') { $fail.Add('S6 vetrina indicizzabile') }
+    # S7 (DB-SCRIPTS-ACCOUNT-GUARD-1A) ogni blocco SQL: parametri taikun/ks_taikun, controllo in testa, nessuna scrittura fuori dal controllo
+    $blocks = [regex]::Matches([string]$f.doc, '(?s)```sql\r?\n(.*?)```')
+    if ($blocks.Count -ne 6) { $fail.Add('S7 blocchi SQL attesi 6, trovati ' + $blocks.Count) }
+    foreach ($bl in $blocks) {
+        $t = $bl.Groups[1].Value
+        if ($t -notmatch "(?m)^SET @ks_database_atteso = 'taikun';\r?$" -or $t -notmatch "(?m)^SET @ks_account_atteso = 'ks_taikun';\r?$") { $fail.Add('S7 blocco senza i parametri taikun e ks_taikun') }
+        $gateLine = 'SET @ks_s = IF(' + $guard + ", 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');"
+        if ($t.IndexOf($gateLine, [StringComparison]::Ordinal) -lt 0) { $fail.Add('S7 blocco senza il controllo in testa') }
+        if ($t -match '(?im)^\s*(CREATE|INSERT|UPDATE|DROP|ALTER|DELETE|REPLACE|TRUNCATE|RENAME)\b') { $fail.Add('S7 scrittura fuori dal controllo') }
+        foreach ($ln in ($t -split "`n")) {
+            if ($ln -match "(CREATE TABLE|INSERT INTO|UPDATE vetrina|DROP TABLE)" -and -not $ln.StartsWith('SET @ks_s = IF(' + $guard + ', ')) { $fail.Add('S7 scrittura senza il controllo completo: ' + $ln.Substring(0, [Math]::Min(60, $ln.Length))) }
+        }
+    }
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
     return ($fail.Count -eq 0)
 }
@@ -40,6 +55,10 @@ if (-not $SkipMutants -and $sourceOk) {
         @{ Id = 'M1_QUERYSTRING'; File = 'page'; Old = '<asp:Parameter Name="NListino" Type="Int32" />'; New = '<asp:QueryStringParameter Name="NListino" QueryStringField="n" />' },
         @{ Id = 'M2_NO_404'; File = 'code'; Old = 'Response.StatusCode = 404'; New = 'Response.StatusCode = 200' },
         @{ Id = 'M3_BOUND'; File = 'code'; Old = 'Repeater1.DataSourceID = String.Empty'; New = 'Repeater1.Visible = True' },
+        @{ Id = 'M5_GUARD_TRUE'; File = 'doc'; Old = ('SET @ks_s = IF(' + $guard + ', IF(@ks_ck_version'); New = 'SET @ks_s = IF(1 = 1, IF(@ks_ck_version' },
+        @{ Id = 'M6_AND_OR'; File = 'doc'; Old = "AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER()"; New = "AS BINARY) OR CAST(SUBSTRING_INDEX(CURRENT_USER()" },
+        @{ Id = 'M7_NOT_BINARY'; File = 'doc'; Old = "CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY)"; New = "SUBSTRING_INDEX(CURRENT_USER(), '@', 1) = @ks_account_atteso" },
+        @{ Id = 'M8_TOP_LEVEL_DROP'; File = 'doc'; Old = 'SET @ks_conferma = NULL;'; New = "DROP TABLE IF EXISTS vetrina_interna_chiavi;`nSET @ks_conferma = NULL;" },
         @{ Id = 'M4_OLD_DIGITS'; File = 'code'; Old = 'KeepStoreVetrinaInterna.PriceDigitImages(price)'; New = 'KeepStoreVetrinaInterna.PriceDigitImages(Convert.ToString(price).Substring(2))' }
     )
     $survived = @()
@@ -107,11 +126,22 @@ if ($SkipLab) { if (-not $sourceOk) { exit 1 }; Write-Host 'VETRINA_INTERNA PASS
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
 $doc = Read-Repo 'docs\VETRINA_INTERNA_DB_SCRIPTS.md'
 $mig = @{}
-foreach ($k in @('forward', 'rollback')) {
+foreach ($k in @('forward', 'rollback', 'rotazione')) {
     $mm = [regex]::Match($doc, '(?s)## 20261202_VETRINA_INTERNA_KEY_1A_' + $k + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
     if (-not $mm.Success) { throw ('script non trovato nel documento: ' + $k) }
     $mig[$k] = ($mm.Groups[1].Value -replace '\r\n', "`n")
 }
+function With-Params([string]$sql, [string]$db, [string]$acc) {
+    $s = [regex]::Replace($sql, "(?m)^SET @ks_database_atteso = 'taikun';$", ("SET @ks_database_atteso = '" + $db + "';"))
+    return [regex]::Replace($s, "(?m)^SET @ks_account_atteso = 'ks_taikun';$", ("SET @ks_account_atteso = '" + $acc + "';"))
+}
+# client con --force (continua dopo un errore): uno script respinto non deve scrivere comunque
+function Sql-Force([string]$sql) {
+    $f = Join-Path $tmp ('f' + [Guid]::NewGuid().ToString('N') + '.sql'); [IO.File]::WriteAllText($f, $sql, $utf8)
+    try { return ((@(& powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write -Force) | ForEach-Object { [string]$_ }) -join "`n") } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+}
+# respinto dal controllo di database e account: con --force il client esce con 0 e prosegue, quindi conta il nome dell'errore e lo stato invariato
+function Refused([string]$o) { return ($o -match 'KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI') }
 $siteFiles = @('vetrina_interna.aspx', 'vetrina_interna.aspx.vb', 'App_Code\KeepStoreVetrinaInterna.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\StorefrontCanonicalHostPolicy.vb', 'App_Code\KeepStoreSecurity.vb')
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
@@ -139,6 +169,7 @@ function Same-Cents($a, $b) {
 }
 function Slides([string]$html) { return ([regex]::Matches($html, 'class="slidingSpaces')).Count }
 $tableCreated = $false
+$labDb = ''; $labAcc = ''
 try {
     if (Table-Exists) { throw 'la tabella vetrina_interna_chiavi esiste gia sul LAB: non la tocco' }
     foreach ($f in $siteFiles) { Put-Site $f (Read-Repo $f) }
@@ -164,8 +195,20 @@ try {
     $hdr = & curl.exe --noproxy '*' -sk --max-time 120 --resolve 'www.taikun.it:18843:127.0.0.1' -D - -o NUL ($base + '/vetrina_interna.aspx?n=' + $pub)
     $h = ($hdr -join "`n")
     Check ($h -match '(?im)^Referrer-Policy:\s*strict-origin\s*$' -and $h -match '(?im)^X-Robots-Tag:\s*noindex' -and $h -match '(?im)^Cache-Control:.*no-store') 'V6 referrer ridotto, noindex e no-store sulla vetrina'
-    # tabella delle chiavi creata con lo script del documento
+    # DB-SCRIPTS-ACCOUNT-GUARD-1A: database o account non prescritti = nessuna scrittura, anche con il client che continua dopo l'errore
+    $labDb = Get-Scalar 'SELECT DATABASE() AS ksval;'; $labAcc = Get-Scalar "SELECT SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS ksval;"
     $o = Sql-Out $mig['forward'] -Write
+    Check ((Refused $o) -and $o -match 'client exit=1' -and -not (Table-Exists)) 'G0 forward del documento cosi com e sul LAB, client normale: si ferma con errore, nessuna tabella'
+    $o = Sql-Force $mig['forward']
+    Check ((Refused $o) -and -not (Table-Exists)) 'G1 forward del documento cosi com e (taikun, ks_taikun) sul LAB, client che continua: respinto, nessuna tabella'
+    $o = Sql-Force (With-Params $mig['forward'] $labDb 'ks_taikun')
+    Check ((Refused $o) -and -not (Table-Exists)) 'G2 database giusto, account diverso: respinto, nessuna tabella'
+    $o = Sql-Force (With-Params $mig['forward'] 'altro_database' $labAcc)
+    Check ((Refused $o) -and -not (Table-Exists)) 'G3 account giusto, database diverso: respinto, nessuna tabella'
+    $o = Sql-Force (With-Params $mig['forward'] $labDb $labAcc.ToUpperInvariant())
+    Check ((Refused $o) -and -not (Table-Exists)) 'G4 account con maiuscole diverse: respinto, nessuna tabella'
+    # tabella delle chiavi creata con lo script del documento (parametri del LAB)
+    $o = Sql-Out (With-Params $mig['forward'] $labDb $labAcc) -Write
     $tableCreated = Table-Exists
     $key = Get-Scalar ("SELECT ChiaveAccesso AS ksval FROM vetrina_interna_chiavi WHERE AziendeId = " + [int]$az + ";")
     Check ($tableCreated -and $o -match 'VETRINA_INTERNA_KEY_FORWARD_OK' -and $key -match '^[0-9A-F]{48}$') 'K0 script forward del documento: tabella e chiave per azienda (chiave non mostrata)'
@@ -201,18 +244,31 @@ try {
         Check ($r.Status -eq 200 -and -not (Same-Cents (Page-Cents $r.Body) $cPub)) ('ML2 mutazione "listino sbagliato dopo il controllo" sul sito: il confronto dei prezzi la scopre (stato ' + $r.Status + ')')
         Put-Site 'vetrina_interna.aspx.vb' $code
     }
+    # rollback e rotazione con l'account sbagliato (client che continua): tabella e chiave invariate; rotazione giusta: chiave cambiata
+    $o = Sql-Force ("SET @KeepStoreConfirmDropVetrinaKeys = 1;`n" + (With-Params $mig['rollback'] $labDb 'ks_taikun'))
+    Check ((Refused $o) -and (Table-Exists)) 'G5 rollback confermato ma account diverso: respinto, tabella presente'
+    $rot = $mig['rotazione'].Replace('SET @ks_azienda = NULL;', ('SET @ks_azienda = ' + [int]$az + ';'))
+    $o = Sql-Force (With-Params $rot $labDb 'ks_taikun')
+    $same = Get-Scalar ("SELECT COUNT(*) AS ksval FROM vetrina_interna_chiavi WHERE AziendeId = " + [int]$az + " AND ChiaveAccesso = '" + $key + "';")
+    Check ((Refused $o) -and $same -eq '1') 'G6 rotazione con account diverso: respinta, chiave invariata'
+    $o = Sql-Out (With-Params $rot $labDb $labAcc) -Write
+    $same = Get-Scalar ("SELECT COUNT(*) AS ksval FROM vetrina_interna_chiavi WHERE AziendeId = " + [int]$az + " AND ChiaveAccesso = '" + $key + "';")
+    $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $key) $jar
+    Check ($o -match '(?m)^1\s*$' -and $same -eq '0' -and $r.Status -eq 404) ('G7 rotazione del documento: una chiave cambiata, la vecchia non apre piu il riservato (stato ' + $r.Status + ')')
+    $o = Sql-Out (With-Params $mig['rotazione'] $labDb $labAcc) -Write
+    Check ($o -match 'KEEPSTORE_STOP_VETRINA_INTERNA_KEY_AZIENDA_MANCANTE') 'G8 rotazione senza numero dell azienda: si ferma'
     # rollback del documento: tabella tolta, la chiave non apre piu il riservato
-    $o = Sql-Out ("SET @KeepStoreConfirmDropVetrinaKeys = 1;`n" + $mig['rollback']) -Write
+    $o = Sql-Out ("SET @KeepStoreConfirmDropVetrinaKeys = 1;`n" + (With-Params $mig['rollback'] $labDb $labAcc)) -Write
     $tableCreated = Table-Exists
     $r = Invoke-Http ('/vetrina_interna.aspx?n=' + $other + '&k=' + $key) $jar
     Check (-not $tableCreated -and $o -match 'VETRINA_INTERNA_KEY_ROLLBACK_OK' -and $r.Status -eq 404) ('K8 rollback del documento: tabella tolta e riservato chiuso anche con la vecchia chiave (stato ' + $r.Status + ')')
-    $o = Sql-Out $mig['rollback'] -Write
-    Check ($o -notmatch 'VETRINA_INTERNA_KEY_ROLLBACK_OK') 'K9 rollback senza conferma: si ferma'
+    $o = Sql-Out (With-Params $mig['rollback'] $labDb $labAcc) -Write
+    Check ($o -match 'KEEPSTORE_STOP_VETRINA_INTERNA_KEY_NOT_CONFIRMED') 'K9 rollback senza conferma: si ferma'
     $key = $null
 } catch {
     Write-Host ('  FAIL eccezione: ' + $_.Exception.Message); $e2e.Add('eccezione')
 } finally {
-    if ($tableCreated) { try { $null = Sql-Out ("SET @KeepStoreConfirmDropVetrinaKeys = 1;`n" + $mig['rollback']) -Write } catch { $e2e.Add('rollback') } }
+    if ($tableCreated) { try { $null = Invoke-Sql 'DROP TABLE IF EXISTS vetrina_interna_chiavi;' -Write } catch { $e2e.Add('rollback') } }
     foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($p, $original[$f]) } elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
     try { Check (-not (Table-Exists)) 'C99 LAB senza la tabella delle chiavi e file del sito rimessi' } catch { $e2e.Add('C99') }
     Close-LabSite

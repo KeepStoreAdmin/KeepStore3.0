@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## DB-SCRIPTS-ACCOUNT-GUARD-1A — 03/12/2026 — DOCS + STRUMENTI (script che si fermano da soli)
+
+**Esito: A. Livello L (alzato dai revisori), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO ha eseguito il preflight della vetrina come `adminroot` e lo script diceva OK: la regola del 30/11 era affidata al PO. Ora ogni blocco ha i parametri `taikun`/`ks_taikun` in testa, confronto `BINARY`, errore `KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI`, e ogni scrittura in `PREPARE` ripete il controllo. Regola in AGENTS (oggetti del database).
+
+**Prove.** `Tools/Test-VetrinaInterna.ps1` G0-G8 sul LAB, anche con il client in `--force` (nuovo `-Force` di `Tools/Invoke-KeepStoreLabSql.ps1`): nessuna scrittura con database o account sbagliati o con maiuscole diverse; 4 mutazioni statiche. **Limiti:** routine e trigger restano affidati a controllo in testa + «Halt on error»; vecchie consegne non riscritte.
+
 ## VETRINA-INTERNA-TOTEM-1A — 02/12/2026 — SOURCE + DOCS (vetrina per TV senza prezzi riservati)
 
 **Esito: A (SOURCE, non pubblicato). Livello L, ChatGPT xhigh, revisore Opus (due passaggi), esecutore Opus 5.5.** `vetrina_interna.aspx?n=` mostrava a chiunque i prezzi di qualunque listino (LAB: `n=2` = 15 articoli del listino riservato). Decisioni del PO: senza chiave solo il listino pubblico dell'azienda del sito; gli altri con la chiave dell'azienda (`&k=`, tabella nuova `vetrina_interna_chiavi`, non una colonna di `aziende` che il gestionale salva per posizione); altrimenti 404 senza articoli. Cifre del prezzo corrette (`{0:C}` it-IT = `12,99 €` le tagliava). Script e guida per Enzo in `docs/VETRINA_INTERNA_DB_SCRIPTS.md`.
