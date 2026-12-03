@@ -29,7 +29,9 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($c -notmatch '(?s)If allowedPriceListId <= 0 Then\s+Repeater1\.DataSourceID = String\.Empty\s+Repeater1\.Visible = False\s+Response\.StatusCode = 404') { $fail.Add('S3 rifiuto senza 404 o con il Repeater ancora legato') }
     if ($c -notmatch 'SelectParameters\("NListino"\)\.DefaultValue = allowedPriceListId\.ToString') { $fail.Add('S3 parametro non dal listino consentito') }
     if ($c -notmatch 'FROM vetrina_interna_chiavi WHERE AziendeId = @AziendeId' -or $c -notmatch 'Catch ex As MySqlException\s+Return Nothing') { $fail.Add('S4 chiave non letta dalla tabella dell azienda') }
-    if ($c -notmatch 'KeepStoreVetrinaInterna\.PriceDigitImages\(price\)' -or $c -match 'Substring\(2\)') { $fail.Add('S5 cifre del prezzo ancora dal testo formattato') }
+    # S5 (VETRINA-INTERNA-REFRESH-1A) prezzo in testo con la regola dello sconto del sito; marca e titolo codificati; percorsi nuovi, nessuna risorsa esterna
+    if ($c -notmatch 'Dim discount As Boolean = inOffer AndAlso baseCents > 0 AndAlso shownCents > 0 AndAlso\s+StorefrontPriceState\.ShowsDiscount\(baseCents / 100D, shownCents / 100D\)' -or $c -notmatch 'KeepStoreVetrinaInterna\.PriceText\(' -or $c -match 'Substring\(2\)' -or $p -notmatch '<asp:Literal ID="ltMarca" runat="server" Mode="Encode" />' -or $p -notmatch '<asp:Literal ID="ltTitolo" runat="server" Mode="Encode" />') { $fail.Add('S5 prezzo, sconto o codifica non come deciso') }
+    if ($p -match '(?i)(src|href)=["'']?(https?:)?//' -or $p -match 'Images/vetrina_interna' -or $p -match 'Public/Bollini' -or $c -match 'Public/Bollini' -or $p -notmatch 'ThemeManager\.Asset\("css/vetrina-interna\.css"\)' -or $p -notmatch 'ThemeManager\.Asset\("js/vetrina-interna\.js"\)' -or $c -notmatch 'BollinoFolder As String = "/Public/assets/images/bollini/"') { $fail.Add('S5 risorse esterne o percorsi vecchi') }
     if ([string]$f.csp -notmatch '"~/vetrina_interna\.aspx"') { $fail.Add('S6 vetrina senza referrer ridotto (chiave nell indirizzo)') }
     if ([string]$f.host -notmatch '"vetrina_interna\.aspx"') { $fail.Add('S6 vetrina indicizzabile') }
     # S7 (DB-SCRIPTS-ACCOUNT-GUARD-1A) ogni blocco SQL: parametri taikun/ks_taikun, controllo in testa, nessuna scrittura fuori dal controllo
@@ -59,7 +61,9 @@ if (-not $SkipMutants -and $sourceOk) {
         @{ Id = 'M6_AND_OR'; File = 'doc'; Old = "AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER()"; New = "AS BINARY) OR CAST(SUBSTRING_INDEX(CURRENT_USER()" },
         @{ Id = 'M7_NOT_BINARY'; File = 'doc'; Old = "CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY)"; New = "SUBSTRING_INDEX(CURRENT_USER(), '@', 1) = @ks_account_atteso" },
         @{ Id = 'M8_TOP_LEVEL_DROP'; File = 'doc'; Old = 'SET @ks_conferma = NULL;'; New = "DROP TABLE IF EXISTS vetrina_interna_chiavi;`nSET @ks_conferma = NULL;" },
-        @{ Id = 'M4_OLD_DIGITS'; File = 'code'; Old = 'KeepStoreVetrinaInterna.PriceDigitImages(price)'; New = 'KeepStoreVetrinaInterna.PriceDigitImages(Convert.ToString(price).Substring(2))' }
+        @{ Id = 'M4_DISCOUNT_ANY'; File = 'code'; Old = 'Dim discount As Boolean = inOffer AndAlso baseCents > 0 AndAlso shownCents > 0 AndAlso'; New = 'Dim discount As Boolean = inOffer OrElse' },
+        @{ Id = 'M9_TITLE_RAW'; File = 'page'; Old = '<asp:Literal ID="ltTitolo" runat="server" Mode="Encode" />'; New = '<asp:Literal ID="ltTitolo" runat="server" Mode="PassThrough" />' },
+        @{ Id = 'M10_OLD_PATH'; File = 'code'; Old = '"/Public/assets/images/bollini/"'; New = '"Public/Bollini/"' }
     )
     $survived = @()
     foreach ($mu in $mutants) {
@@ -82,7 +86,7 @@ function Test-Rules([string]$src) {
     $res = $provider.CompileAssemblyFromSource($opt, $src); $provider.Dispose()
     if ($res.Errors.HasErrors) { $fails.Add('U00 compilazione'); return ,$fails }
     $t = $res.CompiledAssembly.GetType('KeepStoreVetrinaInterna')
-    $pl = $t.GetMethod('ParsePriceList'); $pk = $t.GetMethod('ParseKey'); $km = $t.GetMethod('KeysMatch'); $al = $t.GetMethod('AllowedPriceList'); $pd = $t.GetMethod('PriceDigitImages')
+    $pl = $t.GetMethod('ParsePriceList'); $pk = $t.GetMethod('ParseKey'); $km = $t.GetMethod('KeysMatch'); $al = $t.GetMethod('AllowedPriceList')
     $k1 = ('A1' * 24); $k2 = ('A1' * 23) + 'A2'
     $plCases = @(@('U01 assente', $null, 0), @('U02 uno', [string[]]@('3'), 3), @('U03 zeri', [string[]]@('03'), 3), @('U04 vuoto', [string[]]@(''), -1), @('U05 ripetuto', [string[]]@('1', '1'), -1),
         @('U06 segno', [string[]]@('+1'), -1), @('U07 spazi', [string[]]@(' 1'), -1), @('U08 lettere', [string[]]@('1a'), -1), @('U09 zero', [string[]]@('0'), -1), @('U10 troppo grande', [string[]]@('99999999999'), -1))
@@ -96,9 +100,13 @@ function Test-Rules([string]$src) {
     $alCases = @(@('U20 assente = pubblico', 0, 1, $null, $k1, 1), @('U21 pubblico con chiave sbagliata', 1, 1, $k2, $k1, 1), @('U22 riservato senza chiave', 2, 1, $null, $k1, 0),
         @('U23 riservato chiave sbagliata', 2, 1, $k2, $k1, 0), @('U24 riservato chiave giusta', 2, 1, $k1, $k1, 2), @('U25 riservato senza chiave in archivio', 2, 1, $k1, $null, 0), @('U26 non valido', -1, 1, $k1, $k1, 0), @('U27 pubblico sconosciuto', 0, 0, $k1, $k1, 0))
     foreach ($k in $alCases) { $v = $al.Invoke($null, [object[]]@($k[1], $k[2], $k[3], $k[4])); if ($v -ne $k[5]) { $fails.Add($k[0] + ' = ' + $v) } }
-    $pdCases = @(@('U30 12,99', [decimal]12.99, '12v99'), @('U31 0,05', [decimal]0.05, '0v05'), @('U32 mezzo centesimo in su', [decimal]1.005, '1v01'), @('U33 99999,99', [decimal]99999.99, '99999v99'),
-        @('U34 oltre', [decimal]100000, $null), @('U35 zero', [decimal]0, $null), @('U36 nullo', [DBNull]::Value, $null), @('U37 negativo', [decimal]-3, $null), @('U38 double', [double]8.9, '8v90'), @('U39 0,004', [decimal]0.004, $null))
-    foreach ($k in $pdCases) { $v = $pd.Invoke($null, [object[]]@(,$k[1])); $s = if ($null -eq $v) { $null } else { $v -join '' }; if ($s -ne $k[2]) { $fails.Add($k[0] + ' = ' + $s) } }
+    $pc = $t.GetMethod('PriceCents'); $pt = $t.GetMethod('PriceText'); $bf = $t.GetMethod('BollinoFileName'); $eur = [string][char]0x20AC
+    $pcCases = @(@('U30 12,99', [decimal]12.99, 1299), @('U31 0,05', [decimal]0.05, 5), @('U32 mezzo centesimo in su', [decimal]1.005, 101), @('U33 99999,99', [decimal]99999.99, 9999999), @('U34 zero', [decimal]0, 0), @('U35 nullo', [DBNull]::Value, 0), @('U36 negativo', [decimal]-3, 0), @('U37 double', [double]8.9, 890), @('U38 0,004', [decimal]0.004, 0), @('U39 testo', 'abc', 0))
+    foreach ($k in $pcCases) { $v = $pc.Invoke($null, [object[]]@(,$k[1])); if ($v -ne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
+    $ptCases = @(@('U40 31,90', [long]3190, ('31,90 ' + $eur)), @('U41 migliaia', [long]123456, ('1.234,56 ' + $eur)), @('U42 nessuno', [long]0, ''))
+    foreach ($k in $ptCases) { $v = $pt.Invoke($null, [object[]]@(,$k[1])); if ($v -cne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
+    $bfCases = @(@('U43 semplice', 'novita.png', 'novita.png'), @('U44 spazi', 'super offerta.png', 'super offerta.png'), @('U45 cartella', 'x/y.png', $null), @('U46 indietro', '..\\x.png', $null), @('U47 risalita', '..', $null), @('U48 due punti', 'c:x.png', $null), @('U49 vuoto', '', $null), @('U50 nullo', [DBNull]::Value, $null))
+    foreach ($k in $bfCases) { $v = $bf.Invoke($null, [object[]]@(,$k[1])); if ($v -ne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
     return ,$fails
 }
 $ruleFails = Test-Rules ([string]$files.rules)
@@ -109,7 +117,7 @@ if (-not $SkipMutants -and $ruleFails.Count -eq 0) {
         @{ Id = 'MR2_KEY_IGNORED'; Old = 'If KeysMatch(keyGiven, keyStored) Then Return requested'; New = 'Return requested' },
         @{ Id = 'MR3_SIGN_ALLOWED'; Old = 'NumberStyles.None'; New = 'NumberStyles.Integer' },
         @{ Id = 'MR4_BANKER'; Old = 'MidpointRounding.AwayFromZero'; New = 'MidpointRounding.ToEven' },
-        @{ Id = 'MR5_SIX_DIGITS'; Old = 'Public Const MaxIntegerDigits As Integer = 5'; New = 'Public Const MaxIntegerDigits As Integer = 6' }
+        @{ Id = 'MR5_SLASH_ALLOWED'; Old = 'If ch = "/"c OrElse '; New = 'If ' }
     )
     $ruleSurvived = @()
     foreach ($mu in $ruleMutants) {
@@ -142,19 +150,22 @@ function Sql-Force([string]$sql) {
 }
 # respinto dal controllo di database e account: con --force il client esce con 0 e prosegue, quindi conta il nome dell'errore e lo stato invariato
 function Refused([string]$o) { return ($o -match 'KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI') }
-$siteFiles = @('vetrina_interna.aspx', 'vetrina_interna.aspx.vb', 'App_Code\KeepStoreVetrinaInterna.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\StorefrontCanonicalHostPolicy.vb', 'App_Code\KeepStoreSecurity.vb')
+$siteFiles = @('vetrina_interna.aspx', 'vetrina_interna.aspx.vb', 'App_Code\KeepStoreVetrinaInterna.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\StorefrontCanonicalHostPolicy.vb', 'App_Code\KeepStoreSecurity.vb', 'Public\assets\keepstore\css\vetrina-interna.css', 'Public\assets\keepstore\js\vetrina-interna.js')
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Put-Site([string]$rel, [string]$text) { [IO.File]::WriteAllText((Join-Path $SitePath $rel), $text, $utf8) }
 function Sql-Out([string]$sql, [switch]$Write) { return ((@(Invoke-Sql $sql -Write:$Write) | ForEach-Object { [string]$_ }) -join "`n") }
 function Table-Exists { return ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vetrina_interna_chiavi';") -eq '1') }
 # centesimi per slide (immagini delle cifre, senza euro e virgola), ordinati; slide senza cifre escluse
+# centesimi per scheda (VETRINA-INTERNA-REFRESH-1A): attributo data-ks-cents e testo visibile del prezzo devono coincidere; schede senza prezzo escluse
 function Page-Cents([string]$html) {
-    $chunks = $html -split 'class="slidingSpaces'
+    $chunks = $html -split 'data-ks-slide="1"'
     $out = New-Object Collections.Generic.List[long]
     for ($i = 1; $i -lt $chunks.Length; $i++) {
-        $d = -join ([regex]::Matches($chunks[$i], 'cifre_vetrina/([0-9])\.png') | ForEach-Object { $_.Groups[1].Value })
-        if ($d -ne '') { $out.Add([long]$d) }
+        $a = [regex]::Match($chunks[$i], 'data-ks-cents="(\d+)"'); $v = [regex]::Match($chunks[$i], 'class="ks-prezzo__importo">([^<]*)<')
+        if (-not $a.Success) { continue }
+        $seen = -join ([regex]::Matches($v.Groups[1].Value, '\d') | ForEach-Object { $_.Value })
+        if ($seen -ne $a.Groups[1].Value) { $out.Add(-1) } else { $out.Add([long]$a.Groups[1].Value) }
     }
     return ,(@($out | Sort-Object))
 }
@@ -167,7 +178,7 @@ function Same-Cents($a, $b) {
     for ($i = 0; $i -lt $a.Count; $i++) { if ([Math]::Abs($a[$i] - $b[$i]) -gt 1) { return $false } }
     return $true
 }
-function Slides([string]$html) { return ([regex]::Matches($html, 'class="slidingSpaces')).Count }
+function Slides([string]$html) { return ([regex]::Matches($html, 'data-ks-slide="1"')).Count }
 $tableCreated = $false
 $labDb = ''; $labAcc = ''
 try {

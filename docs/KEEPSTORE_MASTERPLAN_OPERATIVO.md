@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## VETRINA-INTERNA-REFRESH-1A — 03/12/2026 — SOURCE (vetrina per TV e totem rifatta)
+
+**Esito: A (SOURCE, non pubblicato). Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** La CSP del sito bloccava jQuery, easing, reset e font esterni: schede impilate, nessuna rotazione (il plugin non ruotava nemmeno con jQuery locale). Ora script e stile propri nei percorsi nuovi (`Public/assets/keepstore/js|css/vetrina-interna.*`, richiesta del PO), una scheda a tutto schermo (16:9 foto a sinistra, 9:16 foto sopra), prezzo in testo it-IT, «Offerta» e prezzo barrato solo con `ShowsDiscount`, «Prezzo su richiesta», bollini da `Public/assets/images/bollini/`, ricarica dopo 60 minuti a fine giro (200 o 404).
+
+**Revisioni.** ChatGPT: accolti selettore senza JavaScript, prezzo in testo, giro completo nel test, `img.bg` tolto, nome del bollino controllato. Opus: accolti test della TOTEM riscritto sul markup nuovo, sconto solo con la regola del sito, ricarica anche su 404, colori. **Prove:** `Tools/Test-VetrinaInternaScreen.ps1` (Edge 1920x1080 e 1080x1920, giro 0-1-2-0, senza JavaScript, codifica, 3 mutazioni sul sito) e `Tools/Test-VetrinaInterna.ps1` (prezzi in centesimi dal testo visibile). **Limiti:** foto con indirizzo esterno bloccate dalla CSP; nessun totem reale provato.
+
 ## DB-SCRIPTS-ACCOUNT-GUARD-1A — 03/12/2026 — DOCS + STRUMENTI (script che si fermano da soli)
 
 **Esito: A. Livello L (alzato dai revisori), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO ha eseguito il preflight della vetrina come `adminroot` e lo script diceva OK: la regola del 30/11 era affidata al PO. Ora ogni blocco ha i parametri `taikun`/`ks_taikun` in testa, confronto `BINARY`, errore `KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI`, e ogni scrittura in `PREPARE` ripete il controllo. Regola in AGENTS (oggetti del database).

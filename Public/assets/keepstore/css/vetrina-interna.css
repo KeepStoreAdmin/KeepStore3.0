@@ -1,0 +1,235 @@
+/* VETRINA-INTERNA-REFRESH-1A. Vetrina per TV (16:9) e totem (9:16): una scheda alla volta a tutto schermo.
+   Leggibile a distanza: misure in vmin, margine di sicurezza 5vmin, sfondo scuro, testo chiaro, rosso solo come fondo dell'offerta. */
+
+html, body, .ks-vetrina-form, .ks-vetrina {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+}
+
+body.ks-vetrina-pagina {
+    overflow: hidden;
+    background: #111;
+    color: #fff;
+    font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    cursor: none;
+}
+
+.ks-vetrina {
+    position: relative;
+    box-sizing: border-box;
+}
+
+/* Senza JavaScript resta visibile la prima scheda; con lo script (classe ks-vetrina--rotazione) solo la scheda attiva. */
+.ks-vetrina .ks-slide {
+    display: none;
+}
+
+.ks-vetrina .ks-slide:first-child,
+.ks-vetrina.ks-vetrina--rotazione .ks-slide.ks-attiva {
+    display: grid;
+}
+
+.ks-vetrina.ks-vetrina--rotazione .ks-slide:first-child:not(.ks-attiva) {
+    display: none;
+}
+
+.ks-slide {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 5vmin 5vmin 9vmin;
+    gap: 4vmin;
+    grid-template-columns: 55fr 45fr;
+    grid-template-rows: 100%;
+    animation: ks-vetrina-entra 0.6s ease-out;
+}
+
+@keyframes ks-vetrina-entra {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.ks-slide__foto {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    background: #fff;
+    border-radius: 2vmin;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ks-slide__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 4vmin;
+    box-sizing: border-box;
+}
+
+.ks-slide__bollino {
+    position: absolute;
+    top: 2vmin;
+    right: 2vmin;
+    width: 22%;
+    height: auto;
+    max-height: 30%;
+    object-fit: contain;
+}
+
+.ks-slide__testo {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3vmin;
+}
+
+.ks-slide__marca {
+    margin: 0;
+    font-size: 3.4vmin;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #c8c8c8;
+}
+
+.ks-slide__titolo {
+    margin: 0;
+    font-size: 5.2vmin;
+    line-height: 1.2;
+    font-weight: 700;
+    color: #fff;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.ks-prezzo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.2vmin;
+}
+
+.ks-prezzo__importo {
+    font-size: 15vmin;
+    line-height: 1;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #fff;
+}
+
+.ks-prezzo--lungo .ks-prezzo__importo {
+    font-size: 11vmin;
+}
+
+.ks-prezzo--richiesta .ks-prezzo__importo {
+    font-size: 6vmin;
+    white-space: normal;
+}
+
+/* Offerta: rosso come fondo (bianco su #D80027 = 5,3:1), prezzo precedente barrato in grigio chiaro (#9a9a9a su #111). */
+.ks-prezzo--offerta .ks-prezzo__etichetta {
+    font-size: 3.4vmin;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #fff;
+    background: #D80027;
+    padding: 0.8vmin 2vmin;
+    border-radius: 1vmin;
+}
+
+.ks-prezzo--offerta .ks-prezzo__importo {
+    background: #D80027;
+    padding: 1.5vmin 3vmin;
+    border-radius: 1.5vmin;
+}
+
+.ks-prezzo__prima {
+    font-size: 5vmin;
+    color: #9a9a9a;
+    text-decoration: line-through;
+}
+
+.ks-prezzo__nascosto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.ks-vetrina__piede {
+    position: absolute;
+    left: 5vmin;
+    right: 5vmin;
+    bottom: 3vmin;
+    display: flex;
+    align-items: center;
+    gap: 3vmin;
+    font-size: 2.6vmin;
+    color: #9a9a9a;
+}
+
+.ks-vetrina__barra {
+    flex: 1;
+    height: 0.8vmin;
+    background: #333;
+    border-radius: 0.4vmin;
+    overflow: hidden;
+}
+
+.ks-vetrina__avanzamento {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: #fff;
+}
+
+.ks-vetrina__avanzamento.ks-in-corso {
+    width: 100%;
+    transition-property: width;
+    transition-timing-function: linear;
+}
+
+/* Totem verticale (9:16): foto sopra, testo sotto. */
+@media (max-aspect-ratio: 1/1) {
+    .ks-slide {
+        grid-template-columns: 100%;
+        grid-template-rows: 55fr 45fr;
+    }
+
+    .ks-slide__testo {
+        justify-content: center;
+    }
+
+    .ks-prezzo__importo {
+        font-size: 17vmin;
+    }
+
+    .ks-prezzo--lungo .ks-prezzo__importo {
+        font-size: 12vmin;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ks-slide {
+        animation: none;
+    }
+
+    .ks-vetrina__avanzamento.ks-in-corso {
+        transition: none;
+    }
+}

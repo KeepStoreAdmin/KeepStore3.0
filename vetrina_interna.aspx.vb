@@ -5,8 +5,6 @@ Imports MySql.Data.MySqlClient
 Partial Class vetrina_interna
     Inherits System.Web.UI.Page
 
-    Public cont_prodotti As Integer = 0
-
     ' VETRINA-INTERNA-TOTEM-1A. Prima la pagina mostrava a chiunque i prezzi del listino scritto in ?n=. Decisione del PO (02/12/2026): senza chiave
     ' solo il listino pubblico dell'azienda del sito (quello che vede gia chiunque); un altro listino solo con la chiave dell'azienda in ?k=
     ' (tabella vetrina_interna_chiavi, docs/VETRINA_INTERNA_DB_SCRIPTS.md). Altrimenti pagina vuota con 404, senza leggere gli articoli.
@@ -55,49 +53,47 @@ Partial Class vetrina_interna
         End Try
     End Function
 
-    ' Cifre del prezzo come immagini: dal valore numerico del record (prima dal testo formattato {0:C}, che in it-IT e "12,99 €" e perdeva le cifre).
-    ' Slot: img_prezzo9 = euro, img_prezzo8..4 = interi (unita in img_prezzo4), img_prezzo3 = virgola, img_prezzo2..1 = decimali.
+    ' VETRINA-INTERNA-REFRESH-1A. Ogni scheda: marca e titolo codificati, prezzo in testo (stesso valore e arrotondamento di prima: promozionale
+    ' se InOfferta=1 e quantita minima 1, altrimenti PrezzoIvato), "Offerta" con il prezzo precedente barrato solo con la regola dello sconto
+    ' del sito (StorefrontPriceState.ShowsDiscount), nessun prezzo = "Prezzo su richiesta"; bollino solo da /Public/assets/images/bollini/.
     Protected Sub Repeater1_ItemDataBound(ByVal sender As Object, ByVal e As System.Web.UI.WebControls.RepeaterItemEventArgs) Handles Repeater1.ItemDataBound
         If e.Item.ItemType <> ListItemType.Item AndAlso e.Item.ItemType <> ListItemType.AlternatingItem Then Return
-        Dim slots(9) As Image
-        For i As Integer = 1 To 9
-            slots(i) = CType(e.Item.FindControl("img_prezzo" & i.ToString(CultureInfo.InvariantCulture)), Image)
-            slots(i).Visible = False
-        Next
-
         Dim row As Object = e.Item.DataItem
+
+        CType(e.Item.FindControl("ltMarca"), Literal).Text = Convert.ToString(DataBinder.Eval(row, "MarcheDescrizione"), CultureInfo.InvariantCulture).Trim()
+        CType(e.Item.FindControl("ltTitolo"), Literal).Text = Convert.ToString(DataBinder.Eval(row, "Descrizione1"), CultureInfo.InvariantCulture).Trim()
+
         Dim inOffer As Boolean = Convert.ToString(DataBinder.Eval(row, "InOfferta"), CultureInfo.InvariantCulture) = "1" AndAlso
             Convert.ToString(DataBinder.Eval(row, "OfferteQntMinima"), CultureInfo.InvariantCulture) = "1"
-        Dim price As Object = If(inOffer, DataBinder.Eval(row, "PrezzoPromoIvato"), DataBinder.Eval(row, "PrezzoIvato"))
-        Dim digits As String() = KeepStoreVetrinaInterna.PriceDigitImages(price)
-        If digits Is Nothing Then Return
+        Dim baseCents As Long = KeepStoreVetrinaInterna.PriceCents(DataBinder.Eval(row, "PrezzoIvato"))
+        Dim shownCents As Long = If(inOffer, KeepStoreVetrinaInterna.PriceCents(DataBinder.Eval(row, "PrezzoPromoIvato")), baseCents)
+        Dim discount As Boolean = inOffer AndAlso baseCents > 0 AndAlso shownCents > 0 AndAlso
+            StorefrontPriceState.ShowsDiscount(baseCents / 100D, shownCents / 100D)
+        CType(e.Item.FindControl("ltPrezzo"), Literal).Text = PriceHtml(shownCents, baseCents, discount)
 
-        Const folder As String = "Images/cifre_vetrina/"
-        Dim slot As Integer = 1
-        For i As Integer = digits.Length - 1 To 0 Step -1
-            slots(slot).ImageUrl = folder & digits(i) & ".png"
-            slots(slot).Visible = True
-            slot += 1
-        Next
-        slots(9).ImageUrl = folder & "e.png"
-        slots(9).Visible = True
+        Dim bollino As String = KeepStoreVetrinaInterna.BollinoFileName(DataBinder.Eval(row, "path"))
+        If bollino IsNot Nothing AndAlso IO.File.Exists(Server.MapPath(BollinoFolder & bollino)) Then
+            Dim img As Image = CType(e.Item.FindControl("imgBollino"), Image)
+            img.ImageUrl = BollinoFolder & Uri.EscapeDataString(bollino)
+            img.Visible = True
+        End If
     End Sub
 
-    Protected Function adatta_titolo(ByVal temp As String) As String
-        Try
-            If temp Is Nothing Then Return ""
-            If temp.Length > 50 Then
-                Return Left(temp, 50) & " ..."
-            Else
-                Return temp
-            End If
-        Catch
-            Return ""
-        End Try
-    End Function
+    Private Const BollinoFolder As String = "/Public/assets/images/bollini/"
 
-    Protected Function genera_id() As Integer
-        cont_prodotti = cont_prodotti + 1
-        Return cont_prodotti
+    Private Shared Function PriceHtml(ByVal shownCents As Long, ByVal baseCents As Long, ByVal discount As Boolean) As String
+        If shownCents <= 0 Then
+            Return "<div class=""ks-prezzo ks-prezzo--richiesta""><span class=""ks-prezzo__importo"">Prezzo su richiesta</span></div>"
+        End If
+        Dim text As String = KeepStoreVetrinaInterna.PriceText(shownCents)
+        Dim css As String = "ks-prezzo" & If(discount, " ks-prezzo--offerta", "") & If(text.Length > 9, " ks-prezzo--lungo", "")
+        Dim html As New Text.StringBuilder()
+        html.Append("<div class=""").Append(css).Append(""" data-ks-cents=""").Append(shownCents.ToString(CultureInfo.InvariantCulture)).Append(""">")
+        If discount Then
+            html.Append("<span class=""ks-prezzo__etichetta"">Offerta</span>")
+            html.Append("<span class=""ks-prezzo__prima""><span class=""ks-prezzo__nascosto"">Prima </span>").Append(HttpUtility.HtmlEncode(KeepStoreVetrinaInterna.PriceText(baseCents))).Append("</span>")
+        End If
+        html.Append("<span class=""ks-prezzo__importo"">").Append(HttpUtility.HtmlEncode(text)).Append("</span></div>")
+        Return html.ToString()
     End Function
 End Class

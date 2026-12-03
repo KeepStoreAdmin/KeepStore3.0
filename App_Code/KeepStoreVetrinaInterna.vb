@@ -6,7 +6,7 @@ Imports System.Globalization
 ' dell'azienda nel link (tabella vetrina_interna_chiavi, docs/VETRINA_INTERNA_DB_SCRIPTS.md).
 Public NotInheritable Class KeepStoreVetrinaInterna
     Public Const KeyLength As Integer = 48
-    Public Const MaxIntegerDigits As Integer = 5
+    Public Const MaxCents As Long = 9999999999L
 
     Private Sub New()
     End Sub
@@ -49,33 +49,40 @@ Public NotInheritable Class KeepStoreVetrinaInterna
         Return 0
     End Function
 
-    ' Prezzo -> nomi delle immagini delle cifre, dalla piu significativa: interi (al massimo 5), "v" (virgola), due decimali.
-    ' Centesimi arrotondati a meta verso l'alto (regola dello Stato). Nullo, non numerico, <= 0 o oltre 99999,99 = Nothing (nessuna cifra).
-    Public Shared Function PriceDigitImages(ByVal price As Object) As String()
-        If price Is Nothing OrElse Convert.IsDBNull(price) Then Return Nothing
+    ' VETRINA-INTERNA-REFRESH-1A. Prezzo -> centesimi (arrotondati a meta verso l'alto, regola dello Stato); 0 = nessun prezzo
+    ' (nullo, non numerico, <= 0 o oltre 99.999.999,99).
+    Public Shared Function PriceCents(ByVal price As Object) As Long
+        If price Is Nothing OrElse Convert.IsDBNull(price) Then Return 0
         Dim amount As Decimal
         Try
             amount = Convert.ToDecimal(price, CultureInfo.InvariantCulture)
         Catch ex As FormatException
-            Return Nothing
+            Return 0
         Catch ex As InvalidCastException
-            Return Nothing
+            Return 0
         Catch ex As OverflowException
-            Return Nothing
+            Return 0
         End Try
         Dim cents As Decimal = Math.Round(amount * 100D, 0, MidpointRounding.AwayFromZero)
-        If cents <= 0D Then Return Nothing
-        Dim text As String = Decimal.ToInt64(cents).ToString(CultureInfo.InvariantCulture)
-        If text.Length < 3 Then text = text.PadLeft(3, "0"c)
-        Dim integerPart As String = text.Substring(0, text.Length - 2)
-        If integerPart.Length > MaxIntegerDigits Then Return Nothing
-        Dim result As New System.Collections.Generic.List(Of String)()
-        For Each ch As Char In integerPart
-            result.Add(ch.ToString())
+        If cents <= 0D OrElse cents > MaxCents Then Return 0
+        Return Decimal.ToInt64(cents)
+    End Function
+
+    ' Centesimi -> testo come nel resto del sito (it-IT): "31,90 €", "1.234,56 €". Il simbolo e il codice U+20AC.
+    Public Shared Function PriceText(ByVal cents As Long) As String
+        If cents <= 0 Then Return String.Empty
+        Return (cents / 100D).ToString("N2", CultureInfo.GetCultureInfo("it-IT")) & " " & Convert.ToChar(&H20AC)
+    End Function
+
+    ' Nome del file del bollino (bollini_vetrina.path): un solo nome di file, niente cartelle, "..", ":" o caratteri di controllo;
+    ' altrimenti Nothing (nessuna immagine). Gli spazi sono ammessi (l'indirizzo li codifica).
+    Public Shared Function BollinoFileName(ByVal value As Object) As String
+        If value Is Nothing OrElse Convert.IsDBNull(value) Then Return Nothing
+        Dim name As String = Convert.ToString(value, CultureInfo.InvariantCulture).Trim()
+        If name.Length = 0 OrElse name.Length > 200 OrElse name.Contains("..") Then Return Nothing
+        For Each ch As Char In name
+            If ch = "/"c OrElse ch = "\"c OrElse ch = ":"c OrElse Char.IsControl(ch) Then Return Nothing
         Next
-        result.Add("v")
-        result.Add(text.Substring(text.Length - 2, 1))
-        result.Add(text.Substring(text.Length - 1, 1))
-        Return result.ToArray()
+        Return name
     End Function
 End Class
