@@ -1,5 +1,10 @@
 # KeepStore Masterplan Operativo
 
+## HOME-AI-GUIDE-1A — 03/12/2026 — SOURCE (guida «Non sai quale scegliere?»)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** La guida rispondeva ma era inutile: per «notebook» mostrava pellicole e RAM, per «stampante» toner, per «tablet» accessori (LAB e produzione). Causa: in `search_suggest.aspx.vb` il titolo che contiene la parola valeva quanto il titolo che inizia con essa, e vincevano visite e disponibilita. Ora, solo nella guida (guided e guided2), l'ordine e codice/EAN, poi titolo che inizia con la frase intera, poi con la prima parola o una sua forma (radice + a/e/i/o, mai sinonimi, con confine di parola), poi l'ordine di sempre, anche con «prima i meno costosi». Ricerca dell'header e `RankScore` invariati.
+**Revisioni.** Accolti da entrambi: il premio sommato proposto non supera le fasce (scartato per le chiavi separate di Opus), frase intera contro «HARD CASE PER HARD DISK», confine di parola, lista di parole vuota, oracolo piu forte. Rimandati: domande sospese di guided2 con famiglie miste (HOME-AI-GUIDE-2A) e modello AI vero (decisione del PO, HOME-AI-LLM-1A). **Prove:** test LAB rosso prima (7 fallimenti), verde dopo (15 controlli, header identico); sorgente con 6 mutanti; HOME nel browser a 1280 e 390 px. `Test-ShoppingAssistantKnowledgeEvidence` non compila anche sulla stable: aggiunto ai fallimenti noti.
+
 ## HOME-VAT-NOTICE-POSITION-1A — 03/12/2026 — SOURCE (nota IVA della HOME)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO non voleva la nota «Prezzi visualizzati IVA inclusa» sopra «Occasione Imperdibile»: ora e l'ultima riga della HOME, centrata sopra il footer (pannello invariato, figlio diretto di `section#ksHomePage` dopo le marche). Con prezzi IVA esclusa (anonimi di un negozio con `aziende.IvaTipo=1` o clienti con listino netto) il sottotitolo delle offerte aggiunge «Prezzi IVA esclusa.», perche le card non indicano l'IVA.

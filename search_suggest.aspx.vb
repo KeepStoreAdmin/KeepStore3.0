@@ -268,9 +268,10 @@ Partial Public Class search_suggest
                 parameters.Add(New SearchSuggestParameter("@tw" & suffix, "% " & token & "%"))
             Next
             AppendSelect(sql, True, BuildScoreExpression(tokens, intent))
+            sql.Append(GuidedHeadProjection(parameters, query))
         Else
             AppendSelect(sql, False)
-            sql.Append(", 0 AS RankScore, 0 AS ExactMatches ")
+            sql.Append(", 0 AS RankScore, 0 AS ExactMatches, 0 AS IdTier, 0 AS HeadRank ")
         End If
         ' Additional projection is exclusive to v2. No shared resolver/schema change.
         sql.Append(", v.SettoriId, v.CategorieId, v.TipologieId, v.GruppiId, v.SottoGruppiId, v.MarcheId ")
@@ -292,7 +293,7 @@ Partial Public Class search_suggest
             sql.Append(")")
         End If
         AppendFilterClauses(sql, parameters, filters, "v")
-        sql.Append(BuildOrderBy(filters)).Append(" LIMIT 97")
+        sql.Append(BuildOrderBy(filters, True)).Append(" LIMIT 97")
         Dim table As DataTable = ExecuteQuery(sql.ToString(), parameters)
         ' Existing batch verification precedes ALL extraction and decisions, sentinel included.
         If table.Rows.Count > 97 Then Throw New SearchSuggestCommercialException("advisor_pool_unavailable", 503)
@@ -499,6 +500,7 @@ Partial Public Class search_suggest
 
         Dim sql As New StringBuilder()
         AppendSelect(sql, True, BuildScoreExpression(scoringTokens, intent))
+        If guided Then sql.Append(GuidedHeadProjection(parameters, query))
         sql.Append(_commercial.CatalogFrom())
         sql.Append(" AND (")
         sql.Append("LOWER(COALESCE(v.Codice,'')) = @qExact OR LOWER(COALESCE(v.Ean,'')) = @qExact OR LOWER(COALESCE(v.Descrizione1,'')) = @qExact OR ")
@@ -519,7 +521,7 @@ Partial Public Class search_suggest
         sql.Append(")")
         AppendFilterClauses(sql, parameters, filters, "v")
         If aiMode Then sql.Append(" AND (" & BuildScoreExpression(scoringTokens, intent) & ") >= " & AiScoreThreshold.ToString(CultureInfo.InvariantCulture))
-        sql.Append(BuildOrderBy(filters))
+        sql.Append(BuildOrderBy(filters, guided))
         sql.Append(" LIMIT ")
         sql.Append(limit.ToString(CultureInfo.InvariantCulture))
 
@@ -644,7 +646,55 @@ Partial Public Class search_suggest
         Return sb.ToString()
     End Function
 
-    Private Function BuildOrderBy(ByVal filters As SearchFilters) As String
+    ' HOME-AI-GUIDE-1A: nella guida (guided e guided2) prima codice/EAN (IdTier), poi il titolo che inizia con la frase o con la parola
+    ' chiesta (HeadRank, vedi GuidedHeadProjection), poi l'ordine di sempre, anche con "prima i meno costosi". Chiavi separate e non un
+    ' premio sommato a RankScore: un premio non supera una fascia ("TONER STAMPANTE" resterebbe sopra "STAMPANTI ..."). L'header non le usa.
+    Private Function BuildOrderBy(ByVal filters As SearchFilters, Optional ByVal guidedKeys As Boolean = False) As String
+        Dim order As String = BuildSourceOrderBy(filters)
+        If Not guidedKeys Then Return order
+        Return " ORDER BY IdTier DESC, HeadRank DESC, " & order.Substring(" ORDER BY ".Length)
+    End Function
+
+    ' Chiavi della guida, proiettate come colonne. IdTier = 1 se codice o EAN e esatto, prefisso o parola della richiesta (le fasce
+    ' piu alte di RankScore). HeadRank = 2 se il titolo e la frase intera o inizia con frase + spazio; 1 se e una forma della prima parola
+    ' o inizia con forma + spazio; 0 altrimenti o senza parole utili. Forme: prima parola di ExtractTokens e, se SingularizeToken la
+    ' cambia, radice + a/e/i/o ("stampante" -> "stampanti", "cuffie" -> "cuffia"); mai i sinonimi, che per "stampante" portano "toner".
+    ' Lo spazio dopo il valore e il confine di parola ("carte" non premia "CARTUCCIA"). Valori sempre parametri, LIKE protetto.
+    Private Function GuidedHeadProjection(ByVal parameters As List(Of SearchSuggestParameter), ByVal query As String) As String
+        Dim title As String = "LOWER(TRIM(COALESCE(v.Descrizione1,'')))"
+        Dim phrase As String = Regex.Replace(If(query, String.Empty), "\s+", " ").Trim().ToLowerInvariant()
+        parameters.Add(New SearchSuggestParameter("@hp", phrase))
+        parameters.Add(New SearchSuggestParameter("@hpw", EscapeLikeValue(phrase) & " %"))
+        Dim forms As New List(Of String)()
+        Dim tokens As List(Of String) = ExtractTokens(query)
+        If tokens.Count > 0 Then
+            Dim word As String = tokens(0)
+            forms.Add(word)
+            Dim stem As String = SingularizeToken(word)
+            If Not String.Equals(stem, word, StringComparison.Ordinal) Then
+                For Each ending As String In New String() {"a", "e", "i", "o"}
+                    If Not forms.Contains(stem & ending) Then forms.Add(stem & ending)
+                Next
+            End If
+        End If
+        Dim wordMatch As New StringBuilder("1=0")
+        For index As Integer = 0 To forms.Count - 1
+            Dim form As String = forms(index)
+            Dim n As String = index.ToString(CultureInfo.InvariantCulture)
+            parameters.Add(New SearchSuggestParameter("@hd" & n, form))
+            parameters.Add(New SearchSuggestParameter("@hdw" & n, EscapeLikeValue(form) & " %"))
+            wordMatch.Append(" OR ").Append(title).Append(" = @hd").Append(n).Append(" OR ").Append(title).Append(" LIKE @hdw").Append(n)
+        Next
+        Dim sb As New StringBuilder()
+        sb.Append(", (CASE WHEN LOWER(TRIM(COALESCE(v.Codice,''))) = @qExact OR LOWER(TRIM(COALESCE(v.Ean,''))) = @qExact")
+        sb.Append(" OR LOWER(TRIM(COALESCE(v.Codice,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(v.Codice,''))) LIKE @qWord")
+        sb.Append(" OR LOWER(TRIM(COALESCE(v.Ean,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(v.Ean,''))) LIKE @qWord THEN 1 ELSE 0 END) AS IdTier")
+        sb.Append(", (CASE WHEN ").Append(title).Append(" = @hp OR ").Append(title).Append(" LIKE @hpw THEN 2 WHEN ")
+        sb.Append(wordMatch.ToString()).Append(" THEN 1 ELSE 0 END) AS HeadRank ")
+        Return sb.ToString()
+    End Function
+
+    Private Function BuildSourceOrderBy(ByVal filters As SearchFilters) As String
         Dim sort As String = Convert.ToString(If(filters Is Nothing, String.Empty, filters.Sort)).ToLowerInvariant()
         Select Case sort
             Case "price-asc", "prezzo-asc", "p_basso"
