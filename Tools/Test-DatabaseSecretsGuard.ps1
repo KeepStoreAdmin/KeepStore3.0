@@ -17,7 +17,29 @@ function Test-SyntheticValue([string]$Value) {
     return $Value -cmatch '^(?:KS-DBCFG-(?:FIXTURE|TEST)-[A-Za-z0-9_.:-]+|SYNTHETIC[_-][A-Za-z0-9_.:-]+|FAKE[_-][A-Za-z0-9_.:-]+|fixture-[A-Za-z0-9_.:-]+)$'
 }
 
-function Invoke-GuardGit([string]$Root, [string[]]$Arguments, [switch]$RawOutput) {
+# REPO-CLEANUP-VS-VETRINA-1A: lines of a unified diff from raw bytes. Only added lines ('+') must be strict UTF-8 (they are the content
+# being checked); removed lines and hunk headers can carry old Latin-1 text and are kept lossless (ISO-8859-1), never rejected.
+function ConvertFrom-GuardPatchBytes([byte[]]$Bytes) {
+    $strict=New-Object Text.UTF8Encoding($false, $true)
+    $lossless=[Text.Encoding]::GetEncoding(28591)
+    $lines=New-Object 'System.Collections.Generic.List[string]'
+    $start=0
+    while($start -lt $Bytes.Length){
+        $end=[Array]::IndexOf($Bytes,[byte]10,$start)
+        if($end -lt 0){$end=$Bytes.Length}
+        $length=$end-$start
+        if($length -gt 0 -and $Bytes[$end-1] -eq 13){$length--}
+        if($length -gt 0){
+            if($Bytes[$start] -eq 43){
+                try{$lines.Add($strict.GetString($Bytes,$start,$length))}catch{throw 'SECRETS_GUARD_GIT_FAILED'}
+            }else{$lines.Add($lossless.GetString($Bytes,$start,$length))}
+        }
+        $start=$end+1
+    }
+    return $lines.ToArray()
+}
+
+function Invoke-GuardGit([string]$Root, [string[]]$Arguments, [switch]$RawOutput, [switch]$PatchLines) {
     $process=$null
     try {
         $info=New-Object Diagnostics.ProcessStartInfo
@@ -27,7 +49,6 @@ function Invoke-GuardGit([string]$Root, [string[]]$Arguments, [switch]$RawOutput
         $info.CreateNoWindow=$true
         $info.RedirectStandardOutput=$true
         $info.RedirectStandardError=$true
-        $info.StandardOutputEncoding=New-Object Text.UTF8Encoding($false, $true)
         $info.EnvironmentVariables['GIT_OPTIONAL_LOCKS']='0'
         $quoted=@($Arguments|ForEach-Object {
             $argument=[regex]::Replace([string]$_,'(\\*)"','$1$1\"')
@@ -38,14 +59,25 @@ function Invoke-GuardGit([string]$Root, [string[]]$Arguments, [switch]$RawOutput
         $process=New-Object Diagnostics.Process
         $process.StartInfo=$info
         [void]$process.Start()
-        $stdout=$process.StandardOutput.ReadToEndAsync()
-        $stderr=$process.StandardError.ReadToEndAsync()
-        $process.WaitForExit()
-        [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout,$stderr))
+        # REPO-CLEANUP-VS-VETRINA-1A: both pipes are always drained as bytes and decoded only after git has exited. A decoding error
+        # inside the reader used to stop draining the pipe and left git (and the guard) blocked for ever. Any stall: kill, fail closed.
+        $outBuffer=New-Object IO.MemoryStream
+        $errBuffer=New-Object IO.MemoryStream
+        $stdout=$process.StandardOutput.BaseStream.CopyToAsync($outBuffer)
+        $stderr=$process.StandardError.BaseStream.CopyToAsync($errBuffer)
+        if(-not $process.WaitForExit(600000)){
+            try{$process.Kill()}catch{}
+            throw 'SECRETS_GUARD_GIT_FAILED'
+        }
+        try{$drained=[Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout,$stderr),60000)}catch{throw 'SECRETS_GUARD_GIT_FAILED'}
+        if(-not $drained){throw 'SECRETS_GUARD_GIT_FAILED'}
         if($process.ExitCode -ne 0){throw 'SECRETS_GUARD_GIT_FAILED'}
         # Git's CRLF warnings are not content or failures. Do not forward them.
-        if($RawOutput){return $stdout.Result}
-        return @($stdout.Result -split '\r?\n'|Where-Object {$_ -ne ''})
+        $bytes=$outBuffer.ToArray()
+        if($PatchLines){return @(ConvertFrom-GuardPatchBytes $bytes)}
+        try{$text=(New-Object Text.UTF8Encoding($false, $true)).GetString($bytes)}catch{throw 'SECRETS_GUARD_GIT_FAILED'}
+        if($RawOutput){return $text}
+        return @($text -split '\r?\n'|Where-Object {$_ -ne ''})
     } finally {if($null -ne $process){$process.Dispose()}}
 }
 
@@ -311,6 +343,22 @@ function Invoke-GuardGitCandidateSelfTest {
         [IO.File]::WriteAllText((Join-Path $fixture.Directory 'seed.txt'),'KS-DBCFG-FIXTURE-update')
         $null=Invoke-GuardGit $fixture.Directory @('add','--','seed.txt')
         Test-GuardEntrypoint $fixture 'ordinary-modification' $false ''
+        # REPO-CLEANUP-VS-VETRINA-1A: diff oltre la capacita del tubo (> 64 KB) con byte Latin-1 (non UTF-8): la guardia non si blocca mai.
+        # Cancellato per intero -> nessuna riga aggiunta; modificato con righe aggiunte ASCII -> PASS; riga aggiunta non UTF-8 -> rifiuto chiuso.
+        $latin=New-Object byte[] 200000
+        for($i=0;$i -lt $latin.Length;$i++){$latin[$i]=if(($i+1) % 61 -eq 0){[byte]10}elseif($i % 7 -eq 0){[byte]0xE8}else{[byte]0x61}}
+        foreach($mode in @('deleted-latin1','modified-latin1-ascii','added-latin1')){
+            $fixture=New-GuardFixture $mode
+            $legacy=Join-Path $fixture.Directory 'legacy.js'
+            [IO.File]::WriteAllBytes($legacy,$latin)
+            $null=Invoke-GuardGit $fixture.Directory @('add','--','legacy.js')
+            $null=Invoke-GuardGit $fixture.Directory @('-c','user.name=KS-DBCFG-FIXTURE','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','--quiet','-m','Synthetic legacy')
+            $fixture.Base=@(Invoke-GuardGit $fixture.Directory @('rev-parse','HEAD'))[0]
+            if($mode -eq 'deleted-latin1'){Remove-Item -LiteralPath $legacy}
+            if($mode -eq 'modified-latin1-ascii'){[IO.File]::WriteAllBytes($legacy,[byte[]]($latin[0..10003]+[Text.Encoding]::ASCII.GetBytes("var ksFixture = 1;`n")))}
+            if($mode -eq 'added-latin1'){[IO.File]::WriteAllBytes($legacy,[byte[]]($latin+[byte[]]@(0x76,0x61,0x72,0x20,0x61,0x3D,0x22,0xE8,0x22,0x3B,0x0A)))}
+            Test-GuardEntrypoint $fixture $mode ($mode -eq 'added-latin1') 'SECRETS_GUARD_GIT_FAILED'
+        }
 
         foreach($mode in @('allowed','secret','other-sql')){
             $fixture=New-GuardFixture ('vat-migration-'+$mode)
@@ -380,7 +428,8 @@ function Invoke-DatabaseSecretsGuard {
     $texts=@{}
     # Read only newly added lines of the current delta. Never request or print
     # operational web.config, removed lines, history, dumps, logs or old copies.
-    $patch=@(Invoke-GuardGit $repo @('diff','--no-ext-diff','--no-color','--unified=0',$resolved[0],'--','.',':(exclude)web.config',':(exclude)Web.config'))
+    # --diff-filter=d: a file deleted as a whole has no added line, so its old text is never requested (REPO-CLEANUP-VS-VETRINA-1A).
+    $patch=@(Invoke-GuardGit $repo @('diff','--no-ext-diff','--no-color','--unified=0','--diff-filter=d',$resolved[0],'--','.',':(exclude)web.config',':(exclude)Web.config') -PatchLines)
     $path=$null
     foreach($line in $patch){
         if($line.StartsWith('+++ b/')){$path=$line.Substring(6);continue}

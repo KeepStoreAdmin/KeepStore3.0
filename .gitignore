@@ -3,3 +3,7 @@
 
 # Feed pronti generati dal sito (EXPORT-FEED-ENGINE-1A) e il web.config di guardia che il motore scrive nella cartella: mai versionati.
 /Public/assets/images/export/
+
+# Cache locale di Visual Studio e miniature di Windows (REPO-CLEANUP-VS-VETRINA-1A): mai versionate.
+.vs/
+Thumbs.db

@@ -32,7 +32,7 @@ $probe = @'
     full: r ? (Math.abs(r.width - innerWidth) < 2 && Math.abs(r.height - innerHeight) < 2) : false,
     overflow: document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1,
     foto: vis.length ? inside(vis[0].querySelector('.ks-slide__foto')) : false, titolo: vis.length ? inside(vis[0].querySelector('.ks-slide__titolo')) : false,
-    prezzo: vis.length ? inside(vis[0].querySelector('.ks-prezzo__importo')) : false, bollino: document.querySelectorAll('img.ks-slide__bollino').length,
+    prezzo: vis.length ? inside(vis[0].querySelector('.ks-prezzo__importo')) : false, bollino: [].slice.call(document.querySelectorAll('img.ks-slide__bollino')).filter(function (i) { return i.complete && i.naturalWidth > 0 && i.getAttribute('src').indexOf('/Public/assets/images/bollini/') === 0; }).length,
     ext: ext, err: (window.__ksErr || []).length, csp: window.__ksCsp || 0, b: t ? t.querySelectorAll('b').length : -1, txt: t ? t.textContent : '' }); })()
 '@
 $watch = "window.__ksErr = []; window.__ksCsp = 0; window.addEventListener('error', function (e) { window.__ksErr.push(String(e.message)); }); document.addEventListener('securitypolicyviolation', function () { window.__ksCsp++; });"
@@ -56,7 +56,7 @@ function Rotation-Sequence($br) {
     return [pscustomobject]@{ Seq = ($seq -join ','); Single = $single }
 }
 
-$backedUp = $false; $artId = ''; $bollinoCopied = ''
+$backedUp = $false; $artId = ''; $bollinoCopied = ''; $bollinoOrig = $null
 try {
     foreach ($f in $siteFiles) { Put-Site $f (Read-Repo $f) }
     # vetrina di prova: 3 articoli del listino pubblico con prezzo, con il primo bollino
@@ -71,11 +71,11 @@ try {
     $artId = [string]$ids[0]
     $null = Invoke-Sql ('DELETE FROM vetrinainterna; INSERT INTO vetrinainterna (idArticolo, frequenza, id_bollino) VALUES (' + $ids[0] + ', 1, ' + [int]$bollId + '), (' + $ids[1] + ', 1, ' + [int]$bollId + '), (' + $ids[2] + ', 1, ' + [int]$bollId + '); ' +
         'CREATE TABLE ks_test_vetrina_art AS SELECT id, Descrizione1 FROM articoli WHERE id = ' + $artId + "; UPDATE articoli SET Descrizione1 = 'KS <b>prova</b> l''articolo' WHERE id = " + $artId + ';') -Write
+    # REPO-CLEANUP-VS-VETRINA-1A: il bollino si copia sempre dal percorso nuovo del repository (una copia gia presente sul LAB non deve nascondere un file mancante)
     $bDir = Join-Path $SitePath 'Public\assets\images\bollini'; $bFile = Join-Path $bDir $bollPath
-    if (-not (Test-Path -LiteralPath $bFile)) {
-        if (-not (Test-Path -LiteralPath $bDir)) { New-Item -ItemType Directory -Path $bDir | Out-Null }
-        Copy-Item -LiteralPath (Join-Path $root ('Public\Bollini\' + $bollPath)) -Destination $bFile; $bollinoCopied = $bFile
-    }
+    if (-not (Test-Path -LiteralPath $bDir)) { New-Item -ItemType Directory -Path $bDir | Out-Null }
+    $bollinoOrig = if (Test-Path -LiteralPath $bFile) { [IO.File]::ReadAllBytes($bFile) } else { $null }
+    Copy-Item -LiteralPath (Join-Path $root ('Public\assets\images\bollini\' + $bollPath)) -Destination $bFile -Force; $bollinoCopied = $bFile
 
     # TV orizzontale 1920x1080
     $br = Open-Vetrina 1920 1080
@@ -83,7 +83,7 @@ try {
         $m = Measure-Vetrina $br
         Check ($m['n'] -eq 3 -and $m['err'] -eq 0 -and $m['csp'] -eq 0 -and $m['ext'] -eq 0) ('T1 TV: 3 schede, nessun errore JavaScript, nessuna violazione CSP, nessuna risorsa esterna (errori ' + $m['err'] + ', csp ' + $m['csp'] + ', esterne ' + $m['ext'] + ')')
         Check ($m['vis'] -eq 1 -and $m['full'] -and -not $m['overflow'] -and $m['foto'] -and $m['titolo'] -and $m['prezzo']) ('T2 TV: una scheda a tutto schermo, nessuno scorrimento, foto, titolo e prezzo nello schermo')
-        Check ($m['bollino'] -eq 3) ('T3 bollino dal percorso nuovo /Public/assets/images/bollini/ (' + $m['bollino'] + ')')
+        Check ($m['bollino'] -eq 3) ('T3 bollino caricato davvero dal percorso nuovo /Public/assets/images/bollini/ (' + $m['bollino'] + ')')
         Check ($m['b'] -eq 0 -and $m['txt'] -match '<b>prova</b>' -and $m['txt'] -match "l'articolo") 'T4 titolo con markup e apostrofo reso come testo'
         if ($ShotDir) { Save-KsScreenshot $br (Join-Path $ShotDir 'vetrina-tv.png') }
         $r = Rotation-Sequence $br
@@ -130,7 +130,7 @@ try {
             $null = Invoke-Sql $sql -Write
         } catch { $e2e.Add('ripristino vetrina') }
     }
-    if ($bollinoCopied -ne '') { Remove-Item -LiteralPath $bollinoCopied -Force -ErrorAction SilentlyContinue }
+    if ($bollinoCopied -ne '') { if ($null -ne $bollinoOrig) { [IO.File]::WriteAllBytes($bollinoCopied, $bollinoOrig) } else { Remove-Item -LiteralPath $bollinoCopied -Force -ErrorAction SilentlyContinue } }
     foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($p, $original[$f]) } elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
     try {
         $left = Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ks_test_vetrina_backup', 'ks_test_vetrina_art');"

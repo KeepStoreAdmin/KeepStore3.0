@@ -51,6 +51,36 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     return ($fail.Count -eq 0)
 }
 $sourceOk = Test-Source $files
+# S9 (REPO-CLEANUP-VS-VETRINA-1A) indice di Git: i 4 bollini standard versionati nel percorso nuovo e immagini valide; nulla di versionato
+# sotto le cartelle vecchie della vetrina e sotto .vs (percorsi della radice del repository, non il disco: i worktree in .claude ne hanno copie)
+$bollini = @('novita.png', 'offertaSpeciale.gif', 'sottocosto.jpg', 'superOfferta.png')
+function Test-RepoAssets([string[]]$tracked) {
+    $fail = New-Object Collections.Generic.List[string]
+    foreach ($n in $bollini) {
+        $rel = 'Public/assets/images/bollini/' + $n
+        if ($tracked -notcontains $rel) { $fail.Add('S9 bollino non versionato nel percorso nuovo: ' + $n); continue }
+        $bytes = [IO.File]::ReadAllBytes((Join-Path $root $rel))
+        $png = $bytes.Length -gt 8 -and $bytes[0] -eq 0x89 -and $bytes[1] -eq 0x50 -and $bytes[2] -eq 0x4E -and $bytes[3] -eq 0x47
+        $gif = $bytes.Length -gt 6 -and $bytes[0] -eq 0x47 -and $bytes[1] -eq 0x49 -and $bytes[2] -eq 0x46 -and $bytes[3] -eq 0x38
+        $jpg = $bytes.Length -gt 3 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xD8 -and $bytes[2] -eq 0xFF
+        if (-not ($png -or $gif -or $jpg)) { $fail.Add('S9 bollino non e un immagine valida: ' + $n) }
+    }
+    foreach ($t in $tracked) { if ($t -match '^(Images/vetrina_interna/|Images/cifre_vetrina/|Public/Bollini/|\.vs/)') { $fail.Add('S9 file vecchio ancora versionato: ' + $t) } }
+    return ,$fail
+}
+$tracked = @(& git -C $root ls-files -- 'Public/assets/images/bollini' 'Images/vetrina_interna' 'Images/cifre_vetrina' 'Public/Bollini' '.vs')
+$repoFails = Test-RepoAssets $tracked
+if ($repoFails.Count -gt 0) { foreach ($x in $repoFails) { Write-Host ('  FAIL ' + $x) }; $sourceOk = $false } else { Write-Host '  ok   repository: bollini nel percorso nuovo, nessun file vecchio' }
+if (-not $SkipMutants -and $repoFails.Count -eq 0) {
+    $repoMutants = @(
+        @{ Id = 'MA1_BOLLINO_MANCANTE'; List = @($tracked | Where-Object { $_ -ne 'Public/assets/images/bollini/sottocosto.jpg' }) },
+        @{ Id = 'MA2_VECCHIO_RIMESSO'; List = @($tracked + 'Public/Bollini/novita.png') },
+        @{ Id = 'MA3_VS_RIMESSO'; List = @($tracked + '.vs/slnx.sqlite') }
+    )
+    $repoSurvived = @($repoMutants | Where-Object { (Test-RepoAssets ([string[]]$_.List)).Count -eq 0 } | ForEach-Object { $_.Id })
+    if ($repoSurvived.Count -gt 0) { Write-Host ('VETRINA_INTERNA FAIL mutanti del repository sopravvissuti: ' + ($repoSurvived -join ', ')); exit 1 }
+    Write-Host ('  ok   mutanti del repository uccisi: ' + $repoMutants.Count)
+}
 if ($sourceOk) { Write-Host '  ok   sorgenti' }
 if (-not $SkipMutants -and $sourceOk) {
     $mutants = @(
