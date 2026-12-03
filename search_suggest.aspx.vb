@@ -77,6 +77,7 @@ Partial Public Class search_suggest
         Public Property Reason As String
         Public Property Badges As List(Of String)
         Public Property ExactMatches As Integer
+        Public Property Requirements As List(Of Dictionary(Of String, Object))
     End Class
 
     Private Class FacetItem
@@ -501,6 +502,18 @@ Partial Public Class search_suggest
         Dim sql As New StringBuilder()
         AppendSelect(sql, True, BuildScoreExpression(scoringTokens, intent))
         If guided Then sql.Append(GuidedHeadProjection(parameters, query))
+        ' HOME-AI-GUIDE-REQ-1A: requisiti della richiesta (numero+unita con contesto, parole) cercati in Descrizione1 e Descrizione2
+        ' complete; ReqScore = quanti ne soddisfa, chiave dopo IdTier e HeadRank e prima del LIMIT. Pattern sempre parametri.
+        Dim requirements As List(Of KeepStoreGuideRequirement) = If(guided, KeepStoreGuideRequirements.Parse(query), New List(Of KeepStoreGuideRequirement)())
+        If guided Then
+            Dim requirementTerms As New List(Of String)()
+            For i As Integer = 0 To requirements.Count - 1
+                Dim name As String = "@rq" & i.ToString(CultureInfo.InvariantCulture)
+                parameters.Add(New SearchSuggestParameter(name, requirements(i).Pattern))
+                requirementTerms.Add("(CASE WHEN REGEXP_LIKE(" & KeepStoreGuideRequirements.SqlText("v") & ", " & name & ") THEN 1 ELSE 0 END)")
+            Next
+            sql.Append(", ").Append(If(requirementTerms.Count = 0, "0", String.Join(" + ", requirementTerms))).Append(" AS ReqScore ")
+        End If
         sql.Append(_commercial.CatalogFrom())
         sql.Append(" AND (")
         sql.Append("LOWER(COALESCE(v.Codice,'')) = @qExact OR LOWER(COALESCE(v.Ean,'')) = @qExact OR LOWER(COALESCE(v.Descrizione1,'')) = @qExact OR ")
@@ -521,12 +534,20 @@ Partial Public Class search_suggest
         sql.Append(")")
         AppendFilterClauses(sql, parameters, filters, "v")
         If aiMode Then sql.Append(" AND (" & BuildScoreExpression(scoringTokens, intent) & ") >= " & AiScoreThreshold.ToString(CultureInfo.InvariantCulture))
-        sql.Append(BuildOrderBy(filters, guided))
+        sql.Append(BuildOrderBy(filters, guided, guided))
         sql.Append(" LIMIT ")
         sql.Append(limit.ToString(CultureInfo.InvariantCulture))
 
         Dim table As DataTable = ExecuteQuery(sql.ToString(), parameters)
         Dim mapped As List(Of SuggestItem) = MapSuggestions(table, query, intent)
+        If guided AndAlso table IsNot Nothing Then
+            ' MapSuggestions aggiunge una voce per riga, nello stesso ordine: la prova si calcola sui testi completi della riga.
+            If mapped.Count <> table.Rows.Count Then Throw New InvalidOperationException("GUIDED_REQUIREMENTS_ROW_MISMATCH")
+            For i As Integer = 0 To mapped.Count - 1
+                Dim row As DataRow = table.Rows(i)
+                mapped(i).Requirements = KeepStoreGuideRequirements.Evaluate(requirements, SafeString(row("Descrizione1")), SafeString(row("Descrizione2")), ReadInt(mapped(i).TcId, -1))
+            Next
+        End If
         If aiMode Then
             mapped = mapped.Where(Function(item) item.Score >= AiScoreThreshold OrElse _
                                                 item.MatchKind.StartsWith("exact", StringComparison.OrdinalIgnoreCase) OrElse _
@@ -649,10 +670,14 @@ Partial Public Class search_suggest
     ' HOME-AI-GUIDE-1A: nella guida (guided e guided2) prima codice/EAN (IdTier), poi il titolo che inizia con la frase o con la parola
     ' chiesta (HeadRank, vedi GuidedHeadProjection), poi l'ordine di sempre, anche con "prima i meno costosi". Chiavi separate e non un
     ' premio sommato a RankScore: un premio non supera una fascia ("TONER STAMPANTE" resterebbe sopra "STAMPANTI ..."). L'header non le usa.
-    Private Function BuildOrderBy(ByVal filters As SearchFilters, Optional ByVal guidedKeys As Boolean = False) As String
+    ' HOME-AI-GUIDE-REQ-1A: requirementKey (solo guida v1, che proietta ReqScore) aggiunge i requisiti soddisfatti subito dopo,
+    ' prima dell'ordine di sempre e quindi anche prima del prezzo con "prima i meno costosi"; guided2 non lo usa.
+    Private Function BuildOrderBy(ByVal filters As SearchFilters, Optional ByVal guidedKeys As Boolean = False, Optional ByVal requirementKey As Boolean = False) As String
         Dim order As String = BuildSourceOrderBy(filters)
         If Not guidedKeys Then Return order
-        Return " ORDER BY IdTier DESC, HeadRank DESC, " & order.Substring(" ORDER BY ".Length)
+        Dim keys As String = " ORDER BY IdTier DESC, HeadRank DESC, "
+        If requirementKey Then keys &= "ReqScore DESC, "
+        Return keys & order.Substring(" ORDER BY ".Length)
     End Function
 
     ' Chiavi della guida, proiettate come colonne. IdTier = 1 se codice o EAN e esatto, prefisso o parola della richiesta (le fasce
@@ -794,6 +819,13 @@ Partial Public Class search_suggest
     End Function
 
     Private Function SerializeItem(ByVal item As SuggestItem) As Dictionary(Of String, Object)
+        Dim output As Dictionary(Of String, Object) = SerializeItemFields(item)
+        ' HOME-AI-GUIDE-REQ-1A: solo la guida porta la prova dei requisiti; header e altre modalita restano come prima.
+        If item.Requirements IsNot Nothing Then output("requirements") = item.Requirements
+        Return output
+    End Function
+
+    Private Function SerializeItemFields(ByVal item As SuggestItem) As Dictionary(Of String, Object)
         Return New Dictionary(Of String, Object) From {
             {"id", item.Id}, {"TCId", ReadInt(item.TcId, -1)}, {"url", item.Url}, {"title", item.Title}, {"description", item.Description},
             {"code", item.Code}, {"ean", item.Ean}, {"brand", item.Brand}, {"category", item.Category}, {"department", item.Department},

@@ -38,7 +38,7 @@ function Find-SourceProblems([string]$Vb) {
     $order = Get-Block $Vb 'Private Function BuildOrderBy('
     if ($order -notmatch '" ORDER BY IdTier DESC, HeadRank DESC, "') { $p.Add('S6 BuildOrderBy non antepone IdTier e poi HeadRank') }
     $sr = Get-Block $Vb 'Private Function BuildSearchResult('
-    if ($sr -notmatch 'If guided Then sql\.Append\(GuidedHeadProjection\(parameters, query\)\)' -or $sr -notmatch 'BuildOrderBy\(filters, guided\)') { $p.Add('S7 ricerca guidata v1: chiavi non legate a guided (header deve restare invariato)') }
+    if ($sr -notmatch 'If guided Then sql\.Append\(GuidedHeadProjection\(parameters, query\)\)' -or $sr -notmatch 'BuildOrderBy\(filters, guided(, guided)?\)') { $p.Add('S7 ricerca guidata v1: chiavi non legate a guided (header deve restare invariato)') }
     $g2 = Get-Block $Vb 'Private Function BuildGuided2Result('
     if ($g2 -notmatch 'GuidedHeadProjection\(parameters, query\)' -or $g2 -notmatch '0 AS IdTier, 0 AS HeadRank' -or $g2 -notmatch 'BuildOrderBy\(filters, True\)') { $p.Add('S8 guided2: chiavi assenti o ramo senza q non proiettato') }
     return , $p
@@ -52,7 +52,7 @@ if (-not $Lab) {
         Report 'SRC' $true 'sorgente: proiezione, forme, confine di parola, ordine delle chiavi, solo modi guidati'
         $mutants = @(
             @{ Id = 'MT1_CHIAVI_TOLTE'; T = $vb.Replace('" ORDER BY IdTier DESC, HeadRank DESC, "', '" ORDER BY "') },
-            @{ Id = 'MT2_CHIAVI_ANCHE_HEADER'; T = $vb.Replace('BuildOrderBy(filters, guided)', 'BuildOrderBy(filters, True)') },
+            @{ Id = 'MT2_CHIAVI_ANCHE_HEADER'; T = $vb.Replace('BuildOrderBy(filters, guided, guided)', 'BuildOrderBy(filters, True, guided)') },
             @{ Id = 'MT3_SINONIMI'; T = $vb.Replace('Dim tokens As List(Of String) = ExtractTokens(query)', 'Dim tokens As List(Of String) = ExpandSearchTokens(ExtractTokens(query), query)') },
             @{ Id = 'MT4_SENZA_CONFINE'; T = $vb.Replace('EscapeLikeValue(form) & " %"', 'EscapeLikeValue(form) & "%"') },
             @{ Id = 'MT5_HEAD_PRIMA_DI_ID'; T = $vb.Replace('" ORDER BY IdTier DESC, HeadRank DESC, "', '" ORDER BY HeadRank DESC, IdTier DESC, "') },

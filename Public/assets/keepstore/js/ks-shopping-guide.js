@@ -253,6 +253,18 @@
       return parsed.href;
     } catch (_) { return ''; }
   }
+  // HOME-AI-GUIDE-REQ-1A: requisiti della richiesta verificati dal server in Descrizione1/Descrizione2. Facoltativi (risposte senza
+  // il campo restano valide); se presenti, schema rigido: un campo malformato invalida la risposta.
+  function requirementsOf(value) {
+    if (typeof value === 'undefined') return null;
+    if (!Array.isArray(value) || value.length > 6) throw new Error('payload');
+    return value.map(function (r) {
+      keys(r, ['label', 'status', 'field', 'excerpt']);
+      if (['found', 'missing', 'ambiguous'].indexOf(r.status) < 0 || ['Descrizione1', 'Descrizione2', ''].indexOf(r.field) < 0 ||
+          (r.status === 'missing') !== (r.field === '')) throw new Error('payload');
+      return { label: text(r.label, 40, false), status: r.status, field: r.field, excerpt: text(r.excerpt, 80, true) };
+    });
+  }
   function validate(payload, brief, paths) {
     if (!object(payload) || payload.ok !== true || payload.mode !== 'guided' || payload.recent !== false || payload.query !== brief.q ||
         !Array.isArray(payload.suggestions) || payload.suggestions.length > MAX_RESULTS || payload.total !== payload.suggestions.length) throw new Error('payload');
@@ -288,7 +300,8 @@
         department: text(row.department, 180, true),
         code: text(row.code, 120, true), ean: text(row.ean, 120, true),
         image: imageURL(row.image, paths), fallback: imageURL(row.image_fallback, paths),
-        availability: row.availability, offer: row.isOffer, refurbished: row.isRefurbished };
+        availability: row.availability, offer: row.isOffer, refurbished: row.isRefurbished,
+        requirements: requirementsOf(row.requirements) };
     });
     return { items: items, label: label, catalog: actual.href };
   }
@@ -300,7 +313,13 @@
   function evidence(item, b) {
     var fields = [['title', 'titolo'], ['code', 'codice'], ['ean', 'EAN'], ['brand', 'marca'], ['category', 'categoria'], ['department', 'reparto']];
     var tokens = Array.from(new Set(words(b.q))), matched = [], unverified = [];
-    tokens.forEach(function (term) {
+    if (Array.isArray(item.requirements)) {
+      // Prova del server sui testi completi: stessa regola che ha ordinato i risultati.
+      item.requirements.forEach(function (r) {
+        if (r.status === 'found') matched.push({ term: r.label, field: r.field === 'Descrizione1' ? 'titolo' : 'descrizione', excerpt: r.field === 'Descrizione2' ? r.excerpt : '' });
+        else unverified.push(r.label);
+      });
+    } else tokens.forEach(function (term) {
       var found = fields.find(function (field) { return words(item[field[0]]).indexOf(term) >= 0; });
       if (found) matched.push({ term: term, field: found[1] }); else unverified.push(term);
     });
@@ -311,7 +330,7 @@
   function reason(item, b) {
     var proof = evidence(item, b);
     if (proof.exactCode) return 'Corrispondenza esatta del codice cercato.';
-    if (proof.matched.length) return 'Termini presenti nei dati: ' + proof.matched.map(function (match) { return '“' + match.term + '” (' + match.field + ')'; }).join(', ') + '.';
+    if (proof.matched.length) return 'Termini presenti nei dati: ' + proof.matched.map(function (match) { return '“' + match.term + '” (' + match.field + (match.excerpt ? ': «' + match.excerpt + '»' : '') + ')'; }).join(', ') + '.';
     return 'Nessuna corrispondenza testuale verificabile nei dati mostrati.';
   }
   function decision(items) {
