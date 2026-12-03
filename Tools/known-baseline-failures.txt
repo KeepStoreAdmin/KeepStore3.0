@@ -30,6 +30,8 @@ Test-RegOrderSql8Compatibility # asserzione "price resolution fiscal promotion l
 Test-CheckoutDraftTelemetry # pretende CurrentVersion = 4 ma la bozza e alla versione 5 (verificato su 4fa056b2)
 Test-CheckoutTerminalOutcomes # pretende "If Vettore <= 0 Then" in ordine.aspx.vb, che ha "If Vettore = 0 Then" (verificato su 4fa056b2)
 Test-OrderDocumentNumberOut # preflight "LF line endings only": la copia di lavoro Windows e CRLF (verificato su 4fa056b2)
+Test-OrderRoundingHalfUp # preflight "LF line endings only": la copia di lavoro Windows e CRLF (verificato su fed4c543)
+Test-OrderTotalsDbSource # preflight "LF line endings only": la copia di lavoro Windows e CRLF (verificato su fed4c543)
 Test-OrderConcurrencyLab # SESSION_A_NEVER_SIGNALLED sul LAB di questa macchina (verificato su 4fa056b2)
 Test-CartRecommendationsCommercial # richiede il parametro obbligatorio EvidenceDirectory: l'harness non lo passa (verificato su d4f5bdba)
 Test-KeepStoreTenantOnboarding # richiede parametri obbligatori (CanonicalUrl, HomePath, CatalogPath, ProductPath, PrivatePaths): non eseguibile dall'harness (verificato su d4f5bdba)
