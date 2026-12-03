@@ -1,5 +1,9 @@
 # KeepStore Masterplan Operativo
 
+## HOME-AI-LLM-1A — 03/12/2026 — DOCS (progetto dell'assistente shopping con un modello AI)
+
+**Esito: progetto scritto, NON AVVIATO. Lavoro solo documentale (esente dalla catena).** Il PO vuole un assistente tipo Rufus (chat, confronto, pro e contro, guida all'acquisto), con chiave e abbonamento di ogni azienda. Documento: [KEEPSTORE_AI_SHOPPING_ASSISTANT_LLM](KEEPSTORE_AI_SHOPPING_ASSISTANT_LLM.md): strada A (costruito in KeepStore, adattatore per piu fornitori, strumenti di sola lettura eseguiti dal server, prezzi solo dal server, ripiego sulla guida) contro B (servizio esterno tipo Orygo, senza connettore KeepStore), tabella di configurazione per azienda con chiave cifrata, privacy (filtro, cronologia solo nel browser, avviso AI Act), costi stimati da misurare, oracolo di 50 richieste, fasi 1B-1E. Sezione 9: risposta alla domanda del PO su un modello installato su un server interno (non serve addestrarlo per l'ecommerce, stesso adattatore, hardware, qualita da misurare, server mai esposto). Nessun codice, tabella o API.
+
 ## HOME-AI-GUIDE-1A — 03/12/2026 — SOURCE (guida «Non sai quale scegliere?»)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** La guida rispondeva ma era inutile: per «notebook» mostrava pellicole e RAM, per «stampante» toner, per «tablet» accessori (LAB e produzione). Causa: in `search_suggest.aspx.vb` il titolo che contiene la parola valeva quanto il titolo che inizia con essa, e vincevano visite e disponibilita. Ora, solo nella guida (guided e guided2), l'ordine e codice/EAN, poi titolo che inizia con la frase intera, poi con la prima parola o una sua forma (radice + a/e/i/o, mai sinonimi, con confine di parola), poi l'ordine di sempre, anche con «prima i meno costosi». Ricerca dell'header e `RankScore` invariati.
