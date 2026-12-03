@@ -39,6 +39,103 @@ function ConvertFrom-GuardPatchBytes([byte[]]$Bytes) {
     return $lines.ToArray()
 }
 
+# GUARD-QUOTED-PATHS-1A: nome del file dall'intestazione '+++ ' di git. Con core.quotePath=true un nome con byte non ASCII, virgolette,
+# backslash o caratteri di controllo arriva tra virgolette con gli escape del C e gli ottali come byte (poi UTF-8 stretto); git aggiunge un
+# TAB finale ai nomi con spazio. '/dev/null' = nessun file di destinazione (''). Qualunque altra forma: fail chiuso.
+function ConvertFrom-GuardGitPath([string]$Raw) {
+    if($Raw -ceq '/dev/null'){return ''}
+    $name=$null
+    if($Raw.StartsWith('"')){
+        $bytes=New-Object 'System.Collections.Generic.List[byte]'
+        $index=1
+        $closed=$false
+        while($index -lt $Raw.Length){
+            $char=$Raw[$index]
+            if($char -eq [char]34){$closed=$true;$index++;break}
+            if([int]$char -lt 32 -or [int]$char -gt 126){throw 'SECRETS_GUARD_GIT_FAILED'}
+            if($char -ne [char]92){$bytes.Add([byte][int]$char);$index++;continue}
+            if($index+1 -ge $Raw.Length){throw 'SECRETS_GUARD_GIT_FAILED'}
+            $next=$Raw[$index+1]
+            if($index+3 -lt $Raw.Length -and $Raw.Substring($index+1,3) -match '^[0-3][0-7]{2}$'){
+                $bytes.Add([Convert]::ToByte($Raw.Substring($index+1,3),8));$index+=4;continue
+            }
+            $value=switch -CaseSensitive ([string]$next){'a'{7}'b'{8}'t'{9}'n'{10}'v'{11}'f'{12}'r'{13}'"'{34}'\'{92}default{-1}}
+            if($value -lt 0){throw 'SECRETS_GUARD_GIT_FAILED'}
+            $bytes.Add([byte]$value);$index+=2
+        }
+        $rest=$Raw.Substring($index)
+        if(-not $closed -or ($rest -cne '' -and $rest -cne "`t")){throw 'SECRETS_GUARD_GIT_FAILED'}
+        try{$name=(New-Object Text.UTF8Encoding($false, $true)).GetString($bytes.ToArray())}catch{throw 'SECRETS_GUARD_GIT_FAILED'}
+    }else{
+        $name=if($Raw.EndsWith("`t")){$Raw.Substring(0,$Raw.Length-1)}else{$Raw}
+        foreach($char in $name.ToCharArray()){if([int]$char -lt 32 -or [int]$char -gt 126){throw 'SECRETS_GUARD_GIT_FAILED'}}
+    }
+    if(-not $name.StartsWith('b/') -or $name.Length -le 2){throw 'SECRETS_GUARD_GIT_FAILED'}
+    return $name.Substring(2)
+}
+
+# GUARD-QUOTED-PATHS-1A: lettore a stati del diff (--unified=0). Un'intestazione vale solo fra 'diff --git' e il primo '@@'; dopo
+# '@@ -a[,b] +c[,d] @@' si consumano esattamente b righe '-' e d righe '+' (eventuale contesto ' ' scala entrambe, '\ No newline' non conta).
+# Conteggi non esauriti al file seguente o alla fine, riga inattesa, riga aggiunta senza file: fail chiuso. Mai piu una riga di contenuto
+# presa per intestazione (prima '++ x' nel file spegneva il controllo del resto, '++ b/altro.ps1' spostava il contenuto su un altro file).
+function Read-GuardPatch([string[]]$Lines) {
+    $texts=New-Object 'System.Collections.Generic.Dictionary[string,System.Text.StringBuilder]' ([StringComparer]::Ordinal)
+    $counts=New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
+    $state='start'
+    $path=$null
+    $old=0
+    $new=0
+    foreach($line in $Lines){
+        if($state -ceq 'hunk'){
+            $first=if($line.Length -gt 0){$line[0]}else{[char]0}
+            if($first -eq [char]43){
+                if($new -le 0 -or [string]::IsNullOrEmpty($path)){throw 'SECRETS_GUARD_GIT_FAILED'}
+                $new--
+                if(-not $texts.ContainsKey($path)){$texts[$path]=New-Object Text.StringBuilder;$counts[$path]=0}
+                [void]$texts[$path].AppendLine($line.Substring(1))
+                $counts[$path]++
+            }elseif($first -eq [char]45){
+                if($old -le 0){throw 'SECRETS_GUARD_GIT_FAILED'}
+                $old--
+            }elseif($first -eq [char]32){
+                if($old -le 0 -or $new -le 0){throw 'SECRETS_GUARD_GIT_FAILED'}
+                $old--;$new--
+            }elseif($first -ne [char]92){throw 'SECRETS_GUARD_GIT_FAILED'}
+            if($old -eq 0 -and $new -eq 0){$state='after'}
+            continue
+        }
+        if($line.StartsWith('diff --git ')){$state='header';$path=$null;continue}
+        if($state -ceq 'start'){throw 'SECRETS_GUARD_GIT_FAILED'}
+        if($line.StartsWith('@@ ')){
+            $hunk=[regex]::Match($line,'^@@ -[0-9]+(?:,([0-9]+))? \+[0-9]+(?:,([0-9]+))? @@')
+            if(-not $hunk.Success -or $null -eq $path){throw 'SECRETS_GUARD_GIT_FAILED'}
+            $old=if($hunk.Groups[1].Success){[int]$hunk.Groups[1].Value}else{1}
+            $new=if($hunk.Groups[2].Success){[int]$hunk.Groups[2].Value}else{1}
+            if($old+$new -eq 0){throw 'SECRETS_GUARD_GIT_FAILED'}
+            $state='hunk'
+            continue
+        }
+        if($state -ceq 'after'){
+            if($line.StartsWith('\')){continue}
+            throw 'SECRETS_GUARD_GIT_FAILED'
+        }
+        if($line.StartsWith('+++ ')){
+            if($null -ne $path){throw 'SECRETS_GUARD_GIT_FAILED'}
+            $path=ConvertFrom-GuardGitPath $line.Substring(4)
+            continue
+        }
+        if($line.StartsWith('+') -or $line.StartsWith(' ') -or $line.StartsWith('\')){throw 'SECRETS_GUARD_GIT_FAILED'}
+    }
+    if($state -ceq 'hunk'){throw 'SECRETS_GUARD_GIT_FAILED'}
+    return [pscustomobject]@{Texts=$texts;Counts=$counts}
+}
+
+# GUARD-QUOTED-PATHS-1A: tipi binari ammessi senza controllo del contenuto (git non mostra le righe di un binario). Un file trattato come
+# binario con un'altra estensione (per esempio un .txt con '-diff' in .gitattributes o con un byte NUL) e rifiutato.
+$script:GuardBinaryExtensions=@('png','jpg','jpeg','gif','webp','bmp','ico','tif','tiff','psd','avif','svgz','otf','ttf','woff','woff2','eot',
+    'pdf','doc','docx','xls','xlsx','ppt','pptx','odt','ods','odp','zip','rar','7z','gz','tgz','mp3','mp4','wav','ogg','webm','avi','mov','swf',
+    'dll','exe','msi','pdb','refresh')
+
 function Invoke-GuardGit([string]$Root, [string[]]$Arguments, [switch]$RawOutput, [switch]$PatchLines) {
     $process=$null
     try {
@@ -249,12 +346,18 @@ function Invoke-GuardGitCandidateSelfTest {
         $base=@(Invoke-GuardGit $directory @('rev-parse','HEAD'))[0]
         return [pscustomobject]@{Directory=$directory;Base=$base}
     }
-    function Test-GuardEntrypoint($Fixture,[string]$Name,[bool]$Reject,[string]$ExpectedCode,[string[]]$Extra=@()) {
+    # GUARD-QUOTED-PATHS-1A: $ExactLine = una riga dell'uscita che deve esserci identica (percorso decodificato, senza TAB finale; i caratteri
+    # non ASCII del nome valgono uno o due caratteri qualsiasi, perche passano dalla codifica della console).
+    function Test-GuardEntrypoint($Fixture,[string]$Name,[bool]$Reject,[string]$ExpectedCode,[string[]]$Extra=@(),[string]$ExactLine='') {
         $arguments=@('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-File',$guardPath,'-RepositoryRoot',$Fixture.Directory,'-BaseRef',$Fixture.Base)+$Extra
         $output=@(& $executor @arguments)
         $exit=$LASTEXITCODE
         $text=$output -join ' '
         $pass=if($Reject){$exit -eq 1 -and $text -match $ExpectedCode -and $text -notmatch 'SECRETS_GUARD_PASS'}else{$exit -eq 0 -and $text -match 'SECRETS_GUARD_PASS'}
+        if($ExactLine -ne ''){
+            $pattern='^'+(@($ExactLine.ToCharArray()|ForEach-Object {if([int]$_ -gt 127){'.{1,2}'}else{[regex]::Escape([string]$_)}}) -join '')+'$'
+            $pass=$pass -and @($output|Where-Object {[string]$_ -cmatch $pattern}).Count -eq 1
+        }
         $results.Add([pscustomobject]@{Name=$Name;Pass=[bool]$pass;Exit=$exit;ExpectedRejection=$Reject;Output=$output})
     }
     try {
@@ -343,6 +446,58 @@ function Invoke-GuardGitCandidateSelfTest {
         [IO.File]::WriteAllText((Join-Path $fixture.Directory 'seed.txt'),'KS-DBCFG-FIXTURE-update')
         $null=Invoke-GuardGit $fixture.Directory @('add','--','seed.txt')
         Test-GuardEntrypoint $fixture 'ordinary-modification' $false ''
+        # GUARD-QUOTED-PATHS-1A: ogni riga aggiunta e controllata e attribuita al file giusto, qualunque sia il nome o la configurazione di git.
+        $pw=('pass'+'word')+'=KS-guard-intentionally-rejected'
+        $accent=[string][char]0x00e8
+        foreach($quotedCase in @(@('quoted-unicode',('caff'+$accent+'.txt')),@('space-tab','a b.txt'),@('unicode-space',('caff'+$accent+' x.txt')))){
+            $fixture=New-GuardFixture $quotedCase[0]
+            [IO.File]::WriteAllText((Join-Path $fixture.Directory $quotedCase[1]),$pw+"`n")
+            $null=Invoke-GuardGit $fixture.Directory @('add','--',$quotedCase[1])
+            Test-GuardEntrypoint $fixture $quotedCase[0] $true 'CONNECTION_PASSWORD' @() ('SECRETS_GUARD_REJECT CONNECTION_PASSWORD '+$quotedCase[1])
+        }
+        $fixture=New-GuardFixture 'content-header-null'
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'plain.txt'),"++ note`n"+$pw+"`n")
+        $null=Invoke-GuardGit $fixture.Directory @('add','--','plain.txt')
+        Test-GuardEntrypoint $fixture 'content-header-null' $true 'CONNECTION_PASSWORD' @() 'SECRETS_GUARD_REJECT CONNECTION_PASSWORD plain.txt'
+        $fixture=New-GuardFixture 'content-header-redirect'
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'note.txt'),"++ b/fake.ps1`n"+('p'+'wd')+'=$ecret1'+"`n")
+        $null=Invoke-GuardGit $fixture.Directory @('add','--','note.txt')
+        Test-GuardEntrypoint $fixture 'content-header-redirect' $true 'CONNECTION_PASSWORD' @() 'SECRETS_GUARD_REJECT CONNECTION_PASSWORD note.txt'
+        $fixture=New-GuardFixture 'no-newline-marker'
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'seed.txt'),"KS-DBCFG-FIXTURE-other`n"+$pw)
+        $null=Invoke-GuardGit $fixture.Directory @('add','--','seed.txt')
+        Test-GuardEntrypoint $fixture 'no-newline-marker' $true 'CONNECTION_PASSWORD' @() 'SECRETS_GUARD_REJECT CONNECTION_PASSWORD seed.txt'
+        $fixture=New-GuardFixture 'hostile-config'
+        $lines=@(1..20|ForEach-Object {'line'+$_})
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'multi.txt'),($lines -join "`n")+"`n")
+        $null=Invoke-GuardGit $fixture.Directory @('add','--','multi.txt')
+        $null=Invoke-GuardGit $fixture.Directory @('-c','user.name=KS-DBCFG-FIXTURE','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','--quiet','-m','Synthetic multi')
+        $fixture.Base=@(Invoke-GuardGit $fixture.Directory @('rev-parse','HEAD'))[0]
+        foreach($setting in @(@('diff.noprefix','true'),@('diff.mnemonicPrefix','true'),@('diff.interHunkContext','10'),@('core.quotePath','false'),@('diff.dstPrefix','Z/'))){$null=Invoke-GuardGit $fixture.Directory (@('config')+$setting)}
+        $lines[2]='changed3'; $lines[5]=$pw
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'multi.txt'),($lines -join "`n")+"`n")
+        Test-GuardEntrypoint $fixture 'hostile-git-config' $true 'CONNECTION_PASSWORD' @() 'SECRETS_GUARD_REJECT CONNECTION_PASSWORD multi.txt'
+        $fixture=New-GuardFixture 'binary-attribute'
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory '.gitattributes'),"hidden.txt -diff`n")
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'hidden.txt'),$pw+"`n")
+        $null=Invoke-GuardGit $fixture.Directory @('add','--','.gitattributes','hidden.txt')
+        Test-GuardEntrypoint $fixture 'binary-attribute-text' $true 'BINARY_CONTENT_UNCHECKED' @() 'SECRETS_GUARD_REJECT BINARY_CONTENT_UNCHECKED hidden.txt'
+        $fixture=New-GuardFixture 'unicode-fixture-ps1'
+        $scriptName='modul'+$accent+' x.ps1'
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory $scriptName),('$pass'+'word')+' = "KS-DBCFG-FIXTURE-allowed"'+"`n")
+        $null=Invoke-GuardGit $fixture.Directory @('add','--',$scriptName)
+        Test-GuardEntrypoint $fixture 'unicode-fixture-ps1' $false '' @() 'SECRETS_GUARD_PASS changed_files=1'
+        $fixture=New-GuardFixture 'removed-dashes'
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'notes.txt'),"-- x`nkeep`n")
+        $null=Invoke-GuardGit $fixture.Directory @('add','--','notes.txt')
+        $null=Invoke-GuardGit $fixture.Directory @('-c','user.name=KS-DBCFG-FIXTURE','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','--quiet','-m','Synthetic notes')
+        $fixture.Base=@(Invoke-GuardGit $fixture.Directory @('rev-parse','HEAD'))[0]
+        [IO.File]::WriteAllText((Join-Path $fixture.Directory 'notes.txt'),"keep`n`n`nend`n")
+        Test-GuardEntrypoint $fixture 'removed-dashes-empty-lines' $false '' @() 'SECRETS_GUARD_PASS changed_files=1'
+        $fixture=New-GuardFixture 'binary-image'
+        [IO.File]::WriteAllBytes((Join-Path $fixture.Directory 'badge.png'),[byte[]]@(0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,0,0,0,0x0D,0x49,0x48,0x44,0x52,0,0,0,1,0,0,0,1,8,6,0,0,0))
+        $null=Invoke-GuardGit $fixture.Directory @('add','--','badge.png')
+        Test-GuardEntrypoint $fixture 'binary-image-allowed' $false '' @() 'SECRETS_GUARD_PASS changed_files=0'
         # REPO-CLEANUP-VS-VETRINA-1A: diff oltre la capacita del tubo (> 64 KB) con byte Latin-1 (non UTF-8): la guardia non si blocca mai.
         # Cancellato per intero -> nessuna riga aggiunta; modificato con righe aggiunte ASCII -> PASS; riga aggiunta non UTF-8 -> rifiuto chiuso.
         $latin=New-Object byte[] 200000
@@ -429,15 +584,33 @@ function Invoke-DatabaseSecretsGuard {
     # Read only newly added lines of the current delta. Never request or print
     # operational web.config, removed lines, history, dumps, logs or old copies.
     # --diff-filter=d: a file deleted as a whole has no added line, so its old text is never requested (REPO-CLEANUP-VS-VETRINA-1A).
-    $patch=@(Invoke-GuardGit $repo @('diff','--no-ext-diff','--no-color','--unified=0','--diff-filter=d',$resolved[0],'--','.',':(exclude)web.config',':(exclude)Web.config') -PatchLines)
-    $path=$null
-    foreach($line in $patch){
-        if($line.StartsWith('+++ b/')){$path=$line.Substring(6);continue}
-        if($line.StartsWith('+++ ')){$path=$null;continue}
-        if($null -ne $path -and $line.StartsWith('+')){
-            if(-not $texts.ContainsKey($path)){$texts[$path]=New-Object Text.StringBuilder}
-            [void]$texts[$path].AppendLine($line.Substring(1))
+    # GUARD-QUOTED-PATHS-1A: formato fissato sulla riga di comando, qualunque sia la configurazione di git (prefissi, contesto fra i blocchi,
+    # textconv, percorsi relativi, rinomine, quotatura dei nomi); poi controllo incrociato con --numstat -z (nomi esatti e righe aggiunte).
+    $diffOptions=@('-c','core.quotePath=true','diff','--no-ext-diff','--no-color','--no-textconv','--no-relative','--no-renames','--src-prefix=a/','--dst-prefix=b/','--unified=0','--inter-hunk-context=0','--diff-filter=d')
+    $pathspec=@($resolved[0],'--','.',':(exclude)web.config',':(exclude)Web.config')
+    $parsed=Read-GuardPatch @(Invoke-GuardGit $repo ($diffOptions+$pathspec) -PatchLines)
+    # senza --unified (che aggiungerebbe la patch dopo il numstat)
+    $rawStat=[string](Invoke-GuardGit $repo (@('-c','core.quotePath=true','diff','--no-ext-diff','--no-color','--no-textconv','--no-relative','--no-renames','--diff-filter=d','--numstat','-z')+$pathspec) -RawOutput)
+    if($rawStat.Length -gt 0 -and -not $rawStat.EndsWith([string][char]0)){throw 'SECRETS_GUARD_GIT_FAILED'}
+    $binaryViolations=@()
+    $expectedCounts=New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
+    foreach($record in @($rawStat.Split([char]0)|Where-Object {$_ -cne ''})){
+        $stat=[regex]::Match($record,'(?s)^([0-9]+|-)\t([0-9]+|-)\t(.+)$')
+        if(-not $stat.Success){throw 'SECRETS_GUARD_GIT_FAILED'}
+        $statPath=$stat.Groups[3].Value
+        if($stat.Groups[1].Value -ceq '-' -or $stat.Groups[2].Value -ceq '-'){
+            $extension=[IO.Path]::GetExtension($statPath).TrimStart('.').ToLowerInvariant()
+            if($script:GuardBinaryExtensions -notcontains $extension){$binaryViolations+=@([pscustomobject]@{Path=$statPath;Code='BINARY_CONTENT_UNCHECKED'})}
+            continue
         }
+        if([int]$stat.Groups[1].Value -gt 0){$expectedCounts[$statPath]=[int]$stat.Groups[1].Value}
+    }
+    if($expectedCounts.Count -ne $parsed.Counts.Count){throw 'SECRETS_GUARD_GIT_FAILED'}
+    foreach($statPath in $expectedCounts.Keys){
+        if(-not $parsed.Counts.ContainsKey($statPath) -or $parsed.Counts[$statPath] -ne $expectedCounts[$statPath]){throw 'SECRETS_GUARD_GIT_FAILED'}
+    }
+    foreach($path in $parsed.Texts.Keys){
+        if($texts.ContainsKey($path)){[void]$texts[$path].Append($parsed.Texts[$path].ToString())}else{$texts[$path]=$parsed.Texts[$path]}
     }
     if(-not [string]::IsNullOrWhiteSpace($CandidateManifestPath)){
         $parsedManifest=Get-Content -LiteralPath $CandidateManifestPath -Raw|ConvertFrom-Json
@@ -456,7 +629,7 @@ function Invoke-DatabaseSecretsGuard {
             if(-not $baseNames.Contains($relative.Replace('\','/'))){$texts[$relative]=[IO.File]::ReadAllText($full)}
         }
     }
-    $violations=@()
+    $violations=@($binaryViolations)
     foreach($relative in $texts.Keys){
         if(Test-PrivatePublicationPath $relative -AllowApprovedSourceMigration){$violations+=@([pscustomobject]@{Path=$relative;Code='PRIVATE_PUBLICATION_PATH'})}
         $allowFixture=($relative -match '(?i)\.(?:ps1|vb)$')
