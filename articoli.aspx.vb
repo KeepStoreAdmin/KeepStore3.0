@@ -976,6 +976,14 @@ End Sub
             scoreBuilder.Append(")")
 
             searchScoreSql = scoreBuilder.ToString() & " AS SearchScore"
+            ' HOME-TOP-SEARCH-2A: chiavi della ricerca (KeepStoreSearchHeadRank) proiettate come colonne e usate solo dall'ordine per
+            ' rilevanza: codice esatto, codice, parole della richiesta in marchio + titolo, titolo che inizia con la parola. Parametri propri
+            ' (hk*), LIKE protetto; fuori dal ROW_NUMBER della variante e dalle faccette.
+            searchScoreSql &= KeepStoreSearchHeadRank.Projection("vsuperarticoli.Codice", "vsuperarticoli.Ean", "vsuperarticoli.MarcheDescrizione", "vsuperarticoli.Descrizione1", exactTerm, KeepStoreSearchHeadRank.Tokens(userCerca), "Search",
+                Function(name As String, value As String) As String
+                    Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter(name, TypeCode.String, value))
+                    Return "?" & name
+                End Function)
             searchWhereMain = mainWhereBuilder.ToString()
             searchWhereFilters = filtersWhereBuilder.ToString()
         End If
@@ -1253,7 +1261,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             Case Else
                 ' Default: rilevanza (stabile)
                 If userCerca <> "" Then
-                    sortSql &= " ORDER BY SearchScore DESC, ((Giacenza-Impegnata)>0) DESC, InOfferta DESC, COALESCE(Vetrina,0) DESC, visite DESC, id DESC"
+                    sortSql &= " ORDER BY SearchExactId DESC, SearchIdTier DESC, SearchCoverage DESC, SearchHeadRank DESC, SearchScore DESC, ((Giacenza-Impegnata)>0) DESC, InOfferta DESC, COALESCE(Vetrina,0) DESC, visite DESC, id DESC"
                 Else
                     sortSql &= " ORDER BY (Giacenza-Impegnata) DESC, id DESC"
                 End If

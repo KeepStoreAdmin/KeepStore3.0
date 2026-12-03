@@ -87,10 +87,10 @@ function Get-Block([string]$Text, [string]$Header) {
 function Find-SourceProblems([string]$Vb, [string]$Js, [string]$Page) {
     $p = New-Object 'System.Collections.Generic.List[string]'
     $sr = Get-Block $Vb 'Private Function BuildSearchResult('
-    if ($sr -notmatch 'KeepStoreGuideRequirements\.Parse\(query\)' -or $sr -notmatch 'AS ReqScore' -or $sr -notmatch 'BuildOrderBy\(filters, guided, guided\)') { $p.Add('S1 guida v1: ReqScore non proiettato o non ordinato solo in guided') }
+    if ($sr -notmatch 'KeepStoreGuideRequirements\.Parse\(query\)' -or $sr -notmatch 'AS ReqScore' -or $sr -notmatch 'BuildOrderBy\(filters, guided, guided, searchKeys\)') { $p.Add('S1 guida v1: ReqScore non proiettato o non ordinato solo in guided') }
     if ($sr -notmatch 'KeepStoreGuideRequirements\.Evaluate\(') { $p.Add('S2 guida v1: prova per riga assente') }
     $order = Get-Block $Vb 'Private Function BuildOrderBy('
-    if ($order -notmatch 'If requirementKey Then keys &= "ReqScore DESC, "' -or $order -notmatch '" ORDER BY IdTier DESC, HeadRank DESC, "') { $p.Add('S3 ReqScore non subito dopo IdTier e HeadRank') }
+    if ($order -notmatch 'If requirementKey Then keys &= "ReqScore DESC, "' -or $order -notmatch '" ORDER BY ExactId DESC, IdTier DESC, HeadRank DESC, "') { $p.Add('S3 ReqScore non subito dopo ExactId, IdTier e HeadRank') }
     $g2 = Get-Block $Vb 'Private Function BuildGuided2Result('
     if ($g2 -match 'ReqScore' -or $g2 -notmatch 'BuildOrderBy\(filters, True\)') { $p.Add('S4 guided2 non deve usare ReqScore') }
     if ($Vb -notmatch '\{"requirements", item\.Requirements\}' -and $Vb -notmatch 'output\("requirements"\) = item\.Requirements') { $p.Add('S5 JSON senza requirements') }
@@ -192,11 +192,7 @@ try {
             $same = ($new.Count -gt 0 -and $old.Count -gt 0 -and $new[0].id -eq $old[0].id)
             Report ('B4_' + $c.Replace(' ', '_')) ($r.s -eq 200 -and ($same -or $allWords)) ('primo ' + $(if ($same) { 'invariato' } else { 'cambiato in uno con tutti i termini nel titolo' }))
         }
-        foreach ($hq in @('notebook 16 gb ram', 'monitor 24 hdmi')) {
-            $old = @($base.('header:' + $hq).i | ForEach-Object { $_.id }) -join ','
-            $new = @((Get-Guide ('q=' + [Uri]::EscapeDataString($hq) + '&limit=8')).i | ForEach-Object { $_.id }) -join ','
-            Report ('B10_header_' + $hq.Replace(' ', '_')) ($old -eq $new -and $old -ne '') ('ricerca dell''header "' + $hq + '" identica a prima')
-        }
+        # B10 (header identico a prima) ritirato da HOME-TOP-SEARCH-2A: la ricerca in alto ha le sue chiavi, provate da Test-TopSearchHeadRanking.
     }
 } finally { Stop-KsBrowser $b }
 if ($fails.Count -gt 0) { Write-Host ('GUIDE_REQUIREMENTS_LAB FAIL (' + $fails.Count + ')'); exit 1 }

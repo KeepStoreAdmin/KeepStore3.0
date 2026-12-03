@@ -10,7 +10,8 @@ param(
 
 # HOME-AI-GUIDE-1A. La guida "Non sai quale scegliere?" (search_suggest.aspx, mode=guided e guided2) ordina prima per codice/EAN
 # (IdTier), poi per titolo che inizia con la frase o con la parola chiesta (HeadRank), poi con l'ordine di sempre: il prodotto chiesto
-# viene prima degli accessori che lo citano ("PELLICOLA ... PER NOTEBOOK"). La ricerca dell'header non cambia.
+# viene prima degli accessori che lo citano ("PELLICOLA ... PER NOTEBOOK"). HOME-TOP-SEARCH-2A: ExactId (codice o EAN uguali) prima di IdTier; forme da
+# KeepStoreSearchHeadRank.Forms; la ricerca in alto ha ora le sue chiavi (Tools/Test-TopSearchHeadRanking.ps1).
 # Senza parametri: controlli sul sorgente e mutanti. Con -Lab: comportamento sul sito LAB (browser headless, sessione della HOME);
 # -CaptureBaseline salva in -Baseline le risposte di oggi (header e controlli) per il confronto dopo la modifica.
 # Solo ASCII (Windows PowerShell 5.1).
@@ -31,14 +32,14 @@ function Find-SourceProblems([string]$Vb) {
     $p = New-Object 'System.Collections.Generic.List[string]'
     $head = Get-Block $Vb 'Private Function GuidedHeadProjection('
     if ($head -eq '') { $p.Add('S1 manca GuidedHeadProjection'); return , $p }
-    if ($head -notmatch 'ExtractTokens\(query\)' -or $head -notmatch 'SingularizeToken\(' -or $head -match 'SearchSynonyms|ExpandSearchTokens') { $p.Add('S2 forme: prima parola e radice, mai sinonimi') }
+    if ($head -notmatch 'ExtractTokens\(query\)' -or $head -notmatch 'KeepStoreSearchHeadRank\.Forms\(' -or $head -match 'SearchSynonyms|ExpandSearchTokens') { $p.Add('S2 forme: prima parola e radice, mai sinonimi') }
     if ($head -notmatch 'If tokens\.Count > 0 Then') { $p.Add('S3 manca il controllo sulla lista vuota delle parole') }
     if ($head -notmatch 'EscapeLikeValue\(form\) & " %"' -or $head -notmatch 'EscapeLikeValue\(phrase\) & " %"') { $p.Add('S4 confine di parola (valore + spazio) assente o valore non protetto') }
     if ($head -notmatch 'AS IdTier' -or $head -notmatch 'AS HeadRank' -or $head -notmatch 'THEN 2 WHEN') { $p.Add('S5 proiezione IdTier/HeadRank incompleta') }
     $order = Get-Block $Vb 'Private Function BuildOrderBy('
-    if ($order -notmatch '" ORDER BY IdTier DESC, HeadRank DESC, "') { $p.Add('S6 BuildOrderBy non antepone IdTier e poi HeadRank') }
+    if ($order -notmatch '" ORDER BY ExactId DESC, IdTier DESC, HeadRank DESC, "') { $p.Add('S6 BuildOrderBy della guida non antepone ExactId, IdTier e poi HeadRank') }
     $sr = Get-Block $Vb 'Private Function BuildSearchResult('
-    if ($sr -notmatch 'If guided Then sql\.Append\(GuidedHeadProjection\(parameters, query\)\)' -or $sr -notmatch 'BuildOrderBy\(filters, guided(, guided)?\)') { $p.Add('S7 ricerca guidata v1: chiavi non legate a guided (header deve restare invariato)') }
+    if ($sr -notmatch 'If guided Then sql\.Append\(GuidedHeadProjection\(parameters, query\)\)' -or $sr -notmatch 'BuildOrderBy\(filters, guided, guided, searchKeys\)') { $p.Add('S7 ricerca guidata v1: chiavi non legate a guided (la testata usa searchKeys)') }
     $g2 = Get-Block $Vb 'Private Function BuildGuided2Result('
     if ($g2 -notmatch 'GuidedHeadProjection\(parameters, query\)' -or $g2 -notmatch '0 AS IdTier, 0 AS HeadRank' -or $g2 -notmatch 'BuildOrderBy\(filters, True\)') { $p.Add('S8 guided2: chiavi assenti o ramo senza q non proiettato') }
     return , $p
@@ -51,11 +52,11 @@ if (-not $Lab) {
     if ($found.Count -eq 0) {
         Report 'SRC' $true 'sorgente: proiezione, forme, confine di parola, ordine delle chiavi, solo modi guidati'
         $mutants = @(
-            @{ Id = 'MT1_CHIAVI_TOLTE'; T = $vb.Replace('" ORDER BY IdTier DESC, HeadRank DESC, "', '" ORDER BY "') },
-            @{ Id = 'MT2_CHIAVI_ANCHE_HEADER'; T = $vb.Replace('BuildOrderBy(filters, guided, guided)', 'BuildOrderBy(filters, True, guided)') },
+            @{ Id = 'MT1_CHIAVI_TOLTE'; T = $vb.Replace('" ORDER BY ExactId DESC, IdTier DESC, HeadRank DESC, "', '" ORDER BY "') },
+            @{ Id = 'MT2_CHIAVI_ANCHE_HEADER'; T = $vb.Replace('BuildOrderBy(filters, guided, guided, searchKeys)', 'BuildOrderBy(filters, True, guided, searchKeys)') },
             @{ Id = 'MT3_SINONIMI'; T = $vb.Replace('Dim tokens As List(Of String) = ExtractTokens(query)', 'Dim tokens As List(Of String) = ExpandSearchTokens(ExtractTokens(query), query)') },
             @{ Id = 'MT4_SENZA_CONFINE'; T = $vb.Replace('EscapeLikeValue(form) & " %"', 'EscapeLikeValue(form) & "%"') },
-            @{ Id = 'MT5_HEAD_PRIMA_DI_ID'; T = $vb.Replace('" ORDER BY IdTier DESC, HeadRank DESC, "', '" ORDER BY HeadRank DESC, IdTier DESC, "') },
+            @{ Id = 'MT5_HEAD_PRIMA_DI_ID'; T = $vb.Replace('" ORDER BY ExactId DESC, IdTier DESC, HeadRank DESC, "', '" ORDER BY HeadRank DESC, ExactId DESC, IdTier DESC, "') },
             @{ Id = 'MT6_LISTA_VUOTA'; T = $vb.Replace('If tokens.Count > 0 Then', 'If True Then') }
         )
         foreach ($m in $mutants) {
@@ -128,11 +129,7 @@ try {
             $firstOk = ($new[0].id -eq $old[0].id) -or $new[0].t.Trim().ToLowerInvariant().StartsWith($c + ' ')
             Report ('B2_' + $c.Replace(' ', '_')) ($r.s -eq 200 -and $sameCat -and $firstOk) ('primo ' + $(if ($new[0].id -eq $old[0].id) { 'invariato' } else { 'cambiato in un titolo che inizia con "' + $c + '"' }) + ', categorie dei primi 3 invariate')
         }
-        foreach ($h in @('notebook', 'stampante')) {
-            $old = @($base.('header:' + $h).i | ForEach-Object { $_.id }) -join ','
-            $new = @((Get-Guide ('q=' + $h + '&limit=8')).i | ForEach-Object { $_.id }) -join ','
-            Report ('B4_header_' + $h) ($old -eq $new -and $old -ne '') ('ricerca dell''header "' + $h + '" identica a prima')
-        }
+        # B4 (header identico a prima) ritirato da HOME-TOP-SEARCH-2A: la ricerca in alto ha le sue chiavi, provate da Test-TopSearchHeadRanking.
     }
 } finally { Stop-KsBrowser $b }
 if ($fails.Count -gt 0) { Write-Host ('GUIDE_HEAD_NOUN_LAB FAIL (' + $fails.Count + ')'); exit 1 }

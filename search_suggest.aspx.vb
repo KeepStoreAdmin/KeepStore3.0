@@ -272,7 +272,7 @@ Partial Public Class search_suggest
             sql.Append(GuidedHeadProjection(parameters, query))
         Else
             AppendSelect(sql, False)
-            sql.Append(", 0 AS RankScore, 0 AS ExactMatches, 0 AS IdTier, 0 AS HeadRank ")
+            sql.Append(", 0 AS RankScore, 0 AS ExactMatches, 0 AS ExactId, 0 AS IdTier, 0 AS HeadRank ")
         End If
         ' Additional projection is exclusive to v2. No shared resolver/schema change.
         sql.Append(", v.SettoriId, v.CategorieId, v.TipologieId, v.GruppiId, v.SottoGruppiId, v.MarcheId ")
@@ -502,6 +502,11 @@ Partial Public Class search_suggest
         Dim sql As New StringBuilder()
         AppendSelect(sql, True, BuildScoreExpression(scoringTokens, intent))
         If guided Then sql.Append(GuidedHeadProjection(parameters, query))
+        ' HOME-TOP-SEARCH-2A: la ricerca in alto (ramo comune, anche mode=marketplace) ordina con le chiavi di KeepStoreSearchHeadRank
+        ' (codice esatto, codice, parole della richiesta in marchio + titolo, titolo che inizia con la parola), prima dell'ordine di sempre.
+        ' Mai nella guida (ha le sue), mai nel modo ai, mai con un ordinamento scelto dal cliente. Testo: intent.SearchText e intent.Tokens.
+        Dim searchKeys As Boolean = Not guided AndAlso Not aiMode AndAlso String.IsNullOrWhiteSpace(filters.Sort)
+        If searchKeys Then sql.Append(KeepStoreSearchHeadRank.Projection("v.Codice", "v.Ean", "v.MarcheDescrizione", "v.Descrizione1", normalizedQuery, intent.Tokens, "", SuggestParameterBinder(parameters)))
         ' HOME-AI-GUIDE-REQ-1A: requisiti della richiesta (numero+unita con contesto, parole) cercati in Descrizione1 e Descrizione2
         ' complete; ReqScore = quanti ne soddisfa, chiave dopo IdTier e HeadRank e prima del LIMIT. Pattern sempre parametri.
         Dim requirements As List(Of KeepStoreGuideRequirement) = If(guided, KeepStoreGuideRequirements.Parse(query), New List(Of KeepStoreGuideRequirement)())
@@ -534,7 +539,7 @@ Partial Public Class search_suggest
         sql.Append(")")
         AppendFilterClauses(sql, parameters, filters, "v")
         If aiMode Then sql.Append(" AND (" & BuildScoreExpression(scoringTokens, intent) & ") >= " & AiScoreThreshold.ToString(CultureInfo.InvariantCulture))
-        sql.Append(BuildOrderBy(filters, guided, guided))
+        sql.Append(BuildOrderBy(filters, guided, guided, searchKeys))
         sql.Append(" LIMIT ")
         sql.Append(limit.ToString(CultureInfo.InvariantCulture))
 
@@ -604,6 +609,14 @@ Partial Public Class search_suggest
         Return result
     End Function
 
+    ' HOME-TOP-SEARCH-2A: adattatore dei parametri per KeepStoreSearchHeadRank (ogni valore diventa un parametro @nome).
+    Private Shared Function SuggestParameterBinder(ByVal parameters As List(Of SearchSuggestParameter)) As Func(Of String, String, String)
+        Return Function(name As String, value As String) As String
+                   parameters.Add(New SearchSuggestParameter("@" & name, value))
+                   Return "@" & name
+               End Function
+    End Function
+
     Private Sub AppendSelect(ByVal sql As StringBuilder, ByVal includeRank As Boolean, Optional ByVal rankExpr As String = "")
         sql.Append("SELECT DISTINCT v.id, v.NListino AS SuggestPriceList, v.Codice, v.Ean, v.Descrizione1, v.Descrizione2, v.DescrizioneLunga, v.DescrizioneHTML, ")
         sql.Append("v.MarcheDescrizione, v.SettoriDescrizione, v.CategorieDescrizione, v.TipologieDescrizione, v.GruppiDEscrizione, v.SottogruppiDescrIZione, ")
@@ -669,21 +682,25 @@ Partial Public Class search_suggest
 
     ' HOME-AI-GUIDE-1A: nella guida (guided e guided2) prima codice/EAN (IdTier), poi il titolo che inizia con la frase o con la parola
     ' chiesta (HeadRank, vedi GuidedHeadProjection), poi l'ordine di sempre, anche con "prima i meno costosi". Chiavi separate e non un
-    ' premio sommato a RankScore: un premio non supera una fascia ("TONER STAMPANTE" resterebbe sopra "STAMPANTI ..."). L'header non le usa.
+    ' premio sommato a RankScore: un premio non supera una fascia ("TONER STAMPANTE" resterebbe sopra "STAMPANTI ...").
+    ' HOME-TOP-SEARCH-2A: ExactId (codice o EAN uguali) prima di tutto, anche nella guida, cosi un titolo che inizia con il codice non
+    ' scavalca il codice esatto; la ricerca in alto (searchKeys) usa ExactId, IdTier, Coverage, HeadRank di KeepStoreSearchHeadRank.
     ' HOME-AI-GUIDE-REQ-1A: requirementKey (solo guida v1, che proietta ReqScore) aggiunge i requisiti soddisfatti subito dopo,
     ' prima dell'ordine di sempre e quindi anche prima del prezzo con "prima i meno costosi"; guided2 non lo usa.
-    Private Function BuildOrderBy(ByVal filters As SearchFilters, Optional ByVal guidedKeys As Boolean = False, Optional ByVal requirementKey As Boolean = False) As String
+    Private Function BuildOrderBy(ByVal filters As SearchFilters, Optional ByVal guidedKeys As Boolean = False, Optional ByVal requirementKey As Boolean = False, Optional ByVal searchKeys As Boolean = False) As String
         Dim order As String = BuildSourceOrderBy(filters)
+        If searchKeys Then Return " ORDER BY ExactId DESC, IdTier DESC, Coverage DESC, HeadRank DESC, " & order.Substring(" ORDER BY ".Length)
         If Not guidedKeys Then Return order
-        Dim keys As String = " ORDER BY IdTier DESC, HeadRank DESC, "
+        Dim keys As String = " ORDER BY ExactId DESC, IdTier DESC, HeadRank DESC, "
         If requirementKey Then keys &= "ReqScore DESC, "
         Return keys & order.Substring(" ORDER BY ".Length)
     End Function
 
     ' Chiavi della guida, proiettate come colonne. IdTier = 1 se codice o EAN e esatto, prefisso o parola della richiesta (le fasce
     ' piu alte di RankScore). HeadRank = 2 se il titolo e la frase intera o inizia con frase + spazio; 1 se e una forma della prima parola
-    ' o inizia con forma + spazio; 0 altrimenti o senza parole utili. Forme: prima parola di ExtractTokens e, se SingularizeToken la
-    ' cambia, radice + a/e/i/o ("stampante" -> "stampanti", "cuffie" -> "cuffia"); mai i sinonimi, che per "stampante" portano "toner".
+    ' o inizia con forma + spazio; 0 altrimenti o senza parole utili. Forme: KeepStoreSearchHeadRank.Forms della prima parola di
+    ' ExtractTokens, radice + a/e/i/o ("stampante" -> "stampanti", "cuffie" -> "cuffia"); mai i sinonimi, che per "stampante" portano "toner".
+    ' ExactId = codice o EAN uguali alla richiesta (HOME-TOP-SEARCH-2A).
     ' Lo spazio dopo il valore e il confine di parola ("carte" non premia "CARTUCCIA"). Valori sempre parametri, LIKE protetto.
     Private Function GuidedHeadProjection(ByVal parameters As List(Of SearchSuggestParameter), ByVal query As String) As String
         Dim title As String = "LOWER(TRIM(COALESCE(v.Descrizione1,'')))"
@@ -692,16 +709,7 @@ Partial Public Class search_suggest
         parameters.Add(New SearchSuggestParameter("@hpw", EscapeLikeValue(phrase) & " %"))
         Dim forms As New List(Of String)()
         Dim tokens As List(Of String) = ExtractTokens(query)
-        If tokens.Count > 0 Then
-            Dim word As String = tokens(0)
-            forms.Add(word)
-            Dim stem As String = SingularizeToken(word)
-            If Not String.Equals(stem, word, StringComparison.Ordinal) Then
-                For Each ending As String In New String() {"a", "e", "i", "o"}
-                    If Not forms.Contains(stem & ending) Then forms.Add(stem & ending)
-                Next
-            End If
-        End If
+        If tokens.Count > 0 Then forms.AddRange(KeepStoreSearchHeadRank.Forms(tokens(0)))
         Dim wordMatch As New StringBuilder("1=0")
         For index As Integer = 0 To forms.Count - 1
             Dim form As String = forms(index)
@@ -711,6 +719,7 @@ Partial Public Class search_suggest
             wordMatch.Append(" OR ").Append(title).Append(" = @hd").Append(n).Append(" OR ").Append(title).Append(" LIKE @hdw").Append(n)
         Next
         Dim sb As New StringBuilder()
+        sb.Append(", (CASE WHEN LOWER(TRIM(COALESCE(v.Codice,''))) = @qExact OR LOWER(TRIM(COALESCE(v.Ean,''))) = @qExact THEN 1 ELSE 0 END) AS ExactId")
         sb.Append(", (CASE WHEN LOWER(TRIM(COALESCE(v.Codice,''))) = @qExact OR LOWER(TRIM(COALESCE(v.Ean,''))) = @qExact")
         sb.Append(" OR LOWER(TRIM(COALESCE(v.Codice,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(v.Codice,''))) LIKE @qWord")
         sb.Append(" OR LOWER(TRIM(COALESCE(v.Ean,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(v.Ean,''))) LIKE @qWord THEN 1 ELSE 0 END) AS IdTier")
