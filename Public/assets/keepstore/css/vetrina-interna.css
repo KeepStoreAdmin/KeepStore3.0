@@ -1,7 +1,8 @@
-/* VETRINA-INTERNA-REFRESH-1A. Vetrina per TV (16:9) e totem (9:16): una scheda alla volta a tutto schermo.
-   Leggibile a distanza: misure in vmin, margine di sicurezza 5vmin, sfondo scuro, testo chiaro, rosso solo come fondo dell'offerta. */
+/* VETRINA-INTERNA-DESIGN-1A. Vetrina per TV (16:9) e totem (9:16) nello stile del negozio: fondo #F5F5F5 con schede bianche, testata chiara
+   con il logo dell'azienda, invito su fascia scura (#1F2933) con il codice dell'articolo. Rosso #D80027 solo per l'offerta vera (etichetta e
+   prezzo scontato), come nel sito. Misure in vmin, nessun carattere esterno, nessun gap nelle file flessibili (browser dei TV meno recenti). */
 
-html, body, .ks-vetrina-form, .ks-vetrina {
+html, body {
     margin: 0;
     padding: 0;
     width: 100%;
@@ -10,14 +11,66 @@ html, body, .ks-vetrina-form, .ks-vetrina {
 
 body.ks-vetrina-pagina {
     overflow: hidden;
-    background: #111;
-    color: #fff;
+    background: #F5F5F5;
+    color: #1F2933;
     font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
     cursor: none;
 }
 
+/* La pagina e una colonna: testata in alto (fuori dalle schede, cosi la prima scheda resta la prima figlia anche senza JavaScript) e vetrina che occupa il resto. */
+.ks-vetrina-form {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+.ks-vetrina-testata {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: 11vmin;
+    padding: 0 5vmin;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border-bottom: 0.7vmin solid var(--ks-accent, #D80027);
+}
+
+.ks-vetrina-testata__logo {
+    display: block;
+    max-height: 7vmin;
+    max-width: 45vw;
+    width: auto;
+    height: auto;
+}
+
+.ks-vetrina-testata__nome {
+    font-size: 4.4vmin;
+    font-weight: 700;
+    color: #1F2933;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 60vw;
+}
+
+.ks-vetrina-testata__etichetta {
+    margin-left: 4vmin;
+    font-size: 2.8vmin;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #666;
+    white-space: nowrap;
+}
+
 .ks-vetrina {
     position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
     box-sizing: border-box;
 }
 
@@ -39,24 +92,31 @@ body.ks-vetrina-pagina {
     box-sizing: border-box;
     width: 100%;
     height: 100%;
-    padding: 5vmin 5vmin 9vmin;
-    gap: 4vmin;
+    padding: 3.5vmin 5vmin 7vmin;
+    grid-gap: 3.5vmin;
+    gap: 3.5vmin;
     grid-template-columns: 55fr 45fr;
     grid-template-rows: 100%;
     animation: ks-vetrina-entra 0.6s ease-out;
 }
 
 @keyframes ks-vetrina-entra {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from { opacity: 0; transform: translateY(1vmin); }
+    to { opacity: 1; transform: none; }
+}
+
+.ks-slide__foto,
+.ks-slide__testo {
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    background: #fff;
+    border-radius: 2vmin;
+    box-shadow: 0 0.6vmin 2.4vmin rgba(31, 41, 51, 0.12);
 }
 
 .ks-slide__foto {
     position: relative;
-    min-width: 0;
-    min-height: 0;
-    background: #fff;
-    border-radius: 2vmin;
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -68,44 +128,48 @@ body.ks-vetrina-pagina {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    padding: 4vmin;
+    padding: 5vmin;
     box-sizing: border-box;
 }
 
+/* Bollino in alto a sinistra sulla scheda bianca della foto (come le schede del sito), etichetta 2:1. */
 .ks-slide__bollino {
     position: absolute;
-    top: 2vmin;
-    right: 2vmin;
-    width: 22%;
+    top: 2.5vmin;
+    left: 2.5vmin;
+    width: 32%;
+    max-width: 38vmin;
     height: auto;
-    max-height: 30%;
-    object-fit: contain;
 }
 
 .ks-slide__testo {
-    min-width: 0;
-    min-height: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 3vmin;
+    padding: 4vmin;
+    overflow: hidden;
+}
+
+/* I blocchi del testo non si comprimono: un titolo compresso mostrerebbe mezza riga; se il testo non sta, il test lo scopre. */
+.ks-slide__testo > * {
+    flex-shrink: 0;
 }
 
 .ks-slide__marca {
-    margin: 0;
-    font-size: 3.4vmin;
+    margin: 0 0 1.6vmin;
+    font-size: 3vmin;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #c8c8c8;
+    color: #666;
 }
 
 .ks-slide__titolo {
-    margin: 0;
-    font-size: 5.2vmin;
+    margin: 0 0 3vmin;
+    font-size: 5vmin;
     line-height: 1.2;
     font-weight: 700;
-    color: #fff;
+    color: #1F2933;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
@@ -118,47 +182,47 @@ body.ks-vetrina-pagina {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 1.2vmin;
+    margin: 0 0 3.5vmin;
 }
 
 .ks-prezzo__importo {
-    font-size: 15vmin;
+    font-size: 13vmin;
     line-height: 1;
     font-weight: 700;
     white-space: nowrap;
-    color: #fff;
+    color: #1F2933;
 }
 
 .ks-prezzo--lungo .ks-prezzo__importo {
-    font-size: 11vmin;
+    font-size: 10vmin;
 }
 
 .ks-prezzo--richiesta .ks-prezzo__importo {
-    font-size: 6vmin;
+    font-size: 5.6vmin;
     white-space: normal;
 }
 
-/* Offerta: rosso come fondo (bianco su #D80027 = 5,3:1), prezzo precedente barrato in grigio chiaro (#9a9a9a su #111). */
-.ks-prezzo--offerta .ks-prezzo__etichetta {
-    font-size: 3.4vmin;
+/* Offerta vera: etichetta bianca su rosso (5,3:1), prezzo in rosso sul bianco (5,3:1), prezzo di prima barrato in #666 (5,7:1). */
+.ks-prezzo__etichetta {
+    margin: 0 0 1.4vmin;
+    padding: 0.8vmin 2vmin;
+    font-size: 3vmin;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: #fff;
     background: #D80027;
-    padding: 0.8vmin 2vmin;
     border-radius: 1vmin;
 }
 
 .ks-prezzo--offerta .ks-prezzo__importo {
-    background: #D80027;
-    padding: 1.5vmin 3vmin;
-    border-radius: 1.5vmin;
+    color: #D80027;
 }
 
 .ks-prezzo__prima {
-    font-size: 5vmin;
-    color: #9a9a9a;
+    margin: 0 0 0.8vmin;
+    font-size: 4.6vmin;
+    color: #666;
     text-decoration: line-through;
 }
 
@@ -171,22 +235,66 @@ body.ks-vetrina-pagina {
     white-space: nowrap;
 }
 
+/* Invito: testo bianco su #1F2933 (14,7:1); l'accento dell'azienda solo come filo a sinistra (mai fondo del testo). */
+.ks-invito {
+    padding: 2.6vmin 3vmin;
+    background: #1F2933;
+    color: #fff;
+    border-radius: 1.6vmin;
+    border-left: 1vmin solid var(--ks-accent, #D80027);
+}
+
+.ks-invito__titolo {
+    margin: 0 0 0.6vmin;
+    font-size: 3.8vmin;
+    font-weight: 700;
+    color: #fff;
+}
+
+.ks-invito__testo {
+    margin: 0;
+    font-size: 3vmin;
+    line-height: 1.25;
+    color: #fff;
+}
+
+.ks-invito__codice {
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 1.6vmin 0 0;
+    padding: 0.6vmin 1.6vmin;
+    font-size: 3vmin;
+    color: #fff;
+    background: #33404d;
+    border-radius: 0.8vmin;
+    overflow-wrap: anywhere;
+}
+
+.ks-invito__codice strong {
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
 .ks-vetrina__piede {
     position: absolute;
     left: 5vmin;
     right: 5vmin;
-    bottom: 3vmin;
+    bottom: 2.4vmin;
     display: flex;
     align-items: center;
-    gap: 3vmin;
-    font-size: 2.6vmin;
-    color: #9a9a9a;
+    font-size: 2.4vmin;
+    color: #666;
+}
+
+.ks-vetrina__contatore {
+    margin-right: 3vmin;
 }
 
 .ks-vetrina__barra {
     flex: 1;
     height: 0.8vmin;
-    background: #333;
+    background: #dcdfe3;
     border-radius: 0.4vmin;
     overflow: hidden;
 }
@@ -195,7 +303,7 @@ body.ks-vetrina-pagina {
     display: block;
     height: 100%;
     width: 0;
-    background: #fff;
+    background: var(--ks-accent, #D80027);
 }
 
 .ks-vetrina__avanzamento.ks-in-corso {
@@ -208,19 +316,19 @@ body.ks-vetrina-pagina {
 @media (max-aspect-ratio: 1/1) {
     .ks-slide {
         grid-template-columns: 100%;
-        grid-template-rows: 55fr 45fr;
-    }
-
-    .ks-slide__testo {
-        justify-content: center;
+        grid-template-rows: 43fr 57fr;
     }
 
     .ks-prezzo__importo {
-        font-size: 17vmin;
+        font-size: 15vmin;
     }
 
     .ks-prezzo--lungo .ks-prezzo__importo {
-        font-size: 12vmin;
+        font-size: 11vmin;
+    }
+
+    .ks-slide__titolo {
+        font-size: 5.6vmin;
     }
 }
 

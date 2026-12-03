@@ -74,6 +74,20 @@ Public NotInheritable Class KeepStoreVetrinaInterna
         Return (cents / 100D).ToString("N2", CultureInfo.GetCultureInfo("it-IT")) & " " & Convert.ToChar(&H20AC)
     End Function
 
+    ' VETRINA-INTERNA-DESIGN-1A (decisione del PO 03/12/2026): i bollini di offerta (offerta speciale, super offerta, sottocosto) solo con lo
+    ' sconto vero del sito (StorefrontPriceState.ShowsDiscount); novita e ogni altro file aggiunto dal PO sempre.
+    Public Shared Function ShowsBollino(ByVal fileName As String, ByVal discount As Boolean) As Boolean
+        Return discount OrElse Not IsOfferBollino(fileName)
+    End Function
+
+    Private Shared Function IsOfferBollino(ByVal fileName As String) As Boolean
+        If fileName Is Nothing Then Return False
+        For Each name As String In New String() {"offertaSpeciale.gif", "superOfferta.png", "sottocosto.jpg"}
+            If String.Equals(fileName, name, StringComparison.OrdinalIgnoreCase) Then Return True
+        Next
+        Return False
+    End Function
+
     ' Nome del file del bollino (bollini_vetrina.path): un solo nome di file, niente cartelle, "..", ":" o caratteri di controllo;
     ' altrimenti Nothing (nessuna immagine). Gli spazi sono ammessi (l'indirizzo li codifica).
     Public Shared Function BollinoFileName(ByVal value As Object) As String

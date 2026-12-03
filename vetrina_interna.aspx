@@ -6,10 +6,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Vetrina</title>
-    <%-- VETRINA-INTERNA-REFRESH-1A: solo risorse del sito (la CSP blocca i siti esterni), percorsi nuovi sotto Public/assets/keepstore. --%>
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/vetrina-interna.css") %>?v=20261203" />
+    <%-- VETRINA-INTERNA-REFRESH-1A: solo risorse del sito (la CSP blocca i siti esterni), percorsi nuovi sotto Public/assets/keepstore.
+         VETRINA-INTERNA-DESIGN-1A: colore dell'azienda (tenant-accent.css, come Page.master) e versione nuova per il TV. --%>
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/vetrina-interna.css") %>?v=20261203d" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/tenant-accent.css") & "?v=20261120-accent-1b" %>" />
 </head>
-<body class="ks-vetrina-pagina">
+<body class="ks-vetrina-pagina" data-ks-company="<%= CompanyAttribute %>">
     <form id="form1" runat="server" class="ks-vetrina-form">
         <div style="display:none;">
             <asp:SqlDataSource ID="SqlData_ArticoliVetrina" runat="server"
@@ -21,6 +23,8 @@
                 </SelectParameters>
             </asp:SqlDataSource>
         </div>
+        <%-- VETRINA-INTERNA-DESIGN-1A: testata FUORI dalle schede, cosi la prima scheda resta la prima figlia e senza JavaScript si vede. --%>
+        <header class="ks-vetrina-testata"><asp:Literal ID="ltMarchio" runat="server" Mode="PassThrough" /><span class="ks-vetrina-testata__etichetta">In vetrina oggi</span></header>
         <div class="ks-vetrina" id="ksVetrina">
             <asp:Repeater ID="Repeater1" runat="server" DataSourceID="SqlData_ArticoliVetrina" EnableViewState="false">
                 <ItemTemplate>
@@ -33,6 +37,11 @@
                             <p class="ks-slide__marca"><asp:Literal ID="ltMarca" runat="server" Mode="Encode" /></p>
                             <h2 class="ks-slide__titolo"><asp:Literal ID="ltTitolo" runat="server" Mode="Encode" /></h2>
                             <asp:Literal ID="ltPrezzo" runat="server" Mode="PassThrough" />
+                            <div class="ks-invito">
+                                <p class="ks-invito__titolo">Ti interessa?</p>
+                                <p class="ks-invito__testo">Chiedi informazioni al nostro personale</p>
+                                <asp:Literal ID="ltCodice" runat="server" Mode="PassThrough" />
+                            </div>
                         </div>
                     </div>
                 </ItemTemplate>
@@ -43,6 +52,6 @@
             </div>
         </div>
     </form>
-    <script src="<%= ThemeManager.Asset("js/vetrina-interna.js") %>?v=20261203"></script>
+    <script src="<%= ThemeManager.Asset("js/vetrina-interna.js") %>?v=20261203d"></script>
 </body>
 </html>

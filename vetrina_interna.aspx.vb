@@ -8,9 +8,13 @@ Partial Class vetrina_interna
     ' VETRINA-INTERNA-TOTEM-1A. Prima la pagina mostrava a chiunque i prezzi del listino scritto in ?n=. Decisione del PO (02/12/2026): senza chiave
     ' solo il listino pubblico dell'azienda del sito (quello che vede gia chiunque); un altro listino solo con la chiave dell'azienda in ?k=
     ' (tabella vetrina_interna_chiavi, docs/VETRINA_INTERNA_DB_SCRIPTS.md). Altrimenti pagina vuota con 404, senza leggere gli articoli.
+    ' VETRINA-INTERNA-DESIGN-1A: azienda del sito per il colore (data-ks-company, come Page.master) e per il marchio della testata.
+    Protected CompanyAttribute As String = String.Empty
+
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As EventArgs) Handles Me.Load
         Response.Cache.SetCacheability(HttpCacheability.Private)
         Response.Cache.SetNoStore()
+        RenderBrand(StorefrontSeoTenantContext.Resolve(Context))
         Dim allowedPriceListId As Integer = ResolveAllowedPriceList()
         If allowedPriceListId <= 0 Then
             Repeater1.DataSourceID = String.Empty
@@ -20,6 +24,19 @@ Partial Class vetrina_interna
             Return
         End If
         SqlData_ArticoliVetrina.SelectParameters("NListino").DefaultValue = allowedPriceListId.ToString(CultureInfo.InvariantCulture)
+    End Sub
+
+    ' Logo solo se il nome salvato e gia valido cosi com'e (SafeLogoFileName sostituirebbe un nome non valido con logo.svg, cioe il marchio
+    ' di un'altra vetrina) e il file esiste; altrimenti il nome dell'azienda codificato. Azienda non risolta: testata senza marchio.
+    Private Sub RenderBrand(ByVal tenant As StorefrontSeoTenantIdentity)
+        If tenant Is Nothing Then Return
+        CompanyAttribute = tenant.CompanyId.ToString(CultureInfo.InvariantCulture)
+        Dim logoName As String = If(tenant.LogoFileName, String.Empty).Trim()
+        If logoName.Length > 0 AndAlso String.Equals(KeepStoreEmailLogo.SafeLogoFileName(logoName), logoName, StringComparison.Ordinal) AndAlso IO.File.Exists(Server.MapPath(KeepStoreEmailLogo.BuildLogoPath(logoName))) Then
+            ltMarchio.Text = "<img class=""ks-vetrina-testata__logo"" src=""" & HttpUtility.HtmlAttributeEncode(KeepStoreEmailLogo.BuildLogoPath(logoName)) & """ alt=""" & HttpUtility.HtmlAttributeEncode(If(tenant.CompanyName, String.Empty).Trim()) & """ />"
+        ElseIf Not String.IsNullOrWhiteSpace(tenant.CompanyName) Then
+            ltMarchio.Text = "<span class=""ks-vetrina-testata__nome"">" & HttpUtility.HtmlEncode(tenant.CompanyName.Trim()) & "</span>"
+        End If
     End Sub
 
     Private Function ResolveAllowedPriceList() As Integer
@@ -71,11 +88,19 @@ Partial Class vetrina_interna
             StorefrontPriceState.ShowsDiscount(baseCents / 100D, shownCents / 100D)
         CType(e.Item.FindControl("ltPrezzo"), Literal).Text = PriceHtml(shownCents, baseCents, discount)
 
+        ' VETRINA-INTERNA-DESIGN-1A: codice dell'articolo nell'invito (gia pubblico nella scheda prodotto), codificato, nascosto se vuoto.
+        Dim codice As String = Convert.ToString(DataBinder.Eval(row, "Codice"), CultureInfo.InvariantCulture).Trim()
+        CType(e.Item.FindControl("ltCodice"), Literal).Text = If(codice.Length = 0, String.Empty, "<p class=""ks-invito__codice"">Codice <strong>" & HttpUtility.HtmlEncode(codice) & "</strong></p>")
+
+        ' Bollini di offerta solo con lo sconto vero (decisione del PO 03/12/2026); versione = data del file, perche i nomi restano gli stessi.
         Dim bollino As String = KeepStoreVetrinaInterna.BollinoFileName(DataBinder.Eval(row, "path"))
-        If bollino IsNot Nothing AndAlso IO.File.Exists(Server.MapPath(BollinoFolder & bollino)) Then
-            Dim img As Image = CType(e.Item.FindControl("imgBollino"), Image)
-            img.ImageUrl = BollinoFolder & Uri.EscapeDataString(bollino)
-            img.Visible = True
+        If bollino IsNot Nothing AndAlso KeepStoreVetrinaInterna.ShowsBollino(bollino, discount) Then
+            Dim bollinoPath As String = Server.MapPath(BollinoFolder & bollino)
+            If IO.File.Exists(bollinoPath) Then
+                Dim img As Image = CType(e.Item.FindControl("imgBollino"), Image)
+                img.ImageUrl = BollinoFolder & Uri.EscapeDataString(bollino) & "?v=" & IO.File.GetLastWriteTimeUtc(bollinoPath).Ticks.ToString(CultureInfo.InvariantCulture)
+                img.Visible = True
+            End If
         End If
     End Sub
 

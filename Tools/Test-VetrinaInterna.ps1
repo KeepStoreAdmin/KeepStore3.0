@@ -47,12 +47,22 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
             if ($ln -match "(CREATE TABLE|INSERT INTO|UPDATE vetrina|DROP TABLE)" -and -not $ln.StartsWith('SET @ks_s = IF(' + $guard + ', ')) { $fail.Add('S7 scrittura senza il controllo completo: ' + $ln.Substring(0, [Math]::Min(60, $ln.Length))) }
         }
     }
+    # S8 (VETRINA-INTERNA-DESIGN-1A) testata FUORI dalle schede (la prima scheda resta la prima figlia senza JavaScript), invito con il codice
+    # codificato, versioni nuove di CSS e JS, versione del bollino dalla data del file, bollini di offerta solo con sconto, logo solo se il nome
+    # e valido senza ripiego (SafeLogoFileName restituisce logo.svg per i nomi non validi) e il file esiste, colore dell'azienda.
+    if ($p -notmatch '(?s)<header class="ks-vetrina-testata">.*?</header>\s*<div class="ks-vetrina" id="ksVetrina">\s*<asp:Repeater ID="Repeater1"') { $fail.Add('S8 testata non fuori dalle schede o schede non prime figlie') }
+    if ($p -notmatch 'Chiedi informazioni al nostro personale' -or $p -notmatch '<asp:Literal ID="ltCodice" runat="server" Mode="PassThrough" />' -or $c -notmatch '"<p class=""ks-invito__codice"">Codice <strong>" & HttpUtility\.HtmlEncode\(codice\) & "</strong></p>"' -or $c -notmatch 'If\(codice\.Length = 0, String\.Empty,') { $fail.Add('S8 invito o codice non codificato') }
+    if ($p -notmatch 'ThemeManager\.Asset\("css/vetrina-interna\.css"\) %>\?v=20261203d' -or $p -notmatch 'ThemeManager\.Asset\("js/vetrina-interna\.js"\) %>\?v=20261203d' -or $p -notmatch 'ThemeManager\.Asset\("css/tenant-accent\.css"\)' -or $p -notmatch 'data-ks-company="<%= CompanyAttribute %>"') { $fail.Add('S8 versioni di CSS e JS o colore dell azienda') }
+    if ($c -notmatch '"\?v=" & IO\.File\.GetLastWriteTimeUtc\(bollinoPath\)\.Ticks\.ToString\(CultureInfo\.InvariantCulture\)') { $fail.Add('S8 bollino senza versione') }
+    if ($c -notmatch 'If bollino IsNot Nothing AndAlso KeepStoreVetrinaInterna\.ShowsBollino\(bollino, discount\) Then') { $fail.Add('S8 bollino di offerta mostrato senza sconto') }
+    if ($c -notmatch 'String\.Equals\(KeepStoreEmailLogo\.SafeLogoFileName\(logoName\), logoName, StringComparison\.Ordinal\) AndAlso IO\.File\.Exists\(Server\.MapPath\(KeepStoreEmailLogo\.BuildLogoPath\(logoName\)\)\)' -or $c -notmatch 'HttpUtility\.HtmlEncode\(tenant\.CompanyName\.Trim\(\)\)') { $fail.Add('S8 logo con ripiego o nome non codificato') }
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
     return ($fail.Count -eq 0)
 }
 $sourceOk = Test-Source $files
 # S9 (REPO-CLEANUP-VS-VETRINA-1A) indice di Git: i 4 bollini standard versionati nel percorso nuovo e immagini valide; nulla di versionato
 # sotto le cartelle vecchie della vetrina e sotto .vs (percorsi della radice del repository, non il disco: i worktree in .claude ne hanno copie)
+Add-Type -AssemblyName System.Drawing
 $bollini = @('novita.png', 'offertaSpeciale.gif', 'sottocosto.jpg', 'superOfferta.png')
 function Test-RepoAssets([string[]]$tracked) {
     $fail = New-Object Collections.Generic.List[string]
@@ -64,6 +74,12 @@ function Test-RepoAssets([string[]]$tracked) {
         $gif = $bytes.Length -gt 6 -and $bytes[0] -eq 0x47 -and $bytes[1] -eq 0x49 -and $bytes[2] -eq 0x46 -and $bytes[3] -eq 0x38
         $jpg = $bytes.Length -gt 3 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xD8 -and $bytes[2] -eq 0xFF
         if (-not ($png -or $gif -or $jpg)) { $fail.Add('S9 bollino non e un immagine valida: ' + $n) }
+        # VETRINA-INTERNA-DESIGN-1A: immagine decodificata davvero, 800x400, formato uguale all'estensione (nessuna impronta: i byte cambiano fra build di Windows)
+        $want = @{ '.png' = [Drawing.Imaging.ImageFormat]::Png.Guid; '.gif' = [Drawing.Imaging.ImageFormat]::Gif.Guid; '.jpg' = [Drawing.Imaging.ImageFormat]::Jpeg.Guid }[[IO.Path]::GetExtension($n).ToLowerInvariant()]
+        try {
+            $ms = New-Object IO.MemoryStream(,$bytes); $img = [Drawing.Image]::FromStream($ms)
+            try { if ($img.Width -ne 800 -or $img.Height -ne 400 -or $img.RawFormat.Guid -ne $want) { $fail.Add('S9 bollino non 800x400 o formato diverso dall estensione: ' + $n) } } finally { $img.Dispose(); $ms.Dispose() }
+        } catch { $fail.Add('S9 bollino non decodificabile: ' + $n) }
     }
     foreach ($t in $tracked) { if ($t -match '^(Images/vetrina_interna/|Images/cifre_vetrina/|Public/Bollini/|\.vs/)') { $fail.Add('S9 file vecchio ancora versionato: ' + $t) } }
     return ,$fail
@@ -93,7 +109,12 @@ if (-not $SkipMutants -and $sourceOk) {
         @{ Id = 'M8_TOP_LEVEL_DROP'; File = 'doc'; Old = 'SET @ks_conferma = NULL;'; New = "DROP TABLE IF EXISTS vetrina_interna_chiavi;`nSET @ks_conferma = NULL;" },
         @{ Id = 'M4_DISCOUNT_ANY'; File = 'code'; Old = 'Dim discount As Boolean = inOffer AndAlso baseCents > 0 AndAlso shownCents > 0 AndAlso'; New = 'Dim discount As Boolean = inOffer OrElse' },
         @{ Id = 'M9_TITLE_RAW'; File = 'page'; Old = '<asp:Literal ID="ltTitolo" runat="server" Mode="Encode" />'; New = '<asp:Literal ID="ltTitolo" runat="server" Mode="PassThrough" />' },
-        @{ Id = 'M10_OLD_PATH'; File = 'code'; Old = '"/Public/assets/images/bollini/"'; New = '"Public/Bollini/"' }
+        @{ Id = 'M10_OLD_PATH'; File = 'code'; Old = '"/Public/assets/images/bollini/"'; New = '"Public/Bollini/"' },
+        @{ Id = 'MD1_TESTATA_DENTRO'; File = 'page'; Old = '<div class="ks-vetrina" id="ksVetrina">'; New = '<div class="ks-vetrina" id="ksVetrina"><header class="ks-vetrina-testata"></header>' },
+        @{ Id = 'MD2_CODICE_GREZZO'; File = 'code'; Old = 'HttpUtility.HtmlEncode(codice)'; New = 'codice' },
+        @{ Id = 'MD3_BOLLINO_SENZA_VERSIONE'; File = 'code'; Old = ' & "?v=" & IO.File.GetLastWriteTimeUtc(bollinoPath).Ticks.ToString(CultureInfo.InvariantCulture)'; New = '' },
+        @{ Id = 'MD4_OFFERTA_SEMPRE'; File = 'code'; Old = 'AndAlso KeepStoreVetrinaInterna.ShowsBollino(bollino, discount) Then'; New = 'Then' },
+        @{ Id = 'MD5_LOGO_RIPIEGO'; File = 'code'; Old = 'String.Equals(KeepStoreEmailLogo.SafeLogoFileName(logoName), logoName, StringComparison.Ordinal) AndAlso '; New = '' }
     )
     $survived = @()
     foreach ($mu in $mutants) {
@@ -137,6 +158,14 @@ function Test-Rules([string]$src) {
     foreach ($k in $ptCases) { $v = $pt.Invoke($null, [object[]]@(,$k[1])); if ($v -cne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
     $bfCases = @(@('U43 semplice', 'novita.png', 'novita.png'), @('U44 spazi', 'super offerta.png', 'super offerta.png'), @('U45 cartella', 'x/y.png', $null), @('U46 indietro', '..\\x.png', $null), @('U47 risalita', '..', $null), @('U48 due punti', 'c:x.png', $null), @('U49 vuoto', '', $null), @('U50 nullo', [DBNull]::Value, $null))
     foreach ($k in $bfCases) { $v = $bf.Invoke($null, [object[]]@(,$k[1])); if ($v -ne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
+    # VETRINA-INTERNA-DESIGN-1A (decisione del PO 03/12/2026): i 3 bollini di offerta solo con sconto vero; novita e file aggiunti dal PO sempre
+    $sb = $t.GetMethod('ShowsBollino')
+    if ($null -eq $sb) { $fails.Add('U51 ShowsBollino assente') } else {
+        $sbCases = @(@('U51 offerta speciale con sconto', 'offertaSpeciale.gif', $true, $true), @('U52 offerta speciale senza sconto', 'offertaSpeciale.gif', $false, $false),
+            @('U53 super offerta senza sconto', 'superOfferta.png', $false, $false), @('U54 sottocosto senza sconto', 'sottocosto.jpg', $false, $false), @('U55 maiuscole senza sconto', 'SOTTOCOSTO.JPG', $false, $false),
+            @('U56 novita senza sconto', 'novita.png', $false, $true), @('U57 file del PO senza sconto', 'natale.png', $false, $true), @('U58 sottocosto con sconto', 'sottocosto.jpg', $true, $true))
+        foreach ($k in $sbCases) { $v = $sb.Invoke($null, [object[]]@($k[1], $k[2])); if ($v -ne $k[3]) { $fails.Add($k[0] + ' = ' + $v) } }
+    }
     return ,$fails
 }
 $ruleFails = Test-Rules ([string]$files.rules)
@@ -147,7 +176,8 @@ if (-not $SkipMutants -and $ruleFails.Count -eq 0) {
         @{ Id = 'MR2_KEY_IGNORED'; Old = 'If KeysMatch(keyGiven, keyStored) Then Return requested'; New = 'Return requested' },
         @{ Id = 'MR3_SIGN_ALLOWED'; Old = 'NumberStyles.None'; New = 'NumberStyles.Integer' },
         @{ Id = 'MR4_BANKER'; Old = 'MidpointRounding.AwayFromZero'; New = 'MidpointRounding.ToEven' },
-        @{ Id = 'MR5_SLASH_ALLOWED'; Old = 'If ch = "/"c OrElse '; New = 'If ' }
+        @{ Id = 'MR5_SLASH_ALLOWED'; Old = 'If ch = "/"c OrElse '; New = 'If ' },
+        @{ Id = 'MR6_OFFERTA_SEMPRE'; Old = 'Return discount OrElse Not IsOfferBollino(fileName)'; New = 'Return True' }
     )
     $ruleSurvived = @()
     foreach ($mu in $ruleMutants) {
