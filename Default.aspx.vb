@@ -2878,7 +2878,7 @@ Partial Public Class _Default
             Return String.Empty
         End If
 
-        Return "<div class='badge-refurbished'><img src='/Public/assets/images/img/refurbished.png' alt='Ricondizionato'></div>"
+        Return "<div class='badge-refurbished'><img src='/Public/assets/images/img/refurbished.png?v=20261203' alt='Ricondizionato'></div>"
     End Function
 
     Private Function RenderCornerBadgeStack(ByVal row As DataRow,

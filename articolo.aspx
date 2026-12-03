@@ -10,7 +10,7 @@
 
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/drift-basic.min.css") %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/photoswipe.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261119-compact-1b" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261203-refurb-badge-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-collapsible.css") %>?v=20261121-pdp-collapsible-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-offer-box.css") %>?v=20261121-pdp-offer-box-1a" />
 
@@ -156,7 +156,7 @@
 
                                         <asp:PlaceHolder ID="phRefurbished" runat="server" Visible="false">
                                             <div class="ks-refurbished-detail">
-                                                <img src="/Public/assets/images/img/refurbished.png" alt="Ricondizionato" />
+                                                <img src="/Public/assets/images/img/refurbished.png?v=20261203" alt="" width="40" height="40" />
                                                 <span>Articolo ricondizionato</span>
                                                 <asp:Literal ID="litRefurbishedNote" runat="server" />
                                             </div>

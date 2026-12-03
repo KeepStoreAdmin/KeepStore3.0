@@ -9,7 +9,7 @@
 
 <asp:Content ID="HeadContent1" ContentPlaceHolderID="HeadContent" runat="server">
     <asp:Literal ID="litSeoHead" runat="server" EnableViewState="false" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-ui.css") %>?v=20261119-compact-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-ui.css") %>?v=20261203-refurb-badge-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-filters-ui.css") %>?v=20261114-filter-buttons1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-product-flow.css") %>?v=20261119-compact-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-compact.css") %>?v=20261119-sales-1b" />
@@ -401,14 +401,12 @@
                                             </li>
                                         </ul>
 
+                                        <%# CatalogPromoBadgeHtml(Container.DataItem) %>
+
                                         <asp:PlaceHolder ID="phRefurbBadge" runat="server"
                                             Visible='<%# UiData.Int(Container.DataItem, "Ricondizionato") = 1 %>'>
-                                            <div class="box-sale-wrap pst-default">
-                                                <p class="small-text ks-badge-refurb">Ricondizionato</p>
-                                            </div>
+                                            <div class="ks-refurb-badge"><img src="/Public/assets/images/img/refurbished.png?v=20261203" alt="Ricondizionato" width="44" height="44" decoding="async" /></div>
                                         </asp:PlaceHolder>
-
-                                        <%# CatalogPromoBadgeHtml(Container.DataItem) %>
 
                                         <asp:HiddenField ID="hfID" runat="server" Value='<%# Eval("id") %>' />
                                         <asp:HiddenField ID="hfTCId" runat="server" Value='<%# Eval("TCId") %>' />

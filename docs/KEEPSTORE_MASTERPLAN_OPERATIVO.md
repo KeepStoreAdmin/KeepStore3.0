@@ -1,5 +1,10 @@
 # KeepStore Masterplan Operativo
 
+## REFURB-BADGE-IMAGE-1A — 03/12/2026 — SOURCE (bollino «Ricondizionato» con l'immagine del PO)
+
+**Esito: A. Livello M (salito da S), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO ha fornito una nuova `refurbished.png` (128x128) e vuole il bollino con questa immagine in tutte le pagine. Nel catalogo il bollino era un cerchio rosso con la scritta «RICONDIZIONATO» tagliata (`ProductCard.ascx`, riserva in `articoli.aspx`); ora e l'immagine nel riquadro bianco della HOME, sotto il cerchio promo, sopra la foto anche in hover (z-index anche alla promo, che prima spariva), senza bloccare il tocco. HOME e pagina prodotto usavano gia il file: aggiunta la versione `?v=20261203` e la pagina prodotto passa a 40 px con alt vuoto. Esclusa (CODE) la pillola testuale dei suggerimenti di ricerca.
+**Revisioni.** Accolti da entrambi: regola CSS che stira ogni immagine della card, ordine promo/riserva diverso, hover e tocco, oracolo con caso positivo obbligatorio. Scartati gli URL mai mostrati della preview. **Prove:** test sorgente rosso prima, verde dopo con 6 mutanti; LAB verde a 1280/390/360 px nei 4 layout, ricerca, pagina prodotto e HOME (fixture ripristinata). Limiti: foto vere scure non provate, cache del server.
+
 ## HOME-AI-GUIDE-REQ-1A — 03/12/2026 — SOURCE (la guida legge le descrizioni)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta del PO: la guida deve incrociare la richiesta del cliente con Descrizione1 e Descrizione2. Difetto sul LAB: «notebook 16 gb ram» metteva notebook da 8 e 4 GB sopra quelli da 16, «monitor 24 hdmi» un 27" quinto, «notebook 16gb» con prima i meno costosi notebook da 4 GB. Ora `App_Code/KeepStoreGuideRequirements.vb` trasforma la richiesta in al massimo 6 requisiti (numero+unita legato al contesto RAM/disco/pollici, confine sulle cifre, parole alfabetiche, negazione «: No» esclusa); solo nella guida v1 la chiave `ReqScore` (quanti requisiti ci sono nelle descrizioni) segue codice/EAN e titolo e precede l'ordine di sempre; ogni riga porta la prova (trovato/mancante, campo, estratto) e la card la mostra. Header, ai e guided2 invariati.

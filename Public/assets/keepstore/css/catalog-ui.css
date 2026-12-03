@@ -1037,6 +1037,50 @@
   top: 72px;
 }
 
+/* Bollino «Ricondizionato» come immagine nel riquadro bianco della HOME, sotto il cerchio promo; sopra la foto anche in hover, il tocco passa al link (REFURB-BADGE-IMAGE-1A). */
+#ksCatalogPage article.card-product .card-product-wrapper > .box-sale-wrap {
+  z-index: 3;
+}
+
+#ksCatalogPage article.card-product .card-product-wrapper > .ks-refurb-badge {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(45, 55, 66, .12);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .1);
+  pointer-events: none;
+}
+
+#ksCatalogPage article.card-product .card-product-wrapper > .box-sale-wrap ~ .ks-refurb-badge {
+  top: 71px;
+}
+
+#ksCatalogPage article.card-product .card-product-wrapper > .ks-refurb-badge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: none;
+}
+
+@media (max-width: 575.98px) {
+  #ksCatalogPage article.card-product .card-product-wrapper > .ks-refurb-badge {
+    width: 38px;
+    height: 38px;
+  }
+
+  #ksCatalogPage article.card-product .card-product-wrapper > .box-sale-wrap ~ .ks-refurb-badge {
+    top: 69px;
+  }
+}
+
 @media (max-width: 575.98px) {
   #ksCatalogPage article.card-product .ks-catalog-promos {
     gap: 6px;

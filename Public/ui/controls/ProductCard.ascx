@@ -62,9 +62,7 @@
             </div>
         </asp:PlaceHolder>
         <% If IsRefurbished Then %>
-        <div class="box-sale-wrap pst-default">
-            <p class="small-text ks-badge-refurb"><%= SafeRefurbishedText %></p>
-        </div>
+        <div class="ks-refurb-badge"><img src="/Public/assets/images/img/refurbished.png?v=20261203" alt="<%= SafeRefurbishedText %>" width="44" height="44" decoding="async" /></div>
         <% End If %>
     </div>
     <div class="card-product-info">
