@@ -5,5 +5,6 @@
 /Public/assets/images/export/
 
 # Cache locale di Visual Studio e miniature di Windows (REPO-CLEANUP-VS-VETRINA-1A): mai versionate.
+# Thumbs.db con ogni combinazione di maiuscole, anche sui clone Linux/macOS (REPO-CLEANUP-THUMBS-DB-1A).
 .vs/
-Thumbs.db
+[Tt][Hh][Uu][Mm][Bb][Ss].[Dd][Bb]
