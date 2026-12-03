@@ -70,5 +70,5 @@ Write-Output ('CI_GIT_PASS base=' + $base + ' candidate=' + $candidate)
 Invoke-CiGate 'SECRETS' 'Test-DatabaseSecretsGuard.ps1' @('-RepositoryRoot',$RepositoryRoot,'-BaseRef',$base)
 Invoke-CiGate 'CART_CONSISTENCY' 'Test-CartConsistency.ps1' @()
 Invoke-CiGate 'THUMBS_DB' 'Test-RepoNoThumbsDb.ps1' @('-SkipMutants')
-Invoke-CiGate 'PRECOMPILE''Test-KeepStorePrecompileSafe.ps1' @('-RepositoryRoot',$RepositoryRoot)
+Invoke-CiGate 'PRECOMPILE' 'Test-KeepStorePrecompileSafe.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Write-Output 'KEEPSTORE_SOURCE_GATES_PASS'
