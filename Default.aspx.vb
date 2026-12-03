@@ -170,6 +170,8 @@ Partial Public Class _Default
         End If
         If _homeTiming IsNot Nothing Then _homeTiming.SetCompany(_priceDisplayContext.CompanyId)
         litHomePriceDisplayLabel.Text = HttpUtility.HtmlEncode(_priceDisplayContext.DisplayLabel)
+        ' Con prezzi IVA esclusa la nota in fondo alla HOME e lontana dalle card: le offerte lo dicono anche nel sottotitolo.
+        litHomeOffersVatNote.Text = If(_priceDisplayContext.IsVatExcluded, " Prezzi IVA esclusa.", String.Empty)
         MarkBodyAsHome()
         ApplyHomeSeo()
         ' I repeater della HOME non salvano lo stato nel ViewState (il testo collegato ai dati lo riempiva di centinaia di KB):

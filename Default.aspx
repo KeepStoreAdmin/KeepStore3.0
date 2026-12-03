@@ -570,10 +570,6 @@
         </div>
     </section>
 
-    <asp:Panel ID="HomePriceDisplayNote" runat="server" CssClass="container" Visible="false">
-        <p class="body-text-3 text-main-2"><asp:Literal ID="litHomePriceDisplayLabel" runat="server" /></p>
-    </asp:Panel>
-
     <section id="HomeCatalogDiscoverySection" runat="server" visible="false" class="ks-home-section ks-home-featured ks-home-catalog-discovery">
         <div class="container">
             <div class="flat-title">
@@ -597,7 +593,7 @@
                     <h5 class="fw-semibold text-primary flat-title-has-icon">
                         <span class="icon"><i class="icon-fire tf-ani-tada"></i></span><span>Occasione Imperdibile</span>
                     </h5>
-                    <p class="body-text-3 text-main-2 mb-0">Promozioni e occasioni disponibili nel catalogo.</p>
+                    <p class="body-text-3 text-main-2 mb-0">Promozioni e occasioni disponibili nel catalogo.<asp:Literal ID="litHomeOffersVatNote" runat="server" Mode="Encode" /></p>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-10 mw-100">
                     <a href="articoli.aspx?inpromo=1" class="tf-btn btn-line ks-home-offers-catalog-link">
@@ -789,6 +785,10 @@
             </div>
         </div>
     </section>
+
+    <asp:Panel ID="HomePriceDisplayNote" runat="server" CssClass="container text-center py-3" Visible="false">
+        <p class="body-text-3 text-main-2 mb-0"><asp:Literal ID="litHomePriceDisplayLabel" runat="server" /></p>
+    </asp:Panel>
 
     </section>
 

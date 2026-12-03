@@ -1,5 +1,10 @@
 # KeepStore Masterplan Operativo
 
+## HOME-VAT-NOTICE-POSITION-1A — 03/12/2026 — SOURCE (nota IVA della HOME)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Il PO non voleva la nota «Prezzi visualizzati IVA inclusa» sopra «Occasione Imperdibile»: ora e l'ultima riga della HOME, centrata sopra il footer (pannello invariato, figlio diretto di `section#ksHomePage` dopo le marche). Con prezzi IVA esclusa (anonimi di un negozio con `aziende.IvaTipo=1` o clienti con listino netto) il sottotitolo delle offerte aggiunge «Prezzi IVA esclusa.», perche le card non indicano l'IVA.
+**Revisioni.** Accolti da entrambi: anonimi possono vedere prezzi netti (SMENTITA la premessa «solo professionisti»; misura LAB: aziende 1 e 2 `IvaTipo=2`, 4121 utenti netti), oracolo da rinforzare (sezione esterna, `d-none`, Literal non server, contenuto dopo: tutti mutanti ora). Ritirata ogni affermazione di legge. **Prove:** test rosso prima, PASS con 11 mutanti; LAB nel browser a 1280/390/360 px.
+
 ## SETTORI-ICONE-1A — 03/12/2026 — ASSET + DOCS (icone dei settori)
 
 **Esito: A. Lavoro esente dalla catena di revisione** (immagini e script dei dati su richiesta del PO, nessun sorgente toccato). Le vecchie immagini dei settori erano foto di 65x50 px con stili diversi, 6 settori senza immagine e i due Ricambi con la lampadina di Illuminazione. Ora 21 icone al tratto Tabler Icons 3.31.0 (MIT) in PNG trasparente 128x128, colore `#374151`, sul fondo grigio gia presente nel sito; `docs/SETTORI_ICONE.md` con preflight, forward, verifica e ritorno indietro su `settori.Img` (solo `taikun`/`ks_taikun`, guardia a ogni scrittura). **Prove:** sul LAB guardia ferma con parametri diversi, forward, forward ripetuto fermo, ritorno indietro esatto, HOME del LAB con le icone.
