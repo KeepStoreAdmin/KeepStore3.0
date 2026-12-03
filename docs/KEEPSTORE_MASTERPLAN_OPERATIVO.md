@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SETTORI-ICONE-1A — 03/12/2026 — ASSET + DOCS (icone dei settori)
+
+**Esito: A. Lavoro esente dalla catena di revisione** (immagini e script dei dati su richiesta del PO, nessun sorgente toccato). Le vecchie immagini dei settori erano foto di 65x50 px con stili diversi, 6 settori senza immagine e i due Ricambi con la lampadina di Illuminazione. Ora 21 icone al tratto Tabler Icons 3.31.0 (MIT) in PNG trasparente 128x128, colore `#374151`, sul fondo grigio gia presente nel sito; `docs/SETTORI_ICONE.md` con preflight, forward, verifica e ritorno indietro su `settori.Img` (solo `taikun`/`ks_taikun`, guardia a ogni scrittura). **Prove:** sul LAB guardia ferma con parametri diversi, forward, forward ripetuto fermo, ritorno indietro esatto, HOME del LAB con le icone.
+
+## CATALOG-VISIBILITY-ORDER-1A — 03/12/2026 — VERIFICA
+
+**Esito: A, nessuna modifica.** Il PO conferma che settori, categorie, tipologie, gruppi e sottogruppi funzionano. Misure: HOME locale e pubblicata mostrano solo i 18 settori abilitati; il menu filtra `Abilitato` e mette il settore predefinito per primo, poi l'ordine della tabella.
+
 ## REPO-CLEANUP-LOGO-LISTINI-1A — 03/12/2026 — SOURCE (pulizia del repository pubblico)
 
 **Esito: A. Lavoro esente dalla catena di revisione** (sola cancellazione di file dati su ordine del PO, nessun sorgente, pagina, script o database toccato). Il PO (03/12/2026): i loghi di `Public/Logo_Listini/` sono di vecchi clienti, li cancella lui dalla cartella locale e vanno tolti dal repository. Tolti i 17 loghi (nome = ID cliente); restano nella storia di Git (riscriverla richiederebbe un force push, vietato). La funzione dei listini personalizzati di `listini.aspx` resta sospesa: un eventuale task dopo la SEO decidera se riprenderla e spostarla in MyAccount, creando la cartella dal codice (un clone nuovo non la contiene) e correggendo `findUserLogo` (`listini.aspx.vb:1749`, confronto per sottostringa). Alla consegna i 17 file vanno cancellati anche sul server.
