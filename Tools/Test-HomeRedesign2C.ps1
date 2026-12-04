@@ -85,7 +85,7 @@ function Test-NoGallery([string]$css, [string]$aspx) {
 }
 # S08 il segnale "nel carrello" va prima della fila azioni, non sotto.
 function Test-CartState([string]$js, [string]$master) {
-    return ($js -match "target\.querySelector\('\.ks-home-card-actions,\.ks-card-buy-cta," -and $master -match 'keepstore-cart-state\.js"\) %>\?v=20261204-home-redesign-2c"')
+    return ($js -match "target\.querySelector\('\.ks-home-card-actions,\.ks-card-buy-cta," -and $master -match 'keepstore-cart-state\.js"\) %>\?v=(?:20261204-home-redesign-2c|20261204-pdp-ux-2a)"')
 }
 # S09 conto alla rovescia: 4 etichette (il ciclo d'avvio si rompe con meno voci) e scadenza scritta dal server per i lettori di schermo.
 function Test-Countdown([string]$vb) {

@@ -510,20 +510,6 @@
   line-height: 20px;
 }
 
-.ks-product-list-section .card-product-btn {
-  margin-top: auto;
-}
-
-.ks-product-list-section .card-product-btn .tf-btn {
-  min-height: 36px;
-  padding-bottom: 6px;
-  padding-top: 6px;
-}
-
-.ks-product-list-section .ks-mobile-card-buy-cta {
-  display: none;
-}
-
 .ks-product-list-section .js-ks-cart-link:focus-visible {
   background-color: var(--primary-2, #D80027);
   border-color: var(--primary-2, #D80027);
@@ -984,12 +970,6 @@
     position: sticky;
     top: 112px;
   }
-
-  .ks-product-list-section .card-product:focus-within .list-product-btn li.ks-pdp-cart-action {
-    opacity: 1;
-    transform: translateX(0);
-    visibility: visible;
-  }
 }
 
 @media (max-width: 767.98px) {
@@ -1106,42 +1086,6 @@
     padding-bottom: 32px;
   }
 
-  .ks-product-list-section .ks-pdp-cart-action {
-    display: none !important;
-  }
-
-  .ks-product-list-section .ks-mobile-card-buy-cta {
-    align-items: center;
-    background: var(--primary-2, #D80027);
-    border: 1px solid var(--primary-2, #D80027);
-    border-radius: 6px;
-    color: #fff;
-    display: inline-flex;
-    font-weight: 700;
-    gap: 8px;
-    justify-content: center;
-    margin-top: auto;
-    min-height: 44px;
-    padding: 9px 14px;
-  }
-
-  .ks-product-list-section .ks-mobile-card-buy-cta:hover,
-  .ks-product-list-section .ks-mobile-card-buy-cta:focus,
-  .ks-product-list-section .ks-mobile-card-buy-cta:focus-visible {
-    background: #b90021;
-    border-color: #b90021;
-    color: #fff;
-  }
-
-  .ks-product-list-section .ks-mobile-card-buy-cta:focus-visible {
-    outline: 2px solid var(--focus-ring, #B8001F);
-    outline-offset: 3px;
-  }
-
-  .ks-product-list-section .card-product-btn {
-    display: none;
-  }
-
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -1152,17 +1096,6 @@
   .ks-product-page .hover-tooltip .tooltip,
   .ks-product-list-section .hover-tooltip .tooltip {
     display: none !important;
-  }
-
-  .ks-product-list-section .ks-pdp-cart-action {
-    display: none !important;
-  }
-
-  .ks-product-list-section .ks-mobile-card-buy-cta {
-    align-items: center;
-    display: inline-flex;
-    justify-content: center;
-    min-height: 44px;
   }
 }
 
@@ -2184,4 +2117,79 @@ body.ks-pdp-buybar-on #goTop { bottom: calc(var(--ks-pdp-buybar-h, 72px) + 76px)
   .ks-product-page details > summary {
     list-style: none;
   }
+}
+
+/* KS-A04-PDP-UX-2A (04/12/2026) - schede "Simili", "Correlati" e "Visti di recente" della scheda prodotto come quelle della HOME. */
+/* PDP-UX-2A: carrello, preferiti, vista rapida e confronta in una fila in fondo alla scheda, mai sopra la foto, sempre visibili
+   (il tema da 1200 px le mostra solo al passaggio del mouse; sui touch il carrello era nascosto), bersagli da 44 px. Quante ne
+   stanno dipende dalla larghezza della fila, come in HOME: da 200 px quattro, da 148 px tre (senza Confronta), sotto carrello e
+   preferiti. Il carrello ha il colore d'accento dell'azienda; al passaggio l'accento piu scuro (il tema impone il nero con !important). */
+.ks-product-list-section .ks-card-secondary-actions {
+  container: ks-pdp-actions / inline-size;
+  margin-top: auto;
+}
+.ks-product-list-section .ks-card-secondary-actions .list-product-btn {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  z-index: auto;
+}
+.ks-product-list-section .ks-card-secondary-actions .list-product-btn > li {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: none;
+}
+.ks-product-list-section .ks-card-secondary-actions .box-icon {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #E6EAEE;
+  box-shadow: none;
+  color: #2D3742;
+}
+.ks-product-list-section .ks-card-secondary-actions .box-icon .icon {
+  font-size: 16px;
+}
+.ks-product-list-section .ks-card-secondary-actions .box-icon:hover {
+  color: #fff;
+}
+.ks-product-list-section .ks-card-secondary-actions .ks-pdp-cart-action .box-icon {
+  border-color: var(--primary-2, #D80027);
+  background-color: var(--primary-2, #D80027);
+  color: var(--ks-on-accent, #fff);
+}
+.ks-product-list-section .ks-card-secondary-actions .ks-pdp-cart-action .box-icon:hover {
+  border-color: var(--primary-hover, #B8001F);
+  background-color: var(--primary-hover, #B8001F) !important;
+  color: var(--ks-on-accent, #fff);
+}
+.ks-product-list-section .ks-card-secondary-actions .box-icon:focus-visible {
+  outline: 3px solid var(--focus-ring, #B8001F);
+  outline-offset: 2px;
+}
+@container ks-pdp-actions (max-width: 199.98px) {
+  .ks-product-list-section .ks-card-secondary-actions .list-product-btn > li:has(> .js-ks-compare) { display: none; }
+}
+@container ks-pdp-actions (max-width: 147.98px) {
+  .ks-product-list-section .ks-card-secondary-actions .list-product-btn > li:has(> .js-ks-quickview) { display: none; }
+}
+@media (forced-colors: active) {
+  .ks-product-list-section .ks-card-secondary-actions .box-icon { border: 1px solid ButtonText; }
+}
+
+/* Titolo quasi nero come in HOME e nel catalogo (decisione del PO 04/12/2026), sottolineato al passaggio; il tema impone il blu
+   (.text-secondary) e il rosso al passaggio (.link:hover) con !important. Le tre righe riservate del tema restano. */
+.ks-product-list-section .ks-card-title,
+.ks-product-list-section .ks-card-title:visited {
+  color: #1F2933 !important;
+}
+.ks-product-list-section .ks-card-title:hover,
+.ks-product-list-section .ks-card-title:focus-visible {
+  color: #1F2933 !important;
+  text-decoration: underline;
 }

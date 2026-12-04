@@ -10,7 +10,7 @@
 
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/drift-basic.min.css") %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/photoswipe.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261203-refurb-badge-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-collapsible.css") %>?v=20261121-pdp-collapsible-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-offer-box.css") %>?v=20261121-pdp-offer-box-1a" />
 
@@ -608,33 +608,6 @@
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                     </a>
-                                    <ul class="list-product-btn">
-                                        <li class="ks-pdp-cart-action">
-                                            <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip tooltip-left js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
-                                                <span class="icon icon-cart-2" aria-hidden="true"></span>
-                                                <span class="tooltip">Acquista</span>
-                                            </button>
-                                        </li>
-                                        <li class="d-none d-sm-block wishlist">
-                                            <a href='<%# Eval("WishlistUrl") %>' class="box-icon btn-icon-action hover-tooltip tooltip-left js-ks-wishlist-link" aria-label="Aggiungi a wishlist">
-                                                <span class="icon icon-heart2"></span>
-                                                <span class="tooltip">Wishlist</span>
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="#quickView" data-bs-toggle="modal" class="box-icon quickview btn-icon-action hover-tooltip tooltip-left js-ks-quickview" <%# Eval("QuickViewAttrs") %> aria-label="Vista rapida">
-                                                <span class="icon icon-view"></span>
-                                                <span class="tooltip">Vista rapida</span>
-                                            </a>
-                                        </li>
-                                        <li class="d-none d-sm-block">
-                                            <a href="#compare" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare" class="box-icon btn-icon-action hover-tooltip tooltip-left js-ks-compare" <%# Eval("CompareAttrs") %> aria-label="Confronta">
-                                                <span class="icon icon-compare1"></span>
-                                                <span class="tooltip">Confronta</span>
-                                            </a>
-                                        </li>
-                                    </ul>
-
                                     <%# Eval("PromotionBadgeHtml") %>
                                 </div>
 
@@ -651,17 +624,33 @@
                                         <%# Eval("PromotionSummaryHtml") %>
                                         <%# Eval("AvailabilityHtml") %>
                                     </div>
-
-                                    <button type="submit" <%# Eval("PrimaryNativeCartAttributes") %> class="tf-btn text-white w-100 ks-mobile-card-buy-cta js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
-                                        <span class="icon-cart-2" aria-hidden="true"></span>
-                                        <span>Acquista</span>
-                                    </button>
-
-                                    <div class="card-product-btn">
-                                        <a class="tf-btn btn-line w-100" href='<%# Eval("Url") %>'>
-                                            <span>Vedi prodotto</span>
-                                            <i class="icon-view"></i>
-                                        </a>
+                                    <div class="ks-card-secondary-actions">
+                                        <ul class="list-product-btn" aria-label="Azioni prodotto">
+                                            <li class="ks-pdp-cart-action">
+                                                <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
+                                                    <span class="icon icon-cart-2" aria-hidden="true"></span>
+                                                    <span class="tooltip">Acquista</span>
+                                                </button>
+                                            </li>
+                                            <li class="wishlist">
+                                                <a href='<%# Eval("WishlistUrl") %>' class="box-icon btn-icon-action hover-tooltip js-ks-wishlist-link" aria-label="Aggiungi a wishlist">
+                                                    <span class="icon icon-heart2"></span>
+                                                    <span class="tooltip">Wishlist</span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="#quickView" data-bs-toggle="modal" class="box-icon quickview btn-icon-action hover-tooltip js-ks-quickview" <%# Eval("QuickViewAttrs") %> aria-label="Vista rapida">
+                                                    <span class="icon icon-view"></span>
+                                                    <span class="tooltip">Vista rapida</span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="#compare" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare" class="box-icon btn-icon-action hover-tooltip js-ks-compare" <%# Eval("CompareAttrs") %> aria-label="Confronta">
+                                                    <span class="icon icon-compare1"></span>
+                                                    <span class="tooltip">Confronta</span>
+                                                </a>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
@@ -710,33 +699,6 @@
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                     </a>
-                                    <ul class="list-product-btn">
-                                        <li class="ks-pdp-cart-action">
-                                            <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip tooltip-left js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
-                                                <span class="icon icon-cart-2" aria-hidden="true"></span>
-                                                <span class="tooltip">Acquista</span>
-                                            </button>
-                                        </li>
-                                        <li class="d-none d-sm-block wishlist">
-                                            <a href='<%# Eval("WishlistUrl") %>' class="box-icon btn-icon-action hover-tooltip tooltip-left js-ks-wishlist-link" aria-label="Aggiungi a wishlist">
-                                                <span class="icon icon-heart2"></span>
-                                                <span class="tooltip">Wishlist</span>
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="#quickView" data-bs-toggle="modal" class="box-icon quickview btn-icon-action hover-tooltip tooltip-left js-ks-quickview" <%# Eval("QuickViewAttrs") %> aria-label="Vista rapida">
-                                                <span class="icon icon-view"></span>
-                                                <span class="tooltip">Vista rapida</span>
-                                            </a>
-                                        </li>
-                                        <li class="d-none d-sm-block">
-                                            <a href="#compare" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare" class="box-icon btn-icon-action hover-tooltip tooltip-left js-ks-compare" <%# Eval("CompareAttrs") %> aria-label="Confronta">
-                                                <span class="icon icon-compare1"></span>
-                                                <span class="tooltip">Confronta</span>
-                                            </a>
-                                        </li>
-                                    </ul>
-
                                     <%# Eval("PromotionBadgeHtml") %>
                                 </div>
 
@@ -753,17 +715,33 @@
                                         <%# Eval("PromotionSummaryHtml") %>
                                         <%# Eval("AvailabilityHtml") %>
                                     </div>
-
-                                    <button type="submit" <%# Eval("PrimaryNativeCartAttributes") %> class="tf-btn text-white w-100 ks-mobile-card-buy-cta js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
-                                        <span class="icon-cart-2" aria-hidden="true"></span>
-                                        <span>Acquista</span>
-                                    </button>
-
-                                    <div class="card-product-btn">
-                                        <a class="tf-btn btn-line w-100" href='<%# Eval("Url") %>'>
-                                            <span>Vedi prodotto</span>
-                                            <i class="icon-view"></i>
-                                        </a>
+                                    <div class="ks-card-secondary-actions">
+                                        <ul class="list-product-btn" aria-label="Azioni prodotto">
+                                            <li class="ks-pdp-cart-action">
+                                                <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
+                                                    <span class="icon icon-cart-2" aria-hidden="true"></span>
+                                                    <span class="tooltip">Acquista</span>
+                                                </button>
+                                            </li>
+                                            <li class="wishlist">
+                                                <a href='<%# Eval("WishlistUrl") %>' class="box-icon btn-icon-action hover-tooltip js-ks-wishlist-link" aria-label="Aggiungi a wishlist">
+                                                    <span class="icon icon-heart2"></span>
+                                                    <span class="tooltip">Wishlist</span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="#quickView" data-bs-toggle="modal" class="box-icon quickview btn-icon-action hover-tooltip js-ks-quickview" <%# Eval("QuickViewAttrs") %> aria-label="Vista rapida">
+                                                    <span class="icon icon-view"></span>
+                                                    <span class="tooltip">Vista rapida</span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="#compare" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare" class="box-icon btn-icon-action hover-tooltip js-ks-compare" <%# Eval("CompareAttrs") %> aria-label="Confronta">
+                                                    <span class="icon icon-compare1"></span>
+                                                    <span class="tooltip">Confronta</span>
+                                                </a>
+                                            </li>
+                                        </ul>
                                     </div>
                                 </div>
                             </div>
@@ -832,33 +810,6 @@
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                     </a>
-                                    <ul class="list-product-btn">
-                                        <li class="ks-pdp-cart-action">
-                                            <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip tooltip-left js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
-                                                <span class="icon icon-cart-2" aria-hidden="true"></span>
-                                                <span class="tooltip">Acquista</span>
-                                            </button>
-                                        </li>
-                                        <li class="d-none d-sm-block wishlist">
-                                            <a href='<%# Eval("WishlistUrl") %>' class="box-icon btn-icon-action hover-tooltip tooltip-left js-ks-wishlist-link" aria-label="Aggiungi a wishlist">
-                                                <span class="icon icon-heart2"></span>
-                                                <span class="tooltip">Wishlist</span>
-                                            </a>
-                                        </li>
-                                        <li>
-                                            <a href="#quickView" data-bs-toggle="modal" class="box-icon quickview btn-icon-action hover-tooltip tooltip-left js-ks-quickview" <%# Eval("QuickViewAttrs") %> aria-label="Vista rapida">
-                                                <span class="icon icon-view"></span>
-                                                <span class="tooltip">Vista rapida</span>
-                                            </a>
-                                        </li>
-                                        <li class="d-none d-sm-block">
-                                            <a href="#compare" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare" class="box-icon btn-icon-action hover-tooltip tooltip-left js-ks-compare" <%# Eval("CompareAttrs") %> aria-label="Confronta">
-                                                <span class="icon icon-compare1"></span>
-                                                <span class="tooltip">Confronta</span>
-                                            </a>
-                                        </li>
-                                    </ul>
-
                                     <%# Eval("PromotionBadgeHtml") %>
                                 </div>
 
@@ -875,10 +826,34 @@
                                         <%# Eval("PromotionSummaryHtml") %>
                                         <%# Eval("AvailabilityHtml") %>
                                     </div>
-                                    <button type="submit" <%# Eval("PrimaryNativeCartAttributes") %> class="tf-btn text-white w-100 ks-mobile-card-buy-cta js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
-                                        <span class="icon-cart-2" aria-hidden="true"></span>
-                                        <span>Acquista</span>
-                                    </button>
+                                    <div class="ks-card-secondary-actions">
+                                        <ul class="list-product-btn" aria-label="Azioni prodotto">
+                                            <li class="ks-pdp-cart-action">
+                                                <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
+                                                    <span class="icon icon-cart-2" aria-hidden="true"></span>
+                                                    <span class="tooltip">Acquista</span>
+                                                </button>
+                                            </li>
+                                            <li class="wishlist">
+                                                <a href='<%# Eval("WishlistUrl") %>' class="box-icon btn-icon-action hover-tooltip js-ks-wishlist-link" aria-label="Aggiungi a wishlist">
+                                                    <span class="icon icon-heart2"></span>
+                                                    <span class="tooltip">Wishlist</span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="#quickView" data-bs-toggle="modal" class="box-icon quickview btn-icon-action hover-tooltip js-ks-quickview" <%# Eval("QuickViewAttrs") %> aria-label="Vista rapida">
+                                                    <span class="icon icon-view"></span>
+                                                    <span class="tooltip">Vista rapida</span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="#compare" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare" class="box-icon btn-icon-action hover-tooltip js-ks-compare" <%# Eval("CompareAttrs") %> aria-label="Confronta">
+                                                    <span class="icon icon-compare1"></span>
+                                                    <span class="tooltip">Confronta</span>
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </div>
                             </div>
                             </div>

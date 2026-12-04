@@ -245,7 +245,7 @@
         <script src="<%= ThemeManager.Asset("js/ks-departments-bar.js") %>?v=20261114-dept-nav1a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-footer-accordion.js") %>?v=20261116-footer-accordion1a"></script>
         <asp:Literal ID="litCartStateScript" runat="server" EnableViewState="false" />
-        <script src="<%= ThemeManager.Asset("js/keepstore-cart-state.js") %>?v=20261204-home-redesign-2c"></script>
+        <script src="<%= ThemeManager.Asset("js/keepstore-cart-state.js") %>?v=20261204-pdp-ux-2a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-minicart-quantity.js") %>?v=20261023-mini-quantity-1a"></script>
         <asp:ContentPlaceHolder ID="ScriptsContent" runat="server" />
 

@@ -2740,10 +2740,14 @@ Partial Class articolo
         End Try
     End Sub
 
+    ' PDP-UX-2A: la striscia scorre all'infinito clonando gli elementi (main.js, clone 2; ogni marchio almeno 150 px + 30 di spazio):
+    ' con pochi marchi la ripetizione si vede da ferma ("LIFE LIFE"). Da 7 marchi la fila riempie il contenitore da 1200 px.
+    Private Const BrandStripMinimumBrands As Integer = 7
+
     Private Sub BindBrandCarousel(row As DataRow)
         Try
             Dim items As List(Of BrandItem) = LoadBrandItems(row, 12)
-            If items Is Nothing OrElse items.Count = 0 Then
+            If items Is Nothing OrElse items.Count < BrandStripMinimumBrands Then
                 phBrands.Visible = False
                 Return
             End If
@@ -2777,7 +2781,9 @@ Partial Class articolo
     Private Function LoadRecentlyViewedProducts(row As DataRow, maxItems As Integer) As List(Of RelatedItem)
         Dim results As New List(Of RelatedItem)()
         Dim orderedIds As List(Of Integer) = GetMergedRecentlyViewedIds(100)
-        If Not orderedIds.Contains(_id) Then orderedIds.Insert(0, _id)
+        orderedIds.RemoveAll(Function(recentId) recentId = _id)
+        ' PDP-UX-2A: il prodotto aperto non compare fra i suoi "Visti di recente" (TrackRecentlyViewed lo ha gia scritto in sessione);
+        ' tolto prima della query e del limite, cosi restano fino a maxItems altri prodotti. Senza altri prodotti la sezione non compare.
 
         Dim safeIds As New List(Of Integer)()
         For Each idVal As Integer In orderedIds
@@ -2813,11 +2819,6 @@ Partial Class articolo
 
         Dim deduped As New List(Of RelatedItem)()
         AddUniqueRelatedItems(deduped, results, maxItems)
-
-        If deduped.Count = 0 AndAlso row IsNot Nothing Then
-            Dim currentItem As RelatedItem = BuildCurrentRelatedItem(row)
-            If currentItem IsNot Nothing Then deduped.Add(currentItem)
-        End If
 
         Return deduped
     End Function
