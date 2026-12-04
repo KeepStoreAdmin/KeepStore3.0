@@ -122,7 +122,8 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($f.css -notmatch 'body\.ks-pdp-buybar-on #goTop \{ bottom: calc\(var\(--ks-pdp-buybar-h, 72px\) \+ 76px\); \}') { $fail.Add('A10 goTop non spostato sopra il pulsante con la barra d''acquisto') }
     if ($f.uicss -notmatch '(?s)@media print \{\s*\.ks-wa-contact \{ display: none !important; \}') { $fail.Add('A10 pulsante fisso in stampa') }
     # A11 stampa: blocco dedicato in coda, niente selettore nudo header, galleria ferma, elementi fissi e di acquisto nascosti
-    $print = Get-Between $f.css '/* KS-PDP-PRINT-A4-1A:' "`0"
+    # Il blocco di stampa finisce al blocco successivo (/* KS-A04-...), non alla fine del file.
+    $print = Get-Between $f.css '/* KS-PDP-PRINT-A4-1A:' '/* KS-A04-'
     if ($print -notmatch '(?s)@page \{[^}]*size: A4 portrait;[^}]*\}\s*@media print \{') { $fail.Add('A11 blocco di stampa assente') }
     foreach ($sel in '.tf-header', '.tf-footer', '.ks-pdp-toc', '.ks-pdp-tools', '.product-box-btn', '.product-quantity', '.ks-review-form-wrap', '.ks-product-list-section', '#goTop', '.ks-pdp-buybar', '.ks-cart-feedback-toast', '#preload', '.offcanvas', '.modal', '.ks-wa-contact') { if ($print -notmatch ('(?m)^\s*' + [regex]::Escape($sel) + '\s*[,{]')) { $fail.Add('A11 in stampa resta ' + $sel) } }
     if ($print -match '(?m)^\s*(header|footer|nav)\s*[,{]') { $fail.Add('A11 selettore nudo che toglie i titoli delle sezioni') }
@@ -144,7 +145,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($j -notmatch 'showManualCopy\(\)') { $fail.Add('A12 copia fallita senza campo da copiare a mano') }
     if ($j -match 'fetch\(|XMLHttpRequest|sendBeacon|document\.write|innerHTML') { $fail.Add('A12 script con rete o HTML dinamico') }
     if ($a -notmatch 'js/ks-pdp-tools\.js"\) %>\?v=20261118-pdp-tools1a"') { $fail.Add('A12 script non caricato') }
-    if ($a -notmatch 'css/product-ui\.css"\) %>\?v=(?:20261203-refurb-badge-1a|20261204-pdp-ux-2a)"') { $fail.Add('A12 sigla del foglio di stile') }
+    if ($a -notmatch 'css/product-ui\.css"\) %>\?v=(?:20261203-refurb-badge-1a|20261204-pdp-ux-2a|20261204-pdp-ux-2b)"') { $fail.Add('A12 sigla del foglio di stile') }
     if ($m -notmatch 'css/ks-ui\.css"\) & "\?v=20261118-h1-legacy1a"') { $fail.Add('A12 sigla di ks-ui.css') }
 
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
@@ -269,7 +270,7 @@ $mutants = @(
     @{ Id = 'M31_JS_NETWORK'; File = 'js'; Old = 'window.print()'; New = "fetch('/x'); window.print()" },
     @{ Id = 'M32_ABORT_AS_ERROR'; File = 'js'; Old = "if (error && error.name === 'AbortError') { return; }"; New = '' },
     @{ Id = 'M33_PRINT_OPENS_SHARE'; File = 'js'; Old = "details:not([open]):not([data-ks-pdp-share])"; New = "details:not([open])" },
-    @{ Id = 'M34_OLD_BUSTER'; File = 'aspx'; Old = 'css/product-ui.css") %>?v=20261204-pdp-ux-2a"'; New = 'css/product-ui.css") %>?v=20261118-pdp-sections1a"' },
+    @{ Id = 'M34_OLD_BUSTER'; File = 'aspx'; Old = 'css/product-ui.css") %>?v=20261204-pdp-ux-2b"'; New = 'css/product-ui.css") %>?v=20261118-pdp-sections1a"' },
     @{ Id = 'M35_MASTER_NAMES_TABLE'; File = 'mastervb'; Old = 'Private Sub BindWhatsAppContact'; New = "' social_buttons`r`n    Private Sub BindWhatsAppContact" }
 )
 $behaviourMutants = @(

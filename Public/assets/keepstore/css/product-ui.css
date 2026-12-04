@@ -2193,3 +2193,101 @@ body.ks-pdp-buybar-on #goTop { bottom: calc(var(--ks-pdp-buybar-h, 72px) + 76px)
   color: #1F2933 !important;
   text-decoration: underline;
 }
+
+/* KS-A04-PDP-UX-2B (04/12/2026): parte alta della scheda prodotto. Telefono: strumenti in riquadri uguali e compatti
+   (avvisami primo e a tutta riga, gli altri in riga: tre da 360 px, due piu uno a 320; etichette intere), meno bianco
+   sopra la foto e prima delle sezioni. Tutte le larghezze: niente filetto orfano a fine riga in Codice / EAN / Marca
+   (solo spazio, nessun ritaglio che tagli il focus), furgone allineato alla prima riga della disponibilita.
+   Regole del telefono solo a schermo: in stampa la pagina A4 e larga circa 700 px. */
+.ks-product-page .product-info-rate-wrap > li {
+  padding-right: 0;
+}
+
+.ks-product-page .product-info-rate-wrap > li::after {
+  content: none;
+}
+
+.ks-product-page .ks-pdp-availability-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ks-product-page .ks-pdp-availability-line > .icon-delivery-2 {
+  flex: 0 0 auto;
+  margin-top: 7px;
+}
+
+.ks-product-page .ks-pdp-availability-line > .ks-availability {
+  margin-top: 0;
+  min-width: 0;
+}
+
+.ks-product-page .ks-pdp-availability-line > .ks-availability--numeric {
+  flex: 1 1 auto;
+}
+
+@media screen {
+  .ks-product-page .product-info-rate-wrap {
+    gap: 4px 16px;
+  }
+
+  .ks-product-page .product-info-rate-wrap > .star-review {
+    flex-basis: 100%;
+  }
+}
+
+@media screen and (max-width: 767.98px) {
+  .ks-product-page > section.tf-sp-2 {
+    padding-top: 16px;
+    padding-bottom: 0;
+  }
+
+  .ks-product-page > section.ks-pdp-sections {
+    padding-top: 24px;
+  }
+
+  .ks-pdp-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .ks-pdp-tools > .ks-pdp-tool,
+  .ks-pdp-tools > .ks-pdp-share {
+    flex: 1 1 88px;
+    min-width: 0;
+  }
+
+  .ks-pdp-tools > .ks-pdp-tool--notify,
+  .ks-pdp-tools > .ks-pdp-share[open] {
+    flex-basis: 100%;
+  }
+
+  .ks-pdp-tools > .ks-pdp-share {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ks-pdp-tools > .ks-pdp-share > summary {
+    flex: 1 0 auto;
+  }
+
+  .ks-pdp-tools .ks-pdp-tool:not(.ks-pdp-tool--notify) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 64px;
+    padding: 8px 6px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .ks-pdp-tools .ks-pdp-tool:not(.ks-pdp-tool--notify) .ks-pdp-tool__text {
+    align-items: center;
+    padding: 0;
+  }
+}

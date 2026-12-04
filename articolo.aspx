@@ -10,7 +10,7 @@
 
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/drift-basic.min.css") %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/photoswipe.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2b" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-collapsible.css") %>?v=20261121-pdp-collapsible-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-offer-box.css") %>?v=20261121-pdp-offer-box-1a" />
 
@@ -177,8 +177,8 @@
                                             </div>
                                             <p class="body-text-3 text-main-2"><asp:Literal ID="litPriceDisplayLabel" runat="server" Mode="Encode" /></p>
                                             <asp:Literal ID="litOfferLine" runat="server" EnableViewState="false" />
-                                            <p>
-                                                <i class="icon-delivery-2"></i>
+                                            <p class="ks-pdp-availability-line">
+                                                <i class="icon-delivery-2" aria-hidden="true"></i>
                                                 <asp:Literal ID="litBuyBoxAvailability" runat="server" />
                                             </p>
                                         </div>
@@ -274,10 +274,10 @@
                                         </div>
 
                                         <nav class="ks-pdp-tools" aria-label="Strumenti della scheda">
-                                            <asp:HyperLink ID="lnkToolInfo" runat="server" CssClass="ks-pdp-tool" EnableViewState="false"><svg class="ks-pdp-tool__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9h6M9 12h4"/></svg><span class="ks-pdp-tool__text"><span class="ks-pdp-tool__label">Richiedi informazioni</span><span class="ks-pdp-tool__hint"><asp:Literal ID="litToolInfoHint" runat="server" Mode="Encode" EnableViewState="false" /></span></span></asp:HyperLink>
                                             <asp:PlaceHolder ID="phToolNotify" runat="server" Visible="false">
                                                 <asp:HyperLink ID="lnkToolNotify" runat="server" CssClass="ks-pdp-tool ks-pdp-tool--notify" EnableViewState="false"><svg class="ks-pdp-tool__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z"/><path d="M10 21h4"/></svg><span class="ks-pdp-tool__text"><span class="ks-pdp-tool__label">Chiedi di essere avvisato</span><span class="ks-pdp-tool__hint"><asp:Literal ID="litToolNotifyHint" runat="server" Mode="Encode" EnableViewState="false" /></span></span></asp:HyperLink>
                                             </asp:PlaceHolder>
+                                            <asp:HyperLink ID="lnkToolInfo" runat="server" CssClass="ks-pdp-tool" EnableViewState="false"><svg class="ks-pdp-tool__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9h6M9 12h4"/></svg><span class="ks-pdp-tool__text"><span class="ks-pdp-tool__label">Richiedi informazioni</span><span class="ks-pdp-tool__hint"><asp:Literal ID="litToolInfoHint" runat="server" Mode="Encode" EnableViewState="false" /></span></span></asp:HyperLink>
                                             <asp:PlaceHolder ID="phToolShare" runat="server" Visible="false">
                                                 <details class="ks-pdp-share" data-ks-pdp-share>
                                                     <summary class="ks-pdp-tool"><svg class="ks-pdp-tool__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg><span class="ks-pdp-tool__text"><span class="ks-pdp-tool__label">Condividi</span></span></summary>
