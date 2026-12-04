@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PERF-2A — 04/12/2026 — SOURCE (catalogo piu leggero)
+
+**Esito: A. Livello L (aggiunta multipla al carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Coda del PO, punto 10. Misure sul LAB (sito pubblico non raggiungibile da qui): server HOME 0,7-0,85 s, catalogo ~1,05, ricerca 1,1-1,4, scheda ~1,2, carrello e contatti 0,13; dopo 10 minuti di inattivita +0,15-0,4 s una volta; HTML non compresso; catalogo 1,2 MB di cui ViewState 193-224 KB, fatto per lo piu del testo delle schede inline nascoste (sostituite da `ProductCard`) e rispedito a ogni postback.
+**Fatto.** `articoli.aspx`: `ViewStateMode="Disabled"` sul segnaposto della scheda inline, `Enabled` solo su `hfID`/`hfTCId` (identita lette da «Aggiungi selezionati»); `EnableViewState="false"` sui menu dei settori e sui Visti di recente (rigenerati a ogni richiesta). Nessun cambio al codice VB.
+**Revisioni.** Accolti da entrambi: identita dagli `hfID` inline (spegnere il ViewState con `EnableViewState` le avrebbe perse: mutazione dal vivo, carrello vuoto), lista riassociata a ogni postback, ViewState della pagina acceso (token anti-CSRF). Confermato Opus: spunte perse dopo un errore del server gia sulla stable (la mia prima misura era falsata: «abc» lo blocca il browser). Rimandati: ripristino delle spunte (CATALOG-MULTISELECT-KEEP-1A), filtri, menu doppio, cronometro (SITE-PERF-2B/2C), compressione (PO/Enzo).
+**Prove.** `Tools/Test-SitePerf2A.ps1`: rosso prima, 5 mutanti; LAB 1280: 12 schede complete, ViewState senza schede 193 -> 107 KB (pagina 2 208 -> 123, ricerca 162 -> 74, senza risultati 43,5 -> 33), errori senza spunte e con 99999 con messaggio e schede non duplicate, aggiunta multipla dalla pagina d'errore con quantita esatte, nessuna doppia aggiunta, nessun errore JavaScript.
+**Limiti.** LAB; tempi del server invariati; produzione e compressione non misurate.
+
 ## MOBILE-NAV-FLOW-1A — 04/12/2026 — SOURCE (navigazione da smartphone)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Coda del PO, punto 9. Prima (390, LAB): l'intestazione non ricompariva mai scorrendo (`ks-page-flags.js:97` imponeva `position:relative` sopra `header{position:sticky}` del tema), quindi per cercare, aprire il menu o il carrello dal fondo di un catalogo bisognava tornare in cima; in cima al catalogo l'intestazione (z 1500) copriva titolo e X del pannello Filtri; nei risultati il campo di ricerca era vuoto.

@@ -60,7 +60,7 @@
                         <div class="canvas-body">
                             <asp:Panel ID="pnlCatalogCategoryNav" runat="server" CssClass="facet-categories ks-catalog-category-nav" Visible="false">
                                 <h6 class="title fw-medium">Settori</h6>
-                                <asp:Literal ID="litCatalogCategoryNav" runat="server" />
+                                <asp:Literal ID="litCatalogCategoryNav" runat="server" EnableViewState="false" />
                             </asp:Panel>
 
                             <asp:Panel ID="ksFilters" runat="server">
@@ -237,7 +237,7 @@
                     <asp:Panel ID="pnlCatalogDepartmentsMobile" runat="server" Visible="false" CssClass="ks-catalog-category-nav ks-catalog-departments-mobile d-xl-none">
                         <details class="ks-catalog-departments">
                             <summary>Esplora i reparti</summary>
-                            <asp:Literal ID="litCatalogCategoryNavMobile" runat="server" />
+                            <asp:Literal ID="litCatalogCategoryNavMobile" runat="server" EnableViewState="false" />
                         </details>
                     </asp:Panel>
                     <div id="ksCatalogResults" class="tf-shop-control flex-wrap gap-10">
@@ -359,7 +359,7 @@
 
                             <ItemTemplate>
                                 <asp:PlaceHolder ID="phReplacementProductCard" runat="server" />
-                                <asp:PlaceHolder ID="phInlineProductCard" runat="server">
+                                <asp:PlaceHolder ID="phInlineProductCard" runat="server" ViewStateMode="Disabled">
                                 <div class='<%# CatalogCardCss(Container.DataItem) %>'>
                                     <div class="card-product-wrapper">
                                         <a href='<%# CatalogProductUrl(Container.DataItem) %>' class="product-img">
@@ -414,8 +414,8 @@
                                             <div class="ks-refurb-badge"><img src="/Public/assets/images/img/refurbished.png?v=20261203" alt="Ricondizionato" width="44" height="44" decoding="async" /></div>
                                         </asp:PlaceHolder>
 
-                                        <asp:HiddenField ID="hfID" runat="server" Value='<%# Eval("id") %>' />
-                                        <asp:HiddenField ID="hfTCId" runat="server" Value='<%# Eval("TCId") %>' />
+                                        <asp:HiddenField ID="hfID" runat="server" ViewStateMode="Enabled" Value='<%# Eval("id") %>' />
+                                        <asp:HiddenField ID="hfTCId" runat="server" ViewStateMode="Enabled" Value='<%# Eval("TCId") %>' />
                                     </div>
 
                                     <div class="card-product-info">
@@ -545,7 +545,7 @@
                         </div>
                         <div class="swiper tf-sw-products ks-recently-viewed-swiper">
                             <div class="swiper-wrapper" data-ks-recent-items>
-                                <asp:Repeater ID="rptCatalogRecentlyViewed" runat="server">
+                                <asp:Repeater ID="rptCatalogRecentlyViewed" runat="server" EnableViewState="false">
                                     <ItemTemplate>
                                         <div class="swiper-slide">
                                             <article class="card-product ks-catalog-card ks-recent-card">
