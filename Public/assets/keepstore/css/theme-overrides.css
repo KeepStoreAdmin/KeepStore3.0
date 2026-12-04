@@ -954,7 +954,6 @@ body.ks-page-home .ks-home-category-title {
   font-size: 12px;
   line-height: 1.25;
   font-weight: 700;
-  text-transform: uppercase;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -3375,41 +3374,112 @@ body.ks-page-home .ks-ai130-shell { grid-template-columns: minmax(0, 1fr); }
 }
 /* ===== KS-A04-HOME-VETRINA-1A - HOME piu corta su telefono: rail orizzontali, scheda offerta compatta. Desktop invariato. ===== */
 @media (max-width: 767.98px) {
-  /* Reparti: una fila scorrevole di riquadri compatti (prima 6 righe da due colonne). */
+  /* Reparti (HOME-REDESIGN-2B, prima una fila di card da 112 px: a 390 px se ne vedevano 3 su 16 senza alcun segno di scorrimento).
+     Da 7 reparti due righe scorrevoli: la colonna e una frazione della larghezza, quindi a ogni telefono 3 colonne intere e il bordo
+     della quarta (fino a 140 px: fra 576 e 767 px se ne vedono di piu); ordine per colonne, come il menu. Margine e spazio interno di 8 px: l'anello del focus (3 + 4 px) non viene tagliato. */
   body.ks-page-home #ksHomePage .ks-home-category-grid {
-    display: flex;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: min(calc((100% - 20px) / 3.4), 140px);
     gap: 10px;
     overflow-x: auto;
-    padding: 2px 2px 10px;
+    margin: 0 -8px;
+    padding: 8px 8px 12px;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
   body.ks-page-home #ksHomePage .ks-home-category-grid::-webkit-scrollbar { display: none; }
+  /* Con 1-6 reparti stanno tutti nello schermo: griglia ferma per righe (1, 2 o 3 colonne), niente da scorrere. */
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="1"] .ks-home-category-grid,
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="2"] .ks-home-category-grid,
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="3"] .ks-home-category-grid,
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="4"] .ks-home-category-grid,
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="5"] .ks-home-category-grid,
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="6"] .ks-home-category-grid {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="1"] .ks-home-category-grid { grid-template-columns: minmax(0, 1fr); }
+  body.ks-page-home #ksHomePage .ks-home-adaptive-discovery[data-ks-sector-count="2"] .ks-home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.ks-page-home #ksHomePage .ks-home-category-card {
-    flex: 0 0 112px;
+    min-width: 0;
     min-height: 0;
-    padding: 12px 8px;
+    padding: 10px 6px;
     scroll-snap-align: start;
   }
+  /* Nome intero: fino a 3 righe, a capo fra le parole (prima maiuscolo e 2 righe con i puntini, «CAVI E ADATTATORI...»). */
+  body.ks-page-home #ksHomePage .ks-home-category-title {
+    font-size: 12px;
+    font-weight: 600;
+    -webkit-line-clamp: 3;
+    overflow-wrap: break-word;
+  }
   body.ks-page-home #ksHomePage .ks-home-category-link { display: none; }
+  /* Intestazione dei reparti: titolo e «Vai al catalogo» sulla stessa riga (a capo se non c'e posto), senza il sottotitolo descrittivo;
+     meno spazio sotto, le categorie continuano il blocco (come da 768 px). */
+  body.ks-page-home #ksHomePage .ks-home-categories { padding-bottom: 12px; }
+  body.ks-page-home #ksHomePage .ks-home-categories .flat-title {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  body.ks-page-home #ksHomePage .ks-home-categories .flat-title p { display: none; }
+  body.ks-page-home #ksHomePage .ks-home-categories .flat-title .tf-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
 
-  /* Categorie dirette: rail di riquadri larghi quanto serve (prima 4 righe). */
+  /* Categorie dirette: pillole come sul desktop, su una fila scorrevole (prima riquadri da 188 px); titolo di 16 px, parte del blocco dei reparti. */
+  body.ks-page-home #ksHomePage .ks-home-direct-categories { padding-top: 0; }
+  body.ks-page-home #ksHomePage .ks-home-direct-categories .flat-title {
+    margin-bottom: 4px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  body.ks-page-home #ksHomePage .ks-home-direct-categories .flat-title h5 { font-size: 16px; line-height: 24px; }
   body.ks-page-home #ksHomePage .ks-home-direct-category-list {
     display: flex;
     flex-wrap: nowrap;
-    gap: 10px;
+    gap: 8px;
     overflow-x: auto;
-    padding: 2px 2px 10px;
+    margin: 0 -8px;
+    padding: 8px 8px 12px;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
   body.ks-page-home #ksHomePage .ks-home-direct-category-list::-webkit-scrollbar { display: none; }
   body.ks-page-home #ksHomePage .ks-home-direct-category-list > li {
-    flex: 0 0 188px;
+    flex: 0 0 auto;
     scroll-snap-align: start;
+  }
+  body.ks-page-home #ksHomePage .ks-home-direct-category-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 22px;
+    box-shadow: none;
+    white-space: nowrap;
+  }
+  body.ks-page-home #ksHomePage .ks-home-direct-category-name { grid-column: auto; font-size: 14px; line-height: 20px; }
+  /* Sul telefono la pillola mostra solo la categoria (con il reparto accanto i nomi lunghi andavano a capo e le pillole avevano altezze diverse). */
+  body.ks-page-home #ksHomePage .ks-home-direct-category-sector { display: none; }
+  body.ks-page-home #ksHomePage .ks-home-direct-category-arrow { align-self: center; margin-bottom: 0; }
+  /* Con il mouse la barra di scorrimento sottile resta visibile (senza, la fila si scorre solo con Maiusc + rotella). */
+  @media (pointer: fine) {
+    body.ks-page-home #ksHomePage .ks-home-category-grid,
+    body.ks-page-home #ksHomePage .ks-home-direct-category-list { scrollbar-width: thin; }
   }
 
   /* Griglie prodotto (novita, catalogo): rail con la scheda successiva che si intravede. */

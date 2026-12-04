@@ -51,11 +51,12 @@ function Test-ScopedToPhones([string]$css) {
 }
 function Test-Rails([string]$css) {
     $b = Get-RailBlock $css
-    return ($b -match '(?s)#ksHomePage \.ks-home-category-grid \{[^}]*display: flex;[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*scroll-snap-type: x proximity;' -and
-            $b -match '(?s)#ksHomePage \.ks-home-category-card \{[^}]*flex: 0 0 112px;[^}]*min-height: 0;[^}]*scroll-snap-align: start;' -and
+    # HOME-REDESIGN-2B: reparti su due righe scorrevoli (griglia a colonne; con 1-6 reparti griglia ferma, provata da Test-HomeRedesign2B)
+    return ($b -match '(?s)#ksHomePage \.ks-home-category-grid \{[^}]*display: grid;[^}]*grid-auto-flow: column;[^}]*overflow-x: auto;[^}]*scroll-snap-type: x proximity;' -and
+            $b -match '(?s)#ksHomePage \.ks-home-category-card \{[^}]*min-width: 0;[^}]*min-height: 0;[^}]*scroll-snap-align: start;' -and
             $b -match '#ksHomePage \.ks-home-category-link \{ display: none; \}' -and
             $b -match '(?s)#ksHomePage \.ks-home-direct-category-list \{[^}]*display: flex;[^}]*overflow-x: auto;' -and
-            $b -match '(?s)#ksHomePage \.ks-home-direct-category-list > li \{[^}]*flex: 0 0 188px;' -and
+            $b -match '(?s)#ksHomePage \.ks-home-direct-category-list > li \{[^}]*flex: 0 0 auto;' -and
             $b -match '(?s)#ksHomePage \.ks-home-product-grid \{[^}]*grid-auto-flow: column;[^}]*grid-template-columns: none;[^}]*grid-auto-columns: min\(64%, 236px\);[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory;' -and
             $b -match '(?s)#ksHomePage \.ks-home-collection-grid \{[^}]*display: flex;[^}]*overflow-x: auto;' -and
             $b -match '(?s)#ksHomePage \.ks-home-collection-grid > \* \{[^}]*flex: 0 0 min\(78%, 280px\);')
@@ -89,7 +90,7 @@ function Test-BestSwiper([string]$aspx) {
     return ($aspx -match 'data-pagination-lg="4" data-grid="1" data-grid-mobile="1">')
 }
 function Test-Busters([string]$master) {
-    return ($master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:home-vetrina2a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2a)"' -and $master -match 'js/carousel\.js"\) %>\?v=20261114-home-vetrina1a')
+    return ($master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:home-vetrina2a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2[ab])"' -and $master -match 'js/carousel\.js"\) %>\?v=20261114-home-vetrina1a')
 }
 
 $css = Read-Repo 'Public\assets\keepstore\css\theme-overrides.css'
@@ -110,13 +111,13 @@ Assert-Source $noNames 'S09_NO_TEMPLATE_OR_CUSTOMER_NAME_IN_THE_NEW_CSS'
 
 # ---- mutazioni -----------------------------------------------------------------
 $m = Mutate-Text $css '@media (max-width: 767.98px) {
-  /* Reparti: una fila scorrevole' '@media (max-width: 1199.98px) {
-  /* Reparti: una fila scorrevole' 'M01'
+  /* Reparti (HOME-REDESIGN-2B' '@media (max-width: 1199.98px) {
+  /* Reparti (HOME-REDESIGN-2B' 'M01'
 Assert-Detected (Test-ScopedToPhones $m -and $true) 'M01_RAILS_WOULD_ALSO_APPLY_ON_TABLET_AND_DESKTOP'
-$m = Mutate-Text $css '  body.ks-page-home #ksHomePage .ks-home-category-card {
-    flex: 0 0 112px;' '  body.ks-page-home #ksHomePage .ks-home-category-card {
-    flex: 1 1 112px;' 'M02'
-Assert-Detected (Test-Rails $m) 'M02_DEPARTMENT_TILES_SHRINK_INSTEAD_OF_SCROLLING'
+$m = Mutate-Text $css '    grid-auto-flow: column;
+    grid-template-columns: none;' '    grid-auto-flow: row;
+    grid-template-columns: none;' 'M02'
+Assert-Detected (Test-Rails $m) 'M02_DEPARTMENTS_STACK_INSTEAD_OF_SCROLLING'
 $m = Mutate-Text $css 'grid-auto-columns: min(64%, 236px);' 'grid-auto-columns: 1fr;' 'M03'
 Assert-Detected (Test-Rails $m) 'M03_PRODUCT_RAIL_WITHOUT_PEEKING_NEXT_CARD'
 $m = Mutate-Text $css 'scroll-snap-type: x mandatory;' 'scroll-snap-type: none;' 'M04'

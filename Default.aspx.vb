@@ -2252,9 +2252,8 @@ Partial Public Class _Default
 
     Protected Function RenderHomeSectorMedia(ByVal imgUrl As Object, ByVal description As Object) As String
         Dim resolved As String = Convert.ToString(imgUrl).Trim()
-        Dim alt As String = SafeText(description)
         If Not String.IsNullOrWhiteSpace(resolved) Then
-            Return "<img class='lazyload' src='" & SafeText(resolved) & "' data-src='" & SafeText(resolved) & "' alt='" & alt & "' loading='lazy' />"
+            Return "<img class='lazyload' src='" & SafeText(resolved) & "' data-src='" & SafeText(resolved) & "' alt='' loading='lazy' />"
         End If
         Return "<span class='ks-home-category-initial' aria-hidden='true'>" & HomeSectorInitial(description) & "</span>"
     End Function
