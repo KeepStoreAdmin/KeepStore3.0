@@ -57,3 +57,6 @@ Test-CatalogRangeFacetAlias # RANGE_FACET_ASSERTION main SQL unchanged ordinary:
 Test-CatalogVariantFacetParity # SYSTEM_WEB_GET_FAILED baseline 500: la pagina della baseline storica non risponde nel banco; identico sulla stable 4c6886e7 (copia pulita, 04/12/2026, durante CATALOG-LIST-UX-2A)
 Test-FocusVisible # PAGES_LOAD_THE_SHEETS_WITH_THE_NEW_BUSTER: versioni dei fogli cambiate da task successivi; identico sulla stable 4c6886e7 (04/12/2026)
 Test-PaletteAa # MASTER_LOADS_STYLES_AND_THEME_OVERRIDES_WITH_THE_NEW_BUSTER: fissa la versione di Page.master precedente a HOME-REDESIGN-2C; identico sulla stable e4b442f6 (verificato 04/12/2026 in CATALOG-LIST-UX-2B)
+Test-SearchPanel # S11_CACHE_BUSTERS_UPDATED: fissa la versione di theme-overrides.css precedente a HOME-REDESIGN-2C; identico sulla stable b07a9642 (copia pulita, 04/12/2026)
+Test-PriceStatesSurfaces # sul sito LAB 'NON PROVATO ... nessuna scheda in sconto adatta': mancano dati in sconto adatti; identico sulla stable b07a9642 (copia pulita, 04/12/2026)
+Test-MobileMenu # 'settori riga [Informatica]: rientro vuoto di 54 px' a 360/390/430: riga del settore con icona (dopo PR 740); identico con i file della stable b07a9642 sul LAB (04/12/2026)

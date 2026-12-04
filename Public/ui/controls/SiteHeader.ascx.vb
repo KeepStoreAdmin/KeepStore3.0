@@ -40,7 +40,21 @@ Partial Class SiteHeader
         If Not IsPostBack Then
             BindHeaderData()
             DispatchNativeMobileSearch()
+            FillSearchBoxesFromQuery()
         End If
+    End Sub
+
+    ' Nei risultati del catalogo il campo mostra la parola cercata (stesso testo di articoli.aspx.vb: q, 80 caratteri, senza #up).
+    ' Solo nel GET iniziale: nei postback il campo tiene cio che il cliente ha scritto. TextBox.Text codifica da se.
+    Private Sub FillSearchBoxesFromQuery()
+        If Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) OrElse
+            Not String.Equals(Request.AppRelativeCurrentExecutionFilePath, "~/articoli.aspx", StringComparison.OrdinalIgnoreCase) Then Return
+        Dim text As String = If(Request.QueryString("q"), String.Empty).Trim()
+        If text.Length > 80 Then text = text.Substring(0, 80)
+        text = text.Replace("%23up", "").Replace("#up", "")
+        If text.Length = 0 Then Return
+        tbCerca.Text = text
+        tbCercaMobile.Text = text
     End Sub
 
     Private Sub DispatchNativeMobileSearch()
