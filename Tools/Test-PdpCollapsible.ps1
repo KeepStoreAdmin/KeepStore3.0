@@ -76,10 +76,10 @@ function Invoke-Phone($browser) {
     $b2 = Read-State $browser
     if ([string](Sec $b2 'prd-infor').expanded -ne 'false' -or [bool](Sec $b2 'prd-infor').bodyVisible) { $bad.Add('B Invio sul pulsante non chiude Informazioni') }
     if ([int]$b2.marker -ne 1) { $bad.Add('B Invio sul pulsante ha inviato la pagina') }
-    # tutte aperte: la pagina chiusa deve essere molto piu corta
+    # tutte aperte: la pagina chiusa deve essere molto piu corta (1200: da PDP-UX-2C le recensioni vuote sono senza riassunto e con il modulo chiuso, 1437 px misurati)
     Click-Toggle $browser 'prd-infor'; Click-Toggle $browser 'prd-review'
     $openH = [int](Read-State $browser).H
-    if ($openH - $closedH -lt 1500) { $bad.Add('B la pagina con le sezioni chiuse e piu corta di soli ' + ($openH - $closedH) + ' px (attesi almeno 1500)') }
+    if ($openH - $closedH -lt 1200) { $bad.Add('B la pagina con le sezioni chiuse e piu corta di soli ' + ($openH - $closedH) + ' px (attesi almeno 1200)') }
     Close-All $browser
     # C: il tocco sulla riga di aiuto apre
     $hit = [string](Invoke-KsJs $browser "(function(){var l=document.querySelector('#prd-infor .ks-pdp-section__lead');if(!l)return 'assente';l.scrollIntoView({block:'center'});var r=l.getBoundingClientRect();var e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(e){e.click();}return e?e.tagName:'';})()"); Start-Sleep -Milliseconds 400

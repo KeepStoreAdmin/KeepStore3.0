@@ -54,7 +54,7 @@ function Get-SourceProblems($t) {
     if ($t.pdp -notmatch ([regex]::Escape('<img src="' + $ImagePath + '?v=' + $Version + '" alt=""'))) { $p.Add('S4 articolo.aspx senza ?v o alt non vuoto') }
     # S5 versioni dei CSS e dimensione nella pagina prodotto
     if ($t.catalog -notmatch 'css/catalog-ui\.css"\) %>\?v=(?:20261203-refurb-badge-1a|20261204-catalog-list-ux-2[abc])') { $p.Add('S5 versione catalog-ui.css non aggiornata') }
-    if ($t.pdp -notmatch 'css/product-ui\.css"\) %>\?v=(?:20261203-refurb-badge-1a|20261204-pdp-ux-2a|20261204-pdp-ux-2b)') { $p.Add('S5 versione product-ui.css non aggiornata') }
+    if ($t.pdp -notmatch 'css/product-ui\.css"\) %>\?v=(?:20261203-refurb-badge-1a|20261204-pdp-ux-2a|20261204-pdp-ux-2b|20261204-pdp-ux-2c)') { $p.Add('S5 versione product-ui.css non aggiornata') }
     if ($t.pdpcss -notmatch '\.ks-refurbished-detail img\s*\{[^}]*height:\s*40px[^}]*width:\s*40px') { $p.Add('S5 immagine della pagina prodotto non 40 px') }
     return ,$p
 }

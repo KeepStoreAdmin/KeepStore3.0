@@ -3081,6 +3081,23 @@ Partial Class articolo
         End Try
     End Function
 
+    ' PDP-UX-2C: senza recensioni (o se la lettura fallisce) il riassunto "0 / 5" con le barre vuote non si mostra;
+    ' il modulo sta in un "details" chiuso che il server riapre dopo ogni invio rifiutato (impostato dopo LoadPage()).
+    Private _reviewSummaryHidden As Boolean
+    Private _reviewFormOpen As Boolean
+
+    Protected ReadOnly Property ReviewWidgetStateClass As String
+        Get
+            Return If(_reviewSummaryHidden, " ks-review-widget--empty", String.Empty)
+        End Get
+    End Property
+
+    Protected ReadOnly Property ReviewFormOpenAttribute As String
+        Get
+            Return If(_reviewFormOpen, " open", String.Empty)
+        End Get
+    End Property
+
     Private Sub BindProductReviews()
         SetReviewDefaults()
 
@@ -3118,6 +3135,7 @@ Partial Class articolo
 
             litReviewDistribution.Text = BuildReviewDistributionHtml(counts, reviewCount)
             phReviewEmpty.Visible = (reviewCount = 0)
+            _reviewSummaryHidden = (reviewCount = 0)
             rptProductReviews.DataSource = reviews
             rptProductReviews.DataBind()
 
@@ -3130,6 +3148,7 @@ Partial Class articolo
             KeepStoreLog.Error("articolo.aspx", "Errore BindProductReviews (id=" & _id.ToString() & ")", ex, HttpContext.Current)
             litReviewMessage.Text = BuildReviewMessage("warning", "Le recensioni non sono temporaneamente disponibili. Puoi continuare la navigazione e riprovare piu tardi.")
             phReviewEmpty.Visible = False
+            _reviewSummaryHidden = True
             rptProductReviews.DataSource = New List(Of ReviewItem)()
             rptProductReviews.DataBind()
         End Try
@@ -3145,6 +3164,7 @@ Partial Class articolo
         litHeaderReviewText.Text = "Nessuna recensione"
         litReviewMessage.Text = String.Empty
         phReviewEmpty.Visible = True
+        _reviewSummaryHidden = True
 
         If Not IsPostBack Then
             txtReviewName.Text = FirstNonEmpty(Convert.ToString(Session("Nome")), Convert.ToString(Session("NomeCliente")), Convert.ToString(Session("RagioneSociale")))
@@ -3248,6 +3268,7 @@ Partial Class articolo
         Try
             If Not ValidateReviewInput(rating, reviewerName, reviewerEmail, title, body, message) Then
                 LoadPage()
+                _reviewFormOpen = True
                 litReviewMessage.Text = BuildReviewMessage("danger", message)
                 Return
             End If
@@ -3256,6 +3277,7 @@ Partial Class articolo
 
             If IsDuplicateReview(_id, reviewerEmail, body) Then
                 LoadPage()
+                _reviewFormOpen = True
                 litReviewMessage.Text = BuildReviewMessage("warning", "Questa recensione risulta gia inserita di recente.")
                 Return
             End If
@@ -3292,6 +3314,7 @@ Partial Class articolo
         Catch ex As Exception
             KeepStoreLog.Error("articolo.aspx", "Errore salvataggio recensione (id=" & _id.ToString() & ")", ex, HttpContext.Current)
             LoadPage()
+            _reviewFormOpen = True
             litReviewMessage.Text = BuildReviewMessage("danger", "Non e stato possibile salvare la recensione. Riprova tra qualche minuto.")
         End Try
     End Sub

@@ -42,7 +42,7 @@ function Test-Markup([string]$aspx) {
     $info = $nav.IndexOf('<asp:HyperLink ID="lnkToolInfo"')
     return ($nav -ne '' -and $notify -ge 0 -and $info -gt $notify -and
             $aspx -match '(?s)<p class="ks-pdp-availability-line">\s*<i class="icon-delivery-2" aria-hidden="true"></i>\s*<asp:Literal ID="litBuyBoxAvailability" runat="server" />\s*</p>' -and
-            $aspx.Contains('css/product-ui.css") %>?v=20261204-pdp-ux-2b"'))
+            $aspx -match 'css/product-ui\.css"\) %>\?v=20261204-pdp-ux-2[bc]"')
 }
 # S02 stile: regole del blocco KS-A04-PDP-UX-2B.
 function Test-Style([string]$css) {
@@ -82,7 +82,7 @@ if ($script:failures -eq 0) {
     Detected (Test-Style (Mutate $css ".ks-product-page .product-info-rate-wrap > li::after {`n  content: none;" ".ks-product-page .product-info-rate-wrap > li::after {`n  content: `"`";" 'M05')) 'M05 filetto del tema ripristinato'
     Detected (Test-Style (Mutate $css ".ks-pdp-availability-line > .ks-availability {`n  margin-top: 0;" ".ks-pdp-availability-line > .ks-availability {`n  margin-top: 7px;" 'M06')) 'M06 margine della pillola ripristinato'
     Detected (Test-Style (Mutate $css "@media screen and (max-width: 767.98px) {`n  .ks-product-page > section.tf-sp-2" "@media (max-width: 767.98px) {`n  .ks-product-page > section.tf-sp-2" 'M07')) 'M07 regole del telefono anche in stampa'
-    Detected (Test-Markup (Mutate $aspx 'css/product-ui.css") %>?v=20261204-pdp-ux-2b"' 'css/product-ui.css") %>?v=20261204-pdp-ux-2a"' 'M08')) 'M08 versione del foglio invariata'
+    Detected (Test-Markup (Mutate $aspx 'css/product-ui.css") %>?v=20261204-pdp-ux-2c"' 'css/product-ui.css") %>?v=20261204-pdp-ux-2a"' 'M08')) 'M08 versione del foglio invariata'
     Detected (Test-Markup (Mutate $aspx '<p class="ks-pdp-availability-line">' '<p>' 'M09')) 'M09 riga del furgone senza classe'
     Detected (Test-Style (Mutate $css "    padding-top: 16px;`n    padding-bottom: 0;" "    padding-top: 16px;`n    padding-bottom: 50px;" 'M10')) 'M10 bianco prima delle sezioni ripristinato'
     Detected (Test-Style (Mutate $css ".ks-pdp-tools > .ks-pdp-tool--notify,`n  .ks-pdp-tools > .ks-pdp-share[open] {`n    flex-basis: 100%;" ".ks-pdp-tools > .ks-pdp-share[open] {`n    flex-basis: 100%;" 'M11')) 'M11 avvisami non a tutta riga'

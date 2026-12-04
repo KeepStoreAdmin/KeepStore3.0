@@ -10,7 +10,7 @@
 
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/drift-basic.min.css") %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/photoswipe.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2b" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2c" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-collapsible.css") %>?v=20261121-pdp-collapsible-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-offer-box.css") %>?v=20261121-pdp-offer-box-1a" />
 
@@ -329,12 +329,6 @@
                                             <img src='<%# Eval("Img") %>' data-src='<%# Eval("Img") %>' alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>' class="lazyload" />
                                         </a>
                                         <div class="content">
-                                            <div class="checkbox-item-wrap">
-                                                <label>
-                                                    <input type="checkbox" class="checkbox-item" checked="checked" disabled="disabled" />
-                                                    <span class="btn-checkbox"></span>
-                                                </label>
-                                            </div>
                                             <div class="box-name">
                                                 <p class="caption text-main-2 font-2 ks-card-category ks-pdp-card-category"><%# Server.HtmlEncode(Convert.ToString(Eval("CategoryName"))) %></p>
                                                 <a href='<%# Eval("Url") %>' class="prd-name body-md-2 text-secondary link fw-semibold ks-card-title ks-pdp-card-title">
@@ -347,13 +341,13 @@
                                     </div>
                                 </ItemTemplate>
                                 <SeparatorTemplate>
-                                    <span class="icon"><i class="icon-plus fs-28"></i></span>
+                                    <span class="icon" aria-hidden="true"><i class="icon-plus fs-28"></i></span>
                                 </SeparatorTemplate>
                             </asp:Repeater>
                             <div class="box-total-btn">
-                                <p class="body-text-3 text-center">Totale selezione: <span class="text-primary"><asp:Literal ID="litBundleTotal" runat="server" /></span></p>
-                                <button type="submit" id="MainContent_btnBundleAddToCart" <%= PdpBundleNativeCartAttributes %> class="tf-btn text-white js-ks-cart-context" aria-label="Acquista i prodotti selezionati" title="Acquista i prodotti selezionati">
-                                    Acquista selezionati
+                                <p class="body-text-3 text-center">Totale: <span class="text-primary"><asp:Literal ID="litBundleTotal" runat="server" /></span></p>
+                                <button type="submit" id="MainContent_btnBundleAddToCart" <%= PdpBundleNativeCartAttributes %> class="tf-btn text-white js-ks-cart-context" aria-label="Acquista tutti gli articoli del gruppo" title="Acquista tutti gli articoli del gruppo">
+                                    Acquista tutti
                                     <i class="icon-cart-2" aria-hidden="true"></i>
                                 </button>
                             </div>
@@ -497,7 +491,7 @@
                         <p class="ks-pdp-section__lead">Il parere dei clienti.</p>
                     </header>
                     <div class="ks-pdp-section__body flat-title-tab-product-des">
-                        <div class="ks-review-widget">
+                        <div class="ks-review-widget<%= ReviewWidgetStateClass %>">
                         <div class="tab-main tab-review flex-lg-nowrap">
                             <div class="tab-rating-wrap">
                                 <div class="rating-percent">
@@ -538,10 +532,13 @@
                                     </asp:Repeater>
                                     <div class="reply-comment style-1 ks-review-form-wrap">
                                         <h3 class="ks-pdp-review-form-title mb-2">Lascia una recensione</h3>
+                                        <details class="ks-review-form-details"<%= ReviewFormOpenAttribute %>>
+                                        <summary class="tf-btn btn-line ks-review-form-toggle">Scrivi una recensione</summary>
                                         <p class="body-text-3 text-main-2 mb-3">La recensione viene salvata su KeepStore, verificata con controlli anti-spam e pubblicata nella scheda prodotto.</p>
                                         <div class="ks-review-form">
                                             <label class="body-text-3 fw-semibold" for="<%= ddlReviewRating.ClientID %>">Valutazione</label>
                                             <asp:DropDownList ID="ddlReviewRating" runat="server" CssClass="form-select">
+                                                <asp:ListItem Value="" Text="Scegli una valutazione" />
                                                 <asp:ListItem Value="5" Text="5 stelle" />
                                                 <asp:ListItem Value="4" Text="4 stelle" />
                                                 <asp:ListItem Value="3" Text="3 stelle" />
@@ -560,6 +557,7 @@
                                                 <span>Salva recensione</span>
                                             </asp:LinkButton>
                                         </div>
+                                        </details>
                                         <a class="link text-secondary d-inline-flex mt-3" href="Contattaci.aspx">Hai dubbi prima dell'acquisto? Contatta l'assistenza</a>
                                     </div>
                                 </div>

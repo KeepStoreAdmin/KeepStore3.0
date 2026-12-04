@@ -85,7 +85,7 @@ function Test-Server([string]$vb) {
 function Test-Script([string]$js, [string]$master, [string]$aspx) {
     return ($js.Contains("target.querySelector('.ks-home-card-actions,.ks-card-buy-cta,.ks-mobile-card-buy-cta,.ks-home-buy-cta,.ks-qty,input[type=`"checkbox`"],.ks-card-secondary-actions')") -and
             $master -match 'keepstore-cart-state\.js"\) %>\?v=20261204-pdp-ux-2a"' -and
-            $aspx -match 'css/product-ui\.css"\) %>\?v=20261204-pdp-ux-2[ab]"')
+            $aspx -match 'css/product-ui\.css"\) %>\?v=20261204-pdp-ux-2[abc]"')
 }
 
 $aspx = Read-Repo 'articolo.aspx'
@@ -113,7 +113,7 @@ if ($script:failures -eq 0) {
     Detected (Test-Server (Mutate $vb 'orderedIds.RemoveAll(Function(recentId) recentId = _id)' 'If Not orderedIds.Contains(_id) Then orderedIds.Insert(0, _id)' 'M08')) 'M08 open product back in its recently viewed'
     Detected (Test-Server (Mutate $vb 'Private Const BrandStripMinimumBrands As Integer = 7' 'Private Const BrandStripMinimumBrands As Integer = 2' 'M09')) 'M09 brand strip with two brands (repeats on desktop)'
     Detected (Test-Script (Mutate $js ",.ks-card-secondary-actions')" "')" 'M10') $master $aspx) 'M10 cart signal after the actions'
-    Detected (Test-Script $js $master (Mutate $aspx 'css/product-ui.css") %>?v=20261204-pdp-ux-2b"' 'css/product-ui.css") %>?v=20261203-refurb-badge-1a"' 'M11')) 'M11 stylesheet version unchanged'
+    Detected (Test-Script $js $master (Mutate $aspx 'css/product-ui.css") %>?v=20261204-pdp-ux-2c"' 'css/product-ui.css") %>?v=20261203-refurb-badge-1a"' 'M11')) 'M11 stylesheet version unchanged'
 }
 
 if ($Lab) {
