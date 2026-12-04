@@ -135,10 +135,10 @@ function Invoke-Case([string]$case, $browser, [int]$w) {
             $deal = @($o.occasioni)
             if ($deal.Count -lt 1) { $bad.Add('HOME occasioni NON PROVATO: ' + [string](Invoke-KsJs $browser "(function(){var l=document.querySelectorAll('.ks-deal-card a.name-product');var e=l[0];if(!e)return 'nessuna scheda delle occasioni nel documento; h5='+document.querySelectorAll('.ks-home-main h5').length+' stato='+document.readyState+' titolo='+document.title.substring(0,30)+' lunghezza='+document.body.innerHTML.length;var why='';var p=e;while(p&&p.nodeType===1){var cs=getComputedStyle(p);if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)<0.06){why=p.tagName+'.'+String(p.className).substring(0,50)+' display='+cs.display+' visibility='+cs.visibility+' opacity='+cs.opacity;break;}p=p.parentElement;}var r=e.getBoundingClientRect();return 'schede '+l.length+', prima '+Math.round(r.width)+'x'+Math.round(r.height)+' '+why;})()")) }
             foreach ($x in $deal) {
-                if ([double]$x.size -ne 16 -or [string]$x.weight -ne '600' -or [string]$x.color -ne '#004EC3') { $bad.Add('HOME occasioni: titolo ' + [string]$x.size + ' / ' + [string]$x.weight + ' / ' + [string]$x.color + ' invece di 16 / 600 / #004EC3'); break }
+                if ([double]$x.size -ne 16 -or [string]$x.weight -ne '600' -or [string]$x.color -ne '#1F2933') { $bad.Add('HOME occasioni: titolo ' + [string]$x.size + ' / ' + [string]$x.weight + ' / ' + [string]$x.color + ' invece di 16 / 600 / #1F2933'); break }
                 if ([double]$x.minh -gt [Math]::Ceiling(3 * [double]$x.lh) + 1) { $bad.Add('HOME occasioni: riserva di ' + [string]$x.minh + ' px per tre righe da ' + [string]$x.lh + ' px'); break }
             }
-            foreach ($x in @($o.griglia)) { if ([double]$x.size -ne 14 -or [string]$x.weight -ne '600' -or [string]$x.color -ne '#004EC3') { $bad.Add('HOME griglia: titolo ' + [string]$x.size + ' / ' + [string]$x.weight + ' / ' + [string]$x.color); break } }
+            foreach ($x in @($o.griglia)) { if ([double]$x.size -ne 14 -or [string]$x.weight -ne '600' -or [string]$x.color -ne '#1F2933') { $bad.Add('HOME griglia: titolo ' + [string]$x.size + ' / ' + [string]$x.weight + ' / ' + [string]$x.color); break } }
             if ([string]$o.__fonts -ne '') { $bad.Add('HOME carattere diverso da quello del sito: ' + [string]$o.__fonts) }
         }
         'CARRELLO' {

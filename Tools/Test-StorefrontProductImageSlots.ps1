@@ -38,7 +38,7 @@ Check ($pdp.Contains('extraImages.Img5, extraImages.Img6') -and $pdp.Contains('I
 Check ($homeSource.Contains('v.Img3, v.Img4, aBase.Img5, aBase.Img6')) 'HOME extends existing article join'
 Check ($catalog.Contains('extraImages.ImageArticleId=vsuperarticoli.id') -and $catalog.Contains('recent.Img5,recent.Img6')) 'catalog and recent bulk image projections'
 Check ($catalog.Contains('model.HoverImageUrl = StorefrontProductImageSlots.HoverUrl(dataItem)')) 'catalog hover uses second effective slot'
-Check ($homeSource.Contains('For i As Integer = 0 To galleryImages.Count - 1')) 'HOME exposes all six gallery positions'
+Check (-not $homeSource.Contains('galleryImages') -and -not $homeSource.Contains('ProductGalleryImages') -and -not $homeSource.Contains('ks-deal-thumbs')) 'HOME deal card shows the cover only, no thumbnail row (HOME-REDESIGN-2C)'
 Check (-not $homeSource.Contains('ProductImageFull(row("Img1"))')) 'HOME cover consumers share fallback'
 $catalogMarkup=Read-Source 'articoli.aspx'
 Check (-not $catalogMarkup.Contains('ThemeManager.ProductImageUrl(Eval("img1"))')) 'single-image catalog cards use common cover without extra thumbnails'
@@ -65,7 +65,6 @@ $imgItem=[regex]::Match($pdp,'(?ms)^    Private Class ImgItem\b.*?^    End Class
 if(-not $imgItem){throw 'IMAGE_SLOTS_IMGITEM_MISSING'}
 $bind=Extract-Member $pdp 'Sub' 'BindImages'
 $gallery=Extract-Member $pdp 'Function' 'BuildProductDetailGalleryImageUrls'
-$homeSourceGallery=Extract-Member $homeSource 'Function' 'ProductGalleryImages'
 $previewProperty=[regex]::Match($preview,'(?ms)^    Public Property GalleryImageUrls\b.*?^    End Property').Value.Replace(' Implements IProductDetailView.GalleryImageUrls','')
 if(-not $previewProperty){throw 'IMAGE_SLOTS_PREVIEW_PROPERTY_MISSING'}
 $harness=@'
@@ -87,7 +86,6 @@ Public Class ImageSlotsConsumer
     IMGITEM_SOURCE
     BIND_SOURCE
     GALLERY_SOURCE
-    HOME_SOURCE
     QUERY_SOURCE
     PREVIEW_PROPERTY
 
@@ -100,9 +98,6 @@ Public Class ImageSlotsConsumer
     End Function
     Public Function PdpSlots(ByVal row As DataRow) As String
         Return String.Join("|",BuildProductDetailGalleryImageUrls(row))
-    End Function
-    Public Function HomeSlots(ByVal row As DataRow) As String
-        Return String.Join("|",ProductGalleryImages(row))
     End Function
     Public Function ProductQuery(ByVal tcid As Boolean) As String
         Return BuildProductSql(tcid)
@@ -143,7 +138,7 @@ Public Class ImageSlotsUnitHost
         Check(String.Join("|",StorefrontProductImageSlots.FromDataItem(data))=expected,label & " DataRow")
         Check(String.Join("|",StorefrontProductImageSlots.FromDataItem(data.Table.DefaultView(0)))=expected,label & " DataRowView")
         Check(consumer.RenderSlots(data)=expected & "#" & expected,label & " real BindImages main/thumbs")
-        Check(consumer.PdpSlots(data)=expected AndAlso consumer.HomeSlots(data)=expected,label & " actual PDP preview/HOME methods")
+        Check(consumer.PdpSlots(data)=expected,label & " actual PDP preview method")
         consumer.GalleryImageUrls=actual
         Check(String.Join("|",consumer.GalleryImageUrls)=expected,label & " actual preview property")
     End Sub
@@ -189,7 +184,7 @@ Public Class ImageSlotsUnitHost
     End Function
 End Class
 '@
-$harness=$harness.Replace('IMGITEM_SOURCE',$imgItem).Replace('BIND_SOURCE',$bind).Replace('GALLERY_SOURCE',$gallery).Replace('HOME_SOURCE',$homeSourceGallery).Replace('QUERY_SOURCE',$newSql).Replace('PREVIEW_PROPERTY',$previewProperty)
+$harness=$harness.Replace('IMGITEM_SOURCE',$imgItem).Replace('BIND_SOURCE',$bind).Replace('GALLERY_SOURCE',$gallery).Replace('QUERY_SOURCE',$newSql).Replace('PREVIEW_PROPERTY',$previewProperty)
 $compiler=New-Object Microsoft.VisualBasic.VBCodeProvider
 $parameters=New-Object CodeDom.Compiler.CompilerParameters
 $parameters.GenerateExecutable=$false;$parameters.GenerateInMemory=$false

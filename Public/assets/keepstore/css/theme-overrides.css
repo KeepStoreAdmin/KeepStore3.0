@@ -1111,19 +1111,14 @@ body.ks-page-home .ks-home-main .old-price {
   text-decoration: line-through;
 }
 
-body.ks-page-home .ks-home-main .list-product-btn {
-  top: 10px;
-  right: 10px;
-  gap: 8px;
-}
-
 body.ks-page-home .ks-home-main .box-icon {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #e6eaee;
   border-radius: 50%;
   background: #fff;
   color: #2d3742;
-  box-shadow: 0 8px 20px rgba(15, 23, 42, .12);
+  box-shadow: none;
 }
 
 body.ks-page-home .ks-home-main .box-icon:hover {
@@ -1224,35 +1219,24 @@ body.ks-page-home .ks-home-deals .swiper-slide > .ks-deal-card {
 body.ks-page-home .ks-home-deals .ks-deal-card {
   display: flex;
   flex-direction: column;
-  min-height: 628px;
   padding: 24px;
   border-color: #e7ebf0;
   border-radius: 8px;
 }
 
 body.ks-page-home .ks-home-deals .ks-deal-card .card-product-wrapper {
-  min-height: 286px;
+  min-height: 240px;
+  aspect-ratio: auto;
   overflow: visible;
 }
 
 body.ks-page-home .ks-home-deals .ks-deal-card .product-thumb-image,
 body.ks-page-home .ks-home-deals .ks-deal-card .card-image {
-  height: 286px;
+  height: 240px;
 }
 
 body.ks-page-home .ks-home-deals .ks-deal-card .img-product {
   padding: 2px;
-}
-
-body.ks-page-home .ks-home-deals .ks-deal-card .list-product-btn {
-  top: 0;
-  right: 0;
-  gap: 12px;
-}
-
-body.ks-page-home .ks-home-deals .ks-deal-card .box-icon {
-  width: 48px;
-  height: 48px;
 }
 
 body.ks-page-home .ks-home-deals .ks-deal-card .ks-home-buy-cta {
@@ -1262,38 +1246,6 @@ body.ks-page-home .ks-home-deals .ks-deal-card .ks-home-buy-cta {
   min-height: 40px;
   padding: 0 10px;
   border-radius: 6px;
-}
-
-body.ks-page-home .ks-home-deals .ks-deal-slot--gallery {
-  min-height: 80px;
-}
-
-body.ks-page-home .ks-home-deals .ks-deal-thumbs {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin: 10px 0 18px;
-  padding: 0;
-  list-style: none;
-}
-
-body.ks-page-home .ks-home-deals .ks-deal-thumbs .image-swap {
-  height: 52px;
-  border: 1px solid #e3e7ec;
-  border-radius: 4px;
-  background: #fff;
-  overflow: hidden;
-}
-
-body.ks-page-home .ks-home-deals .ks-deal-thumbs .image-swap.active {
-  border-color: #2d3742;
-}
-
-body.ks-page-home .ks-home-deals .ks-deal-thumbs img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  padding: 4px;
 }
 
 body.ks-page-home .ks-home-deals .ks-deal-card .card-product-info {
@@ -1390,13 +1342,8 @@ body.ks-page-home .ks-home-deals .ks-deal-card .box-infor-detail {
   gap: 18px;
 }
 
-body.ks-page-home .ks-home-deals .ks-deal-slot--countdown {
-  min-height: 48px;
-}
-
 body.ks-page-home .ks-home-deals .ks-deal-slot--progress {
   margin-top: 0;
-  min-height: 76px;
 }
 
 body.ks-page-home .ks-home-deals .tf-sw-products:not(.swiper-initialized) .swiper-wrapper,
@@ -1820,8 +1767,8 @@ body.ks-page-home .ks-home-main .sw-dot-default {
   body.ks-page-home .ks-home-deals .ks-deal-card .card-product-wrapper,
   body.ks-page-home .ks-home-deals .ks-deal-card .product-thumb-image,
   body.ks-page-home .ks-home-deals .ks-deal-card .card-image {
-    min-height: 220px;
-    height: 220px;
+    min-height: 200px;
+    height: 200px;
   }
 
   body.ks-page-home .ks-home-deals .ks-deal-card .name-product {
@@ -1831,11 +1778,6 @@ body.ks-page-home .ks-home-main .sw-dot-default {
 
   body.ks-page-home .ks-home-deals .ks-deal-card .new-price {
     font-size: 28px;
-  }
-
-  body.ks-page-home .ks-home-deals .ks-deal-card .box-icon {
-    width: 40px;
-    height: 40px;
   }
 
   body.ks-page-home .ks-home-deals .ks-deal-card .ks-home-buy-cta {
@@ -2530,7 +2472,7 @@ body.ks-page-home .ks-home-main .ks-home-corner-badge-stack {
   align-items: flex-start;
   gap: 6px;
   width: 84px;
-  max-width: calc(100% - 68px);
+  max-width: calc(100% - 24px);
   pointer-events: none;
 }
 
@@ -3519,8 +3461,7 @@ body.ks-page-home .ks-ai130-shell { grid-template-columns: minmax(0, 1fr); }
     scroll-snap-align: start;
   }
 
-  /* Scheda offerta: sola una per volta, quindi niente anteprime duplicate ne spazi riservati per allinearla alle altre. */
-  body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--gallery { display: none; }
+  /* Scheda offerta: sola una per volta, quindi niente spazi riservati per allinearla alle altre. */
   body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--title,
   body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--title h6,
   body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .name-product,
@@ -3615,9 +3556,6 @@ body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .new-price.ks-home-pr
 
   /* Scheda offerta: gli spazi riservati per allineare le schede erano tarati sul vecchio prezzo da 34 px (la scheda era alta 919 px).
      Restano uno spazio per il prezzo, uno per il prezzo a quantita e uno per la disponibilita, ma della misura che serve davvero. */
-  body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-thumbs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; }
-  body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-thumbs .image-swap { height: 44px; }
-  body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--gallery { min-height: 64px; }
   body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--price .ks-home-price-stack { min-height: 84px; }
   body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-price-amount-slot { min-height: 40px; }
   body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-price-tier-slot { min-height: 34px; }
@@ -3661,7 +3599,6 @@ body.ks-page-home #ksHomePage .ks-grid-card .card-product-wrapper {
   padding: 0;
   border: 0;
   background: #fff;
-  container: ks-tile / inline-size;
 }
 body.ks-page-home #ksHomePage .ks-grid-card .card-product-wrapper .product-img {
   width: 100%;
@@ -3677,33 +3614,6 @@ body.ks-page-home #ksHomePage .ks-grid-card .card-product-wrapper .img-hover {
   object-fit: contain;
 }
 
-/* Azioni sempre dentro il riquadro, in base alla sua larghezza (il riquadro e quadrato, quindi larghezza = altezza):
-   da 204px quattro azioni, da 156px tre (senza «Confronta»), sotto due (carrello e preferiti) da 44px. Le funzioni tolte restano
-   nel catalogo e nella scheda prodotto. Senza il supporto delle container query non si toglie nulla (stato di prima). */
-@container ks-tile (max-width: 203.98px) {
-  body.ks-page-home #ksHomePage .ks-grid-card .list-product-btn > li:has(> .js-ks-compare) { display: none; }
-}
-@container ks-tile (max-width: 155.98px) {
-  body.ks-page-home #ksHomePage .ks-grid-card .list-product-btn > li:has(> .js-ks-quickview) { display: none; }
-  body.ks-page-home #ksHomePage .ks-grid-card .list-product-btn .box-icon {
-    width: 44px;
-    height: 44px;
-  }
-}
-
-/* Tastiera: sul desktop le azioni compaiono solo al passaggio del mouse e, nascoste, non si raggiungono con Tab. Compaiono quando il focus da
-   tastiera e nella card (:focus-visible, non il clic del mouse, che le lascerebbe aperte), con un indicatore di focus dentro il pulsante: il riquadro
-   ha overflow nascosto e un contorno esterno verrebbe tagliato sul bordo. */
-body.ks-page-home #ksHomePage .ks-grid-card:has(:focus-visible) .list-product-btn > li {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition: none;
-}
-body.ks-page-home #ksHomePage .ks-grid-card .list-product-btn .box-icon:focus-visible {
-  outline: 2px solid var(--primary-2, #D80027);
-  outline-offset: -4px;
-}
 /* Etichetta «Novita» / «In arrivo»: targhetta nel flusso del testo, davanti alla categoria. */
 body.ks-page-home #ksHomePage .ks-grid-card .ks-card-tag {
   display: inline;
@@ -3747,6 +3657,105 @@ body.ks-page-home #HomeRecentlyViewedSection .ks-recent-card .card-product-wrapp
   height: 100%;
   padding: 0;
   object-fit: contain;
+}
+
+/* KS-A04-HOME-REDESIGN-2C (04/12/2026) - schede prodotto della HOME: azioni sotto il contenuto, titolo quasi nero, conto alla rovescia compatto. */
+/* HOME-REDESIGN-2C: azioni in una fila in fondo alla scheda, mai sopra la foto, sempre visibili (il tema le mostra solo al passaggio del mouse
+   da 1200 px), bersagli da 44 px. Quante ne stanno dipende dalla larghezza della fila: da 200 px quattro, da 148 px tre (senza "Confronta"),
+   sotto carrello e preferiti; le funzioni tolte restano nel catalogo e nella scheda prodotto. Stesso pulsante del carrello (variante in riga). */
+body.ks-page-home #ksHomePage .ks-home-card-actions {
+  container: ks-actions / inline-size;
+  margin-top: auto;
+  padding-top: 6px;
+}
+body.ks-page-home #ksHomePage .ks-home-card-actions .list-product-btn {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  z-index: auto;
+}
+body.ks-page-home #ksHomePage .ks-home-card-actions .list-product-btn > li {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: none;
+}
+body.ks-page-home #ksHomePage .ks-home-card-actions .box-icon {
+  width: 44px;
+  height: 44px;
+}
+/* Il carrello e l'azione principale (rosso, direzione di stile 3.2); le altre restano contornate, senza ombra (non galleggiano piu sulla foto). */
+body.ks-page-home #ksHomePage .ks-home-card-actions .ks-home-top-buy-action {
+  border-color: var(--primary-2, #D80027);
+  background: var(--primary-2, #D80027);
+  color: #fff;
+  box-shadow: none;
+}
+body.ks-page-home #ksHomePage .ks-home-card-actions .ks-home-top-buy-action:hover {
+  border-color: #B8001F;
+  background: #B8001F;
+  box-shadow: none;
+}
+body.ks-page-home #ksHomePage .ks-home-card-actions .box-icon:focus-visible {
+  outline: 3px solid var(--focus-ring, #B8001F);
+  outline-offset: 2px;
+}
+@container ks-actions (max-width: 199.98px) {
+  body.ks-page-home #ksHomePage .ks-home-card-actions .list-product-btn > li:has(> .js-ks-compare) { display: none; }
+}
+@container ks-actions (max-width: 147.98px) {
+  body.ks-page-home #ksHomePage .ks-home-card-actions .list-product-btn > li:has(> .js-ks-quickview) { display: none; }
+}
+/* La fila resta in fondo anche quando il testo e piu corto: schede della stessa fila allineate. */
+body.ks-page-home #ksHomePage .ks-grid-card { display: flex; flex-direction: column; }
+body.ks-page-home #ksHomePage .ks-grid-card .card-product-info { display: flex; flex: 1 1 auto; flex-direction: column; }
+
+/* Titolo quasi nero solo in HOME (scelta del PO 04/12/2026; catalogo e scheda prodotto restano blu fino ai loro task), tre righe riservate
+   come prima. Il tema impone colori con !important (.text-secondary, .link:hover: al passaggio diventava rosso). */
+body.ks-page-home #ksHomePage .card-product .ks-card-title,
+body.ks-page-home #ksHomePage .card-product .ks-card-title:visited {
+  color: #1F2933 !important;
+}
+body.ks-page-home #ksHomePage .card-product .ks-card-title:hover,
+body.ks-page-home #ksHomePage .card-product .ks-card-title:focus-visible {
+  color: #1F2933 !important;
+  text-decoration: underline;
+}
+
+/* Scheda offerta: conto alla rovescia su una riga ("08g 14h 28m 46s") in una pillola grigia, al posto dei quattro cerchi con l'etichetta sotto. */
+body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .countdown-box .countdown__timer {
+  display: inline-flex;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #f3f5f7;
+}
+body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .countdown-box .countdown__item {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 1px;
+}
+body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .countdown-box .countdown__value {
+  width: auto;
+  height: auto;
+  background: none;
+  border-radius: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #1F2933;
+}
+body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .countdown-box .countdown__label {
+  font-size: 13px;
+  line-height: 24px;
+  color: #666;
 }
 
 /* KS-A04-PALETTE-AA-1A - voce attiva e hover del menu principale: il rosso del tema su #ebebeb non arriva a 4,5:1 (il rosso AA #D80027 fa 4,46:1).

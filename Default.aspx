@@ -111,13 +111,6 @@
             outline: 3px solid currentColor;
             outline-offset: 3px;
         }
-
-        body.ks-page-home .ks-home-main .ks-home-catalog-discovery .card-product .list-product-btn > li:first-child,
-        body.ks-page-home .ks-home-main .ks-home-catalog-discovery .card-product:focus-within .list-product-btn > li {
-            opacity: 1;
-            visibility: visible;
-            transform: none;
-        }
     </style>
     <style id="ksHomeDirectCategoryStyles">
         body.ks-page-home .ks-home-main .ks-home-direct-category-list {
@@ -238,8 +231,6 @@
            Questo blocco si carica PRIMA di theme-overrides.css: ogni regola ha un selettore piu specifico di quella che sostituisce.
            Effetto voluto: in una fila la scheda con il prezzo a quantita ha la disponibilita piu in basso delle altre; il piede resta in fondo. */
         body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .card-product-info { gap: 8px !important; }
-        body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-slot--gallery { min-height: 0; }
-        body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-thumbs { margin: 8px 0 4px; }
         body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-slot--category { min-height: 0; }
         body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-slot--category .ks-card-category { height: auto !important; min-height: 0 !important; margin: 0; }
         body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .name-product { margin-bottom: 0; }
@@ -250,10 +241,7 @@
         body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-slot--availability { min-height: 0; }
         body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-slot--availability .ks-availability { margin-top: 0; }
         body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-slot--countdown { min-height: 0; }
-        body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .box-infor-detail { gap: 12px !important; padding-top: 4px; }
-        @media (min-width: 768px) {
-            body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .ks-deal-slot--gallery { min-height: 56px; }
-        }
+        body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card .box-infor-detail { gap: 8px !important; padding-top: 4px; }
         /* Fine scheda compatta */
         @media (forced-colors: active) {
             body.ks-page-home .ks-home-deals .ks-deal-card .ks-deal-progress .ks-deal-progress__track { border: 1px solid CanvasText; }

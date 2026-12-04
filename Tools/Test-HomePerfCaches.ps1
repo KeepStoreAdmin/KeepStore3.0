@@ -266,10 +266,11 @@ function Test-ImageHints([string]$a, [string]$v) {
     $hero = [regex]::Match($a, '<img width="800" height="794"[^>]*>').Value
     $brand = [regex]::Match($a, '<img class="lazyload"[^>]*BrandImage[^>]*>').Value
     $hover = [regex]::Match($v, 'class=''img-hover lazyload''[^;]*?src=').Value
+    # HOME-REDESIGN-2C: la scheda offerta non ha piu la fila di miniature.
     $gallery = [regex]::Match($v, '<img class=''lazyload'' loading=''lazy'' decoding=''async'' src=').Value
     $cover = [regex]::Matches($v, 'class=''(?:lazyload img-product|img-product lazyload)'' decoding=''async'' src=')
     return ($hero.Contains('fetchpriority="high"') -and $hero.Contains('decoding="async"') -and $hero -notmatch 'lazyload|loading=' -and
-            $brand.Contains('loading="lazy"') -and $hover.Contains('loading=''lazy''') -and $gallery -ne '' -and $cover.Count -eq 2 -and
+            $brand.Contains('loading="lazy"') -and $hover.Contains('loading=''lazy''') -and $gallery -eq '' -and $cover.Count -eq 2 -and
             $v -notmatch 'img-product[^;]{0,40}loading=')
 }
 function Test-HelperUsers() {

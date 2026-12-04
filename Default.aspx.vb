@@ -2620,9 +2620,13 @@ Partial Public Class _Default
             Return String.Empty
         End If
 
-        Return "<div class='countdown-box'><div class='js-countdown' data-timer='" &
+        ' HOME-REDESIGN-2C: etichette brevi (sempre 4 voci: count-down.js le legge per posizione) e scadenza scritta dal server per i lettori
+        ' di schermo (il timer e nascosto ai lettori).
+        Return "<div class='countdown-box'><span class='visually-hidden'>Offerta valida fino al " &
+               HttpUtility.HtmlEncode(deadline.ToString("dd/MM/yyyy HH:mm", ItCulture)) &
+               "</span><div class='js-countdown' data-timer='" &
                seconds.ToString(ItCulture) &
-               "' data-labels='Giorni,Ore,Min,Sec'></div></div>"
+               "' data-labels='g,h,m,s'></div></div>"
     End Function
 
     Private Function ToDecimal(ByVal value As Object) As Decimal
@@ -2833,10 +2837,6 @@ Partial Public Class _Default
         Return sb.ToString()
     End Function
 
-    Private Function ProductGalleryImages(ByVal row As DataRow) As List(Of String)
-        Return StorefrontProductImageSlots.FromDataItem(row)
-    End Function
-
     Private Function RenderActionButtons(ByVal row As DataRow, ByVal compact As Boolean) As String
         If row Is Nothing Then Return String.Empty
 
@@ -3010,25 +3010,9 @@ Partial Public Class _Default
         sb.Append("<a href='").Append(ProductUrl(row("id"))).Append("' class='card-image'>")
         sb.Append("<img class='lazyload img-product' decoding='async' src='").Append(EncodeAttr(StorefrontProductImageSlots.CoverUrl(row))).Append("' data-src='").Append(EncodeAttr(StorefrontProductImageSlots.CoverUrl(row))).Append("' alt='").Append(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))).Append("' />")
         sb.Append("</a>")
-        sb.Append(RenderActionButtons(row, False))
         sb.Append(RenderCornerBadgeStack(row, True))
         sb.Append("</div>")
         sb.Append("</div>")
-        Dim galleryImages As List(Of String) = ProductGalleryImages(row)
-        sb.Append("<div class='ks-deal-slot ks-deal-slot--gallery'")
-        If galleryImages.Count = 0 Then sb.Append(" aria-hidden='true'")
-        sb.Append(">")
-        If galleryImages.Count > 0 Then
-            sb.Append("<ul class='list-image-product ks-deal-thumbs'>")
-            For i As Integer = 0 To galleryImages.Count - 1
-                sb.Append("<li class='image-swap")
-                If i = 0 Then sb.Append(" active")
-                sb.Append("'><img class='lazyload' loading='lazy' decoding='async' src='").Append(EncodeAttr(galleryImages(i))).Append("' data-src='").Append(EncodeAttr(galleryImages(i))).Append("' alt='").Append(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))).Append(" anteprima ").Append((i + 1).ToString(CultureInfo.InvariantCulture)).Append("'></li>")
-            Next
-            sb.Append("</ul>")
-        End If
-        sb.Append("</div>")
-
         Dim availabilityHtml As String = RenderAvailability(row)
         Dim countdownHtml As String = RenderCountdownBlock(row)
         Dim savingsHtml As String = String.Empty
@@ -3057,6 +3041,8 @@ Partial Public Class _Default
             sb.Append(progressHtml)
             sb.Append("</div>")
         End If
+        ' HOME-REDESIGN-2C: azioni in fondo alla scheda, non sopra la foto (stesso pulsante del carrello, variante in riga).
+        sb.Append("<div class='ks-home-card-actions'>").Append(RenderActionButtons(row, True)).Append("</div>")
         sb.Append("</div>")
         sb.Append("</div>")
         Return sb.ToString()
@@ -3082,7 +3068,6 @@ Partial Public Class _Default
         sb.Append("</a>")
         Dim informativeOnly As Boolean = row.Table.Columns.Contains("HomeInformativeOnly") AndAlso
                                        Not IsDBNull(row("HomeInformativeOnly")) AndAlso Convert.ToBoolean(row("HomeInformativeOnly"))
-        If Not informativeOnly Then sb.Append(RenderActionButtons(row, False))
         sb.Append(RenderCornerBadgeStack(row, True))
         sb.Append("</div>")
         sb.Append("<div class='card-product-info'>")
@@ -3101,6 +3086,8 @@ Partial Public Class _Default
         sb.Append(RenderPriceBlock(row, False))
         sb.Append(RenderAvailability(row))
         sb.Append("</div>")
+        ' HOME-REDESIGN-2C: azioni in fondo alla scheda, non sopra la foto; le schede solo informative restano senza azioni.
+        If Not informativeOnly Then sb.Append("<div class='ks-home-card-actions'>").Append(RenderActionButtons(row, True)).Append("</div>")
         sb.Append("</div></div>")
         Return sb.ToString()
     End Function

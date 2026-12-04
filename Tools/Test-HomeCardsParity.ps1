@@ -81,7 +81,7 @@ function Compile-Probe([string]$pageSource) {
         Return RenderGridCard(row.Table.DefaultView(row.Table.Rows.IndexOf(row)))
     End Function
     Public Function Buttons(row As DataRow) As String
-        Return RenderActionButtons(row, False)
+        Return RenderActionButtons(row, True)
     End Function
 '@
     $code = "Imports System`nImports System.Data`nImports System.Collections.Generic`nImports System.Globalization`nImports System.Text`nImports System.Text.RegularExpressions`nImports System.Web`nPublic Class CardProbe`n" + ($bodies -join "`n") + "`n" + $wrapper + "`nEnd Class"
@@ -136,12 +136,14 @@ function Test-CardBehaviour($probe, [string]$name) {
     $hover = [regex]::Match($html, "<img class='img-hover[^>]*>").Value
     $main = [regex]::Match($html, "<img class='img-product[^>]*>").Value
     $imgOk = $hover.Contains("alt='' aria-hidden='true'") -and ($main -match "alt='[^']+'")
-    # R05 le azioni stanno dentro il riquadro e sono quelle di prima; le schede solo informative non le hanno
+    # R05 (HOME-REDESIGN-2C) le azioni sono quelle di prima, in una fila in fondo alla scheda (dopo la disponibilita), mai nel riquadro della foto;
+    # le schede solo informative non le hanno
     $wrapperStart = $html.IndexOf("<div class='card-product-wrapper'>")
     $wrapperEnd = $html.IndexOf("<div class='card-product-info'>")
     $actions = $probe.Buttons($r)
     $wrapperHtml = if (($wrapperStart -ge 0) -and ($wrapperEnd -gt $wrapperStart)) { $html.Substring($wrapperStart, $wrapperEnd - $wrapperStart) } else { '' }
-    $inside = (Normalize-Id $wrapperHtml).Contains((Normalize-Id $actions))
+    $rowAt = (Normalize-Id $html).IndexOf((Normalize-Id ("<div class='ks-home-card-actions'>" + $actions + '</div>')))
+    $inside = ($rowAt -gt (Normalize-Id $html).IndexOf('ks-availability')) -and ($rowAt -gt $wrapperEnd) -and ($wrapperHtml -notmatch 'list-product-btn')
     $liCount = ([regex]::Matches($actions, '<li\b')).Count
     $classesOk = $actions.Contains('js-ks-cart-link') -and $actions.Contains('js-ks-wishlist-link') -and $actions.Contains('js-ks-quickview') -and $actions.Contains('js-ks-compare') -and $actions.Contains("form='ksNativeCartForm'")
     $informativeOk = ($incoming -notmatch 'list-product-btn')
@@ -159,7 +161,7 @@ $behaviourOk = Test-CardBehaviour $probe 'candidate'
 if (-not $behaviourOk) { throw ('CARD_BEHAVIOUR_FAILED ' + $script:lastDetail) }
 Assert-Source $behaviourOk 'CARD_BEHAVIOUR_TAG_IMG_ACTIONS_PRICE'
 Assert-Source ($html.Contains("<span class='ks-card-tag'>" + $encNovita + '</span>') -and $encNovita -ne $wordNovita) 'CARD_TAG_NOVITA_IN_CATEGORY_LINE_ENCODED'
-Assert-Source ((Normalize-Id $probe.Buttons($r)) -eq (Normalize-Id ([regex]::Match($html, "(?s)<ul class='list-product-btn top-0 end-0'>.*?</ul>").Value))) 'CARD_ACTION_STACK_IS_RENDERACTIONBUTTONS_OUTPUT'
+Assert-Source ((Normalize-Id $probe.Buttons($r)) -eq (Normalize-Id ([regex]::Match($html, "(?s)<ul class='list-product-btn flex-row'>.*?</ul>").Value))) 'CARD_ACTION_STACK_IS_RENDERACTIONBUTTONS_OUTPUT'
 
 # impronta del renderer dei pulsanti: il markup degli handler non cambia in questo task (l'hash e quello della versione di partenza dd8452a0)
 $sha = [Security.Cryptography.SHA256]::Create()
@@ -183,7 +185,7 @@ $m = Mutated-Probe "' alt='' aria-hidden='true'>" "' alt='x'>" 'V04'
 Assert-Detected (Test-CardBehaviour $m 'V04') 'V04_HOVER_IMAGE_NAMED_AGAIN'
 $m = Mutated-Probe '"new-price body-md-2 mb-0") & " ks-home-price-value' '"new-price body-md-2 fw-medium mb-0") & " ks-home-price-value' 'V05'
 Assert-Detected (Test-CardBehaviour $m 'V05') 'V05_PRICE_WEIGHT_UTILITY_BACK'
-$m = Mutated-Probe 'If Not informativeOnly Then sb.Append(RenderActionButtons(row, False))' 'sb.Append(RenderActionButtons(row, False))' 'V06'
+$m = Mutated-Probe 'If Not informativeOnly Then sb.Append("<div class=''ks-home-card-actions''>")' 'sb.Append("<div class=''ks-home-card-actions''>")' 'V06'
 Assert-Detected (Test-CardBehaviour $m 'V06') 'V06_INFORMATIVE_CARDS_GET_ACTIONS'
 
 # ---------------------------------------------------------------------------------------------------------------------------------
@@ -215,24 +217,24 @@ $tile = 'body.ks-page-home #ksHomePage .ks-grid-card .card-product-wrapper'
 
 function Test-TileRule([string]$c) {
     $b = Get-CardsBlock $c
-    return ([regex]::IsMatch($b, '(?s)' + [regex]::Escape($tile) + ' \{\s*aspect-ratio: 1 / 1;\s*height: auto;\s*min-height: 0;\s*padding: 0;\s*border: 0;\s*background: #fff;\s*container: ks-tile / inline-size;\s*\}') -and
+    return ([regex]::IsMatch($b, '(?s)' + [regex]::Escape($tile) + ' \{\s*aspect-ratio: 1 / 1;\s*height: auto;\s*min-height: 0;\s*padding: 0;\s*border: 0;\s*background: #fff;\s*\}') -and
             [regex]::IsMatch($b, '(?s)' + [regex]::Escape($tile) + ' \.product-img \{\s*width: 100%;\s*height: 100%;\s*min-height: 0;\s*background: #fff;\s*\}') -and
             [regex]::IsMatch($b, '(?s)' + [regex]::Escape($tile) + ' \.img-product,\s*' + [regex]::Escape($tile) + ' \.img-hover \{\s*width: 100%;\s*height: 100%;\s*padding: 0;\s*object-fit: contain;\s*\}') -and
             $b.Contains('body.ks-page-home #ksHomePage .ks-grid-card { padding: 12px; }'))
 }
 function Test-ActionTiers([string]$c) {
-    $b = Get-CardsBlock $c
-    # fasce ricavate dalla geometria: 10px sopra e sotto, pulsanti da 40px, distanza 8px
-    $edge = 10; $btn = 40; $gap = 8
-    $needFour = 4 * $btn + 3 * $gap + 2 * $edge      # 204
-    $needThree = 3 * $btn + 2 * $gap + 2 * $edge     # 156
-    $q1 = [regex]::Match($b, '@container ks-tile \(max-width: ([\d.]+)px\) \{\s*body\.ks-page-home #ksHomePage \.ks-grid-card \.list-product-btn > li:has\(> \.js-ks-compare\) \{ display: none; \}\s*\}')
-    $q2 = [regex]::Match($b, '(?s)@container ks-tile \(max-width: ([\d.]+)px\) \{\s*body\.ks-page-home #ksHomePage \.ks-grid-card \.list-product-btn > li:has\(> \.js-ks-quickview\) \{ display: none; \}\s*body\.ks-page-home #ksHomePage \.ks-grid-card \.list-product-btn \.box-icon \{\s*width: 44px;\s*height: 44px;\s*\}\s*\}')
-    if (-not $q1.Success -or -not $q2.Success) { return $false }
+    # HOME-REDESIGN-2C: la fila delle azioni sta sotto il contenuto (non piu nel riquadro della foto) e ha il suo contenitore;
+    # fasce ricavate dalla geometria: pulsanti da 44px, distanza 8px, nessun margine laterale
+    $btn = 44; $gap = 8
+    $needFour = 4 * $btn + 3 * $gap      # 200
+    $needThree = 3 * $btn + 2 * $gap     # 148
+    $q1 = [regex]::Match($c, '@container ks-actions \(max-width: ([\d.]+)px\) \{\s*body\.ks-page-home #ksHomePage \.ks-home-card-actions \.list-product-btn > li:has\(> \.js-ks-compare\) \{ display: none; \}\s*\}')
+    $q2 = [regex]::Match($c, '(?s)@container ks-actions \(max-width: ([\d.]+)px\) \{\s*body\.ks-page-home #ksHomePage \.ks-home-card-actions \.list-product-btn > li:has\(> \.js-ks-quickview\) \{ display: none; \}\s*\}')
+    $icon = [regex]::IsMatch($c, '(?s)body\.ks-page-home #ksHomePage \.ks-home-card-actions \.box-icon \{\s*width: 44px;\s*height: 44px;\s*\}')
+    if (-not $q1.Success -or -not $q2.Success -or -not $icon) { return $false }
     $t1 = [double]::Parse($q1.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)
     $t2 = [double]::Parse($q2.Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)
-    return ([Math]::Abs($t1 - ($needFour - 0.02)) -lt 0.001 -and [Math]::Abs($t2 - ($needThree - 0.02)) -lt 0.001 -and
-            ((2 * 44 + 1 * $gap + 2 * $edge) -le $needThree))
+    return ([Math]::Abs($t1 - ($needFour - 0.02)) -lt 0.001 -and [Math]::Abs($t2 - ($needThree - 0.02)) -lt 0.001)
 }
 function Test-TagAndText([string]$c) {
     $b = Get-CardsBlock $c
@@ -250,9 +252,9 @@ function Test-RecentRules([string]$c) {
             [regex]::IsMatch($b, '(?s)' + [regex]::Escape($rw) + ' \.img-product,\s*' + [regex]::Escape($rw) + ' \.img-hover \{\s*width: 100%;\s*height: 100%;\s*padding: 0;\s*object-fit: contain;\s*\}'))
 }
 function Test-KeyboardRules([string]$c) {
-    $b = Get-CardsBlock $c
-    return ([regex]::IsMatch($b, '(?s)\.ks-grid-card:has\(:focus-visible\) \.list-product-btn > li \{\s*opacity: 1;\s*visibility: visible;\s*transform: none;\s*transition: none;\s*\}') -and
-            [regex]::IsMatch($b, '(?s)\.ks-grid-card \.list-product-btn \.box-icon:focus-visible \{\s*outline: 2px solid var\(--primary-2, #D80027\);\s*outline-offset: -4px;\s*\}'))
+    # HOME-REDESIGN-2C: le azioni sono sempre visibili (raggiungibili con Tab senza trucchi) e fuori dal riquadro, quindi l'anello sta fuori dal pulsante
+    return ([regex]::IsMatch($c, '(?s)#ksHomePage \.ks-home-card-actions \.list-product-btn > li \{\s*opacity: 1;\s*visibility: visible;\s*transform: none;\s*transition: none;\s*\}') -and
+            [regex]::IsMatch($c, '(?s)#ksHomePage \.ks-home-card-actions \.box-icon:focus-visible \{\s*outline: 3px solid var\(--focus-ring, #B8001F\);\s*outline-offset: 2px;\s*\}'))
 }
 function Test-PriceRule([string]$c) {
     return [regex]::IsMatch($c, '(?s)#ksHomePage \.ks-grid-card \.new-price\.ks-home-price-value--current \{\s*color: var\(--black, #121212\);\s*font-size: 22px;\s*line-height: 26px;\s*font-weight: 700;\s*white-space: nowrap;\s*\}')
@@ -267,13 +269,13 @@ function Test-NoLeakToDeals([string]$c) {
     $bad = $selectors | Where-Object { $_ -match 'ks-deal' -or ($_ -notmatch 'ks-grid-card|ks-recent-card') }
     return (@($bad).Count -eq 0) -and ($b -notmatch 'ks-deal')
 }
-function Test-Buster([string]$m) { return ($m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-home-cards1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-palette-aa1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261119-compact-1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261204-home-redesign-2a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261204-home-redesign-2b"')) }
+function Test-Buster([string]$m) { return ($m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-home-cards1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-palette-aa1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261119-compact-1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261204-home-redesign-2a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261204-home-redesign-2b"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261204-home-redesign-2c"')) }
 
 Assert-Source (Test-TileRule $css) 'CSS_TILE_SQUARE_ONE_FRAME_NO_FIXED_HEIGHT'
-Assert-Source (Test-ActionTiers $css) 'CSS_ACTION_TIERS_FROM_GEOMETRY_204_156'
+Assert-Source (Test-ActionTiers $css) 'CSS_ACTION_TIERS_FROM_GEOMETRY_200_148'
 Assert-Source (Test-TagAndText $css) 'CSS_TAG_TITLE_CATEGORY_CONTRAST_AA'
 Assert-Source (Test-RecentRules $css) 'CSS_RECENT_CARDS_SAME_TILE'
-Assert-Source (Test-KeyboardRules $css) 'CSS_KEYBOARD_REVEAL_AND_FOCUS_RING'
+Assert-Source (Test-KeyboardRules $css) 'CSS_ACTIONS_ALWAYS_VISIBLE_AND_FOCUS_RING'
 Assert-Source (Test-PriceRule $css) 'CSS_PRICE_22_26_700_NOWRAP'
 Assert-Source (Test-NoLeakToDeals $css) 'CSS_BLOCK_NEVER_TOUCHES_DEAL_CARD'
 Assert-Source (Test-Buster $master) 'MASTER_CACHE_BUSTER_BUMPED'
@@ -286,20 +288,20 @@ $m = Mutate-Text $css 'aspect-ratio: 1 / 1;
   padding: 0;
   border: 0;
   background: #fff;
-  container: ks-tile / inline-size;' 'height: auto;
+}' 'height: auto;
   min-height: 0;
   padding: 0;
   border: 0;
   background: #fff;
-  container: ks-tile / inline-size;' 'C01'
+}' 'C01'
 Assert-Detected (Test-TileRule $m) 'C01_TILE_NOT_SQUARE'
 $m = Mutate-Text $css '  padding: 0;
   border: 0;
   background: #fff;
-  container: ks-tile / inline-size;' '  padding: 0;
+}' '  padding: 0;
   border: 1px solid #edf0f3;
   background: #fff;
-  container: ks-tile / inline-size;' 'C02'
+}' 'C02'
 Assert-Detected (Test-TileRule $m) 'C02_SECOND_FRAME_BACK'
 $m = Mutate-Text $css '  min-height: 0;
   padding: 0;
@@ -312,28 +314,26 @@ $m = Mutate-Text $css '  height: 100%;
   object-fit: contain;
 }
 
-/* Azioni sempre' '  height: 100%;
+/* Etichetta ' '  height: 100%;
   padding: 10px;
   object-fit: contain;
 }
 
-/* Azioni sempre' 'C04'
+/* Etichetta ' 'C04'
 Assert-Detected (Test-TileRule $m) 'C04_IMAGE_PADDING_BACK'
-$m = Mutate-Text $css '@container ks-tile (max-width: 203.98px)' '@container ks-tile (max-width: 183.98px)' 'C05'
+$m = Mutate-Text $css '@container ks-actions (max-width: 199.98px)' '@container ks-actions (max-width: 179.98px)' 'C05'
 Assert-Detected (Test-ActionTiers $m) 'C05_FOUR_ACTIONS_THRESHOLD_TOO_LOW'
-$m = Mutate-Text $css '@container ks-tile (max-width: 155.98px)' '@container ks-tile (max-width: 135.98px)' 'C06'
+$m = Mutate-Text $css '@container ks-actions (max-width: 147.98px)' '@container ks-actions (max-width: 127.98px)' 'C06'
 Assert-Detected (Test-ActionTiers $m) 'C06_THREE_ACTIONS_THRESHOLD_TOO_LOW'
 $m = Mutate-Text $css 'li:has(> .js-ks-compare) { display: none; }' 'li:has(> .js-ks-compare) { display: flex; }' 'C07'
 Assert-Detected (Test-ActionTiers $m) 'C07_COMPARE_NOT_HIDDEN_WHEN_NARROW'
 $m = Mutate-Text $css 'li:has(> .js-ks-quickview) { display: none; }' 'li:has(> .js-ks-quickview) { display: flex; }' 'C08'
 Assert-Detected (Test-ActionTiers $m) 'C08_QUICKVIEW_NOT_HIDDEN_WHEN_NARROW'
-$m = Mutate-Text $css '    width: 44px;
-    height: 44px;
-  }
-}' '    width: 36px;
-    height: 36px;
-  }
-}' 'C09'
+$m = Mutate-Text $css 'body.ks-page-home #ksHomePage .ks-home-card-actions .box-icon {
+  width: 44px;
+  height: 44px;' 'body.ks-page-home #ksHomePage .ks-home-card-actions .box-icon {
+  width: 36px;
+  height: 36px;' 'C09'
 Assert-Detected (Test-ActionTiers $m) 'C09_TOUCH_TARGET_SHRINKS'
 $m = Mutate-Text $css 'ks-card-category,
 body.ks-page-home #HomeRecentlyViewedSection .ks-recent-card .ks-card-category { color: #666; }' 'ks-card-category,
@@ -349,16 +349,14 @@ $m = Mutate-Text $css '  background: #f1f3f5;
   color: #303842;' '  background: #f1f3f5;
   color: #aab2bd;' 'C12'
 Assert-Detected (Test-TagAndText $m) 'C12_TAG_CONTRAST_BELOW_AA'
-$m = Mutate-Text $css 'body.ks-page-home #ksHomePage .ks-grid-card:has(:focus-visible) .list-product-btn > li {' 'body.ks-page-home #ksHomePage .ks-grid-card:hover .list-product-btn > li {' 'C13'
-Assert-Detected (Test-KeyboardRules $m) 'C13_ACTIONS_REVEALED_ONLY_BY_MOUSE'
-$m = Mutate-Text $css 'body.ks-page-home #ksHomePage .ks-grid-card:has(:focus-visible) .list-product-btn > li {' 'body.ks-page-home #ksHomePage .ks-grid-card:focus-within .list-product-btn > li {' 'C13B'
-Assert-Detected (Test-KeyboardRules $m) 'C13B_MOUSE_CLICK_LEAVES_ACTIONS_OPEN'
-$m = Mutate-Text $css '  outline: 2px solid var(--primary-2, #D80027);
-  outline-offset: -4px;' '  outline: none;
-  outline-offset: -4px;' 'C14'
+$m = Mutate-Text $css 'body.ks-page-home #ksHomePage .ks-home-card-actions .list-product-btn > li {
+  opacity: 1;' 'body.ks-page-home #ksHomePage .ks-home-card-actions .list-product-btn > li {
+  opacity: 0;' 'C13'
+Assert-Detected (Test-KeyboardRules $m) 'C13_ACTIONS_HIDDEN_UNTIL_HOVER'
+$m = Mutate-Text $css '  outline: 3px solid var(--focus-ring, #B8001F);
+  outline-offset: 2px;' '  outline: none;
+  outline-offset: 2px;' 'C14'
 Assert-Detected (Test-KeyboardRules $m) 'C14_NO_FOCUS_INDICATOR'
-$m = Mutate-Text $css '  outline-offset: -4px;' '  outline-offset: 3px;' 'C15'
-Assert-Detected (Test-KeyboardRules $m) 'C15_FOCUS_RING_OUTSIDE_CLIPPED_TILE'
 $m = Mutate-Text $css '  font-size: 22px;
   line-height: 26px;
   font-weight: 700;
@@ -379,7 +377,7 @@ $m = Mutate-Text $css 'body.ks-page-home #HomeRecentlyViewedSection .ks-recent-c
 Assert-Detected (Test-RecentRules $m) 'C18_RECENT_TILE_NOT_SQUARE'
 $m = Mutate-Text $css 'body.ks-page-home #ksHomePage .ks-grid-card { padding: 12px; }' 'body.ks-page-home #ksHomePage .ks-grid-card, body.ks-page-home #ksHomePage .ks-deal-card { padding: 12px; }' 'C19'
 Assert-Detected (Test-NoLeakToDeals $m) 'C19_DEAL_CARD_RESTYLED_BY_MISTAKE'
-$m = Mutate-Text $master 'v=20261204-home-redesign-2b' 'v=20261114-deadcode-c1a' 'C20'
+$m = Mutate-Text $master 'v=20261204-home-redesign-2c' 'v=20261114-deadcode-c1a' 'C20'
 Assert-Detected (Test-Buster $m) 'C20_STALE_CSS_CACHE_BUSTER'
 
 Write-Output 'HOME_CARDS_PARITY_ALL_PASS'

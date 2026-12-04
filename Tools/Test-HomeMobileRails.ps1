@@ -78,7 +78,8 @@ function Test-DealCard([string]$css) {
     $needed = @('ks-deal-slot--title', 'ks-deal-slot--title h6', 'ks-deal-card .name-product', 'ks-deal-slot--price .ks-home-price-stack', 'ks-deal-price-amount-slot',
         'ks-deal-price-tier-slot', 'ks-deal-slot--availability', 'ks-deal-slot--savings', 'ks-deal-slot--countdown', 'ks-deal-slot--progress')
     foreach ($n in $needed) { if ($b -notmatch ('\.ks-home-deals \.' + [regex]::Escape($n) + '(?:,|\s*\{)')) { return $false } }
-    return ($b -match '#ksHomePage \.ks-home-deals \.ks-deal-slot--gallery \{ display: none; \}' -and $b -match '(?s)ks-deal-slot--progress \{\s*min-height: 0;\s*\}')
+    # HOME-REDESIGN-2C: le miniature non sono piu nel markup della HOME, quindi nessuna regola le nasconde
+    return ($b -notmatch 'ks-deal-slot--gallery|ks-deal-thumbs' -and $b -match '(?s)ks-deal-slot--progress \{\s*min-height: 0;\s*\}')
 }
 function Test-CarouselRows([string]$js) {
     $decl = $js -match 'var gridRowsMobile = \$this\.data\("grid-mobile"\) \|\| gridRows;'
@@ -90,7 +91,7 @@ function Test-BestSwiper([string]$aspx) {
     return ($aspx -match 'data-pagination-lg="4" data-grid="1" data-grid-mobile="1">')
 }
 function Test-Busters([string]$master) {
-    return ($master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:home-vetrina2a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2[ab])"' -and $master -match 'js/carousel\.js"\) %>\?v=20261114-home-vetrina1a')
+    return ($master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:home-vetrina2a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2[abc])"' -and $master -match 'js/carousel\.js"\) %>\?v=20261114-home-vetrina1a')
 }
 
 $css = Read-Repo 'Public\assets\keepstore\css\theme-overrides.css'
@@ -128,8 +129,9 @@ $m = $css.Replace('body.ks-page-home #ksHomePage .ks-home-direct-category-list {
 Assert-Detected (Test-RailSpecificity $m) 'M06_RULE_LOSES_TO_THE_INLINE_STYLES'
 $m = Mutate-Text $css '  body.ks-page-home #ksHomePage .ks-home-product-grid::-webkit-scrollbar { display: none; }' '' 'M07'
 Assert-Detected (Test-ScrollbarsAndTouch $m) 'M07_SCROLLBAR_SHOWN_ON_A_RAIL'
-$m = Mutate-Text $css '#ksHomePage .ks-home-deals .ks-deal-slot--gallery { display: none; }' '' 'M08'
-Assert-Detected (Test-DealCard $m) 'M08_DUPLICATE_THUMBNAILS_BACK_ON_PHONES'
+$m = Mutate-Text $css '  /* Scheda offerta: sola una per volta, quindi niente spazi riservati per allinearla alle altre. */' '  /* Scheda offerta: sola una per volta, quindi niente spazi riservati per allinearla alle altre. */
+  body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--gallery { display: none; }' 'M08'
+Assert-Detected (Test-DealCard $m) 'M08_THUMBNAIL_RULES_BACK_ON_PHONES'
 $m = Mutate-Text $css '  body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--availability,
 ' '  body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-slot--availability-x,
 ' 'M09'

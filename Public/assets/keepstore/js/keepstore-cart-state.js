@@ -112,7 +112,7 @@
   }
 
   function insertBeforeCardControls(target, awareness) {
-    var control = target.querySelector('.ks-card-buy-cta,.ks-mobile-card-buy-cta,.ks-home-buy-cta,.ks-qty,input[type="checkbox"]');
+    var control = target.querySelector('.ks-home-card-actions,.ks-card-buy-cta,.ks-mobile-card-buy-cta,.ks-home-buy-cta,.ks-qty,input[type="checkbox"]');
     var directControl = control ? directChildContaining(target, control) : null;
     if (directControl) {
       target.insertBefore(awareness, directControl);

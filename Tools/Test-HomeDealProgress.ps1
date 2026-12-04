@@ -74,7 +74,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     $prefix = 'body.ks-page-home #ksHomePage .ks-home-deals .ks-deal-card '
     foreach ($rule in @(
         '.card-product-info { gap: 8px !important; }',
-        '.box-infor-detail { gap: 12px !important; padding-top: 4px; }',
+        '.box-infor-detail { gap: 8px !important; padding-top: 4px; }',
         '.ks-deal-slot--category .ks-card-category { height: auto !important; min-height: 0 !important; margin: 0; }',
         '.name-product { margin-bottom: 0; }',
         '.price-wrap.ks-home-price-slot { height: auto; min-height: 0; }',
