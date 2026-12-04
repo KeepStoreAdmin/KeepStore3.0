@@ -6,55 +6,6 @@
             <img class="img-product" src="<%= SafeImageUrl %>" alt="<%= SafeProductNameAttribute %>" />
             <img class="img-hover" src="<%= SafeHoverImageUrl %>" alt="" aria-hidden="true" />
         </a>
-        <% If RenderQuickActions Then %>
-        <ul class="list-product-btn top-0 end-0" aria-label="Azioni prodotto">
-            <% If RenderWishlist Then %>
-            <li>
-                <% If IsDemoMode Then %>
-                <button class="box-icon btn-icon-action hover-tooltip tooltip-left" type="button" disabled="disabled" aria-label="Wishlist dimostrativa">
-                    <span class="icon" aria-hidden="true">&#9825;</span>
-                    <span class="tooltip">Demo wishlist</span>
-                </button>
-                <% Else %>
-                <a href="<%= SafeWishlistUrl %>" class="<%= WishlistActionClass %>" aria-label="Aggiungi a wishlist"<%= SafeActionDataAttributes %>>
-                    <span class="icon icon-heart2"></span>
-                    <span class="tooltip">Wishlist</span>
-                </a>
-                <% End If %>
-            </li>
-            <% End If %>
-            <% If RenderQuickView Then %>
-            <li>
-                <% If IsDemoMode Then %>
-                <button class="box-icon btn-icon-action hover-tooltip tooltip-left" type="button" disabled="disabled" aria-label="Vista rapida dimostrativa">
-                    <span class="icon" aria-hidden="true">&#9673;</span>
-                    <span class="tooltip">Demo vista rapida</span>
-                </button>
-                <% Else %>
-                <a href="<%= SafeQuickViewTarget %>"<%= QuickViewToggleAttribute %> class="<%= QuickViewActionClass %>" aria-label="Vista rapida"<%= SafeActionDataAttributes %>>
-                    <span class="icon icon-view"></span>
-                    <span class="tooltip">Vista rapida</span>
-                </a>
-                <% End If %>
-            </li>
-            <% End If %>
-            <% If RenderCompare Then %>
-            <li>
-                <% If IsDemoMode Then %>
-                <button class="box-icon btn-icon-action hover-tooltip tooltip-left" type="button" disabled="disabled" aria-label="Confronto dimostrativo">
-                    <span class="icon" aria-hidden="true">&#8644;</span>
-                    <span class="tooltip">Demo confronto</span>
-                </button>
-                <% Else %>
-                <a href="<%= SafeCompareTarget %>"<%= CompareToggleAttribute %> class="<%= CompareActionClass %>" aria-label="Confronta articolo"<%= SafeActionDataAttributes %>>
-                    <span class="icon icon-compare1"></span>
-                    <span class="tooltip">Confronta</span>
-                </a>
-                <% End If %>
-            </li>
-            <% End If %>
-        </ul>
-        <% End If %>
         <asp:PlaceHolder ID="phBadge" runat="server">
             <div class="box-sale-wrap pst-default">
                 <p class="small-text">Promo</p>
@@ -126,6 +77,57 @@
                 </div>
             </asp:PlaceHolder>
         </div>
+        <% If RenderQuickActions Then %>
+        <div class="ks-card-secondary-actions">
+        <ul class="list-product-btn" aria-label="Azioni prodotto">
+            <% If RenderWishlist Then %>
+            <li>
+                <% If IsDemoMode Then %>
+                <button class="box-icon btn-icon-action hover-tooltip tooltip-left" type="button" disabled="disabled" aria-label="Wishlist dimostrativa">
+                    <span class="icon" aria-hidden="true">&#9825;</span>
+                    <span class="tooltip">Demo wishlist</span>
+                </button>
+                <% Else %>
+                <a href="<%= SafeWishlistUrl %>" class="<%= WishlistActionClass %>" aria-label="Aggiungi a wishlist"<%= SafeActionDataAttributes %>>
+                    <span class="icon icon-heart2"></span>
+                    <span class="tooltip">Wishlist</span>
+                </a>
+                <% End If %>
+            </li>
+            <% End If %>
+            <% If RenderQuickView Then %>
+            <li>
+                <% If IsDemoMode Then %>
+                <button class="box-icon btn-icon-action hover-tooltip tooltip-left" type="button" disabled="disabled" aria-label="Vista rapida dimostrativa">
+                    <span class="icon" aria-hidden="true">&#9673;</span>
+                    <span class="tooltip">Demo vista rapida</span>
+                </button>
+                <% Else %>
+                <a href="<%= SafeQuickViewTarget %>"<%= QuickViewToggleAttribute %> class="<%= QuickViewActionClass %>" aria-label="Vista rapida"<%= SafeActionDataAttributes %>>
+                    <span class="icon icon-view"></span>
+                    <span class="tooltip">Vista rapida</span>
+                </a>
+                <% End If %>
+            </li>
+            <% End If %>
+            <% If RenderCompare Then %>
+            <li>
+                <% If IsDemoMode Then %>
+                <button class="box-icon btn-icon-action hover-tooltip tooltip-left" type="button" disabled="disabled" aria-label="Confronto dimostrativo">
+                    <span class="icon" aria-hidden="true">&#8644;</span>
+                    <span class="tooltip">Demo confronto</span>
+                </button>
+                <% Else %>
+                <a href="<%= SafeCompareTarget %>"<%= CompareToggleAttribute %> class="<%= CompareActionClass %>" aria-label="Confronta articolo"<%= SafeActionDataAttributes %>>
+                    <span class="icon icon-compare1"></span>
+                    <span class="tooltip">Confronta</span>
+                </a>
+                <% End If %>
+            </li>
+            <% End If %>
+        </ul>
+        </div>
+        <% End If %>
     </div>
     <div class="card-product-btn">
         <% If IsDemoMode Then %>

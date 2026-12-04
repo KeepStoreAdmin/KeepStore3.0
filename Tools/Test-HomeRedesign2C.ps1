@@ -194,7 +194,8 @@ if ($Lab) {
                 Open-KsUrl $b ($BaseUrl + 'articoli.aspx') | Out-Null
                 Start-Sleep -Seconds 2
                 $c = [string](Invoke-KsJs $b "(function(){var t=document.querySelector('.ks-card-title');return t?getComputedStyle(t).color:'';})()")
-                Check ($c -eq 'rgb(0, 78, 195)') "L10 catalog title still blue ($c)"
+                # Dal 04/12/2026 (CATALOG-LIST-UX-2C) anche il catalogo ha il titolo quasi nero.
+                Check ($c -eq 'rgb(31, 41, 51)') "L10 catalog title near black like the HOME ($c)"
             }
         } finally { Stop-KsBrowser $b }
     }

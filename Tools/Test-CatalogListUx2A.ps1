@@ -95,7 +95,7 @@ function Test-Style([string]$css) {
 }
 # S08 versioni nuove di foglio e script del catalogo.
 function Test-Versions([string]$aspx) {
-    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=20261204-catalog-list-ux-2[ab]"' -and $aspx -match 'js/catalog-ui\.js"\) %>\?v=20261204-catalog-list-ux-2[ab]"')
+    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=20261204-catalog-list-ux-2[abc]"' -and $aspx -match 'js/catalog-ui\.js"\) %>\?v=20261204-catalog-list-ux-2[ab]"')
 }
 
 $vb = Read-Repo 'articoli.aspx.vb'

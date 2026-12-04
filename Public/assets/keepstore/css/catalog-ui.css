@@ -2866,3 +2866,85 @@
 @media (max-width: 379.98px) {
   #ksCatalogPage #ksCatalogResults .ks-sort-trigger-label { display: none; }
 }
+
+/* KS-A04-CATALOG-LIST-UX-2C (04/12/2026) - schede prodotto del catalogo come quelle della HOME: preferiti, vista rapida e confronta
+   in una fila sotto il contenuto della scheda (ProductCard.ascx), mai sopra la foto, sempre visibili anche senza mouse (il tema le mostra
+   solo al passaggio da 1200 px), bersagli da 44 px, nessuna azione nascosta quando manca spazio (la fila va a capo); titolo quasi nero.
+   Le regole della colonna sulla foto restano per i visti di recente e la scheda di riserva. Il carrello resta nella riga della quantita. */
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions {
+  container: ks-card-actions / inline-size;
+}
+/* Griglia predefinita: 8 px dalla riga della quantita invece dei 20 tra le parti della scheda (le altre viste tengono la loro spaziatura). */
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions {
+  margin-top: -12px;
+}
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .list-product-btn {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  z-index: auto;
+}
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .list-product-btn > li {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: none;
+}
+/* Come i tondi della HOME: contornati, senza ombra (non galleggiano piu sulla foto). */
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .box-icon {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #E6EAEE;
+  box-shadow: none;
+  color: #2D3742;
+}
+/* Al passaggio il tema fa il tondo nero: l'icona torna bianca (il colore qui sopra batterebbe quello del tema). */
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .box-icon:hover {
+  color: #fff;
+}
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .box-icon .icon {
+  font-size: 14px;
+}
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .box-icon:focus-visible {
+  outline: 3px solid var(--focus-ring, #B8001F);
+  outline-offset: 2px;
+}
+/* Vista compatta a 320 px (scheda di 141 px): tre tondi con 4 px tra l'uno e l'altro stanno ancora su una riga. */
+@container ks-card-actions (max-width: 147.98px) {
+  #ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .list-product-btn { gap: 4px; }
+}
+/* Suggerimento sopra il tondo, centrato: la classe tooltip-left (dal controllo) lo spingeva fuori dalla scheda a sinistra. */
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .hover-tooltip.tooltip-left .tooltip {
+  right: auto;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+}
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .hover-tooltip.tooltip-left:hover .tooltip {
+  transform: translateX(-50%);
+}
+#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .hover-tooltip.tooltip-left .tooltip::before {
+  top: 20px;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+}
+@media (forced-colors: active) {
+  #ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions .box-icon { border: 1px solid ButtonText; }
+}
+/* Titolo quasi nero in tutto il catalogo (griglia, viste, visti di recente del server e dello script), come in HOME (scelta del PO
+   04/12/2026; 14,8:1 sul bianco). Il tema impone colori con !important (.text-secondary blu, .link:hover). */
+#ksCatalogPage .ks-card-title,
+#ksCatalogPage .ks-card-title:visited {
+  color: #1F2933 !important;
+}
+#ksCatalogPage .ks-card-title:hover,
+#ksCatalogPage .ks-card-title:focus-visible {
+  color: #1F2933 !important;
+  text-decoration: underline;
+}
