@@ -36,7 +36,7 @@ $removedFiles = @('Public/ui/controls/HomeHeroSlider.ascx', 'Public/ui/controls/
     'Public/ui/master/Site.master', 'Public/ui/master/Site.master.vb')
 # contratti: sembrano morti ma sono letti da JavaScript, da altre pagine o compilati dai harness
 $keepMarkup = @('KsLocalAiSearch130', 'HomeRecentlyViewedSection', 'HomeLegacyBestSection', 'HomeWidePromoSection', 'HomeCategoriesCatalogLink', 'HeroSideWrap', 'ksHomeCartStatus',
-    'data-ks-async-cart-endpoint', 'data-ks-async-cart-token', 'data-ks-async-cart-status', 'HomeBottomPromoSection', 'HomeCollectionSection')
+    'data-ks-async-cart-endpoint', 'data-ks-async-cart-token', 'data-ks-async-cart-status')
 $keepMembers = @('HomeAsyncCartToken', 'BuildHomeCommercialActivitySql', 'BuildHomeFiscalCompanyScopeSql', 'TakeRankedHomeRows', 'TakeHomeArrivalsRows', 'LoadHomeCatalogDiscovery',
     'HasOnlyInformativeHomeArrivals', 'SelectHomeDirectCategories', 'BuildHomeEditorialNavigation', 'SelectHomeEditorialSectors', 'ApplyHeroMode', 'ResolveHeroMode', 'BindHomeIntroNavigation',
     'ApplyHomeComposition', 'SortAuthorizedDealRows', 'FilterAuthorizedPromotionRows', 'GetBusinessKey', 'GetDisplayKey', 'BuildDisplayStem', 'FilterBrandRows', 'HomeSectorInitial',
@@ -88,7 +88,7 @@ $m = $vb + "`n    Private Sub BindLowerBlock(ByVal x As Object)`n    End Sub`n"
 Assert-Detected (Test-MembersRemoved $m) 'M01_DEAD_METHOD_COMES_BACK'
 $m = $vb + "`n    Protected Function CurrentPrice(ByVal priceIvato As Object, ByVal promoIvato As Object, ByVal inOfferta As Object) As Decimal`n    End Function`n"
 Assert-Detected (Test-MembersRemoved $m) 'M02_OBJECT_OVERLOAD_COMES_BACK'
-$m = Mutate-Text $aspx 'HomeBottomPromoSection' 'HomeBottomPromo' 'M03'
+$m = Mutate-Text $aspx 'HomeWidePromoSection' 'HomeWidePromo' 'M03'
 Assert-Detected (Test-ContractsKept $m $vb) 'M03_CONTRACT_ID_REMOVED'
 $m = Mutate-Text $aspx 'data-ks-async-cart-status' 'data-ks-removed' 'M04'
 Assert-Detected (Test-ContractsKept $m $vb) 'M04_ASYNC_CART_STATUS_HOOK_REMOVED'

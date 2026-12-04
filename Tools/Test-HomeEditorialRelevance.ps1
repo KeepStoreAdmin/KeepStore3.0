@@ -32,9 +32,9 @@ try {
     $aspx = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'Default.aspx'))
     $provider = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\CatalogMenuProvider.vb'))
     $models = [regex]::Match($provider, '(?s)Public Class CatalogMenuSector.*?(?=Public Module CatalogMenuProvider)').Value
-    $selection = [regex]::Match($vb, '(?ms)^    Private NotInheritable Class HomeEditorialNavigation.*?(?=^    Protected Function HomeSectorMicrocopy)').Value
+    $selection = [regex]::Match($vb, '(?ms)^    Private NotInheritable Class HomeEditorialNavigation.*?(?=^    Protected Function HeroImageSizeAttributes)').Value
     Check 'actual model and complete selection methods found' ($models.Length -gt 0 -and $selection.Length -gt 0)
-    $methods = @('HomeSectorMicrocopy','SafeText','RenderHomeSectorMedia','HomeSectorInitial','ResolveHeroMode','ApplyHeroMode','ApplyHomeComposition') |
+    $methods = @('SafeText','RenderHomeSectorMedia','HomeSectorInitial','ResolveHeroMode','ApplyHeroMode','ApplyHomeComposition') |
         ForEach-Object { Source-Function $vb $_ }
     # Compile the verbatim pure selection/render/composition methods, not a second selector.
     # Only unrelated page controls are stand-ins; no Page_Load/BindHome/DB lifecycle is invoked.
@@ -91,7 +91,6 @@ try {
                     switch -Regex ($expression) {
                         '^Eval\("DefaultUrl"\)$' { return [string]$sector.DefaultUrl }
                         '^RenderHomeSectorMedia\(' { return [string](Call 'RenderHomeSectorMedia' @($sector.ImgUrl,$sector.Descrizione)) }
-                        '^SafeText\(HomeSectorMicrocopy\(' { return [string](Call 'SafeText' @((Call 'HomeSectorMicrocopy' (,$sector.Categories)))) }
                         '^SafeText\(Eval\("(DefaultUrl|Descrizione)"\)\)$' { return [string](Call 'SafeText' @($sector.($Matches[1]))) }
                         default { throw 'HOME_EDITORIAL_UNSUPPORTED_TEMPLATE_BINDING' }
                     }
@@ -109,11 +108,10 @@ try {
             $source = Sectors $tenant $count
             $before = Ids $source
             $navigation = Call 'BuildHomeEditorialNavigation' (,$source)
-            $main = Rows $navigation 'MainSectors'; $collection = Rows $navigation 'CollectionSectors'; $bottom = Rows $navigation 'BottomSectors'
-            Check "$tenant/$count main count" ($main.Count -eq [Math]::Min(12,$count))
-            Check "$tenant/$count collection complete triplet" ($collection.Count -eq $(if($count -ge 15){3}else{0}))
-            Check "$tenant/$count bottom complete triplet" ($bottom.Count -eq $(if($count -ge 18){3}else{0}))
-            $all = @($main) + @($collection) + @($bottom)
+            $main = Rows $navigation 'MainSectors'
+            # HOME-REDESIGN-2A (PO 04/12/2026): every selected sector (up to 18) in the main grid, no secondary text-only rows.
+            Check "$tenant/$count main count" ($main.Count -eq [Math]::Min(18,$count))
+            $all = @($main)
             Check "$tenant/$count no duplicate editorial ID" (@($all | Select-Object -ExpandProperty Id -Unique).Count -eq $all.Count)
             Check "$tenant/$count provider order, URLs and identities" ((Ids $all) -eq (Ids @($source | Select-Object -First $all.Count)) -and @($all | Where-Object {$_.DefaultUrl -cne ('articoli.aspx?st=' + $_.Id) -or !$_.Descrizione.StartsWith($tenant)}).Count -eq 0)
             Check "$tenant/$count hero unchanged first nine" ((Ids (Rows $navigation 'HeroSectors')) -eq (Ids @($source | Select-Object -First 9)))
@@ -121,8 +119,6 @@ try {
             Check "$tenant/$count source unmodified" ((Ids $source) -eq $before)
             $html = ''
             if ($main.Count) { $html += Fragment 'HomeMainCategoriesSection' $main $false }
-            if ($collection.Count) { $html += Fragment 'HomeCollectionSection' $collection $false }
-            if ($bottom.Count) { $html += Fragment 'HomeBottomPromoSection' $bottom $false }
             # This fixture intentionally has no banners/products. The real intro catalog CTA is preserved.
             $intro = [regex]::Match($aspx, '(?s)<section id="HomeIntroSection"(?=\s|>).*?</section>').Value
             $intro = [regex]::Replace($intro, '<asp:Literal ID="litHomeIntroName"[^>]*/>', $tenant + ' - negozio sintetico')
@@ -130,12 +126,12 @@ try {
             $intro = $intro -replace '\srunat="server"','' -replace '\svisible="false"',''
             if ($main.Count) { $html = $html -replace '(?s)<a\b[^>]*id="HomeCategoriesCatalogLink"[^>]*>.*?</a>','' }
             $html = $intro + $html
-            Check "$tenant/$count no empty server container" (($collection.Count -gt 0) -eq $html.Contains('id="HomeCollectionSection"') -and ($bottom.Count -gt 0) -eq $html.Contains('id="HomeBottomPromoSection"'))
+            Check "$tenant/$count no secondary text-only sections" (!$html.Contains('id="HomeCollectionSection"') -and !$html.Contains('id="HomeBottomPromoSection"'))
             Check "$tenant/$count catalog reachable without banners/products" ($html -match 'href="articoli.aspx"')
             Check "$tenant/$count encoded labels" (!$html.Contains('<' + [string]([Math]::Max(0,$count-1)) + '>') -and !$html.Contains('<asp:'))
             $file = "$tenant-$count.html"
             [IO.File]::WriteAllText((Join-Path $EvidenceDirectory $file), $html, $utf8)
-            $fixtures.Add([pscustomobject]@{Tenant=$tenant;Count=$count;Main=$main.Count;Collection=$collection.Count;Bottom=$bottom.Count;File=$file;ExpectedIds=@($all|ForEach-Object{$_.Id})})
+            $fixtures.Add([pscustomobject]@{Tenant=$tenant;Count=$count;Main=$main.Count;File=$file;ExpectedIds=@($all|ForEach-Object{$_.Id})})
         }
         $valid = Sectors $tenant 27
         $dirty = [Activator]::CreateInstance($listType)
@@ -146,13 +142,13 @@ try {
         foreach ($s in $valid) { [void]$dirty.Add($s); [void]$dirty.Add($s) }
         $cleanResult = Call 'BuildHomeEditorialNavigation' (,$valid)
         $dirtyResult = Call 'BuildHomeEditorialNavigation' (,$dirty)
-        foreach ($area in @('MainSectors','CollectionSectors','BottomSectors','HeroSectors','SearchSectors')) { Check "$tenant invalid/name/URL/duplicate rejection $area" ((Ids (Rows $cleanResult $area)) -eq (Ids (Rows $dirtyResult $area))) }
+        foreach ($area in @('MainSectors','HeroSectors','SearchSectors')) { Check "$tenant invalid/name/URL/duplicate rejection $area" ((Ids (Rows $cleanResult $area)) -eq (Ids (Rows $dirtyResult $area))) }
     }
     $empty = Call 'BuildHomeEditorialNavigation' @($null)
-    foreach ($area in @('MainSectors','CollectionSectors','BottomSectors','HeroSectors','SearchSectors')) { Check "null provider $area" ((Rows $empty $area).Count -eq 0) }
+    foreach ($area in @('MainSectors','HeroSectors','SearchSectors')) { Check "null provider $area" ((Rows $empty $area).Count -eq 0) }
     $a = Sectors 'Tech' 27; $b = Sectors 'Food' 16
     $a1 = Call 'BuildHomeEditorialNavigation' (,$a); $b1 = Call 'BuildHomeEditorialNavigation' (,$b); $a2 = Call 'BuildHomeEditorialNavigation' (,$a)
-    foreach ($area in @('MainSectors','CollectionSectors','BottomSectors','HeroSectors','SearchSectors')) {
+    foreach ($area in @('MainSectors','HeroSectors','SearchSectors')) {
         Check "A/B/A deterministic $area" ((Ids (Rows $a1 $area)) -eq (Ids (Rows $a2 $area)))
         Check "no cross-tenant labels $area" (@((Rows $a2 $area) | Where-Object {!$_.Descrizione.StartsWith('Tech')}).Count -eq 0 -and @((Rows $b1 $area) | Where-Object {!$_.Descrizione.StartsWith('Food')}).Count -eq 0)
         Check "no shared result lists $area" (![object]::ReferenceEquals((Rows $a1 $area),(Rows $b1 $area)))
@@ -168,14 +164,11 @@ try {
     # Supplemental wiring/source checks; runtime behavior above uses the actual compiled methods.
     $bind = Source-Function $vb 'BindHome'
     Check 'one provider load and one composition per BindHome' ([regex]::Matches($bind,'CatalogMenuProvider.LoadCatalogMenuCached\(').Count -eq 1 -and [regex]::Matches($bind,'BuildHomeEditorialNavigation\(').Count -eq 1 -and !$bind.Contains('SelectHomeEditorialSectors('))
-    foreach ($pair in @(@('sectorRows','MainSectors'),@('heroSectorRows','HeroSectors'),@('collectionRows','CollectionSectors'),@('bottomRows','BottomSectors'),@('searchRows','SearchSectors'))) { Check ('binding ' + $pair[0]) ($bind.Contains('= editorialNavigation.' + $pair[1])) }
-    Check 'secondary server visibility follows actual rows' ($bind.Contains('HomeCollectionSection.Visible = (collectionRows.Count > 0)') -and $bind.Contains('HomeBottomPromoSection.Visible = (bottomRows.Count > 0)'))
+    foreach ($pair in @(@('sectorRows','MainSectors'),@('heroSectorRows','HeroSectors'),@('searchRows','SearchSectors'))) { Check ('binding ' + $pair[0]) ($bind.Contains('= editorialNavigation.' + $pair[1])) }
+    Check 'secondary text-only sections no longer bound' (!$bind.Contains('HomeCollectionSection') -and !$bind.Contains('HomeBottomPromoSection') -and !$bind.Contains('collectionRows'))
     Check 'inactive sectors remain excluded by unchanged provider predicate' ($provider.Contains('FROM settori WHERE COALESCE(Abilitato,0)=1 ORDER BY'))
     Check 'correct sector heading and existing catalog CTA' ($aspx.Contains('>Esplora i reparti</h5>') -and $aspx.Contains('id="HomeCategoriesCatalogLink"'))
-    foreach ($id in @('HomeCollectionSection','HomeBottomPromoSection')) {
-        $section = [regex]::Match($aspx, '<section id="' + $id + '"[^>]*>').Value
-        Check ($id + ' reuses existing keyboard focus and named region') ($section.Contains('ks-home-adaptive-discovery') -and $section.Contains('aria-label='))
-    }
+    Check 'secondary text-only sections removed from the markup' (!$aspx.Contains('id="HomeCollectionSection"') -and !$aspx.Contains('id="HomeBottomPromoSection"'))
     $report = [pscustomobject]@{Passed=$checks.Count;Failed=0;Checks=$checks;Fixtures=$fixtures;Scope='Verbatim VB methods compiled in-memory on Framework 4.x; real ASPX editorial templates. No complete WebForms lifecycle, SQL, IIS or operational tenant. Inactive filtering is an unchanged provider-source contract.';SourceHashes=@{HomeVB=(Get-FileHash (Join-Path $RepositoryRoot 'Default.aspx.vb') -Algorithm SHA256).Hash;HomeASPX=(Get-FileHash (Join-Path $RepositoryRoot 'Default.aspx') -Algorithm SHA256).Hash;Provider=(Get-FileHash (Join-Path $RepositoryRoot 'App_Code\CatalogMenuProvider.vb') -Algorithm SHA256).Hash}}
     Write-Json (Join-Path $EvidenceDirectory 'test-report.json') $report
     Write-Output ('HOME_EDITORIAL_PASS=' + $checks.Count)

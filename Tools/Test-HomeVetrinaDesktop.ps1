@@ -34,6 +34,9 @@ function Get-Method([string]$source, [string]$name) {
 function Get-Block([string]$css) {
     $a = $css.IndexOf('/* ===== KS-A04-HOME-VETRINA-2A')
     if ($a -lt 0) { throw 'VETRINA2A_BLOCK_MISSING' }
+    # il blocco finisce dove inizia quello di HOME-REDESIGN-2A (banner e novita, con le sue @media e il suo test)
+    $z = $css.IndexOf('/* ===== HOME-REDESIGN-2A', $a)
+    if ($z -gt $a) { return $css.Substring($a, $z - $a) }
     return $css.Substring($a)
 }
 function Get-MediaBody([string]$block, [string]$header) {
@@ -54,7 +57,8 @@ $css = Read-Repo 'Public/assets/keepstore/css/theme-overrides.css'
 $master = Read-Repo 'Page.master'
 
 function Test-SectionOrder([string]$a) {
-    $ids = @('HomeHeroSection', 'KsLocalAiSearch130', 'HomeMainCategoriesSection', 'HomeDirectCategoriesSection', 'HomeOffersSection', 'HomeFeaturedProductsSection', 'HomeCollectionSection', 'HomeLegacyBestSection', 'HomeRecentlyViewedSection', 'HomeTrustSection', 'HomeBrandsSection')
+    # HOME-REDESIGN-2A (PO 04/12/2026): guida dopo le offerte, via la sezione "altri reparti".
+    $ids = @('HomeHeroSection', 'HomeMainCategoriesSection', 'HomeDirectCategoriesSection', 'HomeOffersSection', 'KsLocalAiSearch130', 'HomeFeaturedProductsSection', 'HomeLegacyBestSection', 'HomeRecentlyViewedSection', 'HomeTrustSection', 'HomeBrandsSection')
     $last = -1
     foreach ($id in $ids) {
         $i = $a.IndexOf('<section id="' + $id + '"')
@@ -64,7 +68,9 @@ function Test-SectionOrder([string]$a) {
     return $true
 }
 function Test-BestSection([string]$a, [string]$v) {
-    $tag = [regex]::Match($a, '<div class="swiper tf-sw-products" data-preview="[^"]*"[^>]*data-grid="[^"]*"[^>]*>').Value
+    # solo dentro la sezione dei piu scelti (dal 2A anche le novita sono uno swiper con gli stessi attributi)
+    $best = [regex]::Match($a, '(?ms)^    <section id="HomeLegacyBestSection".*?^    </section>').Value
+    $tag = [regex]::Match($best, '<div class="swiper tf-sw-products" data-preview="[^"]*"[^>]*data-grid="[^"]*"[^>]*>').Value
     $pool = Get-Method $v 'GetBestSellerPool'
     return ($tag.Contains('data-preview="4"') -and $tag.Contains('data-tablet="3"') -and $tag.Contains('data-pagination-lg="4"') -and $tag.Contains('data-pagination-md="3"') -and
             $tag.Contains('data-grid="1"') -and $tag.Contains('data-grid-mobile="1"') -and
@@ -134,7 +140,7 @@ function Test-Names([string]$c) {
     return ((Get-Block $c) -notmatch '(?i)onsus|taikun|prezzoforte|stay ?on|ikea|bytecno')
 }
 function Test-Buster([string]$m) {
-    return ($m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261114-home-vetrina2a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261114-deadcode-c1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-home-cards1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-palette-aa1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261119-compact-1a"'))
+    return ($m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261114-home-vetrina2a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261114-deadcode-c1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-home-cards1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261115-palette-aa1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261119-compact-1a"') -or $m.Contains('ThemeManager.Asset("css/theme-overrides.css") & "?v=20261204-home-redesign-2a"'))
 }
 
 Assert-Source (Test-SectionOrder $aspx) 'S01_OFFERS_BEFORE_NEW_ARRIVALS_AND_THE_REST_OF_THE_ORDER_HOLDS'
@@ -221,8 +227,8 @@ $m = Mutate-Text $css 'scroll-snap-type: x mandatory;
   }
 }' 'M19'
 Assert-Detected (Test-TabletRail $m) 'M19_TABLET_RAIL_WITHOUT_SNAP'
-Assert-Detected (Test-Names ($css + "`n/* KS-A04-HOME-VETRINA-2A extra: copiato da ONSUS */`n")) 'M20_TEMPLATE_NAME_IN_THE_NEW_CSS'
-$m = Mutate-Text $master 'css/theme-overrides.css") & "?v=20261119-compact-1a"' 'css/theme-overrides.css") & "?v=20261114-home-vetrina1a"' 'M21'
+Assert-Detected (Test-Names ($css.Replace('/* ===== KS-A04-HOME-VETRINA-2A', "/* ===== KS-A04-HOME-VETRINA-2A extra: copiato da ONSUS */`n/* ===== KS-A04-HOME-VETRINA-2A"))) 'M20_TEMPLATE_NAME_IN_THE_NEW_CSS'
+$m = Mutate-Text $master 'css/theme-overrides.css") & "?v=20261204-home-redesign-2a"' 'css/theme-overrides.css") & "?v=20261114-home-vetrina1a"' 'M21'
 Assert-Detected (Test-Buster $m) 'M21_CSS_CACHE_BUSTER_NOT_UPDATED'
 $m = Mutate-Text $vb 'Return "COALESCE(stk.Impegnata, COALESCE(v.Impegnata,0))"' 'Return "stk.Impegnata"' 'M22'
 Assert-Detected (Test-NetQuantityEquivalence $m) 'M22_COMMITTED_QUANTITY_CAN_BE_NULL_IN_THE_FILTER'

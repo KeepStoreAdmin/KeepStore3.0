@@ -94,15 +94,7 @@
             .ks-home-adaptive-intro .ks-home-intro-actions > .btn-line { flex: 1 1 140px; }
         }
         @media (min-width: 576px) and (max-width: 991.98px) {
-            body.ks-page-home .ks-home-hero-area #HeroSliderWrap,
-            body.ks-page-home .ks-home-hero-area .ks-home-main-hero,
-            body.ks-page-home .ks-home-hero-area .ks-home-hero-slider,
-            body.ks-page-home .ks-home-hero-area .ks-home-hero-slider .swiper-wrapper,
-            body.ks-page-home .ks-home-hero-area .ks-home-hero-slider .swiper-slide,
-            body.ks-page-home .ks-home-hero-area .ks-home-hero-banner { height: auto; }
-            body.ks-page-home .ks-home-hero-area .ks-home-hero-slider .swiper-slide { display: flex; }
-            body.ks-page-home .ks-home-hero-area .ks-home-hero-banner { display: flex; align-items: flex-end; width: 100%; }
-            body.ks-page-home .ks-home-hero-area .ks-home-hero-content { position: relative; inset: auto; margin: 24px; width: calc(100% - 48px); max-width: none; }
+            /* HOME-REDESIGN-2A: le regole del banner principale stanno in theme-overrides.css (blocco HOME-REDESIGN-2A); qui restano solo i banner laterali. */
             body.ks-page-home .ks-home-hero-area .ks-home-side-promos { grid-template-rows: auto; }
             body.ks-page-home .ks-home-hero-area .ks-home-side-banner { display: flex; align-items: flex-end; }
             body.ks-page-home .ks-home-hero-area .ks-home-side-banner .content { position: relative; inset: auto; margin: 14px; }
@@ -333,16 +325,18 @@
                 </div>
 
                 <div id="HeroSliderWrap" runat="server" class="wrap-item-2 ks-home-main-hero">
-                    <div id="Slide_Show_Container" runat="server" class="swiper ks-home-hero-slider wow fadeInUp" data-wow-delay="0s">
+                    <div id="Slide_Show_Container" runat="server" class="swiper ks-home-hero-slider">
                         <div class="swiper-wrapper">
                             <asp:Repeater ID="rptHeroSlides" runat="server" EnableViewState="false">
                                 <ItemTemplate>
                                     <div class="swiper-slide">
-                                        <div class="banner-image-product-4 style-2 hover-img ks-home-hero-banner ks-home-hero-panel">
-                                            <a href='<%# ResolveLink(Eval("LinkUrl"), "articoli.aspx") %>' class="img-style ks-home-hero-media position-absolute top-0 start-0 w-100" aria-label='<%# SafeText(Eval("Caption")) %>'>
-                                                <img width="800" height="794" fetchpriority="high" decoding="async" src='<%# ResolveHeroSlideImage(Eval("Image"), String.Empty) %>' alt='<%# SafeText(Eval("Caption")) %>' />
+                                        <%-- HOME-REDESIGN-2A: il banner e un annuncio gia completo, con il suo testo: l'immagine si mostra intera (nessun ritaglio, nessun velo)
+                                             e il nostro testo sta accanto o sotto, mai sopra. width/height reali dal file, contro lo spostamento del layout. --%>
+                                        <div class="ks-home-hero-banner ks-home-hero-panel">
+                                            <a href='<%# ResolveLink(Eval("LinkUrl"), "articoli.aspx") %>' class="ks-home-hero-media" aria-label='<%# SafeText(Eval("Caption")) %>'>
+                                                <img <%# HeroImageSizeAttributes(Eval("Image")) %> fetchpriority="high" decoding="async" src='<%# ResolveHeroSlideImage(Eval("Image"), String.Empty) %>' alt='<%# SafeText(Eval("Caption")) %>' />
                                             </a>
-                                            <div class="content ks-home-hero-content d-flex flex-column gap-2">
+                                            <div class="ks-home-hero-content d-flex flex-column gap-2">
                                                 <p class="caption fw-semibold ks-home-hero-eyebrow mb-0"><%# SafeText(Eval("Eyebrow")) %></p>
                                                 <h1 class="fw-semibold ks-home-hero-title mb-0"><%# SafeText(Eval("Caption")) %></h1>
                                                 <asp:PlaceHolder runat="server" Visible='<%# Not String.IsNullOrWhiteSpace(Convert.ToString(Eval("Description"))) %>'>
@@ -351,9 +345,6 @@
                                                 <div class="ks-home-hero-actions d-flex align-items-center gap-2 mt-2">
                                                     <a href='<%# ResolveLink(Eval("LinkUrl"), "articoli.aspx") %>' class="tf-btn btn-large animate-btn bg-primary text-white">
                                                         <span><%# HomeHeroCtaText(Eval("LinkUrl")) %></span>
-                                                    </a>
-                                                    <a href="Contattaci.aspx" class="tf-btn btn-line-white btn-large">
-                                                        <span>Contattaci</span>
                                                     </a>
                                                 </div>
                                             </div>
@@ -389,121 +380,6 @@
             </div>
         </div>
     </section>
-
-    <section id="KsLocalAiSearch130" class="ks-ai130-section ks-home-section ks-home-ai-search ks-guide-premium" aria-labelledby="ksGuideTitle" tabindex="-1" data-ks-guide-endpoint="<%= ResolveUrl("~/search_suggest.aspx") %>" data-ks-guide-base="<%= ResolveUrl("~/") %>">
-        <div class="container">
-            <div class="ks-ai130-shell">
-                <div class="ks-ai130-brain">
-                    <h2 id="ksGuideTitle">Non sai quale scegliere?</h2>
-                    <label id="ksGuideIntro" for="ksGuideQuery">Quale prodotto vuoi confrontare? Ti aiutiamo a scegliere tra i risultati del catalogo.</label>
-                    <fieldset class="ks-guide-fields" data-ks-guide-fields hidden disabled>
-                        <legend class="visually-hidden">Guida alla scelta dei prodotti</legend>
-                        <div class="ks-guide-entry-row">
-                            <input id="ksGuideQuery" type="search" maxlength="80" autocomplete="off" placeholder="Tipo di prodotto o marca" aria-describedby="ksGuideLimit ksGuideHandoff" />
-                            <button type="button" class="ks-guide-primary" data-ks-guide-prepare>Aiutami a scegliere</button>
-                        </div>
-                        <p id="ksGuideHandoff" class="ks-guide-hint" data-ks-guide-handoff hidden></p>
-                        <div class="ks-guide-toolbar">
-                            <button type="button" class="ks-guide-path" data-ks-guide-mode="guided2" aria-pressed="false">Scegli per caratteristiche</button>
-                            <button type="button" class="ks-guide-path" data-ks-guide-mode="guided" aria-pressed="true" hidden>Torna alla ricerca guidata</button>
-                            <details class="ks-guide-advanced" data-ks-guide-advanced>
-                                <summary data-ks-guide-settings-summary>Preferenze</summary>
-                                <div class="ks-guide-advanced-body">
-                        <label for="ksGuideGoal">Quale esigenza vuoi risolvere? <span>(facoltativo)</span></label>
-                        <textarea id="ksGuideGoal" rows="2" maxlength="160" autocomplete="off" placeholder="Descrivi il tuo obiettivo, senza dati personali" aria-describedby="ksGuideGoalHelp"></textarea>
-                        <p id="ksGuideGoalHelp" class="ks-guide-hint">Puoi iniziare con «Cerco …» e aggiungere preferenze separate da punto e virgola, come «solo disponibili» o «prima i meno costosi». La proposta richiede la tua conferma.</p>
-                        <button type="button" class="ks-guide-edit" data-ks-guide-understand>Chiarisci il mio bisogno</button>
-                        <div data-ks-guide-interpretation aria-live="polite"></div>
-                        <label for="ksGuideDetail">Vuoi aggiungere un dettaglio? <span>(facoltativo)</span></label>
-                        <input id="ksGuideDetail" type="text" maxlength="80" autocomplete="off" placeholder="Altre parole da cercare nel catalogo" aria-describedby="ksGuideLimit ksGuideHandoff" />
-                        <p id="ksGuideLimit" class="ks-guide-hint">Prodotto e dettaglio: massimo 80 caratteri in tutto. Le parole orientano la ricerca, senza provare compatibilità o caratteristiche tecniche. Non inserire dati personali.</p>
-                        <asp:Panel ID="HomeAiExamplesPanel" runat="server" CssClass="ks-guide-departments" Visible="false">
-                            <p id="ksGuideDepartmentsLabel">Limita a un reparto <span>(facoltativo)</span></p>
-                            <div class="ks-guide-choices" role="group" aria-labelledby="ksGuideDepartmentsLabel">
-                                <button type="button" data-ks-guide-department="" aria-pressed="true">Tutti i reparti</button>
-                                <asp:Repeater ID="rptHomeAiExamples" runat="server" EnableViewState="false">
-                                    <ItemTemplate><button type="button" data-ks-guide-department='<%# SafeText(Eval("DefaultUrl")) %>' aria-pressed="false"><%# SafeText(Eval("Descrizione")) %></button></ItemTemplate>
-                                </asp:Repeater>
-                            </div>
-                        </asp:Panel>
-                        <label for="ksGuideBudget">Prezzo massimo per prodotto <span>(facoltativo)</span></label>
-                        <input id="ksGuideBudget" type="text" inputmode="decimal" maxlength="11" autocomplete="off" placeholder="Senza limite" aria-describedby="ksGuideBudgetHelp" />
-                        <p id="ksGuideBudgetHelp" class="ks-guide-hint">In euro, nel contesto IVA mostrato con i risultati. Ad esempio 500,50; senza separatori delle migliaia.</p>
-                        <div class="ks-guide-brief-preview" data-ks-guide-draft-review aria-label="Bozza dei criteri, non ancora confermata"></div>
-                        <div class="ks-guide-actions">
-                            <button type="button" class="ks-guide-reset" data-ks-guide-reset>Ricomincia</button>
-                            <button type="button" class="ks-guide-edit" data-ks-guide-undo disabled>Annulla ultima modifica</button>
-                        </div>
-
-                                    <div data-ks-guide-advanced-extra></div>
-                                </div>
-                            </details>
-                        </div>
-                        <div class="ks-guide-criteria-summary" data-ks-advisor-summary hidden role="region" aria-labelledby="ksGuideCriteriaTitle">
-                            <h3 id="ksGuideCriteriaTitle">I tuoi criteri</h3>
-                            <div data-ks-advisor-criteria aria-label="Requisiti confermati"></div>
-                        </div>
-                        <div data-ks-guide-mode-review class="ks-guide-mode-review" hidden aria-live="polite"></div>
-                    </fieldset>
-                </div>
-                    <asp:Panel ID="HomeAiQuickLinksPanel" runat="server" CssClass="ks-guide-fallback-departments" Visible="false">
-                        <p>Oppure esplora un reparto:</p>
-                        <div class="ks-ai130-tools">
-                            <asp:Repeater ID="rptHomeAiQuickLinks" runat="server" EnableViewState="false">
-                                <ItemTemplate><a href='<%# SafeText(Eval("DefaultUrl")) %>'><%# SafeText(Eval("Descrizione")) %></a></ItemTemplate>
-                            </asp:Repeater>
-                        </div>
-                    </asp:Panel>
-                <div class="ks-guide-next">
-                    <div data-ks-guide-summary hidden>
-                        <h3>Criteri confermati</h3>
-                        <div class="ks-guide-chips" data-ks-guide-chips aria-label="Preferenze confermate, seleziona per rimuovere"></div>
-                        <fieldset class="ks-guide-fields" data-ks-guide-refine hidden disabled>
-                            <legend>Affina la selezione</legend>
-                            <div class="ks-guide-choices">
-                                <button type="button" data-ks-guide-command="solo disponibili">Solo disponibili</button>
-                                <button type="button" data-ks-guide-command="prima i meno costosi">Prima i meno costosi</button>
-                            </div>
-                            <label for="ksGuideCommand">Aggiungi una preferenza</label>
-                            <input id="ksGuideCommand" type="text" maxlength="80" autocomplete="off" placeholder="Ad esempio: massimo 500 euro" aria-describedby="ksGuideCommandHelp" />
-                            <p id="ksGuideCommandHelp" class="ks-guide-hint">Puoi indicare un prezzo massimo, la disponibilità o l'ordine dei prezzi. Per cambiare prodotto, usa la richiesta a sinistra o qui sopra.</p>
-                            <button type="button" class="ks-guide-primary" data-ks-guide-apply>Applica preferenza</button>
-                            <button type="button" class="ks-guide-edit" data-ks-guide-new-query hidden>Usa il testo come nuova ricerca</button>
-                        </fieldset>
-                    </div>
-                    <div data-ks-guide-idle>
-                        <h3>Una scelta alla volta</h3>
-                        <p>Parti dal prodotto o da una categoria. Se conosci solo l'obiettivo, precisa prima le parole da cercare. Poi valuta i dati disponibili e apri la scheda della variante scelta.</p>
-                    </div>
-                    <a href="<%= ResolveUrl("~/articoli.aspx") %>" class="ks-guide-catalog-fallback">Esplora tutto il catalogo</a>
-                    <div data-ks-advisor-panel hidden>
-                        <p class="ks-guide-hint">Conferma la ricerca o scegli un reparto per scoprire le caratteristiche utilizzabili. I requisiti obbligatori richiedono dati noti: un dato mancante non vale come conferma.</p>
-                        <details>
-                            <summary class="ks-guide-edit">Imposta un requisito o una preferenza</summary>
-                            <fieldset class="ks-guide-fields" data-ks-advisor-controls disabled>
-                                <legend class="visually-hidden">Criteri sulle caratteristiche</legend>
-                                <label for="ksAdvisorAttribute">Caratteristica</label><select id="ksAdvisorAttribute"><option value="">Scegli una caratteristica</option></select>
-                                <label for="ksAdvisorOperator">Confronto</label><select id="ksAdvisorOperator"></select>
-                                <label for="ksAdvisorValue">Valore osservato</label><select id="ksAdvisorValue"></select>
-                                <label for="ksAdvisorNumber" hidden>Valore numerico richiesto</label><input id="ksAdvisorNumber" type="text" inputmode="decimal" maxlength="40" autocomplete="off" hidden />
-                                <label for="ksAdvisorPriority">Importanza</label><select id="ksAdvisorPriority"><option value="soft">Preferenza</option><option value="hard">Requisito obbligatorio</option></select>
-                                <button type="button" class="ks-guide-edit" data-ks-advisor-add>Conferma criterio</button>
-                            </fieldset>
-                        </details>
-                    </div>
-                    <p><a href="<%= ResolveUrl("~/Contattaci.aspx") %>" class="ks-guide-catalog-fallback" data-ks-guide-contact>Hai bisogno di un consiglio? Contattaci</a></p>
-                    <noscript><p>La ricerca guidata richiede JavaScript. Puoi usare il catalogo e i link ai reparti.</p></noscript>
-                </div>
-                <div class="ks-guide-output" data-ks-guide-output hidden>
-                    <p id="ksGuideStatus" class="ks-guide-status" data-ks-guide-status role="status" aria-live="polite" aria-atomic="true"></p>
-                    <div data-ks-guide-recovery></div>
-                    <div data-ks-guide-results></div>
-                    <div data-ks-guide-comparison></div>
-                </div>
-            </div>
-        </div>
-    </section>
-
 
     <section id="HomeIntroSection" runat="server" visible="false" class="ks-home-section ks-home-adaptive-intro" aria-labelledby="ksHomeIntroTitle">
         <div class="container">
@@ -622,6 +498,120 @@
         </div>
     </section>
 
+    <section id="KsLocalAiSearch130" class="ks-ai130-section ks-home-section ks-home-ai-search ks-guide-premium" aria-labelledby="ksGuideTitle" tabindex="-1" data-ks-guide-endpoint="<%= ResolveUrl("~/search_suggest.aspx") %>" data-ks-guide-base="<%= ResolveUrl("~/") %>">
+        <div class="container">
+            <div class="ks-ai130-shell">
+                <div class="ks-ai130-brain">
+                    <h2 id="ksGuideTitle">Non sai quale scegliere?</h2>
+                    <label id="ksGuideIntro" for="ksGuideQuery">Quale prodotto vuoi confrontare? Ti aiutiamo a scegliere tra i risultati del catalogo.</label>
+                    <fieldset class="ks-guide-fields" data-ks-guide-fields hidden disabled>
+                        <legend class="visually-hidden">Guida alla scelta dei prodotti</legend>
+                        <div class="ks-guide-entry-row">
+                            <input id="ksGuideQuery" type="search" maxlength="80" autocomplete="off" placeholder="Tipo di prodotto o marca" aria-describedby="ksGuideLimit ksGuideHandoff" />
+                            <button type="button" class="ks-guide-primary" data-ks-guide-prepare>Aiutami a scegliere</button>
+                        </div>
+                        <p id="ksGuideHandoff" class="ks-guide-hint" data-ks-guide-handoff hidden></p>
+                        <div class="ks-guide-toolbar">
+                            <button type="button" class="ks-guide-path" data-ks-guide-mode="guided2" aria-pressed="false">Scegli per caratteristiche</button>
+                            <button type="button" class="ks-guide-path" data-ks-guide-mode="guided" aria-pressed="true" hidden>Torna alla ricerca guidata</button>
+                            <details class="ks-guide-advanced" data-ks-guide-advanced>
+                                <summary data-ks-guide-settings-summary>Preferenze</summary>
+                                <div class="ks-guide-advanced-body">
+                        <label for="ksGuideGoal">Quale esigenza vuoi risolvere? <span>(facoltativo)</span></label>
+                        <textarea id="ksGuideGoal" rows="2" maxlength="160" autocomplete="off" placeholder="Descrivi il tuo obiettivo, senza dati personali" aria-describedby="ksGuideGoalHelp"></textarea>
+                        <p id="ksGuideGoalHelp" class="ks-guide-hint">Puoi iniziare con «Cerco …» e aggiungere preferenze separate da punto e virgola, come «solo disponibili» o «prima i meno costosi». La proposta richiede la tua conferma.</p>
+                        <button type="button" class="ks-guide-edit" data-ks-guide-understand>Chiarisci il mio bisogno</button>
+                        <div data-ks-guide-interpretation aria-live="polite"></div>
+                        <label for="ksGuideDetail">Vuoi aggiungere un dettaglio? <span>(facoltativo)</span></label>
+                        <input id="ksGuideDetail" type="text" maxlength="80" autocomplete="off" placeholder="Altre parole da cercare nel catalogo" aria-describedby="ksGuideLimit ksGuideHandoff" />
+                        <p id="ksGuideLimit" class="ks-guide-hint">Prodotto e dettaglio: massimo 80 caratteri in tutto. Le parole orientano la ricerca, senza provare compatibilità o caratteristiche tecniche. Non inserire dati personali.</p>
+                        <asp:Panel ID="HomeAiExamplesPanel" runat="server" CssClass="ks-guide-departments" Visible="false">
+                            <p id="ksGuideDepartmentsLabel">Limita a un reparto <span>(facoltativo)</span></p>
+                            <div class="ks-guide-choices" role="group" aria-labelledby="ksGuideDepartmentsLabel">
+                                <button type="button" data-ks-guide-department="" aria-pressed="true">Tutti i reparti</button>
+                                <asp:Repeater ID="rptHomeAiExamples" runat="server" EnableViewState="false">
+                                    <ItemTemplate><button type="button" data-ks-guide-department='<%# SafeText(Eval("DefaultUrl")) %>' aria-pressed="false"><%# SafeText(Eval("Descrizione")) %></button></ItemTemplate>
+                                </asp:Repeater>
+                            </div>
+                        </asp:Panel>
+                        <label for="ksGuideBudget">Prezzo massimo per prodotto <span>(facoltativo)</span></label>
+                        <input id="ksGuideBudget" type="text" inputmode="decimal" maxlength="11" autocomplete="off" placeholder="Senza limite" aria-describedby="ksGuideBudgetHelp" />
+                        <p id="ksGuideBudgetHelp" class="ks-guide-hint">In euro, nel contesto IVA mostrato con i risultati. Ad esempio 500,50; senza separatori delle migliaia.</p>
+                        <div class="ks-guide-brief-preview" data-ks-guide-draft-review aria-label="Bozza dei criteri, non ancora confermata"></div>
+                        <div class="ks-guide-actions">
+                            <button type="button" class="ks-guide-reset" data-ks-guide-reset>Ricomincia</button>
+                            <button type="button" class="ks-guide-edit" data-ks-guide-undo disabled>Annulla ultima modifica</button>
+                        </div>
+
+                                    <div data-ks-guide-advanced-extra></div>
+                                </div>
+                            </details>
+                        </div>
+                        <div class="ks-guide-criteria-summary" data-ks-advisor-summary hidden role="region" aria-labelledby="ksGuideCriteriaTitle">
+                            <h3 id="ksGuideCriteriaTitle">I tuoi criteri</h3>
+                            <div data-ks-advisor-criteria aria-label="Requisiti confermati"></div>
+                        </div>
+                        <div data-ks-guide-mode-review class="ks-guide-mode-review" hidden aria-live="polite"></div>
+                    </fieldset>
+                </div>
+                    <asp:Panel ID="HomeAiQuickLinksPanel" runat="server" CssClass="ks-guide-fallback-departments" Visible="false">
+                        <p>Oppure esplora un reparto:</p>
+                        <div class="ks-ai130-tools">
+                            <asp:Repeater ID="rptHomeAiQuickLinks" runat="server" EnableViewState="false">
+                                <ItemTemplate><a href='<%# SafeText(Eval("DefaultUrl")) %>'><%# SafeText(Eval("Descrizione")) %></a></ItemTemplate>
+                            </asp:Repeater>
+                        </div>
+                    </asp:Panel>
+                <div class="ks-guide-next">
+                    <div data-ks-guide-summary hidden>
+                        <h3>Criteri confermati</h3>
+                        <div class="ks-guide-chips" data-ks-guide-chips aria-label="Preferenze confermate, seleziona per rimuovere"></div>
+                        <fieldset class="ks-guide-fields" data-ks-guide-refine hidden disabled>
+                            <legend>Affina la selezione</legend>
+                            <div class="ks-guide-choices">
+                                <button type="button" data-ks-guide-command="solo disponibili">Solo disponibili</button>
+                                <button type="button" data-ks-guide-command="prima i meno costosi">Prima i meno costosi</button>
+                            </div>
+                            <label for="ksGuideCommand">Aggiungi una preferenza</label>
+                            <input id="ksGuideCommand" type="text" maxlength="80" autocomplete="off" placeholder="Ad esempio: massimo 500 euro" aria-describedby="ksGuideCommandHelp" />
+                            <p id="ksGuideCommandHelp" class="ks-guide-hint">Puoi indicare un prezzo massimo, la disponibilità o l'ordine dei prezzi. Per cambiare prodotto, usa la richiesta a sinistra o qui sopra.</p>
+                            <button type="button" class="ks-guide-primary" data-ks-guide-apply>Applica preferenza</button>
+                            <button type="button" class="ks-guide-edit" data-ks-guide-new-query hidden>Usa il testo come nuova ricerca</button>
+                        </fieldset>
+                    </div>
+                    <div data-ks-guide-idle>
+                        <h3>Una scelta alla volta</h3>
+                        <p>Parti dal prodotto o da una categoria. Se conosci solo l'obiettivo, precisa prima le parole da cercare. Poi valuta i dati disponibili e apri la scheda della variante scelta.</p>
+                    </div>
+                    <a href="<%= ResolveUrl("~/articoli.aspx") %>" class="ks-guide-catalog-fallback">Esplora tutto il catalogo</a>
+                    <div data-ks-advisor-panel hidden>
+                        <p class="ks-guide-hint">Conferma la ricerca o scegli un reparto per scoprire le caratteristiche utilizzabili. I requisiti obbligatori richiedono dati noti: un dato mancante non vale come conferma.</p>
+                        <details>
+                            <summary class="ks-guide-edit">Imposta un requisito o una preferenza</summary>
+                            <fieldset class="ks-guide-fields" data-ks-advisor-controls disabled>
+                                <legend class="visually-hidden">Criteri sulle caratteristiche</legend>
+                                <label for="ksAdvisorAttribute">Caratteristica</label><select id="ksAdvisorAttribute"><option value="">Scegli una caratteristica</option></select>
+                                <label for="ksAdvisorOperator">Confronto</label><select id="ksAdvisorOperator"></select>
+                                <label for="ksAdvisorValue">Valore osservato</label><select id="ksAdvisorValue"></select>
+                                <label for="ksAdvisorNumber" hidden>Valore numerico richiesto</label><input id="ksAdvisorNumber" type="text" inputmode="decimal" maxlength="40" autocomplete="off" hidden />
+                                <label for="ksAdvisorPriority">Importanza</label><select id="ksAdvisorPriority"><option value="soft">Preferenza</option><option value="hard">Requisito obbligatorio</option></select>
+                                <button type="button" class="ks-guide-edit" data-ks-advisor-add>Conferma criterio</button>
+                            </fieldset>
+                        </details>
+                    </div>
+                    <p><a href="<%= ResolveUrl("~/Contattaci.aspx") %>" class="ks-guide-catalog-fallback" data-ks-guide-contact>Hai bisogno di un consiglio? Contattaci</a></p>
+                    <noscript><p>La ricerca guidata richiede JavaScript. Puoi usare il catalogo e i link ai reparti.</p></noscript>
+                </div>
+                <div class="ks-guide-output" data-ks-guide-output hidden>
+                    <p id="ksGuideStatus" class="ks-guide-status" data-ks-guide-status role="status" aria-live="polite" aria-atomic="true"></p>
+                    <div data-ks-guide-recovery></div>
+                    <div data-ks-guide-results></div>
+                    <div data-ks-guide-comparison></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <section id="HomeFeaturedProductsSection" runat="server" class="ks-home-section ks-home-featured">
         <div class="container">
             <div class="flat-title wow fadeInUp" data-wow-delay="0s">
@@ -629,16 +619,28 @@
                     <h5 class="fw-semibold">Novità e arrivi</h5>
                     <p class="body-text-3 text-main-2 mb-0">Nuovi articoli da scoprire e prodotti in arrivo.</p>
                 </div>
-                <a href="articoli.aspx" class="tf-btn btn-line">
-                    <span>Esplora il catalogo</span>
-                </a>
+                <div class="d-flex flex-wrap align-items-center gap-10 mw-100">
+                    <a href="articoli.aspx" class="tf-btn btn-line">
+                        <span>Esplora il catalogo</span>
+                    </a>
+                    <div class="box-btn-slide relative">
+                        <div class="swiper-button-prev nav-swiper nav-prev-products"><i class="icon-arrow-left-lg"></i></div>
+                        <div class="swiper-button-next nav-swiper nav-next-products"><i class="icon-arrow-right-lg"></i></div>
+                    </div>
+                </div>
             </div>
-            <div class="ks-home-product-grid">
-                <asp:Repeater ID="rptHomeFeaturedProducts" runat="server" EnableViewState="false">
-                    <ItemTemplate>
-                        <%# RenderGridCard(Container.DataItem) %>
-                    </ItemTemplate>
-                </asp:Repeater>
+            <%-- HOME-REDESIGN-2A: una sola fila scorrevole, come «I piu scelti» (prima due righe da quattro sul desktop). --%>
+            <div class="swiper tf-sw-products ks-home-featured-rail" data-preview="4" data-tablet="3" data-mobile-sm="3" data-mobile="2" data-space-lg="30" data-space-md="15" data-space="15" data-pagination="2" data-pagination-sm="3" data-pagination-md="3" data-pagination-lg="4">
+                <div class="swiper-wrapper">
+                    <asp:Repeater ID="rptHomeFeaturedProducts" runat="server" EnableViewState="false">
+                        <ItemTemplate>
+                            <div class="swiper-slide">
+                                <%# RenderGridCard(Container.DataItem) %>
+                            </div>
+                        </ItemTemplate>
+                    </asp:Repeater>
+                </div>
+                <div class="d-flex d-lg-none sw-dot-default sw-pagination-products justify-content-center"></div>
             </div>
         </div>
     </section>
@@ -657,23 +659,6 @@
                     <a href="articoli.aspx" class="tf-btn btn-line"><span>Vai al catalogo</span></a>
                     <a href="Contattaci.aspx" class="tf-btn btn-line"><span>Contattaci</span></a>
                 </div>
-            </div>
-        </div>
-    </section>
-    <section id="HomeCollectionSection" runat="server" visible="false" class="ks-home-section ks-home-collection-block ks-home-adaptive-discovery" aria-label="Altri reparti">
-        <div class="container">
-            <div class="ks-home-collection-grid">
-                <asp:Repeater ID="rptHomeCollection" runat="server" EnableViewState="false">
-                    <ItemTemplate>
-                        <a href='<%# SafeText(Eval("DefaultUrl")) %>' class="ks-home-collection-card d-flex flex-column gap-2">
-                            <span class="mb-0"><%# SafeText(Eval("Descrizione")) %></span>
-                            <div class="mb-0">
-                                <strong><%# SafeText(HomeSectorMicrocopy(Eval("Categories"))) %></strong>
-                                <em>Scopri il reparto</em>
-                            </div>
-                        </a>
-                    </ItemTemplate>
-                </asp:Repeater>
             </div>
         </div>
     </section>
@@ -726,24 +711,6 @@
                     </asp:Repeater>
                 </div>
                 <div class="d-flex d-lg-none sw-dot-default sw-pagination-products justify-content-center"></div>
-            </div>
-        </div>
-    </section>
-
-    <section id="HomeBottomPromoSection" runat="server" visible="false" class="ks-home-section ks-home-banner-product ks-home-adaptive-discovery" aria-label="Continua a esplorare i reparti">
-        <div class="container">
-            <div class="ks-home-collection-grid">
-                <asp:Repeater ID="rptHomeBottomPromo" runat="server" EnableViewState="false">
-                    <ItemTemplate>
-                        <a href='<%# SafeText(Eval("DefaultUrl")) %>' class="ks-home-bottom-promo-card d-flex flex-column gap-2">
-                            <span class="mb-0"><%# SafeText(Eval("Descrizione")) %></span>
-                            <div class="mb-0">
-                                <strong><%# SafeText(HomeSectorMicrocopy(Eval("Categories"))) %></strong>
-                                <em>Scopri il reparto</em>
-                            </div>
-                        </a>
-                    </ItemTemplate>
-                </asp:Repeater>
             </div>
         </div>
     </section>

@@ -360,18 +360,8 @@ Partial Public Class _Default
         HomeDirectCategoriesSection.Visible = (directCategories.Count > 0)
         BindHomeIntroNavigation(navigationAssortment IsNot Nothing)
 
-        ' The secondary editorial areas continue the main grid; hero and guide keep their own navigation.
-        Dim collectionRows As List(Of CatalogMenuSector) = editorialNavigation.CollectionSectors
-        Dim bottomRows As List(Of CatalogMenuSector) = editorialNavigation.BottomSectors
+        ' HOME-REDESIGN-2A: all editorial sectors live in the main grid (no secondary text-only tiles); hero and guide keep their own navigation.
         Dim searchRows As List(Of CatalogMenuSector) = editorialNavigation.SearchSectors
-        rptHomeCollection.DataSource = collectionRows
-        Using HomeServerStageTiming.Measure(_homeTiming, "bind.rptHomeCollection")
-            rptHomeCollection.DataBind()
-        End Using
-        rptHomeBottomPromo.DataSource = bottomRows
-        Using HomeServerStageTiming.Measure(_homeTiming, "bind.rptHomeBottomPromo")
-            rptHomeBottomPromo.DataBind()
-        End Using
         rptHomeAiExamples.DataSource = searchRows
         Using HomeServerStageTiming.Measure(_homeTiming, "bind.rptHomeAiExamples")
             rptHomeAiExamples.DataBind()
@@ -434,9 +424,6 @@ Partial Public Class _Default
         If HomeFeaturedProductsSection IsNot Nothing Then
             HomeFeaturedProductsSection.Visible = Not IsTableEmpty(featuredRows)
         End If
-
-        If HomeCollectionSection IsNot Nothing Then HomeCollectionSection.Visible = (collectionRows.Count > 0)
-        If HomeBottomPromoSection IsNot Nothing Then HomeBottomPromoSection.Visible = (bottomRows.Count > 0)
 
         ' Only the configured commercial index qualifies this section; no visits/catalog fallback.
         bestSellerPool = RotateHomePool("best", bestSellerPool, 8, usedBusinessKeys, usedDisplayKeys)
@@ -559,8 +546,6 @@ Partial Public Class _Default
 
     Private NotInheritable Class HomeEditorialNavigation
         Public ReadOnly MainSectors As New List(Of CatalogMenuSector)()
-        Public ReadOnly CollectionSectors As New List(Of CatalogMenuSector)()
-        Public ReadOnly BottomSectors As New List(Of CatalogMenuSector)()
         Public ReadOnly HeroSectors As New List(Of CatalogMenuSector)()
         Public ReadOnly SearchSectors As New List(Of CatalogMenuSector)()
     End Class
@@ -571,14 +556,11 @@ Partial Public Class _Default
         ' One ordered, validated set from the existing enabled-sector provider, owned by this request.
         Dim sectors As List(Of CatalogMenuSector) = SelectHomeEditorialSectors(source, 18)
         Dim result As New HomeEditorialNavigation()
-        result.MainSectors.AddRange(sectors.GetRange(0, Math.Min(12, sectors.Count)))
+        ' HOME-REDESIGN-2A (PO 04/12/2026): every selected sector (up to 18) goes to the main departments grid,
+        ' instead of 12 there plus 3 + 3 in two secondary text-only tile rows.
+        result.MainSectors.AddRange(sectors)
         result.HeroSectors.AddRange(sectors.GetRange(0, Math.Min(9, sectors.Count)))
         result.SearchSectors.AddRange(sectors.GetRange(0, Math.Min(5, sectors.Count)))
-
-        ' Both existing secondary grids have three columns. Show complete rows only;
-        ' any remainder stays reachable through the unchanged full-catalog links.
-        If sectors.Count >= 15 Then result.CollectionSectors.AddRange(sectors.GetRange(12, 3))
-        If sectors.Count >= 18 Then result.BottomSectors.AddRange(sectors.GetRange(15, 3))
         Return result
     End Function
 
@@ -599,20 +581,48 @@ Partial Public Class _Default
 
 
 
-    Protected Function HomeSectorMicrocopy(ByVal value As Object) As String
-        Dim categories As List(Of CatalogMenuCategory) = TryCast(value, List(Of CatalogMenuCategory))
-        If categories Is Nothing Then Return "Esplora gli articoli del reparto"
+    ' HOME-REDESIGN-2A: the banner image is shown whole at its own ratio, so the page must know that ratio before the file arrives
+    ' (otherwise the reserved box changes height on load). Real width/height come from the header of the local file, cached until the
+    ' file changes; a remote or unreadable image gets a class with a fixed ratio and object-fit: contain (whole image, possible bands).
+    Protected Function HeroImageSizeAttributes(ByVal value As Object) As String
+        Dim url As String = ResolveHeroSlideImage(value, String.Empty)
+        Dim size As Integer() = ReadLocalImageSize(url)
+        Return FormatHeroImageSizeAttributes(If(size Is Nothing, 0, size(0)), If(size Is Nothing, 0, size(1)))
+    End Function
 
-        Dim names As New List(Of String)()
-        Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-        For Each category As CatalogMenuCategory In categories
-            If category Is Nothing OrElse String.IsNullOrWhiteSpace(category.Descrizione) Then Continue For
-            Dim name As String = category.Descrizione.Trim()
-            If seen.Add(name) Then names.Add(name)
-            If names.Count >= 3 Then Exit For
-        Next
-        If names.Count = 0 Then Return "Esplora gli articoli del reparto"
-        Return String.Join(", ", names.ToArray())
+    Friend Shared Function FormatHeroImageSizeAttributes(ByVal width As Integer, ByVal height As Integer) As String
+        If width <= 0 OrElse height <= 0 OrElse width > 20000 OrElse height > 20000 Then Return "class=""ks-home-hero-img-unsized"""
+        Return String.Format(CultureInfo.InvariantCulture, "width=""{0}"" height=""{1}""", width, height)
+    End Function
+
+    Private Function ReadLocalImageSize(ByVal virtualUrl As String) As Integer()
+        If String.IsNullOrWhiteSpace(virtualUrl) OrElse Not virtualUrl.StartsWith("/", StringComparison.Ordinal) OrElse
+           virtualUrl.StartsWith("//", StringComparison.Ordinal) OrElse virtualUrl.Contains("..") Then Return Nothing
+        Dim physical As String
+        Try
+            physical = HostingEnvironment.MapPath("~" & virtualUrl)
+        Catch
+            Return Nothing
+        End Try
+        If String.IsNullOrWhiteSpace(physical) OrElse Not File.Exists(physical) Then Return Nothing
+        Dim cacheKey As String = "KeepStore.HomeHeroImageSize|" & physical.ToLowerInvariant()
+        Dim cached As Integer() = TryCast(HttpRuntime.Cache.Get(cacheKey), Integer())
+        If cached IsNot Nothing Then Return If(cached(0) > 0, cached, Nothing)
+        Dim result As Integer() = New Integer() {0, 0}
+        Try
+            Using stream As FileStream = File.OpenRead(physical)
+                Using img As System.Drawing.Image = System.Drawing.Image.FromStream(stream, False, False)
+                    result = New Integer() {img.Width, img.Height}
+                End Using
+            End Using
+        Catch
+            result = New Integer() {0, 0}
+        End Try
+        Try
+            HttpRuntime.Cache.Insert(cacheKey, result, New System.Web.Caching.CacheDependency(physical))
+        Catch
+        End Try
+        Return If(result(0) > 0, result, Nothing)
     End Function
 
     Protected Function HomeHeroCtaText(ByVal value As Object) As String

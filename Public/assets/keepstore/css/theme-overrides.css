@@ -3741,3 +3741,118 @@ body.ks-page-home #ksHomePage .ks-grid-card .price-wrap.ks-home-price-slot--comp
 body.ks-page-home #ksHomePage .ks-grid-card .box-title > .ks-availability { flex: 0 0 auto; margin-top: auto; }
 /* UX-COMPACT-SPACING-SITEWIDE-1B: 10 px fra immagine e testo (prima 20 di gap + 10 di padding); vale anche per i visti di recente della HOME. */
 body.ks-page-home #ksHomePage .ks-grid-card { gap: 10px; }
+/* ===== HOME-REDESIGN-2A (04/12/2026) - banner in alto: l'immagine e un annuncio gia completo, con il suo testo, quindi si mostra INTERA al suo
+   rapporto (niente altezza fissa, niente object-fit: cover, niente velo, niente zoom al passaggio del mouse) e il nostro testo sta SOTTO
+   (telefono e tablet) o ACCANTO (da 992 px), mai sopra. Selettori con #ksHomePage: battono le regole precedenti del banner (fino a 0,4,1)
+   e il blocco inline di Default.aspx. Le classi Bootstrap !important che rendevano assoluto il link sono state tolte dal markup.
+   Modo «full» (con i banner laterali): banner principale a tutta larghezza e banner laterali in una fila sotto. */
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-main-hero,
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-slider,
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-slider .swiper-wrapper,
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-slider .swiper-slide,
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-banner,
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-media {
+  height: auto;
+  min-height: 0;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-side-promos {
+  height: auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: none;
+  gap: 16px;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-side-banner { min-height: 180px; }
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e7ebf0;
+  border-radius: 8px;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-media {
+  position: static;
+  display: block;
+  width: 100%;
+  line-height: 0;
+  background: #f4f5f7;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-media:after { content: none; display: none; }
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  object-fit: fill;
+  transform: none;
+  transition: none;
+}
+/* Immagine remota o senza dimensioni leggibili: rapporto dei banner piu comuni e immagine intera (al massimo bande ai lati). */
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-media img.ks-home-hero-img-unsized {
+  aspect-ratio: 1200 / 560;
+  object-fit: contain;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-content {
+  position: static;
+  inset: auto;
+  transform: none;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border-radius: 0;
+  background: #fff;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-eyebrow.caption { color: var(--primary); }
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-title {
+  margin: 0;
+  color: #1d2733;
+  font-size: 18px;
+  line-height: 1.25;
+  -webkit-line-clamp: 3;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-copy { color: #4b5563; }
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-actions { margin-top: 6px; }
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-actions .tf-btn:focus-visible {
+  outline: 3px solid #1d2733;
+  outline-offset: 3px;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-media:focus-visible {
+  outline: 3px solid #1d2733;
+  outline-offset: -3px;
+}
+body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-media:focus-visible::before { content: none; display: none; }
+@media (max-width: 575.98px) {
+  body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-side-promos { grid-template-columns: minmax(0, 1fr); }
+  body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-actions .tf-btn { width: 100%; justify-content: center; }
+}
+@media (min-width: 992px) {
+  body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: center;
+  }
+  body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-content { padding: 24px 28px; }
+  body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-title { font-size: 24px; line-height: 1.2; }
+}
+/* Novita e arrivi in una fila scorrevole come «I piu scelti»: senza JavaScript (o prima dell'avvio dello slider) resta una fila che scorre a mano. */
+body.ks-page-home #ksHomePage .ks-home-featured .ks-home-featured-rail:not(.swiper-initialized) .swiper-wrapper {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(46%, 236px);
+  gap: 15px;
+  overflow-x: auto;
+  transform: none;
+}
+body.ks-page-home #ksHomePage .ks-home-featured .ks-home-featured-rail:not(.swiper-initialized) .swiper-slide { width: auto; }
+@media (min-width: 1200px) {
+  body.ks-page-home #ksHomePage .ks-home-featured .ks-home-featured-rail:not(.swiper-initialized) .swiper-wrapper { grid-auto-columns: calc((100% - 90px) / 4); gap: 30px; }
+}

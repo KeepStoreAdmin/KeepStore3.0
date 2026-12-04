@@ -1115,7 +1115,8 @@ async function ux1dRegressions() {
   const finish=async f=>{await f.privacy();record('UX no unresolved fixture request',f.apiErrors.length===0);};
   const metrics=async f=>f.page.evaluate(()=>{const root=document.getElementById('KsLocalAiSearch130'),q=document.getElementById('ksGuideQuery'),primary=root.querySelector('[data-ks-guide-prepare]');return {height:root.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth-innerWidth,visibleInputs:Array.from(root.querySelectorAll('input,textarea')).filter(e=>e.checkVisibility()).length,queryVisible:q.checkVisibility(),ctaHeight:primary.getBoundingClientRect().height,cls:window.__uxLayout.reduce((a,b)=>a+b,0),color:getComputedStyle(primary).backgroundColor};});
   if(!ux1dBaseline){
-    record('UX hero-guide-categories source order',markup.indexOf('id="HomeHeroSection"')<markup.indexOf('id="KsLocalAiSearch130"')&&markup.indexOf('id="KsLocalAiSearch130"')<markup.indexOf('id="HomeMainCategoriesSection"'));
+    // HOME-REDESIGN-2A (PO 04/12/2026): banner, reparti e categorie, offerte, poi la guida, poi le novita.
+    record('UX hero-categories-offers-guide-arrivals source order',markup.indexOf('id="HomeHeroSection"')<markup.indexOf('id="HomeMainCategoriesSection"')&&markup.indexOf('id="HomeOffersSection"')<markup.indexOf('id="KsLocalAiSearch130"')&&markup.indexOf('id="KsLocalAiSearch130"')<markup.indexOf('id="HomeFeaturedProductsSection"'));
     record('UX exactly one guide root in source',(markup.match(/id="KsLocalAiSearch130"/g)||[]).length===1);
     const original=baselineSource('Default.aspx'), ids=s=>[...s.matchAll(/<asp:[^>]+\bID="([^"]+)"/g)].map(x=>x[1]).sort();
     record('UX WebForms control manifest preserved',JSON.stringify(ids(original))===JSON.stringify(ids(markup)));

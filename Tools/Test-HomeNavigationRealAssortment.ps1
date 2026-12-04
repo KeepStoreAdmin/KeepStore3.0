@@ -16,7 +16,7 @@ try {
  $vb=[IO.File]::ReadAllText((Join-Path $RepositoryRoot 'Default.aspx.vb'))
  $provider=[IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code/CatalogMenuProvider.vb'))
  $models=[regex]::Match($provider,'(?s)Public Class CatalogMenuSector.*?(?=Public Module CatalogMenuProvider)').Value
- $selection=[regex]::Match($vb,'(?ms)^    Private NotInheritable Class HomeEditorialNavigation.*?(?=^    Protected Function HomeSectorMicrocopy)').Value
+ $selection=[regex]::Match($vb,'(?ms)^    Private NotInheritable Class HomeEditorialNavigation.*?(?=^    Protected Function HeroImageSizeAttributes)').Value
  $directClass=[regex]::Match($vb,'(?ms)^    Private NotInheritable Class HomeDirectCategory\b.*?^    End Class').Value
  $methods=@('BuildHomeNavigationAssortmentSql','LoadHomeNavigationAssortment','ReadHomeNavigationAssortment','FilterHomeAssortmentSectors','SelectHomeAssortmentBrands','FilterBrandRows','SelectHomeDirectCategories','SafeText','RenderHomeSectorMedia','HomeSectorInitial')|ForEach-Object {Method $vb $_}
  $taxonomy=[IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code/CatalogTaxonomyResolver.vb')) -replace '(?m)^(Option .*|Imports .*)\r?\n',''
@@ -168,8 +168,7 @@ fs.writeFileSync(process.argv[3],JSON.stringify(out));db.close();
   Check "shared provider not mutated list$list/$before" ((Ids $source) -ceq (30..1 -join ','))
   $nav=Call 'BuildHomeEditorialNavigation' (,$sectors)
   Check "main/editorial limits list$list/$before" ((Field $nav 'MainSectors').Count -eq [Math]::Min($sectors.Count,12) -and (Field $nav 'HeroSectors').Count -eq [Math]::Min($sectors.Count,9) -and (Field $nav 'SearchSectors').Count -eq [Math]::Min($sectors.Count,5))
-  Check "secondary distribution list$list/$before" ((Field $nav 'CollectionSectors').Count -eq $(if($list -eq 1){3}else{0}) -and (Field $nav 'BottomSectors').Count -eq $(if($list -eq 1){3}else{0}))
-  if($list -eq 1){Check 'secondary consecutive identities' ((Ids (Field $nav 'CollectionSectors')) -eq '9,8,7' -and (Ids (Field $nav 'BottomSectors')) -eq '6,5,4')}
+  Check "no secondary distribution list$list/$before" ($null -eq $nav.GetType().GetField('CollectionSectors') -and $null -eq $nav.GetType().GetField('BottomSectors')) # HOME-REDESIGN-2A
   $brands=Call 'SelectHomeAssortmentBrands' (,$rows)
   $visible=Call 'FilterBrandRows' @($brands,12)
   $expectedBrands=if($list -eq 1){(@(28)+@(30..40)) -join ','}elseif($list -eq 10){'1,2'}else{''}
