@@ -2675,3 +2675,169 @@
 #ksCatalogPage .ks-catalog-card .ks-card-brand-code {
   color: #666;
 }
+
+/* KS-CATALOG-LIST-UX-2A (04/12/2026) - menu laterale: ogni sezione in un riquadro, titolo che apre e chiude, scelte e loro genitori
+   nel colore d'accento dell'azienda (scelta del PO), nomi ripetuti col genitore accanto, elenchi lunghi accorciati con ricerca. */
+#ksCatalogPage .widget-facet.ks-facet-box,
+#ksCatalogPage .widget-facet.ks-facet-box:not(:last-child),
+#ksCatalogPage .widget-facet.facet-price.ks-facet-box {
+  margin: 0 0 12px;
+  padding: 0 12px;
+  border: 1px solid #E6EAEE;
+  border-radius: 8px;
+  background: #fff;
+}
+
+#ksCatalogPage .ks-facet-details > .ks-facet-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  min-height: 44px;
+  padding: 10px 28px 10px 0;
+  position: relative;
+  cursor: pointer;
+  list-style: none;
+}
+
+#ksCatalogPage .ks-facet-details > .ks-facet-summary::-webkit-details-marker {
+  display: none;
+}
+
+#ksCatalogPage .ks-facet-details > .ks-facet-summary::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 18px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #4A5562;
+  border-bottom: 2px solid #4A5562;
+  transform: rotate(45deg);
+}
+
+#ksCatalogPage .ks-facet-details[open] > .ks-facet-summary::after {
+  top: 21px;
+  transform: rotate(-135deg);
+}
+
+#ksCatalogPage .ks-facet-details > .ks-facet-summary:focus-visible {
+  outline: 3px solid var(--focus-ring, #B8001F);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+#ksCatalogPage .ks-facet-details > .ks-facet-summary .facet-title.title-sidebar {
+  margin: 0;
+}
+
+#ksCatalogPage .ks-facet-details[open] > .ks-facet-summary {
+  padding-bottom: 6px;
+}
+
+#ksCatalogPage .ks-facet-details[open] > :last-child {
+  margin-bottom: 12px;
+}
+
+#ksCatalogPage .ks-facet-count {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+#ksCatalogPage .ks-facet-chosen {
+  flex: 1 0 100%;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ks-accent-text, #B8001F);
+  overflow-wrap: anywhere;
+}
+
+#ksCatalogPage .ks-facet-details[open] > .ks-facet-summary .ks-facet-chosen {
+  display: none;
+}
+
+#ksCatalogPage .ks-facet-active > .ks-facet-summary .facet-title.title-sidebar,
+#ksCatalogPage .ks-facet-active > .ks-facet-summary .ks-facet-count {
+  color: var(--ks-accent-text, #B8001F);
+}
+
+#ksCatalogPage .widget-facet .ks-filter-option.active,
+#ksCatalogPage .widget-facet .ks-filter-option.ks-filter-parent {
+  color: var(--ks-accent-text, #B8001F);
+  font-weight: 600;
+}
+
+#ksCatalogPage .widget-facet .ks-filter-option.ks-filter-parent::before {
+  border-color: var(--ks-accent-text, #B8001F);
+  border-style: dashed;
+}
+
+#ksCatalogPage .ks-filter-context {
+  display: block;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 16px;
+  color: #5F6B76;
+}
+
+#ksCatalogPage .ks-facet-search {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid #C9D0D6;
+  border-radius: 6px;
+  font-size: 16px;
+  background: #fff;
+}
+
+#ksCatalogPage .ks-facet-search:focus-visible {
+  outline: 3px solid var(--focus-ring, #B8001F);
+  outline-offset: 1px;
+}
+
+#ksCatalogPage .widget-facet .fieldset-item.ks-facet-item-hidden {
+  display: none !important;
+}
+
+#ksCatalogPage .ks-facet-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ks-accent-text, #B8001F);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#ksCatalogPage .ks-facet-more:focus-visible {
+  outline: 3px solid var(--focus-ring, #B8001F);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+#ksCatalogPage .ks-facet-empty {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #5F6B76;
+}
+
+@media (forced-colors: active) {
+  #ksCatalogPage .widget-facet.ks-facet-box {
+    border-color: CanvasText;
+  }
+
+  #ksCatalogPage .ks-facet-details > .ks-facet-summary::after {
+    border-color: CanvasText;
+  }
+}

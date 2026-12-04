@@ -53,3 +53,6 @@ Test-AuthAttemptLimitPages # E13 'il nome inesistente ha il suo conteggio separa
 Test-CredentialsOldPassword # E01, E04, E07, E09 sul sito LAB: identici sulla stable a6397df1 (copia pulita, 02/12/2026, durante REGISTRATION-LOGIN-INSERT-1A); sorgenti e 16 mutazioni ok
 Test-HeadingLevels # 1280, 390, 320 errore del browser ORIGINE_INATTESA: identico sulla stable 5b79e836 (copia pulita, 02/12/2026, durante VETRINA-INTERNA-TOTEM-1A)
 Test-ShoppingAssistantKnowledgeEvidence # il banco AdvisorHarness non compila: error BC30451 invalidProjection non dichiarato (righe 315 e 430 del test); identico sulla stable b5dc4f0e (copia pulita, 03/12/2026, durante HOME-AI-GUIDE-1A)
+Test-CatalogRangeFacetAlias # RANGE_FACET_ASSERTION main SQL unchanged ordinary: confronto con la baseline storica 8319bf70; identico sulla stable 4c6886e7 (copia pulita, 04/12/2026, durante CATALOG-LIST-UX-2A)
+Test-CatalogVariantFacetParity # SYSTEM_WEB_GET_FAILED baseline 500: la pagina della baseline storica non risponde nel banco; identico sulla stable 4c6886e7 (copia pulita, 04/12/2026, durante CATALOG-LIST-UX-2A)
+Test-FocusVisible # PAGES_LOAD_THE_SHEETS_WITH_THE_NEW_BUSTER: versioni dei fogli cambiate da task successivi; identico sulla stable 4c6886e7 (04/12/2026)

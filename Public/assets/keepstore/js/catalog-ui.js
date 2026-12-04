@@ -320,44 +320,6 @@
     }
   }
 
-  function addSearchToFilter(el, placeholder) {
-    if (!el || el.dataset.ksSearch === '1') return;
-    el.dataset.ksSearch = '1';
-
-    // Prefer searching inside scroll container if present
-    var container = el.querySelector('.ks-filter-scroll') || el;
-
-    var items = container.querySelectorAll('label, .form-check, span');
-    if (!items || items.length < 14) return; // only for longer lists
-
-    var input = document.createElement('input');
-    input.type = 'search';
-    input.className = 'ks-filter-search';
-    input.autocomplete = 'off';
-    input.placeholder = placeholder || 'Cerca…';
-
-    // Insert after title if present
-    var title = el.querySelector('.ks-filter-title');
-    if (title && title.parentNode === el) {
-      title.insertAdjacentElement('afterend', input);
-    } else {
-      el.insertBefore(input, el.firstChild);
-    }
-
-    input.addEventListener('input', function () {
-      var q = (input.value || '').toLowerCase().trim();
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        var t = (it.textContent || '').toLowerCase();
-        if (!q || t.indexOf(q) !== -1) {
-          it.style.display = '';
-        } else {
-          it.style.display = 'none';
-        }
-      }
-    });
-  }
-
   function normalizePager() {
     var candidates = document.querySelectorAll('.pagination-ys, .Pager, .pager, .pagination, .nav');
     for (var i = 0; i < candidates.length; i++) addClassIf(candidates[i], 'ks-pager');
@@ -440,6 +402,7 @@
       }
       if (priceHint) priceHint.hidden = !dirty();
       if (batchStatus) batchStatus.textContent = count + ' opzioni selezionate.' + (dirty() ? ' Applica o annulla le selezioni prima di modificare il prezzo.' : '');
+      if (typeof paintFacetStates === 'function') paintFacetStates(batch.values);
     }
     function startBatch() {
       if (!batchBar || !applyBatch) return;
@@ -485,6 +448,7 @@
       }
       if (priceHint) priceHint.hidden = true;
       if (batchStatus) batchStatus.textContent = '';
+      if (typeof restoreFacetStates === 'function') restoreFacetStates();
       batchBar.hidden = true; batch = null;
     }
     function batchControl(target) {
@@ -870,25 +834,100 @@
     }
   }
 
-  function expandSelectedBrandFacet() {
-    if (!isCatalogPage()) return;
-    var facets = document.querySelectorAll('#ksCatalogPage .ks-brand-facet');
-    for (var f = 0; f < facets.length; f++) {
-      var items = facets[f].querySelectorAll('.fieldset-item');
-      var selectedBeyondLimit = false;
-      for (var i = 7; i < items.length; i++) {
-        if (items[i].querySelector('.ks-filter-option.active')) {
-          selectedBeyondLimit = true;
-          break;
-        }
-      }
-      if (!selectedBeyondLimit) continue;
-      for (var j = 0; j < items.length; j++) {
-        items[j].style.removeProperty('display');
-      }
-      var button = facets[f].querySelector('.ks-brand-loadmore');
-      if (button) button.parentNode.removeChild(button);
+  // CATALOG-LIST-UX-2A: elenchi dei filtri lunghi accorciati (prime 8 voci piu scelte e genitori), "Mostra tutte (N)" e ricerca
+  // dentro l'elenco. Senza JavaScript tutte le voci restano visibili; la casella non ha name e Invio non invia il modulo.
+  var FACET_SHORT_LIMIT = 8;
+
+  function facetListSections() {
+    return Array.prototype.slice.call(document.querySelectorAll('#ksCatalogFiltersPanel .ks-facet-list[data-ks-facet]'));
+  }
+
+  function setupFacetList(section) {
+    if (!section || section.getAttribute('data-ks-facet-ready') === '1') return;
+    var items = Array.prototype.slice.call(section.querySelectorAll('.ks-filter-list .fieldset-item'));
+    var body = section.querySelector('.box-fieldset-item');
+    if (!body || items.length <= FACET_SHORT_LIMIT) return;
+    section.setAttribute('data-ks-facet-ready', '1');
+
+    var titleNode = section.querySelector('.facet-title');
+    var title = titleNode ? String(titleNode.textContent || '').trim() : '';
+    var search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'ks-facet-search';
+    search.autocomplete = 'off';
+    search.placeholder = 'Cerca in ' + title;
+    search.setAttribute('aria-label', 'Cerca in ' + title);
+    var empty = document.createElement('p');
+    empty.className = 'ks-facet-empty';
+    empty.setAttribute('role', 'status');
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'ks-facet-more';
+    var expanded = false;
+
+    function keep(item) { return !!item.querySelector('.ks-filter-option.active, .ks-filter-option.ks-filter-parent'); }
+    function render() {
+      var q = String(search.value || '').trim().toLowerCase();
+      var shown = 0;
+      items.forEach(function (item, index) {
+        var visible = q ? String(item.textContent || '').toLowerCase().indexOf(q) >= 0 : (expanded || index < FACET_SHORT_LIMIT || keep(item));
+        item.classList.toggle('ks-facet-item-hidden', !visible);
+        if (visible) shown++;
+      });
+      empty.textContent = q && shown === 0 ? 'Nessuna voce trovata' : '';
+      empty.hidden = !empty.textContent;
+      more.hidden = !!q;
+      more.textContent = expanded ? 'Mostra meno' : 'Mostra tutte (' + items.length + ')';
+      more.setAttribute('aria-expanded', String(expanded));
     }
+
+    search.addEventListener('input', render);
+    search.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') ev.preventDefault(); });
+    more.addEventListener('click', function () { expanded = !expanded; render(); });
+    body.parentNode.insertBefore(search, body);
+    body.parentNode.insertBefore(empty, body.nextSibling);
+    body.parentNode.insertBefore(more, empty.nextSibling);
+    render();
+  }
+
+  function setupFacetLists() {
+    facetListSections().forEach(setupFacetList);
+  }
+
+  function setFacetState(section, count, chosen, active) {
+    var countNode = section.querySelector('[data-ks-facet-count]');
+    var chosenNode = section.querySelector('[data-ks-facet-chosen]');
+    if (countNode) { countNode.textContent = count > 0 ? '(' + count + ')' : ''; countNode.hidden = count <= 0; }
+    if (chosenNode) { chosenNode.textContent = chosen; chosenNode.hidden = !chosen; }
+    section.classList.toggle('ks-facet-active', !!active);
+  }
+
+  // Durante la scelta a lotti del telefono il titolo segue le voci spuntate; Annulla ripristina lo stato scritto dal server.
+  function paintFacetStates(values) {
+    facetListSections().forEach(function (section) {
+      var key = section.getAttribute('data-ks-facet');
+      var ids = String((values && values[key]) || '').split('|').filter(Boolean);
+      var names = [];
+      section.querySelectorAll('.ks-filter-option[data-ks-batch-value]').forEach(function (option) {
+        if (ids.indexOf(option.getAttribute('data-ks-batch-value')) < 0) return;
+        var label = option.querySelector('span');
+        var text = label && label.firstChild ? String(label.firstChild.textContent || '').trim() : '';
+        if (text) names.push(text);
+      });
+      setFacetState(section, ids.length, names.length ? 'Scelti: ' + names.join(', ') : '', ids.length > 0);
+    });
+  }
+
+  function restoreFacetStates() {
+    facetListSections().forEach(function (section) {
+      var countNode = section.querySelector('[data-ks-facet-count]');
+      var chosenNode = section.querySelector('[data-ks-facet-chosen]');
+      var count = countNode ? String(countNode.getAttribute('data-ks-server') || '') : '';
+      var chosen = chosenNode ? String(chosenNode.getAttribute('data-ks-server') || '') : '';
+      if (countNode) { countNode.textContent = count; countNode.hidden = !count; }
+      if (chosenNode) { chosenNode.textContent = chosen; chosenNode.hidden = !chosen; }
+      section.classList.toggle('ks-facet-active', section.getAttribute('data-ks-server-active') === '1');
+    });
   }
 
   function initCatalogUi() {
@@ -908,16 +947,13 @@
     // size/color block (if present)
     wrapFilterBox(document.getElementById('filtritagliaecolore'), 'Taglia & Colore');
 
-    addSearchToFilter(document.getElementById('filtersMr'), 'Cerca marca…');
 
     normalizeToolbar();
     normalizePager();
     setupMobileOffcanvasFilters();
     renderActiveFilters();
 
-    // Run after the theme's ready handler has applied its initial seven-item limit.
-    if (window.jQuery) window.jQuery(expandSelectedBrandFacet);
-    else expandSelectedBrandFacet();
+    setupFacetLists();
   }
 
   function initAll() {

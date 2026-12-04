@@ -1285,24 +1285,30 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
         Me.sdsTipologie.SelectCommand =
             "select `varticolibase`.`TipologieId` AS `TipologieId`,`tipologie`.`Descrizione` AS `Descrizione`," &
-            "`tipologie`.`Ordinamento` AS `Ordinamento`,count(DISTINCT `varticolibase`.`id`) AS `Numero`" &
+            "`tipologie`.`Ordinamento` AS `Ordinamento`,count(DISTINCT `varticolibase`.`id`) AS `Numero`," &
+            "MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `tipologie`.`Descrizione`) AS `OmonimiNumero`" &
             " from `varticolibase` join `tipologie` on(`varticolibase`.`TipologieId` = `tipologie`.`id`) " &
+            " LEFT JOIN `categorie` `ks_contesto` ON `ks_contesto`.`id` = `tipologie`.`CategorieId` " &
             Regex.Replace(strWhere2, " AND varticolibase.TipologieId in \(([^\)])+\) ", String.Empty, RegexOptions.IgnoreCase) &
             " group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `tipologie`.`Ordinamento`, `tipologie`.`Descrizione`"
 
         Me.sdsGruppo.SelectCommand =
-            "select GROUP_CONCAT(DISTINCT `varticolibase`.`GruppiId` SEPARATOR '|') AS `GruppiId`," &
-            "`Gruppi`.`Descrizione` AS `Descrizione`,MIN(`Gruppi`.`Ordinamento`) AS `Ordinamento`," &
-            "count(DISTINCT `varticolibase`.`id`) AS `Numero`" &
+            "select `varticolibase`.`GruppiId` AS `GruppiId`," &
+            "`Gruppi`.`Descrizione` AS `Descrizione`,`Gruppi`.`Ordinamento` AS `Ordinamento`," &
+            "count(DISTINCT `varticolibase`.`id`) AS `Numero`," &
+            "MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `Gruppi`.`Descrizione`) AS `OmonimiNumero`" &
             " from `varticolibase` join `Gruppi` on(`varticolibase`.`GruppiId` = `Gruppi`.`id`) " &
+            " LEFT JOIN `tipologie` `ks_contesto` ON `ks_contesto`.`id` = `Gruppi`.`IdPadre` " &
             Regex.Replace(strWhere2, " AND varticolibase.GruppiId in \(([^\)])+\) ", String.Empty, RegexOptions.IgnoreCase) &
-            " group by `Gruppi`.`Descrizione` order by MIN(`Gruppi`.`Ordinamento`), `Gruppi`.`Descrizione`"
+            " group by `varticolibase`.`GruppiId`, `Gruppi`.`Descrizione`, `Gruppi`.`Ordinamento` order by `Gruppi`.`Ordinamento`, `Gruppi`.`Descrizione`"
 
         Me.sdsSottogruppo.SelectCommand =
             "select `varticolibase`.`SottoGruppiId` AS `SottoGruppiId`," &
             "`SottoGruppi`.`Descrizione` AS `Descrizione`,`SottoGruppi`.`Ordinamento` AS `Ordinamento`," &
-            "count(DISTINCT `varticolibase`.`id`) AS `Numero`" &
+            "count(DISTINCT `varticolibase`.`id`) AS `Numero`," &
+            "MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `SottoGruppi`.`Descrizione`) AS `OmonimiNumero`" &
             " from `varticolibase` join `SottoGruppi` on(`varticolibase`.`SottoGruppiId` = `SottoGruppi`.`id`) " &
+            " LEFT JOIN `Gruppi` `ks_contesto` ON `ks_contesto`.`id` = `SottoGruppi`.`IdPadre` " &
             Regex.Replace(strWhere2, " AND varticolibase.SottogruppiId in \(([^\)])+\) ", String.Empty, RegexOptions.IgnoreCase) &
             " group by `varticolibase`.`SottoGruppiId`, `SottoGruppi`.`Descrizione`, `SottoGruppi`.`Ordinamento` order by `SottoGruppi`.`Ordinamento`, `SottoGruppi`.`Descrizione`"
 
@@ -1917,24 +1923,169 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     Protected Sub DataList1_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList1.PreRender
         Me.DataList1.Visible = (Me.DataList1.Items.Count > 0)
         Me.facetGruppi.Visible = (Me.DataList1.Items.Count > 0)
+        ApplyFacetState(Me.facetGruppi, Me.litFacetStateGr, "gr", "Gruppi", Me.DataList1.Items.Count)
     End Sub
 
     Protected Sub DataList2_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList2.PreRender
         Dim brandCount As Integer = Me.DataList2.Items.Count
         Me.DataList2.Visible = (brandCount > 0)
         Me.facetMarche.Visible = (brandCount > 0)
-        Me.btnBrandLoadMore.Visible = (brandCount > 7)
+        ApplyFacetState(Me.facetMarche, Me.litFacetStateMr, "mr", "Marche", brandCount)
     End Sub
 
     Protected Sub DataList3_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList3.PreRender
         Me.DataList3.Visible = (Me.DataList3.Items.Count > 0)
         Me.facetTipologie.Visible = (Me.DataList3.Items.Count > 0)
+        ApplyFacetState(Me.facetTipologie, Me.litFacetStateTp, "tp", "tipologie", Me.DataList3.Items.Count)
     End Sub
 
     Protected Sub DataList4_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList4.PreRender
         Me.DataList4.Visible = (Me.DataList4.Items.Count > 0)
         Me.facetSottogruppi.Visible = (Me.DataList4.Items.Count > 0)
+        ApplyFacetState(Me.facetSottogruppi, Me.litFacetStateSg, "sg", "SottoGruppi", Me.DataList4.Items.Count)
     End Sub
+
+    ' CATALOG-LIST-UX-2A (richiesta del PO 04/12/2026): menu laterale piu leggibile. Le sezioni a elenco sono <details> scritte dal
+    ' server (aperte se hanno una scelta, un genitore evidenziato, sono Marche/Tipologie o sono corte), il titolo ha il numero delle
+    ' scelte e, a sezione chiusa, i loro nomi; la tipologia del gruppo scelto e il gruppo del sottogruppo scelto restano in evidenza
+    ' (percorso della scelta, voluto dal PO); un nome ripetuto nello stesso elenco mostra accanto il suo genitore.
+    Private Const FacetShortListLimit As Integer = 8
+    Private Const FacetParentLookupLimit As Integer = 50
+    Private facetParentIds As Dictionary(Of String, HashSet(Of Integer))
+    Private ReadOnly facetChosenLabels As New Dictionary(Of String, Dictionary(Of Integer, String))(StringComparer.Ordinal)
+
+    Private Sub ApplyFacetState(ByVal section As HtmlGenericControl, ByVal stateLiteral As Literal, ByVal key As String, ByVal tableName As String, ByVal itemCount As Integer)
+        If section Is Nothing OrElse stateLiteral Is Nothing Then Exit Sub
+
+        Dim chosen As List(Of Integer) = FacetIdsFromQuery(key)
+        Dim labels As Dictionary(Of Integer, String) = CachedFacetLabels(key, tableName)
+        Dim names As New List(Of String)()
+        For Each id As Integer In chosen
+            If labels IsNot Nothing AndAlso labels.ContainsKey(id) Then names.Add(labels(id))
+        Next
+
+        Dim hasParent As Boolean = False
+        If key = "tp" OrElse key = "gr" Then
+            EnsureFacetParents()
+            hasParent = facetParentIds(key).Count > 0
+        End If
+
+        Dim isOpen As Boolean = chosen.Count > 0 OrElse hasParent OrElse key = "mr" OrElse key = "tp" OrElse itemCount <= FacetShortListLimit
+        If isOpen Then section.Attributes("open") = "open" Else section.Attributes.Remove("open")
+
+        Dim css As String = Convert.ToString(section.Attributes("class"))
+        If chosen.Count > 0 AndAlso Not (" " & css & " ").Contains(" ks-facet-active ") Then section.Attributes("class") = (css & " ks-facet-active").Trim()
+        section.Attributes("data-ks-server-active") = If(chosen.Count > 0, "1", "0")
+
+        Dim countText As String = If(chosen.Count > 0, "(" & chosen.Count.ToString(CultureInfo.InvariantCulture) & ")", String.Empty)
+        Dim chosenText As String = If(names.Count > 0, ThemeManager.CompactText("Scelti: " & String.Join(", ", names.ToArray()), 120), String.Empty)
+        stateLiteral.Text =
+            "<span class='ks-facet-count' data-ks-facet-count data-ks-server='" & HttpUtility.HtmlAttributeEncode(countText) & "'" & If(countText = "", " hidden", "") & ">" &
+            HttpUtility.HtmlEncode(countText) & "</span>" &
+            "<span class='ks-facet-chosen' data-ks-facet-chosen data-ks-server='" & HttpUtility.HtmlAttributeEncode(chosenText) & "'" & If(chosenText = "", " hidden", "") & ">" &
+            HttpUtility.HtmlEncode(chosenText) & "</span>"
+    End Sub
+
+    Protected Function FacetContextHtml(ByVal dataItem As Object) As String
+        Dim drv As DataRowView = TryCast(dataItem, DataRowView)
+        If drv Is Nothing OrElse Not drv.Row.Table.Columns.Contains("OmonimiNumero") OrElse Not drv.Row.Table.Columns.Contains("ContestoDescrizione") Then Return String.Empty
+
+        Dim omonimi As Long = 0
+        Long.TryParse(Convert.ToString(drv("OmonimiNumero"), CultureInfo.InvariantCulture), omonimi)
+        Dim contesto As String = Convert.ToString(drv("ContestoDescrizione")).Trim()
+        If omonimi < 2 OrElse contesto = "" Then Return String.Empty
+        Return "<em class='ks-filter-context'>" & HttpUtility.HtmlEncode(contesto) & "</em>"
+    End Function
+
+    Protected Function FacetParentCss(ByVal key As String, ByVal dataItem As Object) As String
+        Return If(IsFacetParent(key, dataItem), " ks-filter-parent", String.Empty)
+    End Function
+
+    Protected Function FacetParentNote(ByVal key As String, ByVal dataItem As Object) As String
+        Return If(IsFacetParent(key, dataItem), "<span class='visually-hidden'> (contiene la tua scelta)</span>", String.Empty)
+    End Function
+
+    Private Function IsFacetParent(ByVal key As String, ByVal dataItem As Object) As Boolean
+        If key <> "tp" AndAlso key <> "gr" Then Return False
+        If ThemeManager.CatalogFilterSelected(key, dataItem) Then Return False
+
+        Dim id As Integer = 0
+        If Not Integer.TryParse(ThemeManager.CatalogFilterId(key, dataItem), id) OrElse id <= 0 Then Return False
+        EnsureFacetParents()
+        Return facetParentIds(key).Contains(id)
+    End Function
+
+    Private Sub EnsureFacetParents()
+        If facetParentIds IsNot Nothing Then Exit Sub
+        facetParentIds = New Dictionary(Of String, HashSet(Of Integer))(StringComparer.Ordinal)
+        facetParentIds("tp") = New HashSet(Of Integer)()
+        facetParentIds("gr") = New HashSet(Of Integer)()
+
+        Dim parentGroups As List(Of Integer) = LookupCatalogParentIds("SottoGruppi", FacetIdsFromQuery("sg"))
+        For Each id As Integer In parentGroups
+            facetParentIds("gr").Add(id)
+        Next
+
+        Dim groups As List(Of Integer) = FacetIdsFromQuery("gr")
+        For Each id As Integer In parentGroups
+            If Not groups.Contains(id) Then groups.Add(id)
+        Next
+        For Each id As Integer In LookupCatalogParentIds("Gruppi", groups)
+            facetParentIds("tp").Add(id)
+        Next
+    End Sub
+
+    Private Function FacetIdsFromQuery(ByVal key As String) As List(Of Integer)
+        Dim result As New List(Of Integer)()
+        For Each rawId As String In SafeIdListFromQuery(key).Split(","c)
+            Dim id As Integer = 0
+            If Integer.TryParse(rawId, id) AndAlso id > 0 AndAlso Not result.Contains(id) Then result.Add(id)
+            If result.Count >= FacetParentLookupLimit Then Exit For
+        Next
+        Return result
+    End Function
+
+    Private Function CachedFacetLabels(ByVal key As String, ByVal tableName As String) As Dictionary(Of Integer, String)
+        Dim labels As Dictionary(Of Integer, String) = Nothing
+        If facetChosenLabels.TryGetValue(key, labels) Then Return labels
+        labels = LookupCatalogDescriptions(tableName, SafeIdListFromQuery(key))
+        facetChosenLabels(key) = labels
+        Return labels
+    End Function
+
+    Private Function LookupCatalogParentIds(ByVal tableName As String, ByVal ids As List(Of Integer)) As List(Of Integer)
+        Dim result As New List(Of Integer)()
+        If ids Is Nothing OrElse ids.Count = 0 Then Return result
+
+        Dim safeTable As String
+        Select Case tableName
+            Case "Gruppi"
+                safeTable = "Gruppi"
+            Case "SottoGruppi"
+                safeTable = "SottoGruppi"
+            Case Else
+                Return result
+        End Select
+
+        Dim placeholders As New List(Of String)()
+        Dim params As New Dictionary(Of String, Object)()
+        For i As Integer = 0 To Math.Min(ids.Count, FacetParentLookupLimit) - 1
+            Dim pName As String = "@pid" & i.ToString(CultureInfo.InvariantCulture)
+            placeholders.Add(pName)
+            params.Add(pName, ids(i))
+        Next
+
+        Try
+            For Each row As Dictionary(Of String, Object) In ExecuteQueryGetDataReader("IdPadre", safeTable, "WHERE id IN (" & String.Join(",", placeholders.ToArray()) & ")", params)
+                Dim parentId As Integer = 0
+                If row.ContainsKey("IdPadre") Then Integer.TryParse(Convert.ToString(row("IdPadre"), CultureInfo.InvariantCulture), parentId)
+                If parentId > 0 AndAlso Not result.Contains(parentId) Then result.Add(parentId)
+            Next
+        Catch
+            ' Evidenziare il genitore non deve mai bloccare il catalogo.
+        End Try
+        Return result
+    End Function
 
     Protected Sub rPromo_ItemDataBound(ByVal sender As Object, ByVal e As System.Web.UI.WebControls.RepeaterItemEventArgs)
         ' Rimane qui per compatibilità, ma con il nuovo markup non viene più usato.
@@ -2900,7 +3051,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Dim csv As String = SafeIdListFromQuery(parName)
         If String.IsNullOrEmpty(csv) Then Exit Sub
 
-        Dim labels As Dictionary(Of Integer, String) = LookupCatalogDescriptions(tableName, csv)
+        Dim labels As Dictionary(Of Integer, String) = CachedFacetLabels(parName, tableName)
         For Each rawId As String In csv.Split(","c)
             Dim id As Integer = 0
             If Not Integer.TryParse(rawId, id) OrElse id <= 0 Then Continue For
