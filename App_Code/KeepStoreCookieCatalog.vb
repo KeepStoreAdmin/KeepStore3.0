@@ -82,7 +82,28 @@ Public NotInheritable Class KeepStoreCookieCatalog
         l.Add(New KeepStoreCookieEntry("Meta: _fbp, _fbc e invio dal server", KindThirdParty, CategoryConsent, "Meta", KeepStoreConsent.PurposeText("m"c), "Decisa da Meta: vedi la sua informativa", KeepStoreConsent.ScopeMeta, Keys("_fbp", "_fbc")))
         l.Add(New KeepStoreCookieEntry("Google: widget del negozio", KindThirdParty, CategoryConsent, "Google", KeepStoreConsent.PurposeText("w"c), "Decisa da Google: vedi la sua informativa", KeepStoreConsent.ScopeWidget, Keys()))
         l.Add(New KeepStoreCookieEntry("Google: sondaggio dopo l&rsquo;ordine", KindThirdParty, CategoryConsent, "Google", KeepStoreConsent.PurposeText("s"c), "Decisa da Google: vedi la sua informativa", KeepStoreConsent.ScopeSurvey, Keys()))
+        ' TIKTOK-PIXEL-1A: cookie di prima parte dichiarati da TikTok (13 mesi); il cookie _ttp sul dominio di TikTok e suo e si cancella solo dal browser.
+        l.Add(New KeepStoreCookieEntry("TikTok: _ttp, ttcsid, ttcsid_*, ttclid", KindThirdParty, CategoryConsent, "TikTok", KeepStoreConsent.PurposeText("t"c), "Fino a 13 mesi, decisa da TikTok: vedi la sua informativa. Se rifiuti li cancelliamo dal nostro dominio; quello che TikTok tiene sul proprio dominio si cancella dalle impostazioni del browser.", KeepStoreConsent.ScopeTikTok, Keys("_ttp", "ttclid", "ttcsid")))
         Return l
+    End Function
+
+    ' I collegamenti alle informative dei fornitori delle finalita attive (TIKTOK-PIXEL-1A: dalla finalita, non piu fissi), nell'ordine canonico, senza doppioni (Google per w e s).
+    Public Shared Function ProviderLinksHtml(ByVal activeScopes As String) As String
+        Dim scopes As String = If(KeepStoreConsent.IsCanonicalScopes(activeScopes), activeScopes, String.Empty)
+        Dim links As New List(Of String)()
+        For Each ch As Char In scopes
+            Dim link As String = String.Empty
+            Select Case ch
+                Case "m"c
+                    link = "<a class=""text-secondary link"" href=""https://www.facebook.com/privacy/policy/"" rel=""noopener noreferrer"">Meta</a>"
+                Case "s"c, "w"c
+                    link = "<a class=""text-secondary link"" href=""https://policies.google.com/privacy"" rel=""noopener noreferrer"">Google</a>"
+                Case "t"c
+                    link = "<a class=""text-secondary link"" href=""https://www.tiktok.com/legal/page/eea/privacy-policy/it"" rel=""noopener noreferrer"">TikTok</a>"
+            End Select
+            If link.Length > 0 AndAlso Not links.Contains(link) Then links.Add(link)
+        Next
+        Return String.Join(", ", links.ToArray())
     End Function
 
     ' Le voci da mostrare: tutte quelle di questo sito, quelle di terzi solo se la loro finalita e fra quelle attive per l'azienda dell'host.
@@ -123,7 +144,7 @@ Public NotInheritable Class KeepStoreCookieCatalog
         sb.AppendLine("<h5 id=""cookieCatalogTitle"" class=""mb-2"">Cookie e strumenti simili</h5>")
         sb.AppendLine("<p class=""text-main-2"">Il sito usa cookie e archivi del browser <strong>tecnici</strong>, necessari a farlo funzionare, e alcuni <strong>funzionali</strong> che ricordano le tue preferenze su questo dispositivo: non servono a profilarti e non vengono inviati a terzi. Qui sotto trovi l&rsquo;elenco completo, con la durata di ciascuno.</p>")
         If hasThird Then
-            sb.AppendLine("<p class=""text-main-2 mt-2"">Gli strumenti di terzi elencati come &laquo;" & CategoryConsent & "&raquo; partono <strong>solo se li accetti</strong>, finalit&agrave; per finalit&agrave;. La scelta vale 183 giorni, poi te la richiediamo; rifiutare non cambia il funzionamento del sito. I fornitori trattano i dati secondo le proprie informative e possono trasferirli fuori dall&rsquo;Unione europea: <a class=""text-secondary link"" href=""https://www.facebook.com/privacy/policy/"" rel=""noopener noreferrer"">Meta</a>, <a class=""text-secondary link"" href=""https://policies.google.com/privacy"" rel=""noopener noreferrer"">Google</a>.</p>")
+            sb.AppendLine("<p class=""text-main-2 mt-2"">Gli strumenti di terzi elencati come &laquo;" & CategoryConsent & "&raquo; partono <strong>solo se li accetti</strong>, finalit&agrave; per finalit&agrave;. La scelta vale 183 giorni, poi te la richiediamo; rifiutare non cambia il funzionamento del sito. I fornitori trattano i dati secondo le proprie informative e possono trasferirli fuori dall&rsquo;Unione europea: " & ProviderLinksHtml(activeScopes) & ".</p>")
         Else
             sb.AppendLine("<p class=""text-main-2 mt-2"">Al momento il sito non usa nessuno strumento di terzi che richiede il tuo consenso.</p>")
         End If

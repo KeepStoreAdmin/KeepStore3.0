@@ -31,19 +31,24 @@ Public NotInheritable Class KeepStoreContentSecurityPolicy
     ' CSP composta (META-PIXEL-1A): una sola funzione per qualunque combinazione di terzi sulla stessa pagina. SafeSetHeader SOSTITUISCE l'intestazione: due funzioni
     ' "WithX" chiamate in sequenza si cancellerebbero a vicenda (il widget di Google e il pixel di Meta stanno sulle stesse pagine). I bit: 1 sondaggio Google (apis.google.com),
     ' 2 widget Google (www.gstatic.com), 4 pixel Meta (script da connect.facebook.net e immagine da www.facebook.com); i frame di www.google.com servono solo a Google.
+    ' TIKTOK-PIXEL-1A: bit 8 pixel TikTok (script e immagine dai tre host della guida ufficiale alla CSP; connect-src e gia aperto; nessun frame-src per gli schemi
+    ' bytedance: e sslocal: delle app, non richiesti da un browser normale).
     ' Senza bit si ottiene la policy stretta; i bit sconosciuti si ignorano; script-src e frame-src ripetono le fonti di default-src.
     Public Const FlagGoogleSurvey As Integer = 1
     Public Const FlagGoogleStoreWidget As Integer = 2
     Public Const FlagMetaPixel As Integer = 4
     Public Const MetaScriptHost As String = "https://connect.facebook.net"
     Public Const MetaImageHost As String = "https://www.facebook.com"
+    Public Const FlagTikTokPixel As Integer = 8
+    Public Const TikTokHosts As String = "https://analytics.tiktok.com https://analytics-ipv6.tiktokw.us https://ads.tiktok.com"
 
     Public Shared Function Compose(ByVal flags As Integer) As String
         Dim scripts As New List(Of String)()
         If (flags And FlagGoogleSurvey) <> 0 Then scripts.Add(GoogleScriptHost)
         If (flags And FlagGoogleStoreWidget) <> 0 Then scripts.Add(GoogleStoreWidgetScriptHost)
         If (flags And FlagMetaPixel) <> 0 Then scripts.Add(MetaScriptHost)
-        Dim imageSources As String = "'self' data: blob:" & If((flags And FlagMetaPixel) <> 0, " " & MetaImageHost, "")
+        If (flags And FlagTikTokPixel) <> 0 Then scripts.Add(TikTokHosts)
+        Dim imageSources As String = "'self' data: blob:" & If((flags And FlagMetaPixel) <> 0, " " & MetaImageHost, "") & If((flags And FlagTikTokPixel) <> 0, " " & TikTokHosts, "")
         Dim policy As String = "default-src " & DefaultSources & "; " &
                                "img-src " & imageSources & "; " &
                                "media-src 'self' data: blob:; " &

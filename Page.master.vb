@@ -124,6 +124,19 @@ Partial Class PageMaster
         End Try
     End Function
 
+    ' TIKTOK-PIXEL-1A: il codice del pixel di TikTok dell'azienda dell'host, oppure stringa vuota: interruttore acceso, risposta finale GET 200, codice valido.
+    Private Function TikTokPixelIdForThisRequest() As String
+        Try
+            If Not KeepStoreTikTokPixel.IsEnabled() Then Return String.Empty
+            If Not IsFinalGetResponse() Then Return String.Empty
+            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
+            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return String.Empty
+            Return KeepStoreTikTokPixelData.PixelIdForCompany(tenant.CompanyId)
+        Catch
+            Return String.Empty
+        End Try
+    End Function
+
     ' META-PIXEL-1D: l'ID Merchant di Google dell'azienda dell'host, oppure stringa vuota: serve se e acceso il widget o il sondaggio, risposta finale GET 200, ID valido.
     ' Decide gli ambiti del banner (w e s); il widget e il sondaggio si emettono comunque solo con il proprio consenso.
     Private Function HostGoogleMerchantId() As String
@@ -155,9 +168,10 @@ Partial Class PageMaster
     ' META-PIXEL-1D: ogni terzo ha il proprio ambito di consenso (m pixel, w widget, s sondaggio) letto dal server; il banner si mostra per l'insieme degli ambiti attivi per
     ' l'azienda dell'host; i marcatori (Purchase, sondaggio) si consumano SOLO dopo CSP impostata e snippet assegnato.
     Private Sub PrepareThirdPartyScripts()
-        If litGoogleStoreWidget Is Nothing OrElse litMetaPixel Is Nothing OrElse litConsentBanner Is Nothing OrElse litGoogleSurvey Is Nothing Then Return
+        If litGoogleStoreWidget Is Nothing OrElse litMetaPixel Is Nothing OrElse litTikTokPixel Is Nothing OrElse litConsentBanner Is Nothing OrElse litGoogleSurvey Is Nothing Then Return
         litGoogleStoreWidget.Text = String.Empty
         litMetaPixel.Text = String.Empty
+        litTikTokPixel.Text = String.Empty
         litConsentBanner.Text = String.Empty
         litGoogleSurvey.Text = String.Empty
         ' META-CAPI-1B: il Purchase da inviare anche dal server si sceglie dentro il Try ma si invia DOPO il suo End Try (un errore della Conversions API non azzera il pixel).
@@ -192,16 +206,22 @@ Partial Class PageMaster
                 If survey IsNot Nothing AndAlso survey.CompanyId <> HostCompanyIdForThisRequest() Then survey = Nothing
             End If
             Dim surveyScript As String = If(survey IsNot Nothing, survey.Script, String.Empty)
+            ' TIKTOK-PIXEL-1A: pixel di TikTok SOLO con il suo consenso (ambito t), sulle sole pagine del pixel; ViewContent dagli stessi dati depositati dalla scheda.
+            Dim tiktokPixelId As String = TikTokPixelIdForThisRequest()
+            Dim tiktokScript As String = String.Empty
+            If tiktokPixelId.Length > 0 AndAlso KeepStoreTikTokPixel.IsPixelPage(path) AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeTikTok) = KeepStoreConsent.ConsentState.Accepted Then tiktokScript = KeepStoreTikTokPixel.BuildPixelScript(tiktokPixelId, KeepStoreTikTokPixel.TakeViewContentCall(Context.Items, path))
             ' PRIVACY-COOKIE-BANNER-1A: stessa regola di consent.aspx (KeepStoreConsent.ScopesFor).
-            Dim scopes As String = KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())
+            Dim scopes As String = KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokPixelId:=tiktokPixelId)
 
             Dim flags As Integer = 0
             If widgetScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleStoreWidget
             If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel
             If surveyScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleSurvey
+            If tiktokScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagTikTokPixel
             If flags <> 0 AndAlso Not KeepStoreSecurity.AllowThirdParty(Response, flags) Then Return
             litGoogleStoreWidget.Text = widgetScript
             litMetaPixel.Text = pixelScript
+            litTikTokPixel.Text = tiktokScript
             litGoogleSurvey.Text = surveyScript
             ' I marcatori (Purchase, sondaggio) si consumano SOLO ora: snippet assegnato e CSP impostata (altrimenti restano per la prossima visita utile).
             If purchase IsNot Nothing AndAlso pixelScript.Length > 0 Then KeepStoreMetaPixelPurchase.ClearPending(Context.Session, purchase.CompanyId, purchase.UtentiId, purchase.DocumentId)
@@ -229,6 +249,7 @@ Partial Class PageMaster
         Catch
             litGoogleStoreWidget.Text = String.Empty
             litMetaPixel.Text = String.Empty
+            litTikTokPixel.Text = String.Empty
             litConsentBanner.Text = String.Empty
             litGoogleSurvey.Text = String.Empty
             Context.Items.Remove(KeepStoreConsent.ManageHrefItemKey)

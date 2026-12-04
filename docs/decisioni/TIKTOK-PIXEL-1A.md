@@ -1,0 +1,28 @@
+# Decisione TIKTOK-PIXEL-1A (04/12/2026, base d238c1be, livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5)
+
+Verificato da CODE. LAB: `aziende` ha 107 colonne, `ModAziende` 108 parametri (le 106 colonne senza `id`, poi `parID`, `parRetVal`); il gestionale salva con `Select *` (`frmAzienda.vb:28`) e valori per posizione con l'`Id` in coda (`HelpMe.vb:6717-6721`). `WriteChoice` esce se Meta e accettato (`KeepStoreConsent.vb:373`). Il widget di Google e gia solo per anonimi (`Page.master.vb:98`), il pixel di Meta no.
+
+| Punto | Esito | Prova / motivo |
+| --- | --- | --- |
+| Colonna in `aziende` rompe il salvataggio del gestionale (C+O, BLOCCANTE) | ACCOLTO | misura sopra: Id che riceve il valore TikTok o scorre. Tabella dedicata `aziende_tiktok_pixel` (`AziendeId` int PK, `PixelId` varchar(32) ascii NOT NULL DEFAULT '', CHECK formato): `Select *`, `ModAziende` e cache dei parametri intatti |
+| Revoca vincolata a Meta (C+O, BLOCCANTE) | ACCOLTO | due rami di scadenza indipendenti in `WriteChoice`; test con `m` accettato e `t` rifiutato |
+| ID cambiato: `ttcsid_<ID vecchio>` resta (C+O) | ACCOLTO | al rifiuto scadono `_ttp`, `ttclid`, `ttcsid` e ogni cookie ricevuto che inizia con `ttcsid_`, sull'host e sui domini padre |
+| `.tiktok.com` non cancellabile (C+O) | ACCOLTO come limite | dichiarato nella guida e nell'informativa |
+| Regex e firme degli ambiti, ordine dei booleani gia diverso dall'uscita (C+O) | ACCOLTO | `m?s?t?w?`; parametro `tiktok` in coda e chiamate con argomenti nominati; test adattati (harness :66,:140-141; `Test-MetaPixelConsent` :94,:130,:296-297,:405 riscritti sul comportamento) |
+| Deposito ViewContent riusato, non la stringa `fbq` (C+O) | ACCOLTO | `articolo.aspx.vb:2561` deposita se Meta O TikTok e acceso; TikTok legge i DATI (stesso arrotondamento e limiti) |
+| Literal nel master: controllo Nothing, azzeramento, `Catch` (O) | ACCOLTO | `Page.master.vb:158-160,229-234` |
+| CSP: host non misurati, `frame-src` dubbio (C+O) | ACCOLTO | bit 8: `script-src`/`img-src` con i tre host ufficiali; `connect-src` gia `*`; nessun `frame-src bytedance:/sslocal:` |
+| Oracolo: verificare chiamate e argomenti, non il solo caricamento; niente chiamate vere a TikTok (C+O) | ACCOLTO | sul LAB `Network.setBlockedURLs *tiktok*` e lettura della coda `window.ttq` (load, page, ViewContent con id e prezzo); vietata la CHIAMATA `ttq.identify(`, non la parola |
+| Paragrafo dei fornitori fisso Meta/Google (C+O) | ACCOLTO | costruito dalle finalita attive, con TikTok |
+| Pixel solo per visitatori anonimi (O, CONSIGLIATO) | SCARTATO ora, decisione del PO all'accensione | il modulo newsletter c'e anche per gli anonimi: la vera protezione e l'interruttore in Events Manager (abbinamento avanzato automatico e Enhanced Data Postback spenti), gate scritto nella guida prima dell'accensione; Meta misura anche i clienti collegati, stessa regola |
+| Archivi del browser dell'SDK (O) | LIMITE | non misurabili senza l'SDK vero (non chiamato): da verificare alla prima accensione con pixel di prova; l'informativa dice «cookie e strumenti simili» |
+| Matrice 80 coppie, 320 px con 4 finalita (C) | ACCOLTO | harness e prova del banner a 320 |
+| Codice rimesso alla versione precedente: scelta con `t` non valida, banner per tutti (O) | LIMITE dichiarato | si chiude in sicurezza |
+| Fonti TikTok non verificabili, niente promesse nell'informativa (C) | ACCOLTO | l'informativa non cita la cancellazione dei dati storici |
+| Purchase, Events API, maschera del gestionale, accensione | RIMANDATO | TIKTOK-PIXEL-1B, TIKTOK-EVENTS-API-1A, proposta per Enzo, PO |
+
+**Piano.** (1) Script del database in `docs/TIKTOK_PIXEL_DB_SCRIPTS.md` (preflight, forward, dati con parametri azienda e ID, verify, rollback; arresto se non `taikun`/`ks_taikun`), provati sul LAB. (2) `KeepStoreTikTokPixel.vb` (interruttore `KeepStore.TikTokPixel.Enabled`, pagine, ID `^[A-Z0-9]{16,32}\z`, snippet ufficiale senza `identify` chiamato, `ttq.page()`, ViewContent dai dati) e `KeepStoreTikTokPixelData.vb` (lettura separata e tollerante, cache 10 min / 60 s). (3) Consenso `t`, testi, `WriteChoice`, host, CSP, catalogo dei cookie, master, `consent.aspx.vb`, deposito comune. (4) Guida `docs/TIKTOK_PIXEL.md`.
+**Oracolo.** Harness: ambiti, compatibilita `v3`, 80 coppie, snippet esatto, ViewContent solo sulla scheda, CSP composta, scadenze (m si/t no, ID vecchio). LAB (tabella creata con lo script, ID finto, interruttore nel `web.config` del LAB, rete TikTok bloccata): senza scelta nessuno snippet; «Accetta tutti» = coda `ttq` con load/page (+ViewContent sulla scheda) e nessuna violazione CSP; Meta accettato e TikTok rifiutato = nessuno snippet TikTok e cookie `_ttp`/`ttcsid_*` scaduti; informativa con TikTok; tabella assente = sito integro. Mutanti: snippet senza consenso, ambiti fuori ordine, ViewContent fuori dalla scheda, `identify` chiamato, ramo di scadenza dentro quello di Meta, bit CSP perso.
+**Successo.** TikTok pronto e spento, come Meta, senza toccare il gestionale. **Limiti:** nessun pixel vero, LAB, testo da approvare dal PO.
+
+**Esito (05/12/2026).** `Tools/Test-TikTokPixel.ps1` PASS: harness 48 casi, sorgente e script del database, 23 mutanti uccisi; LAB (script del documento eseguiti e respinti con account o database diversi, codice finto, rete di TikTok e Meta bloccata nel browser a 320 px) 39 controlli, piu il mutante «snippet senza consenso» scoperto dal vivo. `Test-MetaPixelConsent` 216/216 mutanti, `Test-CookieCatalog` 13/13. Il sito LAB era indietro rispetto alla stable (consenso di Meta mai copiato: `consent.aspx`, `AllowThirdParty` assenti): la prova copia per la durata del test tutto `App_Code` e le pagine che usa, poi rimette i file com'erano (proposta LAB-SITE-SYNC-1A).

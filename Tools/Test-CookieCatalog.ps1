@@ -114,7 +114,7 @@ function Get-PageFailures($s) {
     if ($s.privvb -match '(?i)Session\(') { $f.Add('privacy.aspx.vb: nessun dato dalla sessione (solo l azienda dell host)') }
     if (-not $s.cons.Contains('Dim active As String = KeepStoreConsentHost.ActiveScopesForHost(context)')) { $f.Add('consent.aspx.vb usa la regola condivisa') }
     if ($s.cons -match 'Private Shared Function ActiveScopesForHost') { $f.Add('consent.aspx.vb: nessuna copia della regola') }
-    foreach ($g in @('If KeepStoreMetaPixel.IsEnabled() Then pixelId = KeepStoreMetaPixelData.PixelIdForCompany(tenant.CompanyId)', 'Return KeepStoreConsent.ScopesFor(pixelId, merchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())')) {
+    foreach ($g in @('If KeepStoreMetaPixel.IsEnabled() Then pixelId = KeepStoreMetaPixelData.PixelIdForCompany(tenant.CompanyId)', 'If KeepStoreTikTokPixel.IsEnabled() Then tiktokPixelId = KeepStoreTikTokPixelData.PixelIdForCompany(tenant.CompanyId)', 'Return KeepStoreConsent.ScopesFor(pixelId, merchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokPixelId:=tiktokPixelId)')) {
         if (-not $s.host.Contains($g)) { $f.Add('KeepStoreConsentHost deve contenere: ' + $g) }
     }
     if (($s.cat + $s.privvb + $s.host) -match '[^\x00-\x7F]') { $f.Add('sorgenti VB solo ASCII (accenti come entita HTML)') }

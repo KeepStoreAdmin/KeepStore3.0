@@ -17,7 +17,7 @@ Partial Class consent
         r.ContentType = "text/plain"
         r.Charset = "utf-8"
         Try
-            If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then
+            If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokEnabled:=KeepStoreTikTokPixel.IsEnabled()) Then
                 Reply(r, 404, "Non trovato")
                 Return
             End If

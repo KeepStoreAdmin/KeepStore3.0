@@ -8,13 +8,14 @@ Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Web
 
-' META-PIXEL-1A, 1D, PRIVACY-COOKIE-BANNER-1A. Consenso del visitatore agli strumenti di terzi, PER SINGOLA FINALITA: pixel e Conversions API di Meta (ambito m),
-' widget del negozio di Google (w), sondaggio Recensioni dei clienti (s).
+' META-PIXEL-1A, 1D, PRIVACY-COOKIE-BANNER-1A, TIKTOK-PIXEL-1A. Consenso del visitatore agli strumenti di terzi, PER SINGOLA FINALITA: pixel e Conversions API di Meta (ambito m),
+' widget del negozio di Google (w), sondaggio Recensioni dei clienti (s), pixel di TikTok (t).
 ' Contratto: cookie tecnico __Host-KeepStoreConsent = "v3:<mostrati>:<accettati o ->:<epoca>", con <mostrati> = le finalita mostrate quando e stata data la scelta e
-' <accettati> = quelle accettate (sottoinsieme dei mostrati), entrambe con le lettere m, s, w in ordine alfabetico senza ripetizioni. Path=/, Secure, SameSite=Lax, HttpOnly,
+' <accettati> = quelle accettate (sottoinsieme dei mostrati), entrambe con le lettere m, s, t, w in ordine alfabetico senza ripetizioni. Path=/, Secure, SameSite=Lax, HttpOnly,
 ' scritto SOLO dal server (consent.aspx), valido 183 giorni. Una finalita non mostrata = nessuna scelta (accenderne una nuova ripropone il banner); mostrata e accettata =
 ' consenso; mostrata e non accettata = rifiuto. Le versioni 1 e 2 (una sola scelta per tutto) non valgono piu: la scelta si richiede (decisione del PO, 29/11/2026).
-' La scelta si legge solo sul server: nessun terzo esce nel markup senza un consenso valido. Se Meta non e accettato scadono anche i cookie del suo tracciamento.
+' La scelta si legge solo sul server: nessun terzo esce nel markup senza un consenso valido. Se Meta o TikTok non sono accettati scadono anche i cookie del loro tracciamento
+' (due regole indipendenti: accettare Meta non tiene in vita i cookie di TikTok e viceversa).
 ' Funzioni pure e testabili; la scrittura dei cookie e in WriteChoice (System.Web).
 Public NotInheritable Class KeepStoreConsent
     Private Sub New()
@@ -30,6 +31,7 @@ Public NotInheritable Class KeepStoreConsent
     Public Const Version As String = "v3"
     Public Const ScopeMeta As String = "m"
     Public Const ScopeSurvey As String = "s"
+    Public Const ScopeTikTok As String = "t"
     Public Const ScopeWidget As String = "w"
     Public Const ValidityDays As Integer = 183
     Public Const FutureSkewSeconds As Integer = 300
@@ -39,8 +41,8 @@ Public NotInheritable Class KeepStoreConsent
     Public Const ManageHrefItemKey As String = "KeepStore:ConsentManageHref"
 
     Private Shared ReadOnly EpochOrigin As New DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-    Private Shared ReadOnly ValueRegex As New Regex("^v3:((?=[msw])m?s?w?):(-|(?=[msw])m?s?w?):([1-9][0-9]{0,15})\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
-    Private Shared ReadOnly ScopesRegex As New Regex("^(?=[msw])m?s?w?\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private Shared ReadOnly ValueRegex As New Regex("^v3:((?=[mstw])m?s?t?w?):(-|(?=[mstw])m?s?t?w?):([1-9][0-9]{0,15})\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Private Shared ReadOnly ScopesRegex As New Regex("^(?=[mstw])m?s?t?w?\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
     Private Shared ReadOnly ReturnPathRegex As New Regex("^/[A-Za-z0-9\-._~!$&'()*+,;=:@%/?]*\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
 
     ' Pagine in cui il banner NON si mostra: checkout, ritorni dai gateway, pagine con segreti nell'indirizzo e l'endpoint stesso.
@@ -52,21 +54,22 @@ Public NotInheritable Class KeepStoreConsent
         Return CLng(Math.Floor((utc.ToUniversalTime() - EpochOrigin).TotalSeconds))
     End Function
 
-    ' Gli ambiti in forma canonica: lettere m, s, w in ordine alfabetico, senza ripetizioni, almeno una.
+    ' Gli ambiti in forma canonica: lettere m, s, t, w in ordine alfabetico, senza ripetizioni, almeno una.
     Public Shared Function IsCanonicalScopes(ByVal scopes As String) As Boolean
         Return scopes IsNot Nothing AndAlso ScopesRegex.IsMatch(scopes)
     End Function
 
     ' Gli ambiti delle finalita attive (stringa vuota se nessuna), sempre in forma canonica.
-    Public Shared Function ActiveScopes(ByVal meta As Boolean, ByVal widget As Boolean, ByVal survey As Boolean) As String
-        Return If(meta, ScopeMeta, String.Empty) & If(survey, ScopeSurvey, String.Empty) & If(widget, ScopeWidget, String.Empty)
+    ' TIKTOK-PIXEL-1A: tiktok in coda e facoltativo (i chiamanti lo passano per nome); l'ordine dell'uscita resta quello alfabetico m, s, t, w.
+    Public Shared Function ActiveScopes(ByVal meta As Boolean, ByVal widget As Boolean, ByVal survey As Boolean, Optional ByVal tiktok As Boolean = False) As String
+        Return If(meta, ScopeMeta, String.Empty) & If(survey, ScopeSurvey, String.Empty) & If(tiktok, ScopeTikTok, String.Empty) & If(widget, ScopeWidget, String.Empty)
     End Function
 
     ' Le finalita attive per un'azienda, UNA regola per il master e per consent.aspx: Meta con un ID pixel valido (gia vuoto se l'interruttore e spento),
-    ' widget e sondaggio con un ID Merchant valido e il proprio interruttore acceso.
-    Public Shared Function ScopesFor(ByVal pixelId As String, ByVal merchantId As String, ByVal widgetEnabled As Boolean, ByVal surveyEnabled As Boolean) As String
+    ' widget e sondaggio con un ID Merchant valido e il proprio interruttore acceso; TikTok con un ID pixel valido (gia vuoto se il suo interruttore e spento).
+    Public Shared Function ScopesFor(ByVal pixelId As String, ByVal merchantId As String, ByVal widgetEnabled As Boolean, ByVal surveyEnabled As Boolean, Optional ByVal tiktokPixelId As String = Nothing) As String
         Dim hasMerchant As Boolean = Not String.IsNullOrEmpty(merchantId)
-        Return ActiveScopes(Not String.IsNullOrEmpty(pixelId), hasMerchant AndAlso widgetEnabled, hasMerchant AndAlso surveyEnabled)
+        Return ActiveScopes(Not String.IsNullOrEmpty(pixelId), hasMerchant AndAlso widgetEnabled, hasMerchant AndAlso surveyEnabled, tiktok:=Not String.IsNullOrEmpty(tiktokPixelId))
     End Function
 
     ' Le lettere presenti in entrambi, in forma canonica (vuota se nessuna o se un argomento non e canonico).
@@ -79,9 +82,9 @@ Public NotInheritable Class KeepStoreConsent
         Return sb.ToString()
     End Function
 
-    ' Il consenso e in uso quando almeno uno dei tre terzi e acceso (interruttori).
-    Public Shared Function IsAnyScopeInUse(ByVal metaEnabled As Boolean, ByVal widgetEnabled As Boolean, ByVal surveyEnabled As Boolean) As Boolean
-        Return metaEnabled OrElse widgetEnabled OrElse surveyEnabled
+    ' Il consenso e in uso quando almeno uno dei terzi e acceso (interruttori).
+    Public Shared Function IsAnyScopeInUse(ByVal metaEnabled As Boolean, ByVal widgetEnabled As Boolean, ByVal surveyEnabled As Boolean, Optional ByVal tiktokEnabled As Boolean = False) As Boolean
+        Return metaEnabled OrElse widgetEnabled OrElse surveyEnabled OrElse tiktokEnabled
     End Function
 
     Private Shared Function ScopesCover(ByVal recorded As String, ByVal required As String) As Boolean
@@ -209,7 +212,7 @@ Public NotInheritable Class KeepStoreConsent
         Return False
     End Function
 
-    ' I domini con cui far scadere i cookie del tracciamento (_fbp, _fbc): l'host e tutti i suoi padri con almeno due etichette; un indirizzo IP o un nome senza punti da solo.
+    ' I domini con cui far scadere i cookie del tracciamento (_fbp, _fbc, _ttp, ...): l'host e tutti i suoi padri con almeno due etichette; un indirizzo IP o un nome senza punti da solo.
     Public Shared Function TrackingCookieDomains(ByVal host As String) As String()
         Dim result As New List(Of String)()
         If String.IsNullOrEmpty(host) Then Return result.ToArray()
@@ -234,6 +237,8 @@ Public NotInheritable Class KeepStoreConsent
                 Return "Con il tuo consenso mostriamo il widget del negozio di Google, che raccoglie dati aggregati su visualizzazioni e clic."
             Case "s"c
                 Return "Con il tuo consenso, dopo un ordine, inviamo a Google la tua e-mail e i dati dell&rsquo;ordine per proporti il sondaggio Recensioni dei clienti."
+            Case "t"c
+                Return "Con il tuo consenso usiamo il pixel di TikTok, che invia a TikTok le pagine visitate, gli articoli visti con il loro prezzo, l&rsquo;indirizzo IP e il tipo di browser, per misurare le visite e mostrarti annunci pertinenti su TikTok."
         End Select
         Return String.Empty
     End Function
@@ -246,6 +251,8 @@ Public NotInheritable Class KeepStoreConsent
                 Return "Google: widget del negozio"
             Case "s"c
                 Return "Google: sondaggio dopo l&rsquo;ordine"
+            Case "t"c
+                Return "TikTok: pubblicit&agrave; e misura delle visite"
         End Select
         Return String.Empty
     End Function
@@ -360,7 +367,23 @@ Public NotInheritable Class KeepStoreConsent
         End Try
     End Function
 
-    ' Scrive la scelta (solo dal server) e, se Meta non e fra le finalita accettate, fa scadere i cookie del suo tracciamento sull'host e sui domini padre.
+    ' TIKTOK-PIXEL-1A: i cookie di prima parte di TikTok da far scadere al rifiuto: _ttp, ttclid, ttcsid e ogni ttcsid_<ID pixel> ricevuto dal browser (anche quello di un ID
+    ' cambiato o tolto). Solo nomi semplici (lettere e cifre dopo ttcsid_, al massimo 64): un nome strano ricevuto non torna mai in un'intestazione.
+    Private Shared ReadOnly TikTokSessionCookieRegex As New Regex("^ttcsid_[A-Za-z0-9]{1,64}\z", RegexOptions.Compiled Or RegexOptions.CultureInvariant)
+    Public Shared ReadOnly MetaTrackingCookieNames As String() = New String() {"_fbp", "_fbc"}
+
+    Public Shared Function TikTokCookieNamesToExpire(ByVal receivedNames As String()) As String()
+        Dim result As New List(Of String)(New String() {"_ttp", "ttclid", "ttcsid"})
+        If receivedNames IsNot Nothing Then
+            For Each name As String In receivedNames
+                If name IsNot Nothing AndAlso TikTokSessionCookieRegex.IsMatch(name) AndAlso Not result.Contains(name) Then result.Add(name)
+            Next
+        End If
+        Return result.ToArray()
+    End Function
+
+    ' Scrive la scelta (solo dal server). Due regole INDIPENDENTI: se Meta non e fra le finalita accettate scadono i suoi cookie, se TikTok non e fra le accettate scadono i suoi;
+    ' sempre sull'host e sui domini padre (il cookie _ttp di TikTok sul dominio .tiktok.com non e del sito e non si puo cancellare da qui).
     Public Shared Sub WriteChoice(ByVal context As HttpContext, ByVal shownScopes As String, ByVal acceptedScopes As String)
         Dim now As DateTime = DateTime.UtcNow
         Dim cookie As New HttpCookie(CookieName, BuildValue(shownScopes, acceptedScopes, now))
@@ -370,8 +393,13 @@ Public NotInheritable Class KeepStoreConsent
         cookie.SameSite = SameSiteMode.Lax
         cookie.Expires = now.AddDays(ValidityDays)
         context.Response.Cookies.Add(cookie)
-        If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return
-        For Each name As String In New String() {"_fbp", "_fbc"}
+        Dim accepted As String = If(acceptedScopes, String.Empty)
+        If accepted.IndexOf(ScopeMeta) < 0 Then ExpireTrackingCookies(context, MetaTrackingCookieNames, now)
+        If accepted.IndexOf(ScopeTikTok) < 0 Then ExpireTrackingCookies(context, TikTokCookieNamesToExpire(context.Request.Cookies.AllKeys), now)
+    End Sub
+
+    Private Shared Sub ExpireTrackingCookies(ByVal context As HttpContext, ByVal names As String(), ByVal now As DateTime)
+        For Each name As String In names
             For Each domain As String In TrackingCookieDomains(context.Request.Url.Host)
                 Dim gone As New HttpCookie(name, String.Empty)
                 gone.Path = "/"

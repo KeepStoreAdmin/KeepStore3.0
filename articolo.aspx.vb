@@ -2556,9 +2556,10 @@ Partial Class articolo
 
     ' META-PIXEL-1B: deposita per il master id dell'articolo e prezzo lordo PUBBLICO per l'evento ViewContent. Solo con l'interruttore acceso (nessuna query in piu da spento)
     ' e solo con il prezzo pubblico risolto e positivo; mai il prezzo dell'account. Il master decide se emettere (consenso, pagina, risposta GET 200).
+    ' TIKTOK-PIXEL-1A: lo stesso deposito serve anche al ViewContent di TikTok (stessi dati), quindi si deposita se e acceso Meta OPPURE TikTok.
     Private Sub DepositMetaPixelViewContent(ByVal row As DataRow)
         Try
-            If Not KeepStoreMetaPixel.IsEnabled() Then Return
+            If Not KeepStoreMetaPixel.IsEnabled() AndAlso Not KeepStoreTikTokPixel.IsEnabled() Then Return
             If row Is Nothing OrElse _id <= 0 Then Return
             Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
             If tenant Is Nothing Then Return

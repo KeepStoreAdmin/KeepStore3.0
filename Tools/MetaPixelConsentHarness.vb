@@ -63,7 +63,7 @@ Public Module MetaPixelConsentHarness
         Check(KeepStoreContentSecurityPolicy.Compose(6) = imgMeta & " script-src " & dfl & " https://www.gstatic.com https://connect.facebook.net; frame-src 'self' data: blob: https://www.google.com;", "csp: widget Google e pixel Meta insieme (si sommano, non si cancellano)")
         Check(KeepStoreContentSecurityPolicy.Compose(3) = strictWanted & " script-src " & dfl & " https://apis.google.com https://www.gstatic.com; frame-src 'self' data: blob: https://www.google.com;", "csp: sondaggio e widget Google insieme, un solo host dei frame")
         Check(KeepStoreContentSecurityPolicy.Compose(7) = imgMeta & " script-src " & dfl & " https://apis.google.com https://www.gstatic.com https://connect.facebook.net; frame-src 'self' data: blob: https://www.google.com;", "csp: tutti e tre i flag")
-        Check(KeepStoreContentSecurityPolicy.Compose(8) = strictWanted AndAlso KeepStoreContentSecurityPolicy.Compose(-1) = KeepStoreContentSecurityPolicy.Compose(7), "csp: i bit sconosciuti si ignorano")
+        Check(KeepStoreContentSecurityPolicy.Compose(16) = strictWanted AndAlso KeepStoreContentSecurityPolicy.Compose(-1) = KeepStoreContentSecurityPolicy.Compose(15), "csp: i bit sconosciuti si ignorano (8 e TikTok, TIKTOK-PIXEL-1A)")
         Dim allWays As Boolean = True
         For flags As Integer = 0 To 7
             Dim p As String = KeepStoreContentSecurityPolicy.Compose(flags)

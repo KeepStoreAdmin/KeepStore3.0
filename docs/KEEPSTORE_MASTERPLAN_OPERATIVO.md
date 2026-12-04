@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## TIKTOK-PIXEL-1A — 05/12/2026 — SOURCE (pixel di TikTok, spento)
+
+**Esito: A. Livello L (consenso, dati verso terzi, CSP, tabella nuova), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Coda del PO, punto 11. Prima: nessun pixel di TikTok; il consenso `v3` aveva le finalita `m`, `s`, `w`; la revoca dei cookie usciva se Meta era accettato.
+**Fatto.** Finalita `t` (regex e firme con argomenti nominati), `KeepStoreTikTokPixel.vb` (interruttore `KeepStore.TikTokPixel.Enabled`, snippet ufficiale con `load` e `page`, `ViewContent` dal deposito comune con Meta), lettura del codice da `aziende_tiktok_pixel` (cache, tabella assente = sito integro), CSP bit 8, revoca indipendente con i `ttcsid_*` di codici vecchi, informativa con fornitori dalle finalita attive. Script del database e guida per il PO: `docs/TIKTOK_PIXEL_DB_SCRIPTS.md`, `docs/TIKTOK_PIXEL.md`.
+**Revisioni.** Accolti da entrambi: tabella dedicata invece di una colonna in `aziende` (il gestionale salva per posizione), revoca non legata a Meta, cookie dei codici vecchi, oracolo sulla coda `ttq` e non sul solo caricamento, fornitori dell'informativa. Scartato ora: pixel solo per anonimi (decisione del PO all'accensione, gate in Events Manager). Rimandati: Purchase (1B), Events API, maschera per Enzo.
+**Prove.** `Tools/Test-TikTokPixel.ps1`: 48 casi, 23 mutanti, LAB con gli script del documento (respinti con account o database diversi), codice finto, rete di TikTok bloccata, banner a 320 px; Meta 216/216 e catalogo dei cookie 13/13 mutanti.
+**Limiti.** Nessun pixel vero; testo da approvare (PRIVACY-TEXT-APPROVAL-1A); LAB indietro rispetto alla stable (LAB-SITE-SYNC-1A).
+
 ## SITE-PERF-2A — 04/12/2026 — SOURCE (catalogo piu leggero)
 
 **Esito: A. Livello L (aggiunta multipla al carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Coda del PO, punto 10. Misure sul LAB (sito pubblico non raggiungibile da qui): server HOME 0,7-0,85 s, catalogo ~1,05, ricerca 1,1-1,4, scheda ~1,2, carrello e contatti 0,13; dopo 10 minuti di inattivita +0,15-0,4 s una volta; HTML non compresso; catalogo 1,2 MB di cui ViewState 193-224 KB, fatto per lo piu del testo delle schede inline nascoste (sostituite da `ProductCard`) e rispedito a ogni postback.

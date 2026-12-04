@@ -46,12 +46,12 @@ Public Module CookieCatalogHarness
         Dim all As List(Of KeepStoreCookieEntry) = KeepStoreCookieCatalog.AllEntries()
         Dim none As List(Of KeepStoreCookieEntry) = KeepStoreCookieCatalog.EntriesFor("")
         Dim meta As List(Of KeepStoreCookieEntry) = KeepStoreCookieCatalog.EntriesFor("m")
-        Dim every As List(Of KeepStoreCookieEntry) = KeepStoreCookieCatalog.EntriesFor("msw")
+        Dim every As List(Of KeepStoreCookieEntry) = KeepStoreCookieCatalog.EntriesFor("mstw")
         Dim thirdAll As Integer = 0
         For Each e As KeepStoreCookieEntry In all
             If e.Scope.Length > 0 Then thirdAll += 1
         Next
-        Check(thirdAll = 3 AndAlso none.Count = all.Count - 3 AndAlso meta.Count = all.Count - 2 AndAlso every.Count = all.Count, "voci: tre righe di terzi (Meta, widget e sondaggio di Google) solo con la loro finalita attiva")
+        Check(thirdAll = 4 AndAlso none.Count = all.Count - 4 AndAlso meta.Count = all.Count - 3 AndAlso every.Count = all.Count, "voci: quattro righe di terzi (Meta, widget e sondaggio di Google, TikTok) solo con la loro finalita attiva")
         Dim noneHasThird As Boolean = False
         For Each e As KeepStoreCookieEntry In none
             If e.Scope.Length > 0 OrElse e.Provider <> "Questo sito" Then noneHasThird = True
@@ -100,6 +100,10 @@ Public Module CookieCatalogHarness
         Check(CountOf(html, "<dl class=" & qd & "row mb-0" & qd & ">") = meta.Count AndAlso CountOf(html, "<dt class=" & qd & "col-sm-4" & qd & ">Durata</dt>") = meta.Count, "sezione: una scheda con Tipo, Fornitore, Finalita e Durata per ogni voce")
         Check(html.Contains("Banca Sella") AndAlso html.Contains("PayPal") AndAlso html.Contains("WhatsApp") AndAlso html.Contains("183 giorni"), "sezione: gateway, WhatsApp e durata della scelta del consenso dichiarati")
         Check(CountOf(html, "<script") = 0 AndAlso Not html.Contains("onclick"), "sezione: nessuno script")
+        ' TIKTOK-PIXEL-1A: i collegamenti ai fornitori seguono le finalita attive (prima erano fissi Meta e Google)
+        Dim htmlT As String = KeepStoreCookieCatalog.BuildSectionHtml("t", "")
+        Dim htmlAll As String = KeepStoreCookieCatalog.BuildSectionHtml("mstw", "")
+        Check(htmlT.Contains(">TikTok</a>") AndAlso htmlT.Contains("ttcsid_*") AndAlso Not htmlT.Contains(">Meta</a>") AndAlso Not htmlT.Contains(">Google</a>") AndAlso html.Contains(">Meta</a>") AndAlso Not html.Contains(">TikTok</a>") AndAlso Not html.Contains("_ttp") AndAlso CountOf(htmlAll, ">Google</a>") = 1 AndAlso CountOf(htmlAll, ">TikTok</a>") = 1, "sezione: fornitori e righe di TikTok solo con la sua finalita, Google una volta sola")
 
         ' --- titolare dai dati dell'azienda dell'host ---
         Dim owner As String = KeepStoreCookieCatalog.BuildOwnerHtml("Negozio <Prova>", "Prova & Figli S.r.l.", "IT01234567890", "Via Roma 1, 00100 Roma (RM)", "Contattaci.aspx")

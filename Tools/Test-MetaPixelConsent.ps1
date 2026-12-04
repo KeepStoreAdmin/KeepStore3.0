@@ -85,15 +85,16 @@ function Get-SourceFailures($s) {
     if ($s.mas -notmatch '(?s)<head runat="server">.*<asp:Literal ID="litMetaPixel" runat="server" EnableViewState="False" />.*</head>') { $f.Add('M3 il pixel e un Literal senza ViewState nella head') }
     if ($s.mas -notmatch '<body id="PageBody" runat="server">\s*<asp:Literal ID="litConsentBanner" runat="server" EnableViewState="False" />\s*<form id="form1" runat="server">') { $f.Add('M4 il banner e un Literal senza ViewState subito dopo body, FUORI da form1') }
     $c = $s.cons
-    if ($c -notmatch '(?s)If Not KeepStoreConsent\.IsAnyScopeInUse\(KeepStoreMetaPixel\.IsEnabled\(\), KeepStoreGoogleStoreWidget\.IsEnabled\(\), KeepStoreGoogleCustomerReviews\.IsEnabled\(\)\) Then.*?404.*?"POST".*?405.*?IsSameOrigin\(context\.Request\.Headers\("Origin"\), url\.Scheme, url\.Host, url\.Port\).*?403.*?ChoiceFromField\(context\.Request\.Form\("c"\)\).*?If choice < 0 Then.*?400.*?If Not KeepStoreConsent\.IsCanonicalScopes\(scopes\) Then.*?400.*?IntersectScopes\(scopes, active\).*?AcceptedForChoice\(choice, shown, context\.Request\.Form\.GetValues\("a"\), ok\).*?If Not ok Then.*?400.*?WriteChoice\(context, shown, accepted\).*?303') { $f.Add('M5 consent.aspx: interruttore, solo POST, origine, scelta valida, ambiti comuni con quelli dell azienda, caselle, poi scrittura e 303, in quest ordine') }
-    foreach ($g in @('If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then', 'Dim scopes As String = context.Request.Form("s")', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If choice < 0 Then', 'Dim active As String = KeepStoreConsentHost.ActiveScopesForHost(context)', 'If active.Length = 0 Then', 'Dim shown As String = KeepStoreConsent.IntersectScopes(scopes, active)', 'Dim accepted As String = KeepStoreConsent.AcceptedForChoice(choice, shown, context.Request.Form.GetValues("a"), ok)', 'r.Write(KeepStoreConsent.BuildManagePageHtml(')) {
+    if ($c -notmatch '(?s)If Not KeepStoreConsent\.IsAnyScopeInUse\(KeepStoreMetaPixel\.IsEnabled\(\), KeepStoreGoogleStoreWidget\.IsEnabled\(\), KeepStoreGoogleCustomerReviews\.IsEnabled\(\), tiktokEnabled:=KeepStoreTikTokPixel\.IsEnabled\(\)\) Then.*?404.*?"POST".*?405.*?IsSameOrigin\(context\.Request\.Headers\("Origin"\), url\.Scheme, url\.Host, url\.Port\).*?403.*?ChoiceFromField\(context\.Request\.Form\("c"\)\).*?If choice < 0 Then.*?400.*?If Not KeepStoreConsent\.IsCanonicalScopes\(scopes\) Then.*?400.*?IntersectScopes\(scopes, active\).*?AcceptedForChoice\(choice, shown, context\.Request\.Form\.GetValues\("a"\), ok\).*?If Not ok Then.*?400.*?WriteChoice\(context, shown, accepted\).*?303') { $f.Add('M5 consent.aspx: interruttore, solo POST, origine, scelta valida, ambiti comuni con quelli dell azienda, caselle, poi scrittura e 303, in quest ordine') }
+    foreach ($g in @('If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokEnabled:=KeepStoreTikTokPixel.IsEnabled()) Then', 'Dim scopes As String = context.Request.Form("s")', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If choice < 0 Then', 'Dim active As String = KeepStoreConsentHost.ActiveScopesForHost(context)', 'If active.Length = 0 Then', 'Dim shown As String = KeepStoreConsent.IntersectScopes(scopes, active)', 'Dim accepted As String = KeepStoreConsent.AcceptedForChoice(choice, shown, context.Request.Form.GetValues("a"), ok)', 'r.Write(KeepStoreConsent.BuildManagePageHtml(')) {
         if (-not $c.Contains($g)) { $f.Add('M5b consent.aspx deve contenere la riga: ' + $g) }
     }
     if ($c -notmatch 'r\.Cache\.SetNoStore\(\)' -or $c -notmatch 'KeepStoreConsent\.SafeReturnPath\(context\.Request\.Form\("r"\)\)' -or $c -match 'MyBase\.ProcessRequest' -or $c -match '(?i)Session\(') { $f.Add('M6 consent.aspx: no-store, percorso validato, nessun ciclo pagina, nessuna sessione') }
     $w = Get-Body $s.con 'Public Shared Sub WriteChoice\(ByVal context As HttpContext, ByVal shownScopes As String, ByVal acceptedScopes As String\)'
-    foreach ($g in @('cookie.Path = "/"', 'cookie.Secure = True', 'cookie.HttpOnly = True', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.Expires = now.AddDays(ValidityDays)', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return', 'TrackingCookieDomains(context.Request.Url.Host)', '"_fbp", "_fbc"')) {
+    foreach ($g in @('cookie.Path = "/"', 'cookie.Secure = True', 'cookie.HttpOnly = True', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.Expires = now.AddDays(ValidityDays)', 'If accepted.IndexOf(ScopeMeta) < 0 Then ExpireTrackingCookies(context, MetaTrackingCookieNames, now)', 'If accepted.IndexOf(ScopeTikTok) < 0 Then ExpireTrackingCookies(context, TikTokCookieNamesToExpire(context.Request.Cookies.AllKeys), now)')) {
         if (-not $w.Contains($g)) { $f.Add('M7 WriteChoice deve contenere: ' + $g) }
     }
+    if (-not $s.con.Contains('For Each domain As String In TrackingCookieDomains(context.Request.Url.Host)') -or -not $s.con.Contains('MetaTrackingCookieNames As String() = New String() {"_fbp", "_fbc"}')) { $f.Add('M7b scadenza dei cookie di Meta sull host e sui domini padre') }
     if ($s.sec -notmatch 'KeepStoreContentSecurityPolicy\.ReferrerPolicyFor\(CurrentAppRelativePath\(\)\)' -or $s.sec -notmatch 'Public Function HasContentSecurityPolicy' -or $s.sec -notmatch 'Dim wanted As String = KeepStoreContentSecurityPolicy\.Compose\(flags\)') { $f.Add('M8 KeepStoreSecurity: referrer per percorso, CSP composta') }
     if (-not $s.foot.Contains('<asp:PlaceHolder ID="phConsentManage" runat="server" Visible="false"><li><a id="lnkConsentManage" runat="server" class="link ks-consent-manage" data-ks-consent-open>Gestisci cookie</a></li></asp:PlaceHolder>')) { $f.Add('M9 il footer ha Gestisci cookie come link vero, nascosto di partenza') }
     $iBan = $third.IndexOf('If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then')
@@ -127,7 +128,7 @@ function Get-SourceFailures($s) {
     if ($iSeo -lt 0 -or $iDep -le $iSeo -or ([regex]::Matches($s.art, 'DepositMetaPixelViewContent\(row\)')).Count -ne 1) { $f.Add('V2 il deposito ViewContent e una sola chiamata, subito dopo ApplySeo(row) in LoadPage') }
     if (($load.Substring($iDep + 1) -split "`n")[1] -notmatch 'BindProductReviews\(\)') { $f.Add('V2b il deposito sta subito dopo ApplySeo e prima delle recensioni') }
     $dep = Get-Body $s.art 'Private Sub DepositMetaPixelViewContent\(ByVal row As DataRow\)'
-    foreach ($g in @('If Not KeepStoreMetaPixel.IsEnabled() Then Return', 'If row Is Nothing OrElse _id <= 0 Then Return', 'If tenant Is Nothing Then Return', 'Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)',
+    foreach ($g in @('If Not KeepStoreMetaPixel.IsEnabled() AndAlso Not KeepStoreTikTokPixel.IsEnabled() Then Return', 'If row Is Nothing OrElse _id <= 0 Then Return', 'If tenant Is Nothing Then Return', 'Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)',
                      'Dim publicPromotion As ProductPromotionEligibilityResult = GetPublicPromotionOnce(row, tenant)', 'publicPromotion.Status <> ProductPromotionEligibilityLoadStatus.Success',
                      'KeepStoreMetaPixel.DepositViewContent(HttpContext.Current.Items, _id, publicPromotion.EffectivePriceGross)')) {
         if (-not $dep.Contains($g)) { $f.Add('V3 DepositMetaPixelViewContent deve contenere: ' + $g) }
@@ -198,7 +199,7 @@ function Get-SourceFailures($s) {
                      'If googleMerchantId.Length > 0 AndAlso KeepStoreGoogleCustomerReviews.IsEnabled() AndAlso KeepStoreGoogleCustomerReviews.IsSurveyPage(path) AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then',
                      'survey = KeepStoreGoogleCustomerReviews.TakeSurvey(Context.Items, path)',
                      'If survey IsNot Nothing AndAlso survey.CompanyId <> HostCompanyIdForThisRequest() Then survey = Nothing',
-                     'Dim scopes As String = KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())',
+                     'Dim scopes As String = KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokPixelId:=tiktokPixelId)',
                      'If surveyScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagGoogleSurvey',
                      'litGoogleSurvey.Text = surveyScript',
                      'If survey IsNot Nothing AndAlso surveyScript.Length > 0 Then KeepStoreGoogleCustomerReviews.ClearPending(Context.Session, survey.CompanyId, survey.UtentiId, survey.DocumentId)')) {
@@ -240,7 +241,7 @@ try {
     $mutants = @(
         @('cookie-un-anno', 'con', 'ValidityDays As Integer = 183', 'ValidityDays As Integer = 365'),
         @('versione-2', 'con', 'Version As String = "v3"', 'Version As String = "v2"'),
-        @('v2-ancora-valida', 'con', '"^v3:((?=[msw])', '"^v[23]:((?=[msw])'),
+        @('v2-ancora-valida', 'con', '"^v3:((?=[mstw])', '"^v[23]:((?=[mstw])'),
         @('ambito-ignorato', 'con', 'If Not ScopesCover(m.Groups(1).Value, requiredScopes) Then Return ConsentState.None', ''),
         @('tutti-diventa-almeno-uno', 'con', 'If accepted <> "-" AndAlso ScopesCover(accepted, requiredScopes) Then Return ConsentState.Accepted', 'If accepted <> "-" AndAlso accepted.IndexOf(requiredScopes(0)) >= 0 Then Return ConsentState.Accepted'),
         @('accettati-non-compresi-nei-mostrati', 'con', 'If accepted <> "-" AndAlso Not ScopesCover(m.Groups(1).Value, accepted) Then Return Nothing', ''),
@@ -254,8 +255,8 @@ try {
         @('pagina-gestione-indicizzabile', 'con', 'sb.AppendLine("<meta name=""robots"" content=""noindex, nofollow"" />")', ''),
         @('scelta-p-non-ammessa', 'con', '        If value = "p" Then Return 2', ''),
         @('ambito-solo-il-primo-richiesto', 'con', '            If recorded.IndexOf(ch) < 0 Then Return False', '            Return recorded.IndexOf(ch) >= 0'),
-        @('ambiti-in-qualunque-ordine', 'con', '"^(?=[msw])m?s?w?\z"', '"^[msw]{1,3}\z"'),
-        @('ambiti-vuoti-ammessi', 'con', '"^(?=[msw])m?s?w?\z"', '"^m?s?w?\z"'),
+        @('ambiti-in-qualunque-ordine', 'con', '"^(?=[mstw])m?s?t?w?\z"', '"^[mstw]{1,4}\z"'),
+        @('ambiti-vuoti-ammessi', 'con', '"^(?=[mstw])m?s?t?w?\z"', '"^m?s?t?w?\z"'),
         @('consenso-in-uso-solo-meta', 'con', 'Return metaEnabled OrElse widgetEnabled OrElse surveyEnabled', 'Return metaEnabled'),
         @('testo-senza-meta', 'con', 'Return "Con il tuo consenso usiamo il pixel di Meta e inviamo a Meta,', 'Return "Con il tuo consenso usiamo il pixel di X e inviamo a X,'),
         @('testo-meta-senza-server', 'con', 'anche dal nostro server, i dati dei tuoi acquisti (importo e articoli), l&rsquo;indirizzo IP e il tipo di browser,', 'i dati delle visite,'),
@@ -269,7 +270,7 @@ try {
         @('accetta-tutti-anche-col-rifiuto', 'con', '        If choice = 0 Then', '        If choice = -9 Then'),
         @('caselle-anche-con-accetta-tutti', 'con', '        If choice = 1 Then', '        If choice = -9 Then'),
         @('endpoint-get-senza-azienda', 'cons', '            If active.Length = 0 Then', '            If False Then'),
-        @('endpoint-attivo-solo-per-meta', 'cons', 'KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'KeepStoreMetaPixel.IsEnabled(), False, False)'),
+        @('endpoint-attivo-solo-per-meta', 'cons', 'KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokEnabled:=', 'KeepStoreMetaPixel.IsEnabled(), False, False, tiktokEnabled:='),
         @('tolleranza-futura-10-minuti', 'con', 'FutureSkewSeconds As Integer = 300', 'FutureSkewSeconds As Integer = 600'),
         @('epoca-futura-ammessa', 'con', 'If epoch > now + FutureSkewSeconds Then Return Nothing', ''),
         @('scelta-scaduta-ammessa', 'con', 'If now - epoch > CLng(ValidityDays) * 86400L Then Return Nothing', ''),
@@ -293,8 +294,8 @@ try {
         @('cookie-senza-secure', 'con', 'cookie.Secure = True', 'cookie.Secure = False'),
         @('cookie-senza-httponly', 'con', 'cookie.HttpOnly = True', 'cookie.HttpOnly = False'),
         @('cookie-senza-samesite', 'con', 'cookie.SameSite = SameSiteMode.Lax', 'cookie.SameSite = SameSiteMode.None'),
-        @('rifiuto-senza-scadenza-dei-cookie-meta', 'con', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return', 'If True Then Return'),
-        @('cookie-meta-scaduti-solo-col-rifiuto-totale', 'con', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.IndexOf(ScopeMeta) >= 0 Then Return', 'If acceptedScopes IsNot Nothing AndAlso acceptedScopes.Length > 0 Then Return'),
+        @('rifiuto-senza-scadenza-dei-cookie-meta', 'con', 'If accepted.IndexOf(ScopeMeta) < 0 Then', 'If False Then'),
+        @('cookie-meta-scaduti-solo-col-rifiuto-totale', 'con', 'If accepted.IndexOf(ScopeMeta) < 0 Then', 'If accepted.Length = 0 Then'),
         @('interruttore-sempre-acceso', 'px', 'Return text IsNot Nothing AndAlso String.Equals(text.Trim(), "true", StringComparison.OrdinalIgnoreCase)', 'Return True'),
         @('pagina-carrello-ammessa', 'px', '{"~/default.aspx", "~/articoli.aspx", ProductPage}', '{"~/default.aspx", "~/articoli.aspx", ProductPage, "~/carrello.aspx"}'),
         @('pagina-con-prefisso', 'px', 'If String.Equals(appRelativeVirtualPath, page, StringComparison.OrdinalIgnoreCase) Then Return True', 'If appRelativeVirtualPath.StartsWith(page, StringComparison.OrdinalIgnoreCase) Then Return True'),
@@ -319,7 +320,7 @@ try {
         @('referrer-sempre-no-referrer', 'csp', 'Return DefaultReferrerPolicy', 'Return "no-referrer"'),
         @('referrer-non-per-percorso', 'sec', 'KeepStoreContentSecurityPolicy.ReferrerPolicyFor(CurrentAppRelativePath())', '"strict-origin-when-cross-origin"'),
         @('csp-composta-con-un-solo-terzo', 'sec', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags)', 'Dim wanted As String = KeepStoreContentSecurityPolicy.Compose(flags And 4)'),
-        @('endpoint-sempre-attivo', 'cons', 'If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled()) Then', 'If False Then'),
+        @('endpoint-sempre-attivo', 'cons', 'If Not KeepStoreConsent.IsAnyScopeInUse(KeepStoreMetaPixel.IsEnabled(), KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokEnabled:=KeepStoreTikTokPixel.IsEnabled()) Then', 'If False Then'),
         @('endpoint-anche-con-get', 'cons', 'If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then', 'If False Then'),
         @('endpoint-senza-origine', 'cons', 'If Not KeepStoreConsent.IsSameOrigin(context.Request.Headers("Origin"), url.Scheme, url.Host, url.Port) Then', 'If False Then'),
         @('endpoint-scelta-non-controllata', 'cons', 'If choice < 0 Then', 'If False Then'),
@@ -341,8 +342,8 @@ try {
         @('banner-anche-nel-checkout', 'mvb', 'AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso', 'AndAlso'),
         @('banner-senza-csp', 'mvb', ' AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then', ' Then'),
         @('banner-senza-ambiti', 'mvb', 'If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path)', 'If Not KeepStoreConsent.IsBannerExcludedPage(path)'),
-        @('banner-senza-google', 'mvb', 'KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'KeepStoreConsent.ScopesFor(pixelId, "", False, False)'),
-        @('banner-senza-sondaggio', 'mvb', 'googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled())', 'googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), False)'),
+        @('banner-senza-google', 'mvb', 'KeepStoreConsent.ScopesFor(pixelId, googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokPixelId:=tiktokPixelId)', 'KeepStoreConsent.ScopesFor(pixelId, "", False, False, tiktokPixelId:=tiktokPixelId)'),
+        @('banner-senza-sondaggio', 'mvb', 'googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), KeepStoreGoogleCustomerReviews.IsEnabled(), tiktokPixelId:=', 'googleMerchantId, KeepStoreGoogleStoreWidget.IsEnabled(), False, tiktokPixelId:='),
         @('widget-senza-consenso', 'mvb', ('            If KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return String.Empty'+[char]10), ''),
         @('widget-con-il-consenso-di-meta', 'mvb', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeWidget) <> KeepStoreConsent.ConsentState.Accepted Then Return', 'KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeMeta) <> KeepStoreConsent.ConsentState.Accepted Then Return'),
         @('sondaggio-senza-consenso', 'mvb', ' AndAlso KeepStoreConsent.ReadState(Request, KeepStoreConsent.ScopeSurvey) = KeepStoreConsent.ConsentState.Accepted Then', ' Then'),
@@ -402,7 +403,7 @@ try {
         @('vc-master-pagina-sbagliata', 'mvb', 'TakeViewContentCall(Context.Items, path)', 'TakeViewContentCall(Context.Items, "~/articolo.aspx")'),
         @('vc-deposito-prima-di-applyseo', 'art', ('        ApplySeo(row)'+[char]10+'        DepositMetaPixelViewContent(row)'), ('        DepositMetaPixelViewContent(row)'+[char]10+'        ApplySeo(row)')),
         @('vc-deposito-doppio', 'art', ('        DepositMetaPixelViewContent(row)'+[char]10+'        BindProductReviews()'), ('        DepositMetaPixelViewContent(row)'+[char]10+'        DepositMetaPixelViewContent(row)'+[char]10+'        BindProductReviews()')),
-        @('vc-deposito-senza-interruttore', 'art', 'If Not KeepStoreMetaPixel.IsEnabled() Then Return', ''),
+        @('vc-deposito-senza-interruttore', 'art', 'If Not KeepStoreMetaPixel.IsEnabled() AndAlso Not KeepStoreTikTokPixel.IsEnabled() Then Return', ''),
         @('vc-deposito-senza-tenant', 'art', 'If tenant Is Nothing Then Return'+[char]10+'            Dim publicPromotion', 'Dim publicPromotion'),
         @('vc-deposito-anche-con-errore', 'art', 'publicPromotion.Status <> ProductPromotionEligibilityLoadStatus.Success', 'False'),
         @('vc-deposito-prezzo-dell-account', 'art', 'publicPromotion.EffectivePriceGross)'+[char]10+'        Catch', 'ResolveEffectiveProductGross(row).GetValueOrDefault(0D))'+[char]10+'        Catch'),
