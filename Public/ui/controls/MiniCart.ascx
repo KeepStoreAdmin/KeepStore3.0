@@ -3,8 +3,7 @@
 <div class="offcanvas offcanvas-end popup-style popup-shopping-cart" tabindex="-1" id="ksMiniCartCanvas" aria-labelledby="ksMiniCartLabel">
     <div class="canvas-header">
         <div class="ks-mini-cart-heading">
-            <h5 class="title fw-semibold" id="ksMiniCartLabel">Il tuo carrello</h5>
-            <p>Rivedi gli articoli prima di continuare.</p>
+            <h5 class="title fw-semibold" id="ksMiniCartLabel">Il tuo carrello <span class="ks-mini-cart-count"><span class="visually-hidden">articoli nel carrello: </span><span data-ks-cart-count><asp:Literal ID="litMiniCartCount" runat="server" Text="0" /></span></span></h5>
         </div>
         <button type="button" class="icon-close icon-close-popup link ks-mini-cart-close" data-bs-dismiss="offcanvas" aria-label="Chiudi"></button>
     </div>
@@ -72,7 +71,7 @@
                     <span>Totale articoli</span>
                     <strong><asp:Label ID="lblMiniCartTotale" runat="server" Text="0,00" /></strong>
                 </div>
-                <p class="ks-mini-cart-total-note">Spedizione e pagamento nel checkout.</p>
+                <p class="ks-mini-cart-total-note"><asp:Literal ID="litMiniVatNote" runat="server" /> Spedizione e pagamento nel checkout.</p>
 
                 <a class="tf-btn btn-fill w-100 js-ks-cart-context ks-mini-cart-primary" href="/carrello.aspx" data-ks-cart-full-link>Vai al carrello</a>
                 <button class="tf-btn btn-line w-100 ks-mini-cart-continue" type="button" data-bs-dismiss="offcanvas">Continua lo shopping</button>

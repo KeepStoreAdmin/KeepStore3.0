@@ -28,6 +28,8 @@ Partial Class MiniCart
             ' Fail-safe: non bloccare mai il rendering dell'header
             Try
                 lblMiniCartTotale.Text = "0,00"
+                litMiniCartCount.Text = "0"
+                litMiniVatNote.Text = String.Empty
                 phMiniCartEmpty.Visible = True
                 phMiniCartList.Visible = False
             Catch
@@ -39,6 +41,8 @@ Partial Class MiniCart
         Dim cart As CartAuthoritativeReadModel = CartAuthoritativeReadModel.GetCurrent(HttpContext.Current)
         phMiniMoreItems.Visible = False
         _editableKeys.Clear()
+        litMiniCartCount.Text = "0"
+        litMiniVatNote.Text = String.Empty
         If Not cart.HasOwner Then
             phMiniCartEmpty.Visible = True
             phMiniCartList.Visible = False
@@ -54,6 +58,9 @@ Partial Class MiniCart
         Dim total As Decimal = If(_ivaTipo = 1, cart.TotalNet, cart.TotalGross)
 
         lblMiniCartTotale.Text = FormatCurrency(total)
+        ' Pezzi troncati come l'icona del carrello in testata (Page.master.vb); gli aggiornamenti asincroni riscrivono ogni [data-ks-cart-count].
+        If qty > 0 Then litMiniCartCount.Text = Decimal.Truncate(qty).ToString(CultureInfo.InvariantCulture)
+        litMiniVatNote.Text = HttpUtility.HtmlEncode(BuildVatNote(_ivaTipo))
 
         If qty <= 0 OrElse dt Is Nothing OrElse dt.Rows.Count = 0 Then
             phMiniCartEmpty.Visible = True
@@ -148,6 +155,24 @@ Partial Class MiniCart
     ' ------------------------------------------------------------
     ' Safe helpers
     ' ------------------------------------------------------------
+    ' Stessa dicitura del carrello completo (carrello.aspx.vb, ConfigureCartDataSources): 1 = IVA esclusa, 2 = IVA inclusa,
+    ' con l'aliquota dell'utente quando la sessione ne ha una (Iva_Utente > -1).
+    Private Function BuildVatNote(ByVal ivaTipo As Integer) As String
+        If ivaTipo = 1 Then Return "Prezzi IVA esclusa."
+        Dim ivaUtente As Object = Nothing
+        Try
+            ivaUtente = Session("Iva_Utente")
+        Catch
+            ivaUtente = Nothing
+        End Try
+        Dim valore As Double
+        If ivaUtente IsNot Nothing AndAlso ivaUtente IsNot DBNull.Value AndAlso
+           Double.TryParse(Convert.ToString(ivaUtente), valore) AndAlso valore > -1 Then
+            Return "Prezzi IVA inclusa (IVA al " & Convert.ToString(ivaUtente) & "%)."
+        End If
+        Return "Prezzi IVA inclusa."
+    End Function
+
     Private Function GetIvaTipoSafe() As Integer
         Dim iva As Integer = 2
         Try

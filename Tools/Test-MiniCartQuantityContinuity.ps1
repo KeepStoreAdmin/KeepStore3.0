@@ -69,6 +69,8 @@ Partial Public Class MiniCart
     Protected phMiniMoreItems As New PlaceHolder()
     Protected litMiniMoreItems As New Literal()
     Protected litMiniClearCart As New Literal()
+    Protected litMiniCartCount As New Literal()
+    Protected litMiniVatNote As New Literal()
     Protected rptMiniCart As New Repeater()
     Public Sub FixtureBind(rows As DataTable)
         CartAuthoritativeReadModel.Fixture=New CartAuthoritativeReadModel(rows)
@@ -84,6 +86,12 @@ Partial Public Class MiniCart
     End Function
     Public Function FixtureTotal() As String
         Return lblMiniCartTotale.Text
+    End Function
+    Public Function FixtureCount() As String
+        Return litMiniCartCount.Text
+    End Function
+    Public Function FixtureVat() As String
+        Return litMiniVatNote.Text
     End Function
     Public Function FixtureClear() As String
         Return litMiniClearCart.Text
@@ -160,6 +168,8 @@ End Class
   $shell=[regex]::Replace($shell,'(?s)<asp:Repeater\b.*?</asp:Repeater>',($parts-join "`n"))
   $shell=$shell.Replace('<asp:Literal ID="litMiniClearCart" runat="server" />',$control.FixtureClear())
   $shell=$shell.Replace('<asp:Literal ID="litMiniMoreItems" runat="server" />',$control.FixtureMore())
+  $shell=$shell.Replace('<asp:Literal ID="litMiniCartCount" runat="server" Text="0" />',$control.FixtureCount())
+  $shell=$shell.Replace('<asp:Literal ID="litMiniVatNote" runat="server" />',$control.FixtureVat())
   if(!$control.FixtureMore()){$shell=[regex]::Replace($shell,'(?s)<asp:PlaceHolder ID="phMiniMoreItems".*?</asp:PlaceHolder>','')}
   $shell=[regex]::Replace($shell,'<asp:Label ID="lblMiniCartTotale"[^>]*/>',$control.FixtureTotal())
   $shell=[regex]::Replace($shell,'</?asp:PlaceHolder\b[^>]*>','')
@@ -252,7 +262,7 @@ try{
     await page.waitForFunction(()=>document.querySelector('[data-ks-mini-quantity-status]').getAttribute('data-state')==='saved');
     const trace=await page.evaluate(()=>window.__miniTrace),body=new URLSearchParams(trace.posts[0].body),action=new URLSearchParams(body.get('ksCartAction'));
     check(f.Name+' '+width+' exact native POST2to3 single mutation',trace.posts.length===1&&trace.gets.length===1&&body.get(action.get('qtyField'))==='3'&&action.get('id')===f.Id&&action.get('tcid')===f.Tcid&&action.get('operation')==='cart-set'&&body.get('csrfToken')==='synthetic-only-csrf'&&trace.posts[0].redirect==='manual');
-    check(f.Name+' '+width+' authoritative snapshot and counters',await target.locator('[data-ks-mini-quantity-input]').inputValue()==='3'&&(await page.locator('[data-ks-cart-count]').innerText())==='14');
+    check(f.Name+' '+width+' authoritative snapshot and counters',await target.locator('[data-ks-mini-quantity-input]').inputValue()==='3'&&(await page.evaluate(()=>{const n=[...document.querySelectorAll('[data-ks-cart-count]')];return n.length>=2&&n.every(e=>e.textContent.trim()==='14')})));
     const restored=await page.evaluate(()=>({focus:document.activeElement.hasAttribute('data-ks-mini-quantity-input'),scroll:document.querySelector('#ksMiniCartCanvas .offcanvas-body').scrollTop,open:document.getElementById('ksMiniCartCanvas').classList.contains('show')}));
     check(f.Name+' '+width+' drawer focus and scroll continuity',restored.focus&&Math.abs(restored.scroll-35)<=1&&restored.open);
     await target.locator('[data-ks-mini-update]').click();await page.waitForTimeout(30);

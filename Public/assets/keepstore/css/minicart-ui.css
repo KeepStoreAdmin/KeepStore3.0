@@ -389,3 +389,106 @@
     #ksMiniCartCanvas .ks-mini-cart-footer { padding-top: 10px; padding-bottom: 10px; }
 }
 #ksMiniCartCanvas textarea[data-ks-mini-quantity-input] { height: 44px; resize: none; overflow: hidden; }
+
+/* KS-A04-SIDECART-UX-1A (04/12/2026): riga compatta come il carrello laterale ONSUS. Foto a sinistra su tutta la riga,
+   titolo al massimo su 2 righe (testo intero nel DOM), quantita e costi nella colonna del testo (prima a tutta larghezza:
+   259 px per riga a 390). Stessi valori, stesso campo + Aggiorna, nessun cambio al server del carrello. */
+#ksMiniCartCanvas .ks-mini-cart-item {
+    column-gap: 12px;
+    row-gap: 6px;
+    padding: 8px 12px;
+}
+
+#ksMiniCartCanvas .ks-mini-product-link {
+    grid-row: span 3;
+}
+
+/* Il pulsante Rimuovi (44 px) non allunga la prima riga oltre il titolo su 2 righe: sporge nello spazio vuoto a destra di Aggiorna. */
+#ksMiniCartCanvas .ks-mini-remove-wrap {
+    margin-bottom: -8px;
+}
+
+#ksMiniCartCanvas .ks-mini-product-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+#ksMiniCartCanvas .ks-mini-quantity-editor,
+#ksMiniCartCanvas .ks-mini-quantity-readonly {
+    grid-column: 2 / -1;
+}
+
+#ksMiniCartCanvas .ks-mini-quantity-editor label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+#ksMiniCartCanvas .ks-mini-quantity-fields {
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+#ksMiniCartCanvas [data-ks-mini-quantity-input] {
+    width: 64px;
+    min-width: 64px;
+}
+
+#ksMiniCartCanvas .ks-mini-quantity-update {
+    min-width: 96px;
+    padding: 8px 12px;
+}
+
+#ksMiniCartCanvas .ks-mini-cart-costs {
+    grid-column: 2 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+
+#ksMiniCartCanvas .ks-mini-cart-costs > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#ksMiniCartCanvas .ks-mini-cart-costs dt {
+    margin: 0;
+    line-height: 1.3;
+}
+
+#ksMiniCartCanvas .ks-mini-cart-costs dd {
+    font-size: 14px;
+    line-height: 1.3;
+    text-align: right;
+}
+
+#ksMiniCartCanvas .ks-mini-cart-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    margin-left: 4px;
+    padding: 0 8px;
+    border-radius: 14px;
+    background: #f5f6f7;
+    color: var(--gray, #333e48);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+}
