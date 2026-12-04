@@ -2841,3 +2841,28 @@
     border-color: CanvasText;
   }
 }
+
+/* CATALOG-LIST-UX-2B: sotto 1200 px la barra sopra i prodotti e una riga (Filtri + Ordina) con il numero dei risultati sotto;
+   viste, "Mostra" e Guida stanno nella sezione "Visualizzazione" del pannello (spostate da catalog-ui.js; senza script la Guida
+   torna nella barra con il blocco <noscript> di articoli.aspx). Selettori con #ksCatalogResults: lo stato vuoto non si tocca. */
+#ksCatalogPage #filterShop { gap: 8px; }
+#ksCatalogPage #filterShop .ks-filter-icon { flex: 0 0 auto; }
+#ksCatalogPage #filterShop .ks-filter-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--ks-accent, #D80027); color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
+@media (max-width: 1199.98px) {
+  #ksCatalogPage #ksCatalogResults { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  #ksCatalogPage #ksCatalogResults .ks-shop-control-summary,
+  #ksCatalogPage #ksCatalogResults .tf-control-view { display: contents !important; }
+  #ksCatalogPage #ksCatalogResults #filterShop { order: 1; flex: 0 0 auto; width: auto; margin: 0; }
+  #ksCatalogPage #ksCatalogResults .ks-sort-control { order: 2; flex: 1 1 0; width: auto; min-width: 0; max-width: 360px; }
+  #ksCatalogPage #ksCatalogResults .ks-catalog-result-summary { order: 3; flex: 1 0 100%; font-size: 13px; line-height: 20px; }
+  #ksCatalogPage #ksCatalogResults .tf-control-layout,
+  #ksCatalogPage #ksCatalogResults .type-sort-quatity,
+  #ksCatalogPage #ksCatalogResults .ks-catalog-guide-link { display: none !important; }
+  #ksCatalogFiltersPanel .ks-filter-display { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 10px; width: 100%; margin-top: 16px; padding: 12px; border: 1px solid #E6EAEE; border-radius: 8px; }
+  #ksCatalogFiltersPanel .ks-filter-display > .title { flex: 1 0 100%; margin: 0; }
+  #ksCatalogFiltersPanel .ks-filter-display-hint { flex: 1 0 100%; margin: 0; color: #B42318; font-size: 13px; line-height: 18px; }
+  #ksCatalogFiltersPanel .ks-filter-display select:disabled { opacity: .5; cursor: not-allowed; }
+}
+@media (max-width: 379.98px) {
+  #ksCatalogPage #ksCatalogResults .ks-sort-trigger-label { display: none; }
+}

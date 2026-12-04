@@ -9,7 +9,7 @@
 
 <asp:Content ID="HeadContent1" ContentPlaceHolderID="HeadContent" runat="server">
     <asp:Literal ID="litSeoHead" runat="server" EnableViewState="false" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-ui.css") %>?v=20261204-catalog-list-ux-2a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-ui.css") %>?v=20261204-catalog-list-ux-2b" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-filters-ui.css") %>?v=20261114-filter-buttons1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-product-flow.css") %>?v=20261119-compact-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-compact.css") %>?v=20261119-sales-1b" />
@@ -17,6 +17,7 @@
         #ksCatalogPage .ks-catalog-guide-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 10px 14px; max-width: 100%; white-space: normal; text-align: center; }
         #ksCatalogPage .ks-catalog-guide-link:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; transition: none; }
     </style>
+    <noscript><style>@media (max-width: 1199.98px) { html body #ksCatalogPage #ksCatalogResults .ks-catalog-guide-link { display: inline-flex !important; order: 4; } }</style></noscript>
 </asp:Content>
 
 <asp:Content ID="BreadcrumbContent1" ContentPlaceHolderID="BreadcrumbContent" runat="server">
@@ -207,6 +208,11 @@
                                     </div>
                                 </div>
                             </details>
+                            <%-- Sotto 1200 px lo script sposta qui viste, "Mostra" e Guida della barra sopra i prodotti (stessi nodi). --%>
+                            <div class="ks-filter-display tf-control-view d-xl-none" data-ks-display-slot hidden>
+                                <h6 class="title fw-medium">Visualizzazione</h6>
+                                <p id="ksBatchDisplayHint" class="ks-filter-display-hint" data-ks-batch-display-hint hidden>Applica o annulla le selezioni prima di cambiare quanti prodotti mostrare.</p>
+                            </div>
                         </div>
 
                         <div class="canvas-bottom d-flex d-xl-none ks-filter-footer">
@@ -237,8 +243,8 @@
                     <div id="ksCatalogResults" class="tf-shop-control flex-wrap gap-10">
                         <div class="ks-shop-control-summary d-flex flex-wrap align-items-center gap-10">
                             <button id="filterShop" type="button" class="tf-btn-filter d-flex d-xl-none" aria-controls="ksCatalogFiltersPanel" aria-expanded="false" aria-haspopup="dialog">
-                                <span class="icon icon-filter"></span>
-                                <span class="body-md-2 fw-medium">Filtri</span>
+                                <svg class="ks-filter-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+                                <span class="body-md-2 fw-medium">Filtri</span><asp:Literal ID="litFilterCount" runat="server" EnableViewState="false" />
                             </button>
                             <p class="ks-catalog-result-summary body-text-3 mb-0" aria-live="polite">
                                 <asp:Label ID="lblLinee" runat="server" Text="" Visible="false" />
@@ -623,7 +629,7 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261204-catalog-list-ux-2a"></script>
+    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261204-catalog-list-ux-2b"></script>
     <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20260831-mediasort1"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261122-price-states-1c"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20260916-promo-parity-rev1"></script>

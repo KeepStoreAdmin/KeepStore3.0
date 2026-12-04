@@ -345,6 +345,40 @@
   }
 
   // ==========================================================
+  // Sotto 1200 px la barra sopra i prodotti tiene solo Filtri, Ordina e il numero dei risultati:
+  // viste, "Mostra" e Guida passano nella sezione "Visualizzazione" del pannello. Stessi nodi (nessuna copia:
+  // la select WebForms conserva nome, ViewState e postback), rimessi al loro posto sopra 1200.
+  // ==========================================================
+  function setupCatalogDisplayOptions() {
+    var bar = document.getElementById('ksCatalogResults');
+    var slot = document.querySelector('#ksCatalogFiltersPanel [data-ks-display-slot]');
+    if (!bar || !slot) return;
+    var previous = window.__ksCatalogDisplayOptions;
+    if (previous && previous.slot === slot) { previous.place(); return; }
+    var hint = slot.querySelector('[data-ks-batch-display-hint]');
+    var media = window.matchMedia('(max-width: 1199.98px)');
+    var items = [bar.querySelector('.tf-control-layout'), bar.querySelector('.type-sort-quatity'), bar.querySelector('.ks-catalog-guide-link')]
+      .filter(Boolean).map(function (node) {
+        var mark = document.createComment('ks-display-slot');
+        node.parentNode.insertBefore(mark, node);
+        return { node: node, mark: mark };
+      });
+    if (!items.length) return;
+    function place() {
+      var inPanel = media.matches;
+      items.forEach(function (item) {
+        if (inPanel) slot.insertBefore(item.node, hint);
+        else item.mark.parentNode.insertBefore(item.node, item.mark.nextSibling);
+      });
+      slot.hidden = !inPanel;
+    }
+    if (media.addEventListener) media.addEventListener('change', place);
+    else media.addListener(place);
+    window.__ksCatalogDisplayOptions = { slot: slot, place: place };
+    place();
+  }
+
+  // ==========================================================
   // Mobile offcanvas filters (no clone, no duplicate IDs)
   // ==========================================================
   function setupCatalogFilterDialog() {
@@ -368,6 +402,7 @@
     var price = panel.querySelector('.ks-catalog-price-apply');
     var priceHint = panel.querySelector('[data-ks-batch-price-hint]');
     var batchStatus = panel.querySelector('#ksBatchStatus');
+    var displayHint = panel.querySelector('[data-ks-batch-display-hint]');
     var keys = ['mr', 'tp', 'gr', 'sg', 'inpromo', 'ricondizionato', 'disponibile', 'taglia', 'colore'];
     var multi = ['mr', 'tp', 'gr', 'sg'];
     function signature(value, key) {
@@ -401,6 +436,14 @@
         else price.setAttribute('aria-describedby', batch.priceDescription);
       }
       if (priceHint) priceHint.hidden = !dirty();
+      // "Mostra" fa un postback che invierebbe solo parte delle scelte non applicate: bloccata finche il lotto e sporco.
+      if (batch.rows) {
+        batch.rows.disabled = batch.rowsDisabled || dirty();
+        if (dirty()) batch.rows.setAttribute('aria-describedby', 'ksBatchDisplayHint');
+        else if (batch.rowsDescription === null) batch.rows.removeAttribute('aria-describedby');
+        else batch.rows.setAttribute('aria-describedby', batch.rowsDescription);
+      }
+      if (displayHint) displayHint.hidden = !dirty();
       if (batchStatus) batchStatus.textContent = count + ' opzioni selezionate.' + (dirty() ? ' Applica o annulla le selezioni prima di modificare il prezzo.' : '');
       if (typeof paintFacetStates === 'function') paintFacetStates(batch.values);
     }
@@ -408,6 +451,9 @@
       if (!batchBar || !applyBatch) return;
       var params = new URL(window.location.href).searchParams;
       batch = { initial: {}, values: {}, nodes: [], priceDisabled: price && price.disabled, priceDescription: price ? price.getAttribute('aria-describedby') : null };
+      batch.rows = panel.querySelector('[data-ks-display-slot] select');
+      batch.rowsDisabled = batch.rows ? batch.rows.disabled : false;
+      batch.rowsDescription = batch.rows ? batch.rows.getAttribute('aria-describedby') : null;
       keys.forEach(function (key) { batch.initial[key] = batch.values[key] = params.get(key) || ''; });
       panel.querySelectorAll('[data-ks-batch-key]').forEach(function (node) {
         if (keys.indexOf(node.getAttribute('data-ks-batch-key')) < 0) return;
@@ -447,6 +493,11 @@
         if (batch.priceDescription === null) price.removeAttribute('aria-describedby'); else price.setAttribute('aria-describedby', batch.priceDescription);
       }
       if (priceHint) priceHint.hidden = true;
+      if (batch.rows) {
+        batch.rows.disabled = batch.rowsDisabled;
+        if (batch.rowsDescription === null) batch.rows.removeAttribute('aria-describedby'); else batch.rows.setAttribute('aria-describedby', batch.rowsDescription);
+      }
+      if (displayHint) displayHint.hidden = true;
       if (batchStatus) batchStatus.textContent = '';
       if (typeof restoreFacetStates === 'function') restoreFacetStates();
       batchBar.hidden = true; batch = null;
@@ -934,6 +985,9 @@
     if (!isCatalogPage()) return;
 
     ensureCss('/Public/assets/keepstore/css/catalog-filters-ui.css');
+
+    // Prima di tutto e protetto: se qualcosa dopo va in errore, viste e "Mostra" restano raggiungibili nel pannello.
+    try { setupCatalogDisplayOptions(); } catch (e) { }
 
     // Reset link in sidebar (preserve ct/st/tp)
     bindResetLinks();

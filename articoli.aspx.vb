@@ -3036,6 +3036,18 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
         ClearCatalogFiltersUrl = ClearCatalogFiltersFromUrl(GetSafeReturnUrl())
         If ksActiveFilters IsNot Nothing Then ksActiveFilters.Visible = (active.Count > 0)
+
+        ' Numero sul pulsante "Filtri" (telefono e tablet): i chip attivi tranne ricerca e ordinamento, che non sono filtri del pannello.
+        Dim filterCount As Integer = 0
+        For Each item As ActiveFilterItem In active
+            If item.Key <> "q=" AndAlso item.Key <> "ordinamento=" Then filterCount += 1
+        Next
+        If litFilterCount IsNot Nothing Then
+            Dim countText As String = filterCount.ToString(CultureInfo.InvariantCulture)
+            litFilterCount.Text = If(filterCount > 0,
+                "<span class=""ks-filter-count"" aria-hidden=""true"">" & countText & "</span><span class=""visually-hidden"">, " & countText & If(filterCount = 1, " filtro attivo", " filtri attivi") & "</span>",
+                String.Empty)
+        End If
     End Sub
 
     Private Sub AddActiveFilter(ByVal list As List(Of ActiveFilterItem), ByVal key As String, ByVal label As String)

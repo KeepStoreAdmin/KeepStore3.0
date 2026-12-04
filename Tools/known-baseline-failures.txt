@@ -56,3 +56,4 @@ Test-ShoppingAssistantKnowledgeEvidence # il banco AdvisorHarness non compila: e
 Test-CatalogRangeFacetAlias # RANGE_FACET_ASSERTION main SQL unchanged ordinary: confronto con la baseline storica 8319bf70; identico sulla stable 4c6886e7 (copia pulita, 04/12/2026, durante CATALOG-LIST-UX-2A)
 Test-CatalogVariantFacetParity # SYSTEM_WEB_GET_FAILED baseline 500: la pagina della baseline storica non risponde nel banco; identico sulla stable 4c6886e7 (copia pulita, 04/12/2026, durante CATALOG-LIST-UX-2A)
 Test-FocusVisible # PAGES_LOAD_THE_SHEETS_WITH_THE_NEW_BUSTER: versioni dei fogli cambiate da task successivi; identico sulla stable 4c6886e7 (04/12/2026)
+Test-PaletteAa # MASTER_LOADS_STYLES_AND_THEME_OVERRIDES_WITH_THE_NEW_BUSTER: fissa la versione di Page.master precedente a HOME-REDESIGN-2C; identico sulla stable e4b442f6 (verificato 04/12/2026 in CATALOG-LIST-UX-2B)

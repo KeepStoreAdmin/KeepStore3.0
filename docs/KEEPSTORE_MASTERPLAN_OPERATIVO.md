@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-LIST-UX-2B — 04/12/2026 — SOURCE (catalogo: barra sopra i prodotti)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Coda del PO, punto 6, seconda parte; scelta del PO «Una riga: Filtri + Ordina» (restano visibili Filtri, Ordina e il numero dei risultati; viste e «Mostra» nel pannello). Prima: barra di 230-284 px su 4-5 righe sul telefono, 122 px sul tablet, icona di «Filtri» vuota (`icon-filter` senza regola).
+**Fatto.** Sotto 1200 px (stesso punto del pannello a lotti, esteso da CODE al tablet) una riga «Filtri» (icona propria, numero dei filtri attivi senza ricerca e ordinamento) + «Ordina», risultati sotto: 96 px a 320/390/768/1199. Viste, «Mostra» e Guida (scelta di CODE, per la descrizione del PO) passano nella sezione «Visualizzazione» del pannello: stessi nodi spostati dallo script, rimessi nella barra sopra 1200; senza script la Guida resta nella barra (`<noscript>`). Desktop invariato (68 px).
+**Revisioni.** Accolti: `d-flex !important` e `min-width:204px` da neutralizzare, stili di «Mostra» legati a `.tf-control-view`, Guida senza JS, numero senza ricerca. Da Opus il caso decisivo: «Mostra» cambiata con scelte non applicate inviava solo la disponibilita e perdeva il resto: ora e bloccata con un messaggio, come il Prezzo. Scartati: Guida bloccata col lotto (uscita esplicita come «Reset filtri»), `Test-CatalogSortSignals` come oracolo (confronto storico). Rimandata la semantica tab delle viste (preesistente).
+**Prove.** `Tools/Test-CatalogListUx2B.ps1`: rosso sulla stable, verde con 6 mutanti; sul LAB una riga a 320/390/768/1199, nessuno spostamento al caricamento, «Mostra 24» dal pannello = 24 prodotti, blocco e Annulla, ritorno nella barra passando a 1280, 1280 invariato. `CatalogMobileFilterBatch.test.cjs` 102 PASS; versioni aggiornate in 7 test.
+**Limiti.** LAB con i dati del 26/11, iOS non provato, filtri sul telefono senza JS ancora irraggiungibili (CATALOG-FILTERS-NOJS-1A). Segue CATALOG-LIST-UX-2C (schede come la HOME).
+
 ## CATALOG-LIST-UX-2A — 04/12/2026 — SOURCE (catalogo: menu dei filtri)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Coda del PO, punto 6, prima parte. Scelte del PO: elenchi corti + cerca, sezioni richiudibili, riquadro delimitato, nomi doppi distinti, e «appartenenza» = A + B (sezione con la scelta in rosso con numero e riassunto anche da chiusa; gruppo e tipologia che contengono la scelta in rosso). Prima: pannello Informatica 8.768 px sul desktop e 10.237 px sul telefono, Marche limitate a 7 dal tema, nomi ripetuti indistinguibili.
