@@ -51,5 +51,5 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsContent" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261122-price-states-1c"></script>
+    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
 </asp:Content>

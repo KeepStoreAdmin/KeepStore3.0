@@ -280,7 +280,8 @@
       oldPrice: link.getAttribute('data-ks-old-price') || '',
       available: link.getAttribute('data-ks-available') || '',
       cartUrl: link.getAttribute('data-ks-cart-url') || '',
-      description: link.getAttribute('data-ks-description') || ''
+      description: link.getAttribute('data-ks-description') || '',
+      purchasable: link.getAttribute('data-ks-purchasable') !== '0'
     };
   }
 
@@ -695,6 +696,11 @@
   function initCardActionLinks() {
     document.addEventListener('click', function (ev) {
       var cartLink = ev.target && ev.target.closest ? ev.target.closest('.js-ks-cart-link') : null;
+      if (cartLink && (cartLink.disabled || cartLink.getAttribute('aria-disabled') === 'true')) {
+        // Articolo non acquistabile: nessuna aggiunta, nessun messaggio.
+        ev.preventDefault();
+        return;
+      }
       if (cartLink) {
         var asyncConfig = catalogAsyncConfig(cartLink);
         if (asyncConfig) {
@@ -742,9 +748,28 @@
     if (el && value) el.setAttribute('href', value);
   }
 
+  // Stato del pulsante dell'anteprima riscritto a ogni apertura: "Non disponibile" senza invio solo quando la scheda
+  // del catalogo lo dichiara (data-ks-purchasable="0"); altrimenti il pulsante di sempre.
+  function setCartButtonState(button, purchasable) {
+    var label = button.querySelector('span');
+    button.disabled = !purchasable;
+    button.classList.toggle('ks-card-buy-unavailable', !purchasable);
+    if (label) label.textContent = purchasable ? 'Aggiungi al carrello' : 'Non disponibile';
+    if (purchasable) {
+      button.removeAttribute('aria-disabled');
+      return;
+    }
+    button.setAttribute('aria-disabled', 'true');
+    button.removeAttribute('form');
+    button.removeAttribute('name');
+    button.removeAttribute('value');
+  }
+
   function setCartButton(id, item, qtyToAdd) {
     var button = document.getElementById(id);
     if (!button || !item) return;
+    setCartButtonState(button, item.purchasable !== false);
+    if (item.purchasable === false) return;
     var identity = {
       id: String(item.id || getUrlParam(item.cartUrl, 'id') || '').replace(/\D/g, ''),
       tcid: normalizeTcid(item.tcid || getUrlParam(item.cartUrl, 'TCid') || '-1')

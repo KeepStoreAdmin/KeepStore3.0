@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-UNAVAILABLE-BUY-1A — 05/12/2026 — SOURCE («Acquista» spento sulle schede non disponibili del catalogo)
+
+**Esito: A. Livello L (pulsanti del carrello e selezione multipla), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, `articoli.aspx?q=cavo flat`): 18 pulsanti attivi su schede «Non disponibile»; il clic dava «Disponibilità insufficiente», una scheda non disponibile spuntata faceva rifiutare tutto il lotto di «Aggiungi selezionati»; recenti e anteprima rapida attivi.
+**Fatto.** `articoli.aspx.vb` `CatalogPurchasable` = netto < 1 (stesso calcolo del carrello) solo con `StockIdentityExact` (TCid della vista > 0 o nessuna variante predefinita, nelle due query); `ProductCard` rende i due pulsanti `type=button` disabilitati «Non disponibile» senza invio e disabilita casella e quantita; recenti con classe, nome e testo dinamici; `data-ks-purchasable="0"` riscrive a ogni apertura il pulsante dell'anteprima; guardia sui clic e − / + generati disabilitati; nuovo `ks-catalog-unavailable.css`; versione di `keepstore-product.js` nelle 4 pagine.
+**Revisioni.** Accolti da entrambi i tre BLOCCANTI (anteprima rapida, recenti, identita della variante: 0 varianti su taikun + regola universale) e soglia netto >= 1, − e +, cascata del CSS. Opus in piu: `js-ks-cart-link` resta (geometria), versioni degli script. Rimandati: riquadri della scheda prodotto (nuova riga PDP-RELATED-UNAVAILABLE-BUY-1A) e «Verifica disponibilita» nell'anteprima.
+**Prove.** `Tools/Test-CatalogUnavailableBuy.ps1`: 13 controlli di sorgente con 5 mutanti, 38 nel LAB a 1280 e 390 (clic veri senza messaggio, nome accessibile, hover, anteprima non disponibile -> disponibile -> non disponibile, 12229 nei recenti, aggiunta asincrona e «Aggiungi selezionati» di una disponibile riusciti). Limiti: LAB azienda 1 senza varianti, nessun lettore di schermo vero, modalita numerica non provata.
+
 ## UNAVAILABLE-BUY-BUTTON-1A — 05/12/2026 — SOURCE («Acquista» spento per gli articoli non disponibili)
 
 **Esito: A. Livello L (pulsante del carrello nella scheda), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, Edge a 390 e 1280): 12229 «Non disponibile» con «Acquista» attivo anche nella barra del telefono; il tocco tornava con «Prodotto non aggiunto... non e acquistabile».

@@ -1,0 +1,41 @@
+/* KeepStore - catalogo: pulsanti di un articolo non disponibile (CATALOG-UNAVAILABLE-BUY-1A).
+   Schede, "Visti di recente" e anteprima rapida: "Non disponibile" grigio, nessun cambio al passaggio del mouse,
+   cursore non consentito. Selettori piu specifici delle regole del tema e dell'accento (anch'esse con !important),
+   perche questo foglio si carica prima di loro. Quantita e - e + disabilitati attenuati. */
+html body #ksCatalogPage button.ks-card-buy-unavailable,
+html body #ksCatalogPage button.ks-card-buy-unavailable:hover,
+html body #ksCatalogPage button.ks-card-buy-unavailable:focus,
+html body #ksCatalogPage button.ks-card-buy-unavailable:active,
+html body #ksCatalogPage article.card-product button.ks-card-buy-unavailable.ks-compact-buy-cta,
+html body #ksCatalogPage article.card-product button.ks-card-buy-unavailable.ks-compact-buy-cta:hover,
+html body #ksCatalogPage article.card-product button.ks-card-buy-unavailable.ks-compact-buy-cta:focus,
+html body #ksCatalogPage article.card-product button.ks-card-buy-unavailable.ks-compact-buy-cta:active,
+html body #quickView #ksQuickViewCartLink.ks-card-buy-unavailable,
+html body #quickView #ksQuickViewCartLink.ks-card-buy-unavailable:hover,
+html body #quickView #ksQuickViewCartLink.ks-card-buy-unavailable:focus,
+html body #quickView #ksQuickViewCartLink.ks-card-buy-unavailable:active {
+  background: #e9ecef !important;
+  border-color: #ced4da !important;
+  color: #495057 !important;
+  box-shadow: none !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+html body #ksCatalogPage button.ks-card-buy-unavailable *:not(.tooltip):not(.ks-compact-buy-cta__tooltip),
+html body #quickView #ksQuickViewCartLink.ks-card-buy-unavailable * {
+  color: #495057 !important;
+}
+
+html body #ksCatalogPage button.ks-card-buy-unavailable::before,
+html body #ksCatalogPage button.ks-card-buy-unavailable::after,
+html body #quickView #ksQuickViewCartLink.ks-card-buy-unavailable::before,
+html body #quickView #ksQuickViewCartLink.ks-card-buy-unavailable::after {
+  display: none !important;
+}
+
+html body #ksCatalogPage .ks-card-purchase-actions input:disabled,
+html body #ksCatalogPage .ks-qty-wrap .ks-qty-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}

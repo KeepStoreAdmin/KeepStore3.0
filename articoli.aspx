@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-filters-ui.css") %>?v=20261114-filter-buttons1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-product-flow.css") %>?v=20261119-compact-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-compact.css") %>?v=20261119-sales-1b" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-catalog-unavailable.css") %>?v=20261205-catalog-unavailable-1a" />
     <style>
         #ksCatalogPage .ks-catalog-guide-link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 10px 14px; max-width: 100%; white-space: normal; text-align: center; }
         #ksCatalogPage .ks-catalog-guide-link:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; transition: none; }
@@ -558,9 +559,9 @@
                                                     <ul class="list-product-btn top-0 end-0">
                                                         <li>
                                                             <button type="submit" <%# CatalogNativeCartButtonAttributes(Container.DataItem) %>
-                                                                class="box-icon add-to-cart btn-icon-action hover-tooltip tooltip-left js-ks-cart-link"
-                                                                aria-label="Aggiungi al carrello" <%# RecentCatalogActionDataAttributes(Container.DataItem) %>>
-                                                                <span class="icon icon-cart2"></span><span class="tooltip">Aggiungi al carrello</span>
+                                                                class='<%# CatalogBuyButtonClass(Container.DataItem, "box-icon add-to-cart btn-icon-action hover-tooltip tooltip-left js-ks-cart-link") %>'
+                                                                aria-label='<%# CatalogBuyButtonLabel(Container.DataItem, "Aggiungi al carrello") %>' <%# RecentCatalogActionDataAttributes(Container.DataItem) %>>
+                                                                <span class="icon icon-cart2"></span><span class="tooltip"><%# CatalogBuyButtonLabel(Container.DataItem, "Aggiungi al carrello") %></span>
                                                             </button>
                                                         </li>
                                                         <li class="wishlist">
@@ -580,9 +581,9 @@
                                                     <%# RecentCatalogPromoDetailsHtml(Container.DataItem) %>
                                                     <%# CatalogAvailabilityHtml(Container.DataItem) %>
                                                     <button type="submit" <%# CatalogNativeCartButtonAttributes(Container.DataItem) %>
-                                                        class="tf-btn text-white w-100 d-lg-none ks-mobile-card-buy-cta ks-home-buy-cta js-ks-cart-link"
-                                                        aria-label="Acquista: aggiungi al carrello" <%# RecentCatalogActionDataAttributes(Container.DataItem) %>>
-                                                        <span class="ks-card-buy-cta__icon icon-cart-2" aria-hidden="true"></span><span class="ks-home-buy-cta__text">Acquista</span>
+                                                        class='<%# CatalogBuyButtonClass(Container.DataItem, "tf-btn text-white w-100 d-lg-none ks-mobile-card-buy-cta ks-home-buy-cta js-ks-cart-link") %>'
+                                                        aria-label='<%# CatalogBuyButtonLabel(Container.DataItem, "Acquista: aggiungi al carrello") %>' <%# RecentCatalogActionDataAttributes(Container.DataItem) %>>
+                                                        <span class="ks-card-buy-cta__icon icon-cart-2" aria-hidden="true"></span><span class="ks-home-buy-cta__text"><%# CatalogBuyButtonLabel(Container.DataItem, "Acquista") %></span>
                                                     </button>
                                                 </div>
                                             </article>
@@ -630,7 +631,7 @@
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
     <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261204-catalog-list-ux-2b"></script>
-    <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20260831-mediasort1"></script>
-    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261122-price-states-1c"></script>
+    <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20261205-catalog-unavailable-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20260916-promo-parity-rev1"></script>
 </asp:Content>

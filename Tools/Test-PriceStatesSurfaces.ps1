@@ -26,7 +26,7 @@ function Get-Text([byte[]]$bytes) { $o = 0; if ($bytes.Length -ge 3 -and $bytes[
 $src = @{}; foreach ($f in $files) { $src[$f] = (Get-Text $repoBytes[$f]).Replace("`r`n", "`n") }
 $black = 'rgb(0, 0, 0)'
 $red = 'rgb(216, 0, 39)'
-$ver = '20261122-price-states-1c'
+$ver = '20261205-catalog-unavailable-1a'
 
 function Test-Source($t) {
     $bad = New-Object Collections.Generic.List[string]

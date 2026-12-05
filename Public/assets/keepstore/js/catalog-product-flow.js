@@ -42,6 +42,10 @@
     btnPlus.setAttribute('aria-label', 'Aumenta quantita');
     btnPlus.innerHTML = '+';
 
+    // Quantita disabilitata dal server (articolo non disponibile): anche - e + restano spenti.
+    btnMinus.disabled = input.disabled;
+    btnPlus.disabled = input.disabled;
+
     // Insert wrapper at input position
     var parent = input.parentNode;
     var next = input.nextSibling;
@@ -55,6 +59,7 @@
     normalizeQty(input);
 
     function setQty(delta) {
+      if (input.disabled) return;
       input.value = String(normalizeQty(input) + delta);
       normalizeQty(input);
 

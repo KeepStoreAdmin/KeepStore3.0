@@ -43,6 +43,9 @@ Partial Class Public_ui_controls_ProductCard
     Public Property LegacyQuantityStateCssClass As String
     Public Property LegacyQuantityStateText As String
     Public Property ExistingCartQuantity As Decimal
+    ' CATALOG-UNAVAILABLE-BUY-1A: falso solo quando il catalogo ha misurato una giacenza netta sotto 1 pezzo
+    ' sulla stessa identita aggiunta dal carrello; i pulsanti diventano "Non disponibile" senza invio.
+    Public Property Purchasable As Boolean = True
 
     Private _compactNativeCartRequestId As String
     Private _primaryNativeCartRequestId As String
@@ -400,6 +403,9 @@ Partial Class Public_ui_controls_ProductCard
         hfID.Value = ProductId.ToString()
         hfTCId.Value = TCId.ToString()
         tbQuantita.Text = NormalizeQuantityText(QuantityText)
+        ' Casella e quantita disabilitate non vengono inviate: l'articolo resta fuori da "Aggiungi selezionati".
+        tbQuantita.Enabled = Purchasable
+        CheckBox_SelezioneMultipla.Enabled = Purchasable
     End Sub
 
     Private Function NormalizeQuantityText(ByVal value As String) As String
