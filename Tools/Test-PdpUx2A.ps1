@@ -43,7 +43,7 @@ function Test-Card([string]$tpl) {
     $row = Get-Block $tpl '<div class="ks-card-secondary-actions">' '</ItemTemplate>'
     return ($photo -ne '' -and $photo -notmatch 'list-product-btn' -and
             $tpl -match '(?s)<%# Eval\("AvailabilityHtml"\) %>\s*</div>\s*<div class="ks-card-secondary-actions">\s*<ul class="list-product-btn" aria-label="Azioni prodotto">' -and
-            $row -match '(?s)<li class="ks-pdp-cart-action">\s*<button type="submit" <%# Eval\("QuickNativeCartAttributes"\) %> class="box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link".*?js-ks-wishlist-link.*?js-ks-quickview" <%# Eval\("QuickViewAttrs"\) %>.*?js-ks-compare" <%# Eval\("CompareAttrs"\) %>.*?</ul>\s*</div>\s*</div>' -and
+            $row -match '(?s)<li class="ks-pdp-cart-action">\s*<button <%# Eval\("QuickNativeCartAttributes"\) %> class=''<%# Eval\("CartButtonClass"\) %>''.*?js-ks-wishlist-link.*?js-ks-quickview" <%# Eval\("QuickViewAttrs"\) %>.*?js-ks-compare" <%# Eval\("CompareAttrs"\) %>.*?</ul>\s*</div>\s*</div>' -and
             $tpl -notmatch 'ks-mobile-card-buy-cta|PrimaryNativeCartAttributes|Vedi prodotto|card-product-btn|d-none d-sm-block|tooltip-left')
 }
 function Get-Template([string]$aspx, [string]$id) {

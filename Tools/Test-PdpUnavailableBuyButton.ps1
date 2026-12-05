@@ -58,7 +58,7 @@ function Test-Aspx([string]$aspx) {
         $quantity.Contains('<button class="btn-quantity btn-decrease" type="button" <%= PdpQtyButtonAttributes("minus") %> aria-label=') -and
         $quantity.Contains('<button class="btn-quantity btn-increase" type="button" <%= PdpQtyButtonAttributes("plus") %> aria-label=') -and
         -not $quantity.Contains('data-ks-qty=') -and
-        $aspx.Contains('<link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-unavailable.css") %>?v=20261205-unavailable-buy-1a" />'))
+        $aspx.Contains('<link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-unavailable.css") %>?v=20261205-pdp-related-unavailable-1a" />'))
 }
 function Test-Vb([string]$vb) {
     $prop = Get-Block $vb 'Protected ReadOnly Property PdpBuyUnavailable As Boolean' 'End Property'

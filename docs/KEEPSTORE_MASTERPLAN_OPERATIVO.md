@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## PDP-RELATED-UNAVAILABLE-BUY-1A — 05/12/2026 — SOURCE («Acquista» spento nei riquadri della scheda prodotto)
+
+**Esito: A. Livello L (pulsanti del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): nei «Simili» di 10704 9 schede «Non disponibile» su 10 con il carrello attivo, 12229 nei «Visti di recente» della 19913 attivo; il clic tornava con «Prodotto non aggiunto».
+**Fatto.** `articolo.aspx.vb` `RelatedCartUnavailable` = TCid -1 o positivo e netto < 1 (la stessa riga e lo stesso calcolo del carrello); in `FinalizeRelatedItem` il pulsante diventa `type=button` disabilitato «Non disponibile» senza invio, con classe, nome e tooltip dinamici nei tre riquadri, e l'anteprima riceve `data-ks-purchasable='0'`; stile grigio in `ks-pdp-unavailable.css` (riquadri e anteprima).
+**Revisioni.** Accolti da entrambi: soglia netto < 1, i tre template, anteprima, cascata del CSS. TCid 0 (ChatGPT BLOCCANTE, Opus CONSIGLIATO): guardia, perche il carrello usa -1 (LAB senza TCid 0). Opus in piu: `Test-PdpUx2A` fissava il markup, `type` dentro gli attributi. Scartato: ramo per il gruppo «Spesso acquistati insieme» (pulsante proprio). Rimandato: HOME e confronto con netto frazionario (riga COMPARE-HOME-FRACTION-BUY-1A).
+**Prove.** `Tools/Test-PdpRelatedUnavailableBuy.ps1`: 8 controlli di sorgente con 5 mutanti (rosso sulla stable d38461c4), 33 nel LAB a 1280 e 390 (nome accessibile, grigio senza cambio al passaggio del mouse, clic vero senza effetto, anteprima non disponibile -> disponibile -> non disponibile, aggiunta di una disponibile riuscita, 12229 nei recenti). Limiti: LAB senza varianti ne netti frazionari, Correlati senza articoli non disponibili sul LAB, nessun lettore di schermo vero.
+
 ## CATALOG-UNAVAILABLE-BUY-1A — 05/12/2026 — SOURCE («Acquista» spento sulle schede non disponibili del catalogo)
 
 **Esito: A. Livello L (pulsanti del carrello e selezione multipla), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, `articoli.aspx?q=cavo flat`): 18 pulsanti attivi su schede «Non disponibile»; il clic dava «Disponibilità insufficiente», una scheda non disponibile spuntata faceva rifiutare tutto il lotto di «Aggiungi selezionati»; recenti e anteprima rapida attivi.

@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2c" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-collapsible.css") %>?v=20261121-pdp-collapsible-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-offer-box.css") %>?v=20261121-pdp-offer-box-1a" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-unavailable.css") %>?v=20261205-unavailable-buy-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-unavailable.css") %>?v=20261205-pdp-related-unavailable-1a" />
 
     <asp:Literal ID="litJsonLdHead" runat="server" EnableViewState="false" />
 </asp:Content>
@@ -632,9 +632,9 @@
                                     <div class="ks-card-secondary-actions">
                                         <ul class="list-product-btn" aria-label="Azioni prodotto">
                                             <li class="ks-pdp-cart-action">
-                                                <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
+                                                <button <%# Eval("QuickNativeCartAttributes") %> class='<%# Eval("CartButtonClass") %>' aria-label='<%# Eval("CartButtonLabel") %>' title='<%# Eval("CartButtonLabel") %>'>
                                                     <span class="icon icon-cart-2" aria-hidden="true"></span>
-                                                    <span class="tooltip">Acquista</span>
+                                                    <span class="tooltip"><%# Eval("CartButtonTooltip") %></span>
                                                 </button>
                                             </li>
                                             <li class="wishlist">
@@ -723,9 +723,9 @@
                                     <div class="ks-card-secondary-actions">
                                         <ul class="list-product-btn" aria-label="Azioni prodotto">
                                             <li class="ks-pdp-cart-action">
-                                                <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
+                                                <button <%# Eval("QuickNativeCartAttributes") %> class='<%# Eval("CartButtonClass") %>' aria-label='<%# Eval("CartButtonLabel") %>' title='<%# Eval("CartButtonLabel") %>'>
                                                     <span class="icon icon-cart-2" aria-hidden="true"></span>
-                                                    <span class="tooltip">Acquista</span>
+                                                    <span class="tooltip"><%# Eval("CartButtonTooltip") %></span>
                                                 </button>
                                             </li>
                                             <li class="wishlist">
@@ -834,9 +834,9 @@
                                     <div class="ks-card-secondary-actions">
                                         <ul class="list-product-btn" aria-label="Azioni prodotto">
                                             <li class="ks-pdp-cart-action">
-                                                <button type="submit" <%# Eval("QuickNativeCartAttributes") %> class="box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
+                                                <button <%# Eval("QuickNativeCartAttributes") %> class='<%# Eval("CartButtonClass") %>' aria-label='<%# Eval("CartButtonLabel") %>' title='<%# Eval("CartButtonLabel") %>'>
                                                     <span class="icon icon-cart-2" aria-hidden="true"></span>
-                                                    <span class="tooltip">Acquista</span>
+                                                    <span class="tooltip"><%# Eval("CartButtonTooltip") %></span>
                                                 </button>
                                             </li>
                                             <li class="wishlist">

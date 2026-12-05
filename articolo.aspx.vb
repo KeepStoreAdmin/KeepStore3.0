@@ -122,6 +122,10 @@ Partial Class articolo
         Public Property BusinessKey As String
         Public Property AddToCartUrl As String
         Public Property QuickNativeCartAttributes As String
+        ' PDP-RELATED-UNAVAILABLE-BUY-1A: classe, nome accessibile e tooltip del pulsante del carrello dei riquadri.
+        Public Property CartButtonClass As String
+        Public Property CartButtonLabel As String
+        Public Property CartButtonTooltip As String
         Public Property PrimaryNativeCartAttributes As String
         Public Property WishlistUrl As String
         Public Property QuickViewAttrs As String
@@ -1301,12 +1305,26 @@ Partial Class articolo
 
         item.BusinessKey = RelatedBusinessKey(item)
         item.AddToCartUrl = BuildCartAddUrl(item.Id, item.Tcid)
-        item.QuickNativeCartAttributes = BuildNativeCartButtonAttributes(item.Id, item.Tcid, item.AddToCartUrl)
+        Dim cartUnavailable As Boolean = RelatedCartUnavailable(item.Tcid, item.AvailableQty)
+        item.QuickNativeCartAttributes = If(cartUnavailable,
+                                            "type='button' disabled='disabled' aria-disabled='true'",
+                                            "type='submit' " & BuildNativeCartButtonAttributes(item.Id, item.Tcid, item.AddToCartUrl))
+        item.CartButtonClass = "box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" & If(cartUnavailable, " ks-card-buy-unavailable", "")
+        item.CartButtonLabel = If(cartUnavailable, "Non disponibile", "Acquista: aggiungi al carrello")
+        item.CartButtonTooltip = If(cartUnavailable, "Non disponibile", "Acquista")
         item.PrimaryNativeCartAttributes = BuildNativeCartButtonAttributes(item.Id, item.Tcid, item.AddToCartUrl)
         item.WishlistUrl = BuildWishlistAddUrl(item.Id, item.Tcid)
         item.QuickViewAttrs = BuildActionDataAttributes(item)
+        If cartUnavailable Then item.QuickViewAttrs &= " data-ks-purchasable='0'"
         item.CompareAttrs = item.QuickViewAttrs
     End Sub
+
+    ' PDP-RELATED-UNAVAILABLE-BUY-1A: la scheda di un riquadro non offre il carrello quando la giacenza netta della sua riga
+    ' e sotto 1 pezzo (lo stesso calcolo del carrello, che rifiuta ogni aumento oltre il netto) e la riga e l'identita che il
+    ' carrello aggiunge: TCid -1 (articolo) o positivo (variante). Con TCid 0 il carrello usa -1: resta il pulsante di sempre.
+    Private Shared Function RelatedCartUnavailable(ByVal tcid As Integer, ByVal availableQty As Decimal) As Boolean
+        Return (tcid = -1 OrElse tcid > 0) AndAlso availableQty < 1D
+    End Function
 
     Private Function RelatedBusinessKey(item As RelatedItem) As String
         If item Is Nothing Then Return ""
