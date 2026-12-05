@@ -95,7 +95,7 @@ function Test-Ascx([string]$ascx) {
 # S05 cart_add: dopo un cart-set riuscito gli id progressivi del cassetto si azzerano (come le rimozioni a :104).
 function Test-CartAdd([string]$vb) {
     $std = Get-Block $vb 'Private Sub HandleStandardAction(' 'End Sub'
-    return ($std.Contains("        CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)`n        If setAbsoluteQuantity Then CartMutationIdempotencyService.ClearProgressiveRequestIds(HttpContext.Current, `"cart-set:mini:`")`n        StoreSingleFeedback(result)"))
+    return ($std.Contains("        CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)`n        If setAbsoluteQuantity Then CartMutationIdempotencyService.ClearProgressiveRequestIds(HttpContext.Current, `"cart-set:mini:`")`n        StoreStandardFeedback(result, cartReturnUrl)"))
 }
 # S06 versioni di foglio e script.
 function Test-Master([string]$master) {

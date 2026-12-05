@@ -2258,7 +2258,8 @@ End Function
 
         Try
             Dim kind As String = Convert.ToString(Session(CartFeedbackKindKey)).Trim().ToLowerInvariant()
-            If kind <> "single" AndAlso kind <> "multi" Then Return
+            ' SIDECART-FEEDBACK-1A: updated (quantita diminuita) e unchanged (uguale) usano il ramo per articolo di single.
+            If kind <> "single" AndAlso kind <> "multi" AndAlso kind <> "updated" AndAlso kind <> "unchanged" Then Return
 
             Dim createdUtc As DateTime
             If Not DateTime.TryParse(Convert.ToString(Session(CartFeedbackCreatedUtcKey)),
@@ -2279,7 +2280,7 @@ End Function
             Dim message As String
             Dim currentQuantity As Decimal = 0D
 
-            If kind = "single" Then
+            If kind <> "multi" Then
                 Dim articleId As Integer = 0
                 Dim tcId As Integer = -1
                 Integer.TryParse(Convert.ToString(Session(CartFeedbackArticleIdKey)), articleId)
@@ -2295,8 +2296,17 @@ End Function
 
                 Dim productName As String = Convert.ToString(Session(CartFeedbackProductNameKey)).Trim()
                 If productName = "" Then productName = "Il prodotto"
-                title = "Prodotto aggiunto al carrello"
-                message = productName & " è stato aggiunto al tuo carrello."
+                Select Case kind
+                    Case "updated"
+                        title = "Quantità aggiornata"
+                        message = productName & ": quantità aggiornata nel carrello."
+                    Case "unchanged"
+                        title = "Già nel carrello"
+                        message = productName & " è già nel carrello con questa quantità."
+                    Case Else
+                        title = "Prodotto aggiunto al carrello"
+                        message = productName & " è stato aggiunto al tuo carrello."
+                End Select
             Else
                 For Each item As CartStateSnapshotItem In snapshot.Items
                     If item IsNot Nothing AndAlso item.Quantity > 0D Then currentQuantity += item.Quantity

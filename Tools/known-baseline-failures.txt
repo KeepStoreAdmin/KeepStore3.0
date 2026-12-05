@@ -58,3 +58,6 @@ Test-PaletteAa # MASTER_LOADS_STYLES_AND_THEME_OVERRIDES_WITH_THE_NEW_BUSTER: fi
 Test-SearchPanel # S11_CACHE_BUSTERS_UPDATED: fissa la versione di theme-overrides.css precedente a HOME-REDESIGN-2C; identico sulla stable b07a9642 (copia pulita, 04/12/2026)
 Test-PriceStatesSurfaces # sul sito LAB 'NON PROVATO ... nessuna scheda in sconto adatta': mancano dati in sconto adatti; identico sulla stable b07a9642 (copia pulita, 04/12/2026)
 Test-MobileMenu # 'settori riga [Informatica]: rientro vuoto di 54 px' a 360/390/430: riga del settore con icona (dopo PR 740); identico con i file della stable b07a9642 sul LAB (04/12/2026)
+Test-CommercialVariantIdentityIntegrity # RUNTIME_DELTA_EXCEEDS_ONE_FALLBACK_LINE contro una baseline storica; richiede -EvidenceDirectory (verificato su un worktree pulito di 75f548b6)
+Test-PersistentCartLifecycle # richiede -ScratchConfigPath con un database di prova: il runner non lo passa (verificato su 75f548b6)
+Test-PersistentCartMutationActivation # richiede -ScratchConfigPath con un database di prova: il runner non lo passa (verificato su 75f548b6)

@@ -9,6 +9,7 @@ Imports System.Collections.Generic
 Partial Class cart_add
     Inherits AntiCsrfPage
 
+    Private Const PdpQuantityUpdateFeedbackKey As String = "ks_pdp_cart_quantity_update"
     Private Const IndeterminateMessage As String = "Non è stato possibile confermare l'aggiornamento. Aggiorna il carrello e riprova."
     Private Const CartRecoveryCodeKey As String = "ks_cart_recovery_code"
     Private Const CartRecoveryCreatedUtcKey As String = "ks_cart_recovery_created_utc"
@@ -145,6 +146,8 @@ Partial Class cart_add
                                    CartMutationIdempotencyService.BuildSetQuantityPayload(articleId, tcId, quantity),
                                    CartMutationIdempotencyService.BuildStandardPayload(articleId, tcId, quantity))
         If Not TryAcquireIntent(requestId, operationType, payload, cartReturnUrl, articleId, tcId) Then Return
+        ' Un messaggio rimasto da una richiesta precedente non deve comparire accanto all'esito di questa.
+        ClearCartFeedbackSession()
 
         If Not setAbsoluteQuantity AndAlso quantity = 0D Then
             CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
@@ -188,7 +191,7 @@ Partial Class cart_add
 
         CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
         If setAbsoluteQuantity Then CartMutationIdempotencyService.ClearProgressiveRequestIds(HttpContext.Current, "cart-set:mini:")
-        StoreSingleFeedback(result)
+        StoreStandardFeedback(result, cartReturnUrl)
         RedirectAfterPost(cartReturnUrl)
     End Sub
 
@@ -367,8 +370,58 @@ Partial Class cart_add
                Regex.IsMatch(fieldName, "^[A-Za-z0-9_$:-]+$", RegexOptions.CultureInvariant)
     End Function
 
-    Private Sub StoreSingleFeedback(ByVal result As CartStandardMutationResult)
-        Session("ks_cart_feedback_kind") = "single"
+    ' SIDECART-FEEDBACK-1A: il messaggio dice che cosa e successo alla quantita della variante (quella precedente e letta
+    ' dal servizio nella stessa transazione): aumento = "aggiunto", diminuzione = "Quantita aggiornata" (sulla scheda dello
+    ' stesso articolo la riga sotto la quantita, come aggiungi.aspx), uguale = "Gia nel carrello". Il cassetto invia con
+    ' fetch (Sec-Fetch-Mode diverso da navigate) e mostra gia l'esito: nessun messaggio lasciato per la pagina successiva;
+    ' senza l'intestazione (browser vecchi) il messaggio resta come prima.
+    Private Sub StoreStandardFeedback(ByVal result As CartStandardMutationResult, ByVal cartReturnUrl As String)
+        If Not IsNavigationRequest() Then Return
+        If result.Quantity > result.PreviousQuantity Then
+            StoreSingleFeedback(result, "single")
+        ElseIf result.Quantity < result.PreviousQuantity Then
+            If IsPdpReturnFor(cartReturnUrl, result.ArticleId) Then
+                Session(PdpQuantityUpdateFeedbackKey) = result.ArticleId.ToString(CultureInfo.InvariantCulture) & "|" &
+                    If(result.TCId > 0, result.TCId, -1).ToString(CultureInfo.InvariantCulture) & "|" &
+                    result.Quantity.ToString(CultureInfo.InvariantCulture)
+            Else
+                StoreSingleFeedback(result, "updated")
+            End If
+        Else
+            StoreSingleFeedback(result, "unchanged")
+        End If
+    End Sub
+
+    Private Function IsNavigationRequest() As Boolean
+        Dim mode As String = Convert.ToString(Request.Headers("Sec-Fetch-Mode")).Trim()
+        Return mode = String.Empty OrElse String.Equals(mode, "navigate", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ' La riga sotto la quantita esiste solo sulla scheda dello stesso articolo (articolo.aspx la controlla anche per variante).
+    Private Shared Function IsPdpReturnFor(ByVal returnUrl As String, ByVal articleId As Integer) As Boolean
+        If String.IsNullOrWhiteSpace(returnUrl) OrElse articleId <= 0 Then Return False
+        Dim queryIndex As Integer = returnUrl.IndexOf("?"c)
+        If queryIndex < 0 Then Return False
+        Dim path As String = returnUrl.Substring(0, queryIndex)
+        Dim fileName As String = path.Substring(path.LastIndexOf("/"c) + 1)
+        If Not String.Equals(fileName, "articolo.aspx", StringComparison.OrdinalIgnoreCase) Then Return False
+        Dim returnId As Integer
+        Return Integer.TryParse(HttpUtility.ParseQueryString(returnUrl.Substring(queryIndex + 1))("id"), returnId) AndAlso
+               returnId = articleId
+    End Function
+
+    Private Sub ClearCartFeedbackSession()
+        Session.Remove("ks_cart_feedback_kind")
+        Session.Remove("ks_cart_feedback_product_name")
+        Session.Remove("ks_cart_feedback_article_id")
+        Session.Remove("ks_cart_feedback_tcid")
+        Session.Remove("ks_cart_feedback_count")
+        Session.Remove("ks_cart_feedback_created_utc")
+        Session.Remove(PdpQuantityUpdateFeedbackKey)
+    End Sub
+
+    Private Sub StoreSingleFeedback(ByVal result As CartStandardMutationResult, ByVal kind As String)
+        Session("ks_cart_feedback_kind") = kind
         Session("ks_cart_feedback_product_name") = result.ProductName
         Session("ks_cart_feedback_article_id") = result.ArticleId
         Session("ks_cart_feedback_tcid") = result.TCId

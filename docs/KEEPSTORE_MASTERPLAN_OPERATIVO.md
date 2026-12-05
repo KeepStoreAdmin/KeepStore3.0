@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SIDECART-FEEDBACK-1A — 05/12/2026 — SOURCE (messaggio del carrello secondo la quantita)
+
+**Esito: A. Livello L (esito delle mutazioni del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): dopo «−» nel carrello laterale la pagina successiva diceva «Prodotto aggiunto al carrello»; sulla scheda «Acquista» con 3->3 e 3->1 diceva lo stesso.
+**Fatto.** `CartMutationService.vb`: il risultato porta la quantita precedente della variante (letta nella stessa transazione, ramo singolo e gruppo). `cart_add.aspx.vb`: aumento = «aggiunto», diminuzione = «Quantità aggiornata» (sulla scheda dello stesso articolo la riga sotto la quantita, come `aggiungi.aspx`), uguale = «Già nel carrello»; nessun messaggio per le richieste `fetch` del cassetto (`Sec-Fetch-Mode` diverso da `navigate`); messaggio vecchio svuotato appena l'intento e acquisito. `Page.master.vb`: i due tipi nuovi nel ramo per articolo.
+**Revisioni.** ChatGPT e Opus concordi su quantita precedente dal servizio, ramo `Else` del master che li avrebbe trattati come gruppo, testo falso per «uguale», oracolo senza `cart-add` nativo (M05). Opus: precedente di `aggiungi.aspx` (riga della scheda), filtro `Sec-Fetch-Mode` al posto del nome del campo, messaggio vecchio accanto a «non aggiunto»: accolti. Rimandato: duplicati e varianti non riproducibili dal sito sul LAB.
+**Prove.** `Tools/Test-CartFeedbackKind.ps1`: sorgente e 5 mutanti; LAB con il server vero 11 controlli, 22 in tutto (cart-add nativo, cassetto con e senza script, scheda 2->3, 3->3, 3->1, 9999, messaggio una volta sola). Correlati senza fallimenti nuovi (`Test-SideCartQtyStepper` aggiornato; tre test non eseguibili dal runner aggiunti ai fallimenti noti).
+
 ## SIDECART-QTY-STEPPER-1B — 05/12/2026 — SOURCE (quantita con «− N +» nel carrello laterale)
 
 **Esito: A. Livello L (quantita del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, 390 px): campo + «Aggiorna» per riga, ogni «Rimuovi» con lo stesso nome «Rimuovi articolo».

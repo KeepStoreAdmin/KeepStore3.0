@@ -31,6 +31,8 @@ Public Class CartStandardMutationResult
     Public Property TCId As Integer
     Public Property Quantity As Decimal
     Public Property QuantityDelta As Decimal
+    ' Quantita della stessa variante prima della modifica, letta nella stessa transazione (SIDECART-FEEDBACK-1A).
+    Public Property PreviousQuantity As Decimal
     Public Property ProductName As String
     Public Property Price As Decimal
     Public Property PriceIvato As Decimal
@@ -408,6 +410,7 @@ Public Module CartMutationService
                     .TCId = plan.Resolved.EffectiveTCId,
                     .Quantity = plan.FinalQuantity,
                     .QuantityDelta = plan.Request.QuantityDelta,
+                    .PreviousQuantity = SumQuantities(plan.ExistingRows),
                     .ProductName = plan.Resolved.Description,
                     .Price = plan.Resolved.Price,
                     .PriceIvato = plan.Resolved.PriceIvato,
@@ -558,6 +561,7 @@ Public Module CartMutationService
                 .ArticleId = articleId,
                 .TCId = effectiveTCId,
                 .Quantity = finalQuantity,
+                .PreviousQuantity = SumQuantities(existing),
                 .ProductName = resolved.Description,
                 .Price = resolved.Price,
                 .PriceIvato = resolved.PriceIvato,
