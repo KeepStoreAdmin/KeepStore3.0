@@ -302,6 +302,10 @@ Public NotInheritable Class KeepStoreShoppingDecisionPolicy
         Dim best As ShoppingAttributeDefinition = Nothing
         Dim bestScore As Double = -1
         Dim bestCounts As SortedDictionary(Of String, Integer) = Nothing
+        ' HOME-AI-GUIDE-2B: "Altra caratteristica" (Sottogruppo) si chiede solo quando non resta un'altra domanda.
+        Dim later As ShoppingAttributeDefinition = Nothing
+        Dim laterScore As Double = -1
+        Dim laterCounts As SortedDictionary(Of String, Integer) = Nothing
         For Each definition As ShoppingAttributeDefinition In corpus.Attributes.OrderBy(Function(a) a.Id, StringComparer.Ordinal)
             If Not definition.CanAsk OrElse definition.Risk <> "low" OrElse answered.Contains(definition.Id) OrElse skipped.Contains(definition.Id) Then Continue For
             Dim counts As New SortedDictionary(Of String, Integer)(StringComparer.Ordinal)
@@ -322,10 +326,13 @@ Public NotInheritable Class KeepStoreShoppingDecisionPolicy
             ' Coverage and confidence stay separate from D. A per-option reading
             ' cost suppresses high-cardinality bias; identifiers are never canAsk.
             Dim score As Double = coverage * discrimination / (1.0R + 0.25R * (counts.Count - 2))
-            If score > bestScore Then
+            If KeepStoreShoppingKnowledge.IsAskedLast(definition) Then
+                If score > laterScore Then later = definition : laterScore = score : laterCounts = counts
+            ElseIf score > bestScore Then
                 best = definition : bestScore = score : bestCounts = counts
             End If
         Next
+        If best Is Nothing Then best = later : bestCounts = laterCounts
         If best Is Nothing Then Return Nothing
         Dim options As New List(Of Dictionary(Of String, Object))
         For Each value As String In bestCounts.Keys
@@ -333,7 +340,7 @@ Public NotInheritable Class KeepStoreShoppingDecisionPolicy
             options.Add(New Dictionary(Of String, Object) From {{"value", value}, {"label", label}})
         Next
         Return New Dictionary(Of String, Object) From {
-            {"id", "q_" & best.Id}, {"attributeId", best.Id}, {"label", "Hai una preferenza per " & best.Label & "?"},
+            {"id", "q_" & best.Id}, {"attributeId", best.Id}, {"label", KeepStoreShoppingKnowledge.QuestionLabel(best)},
             {"operator", "eq"}, {"options", options}, {"allowSkip", True}, {"allowIndifferent", True}, {"allowUnknown", True},
             {"reason", "Valori documentati e differenti nella selezione; la risposta è facoltativa."}}
     End Function

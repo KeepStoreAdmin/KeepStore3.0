@@ -49,6 +49,80 @@ $knowledgeCases=@'
         Throw New Exception("EXPECTED_KNOWLEDGE_REJECTION:" & name)
     End Sub
 
+    ' HOME-AI-GUIDE-2B: righe con i campi del catalogo Gruppo e Sottogruppo (nomi delle colonne come nella query reale).
+    Private Function CatalogRows(ParamArray specs As Object()()) As DataTable
+        Dim table As New DataTable()
+        For Each name As String In {"id", "TCid", "SettoriId", "CategorieId", "TipologieId", "GruppiId", "SottoGruppiId", "Descrizione1", "Descrizione2", "DescrizioneLunga", "DescrizioneHTML", "MarcheDescrizione", "GruppiDEscrizione", "SottogruppiDescrIZione"}
+            table.Columns.Add(name, GetType(Object))
+        Next
+        For Each spec As Object() In specs
+            ' id, TCid, GruppiId, gruppo, SottoGruppiId, sottogruppo, marca, html
+            table.Rows.Add(spec(0), spec(1), 2, 10, 77, spec(2), spec(4), "scelta", "", "", spec(7), spec(6), spec(3), spec(5))
+        Next
+        Return table
+    End Function
+
+    Private Function CatalogAttribute(corpus As ShoppingKnowledgeCorpus, label As String) As ShoppingAttributeDefinition
+        Return corpus.Attributes.SingleOrDefault(Function(a) a.Label = label)
+    End Function
+
+    Private Sub RunCatalogFields()
+        Dim c = KeepStoreShoppingKnowledge.Build(CatalogRows(
+            New Object() {1, -1, 98, "Pollici 23 - 26""", 243, "Multimediale NO", "Philips", ""},
+            New Object() {2, -1, 99, "Pollici 27 - 34""", 241, "Multimediale SI", "LG", ""},
+            New Object() {3, 5, 99, "Pollici 27 - 34""", 244, " Multimediale  NO ", "LG", ""},
+            New Object() {4, -1, -1, "Monitor LCD / LED", 0, "Multimediale SI", "Asus", ""},
+            New Object() {5, -1, 97, DBNull.Value, 239, "", "Asus", ""},
+            New Object() {6, -1, 100, "LCD / LED 4G/LTE", 245, "Multimediale SI", "Asus", ""}), "A")
+        Dim g = CatalogAttribute(c, "Caratteristica")
+        Dim s = CatalogAttribute(c, "Altra caratteristica")
+        Assert(g IsNot Nothing AndAlso g.Risk = "low" AndAlso g.CanAsk AndAlso g.Origin = "catalog-field" AndAlso g.Scope = "2/10/77", "CF01 gruppo approvato dal campo del catalogo")
+        Assert(c.Products(0).Values(g.Id).EvidenceStatus = "known" AndAlso c.Products(0).Values(g.Id).Value = "Pollici 23 - 26""" AndAlso c.Products(0).Values(g.Id).SourceField = "GruppiDescrizione", "CF02 nome con virgolette known")
+        Assert(s IsNot Nothing AndAlso s.Risk = "low" AndAlso c.Products(0).Values(s.Id).EvidenceStatus = "known" AndAlso c.Products(0).Values(s.Id).Value = "Multimediale NO" AndAlso c.Products(5).Values(g.Id).EvidenceStatus = "known", "CF03 NO e barre non ambigui nei campi del catalogo")
+        Assert(c.Products(2).Values(g.Id).EvidenceStatus = "known" AndAlso c.Products(2).Values(s.Id).Value = "Multimediale NO", "CF04 variante e spazi normalizzati")
+        Assert(c.Products(3).Values(g.Id).EvidenceStatus = "missing" AndAlso c.Products(3).Values(s.Id).EvidenceStatus = "missing" AndAlso c.Products(4).Values(g.Id).EvidenceStatus = "missing" AndAlso c.Products(4).Values(s.Id).EvidenceStatus = "missing", "CF05 id <= 0, NULL e vuoto = missing")
+        Assert(s.ObservedValues.SequenceEqual({"Multimediale NO", "Multimediale SI"}), "CF06 un solo valore per nome")
+        Dim h = KeepStoreShoppingKnowledge.Build(CatalogRows(
+            New Object() {1, -1, -1, "", -1, "", "Philips", PairHtml("Marca", "Finta")},
+            New Object() {2, -1, -1, "", -1, "", "LG", ""},
+            New Object() {3, -1, -1, "", -1, "", "", PairHtml("Marca", "Altra")},
+            New Object() {4, -1, -1, "", -1, "", "Asus", PairHtml("Caratteristica", "Inventata")}), "A")
+        Dim brand = CatalogAttribute(h, "Marca")
+        Assert(brand IsNot Nothing AndAlso brand.Risk = "low" AndAlso h.Attributes.Count = 1, "CF07 HTML Marca prima del campo: marca approvata, nessuna etichetta riservata dalle descrizioni")
+        Assert(h.Products(0).Values(brand.Id).Value = "Philips" AndAlso h.Products(2).Values(brand.Id).EvidenceStatus = "missing", "CF08 HTML Marca di un prodotto senza marca non diventa un fatto")
+        Dim plain = KeepStoreShoppingKnowledge.Build(CatalogRows(New Object() {2, -1, -1, "", -1, "", "LG", ""}), "A")
+        Assert(CatalogAttribute(plain, "Marca").Id = brand.Id, "CF09 stesso id della marca con o senza HTML")
+        For Each def As ShoppingAttributeDefinition In New ShoppingAttributeDefinition() {g, s, brand}
+            Dim restored = KeepStoreShoppingKnowledge.RestoreCriterionDefinition(def.Scope, def.Label, def.Unit, "A")
+            Assert(restored.Id = def.Id AndAlso restored.Risk = "low", "CF10 ricevuta ricostruita: " & def.Label)
+        Next
+        Dim many As String = String.Concat(Enumerable.Range(1, 40).Select(Function(index) PairHtml("Campo " & index, "valore")))
+        Dim cap = KeepStoreShoppingKnowledge.Build(CatalogRows(New Object() {1, -1, 99, "Pollici 27 - 34""", 241, "Multimediale SI", "LG", many}), "A")
+        Assert(CatalogAttribute(cap, "Caratteristica") IsNot Nothing AndAlso CatalogAttribute(cap, "Altra caratteristica") IsNot Nothing AndAlso CatalogAttribute(cap, "Marca") IsNot Nothing AndAlso cap.Attributes.Count <= 32, "CF11 posti riservati ai campi del catalogo")
+        Dim only = KeepStoreShoppingKnowledge.Build(CatalogRows(
+            New Object() {1, -1, 38, "Wireless", -1, "", "Logi", ""},
+            New Object() {2, -1, 39, "Cablato", -1, "", "Logi", ""},
+            New Object() {3, -1, 38, "Wireless", -1, "", "Logi", ""}), "A")
+        Dim wg = CatalogAttribute(only, "Caratteristica")
+        Dim wq = KnowledgeDecision(only)
+        Assert(wq.Question IsNot Nothing AndAlso CStr(wq.Question("attributeId")) = wg.Id AndAlso CStr(wq.Question("label")) = "Quale caratteristica preferisci?", "CF12 domanda sulla caratteristica")
+        Dim hard = KnowledgeDecision(only, Criterion(wg, "Wireless"))
+        Assert(hard.Products.Count = 2 AndAlso hard.Products.All(Function(p) p.Facts.Values(wg.Id).Value = "Wireless"), "CF13 requisito hard esclude gli altri")
+        Dim order = KeepStoreShoppingKnowledge.Build(CatalogRows(
+            New Object() {1, -1, 98, "Pollici 23 - 26""", 243, "Multimediale NO", "LG", ""},
+            New Object() {2, -1, 99, "Pollici 27 - 34""", 241, "Multimediale SI", "LG", ""},
+            New Object() {3, -1, 98, "Pollici 23 - 26""", 240, "Multimediale SI", "LG", ""},
+            New Object() {4, -1, 98, "Pollici 23 - 26""", 240, "Multimediale NO", "LG", ""}), "A")
+        Dim og = CatalogAttribute(order, "Caratteristica")
+        Dim os = CatalogAttribute(order, "Altra caratteristica")
+        Dim first = KnowledgeDecision(order)
+        Assert(first.Question IsNot Nothing AndAlso CStr(first.Question("attributeId")) = og.Id, "CF15 la caratteristica prima dell'altra caratteristica")
+        Dim afterSkip = KeepStoreShoppingDecisionPolicy.Decide(order, New ShoppingCriterion() {}, New HashSet(Of String)({og.Id}, StringComparer.Ordinal), False, New HashSet(Of String)(StringComparer.Ordinal))
+        Assert(afterSkip.Question IsNot Nothing AndAlso CStr(afterSkip.Question("attributeId")) = os.Id AndAlso CStr(afterSkip.Question("label")) = "Quale altra caratteristica preferisci?", "CF16 altra caratteristica quando non resta un'altra domanda")
+        Dim noName = KeepStoreShoppingKnowledge.Build(CatalogRows(New Object() {1, -1, -1, "", -1, "", "No Name", ""}), "A")
+        Assert(noName.Products(0).Values(CatalogAttribute(noName, "Marca").Id).EvidenceStatus = "ambiguous", "CF14 marca invariata (regola del testo libero)")
+    End Sub
+
     Private Sub RunKnowledge(outputDirectory As String)
         Dim initialAssertions As Integer = passed
         Dim timer As System.Diagnostics.Stopwatch = System.Diagnostics.Stopwatch.StartNew()
@@ -213,6 +287,7 @@ $knowledgeCases=@'
         bounded = KeepStoreShoppingKnowledge.Build(KnowledgeRows(Enumerable.Repeat(stress, 96).ToArray()), "A")
         stressTimer.Stop()
         Assert(bounded.Attributes.Count <= 32 AndAlso bounded.ProcessingLimited AndAlso stressTimer.ElapsedMilliseconds < 30000, "AC13 bounded dictionary CPU fixture below thirty seconds")
+        RunCatalogFields()
         timer.Stop() : process.Refresh()
         Dim report = New With {.mode = "COMPILED_REAL_VB_SYNTHETIC_ROWS_NO_DATABASE", .knowledgeAssertions = passed - initialAssertions,
             .positiveFixtures = positives.Length, .truePositiveExtraction = truePositive, .negativeFixtures = negative.Length, .falseHardPositive = falseHard,

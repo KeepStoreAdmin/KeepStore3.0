@@ -9,6 +9,8 @@ param(
 # Settore/Categoria/Tipologia (Gruppo e Sottogruppo del gestionale sono caratteristiche: CPU, pollici, Wi-Fi), quindi in una
 # tipologia la guida fa la domanda; se il pool mescola tipologie il server propone al massimo 6 tipi (typeChoices, verificati con
 # l'albero del catalogo) e il browser li manda come ct/tp, solo in guided2 e azzerati quando cambiano ricerca, reparto o modalita.
+# HOME-AI-GUIDE-2B: Gruppo e Sottogruppo del gestionale diventano gli attributi "Caratteristica" e "Altra caratteristica" (campi del
+# catalogo, etichette riservate, valori accettati dal browser); il comportamento e provato dal banco (CF01-CF14), qui sorgente e LAB.
 # Senza parametri: controlli sul sorgente e mutanti. Con -Lab: risposte del sito LAB e percorso nel browser (HOME 390 px).
 # Solo ASCII (Windows PowerShell 5.1).
 
@@ -41,6 +43,9 @@ function Find-SourceProblems([string]$Kn, [string]$Ss, [string]$Js) {
     if ($Js -notmatch [regex]::Escape("meta.criteria.ct !== (type ? type.ct : 0) || meta.criteria.tp !== (type ? type.tp : 0)")) { $p.Add('S9 browser: ct/tp della risposta non confrontati col tipo scelto') }
     if ($Js -notmatch [regex]::Escape("advisor.type=null;advisor.criteria=[];advisor.skipped=[];advisor.receipts={};clearAdvisorInputs();renderAdvisorCriteria();")) { $p.Add('S10 browser: tipo non azzerato al cambio di ricerca o reparto') }
     if ($Js -notmatch [regex]::Escape("function requestURL(b, paths) {") -or ([regex]::Match($Js, '(?s)function requestURL\(b, paths\) \{.*?\n  \}').Value -cmatch "'ct'|'tp'|type")) { $p.Add('S11 modalita guidata v1 con ct/tp') }
+    if ($Kn -notmatch [regex]::Escape('New String() {"Caratteristica", "GruppiDescrizione", "GruppiId"}') -or $Kn -notmatch [regex]::Escape('New String() {"Altra caratteristica", "SottogruppiDescrizione", "SottoGruppiId"}')) { $p.Add('S12 Gruppo/Sottogruppo non sono campi del catalogo') }
+    if ((Get-VbBlock $Kn 'Public Shared Function Build(' 'Function') -notmatch [regex]::Escape('pairs.RemoveAll(Function(item) CatalogFieldFor(NormalizeLabel(item.Label)).Length > 0)')) { $p.Add('S13 etichette riservate lette dalle descrizioni') }
+    if ($Js -notmatch [regex]::Escape("'MarcheDescrizione','GruppiDescrizione','SottogruppiDescrizione'")) { $p.Add('S14 browser: campi Gruppo/Sottogruppo rifiutati') }
     return , $p
 }
 
@@ -51,13 +56,16 @@ if (-not $Lab) {
     $found = Find-SourceProblems $kn $ss $js
     foreach ($x in $found) { Report 'SRC' $false $x }
     if ($found.Count -eq 0) {
-        Report 'SRC' $true 'sorgente: famiglia a 3 livelli, zero ovunque, ricevute, versione, scelte col resolver, browser'
+        Report 'SRC' $true 'sorgente: famiglia a 3 livelli, zero ovunque, ricevute, versione, scelte col resolver, browser, campi del catalogo'
         $mutants = @(
             @{ Id = 'MT1_FAMIGLIA_5_LIVELLI'; K = $kn.Replace('{"SettoriId", "CategorieId", "TipologieId"}', '{"SettoriId", "CategorieId", "TipologieId", "GruppiId", "SottoGruppiId"}'); S = $ss; J = $js },
             @{ Id = 'MT2_ZERO_SOLO_IN_TESTA'; K = $kn.Replace('family.Split("/"c).Any(Function(part) part = "0")', 'family.StartsWith("0/", StringComparison.Ordinal)'); S = $ss; J = $js },
             @{ Id = 'MT3_SCELTE_SENZA_RESOLVER'; K = $kn; S = $ss.Replace('CatalogTaxonomyResolver.Resolve(', 'CatalogTaxonomyResolverDisabled('); J = $js },
             @{ Id = 'MT4_TIPO_NON_AZZERATO'; K = $kn; S = $ss; J = $js.Replace('advisor.type=null;advisor.criteria=[];advisor.skipped=[];advisor.receipts={};clearAdvisorInputs();renderAdvisorCriteria();', 'advisor.criteria=[];advisor.skipped=[];advisor.receipts={};clearAdvisorInputs();renderAdvisorCriteria();') },
-            @{ Id = 'MT5_CT_TP_NON_CONTROLLATI'; K = $kn; S = $ss; J = $js.Replace('meta.criteria.ct !== (type ? type.ct : 0) || meta.criteria.tp !== (type ? type.tp : 0)', 'false') }
+            @{ Id = 'MT5_CT_TP_NON_CONTROLLATI'; K = $kn; S = $ss; J = $js.Replace('meta.criteria.ct !== (type ? type.ct : 0) || meta.criteria.tp !== (type ? type.tp : 0)', 'false') },
+            @{ Id = 'MT6_GRUPPO_NON_LETTO'; K = $kn.Replace('New String() {"Caratteristica", "GruppiDescrizione", "GruppiId"},', ''); S = $ss; J = $js },
+            @{ Id = 'MT7_RISERVATE_DALLE_DESCRIZIONI'; K = $kn.Replace('pairs.RemoveAll(Function(item) CatalogFieldFor(NormalizeLabel(item.Label)).Length > 0)', ''); S = $ss; J = $js },
+            @{ Id = 'MT8_BROWSER_SENZA_CAMPI'; K = $kn; S = $ss; J = $js.Replace("'GruppiDescrizione','SottogruppiDescrizione',", '') }
         )
         foreach ($m in $mutants) {
             if ($m.K -eq $kn -and $m.S -eq $ss -and $m.J -eq $js) { Report $m.Id $false 'mutante non applicato'; continue }
@@ -91,7 +99,7 @@ try {
         $g = $null; if (Has $r.j 'guided') { $g = $r.j.guided }
         $ok = ($r.s -eq 200) -and ($null -ne $g) -and (Has $g 'typeChoices') -and (-not $g.taxonomyRequired) -and ($null -ne $g.question) -and (Has $g 'typeChoices') -and (@($g.typeChoices).Count -eq 0)
         $lbl = ''; if ($ok) { $lbl = ($g.attributes | Where-Object { $_.id -eq $g.question.attributeId } | Select-Object -First 1).label }
-        Report $c.Id ($ok -and $lbl -eq 'Marca') ('HTTP ' + $r.s + ', tassonomia ' + $(if ($g) { $g.taxonomyRequired } else { '-' }) + ', domanda "' + $lbl + '"')
+        Report $c.Id ($ok -and @('Marca', 'Caratteristica', 'Altra caratteristica') -contains $lbl) ('HTTP ' + $r.s + ', tassonomia ' + $(if ($g) { $g.taxonomyRequired } else { '-' }) + ', domanda "' + $lbl + '": ' + $(if ($ok) { $g.question.label } else { '' }))
         if ($c.Id -eq 'L1_notebook_tp58' -and $ok) { $q1 = $g; $q1query = $c.Q }
     }
     # L3: pool misto -> al massimo 6 tipi, i tipi dei prodotti chiesti prima degli accessori (sul LAB Notebook 15.xx fra i primi 2, alimentatori dopo), id positivi, nomi distinti
@@ -126,6 +134,26 @@ try {
         $okL7 = $r.s -eq 200 -and @($r.j.guided.criteria.attributes).Count -eq 1 -and $r.j.guided.eligibleCount -ge 1
         Report 'L7_risposta' $okL7 ('risposta "' + $q1.question.options[0].value + '": HTTP ' + $r.s)
     } else { Report 'L7_risposta' $false 'nessuna domanda da L1' }
+    # L8-L9 (2B): nel monitor (tp 77) e nel notebook (tp 58) le caratteristiche del gestionale sono attributi approvati con piu valori;
+    # la risposta a "Caratteristica" con la ricevuta e accettata. L10: misura dei mouse (tp 32), solo informativa.
+    foreach ($c in @(@{ Id = 'L8_monitor_caratteristiche'; Q = 'q=monitor&st=2&ct=10&tp=77' }, @{ Id = 'L8_notebook_caratteristiche'; Q = 'q=&st=2&ct=9&tp=58' })) {
+        $r = Get-G2 ($c.Q + $none)
+        $g = $null; if (Has $r.j 'guided') { $g = $r.j.guided }
+        $ca = @(); if ($g) { $ca = @($g.attributes | Where-Object { @('Caratteristica', 'Altra caratteristica') -contains $_.label }) }
+        $okL8 = $r.s -eq 200 -and $ca.Count -eq 2 -and @($ca | Where-Object { $_.risk -ne 'low' -or $_.origin -ne 'catalog-field' -or @($_.observedValues).Count -lt 2 }).Count -eq 0
+        Report $c.Id $okL8 ('HTTP ' + $r.s + ': ' + (($ca | ForEach-Object { $_.label + ' [' + (@($_.observedValues) -join ' | ') + '] copertura ' + $_.coverage }) -join '; '))
+        if ($c.Id -eq 'L8_monitor_caratteristiche' -and $okL8) {
+            $att = $ca | Where-Object { $_.label -eq 'Caratteristica' } | Select-Object -First 1
+            $crit = '[{"attributeId":"' + $att.id + '","operator":"eq","value":' + (ConvertTo-Json @($att.observedValues)[0] -Compress) + ',"priority":"soft"}]'
+            $rc = '[{"attributeId":"' + $att.id + '","receipt":"' + $att.receipt + '"}]'
+            $r9 = Get-G2 ($c.Q + '&criteria=' + [Uri]::EscapeDataString($crit) + '&skipped=%5B%5D') $rc
+            Report 'L9_risposta_caratteristica' ($r9.s -eq 200 -and @($r9.j.guided.criteria.attributes).Count -eq 1) ('risposta "' + @($att.observedValues)[0] + '": HTTP ' + $r9.s)
+        }
+    }
+    $r = Get-G2 ('q=mouse&st=2&ct=7&tp=32' + $none)
+    $g = $null; if (Has $r.j 'guided') { $g = $r.j.guided }
+    $mg = $null; if ($g) { $mg = $g.attributes | Where-Object { $_.label -eq 'Caratteristica' } | Select-Object -First 1 }
+    Write-Host ('  info L10_mouse analizzati ' + $(if ($g) { $g.analyzedCount } else { '-' }) + ', Caratteristica ' + $(if ($mg) { '[' + (@($mg.observedValues) -join ' | ') + '] copertura ' + $mg.coverage } else { 'assente' }) + ', domanda ' + $(if ($g -and $g.question) { $g.question.label } else { 'nessuna' }))
 
     # W: percorso nel browser a 390 px (guida -> tipo -> domanda -> risposta -> risultati; cambio ricerca e modalita)
     [void](Invoke-KsCdp $b 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 1; mobile = $true })
@@ -165,6 +193,11 @@ try {
         $last = Invoke-KsJs $b '(function(){return window.__ksUrls[window.__ksUrls.length-1]||"";})()'
         $chip = Invoke-KsJs $b '(function(){return !!document.querySelector("[data-ks-advisor-type-chip]");})()'
         Report 'W4_nuova_ricerca_azzera' ($last -match 'q=monitor' -and $last -notmatch '[?&](ct|tp)=' -and $chip -eq $false) ('richiesta ' + $last.Substring([Math]::Max(0, $last.IndexOf('?'))))
+        # W7 (2B): tipo Monitor -> la risposta con i campi Gruppo/Sottogruppo e accettata dal browser e mostra la domanda
+        $w7 = Wait-For 'document.querySelector("[data-ks-advisor-type=\"2/10/77\"]")' 10
+        if ($w7) { Invoke-KsClick $b '[data-ks-advisor-type="2/10/77"]' -NoWait; $w7 = Wait-For 'document.querySelector("[data-ks-advisor-option]")' }
+        $qtext = Invoke-KsJs $b '(function(){var o=document.querySelector("[data-ks-advisor-option]");var q=o&&o.closest(".ks-guide-question");return q?q.textContent.replace(/\s+/g," ").slice(0,140):"";})()'
+        Report 'W7_monitor_domanda' $w7 ('domanda nel browser: "' + $qtext + '"' + $(if ($w7) { '' } else { ', stato "' + (Get-KsText $b '[data-ks-guide-status]') + '"' }))
         # W5: torna alla guida v1 -> mai ct/tp
         $n0 = [int](Invoke-KsJs $b 'window.__ksUrls.length')
         Invoke-KsClick $b '[data-ks-guide-mode="guided"]' -NoWait

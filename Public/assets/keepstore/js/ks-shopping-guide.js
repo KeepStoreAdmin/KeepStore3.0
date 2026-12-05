@@ -205,7 +205,7 @@
         if(!object(v)||!definitions.has(v.attributeId)||ids.has(v.attributeId)||['known','missing','ambiguous','conflicting'].indexOf(v.evidenceStatus)<0)throw new Error('payload');
         if(definitions.get(v.attributeId).scope!==source.family||!definitions.get(v.attributeId).available&&v.evidenceStatus==='known')throw new Error('payload');
         ids.add(v.attributeId);if(v.value!==null)text(v.value,120,false);text(v.sourceField,80,true);text(v.evidenceRef,200,true);text(v.evidenceText,180,true);
-        if(v.sourceField && v.sourceField.split(',').some(function(field){return ['Descrizione1','Descrizione2','DescrizioneLunga','DescrizioneHTML','MarcheDescrizione','Codice','Ean','SettoriDescrizione','CategorieDescrizione'].indexOf(field)<0;}))throw new Error('payload');
+        if(v.sourceField && v.sourceField.split(',').some(function(field){return ['Descrizione1','Descrizione2','DescrizioneLunga','DescrizioneHTML','MarcheDescrizione','GruppiDescrizione','SottogruppiDescrizione','Codice','Ean','SettoriDescrizione','CategorieDescrizione'].indexOf(field)<0;}))throw new Error('payload');
         if(v.evidenceStatus==='known' && (v.value===null||!v.evidenceRef||!v.sourceField))throw new Error('payload');
       });
       var evaluated=new Set();source.evaluations.forEach(function(e){

@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## HOME-AI-GUIDE-2B — 05/12/2026 — SOURCE (domande sulle caratteristiche)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: l'unica domanda era «Marca» (nessuna descrizione del LAB ha tabelle etichetta-valore), i mouse con 7 marche nessuna.
+**Fatto.** Gruppo e Sottogruppo del gestionale (descrizione, solo con id > 0, spazi compressi, mai troncata) sono gli attributi «Caratteristica» e «Altra caratteristica», approvati per campo; etichette riservate (anche «Marca») scartate dalle descrizioni; posti riservati fra i 32; ricevute ricostruite dalla stessa tabella; «NO» e «/» non ambigui solo in questi due campi; frase «Quale caratteristica preferisci?», l'altra solo quando non resta un'altra domanda; browser: campi nella whitelist. Versione della politica invariata (1c.3).
+**Revisioni.** Accolti da entrambi: whitelist del browser, ricevute, collisione nei due ordini, capienza. Opus: esenzione solo per i due campi, nessun cambio di versione (eviterebbe 400 alle sessioni aperte). Scartato: etichetta «Gruppo» (gergo), «principale» (importanza non provata).
+**Prove.** Banco CF01-CF16 (999 PASS), 5 mutanti; `Test-GuideFamilyQuestions` sorgente e 8 mutanti, LAB rosso prima e verde dopo (monitor, notebook, mouse; risposta con ricevuta; browser 390 px), mutante dal vivo sul browser scoperto.
+**Limiti.** Nomi come scritti nel gestionale; varianti contate piu volte; link al catalogo senza il criterio; un tenant (LAB).
+
 ## HOME-AI-GUIDE-2A — 05/12/2026 — SOURCE (la guida fa domande)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima, sul LAB: notebook (tp 58) e monitor (tp 77) mai una domanda, perche la famiglia a 5 livelli separava i prodotti per CPU, pollici, Wi-Fi (Gruppo e Sottogruppo sono caratteristiche, non tipi) e il pool risultava «misto».

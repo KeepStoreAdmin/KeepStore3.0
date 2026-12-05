@@ -91,6 +91,59 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
         Public Position As Integer
     End Class
 
+    ' HOME-AI-GUIDE-2B: campi del catalogo che diventano attributi: etichetta per il cliente, colonna del valore, colonna dell'id
+    ' (vuota = nessun id da controllare). Le etichette sono riservate: la stessa etichetta letta dalle descrizioni si scarta, la
+    ' fonte e il campo del catalogo. Gruppo e Sottogruppo del gestionale non hanno un nome della caratteristica nei dati.
+    Private Shared ReadOnly CatalogFields As String()() = {
+        New String() {"Marca", "MarcheDescrizione", ""},
+        New String() {"Caratteristica", "GruppiDescrizione", "GruppiId"},
+        New String() {"Altra caratteristica", "SottogruppiDescrizione", "SottoGruppiId"}}
+
+    Private Shared Function CatalogFieldFor(ByVal normalizedLabel As String) As String
+        Dim spec As String() = CatalogFields.FirstOrDefault(Function(item) NormalizeLabel(item(0)) = normalizedLabel)
+        Return If(spec Is Nothing, String.Empty, spec(1))
+    End Function
+
+    Private Shared Function IsCatalogField(ByVal field As String) As Boolean
+        Return CatalogFields.Any(Function(item) item(1) = field)
+    End Function
+
+    ' Classificazioni scritte dal gestionale sull'articolo (non frasi): valgono per ogni variante e un "NO" o una "/" nel nome non
+    ' le rendono ambigue. La marca resta con le regole di prima.
+    Private Shared Function IsClassificationField(ByVal field As String) As Boolean
+        Return field = "GruppiDescrizione" OrElse field = "SottogruppiDescrizione"
+    End Function
+
+    ' Valore del campo solo con id > 0 (il gestionale scrive 0 o NULL quando non c'e); spazi compressi, NFC; vuoto, troppo lungo,
+    ' con markup o caratteri di controllo = nessun valore (mai troncato).
+    Private Shared Function CatalogValue(ByVal row As DataRow, ByVal field As String, ByVal idField As String) As String
+        If IntegerField(row, idField, 0) <= 0 Then Return String.Empty
+        Dim value As String
+        Try
+            value = Rx("\s+").Replace(StringField(row, field), " ").Trim().Normalize(NormalizationForm.FormC)
+        Catch ex As ArgumentException
+            Return String.Empty
+        End Try
+        If value.Length > MaxValueChars OrElse value.Contains("<") OrElse value.Contains(">") OrElse value.Any(Function(ch) Char.IsControl(ch)) Then Return String.Empty
+        Return value
+    End Function
+
+    ' Il Sottogruppo sta sotto il Gruppo nell'albero del gestionale: la sua domanda viene dopo le altre ("altra caratteristica").
+    Public Shared Function IsAskedLast(ByVal definition As ShoppingAttributeDefinition) As Boolean
+        Return definition.Origin = "catalog-field" AndAlso NormalizeLabel(definition.Label) = "altra caratteristica"
+    End Function
+
+    ' Testo della domanda: la frase generica per le etichette delle descrizioni e la marca, una frase propria per le caratteristiche.
+    Public Shared Function QuestionLabel(ByVal definition As ShoppingAttributeDefinition) As String
+        If definition.Origin = "catalog-field" Then
+            Select Case NormalizeLabel(definition.Label)
+                Case "caratteristica" : Return "Quale caratteristica preferisci?"
+                Case "altra caratteristica" : Return "Quale altra caratteristica preferisci?"
+            End Select
+        End If
+        Return "Hai una preferenza per " & definition.Label & "?"
+    End Function
+
     Public Shared Function Build(ByVal rows As DataTable, ByVal catalogScope As String) As ShoppingKnowledgeCorpus
         Dim result As New ShoppingKnowledgeCorpus With {.CatalogScope = If(catalogScope, String.Empty), .PolicyVersion = CurrentPolicyVersion}
         If rows Is Nothing Then Return result
@@ -145,16 +198,22 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
                 result.ProcessingLimited = True
                 pairs.Clear()
             End If
+            pairs.RemoveAll(Function(item) CatalogFieldFor(NormalizeLabel(item.Label)).Length > 0)
             Dim brand As String = StringField(row, "MarcheDescrizione")
             If brand.Length > 0 AndAlso brand.Length <= MaxValueChars AndAlso Not brand.Contains("<") Then
                 pairs.Add(New Pair With {.Label = "Marca", .Text = brand, .Field = "MarcheDescrizione", .Position = 0})
             End If
+            For Each spec As String() In CatalogFields.Skip(1)
+                Dim value As String = CatalogValue(row, spec(1), spec(2))
+                If value.Length > 0 Then pairs.Add(New Pair With {.Label = spec(0), .Text = value, .Field = spec(1), .Position = 0})
+            Next
             For Each grouping In pairs.GroupBy(Function(item) NormalizeLabel(item.Label), StringComparer.Ordinal)
                 Dim first As Pair = grouping.First()
                 Dim definition As ShoppingAttributeDefinition = CreateDefinition(first, product.FamilyId, result.CatalogScope)
                 Dim attributeId As String = definition.Id
                 If Not definitions.ContainsKey(attributeId) Then
-                    If definitions.Count >= MaxAttributes Then
+                    ' Le etichette delle descrizioni lasciano liberi i posti dei campi del catalogo.
+                    If definitions.Count >= If(IsCatalogField(first.Field), MaxAttributes, MaxAttributes - CatalogFields.Length) Then
                         result.ProcessingLimited = True
                         Continue For
                     End If
@@ -208,14 +267,14 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
         Dim label As String = NormalizeLabel(pair.Label)
         Dim item As New ShoppingAttributeDefinition With {
             .Label = Clip(pair.Label, MaxLabelChars), .Type = "text", .Unit = String.Empty, .Scope = family,
-            .Origin = If(pair.Field = "MarcheDescrizione", "catalog-field", "structured-description"),
+            .Origin = If(IsCatalogField(pair.Field), "catalog-field", "structured-description"),
             .CanAsk = False, .CanHardFilter = False, .Risk = "unapproved"}
         ' Explicit authored policy, not approval-by-discovery. These exact labels
         ' describe low-risk nominal properties only. No synonym/fuzzy matching,
         ' compatibility, allergen, certification or free-text semantics exist.
         Select Case label
-            Case "marca"
-                If pair.Field = "MarcheDescrizione" Then Approve(item, "text")
+            Case "marca", "caratteristica", "altra caratteristica"
+                If pair.Field = CatalogFieldFor(label) Then Approve(item, "text")
             Case "colore del prodotto", "materiale", "formato", "tecnologia di stampa"
                 Approve(item, "text")
             Case "memoria installata", "memoria massima", "peso netto", "peso logistico", "capacita", "capacità", "volume"
@@ -280,13 +339,13 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
                 Case "no", "false" : result.Value = "false"
                 Case Else : result.EvidenceStatus = "ambiguous"
             End Select
-        ElseIf Rx("(?:^|\s)(?:non|no|forse|circa|oppure|o)(?:\s|$)|[|;/]").IsMatch(pair.Text.ToLowerInvariant()) Then
+        ElseIf Not IsClassificationField(pair.Field) AndAlso Rx("(?:^|\s)(?:non|no|forse|circa|oppure|o)(?:\s|$)|[|;/]").IsMatch(pair.Text.ToLowerInvariant()) Then
             result.EvidenceStatus = "ambiguous"
         End If
         ' CURRENT descriptions originate on the article, not a proven variant
         ' attribute row. Keeping id:TCId is attribution, not permission to copy a
         ' parent's colour/memory into every positive variant. Brand is invariant.
-        If product.TCId > 0 AndAlso pair.Field <> "MarcheDescrizione" Then result.EvidenceStatus = "ambiguous"
+        If product.TCId > 0 AndAlso Not IsCatalogField(pair.Field) Then result.EvidenceStatus = "ambiguous"
         Return result
     End Function
 
@@ -412,7 +471,8 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
     Public Shared Function RestoreCriterionDefinition(family As String, label As String, unit As String, catalogScope As String) As ShoppingAttributeDefinition
         If family Is Nothing OrElse Not Rx("^[0-9]+/[0-9]+/[0-9]+$").IsMatch(family) OrElse family.Length > 54 OrElse
             label Is Nothing OrElse label.Length > MaxLabelChars OrElse unit Is Nothing OrElse unit.Length > 8 Then Throw New ArgumentException("invalid_criteria")
-        Dim item As ShoppingAttributeDefinition = CreateDefinition(New Pair With {.Label = label, .Text = "1 " & unit, .Field = If(label = "Marca", "MarcheDescrizione", "DescrizioneHTML")}, family, catalogScope)
+        Dim catalogField As String = CatalogFieldFor(NormalizeLabel(label))
+        Dim item As ShoppingAttributeDefinition = CreateDefinition(New Pair With {.Label = label, .Text = "1 " & unit, .Field = If(catalogField.Length > 0, catalogField, "DescrizioneHTML")}, family, catalogScope)
         If item.Risk <> "low" OrElse item.Unit <> unit Then Throw New ArgumentException("invalid_criteria")
         Return item
     End Function
