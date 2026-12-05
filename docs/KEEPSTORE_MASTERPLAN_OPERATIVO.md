@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PERF-2C2 — 06/12/2026 — SOURCE (filtri del catalogo con la ricerca)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, `?q=cavo&mr=391`): riquadro Marche chiuso senza «(1) Scelti: EZVIZ», tre riquadri visibili senza voci; con `?q=cavo&disponibile=1` togliere «Solo disponibili» non aveva effetto. Causa: con la ricerca i filtri si legano in `lvProdotti_PreRender`, dopo che il PreRender ha superato il pannello invisibile, quindi i PreRender degli elenchi e della casella non giravano.
+**Fatto.** Solo `articoli.aspx.vb`: `ApplyFacetSection` (visibilita dell'elenco e del riquadro, poi `ApplyFacetState`) usato dai quattro PreRender e da `ApplyDeferredCatalogSideFilterState`, chiamato subito dopo il binding differito, che registra anche «Solo disponibili» per il postback.
+**Revisioni.** Accolto H1 da entrambi, scartato H3 (DataBound o `Page_PreRender` arrivano tardi o cambiano l'ordine); Opus ha visto «Solo disponibili» (riprodotto e corretto qui) e le Tipologie vuote con 3 risultati: misurato, e un difetto della query dei filtri con la ricerca, in coda come CATALOG-SEARCH-FACET-COUNT-1A.
+**Prove.** `Tools/Test-CatalogSearchFacetState.ps1`: 2 controlli di sorgente con 6 mutanti (rosso sulla stable 510675c4); LAB: regola dello stato su 5 pagine con ricerca e 4 senza, ricerca senza risultati, «Solo disponibili» tolta e rimessa, Annulla a 390. `Test-SitePerf2C -Lab` con la fotografia della stable: cambiano solo i riquadri di `?q=cavo` (voci ed elenchi uguali). Limiti: un solo database.
+
 ## SITE-PERF-2C1 — 05/12/2026 — SOURCE (pannello Filtri del catalogo piu leggero)
 
 **Esito: A. Livello L (catalogo con postback), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): `articoli.aspx?disponibile=1` 854.687 B; i quattro elenchi dei filtri (550 voci) avevano 356 B di rientro per voce e le parti dinamiche di ogni voce nel ViewState (106.524 caratteri); il server online non comprime.

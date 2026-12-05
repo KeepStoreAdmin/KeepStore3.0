@@ -1441,6 +1441,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         If catalogSideFiltersDeferred Then
             If hasItems Then
                 BindDeferredCatalogSideFilters()
+                ApplyDeferredCatalogSideFilterState()
             Else
                 HideDeferredCatalogSideFilters()
             End If
@@ -1925,28 +1926,43 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Sub
 
     Protected Sub DataList1_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList1.PreRender
-        Me.DataList1.Visible = (Me.DataList1.Items.Count > 0)
-        Me.facetGruppi.Visible = (Me.DataList1.Items.Count > 0)
-        ApplyFacetState(Me.facetGruppi, Me.litFacetStateGr, "gr", "Gruppi", Me.DataList1.Items.Count)
+        ApplyFacetSection(Me.DataList1, Me.facetGruppi, Me.litFacetStateGr, "gr", "Gruppi")
     End Sub
 
     Protected Sub DataList2_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList2.PreRender
-        Dim brandCount As Integer = Me.DataList2.Items.Count
-        Me.DataList2.Visible = (brandCount > 0)
-        Me.facetMarche.Visible = (brandCount > 0)
-        ApplyFacetState(Me.facetMarche, Me.litFacetStateMr, "mr", "Marche", brandCount)
+        ApplyFacetSection(Me.DataList2, Me.facetMarche, Me.litFacetStateMr, "mr", "Marche")
     End Sub
 
     Protected Sub DataList3_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList3.PreRender
-        Me.DataList3.Visible = (Me.DataList3.Items.Count > 0)
-        Me.facetTipologie.Visible = (Me.DataList3.Items.Count > 0)
-        ApplyFacetState(Me.facetTipologie, Me.litFacetStateTp, "tp", "tipologie", Me.DataList3.Items.Count)
+        ApplyFacetSection(Me.DataList3, Me.facetTipologie, Me.litFacetStateTp, "tp", "tipologie")
     End Sub
 
     Protected Sub DataList4_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles DataList4.PreRender
-        Me.DataList4.Visible = (Me.DataList4.Items.Count > 0)
-        Me.facetSottogruppi.Visible = (Me.DataList4.Items.Count > 0)
-        ApplyFacetState(Me.facetSottogruppi, Me.litFacetStateSg, "sg", "SottoGruppi", Me.DataList4.Items.Count)
+        ApplyFacetSection(Me.DataList4, Me.facetSottogruppi, Me.litFacetStateSg, "sg", "SottoGruppi")
+    End Sub
+
+    ' Un riquadro dei filtri: visibile solo con voci, poi apertura, classe e titolo (ApplyFacetState). Lo chiamano i PreRender
+    ' degli elenchi e, con la ricerca, ApplyDeferredCatalogSideFilterState: li' i PreRender non girano (SITE-PERF-2C2).
+    ' "tipologie" resta minuscolo: e' il nome che LookupCatalogDescriptions riconosce per le etichette.
+    Private Sub ApplyFacetSection(ByVal list As DataList, ByVal section As HtmlGenericControl, ByVal stateLiteral As Literal, ByVal key As String, ByVal tableName As String)
+        If list Is Nothing OrElse section Is Nothing Then Exit Sub
+        Dim count As Integer = list.Items.Count
+        list.Visible = (count > 0)
+        section.Visible = (count > 0)
+        ApplyFacetState(section, stateLiteral, key, tableName, count)
+    End Sub
+
+    ' Ricerca (q): i filtri laterali si legano in lvProdotti_PreRender, quando il PreRender ha gia superato ksFilters invisibile.
+    ' Qui si fa quello che i PreRender saltati avrebbero fatto: stato dei quattro riquadri e registrazione di «Solo disponibili»
+    ' (CheckBox.OnPreRender la registra per il postback; senza, togliere la spunta non arriva al server).
+    Private Sub ApplyDeferredCatalogSideFilterState()
+        ApplyFacetSection(Me.DataList1, Me.facetGruppi, Me.litFacetStateGr, "gr", "Gruppi")
+        ApplyFacetSection(Me.DataList2, Me.facetMarche, Me.litFacetStateMr, "mr", "Marche")
+        ApplyFacetSection(Me.DataList3, Me.facetTipologie, Me.litFacetStateTp, "tp", "tipologie")
+        ApplyFacetSection(Me.DataList4, Me.facetSottogruppi, Me.litFacetStateSg, "sg", "SottoGruppi")
+        If CheckBox_Disponibile IsNot Nothing AndAlso CheckBox_Disponibile.Visible AndAlso CheckBox_Disponibile.Enabled Then
+            Page.RegisterRequiresPostBack(CheckBox_Disponibile)
+        End If
     End Sub
 
     ' CATALOG-LIST-UX-2A (richiesta del PO 04/12/2026): menu laterale piu leggibile. Le sezioni a elenco sono <details> scritte dal
