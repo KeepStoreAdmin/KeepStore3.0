@@ -282,13 +282,13 @@
                                     <td data-cart-title="Q.tà" class="tf-cart-item_quantity">
                                         <span class="ks-cart-mobile-label">Quantità</span>
                                         <div id="qtyWrap" runat="server" class="wg-quantity ks-wg-quantity">
-                                            <button type="button" class="btn-quantity btn-decrease" aria-label="Diminuisci quantità"><i class="icon icon-minus" aria-hidden="true"></i></button>
-                                            <asp:TextBox ID="tbQta" runat="server" Text='<%#: Eval("qnt") %>' CssClass="quantity-product" TextMode="SingleLine" MaxLength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Quantità articolo" />
-                                            <button type="button" class="btn-quantity btn-increase" aria-label="Aumenta quantità"><i class="icon icon-plus" aria-hidden="true"></i></button>
+                                            <button type="button" class="btn-quantity btn-decrease" aria-label='<%# CartRowLabelAttr("Diminuisci quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Diminuisci quantità") %>'><i class="icon icon-minus" aria-hidden="true"></i></button>
+                                            <asp:TextBox ID="tbQta" runat="server" Text='<%#: Eval("qnt") %>' CssClass="quantity-product" TextMode="SingleLine" MaxLength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label='<%# BuildCartRowLabel("Quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Quantità articolo") %>' />
+                                            <button type="button" class="btn-quantity btn-increase" aria-label='<%# CartRowLabelAttr("Aumenta quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Aumenta quantità") %>'><i class="icon icon-plus" aria-hidden="true"></i></button>
                                         </div>
                                         <span class="ks-cart-qty-status" data-ks-cart-qty-status aria-live="polite"></span>
                                         <div class="mt-2">
-                                            <asp:Button ID="LB_Aggiorna" CommandName="Aggiorna" runat="server" CausesValidation="false" UseSubmitBehavior="true" CssClass="link body-text-3 ks-cart-qty-fallback tf-btn btn-gray" Text="Aggiorna" />
+                                            <asp:Button ID="LB_Aggiorna" CommandName="Aggiorna" runat="server" aria-label='<%# BuildCartRowLabel("Aggiorna quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Aggiorna quantità") %>' CausesValidation="false" UseSubmitBehavior="true" CssClass="link body-text-3 ks-cart-qty-fallback tf-btn btn-gray" Text="Aggiorna" />
                                         </div>
                                         <asp:TextBox ID="tbID" runat="server" Text='<%#: Eval("id") %>' Visible="false" />
                                     </td>
@@ -304,7 +304,7 @@
 
                                     <td data-cart-title="Rimuovi" class="ks-cart-remove-cell text-xxl-end">
                                         <button type="submit" form="ksNativeCartForm" name="ksCartAction" value='<%# BuildRemoveCartActionValue(Eval("id"), "free") %>'
-                                            class="ks-cart-remove-button icon icon-close link border-0 bg-transparent" title="Rimuovi articolo"><span class="visually-hidden">Rimuovi articolo</span></button>
+                                            class="ks-cart-remove-button icon icon-close link border-0 bg-transparent" title='<%# CartRowLabelAttr("Rimuovi", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Rimuovi articolo") %>' aria-label='<%# CartRowLabelAttr("Rimuovi", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Rimuovi articolo") %>'><span class="visually-hidden"><%# CartRowLabelText("Rimuovi", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Rimuovi articolo") %></span></button>
                                     </td>
                                 </tr>
 
@@ -403,13 +403,13 @@
                                     <td data-cart-title="Q.tà" class="tf-cart-item_quantity">
                                         <span class="ks-cart-mobile-label">Quantità</span>
                                         <div id="qtyWrap" runat="server" class="wg-quantity ks-wg-quantity">
-                                            <button type="button" class="btn-quantity btn-decrease" aria-label="Diminuisci quantità"><i class="icon icon-minus" aria-hidden="true"></i></button>
-                                            <asp:TextBox ID="tbQta" runat="server" Text='<%#: Eval("qnt") %>' CssClass="quantity-product" TextMode="SingleLine" MaxLength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Quantità articolo" />
-                                            <button type="button" class="btn-quantity btn-increase" aria-label="Aumenta quantità"><i class="icon icon-plus" aria-hidden="true"></i></button>
+                                            <button type="button" class="btn-quantity btn-decrease" aria-label='<%# CartRowLabelAttr("Diminuisci quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Diminuisci quantità") %>'><i class="icon icon-minus" aria-hidden="true"></i></button>
+                                            <asp:TextBox ID="tbQta" runat="server" Text='<%#: Eval("qnt") %>' CssClass="quantity-product" TextMode="SingleLine" MaxLength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label='<%# BuildCartRowLabel("Quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Quantità articolo") %>' />
+                                            <button type="button" class="btn-quantity btn-increase" aria-label='<%# CartRowLabelAttr("Aumenta quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Aumenta quantità") %>'><i class="icon icon-plus" aria-hidden="true"></i></button>
                                         </div>
                                         <span class="ks-cart-qty-status" data-ks-cart-qty-status aria-live="polite"></span>
                                         <div class="mt-2">
-                                            <asp:Button ID="LB_Aggiorna" CommandName="Aggiorna" runat="server" CausesValidation="false" UseSubmitBehavior="true" CssClass="link body-text-3 ks-cart-qty-fallback tf-btn btn-gray" Text="Aggiorna" />
+                                            <asp:Button ID="LB_Aggiorna" CommandName="Aggiorna" runat="server" aria-label='<%# BuildCartRowLabel("Aggiorna quantità di", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Aggiorna quantità") %>' CausesValidation="false" UseSubmitBehavior="true" CssClass="link body-text-3 ks-cart-qty-fallback tf-btn btn-gray" Text="Aggiorna" />
                                         </div>
                                         <asp:TextBox ID="tbID" runat="server" Text='<%#: Eval("id") %>' Visible="false" />
                                     </td>
@@ -425,7 +425,7 @@
 
                                     <td data-cart-title="Rimuovi" class="ks-cart-remove-cell text-xxl-end">
                                         <button type="submit" form="ksNativeCartForm" name="ksCartAction" value='<%# BuildRemoveCartActionValue(Eval("id"), "standard") %>'
-                                            class="ks-cart-remove-button icon icon-close link border-0 bg-transparent" title="Rimuovi articolo"><span class="visually-hidden">Rimuovi articolo</span></button>
+                                            class="ks-cart-remove-button icon icon-close link border-0 bg-transparent" title='<%# CartRowLabelAttr("Rimuovi", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Rimuovi articolo") %>' aria-label='<%# CartRowLabelAttr("Rimuovi", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Rimuovi articolo") %>'><span class="visually-hidden"><%# CartRowLabelText("Rimuovi", Eval("Descrizione1"), Eval("taglia"), Eval("colore"), "Rimuovi articolo") %></span></button>
                                     </td>
                                 </tr>
 

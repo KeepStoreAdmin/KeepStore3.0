@@ -5546,6 +5546,32 @@ End Sub
 
     End Sub
 
+    ' CART-REMOVE-NAMES-1A: nome dei controlli di riga = azione + prodotto (+ variante, se c'e), come il carrello laterale;
+    ' ripiego sul testo generico se la descrizione e vuota. Testo grezzo: i controlli server (TextBox, Button) lo codificano
+    ' da soli; l'HTML letterale passa da CartRowLabelAttr / CartRowLabelText.
+    Public Shared Function BuildCartRowLabel(ByVal action As String, ByVal description As Object, ByVal size As Object,
+                                             ByVal color As Object, ByVal fallback As String) As String
+        Dim name As String = CompactCartLabelPart(description)
+        Dim variantText As String = CompactCartLabelPart(CompactCartLabelPart(size) & " " & CompactCartLabelPart(color))
+        Dim label As String = If(name.Length = 0, fallback, action & " " & name)
+        Return If(variantText.Length = 0, label, label & ", " & variantText)
+    End Function
+
+    Private Shared Function CompactCartLabelPart(ByVal value As Object) As String
+        If value Is Nothing OrElse Convert.IsDBNull(value) Then Return String.Empty
+        Return Regex.Replace(Convert.ToString(value), "\s+", " ").Trim()
+    End Function
+
+    Public Function CartRowLabelAttr(ByVal action As String, ByVal description As Object, ByVal size As Object,
+                                     ByVal color As Object, ByVal fallback As String) As String
+        Return HttpUtility.HtmlAttributeEncode(BuildCartRowLabel(action, description, size, color, fallback))
+    End Function
+
+    Public Function CartRowLabelText(ByVal action As String, ByVal description As Object, ByVal size As Object,
+                                     ByVal color As Object, ByVal fallback As String) As String
+        Return HttpUtility.HtmlEncode(BuildCartRowLabel(action, description, size, color, fallback))
+    End Function
+
     Public Function BuildRemoveCartActionValue(ByVal rowIdObj As Object,
                                                ByVal surface As String) As String
         Dim rowId As Integer = SafeInt(rowIdObj, 0)

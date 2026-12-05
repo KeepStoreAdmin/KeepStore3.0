@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CART-REMOVE-NAMES-1A — 05/12/2026 — SOURCE (nomi dei controlli di riga del carrello completo)
+
+**Esito: A. Livello L (pagina del carrello, nessuna logica cambia), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): su ogni riga «Rimuovi articolo», «Diminuisci quantità», «Aumenta quantità», «Quantità articolo», «Aggiorna», uguali per tutti i prodotti.
+**Fatto.** `carrello.aspx.vb` `BuildCartRowLabel` (azione + descrizione, + variante se c'e, spazi compressi, ripiego sul testo di prima) e due involucri codificati per l'HTML letterale; `carrello.aspx` nei due Repeater (spedizione gratis e normali): «Rimuovi» (`aria-label`, `title`, testo nascosto), «−», «+», campo e «Aggiorna» (testo grezzo sui controlli server, che lo codificano da soli).
+**Revisioni.** ChatGPT e Opus concordi su perimetro (cinque controlli, due Repeater), codifica separata fra HTML letterale e controlli server, oracolo deterministico, prova senza script dopo il postback. Opus: `aria-label` anche su «Rimuovi», divieto assoluto di `&amp;amp;` declassato (falso rosso con un'entita nei dati). Rimandato: `<%#:` sui radio di vettori e pagamenti (riga CART-ARIA-ENCODE-1A).
+**Prove.** `Tools/Test-CartRowNames.ps1`: funzione compilata con 9 casi esatti, binding contati, 5 mutanti; LAB: nomi dall'albero di accessibilita di Edge per 13735 (gratis), 13473 (virgolette), 14554 (apostrofo), anche senza script dopo «Aggiorna», 46 controlli. ViewState 54 316 -> 57 176 caratteri (gli `aria-label` dei controlli server). Limiti: LAB azienda 1, nessun lettore di schermo vero, nessuna variante nei dati del LAB.
+
 ## SIDECART-FEEDBACK-1A — 05/12/2026 — SOURCE (messaggio del carrello secondo la quantita)
 
 **Esito: A. Livello L (esito delle mutazioni del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): dopo «−» nel carrello laterale la pagina successiva diceva «Prodotto aggiunto al carrello»; sulla scheda «Acquista» con 3->3 e 3->1 diceva lo stesso.
