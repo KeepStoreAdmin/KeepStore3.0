@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PERF-2C1 — 05/12/2026 — SOURCE (pannello Filtri del catalogo piu leggero)
+
+**Esito: A. Livello L (catalogo con postback), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): `articoli.aspx?disponibile=1` 854.687 B; i quattro elenchi dei filtri (550 voci) avevano 356 B di rientro per voce e le parti dinamiche di ogni voce nel ViewState (106.524 caratteri); il server online non comprime.
+**Fatto.** Solo `articoli.aspx`: modelli dei quattro `DataList` senza rientro (a capo conservato, tag `<a>` su una riga, nessuno spazio dopo `<span>`: la ricerca nei filtri legge `textContent`, «Scelti:» legge `span.firstChild`) e `EnableViewState="false"` sui soli quattro `DataList` (si rilegano a ogni richiesta, anche sul postback). Pagina 584.615 B, ViewState 32.252.
+**Revisioni.** Accolti da entrambi: prova sui POST senza redirect (BLOCCANTE), a capo al posto del rientro, `EnableViewState` e non `ViewStateMode` (`Test-SitePerf2A` ne conta una). Opus ha visto che col ViewState il POST su una pagina con elenchi vuoti lasciava due riquadri vuoti (misurato sulla stable): ora spariscono. Rimandati in SITE-PERF-2C: stato dei riquadri non applicato con la ricerca `q`, doppia query dei gruppi, lavoro dopo il redirect; Literal al posto dei `DataList`.
+**Prove.** `Tools/Test-SitePerf2C.ps1`: 2 controlli di sorgente con 6 mutanti (rosso sulla stable e65d9b35); LAB con la fotografia della stable: 5 pagine a 1280 e 390 (voci, href, classi, testo, riquadri, geometria, ricerca nei filtri) uguali, POST del prezzo e dell'aggiunta multipla su tre pagine con le voci del GET, tetti di HTML e ViewState. `Test-SitePerf2A -Lab` verde. Limiti: un solo database, nessun lettore di schermo vero.
+
 ## SITE-PERF-2B — 05/12/2026 — SOURCE (menu Catalogo del computer scaricato una volta)
 
 **Esito: A. Livello L (intestazione di ogni pagina, cache pubblica), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): ogni pagina portava il menu del computer (139 KB) e quello del telefono (161 KB), dal 39 al 73% dell'HTML; il server online non comprime nulla (HOME 609.558 B anche con `gzip` richiesto).

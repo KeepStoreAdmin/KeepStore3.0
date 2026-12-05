@@ -64,19 +64,20 @@
                                 <asp:Literal ID="litCatalogCategoryNav" runat="server" EnableViewState="false" />
                             </asp:Panel>
 
+                            <%-- SITE-PERF-2C1: i modelli dei quattro elenchi dei filtri restano senza rientro e senza ViewState (circa 270 KB per pagina); vedi Tools/Test-SitePerf2C.ps1 --%>
                             <asp:Panel ID="ksFilters" runat="server">
                                 <details id="facetMarche" runat="server" class="widget-facet facet-fieldset ks-brand-facet ks-facet-box ks-facet-details ks-facet-list" data-ks-facet="mr">
                                     <summary class="ks-facet-summary"><span class="facet-title title-sidebar fw-semibold">Marche</span><asp:Literal ID="litFacetStateMr" runat="server" EnableViewState="false" /></summary>
                                     <div class="box-fieldset-item">
-                                        <asp:DataList ID="DataList2" runat="server" DataSourceID="sdsMarche" RepeatLayout="Flow" CssClass="ks-filter-list">
+                                        <asp:DataList ID="DataList2" runat="server" DataSourceID="sdsMarche" RepeatLayout="Flow" CssClass="ks-filter-list" EnableViewState="false">
                                             <ItemTemplate>
-                                                <fieldset class="fieldset-item">
-                                                    <a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("mr", Container.DataItem), " active", FacetParentCss("mr", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("mr", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("mr", Container.DataItem) %>' data-ks-batch-key="mr" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("mr", Container.DataItem) %>'>
-                                                        <span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("mr", Container.DataItem) %>
-                                                        <small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
-                                                    </a>
-                                                </fieldset>
-                                            </ItemTemplate>
+<fieldset class="fieldset-item">
+<a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("mr", Container.DataItem), " active", FacetParentCss("mr", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("mr", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("mr", Container.DataItem) %>' data-ks-batch-key="mr" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("mr", Container.DataItem) %>'>
+<span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("mr", Container.DataItem) %>
+<small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
+</a>
+</fieldset>
+</ItemTemplate>
                                         </asp:DataList>
                                     </div>
                                 </details>
@@ -84,15 +85,15 @@
                                 <details id="facetTipologie" runat="server" class="widget-facet facet-fieldset ks-facet-box ks-facet-details ks-facet-list" data-ks-facet="tp">
                                     <summary class="ks-facet-summary"><span class="facet-title title-sidebar fw-semibold">Tipologie</span><asp:Literal ID="litFacetStateTp" runat="server" EnableViewState="false" /></summary>
                                     <div class="box-fieldset-item">
-                                        <asp:DataList ID="DataList3" runat="server" DataSourceID="sdsTipologie" RepeatLayout="Flow" CssClass="ks-filter-list">
+                                        <asp:DataList ID="DataList3" runat="server" DataSourceID="sdsTipologie" RepeatLayout="Flow" CssClass="ks-filter-list" EnableViewState="false">
                                             <ItemTemplate>
-                                                <fieldset class="fieldset-item">
-                                                    <a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("tp", Container.DataItem), " active", FacetParentCss("tp", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("tp", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("tp", Container.DataItem) %>' data-ks-batch-key="tp" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("tp", Container.DataItem) %>'>
-                                                        <span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("tp", Container.DataItem) %>
-                                                        <small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
-                                                    </a>
-                                                </fieldset>
-                                            </ItemTemplate>
+<fieldset class="fieldset-item">
+<a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("tp", Container.DataItem), " active", FacetParentCss("tp", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("tp", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("tp", Container.DataItem) %>' data-ks-batch-key="tp" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("tp", Container.DataItem) %>'>
+<span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("tp", Container.DataItem) %>
+<small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
+</a>
+</fieldset>
+</ItemTemplate>
                                         </asp:DataList>
                                     </div>
                                 </details>
@@ -105,15 +106,15 @@
                                         </ItemTemplate>
                                     </asp:FormView>
                                     <div class="box-fieldset-item">
-                                        <asp:DataList ID="DataList1" runat="server" DataSourceID="sdsGruppo" RepeatLayout="Flow" CssClass="ks-filter-list">
+                                        <asp:DataList ID="DataList1" runat="server" DataSourceID="sdsGruppo" RepeatLayout="Flow" CssClass="ks-filter-list" EnableViewState="false">
                                             <ItemTemplate>
-                                                <fieldset class="fieldset-item">
-                                                    <a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("gr", Container.DataItem), " active", FacetParentCss("gr", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("gr", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("gr", Container.DataItem) %>' data-ks-batch-key="gr" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("gr", Container.DataItem) %>'>
-                                                        <span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("gr", Container.DataItem) %>
-                                                        <small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
-                                                    </a>
-                                                </fieldset>
-                                            </ItemTemplate>
+<fieldset class="fieldset-item">
+<a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("gr", Container.DataItem), " active", FacetParentCss("gr", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("gr", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("gr", Container.DataItem) %>' data-ks-batch-key="gr" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("gr", Container.DataItem) %>'>
+<span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("gr", Container.DataItem) %>
+<small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
+</a>
+</fieldset>
+</ItemTemplate>
                                         </asp:DataList>
                                     </div>
                                 </details>
@@ -121,15 +122,15 @@
                                 <details id="facetSottogruppi" runat="server" class="widget-facet facet-fieldset ks-facet-box ks-facet-details ks-facet-list" data-ks-facet="sg">
                                     <summary class="ks-facet-summary"><span class="facet-title title-sidebar fw-semibold">Sottogruppi</span><asp:Literal ID="litFacetStateSg" runat="server" EnableViewState="false" /></summary>
                                     <div class="box-fieldset-item">
-                                        <asp:DataList ID="DataList4" runat="server" DataSourceID="sdsSottogruppo" RepeatLayout="Flow" CssClass="ks-filter-list">
+                                        <asp:DataList ID="DataList4" runat="server" DataSourceID="sdsSottogruppo" RepeatLayout="Flow" CssClass="ks-filter-list" EnableViewState="false">
                                             <ItemTemplate>
-                                                <fieldset class="fieldset-item">
-                                                    <a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("sg", Container.DataItem), " active", FacetParentCss("sg", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("sg", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("sg", Container.DataItem) %>' data-ks-batch-key="sg" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("sg", Container.DataItem) %>'>
-                                                        <span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("sg", Container.DataItem) %>
-                                                        <small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
-                                                    </a>
-                                                </fieldset>
-                                            </ItemTemplate>
+<fieldset class="fieldset-item">
+<a class='ks-filter-option link<%# If(ThemeManager.CatalogFilterSelected("sg", Container.DataItem), " active", FacetParentCss("sg", Container.DataItem)) %>'<%# If(ThemeManager.CatalogFilterSelected("sg", Container.DataItem), " aria-current=""true""", "") %> href='<%# ThemeManager.CatalogFilterUrl("sg", Container.DataItem) %>' data-ks-batch-key="sg" data-ks-batch-value='<%# ThemeManager.CatalogFilterId("sg", Container.DataItem) %>'>
+<span><%# Server.HtmlEncode(Convert.ToString(Eval("descrizione"))) %><%# FacetContextHtml(Container.DataItem) %></span><%# FacetParentNote("sg", Container.DataItem) %>
+<small><%# If(UiData.HasColumn(Container.DataItem, "Numero"), Eval("Numero"), "") %></small>
+</a>
+</fieldset>
+</ItemTemplate>
                                         </asp:DataList>
                                     </div>
                                 </details>
