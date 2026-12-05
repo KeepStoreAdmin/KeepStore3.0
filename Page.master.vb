@@ -320,6 +320,7 @@ Partial Class PageMaster
     Private Const CartFeedbackTcidKey As String = "ks_cart_feedback_tcid"
     Private Const CartFeedbackCountKey As String = "ks_cart_feedback_count"
     Private Const CartFeedbackCreatedUtcKey As String = "ks_cart_feedback_created_utc"
+    Private Const CartFeedbackOpenKey As String = "ks_cart_feedback_open"
 
     Private Function CurrentScriptPathLower() As String
         Try
@@ -2254,7 +2255,11 @@ End Function
 
     Private Sub BindCartFeedback(ByVal snapshot As CartStateSnapshotProvider)
         Dim panel As Panel = FindCtrl(Of Panel)("pnlCartFeedbackToast")
-        If panel IsNot Nothing Then panel.Visible = False
+        If panel IsNot Nothing Then
+            panel.Visible = False
+            ' PDP-ADD-OPENS-MINICART-1A: gli attributi del Panel restano nel ViewState, si tolgono a ogni richiesta.
+            panel.Attributes.Remove("data-ks-cart-feedback-open")
+        End If
 
         Try
             Dim kind As String = Convert.ToString(Session(CartFeedbackKindKey)).Trim().ToLowerInvariant()
@@ -2326,6 +2331,14 @@ End Function
             messageLiteral.Text = message
             stateLiteral.Text = "Nel carrello attivo: " & FormatCartFeedbackQuantity(currentQuantity) & " pz."
             panel.Visible = True
+
+            ' PDP-ADD-OPENS-MINICART-1A: sulla scheda, dopo "Acquista" (main, aumento) o "Acquista tutti" (bundle), lo script
+            ' apre il carrello laterale; il segnale e scritto solo da cart_add e vale solo con il tipo di messaggio corrispondente.
+            Dim openOrigin As String = Convert.ToString(Session(CartFeedbackOpenKey)).Trim().ToLowerInvariant()
+            If ((openOrigin = "main" AndAlso kind = "single") OrElse (openOrigin = "bundle" AndAlso kind = "multi")) AndAlso
+               String.Equals(VirtualPathUtility.GetFileName(Request.FilePath), "articolo.aspx", StringComparison.OrdinalIgnoreCase) Then
+                panel.Attributes("data-ks-cart-feedback-open") = openOrigin
+            End If
         Finally
             ClearCartFeedbackSession()
         End Try
@@ -2344,6 +2357,7 @@ End Function
         Session.Remove(CartFeedbackTcidKey)
         Session.Remove(CartFeedbackCountKey)
         Session.Remove(CartFeedbackCreatedUtcKey)
+        Session.Remove(CartFeedbackOpenKey)
     End Sub
 
     ' Metodo pubblico comodo da usare dalle pagine figlie

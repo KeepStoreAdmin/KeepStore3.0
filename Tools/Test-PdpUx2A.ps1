@@ -84,7 +84,7 @@ function Test-Server([string]$vb) {
 # S04 segnale "nel carrello" prima della fila; versioni nuove.
 function Test-Script([string]$js, [string]$master, [string]$aspx) {
     return ($js.Contains("target.querySelector('.ks-home-card-actions,.ks-card-buy-cta,.ks-mobile-card-buy-cta,.ks-home-buy-cta,.ks-qty,input[type=`"checkbox`"],.ks-card-secondary-actions')") -and
-            $master -match 'keepstore-cart-state\.js"\) %>\?v=20261204-pdp-ux-2a"' -and
+            $master -match 'keepstore-cart-state\.js"\) %>\?v=(?:20261204-pdp-ux-2a|20261205-pdp-minicart-1a)"' -and
             $aspx -match 'css/product-ui\.css"\) %>\?v=20261204-pdp-ux-2[abc]"')
 }
 

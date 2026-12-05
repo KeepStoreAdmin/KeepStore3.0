@@ -62,3 +62,4 @@ Test-CommercialVariantIdentityIntegrity # RUNTIME_DELTA_EXCEEDS_ONE_FALLBACK_LIN
 Test-PersistentCartLifecycle # richiede -ScratchConfigPath con un database di prova: il runner non lo passa (verificato su 75f548b6)
 Test-PersistentCartMutationActivation # richiede -ScratchConfigPath con un database di prova: il runner non lo passa (verificato su 75f548b6)
 Test-CartShippingNumericRead # INTERMITTENTE sul LAB (circa 15 minuti): a volte un caso o una mutazione non riesce a scegliere il pagamento (05/12/2026: F3 con i file stable, M29 con CART-ARIA-ENCODE-1A; 36 casi su 36 verdi); la riga precedente (catalogo senza pulsante) era il LAB non compilabile
+Test-GoogleStoreWidget # B20 "chi imposta la CSP del widget": la ricerca di AllowThirdParty conta anche KEEPSTORE_TASK_REGISTER.md e docs/decisioni/TIKTOK-PIXEL-1A.md (identico sulla stable e2031d6d, worktree pulito, 05/12/2026)

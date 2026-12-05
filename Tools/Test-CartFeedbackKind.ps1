@@ -57,7 +57,7 @@ function Test-CartAdd([string]$vb) {
     $ifUp = $store.IndexOf('If result.Quantity > result.PreviousQuantity Then')
     $ifDown = $store.IndexOf('ElseIf result.Quantity < result.PreviousQuantity Then')
     return ($acquire -ge 0 -and $clear -gt $acquire -and $mutate -gt $clear -and
-        $handle.Contains('StoreStandardFeedback(result, cartReturnUrl)') -and -not $vb.Contains('StoreSingleFeedback(result)') -and
+        $handle.Contains('StoreStandardFeedback(result, cartReturnUrl, setAbsoluteQuantity)') -and -not $vb.Contains('StoreSingleFeedback(result)') -and
         $store.StartsWith('Private Sub StoreStandardFeedback(') -and $store.Contains('If Not IsNavigationRequest() Then Return') -and
         $ifUp -ge 0 -and $ifDown -gt $ifUp -and
         $store.Substring($ifUp, $ifDown - $ifUp).Contains('StoreSingleFeedback(result, "single")') -and

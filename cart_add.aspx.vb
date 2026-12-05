@@ -10,6 +10,9 @@ Partial Class cart_add
     Inherits AntiCsrfPage
 
     Private Const PdpQuantityUpdateFeedbackKey As String = "ks_pdp_cart_quantity_update"
+    ' PDP-ADD-OPENS-MINICART-1A: segnale dedicato per aprire il carrello laterale sulla scheda dopo un'aggiunta riuscita
+    ' (main = pulsante principale o barra del telefono, bundle = "Acquista tutti"); non si deduce da ks_cart_feedback_kind.
+    Private Const CartFeedbackOpenKey As String = "ks_cart_feedback_open"
     Private Const IndeterminateMessage As String = "Non è stato possibile confermare l'aggiornamento. Aggiorna il carrello e riprova."
     Private Const CartRecoveryCodeKey As String = "ks_cart_recovery_code"
     Private Const CartRecoveryCreatedUtcKey As String = "ks_cart_recovery_created_utc"
@@ -191,8 +194,8 @@ Partial Class cart_add
 
         CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
         If setAbsoluteQuantity Then CartMutationIdempotencyService.ClearProgressiveRequestIds(HttpContext.Current, "cart-set:mini:")
-        StoreStandardFeedback(result, cartReturnUrl)
-        RedirectAfterPost(cartReturnUrl)
+        StoreStandardFeedback(result, cartReturnUrl, setAbsoluteQuantity)
+        RedirectAfterPost(WithoutCartFailureFlag(cartReturnUrl))
     End Sub
 
     Private Sub HandleBundleAction(ByVal actionValues As NameValueCollection,
@@ -258,7 +261,12 @@ Partial Class cart_add
         Session("ks_cart_feedback_tcid") = -1
         Session("ks_cart_feedback_count") = batchResult.Items.Count
         Session("ks_cart_feedback_created_utc") = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)
-        RedirectAfterPost(cartReturnUrl)
+        If IsPdpReturnUrl(cartReturnUrl) Then
+            Session(CartFeedbackOpenKey) = "bundle"
+        Else
+            Session.Remove(CartFeedbackOpenKey)
+        End If
+        RedirectAfterPost(WithoutCartFailureFlag(cartReturnUrl))
     End Sub
 
     Private Function TryAcquireIntent(ByVal requestId As String,
@@ -375,10 +383,14 @@ Partial Class cart_add
     ' stesso articolo la riga sotto la quantita, come aggiungi.aspx), uguale = "Gia nel carrello". Il cassetto invia con
     ' fetch (Sec-Fetch-Mode diverso da navigate) e mostra gia l'esito: nessun messaggio lasciato per la pagina successiva;
     ' senza l'intestazione (browser vecchi) il messaggio resta come prima.
-    Private Sub StoreStandardFeedback(ByVal result As CartStandardMutationResult, ByVal cartReturnUrl As String)
+    Private Sub StoreStandardFeedback(ByVal result As CartStandardMutationResult,
+                                      ByVal cartReturnUrl As String,
+                                      ByVal setAbsoluteQuantity As Boolean)
         If Not IsNavigationRequest() Then Return
         If result.Quantity > result.PreviousQuantity Then
             StoreSingleFeedback(result, "single")
+            ' Solo "Acquista" della scheda (quantita assoluta) che torna alla scheda dello stesso articolo.
+            If setAbsoluteQuantity AndAlso IsPdpReturnFor(cartReturnUrl, result.ArticleId) Then Session(CartFeedbackOpenKey) = "main"
         ElseIf result.Quantity < result.PreviousQuantity Then
             If IsPdpReturnFor(cartReturnUrl, result.ArticleId) Then
                 Session(PdpQuantityUpdateFeedbackKey) = result.ArticleId.ToString(CultureInfo.InvariantCulture) & "|" &
@@ -395,6 +407,30 @@ Partial Class cart_add
     Private Function IsNavigationRequest() As Boolean
         Dim mode As String = Convert.ToString(Request.Headers("Sec-Fetch-Mode")).Trim()
         Return mode = String.Empty OrElse String.Equals(mode, "navigate", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    Private Shared Function IsPdpReturnUrl(ByVal returnUrl As String) As Boolean
+        If String.IsNullOrWhiteSpace(returnUrl) Then Return False
+        Dim queryIndex As Integer = returnUrl.IndexOf("?"c)
+        Dim path As String = If(queryIndex < 0, returnUrl, returnUrl.Substring(0, queryIndex))
+        Return String.Equals(path.Substring(path.LastIndexOf("/"c) + 1), "articolo.aspx", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ' Dopo un'aggiunta riuscita la scheda non deve mostrare ancora il messaggio rosso di un tentativo precedente
+    ' (il ritorno e il RawUrl della pagina, che puo contenere cartfeedback=not-added).
+    Private Shared Function WithoutCartFailureFlag(ByVal returnUrl As String) As String
+        If String.IsNullOrEmpty(returnUrl) Then Return returnUrl
+        Dim queryIndex As Integer = returnUrl.IndexOf("?"c)
+        If queryIndex < 0 Then Return returnUrl
+        Dim kept As New List(Of String)()
+        For Each part As String In returnUrl.Substring(queryIndex + 1).Split("&"c)
+            If part = String.Empty Then Continue For
+            Dim name As String = part.Split("="c)(0)
+            If String.Equals(HttpUtility.UrlDecode(name), "cartfeedback", StringComparison.OrdinalIgnoreCase) Then Continue For
+            kept.Add(part)
+        Next
+        Dim path As String = returnUrl.Substring(0, queryIndex)
+        Return If(kept.Count = 0, path, path & "?" & String.Join("&", kept))
     End Function
 
     ' La riga sotto la quantita esiste solo sulla scheda dello stesso articolo (articolo.aspx la controlla anche per variante).
@@ -418,6 +454,7 @@ Partial Class cart_add
         Session.Remove("ks_cart_feedback_count")
         Session.Remove("ks_cart_feedback_created_utc")
         Session.Remove(PdpQuantityUpdateFeedbackKey)
+        Session.Remove(CartFeedbackOpenKey)
     End Sub
 
     Private Sub StoreSingleFeedback(ByVal result As CartStandardMutationResult, ByVal kind As String)

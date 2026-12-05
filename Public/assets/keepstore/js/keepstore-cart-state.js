@@ -410,6 +410,78 @@
     window.setTimeout(function () {
       dismissToast(toast);
     }, 5800);
+
+    var origin = toast.getAttribute('data-ks-cart-feedback-open');
+    feedbackOpenOrigin = (origin === 'main' || origin === 'bundle') && !historyRestored() ? origin : '';
+  }
+
+  // PDP-ADD-OPENS-MINICART-1A: dopo "Acquista" o "Acquista tutti" della scheda (invio nativo) il server segna il messaggio
+  // e qui si apre il carrello laterale, dopo il ripristino dello scroll. Il messaggio si chiude solo quando il cassetto e
+  // davvero aperto (shown.bs.offcanvas); mai su una pagina ripresa dalla cronologia.
+  var feedbackOpenOrigin = '';
+
+  function usableFocusTarget(element) {
+    if (!element || !element.isConnected || element.disabled || typeof element.focus !== 'function') return false;
+    var rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    var style = window.getComputedStyle(element);
+    return style.visibility !== 'hidden' && style.display !== 'none';
+  }
+
+  function feedbackFocusReturnTarget(origin) {
+    var candidates = [];
+    if (origin === 'bundle') candidates.push(document.getElementById('MainContent_btnBundleAddToCart'));
+    candidates.push(document.querySelector('.ks-pdp-buybar__cta'));
+    candidates.push(document.getElementById('MainContent_btnAddToCart'));
+    for (var i = 0; i < candidates.length; i++) {
+      if (usableFocusTarget(candidates[i])) return candidates[i];
+    }
+    return null;
+  }
+
+  function openFeedbackMiniCart() {
+    var origin = feedbackOpenOrigin;
+    feedbackOpenOrigin = '';
+    if (!origin) return;
+    var toast = document.querySelector('[data-ks-cart-feedback]');
+    var canvas = document.getElementById('ksMiniCartCanvas');
+    if (!toast || toast.hidden || toast.classList.contains('is-dismissed') || !canvas ||
+        canvas.classList.contains('show') || !window.bootstrap || !window.bootstrap.Offcanvas) return;
+    var status = canvas.querySelector('[data-ks-mini-quantity-status]');
+    var title = toast.querySelector('.ks-cart-feedback-toast__title');
+    var message = title ? title.textContent.replace(/\s+/g, ' ').trim() : '';
+
+    function onHidden() {
+      canvas.removeEventListener('hidden.bs.offcanvas', onHidden);
+      if (status && message && status.textContent === message) {
+        status.textContent = '';
+        status.removeAttribute('data-state');
+      }
+      var target = feedbackFocusReturnTarget(origin);
+      if (target) target.focus({ preventScroll: true });
+    }
+
+    function onShown() {
+      canvas.removeEventListener('shown.bs.offcanvas', onShown);
+      dismissToast(toast);
+      if (status && message) {
+        status.hidden = false;
+        status.setAttribute('data-state', 'saved');
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+        status.textContent = message;
+      }
+      var close = canvas.querySelector('.ks-mini-cart-close');
+      if (close) close.focus();
+      canvas.addEventListener('hidden.bs.offcanvas', onHidden);
+    }
+
+    canvas.addEventListener('shown.bs.offcanvas', onShown);
+    window.bootstrap.Offcanvas.getOrCreateInstance(canvas).show();
+    // Apertura annullata (show.bs.offcanvas con preventDefault): nessun gestore rimasto, il messaggio resta.
+    if (!canvas.classList.contains('showing') && !canvas.classList.contains('show')) {
+      canvas.removeEventListener('shown.bs.offcanvas', onShown);
+    }
   }
 
   var scrollStorageKey = 'KeepStore:CartReturnScroll';
@@ -443,14 +515,24 @@
     } catch (e) {}
   }
 
-  function restoreCartReturnScroll() {
+  function restoreCartReturnScroll(done) {
     var stored = null;
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (typeof done === 'function') done();
+    }
     try {
       stored = window.sessionStorage.getItem(scrollStorageKey);
     } catch (e) {
+      finish();
       return;
     }
-    if (!stored) return;
+    if (!stored) {
+      finish();
+      return;
+    }
 
     try {
       var state = JSON.parse(stored);
@@ -459,19 +541,26 @@
       if (typeof path !== 'string' || path.charAt(0) !== '/' || path.indexOf('//') === 0 ||
           /[\\\r\n\0]/.test(path) || !isFinite(y) || y < 0) {
         removeCartReturnScroll();
+        finish();
         return;
       }
-      if (path !== currentPathAndQuery()) return;
+      if (path !== currentPathAndQuery()) {
+        finish();
+        return;
+      }
 
       window.setTimeout(function () {
         window.requestAnimationFrame(function () {
-          if (path !== currentPathAndQuery()) return;
-          window.scrollTo(0, y);
-          removeCartReturnScroll();
+          if (path === currentPathAndQuery()) {
+            window.scrollTo(0, y);
+            removeCartReturnScroll();
+          }
+          finish();
         });
       }, 60);
     } catch (e) {
       removeCartReturnScroll();
+      finish();
     }
   }
 
@@ -503,7 +592,7 @@
   });
   window.addEventListener('load', function () {
     refreshBadges();
-    restoreCartReturnScroll();
+    restoreCartReturnScroll(openFeedbackMiniCart);
   });
   window.KeepStoreCartBadges = { refresh: refreshBadges };
 })();
