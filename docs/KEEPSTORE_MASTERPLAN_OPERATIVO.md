@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SIDECART-QTY-STEPPER-1B — 05/12/2026 — SOURCE (quantita con «− N +» nel carrello laterale)
+
+**Esito: A. Livello L (quantita del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, 390 px): campo + «Aggiorna» per riga, ogni «Rimuovi» con lo stesso nome «Rimuovi articolo».
+**Fatto.** «−» e «+» attorno al campo (type=button, visibili solo con lo script pronto), un passo = la stessa azione `cart-set` di «Aggiorna» con blocco fino allo snapshot (nessuna coda), limiti 1 e 9999, fuoco sul passo; «Aggiorna» solo mentre il numero scritto e diverso (nessun salvataggio all'uscita dal campo); controlli ricreati da fuori durante l'invio bloccati; nomi con il prodotto per «Rimuovi» e la foto; `cart_add.aspx.vb` azzera gli id progressivi del cassetto dopo un `cart-set` riuscito.
+**Revisioni.** ChatGPT e Opus concordi: passi fuori dal blocco, invio su change che assorbe «+»/«Rimuovi», oracolo debole. Opus: id progressivo riusato dopo «+», «−» e pagina nuova (rosso misurato: «Quantita non aggiornata»), accolto; messaggio «Prodotto aggiunto» dopo una diminuzione rimandato (SIDECART-FEEDBACK-1A: il pulsante della scheda usa `cart-set`).
+**Prove.** `Tools/Test-SideCartQtyStepper.ps1`: sorgente e 7 mutanti; LAB con il server vero 31 controlli (tre tocchi rapidi = un ciclo, mai sovrapposti, latenza media circa 450 ms, 320/360/390/1280 senza sovrapposizioni). `Test-MiniCartQuantityContinuity` (17+55), `Test-SideCartUx1A -Lab` verdi; correlati senza fallimenti nuovi.
+
 ## PDP-BUNDLE-TOTAL-1A — 05/12/2026 — SOURCE («Acquista tutti» della scheda prodotto)
 
 **Esito: A. Livello L (carrello e prezzi), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): 9 gruppi su 10 provati avevano articoli «Non disponibile» e il carrello, che accetta il gruppo solo tutto insieme, lo rifiutava sempre (20863: carrello da 0 a 0); 17189 e 20206 offrivano il gruppo con l'articolo stesso non disponibile; il totale sommava i prezzi grezzi.

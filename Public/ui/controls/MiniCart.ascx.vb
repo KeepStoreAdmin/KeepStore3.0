@@ -114,6 +114,24 @@ Partial Class MiniCart
             value & """ class=""link small text-decoration-underline border-0 bg-transparent p-0"">Svuota</button>"
     End Sub
 
+    ' SIDECART-QTY-STEPPER-1B: nomi accessibili con il prodotto, cosi ogni riga ha un "Rimuovi" e un link distinti.
+    Public Function RemoveLabelAttr(ByVal description As Object) As String
+        Return HttpUtility.HtmlAttributeEncode(BuildRowLabel("Rimuovi ", description, "Rimuovi articolo"))
+    End Function
+
+    Public Function RemoveLabelText(ByVal description As Object) As String
+        Return HttpUtility.HtmlEncode(BuildRowLabel("Rimuovi ", description, "Rimuovi articolo"))
+    End Function
+
+    Public Function ProductLinkLabelAttr(ByVal description As Object) As String
+        Return HttpUtility.HtmlAttributeEncode(BuildRowLabel("Vai a ", description, "Vai al prodotto"))
+    End Function
+
+    Private Shared Function BuildRowLabel(ByVal prefix As String, ByVal description As Object, ByVal fallback As String) As String
+        Dim name As String = If(description Is Nothing OrElse IsDBNull(description), String.Empty, Convert.ToString(description)).Trim()
+        Return If(name.Length = 0, fallback, prefix & name)
+    End Function
+
     Public Function GetProductUrl(ByVal articoliIdObj As Object, ByVal tcIdObj As Object) As String
         Dim id As Integer = SafeInt(articoliIdObj, 0)
         Dim tcText As String = SafeString(tcIdObj)
@@ -333,14 +351,22 @@ Partial Class MiniCart
                 "cart-set:mini:" & rowId.ToString(CultureInfo.InvariantCulture), "cart-set",
                 CartMutationIdempotencyService.BuildSetQuantityPayload(articleId, tcId, SafeDec(row("Qnt")))))
         Dim action As String = CartMutationIdempotencyService.BuildNativeSetActionValue(articleId, tcId, field, requestId)
-        Dim label As String = HttpUtility.HtmlAttributeEncode("Quantità intera da 1 a 9999 di " & Convert.ToString(row("Descrizione1")))
+        Dim productName As String = Convert.ToString(row("Descrizione1"))
+        Dim currentQuantity As Decimal = SafeDec(row("Qnt"))
+        Dim label As String = HttpUtility.HtmlAttributeEncode("Quantità intera da 1 a 9999 di " & productName)
+        ' SIDECART-QTY-STEPPER-1B: "-" e "+" sono type=button e li attiva solo ks-minicart-quantity.js (nascosti dal CSS senza
+        ' lo script); ogni passo usa la stessa azione cart-set di "Aggiorna", che resta il submit nativo senza script.
         Return "<div class='ks-mini-quantity-editor' data-ks-mini-quantity data-ks-id='" & articleId.ToString(CultureInfo.InvariantCulture) &
             "' data-ks-tcid='" & tcId.ToString(CultureInfo.InvariantCulture) & "' data-ks-quantity='" & quantity & "'>" &
             "<label for='" & field & "'>Quantità</label><div class='ks-mini-quantity-fields'>" &
+            "<button type='button' class='ks-mini-step' data-ks-mini-step='-1' aria-label='" & HttpUtility.HtmlAttributeEncode("Diminuisci quantità di " & productName) &
+            "'" & If(currentQuantity <= 1D, " disabled", "") & "><span aria-hidden='true'>&#8722;</span></button>" &
             "<textarea rows='1' inputmode='numeric' autocomplete='off' form='ksNativeCartForm' id='" & field &
             "' name='" & field & "' aria-label='" & label & "' data-ks-mini-quantity-input>" & quantity & "</textarea>" &
+            "<button type='button' class='ks-mini-step' data-ks-mini-step='1' aria-label='" & HttpUtility.HtmlAttributeEncode("Aumenta quantità di " & productName) &
+            "'" & If(currentQuantity >= 9999D, " disabled", "") & "><span aria-hidden='true'>+</span></button>" &
             "<button type='submit' form='ksNativeCartForm' name='ksCartAction' value='" & HttpUtility.HtmlAttributeEncode(action) &
-            "' class='tf-btn btn-line ks-mini-quantity-update' data-ks-mini-update aria-label='" & HttpUtility.HtmlAttributeEncode("Aggiorna quantità di " & Convert.ToString(row("Descrizione1"))) &
+            "' class='tf-btn btn-line ks-mini-quantity-update' data-ks-mini-update aria-label='" & HttpUtility.HtmlAttributeEncode("Aggiorna quantità di " & productName) &
             "'>Aggiorna</button></div></div>"
     End Function
 

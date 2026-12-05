@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/swiper-bundle.min.css") %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/animate.css") %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/styles.css") & "?v=20261119-compact-1a" %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/minicart-ui.css") & "?v=20261204-sidecart-ux-1a" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/minicart-ui.css") & "?v=20261205-qty-stepper-1b" %>" />
 
     <asp:PlaceHolder ID="phSeoJsonLd" runat="server" Visible="false">
         <script type="application/ld+json"><asp:Literal ID="litSeoJsonLd" runat="server" EnableViewState="False" /></script>
@@ -247,7 +247,7 @@
         <script src="<%= ThemeManager.Asset("js/ks-footer-accordion.js") %>?v=20261116-footer-accordion1a"></script>
         <asp:Literal ID="litCartStateScript" runat="server" EnableViewState="false" />
         <script src="<%= ThemeManager.Asset("js/keepstore-cart-state.js") %>?v=20261204-pdp-ux-2a"></script>
-        <script src="<%= ThemeManager.Asset("js/ks-minicart-quantity.js") %>?v=20261023-mini-quantity-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/ks-minicart-quantity.js") %>?v=20261205-qty-stepper-1b"></script>
         <asp:ContentPlaceHolder ID="ScriptsContent" runat="server" />
 
 </form>

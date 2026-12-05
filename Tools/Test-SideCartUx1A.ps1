@@ -65,7 +65,7 @@ function Test-Style([string]$css, [string]$master) {
             $m.Contains("#ksMiniCartCanvas .ks-mini-cart-costs > div {`n    display: flex;") -and
             $m.Contains("#ksMiniCartCanvas .ks-mini-quantity-editor label {`n    position: absolute;") -and
             $m.Contains("#ksMiniCartCanvas .ks-mini-cart-count {") -and
-            $master.Contains('ThemeManager.Asset("css/minicart-ui.css") & "?v=20261204-sidecart-ux-1a"'))
+            $master.Contains('ThemeManager.Asset("css/minicart-ui.css") & "?v=20261205-qty-stepper-1b"'))
 }
 
 $ascx = Read-Repo 'Public/ui/controls/MiniCart.ascx'
@@ -84,7 +84,7 @@ if ($script:failures -eq 0) {
     $moved = (Mutate $ascx '<p class="ks-mini-cart-total-note"><asp:Literal ID="litMiniVatNote" runat="server" /> Spedizione e pagamento nel checkout.</p>' '<p class="ks-mini-cart-total-note">Spedizione e pagamento nel checkout.</p>' 'M04a').Replace('<p class="ks-mini-quantity-status"', '<p><asp:Literal ID="litMiniVatNote" runat="server" /></p><p class="ks-mini-quantity-status"')
     Detected (Test-Markup $moved) 'M04 nota IVA fuori dal contenuto che si ricarica'
     Detected (Test-Code (Mutate $vb 'If ivaTipo = 1 Then Return "Prezzi IVA esclusa."' 'If ivaTipo = 1 Then Return "Prezzi IVA inclusa."' 'M05')) 'M05 dicitura IVA fissa'
-    Detected (Test-Style $css (Mutate $master '"?v=20261204-sidecart-ux-1a"' '"?v=20261119-compact-1a"' 'M06')) 'M06 versione del foglio invariata'
+    Detected (Test-Style $css (Mutate $master '"?v=20261205-qty-stepper-1b"' '"?v=20261119-compact-1a"' 'M06')) 'M06 versione del foglio invariata'
     Detected (Test-Markup (Mutate $ascx 'id="ksMiniCartLabel">Il tuo carrello <span' 'id="ksMiniCartLabel">Il tuo carrello</h5><p>Rivedi gli articoli prima di continuare.</p><h5 hidden><span' 'M07')) 'M07 frase fissa di nuovo'
 }
 
@@ -100,7 +100,7 @@ if ($Lab) {
   if(R(t).height>2*lh+1) res.bad.push('row'+i+':title'+Math.round(R(t).height));
   if(t.textContent.replace(/\s+/g,' ').trim().length<3) res.bad.push('row'+i+':notitle');
   var q=it.querySelector('[data-ks-mini-quantity-input]'), u=it.querySelector('[data-ks-mini-update]');
-  [q,u,it.querySelector('.ks-mini-remove')].forEach(function(e,j){if(e&&(R(e).width<43.9||R(e).height<43.9)) res.bad.push('row'+i+':small'+j);});
+  [q,u,it.querySelector('.ks-mini-remove')].forEach(function(e,j){if(e&&e.getClientRects().length&&(R(e).width<43.9||R(e).height<43.9)) res.bad.push('row'+i+':small'+j);});
   [].slice.call(it.querySelectorAll('.ks-mini-cart-costs dd')).forEach(function(d,j){if(R(d).height<10||d.scrollWidth>d.clientWidth+1) res.bad.push('row'+i+':cost'+j);});
   var ir=R(it); [].slice.call(it.children).forEach(function(ch,j){var r=R(ch); if(r.height>0&&(r.right>ir.right+0.5||r.left<ir.left-0.5)) res.bad.push('row'+i+':outside'+j);});
  });

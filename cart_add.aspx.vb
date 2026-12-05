@@ -187,6 +187,7 @@ Partial Class cart_add
         End If
 
         CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
+        If setAbsoluteQuantity Then CartMutationIdempotencyService.ClearProgressiveRequestIds(HttpContext.Current, "cart-set:mini:")
         StoreSingleFeedback(result)
         RedirectAfterPost(cartReturnUrl)
     End Sub

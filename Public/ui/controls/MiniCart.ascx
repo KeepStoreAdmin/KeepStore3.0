@@ -35,7 +35,7 @@
                 <asp:Repeater ID="rptMiniCart" runat="server">
                     <ItemTemplate>
                         <article class="ks-mini-cart-item">
-                            <a class="flex-shrink-0 ks-mini-product-link" href='<%# GetProductUrl(Eval("ArticoliId"), Eval("TCId")) %>' aria-label="Vai al prodotto">
+                            <a class="flex-shrink-0 ks-mini-product-link" href='<%# GetProductUrl(Eval("ArticoliId"), Eval("TCId")) %>' aria-label='<%# ProductLinkLabelAttr(Eval("Descrizione1")) %>'>
                                 <img class="rounded ks-mini-product-image" src='<%# GetProductImg(Eval("Img1")) %>' alt="" />
                             </a>
 
@@ -48,7 +48,7 @@
 
                             <div class="ks-mini-remove-wrap">
                                 <button type="submit" form="ksNativeCartForm" name="ksCartAction" value='<%# BuildRemoveCartActionValue(Eval("Id")) %>'
-                                    class="btn btn-sm btn-outline-secondary ks-mini-remove" title="Rimuovi articolo" aria-label="Rimuovi articolo"><span class="icon-close" aria-hidden="true"></span><span class="visually-hidden">Rimuovi articolo</span></button>
+                                    class="btn btn-sm btn-outline-secondary ks-mini-remove" title='<%# RemoveLabelAttr(Eval("Descrizione1")) %>' aria-label='<%# RemoveLabelAttr(Eval("Descrizione1")) %>'><span class="icon-close" aria-hidden="true"></span><span class="visually-hidden"><%# RemoveLabelText(Eval("Descrizione1")) %></span></button>
                             </div>
                             <%# RenderQuantityControl(Container.DataItem) %>
                             <dl class="ks-mini-cart-costs">

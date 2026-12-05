@@ -492,3 +492,67 @@
     font-variant-numeric: tabular-nums;
     vertical-align: middle;
 }
+
+/* KS-A04-SIDECART-QTY-STEPPER-1B (05/12/2026): quantita con "- N +" come nel carrello completo. I passi esistono nel markup
+   ma restano nascosti senza script (resta campo + "Aggiorna", il submit nativo); con lo script pronto (classe sul canvas,
+   che non viene ricreato) compaiono e "Aggiorna" si vede solo mentre il numero scritto e diverso dal carrello. */
+#ksMiniCartCanvas .ks-mini-step {
+    display: none;
+}
+
+#ksMiniCartCanvas.ks-mini-stepper-ready .ks-mini-step {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #73787d;
+    border-radius: 6px;
+    background: #fff;
+    color: #333e48;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+
+#ksMiniCartCanvas.ks-mini-stepper-ready .ks-mini-step:hover:not(:disabled) {
+    background: #f5f6f7;
+}
+
+#ksMiniCartCanvas.ks-mini-stepper-ready .ks-mini-step:focus-visible {
+    outline: 3px solid #004ec3;
+    outline-offset: 2px;
+}
+
+#ksMiniCartCanvas.ks-mini-stepper-ready .ks-mini-step:disabled {
+    border-color: #c4c7ca;
+    color: #8a9096;
+    cursor: not-allowed;
+}
+
+#ksMiniCartCanvas.ks-mini-stepper-ready .ks-mini-quantity-fields {
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#ksMiniCartCanvas.ks-mini-stepper-ready [data-ks-mini-quantity-input] {
+    width: 56px;
+    min-width: 56px;
+    padding-left: 4px;
+    padding-right: 4px;
+    text-align: center;
+}
+
+#ksMiniCartCanvas.ks-mini-stepper-ready .ks-mini-quantity-editor:not(.ks-mini-quantity-dirty) .ks-mini-quantity-update {
+    display: none;
+}
+
+/* Sotto 360 px la colonna del testo e stretta: "+" finirebbe sotto "Rimuovi", che sporge di 8 px nella riga della quantita. */
+@media (max-width: 359.98px) {
+    #ksMiniCartCanvas.ks-mini-stepper-ready .ks-mini-remove-wrap {
+        margin-bottom: 0;
+    }
+}

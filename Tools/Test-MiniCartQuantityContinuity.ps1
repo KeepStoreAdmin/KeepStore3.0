@@ -137,6 +137,11 @@ End Class
  Check 'real native cart-set field mapping' ($action['operation'] -eq 'cart-set' -and $action['id'] -eq '101' -and $action['tcid'] -eq '7' -and $action['qtyField'] -eq 'ksMiniQty_1' -and $html.Contains("form='ksNativeCartForm'"))
  Check 'native GUID and fresh stateless ID' ($action['requestId'] -match '^[a-f0-9]{32}$' -and $control.FixtureQuantity($row) -ne $html)
  Check 'product labels HTML encoded' (!$html.Contains('<tag>') -and $html.Contains('&lt;tag>') -and $html.Contains('&quot;sicuro&quot;'))
+ Check 'stepper - field + around the native submit, enabled above 1' ($html -match "<button type='button' class='ks-mini-step' data-ks-mini-step='-1' aria-label='Diminuisci[^']*&lt;tag>[^']*'><span[^>]*>&#8722;</span></button><textarea [^
+]*?data-ks-mini-quantity-input>2</textarea><button type='button' class='ks-mini-step' data-ks-mini-step='1' aria-label='Aumenta[^']*'><span[^>]*>\+</span></button><button type='submit' form='ksNativeCartForm'")
+ $one=Table;$r1=Add-Row $one 2 102 7 1 10 'Uno';$control.FixtureBind($one)
+ Check 'stepper minus disabled at 1' ($control.FixtureQuantity($r1) -match "data-ks-mini-step='-1' aria-label='[^']*' disabled>")
+ Check 'row labels name the product with fallback' ($control.RemoveLabelAttr('A "b" <c>') -eq 'Rimuovi A &quot;b&quot; &lt;c>' -and $control.RemoveLabelText('A <c>') -eq 'Rimuovi A &lt;c&gt;' -and $control.RemoveLabelAttr([DBNull]::Value) -eq 'Rimuovi articolo' -and $control.ProductLinkLabelAttr('  ') -eq 'Vai al prodotto' -and $control.ProductLinkLabelAttr('X') -eq 'Vai a X')
  $invalid=@(@{q=1.5;id=1;a=101},@{q=0;id=1;a=101},@{q=10000;id=1;a=101},@{q=2;id=0;a=101},@{q=2;id=1;a=0})
  foreach($case in $invalid){$t=Table;$r=Add-Row $t $case.id $case.a 7 $case.q 10 'Non standard';$control.FixtureBind($t);Check ('unsupported row readonly '+$case.q+':'+$case.id+':'+$case.a) ($control.FixtureQuantity($r).Contains('ks-mini-quantity-readonly'))}
  $duplicate=Table;$r=Add-Row $duplicate 100 101 7 2 10 'Duplicato';1..10|ForEach-Object{[void](Add-Row $duplicate (100+$_) (1000+$_) -1 1 5 'Altro')};[void](Add-Row $duplicate 1 101 7 1 10 'Duplicato nascosto')
@@ -155,6 +160,9 @@ End Class
     $expression=$m.Groups[1].Value
     if($expression -eq 'RenderQuantityControl(Container.DataItem)'){return $control.FixtureQuantity($r)}
     if($expression.StartsWith('BuildRemoveCartActionValue')){return $control.BuildRemoveCartActionValue($r.id)}
+    if($expression.StartsWith('RemoveLabelAttr')){return $control.RemoveLabelAttr($r.Descrizione1)}
+    if($expression.StartsWith('RemoveLabelText')){return $control.RemoveLabelText($r.Descrizione1)}
+    if($expression.StartsWith('ProductLinkLabelAttr')){return $control.ProductLinkLabelAttr($r.Descrizione1)}
     if($expression.StartsWith('GetProductUrl')){return ('/articolo.aspx?id='+$r.ArticoliId+'&amp;TCid='+$r.TCId)}
     if($expression.StartsWith('GetProductImg')){return '/fixture-product.svg'}
     if($expression.StartsWith('Server.HtmlEncode')){return [Web.HttpUtility]::HtmlEncode($r.Descrizione1)}
@@ -254,7 +262,7 @@ try{
    try{
     const target=page.locator(selector(f)),input=target.locator('[data-ks-mini-quantity-input]'),button=target.locator('[data-ks-mini-update]');
     check(f.Name+' '+width+' only10 rows and hidden notice',await page.locator('.ks-mini-cart-item').count()===10&&(await page.locator('.ks-mini-more-items').innerText()).includes('10 di 12'));
-    const metric=await page.evaluate(()=>{const c=document.getElementById('ksMiniCartCanvas'),b=c.querySelector('.offcanvas-body'),footer=c.querySelector('.ks-mini-cart-footer');return {overflow:document.documentElement.scrollWidth>innerWidth+1||c.scrollWidth>c.clientWidth+1,footer:footer.getBoundingClientRect().bottom<=innerHeight+1,scroll:b.scrollHeight>b.clientHeight,font:[document.body,c.querySelector('[data-ks-mini-quantity-input]'),c.querySelector('.ks-mini-quantity-editor label')].map(e=>getComputedStyle(e).fontFamily),targets:[...c.querySelectorAll('[data-ks-mini-update],[data-ks-mini-quantity-input],.ks-mini-remove,.ks-mini-cart-close')].map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height}))}});
+    const metric=await page.evaluate(()=>{const c=document.getElementById('ksMiniCartCanvas'),b=c.querySelector('.offcanvas-body'),footer=c.querySelector('.ks-mini-cart-footer');return {overflow:document.documentElement.scrollWidth>innerWidth+1||c.scrollWidth>c.clientWidth+1,footer:footer.getBoundingClientRect().bottom<=innerHeight+1,scroll:b.scrollHeight>b.clientHeight,font:[document.body,c.querySelector('[data-ks-mini-quantity-input]'),c.querySelector('.ks-mini-quantity-editor label')].map(e=>getComputedStyle(e).fontFamily),targets:[...c.querySelectorAll('[data-ks-mini-update],[data-ks-mini-step],[data-ks-mini-quantity-input],.ks-mini-remove,.ks-mini-cart-close')].filter(e=>e.getClientRects().length).map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height}))}});
     check(f.Name+' '+width+' mobile targets/footer/overflow',!metric.overflow&&metric.footer&&metric.scroll&&metric.targets.every(v=>v.w>=43.9&&v.h>=43.9));
     check(f.Name+' '+width+' globalArialfont',metric.font.every(font=>/^Arial\s*,\s*sans-serif$/i.test(font)));
     await input.fill('3');await input.focus();await page.evaluate(()=>{document.querySelector('#ksMiniCartCanvas .offcanvas-body').scrollTop=35});
@@ -265,7 +273,8 @@ try{
     check(f.Name+' '+width+' authoritative snapshot and counters',await target.locator('[data-ks-mini-quantity-input]').inputValue()==='3'&&(await page.evaluate(()=>{const n=[...document.querySelectorAll('[data-ks-cart-count]')];return n.length>=2&&n.every(e=>e.textContent.trim()==='14')})));
     const restored=await page.evaluate(()=>({focus:document.activeElement.hasAttribute('data-ks-mini-quantity-input'),scroll:document.querySelector('#ksMiniCartCanvas .offcanvas-body').scrollTop,open:document.getElementById('ksMiniCartCanvas').classList.contains('show')}));
     check(f.Name+' '+width+' drawer focus and scroll continuity',restored.focus&&Math.abs(restored.scroll-35)<=1&&restored.open);
-    await target.locator('[data-ks-mini-update]').click();await page.waitForTimeout(30);
+    check(f.Name+' '+width+' stepper ready, Aggiorna hidden until edited',await page.evaluate(()=>document.getElementById('ksMiniCartCanvas').classList.contains('ks-mini-stepper-ready'))&&await target.locator('[data-ks-mini-step="1"]').isVisible()&&!await target.locator('[data-ks-mini-update]').isVisible());
+    await target.locator('[data-ks-mini-update]').evaluate(e=>e.click());await page.waitForTimeout(30);
     check(f.Name+' '+width+' unchanged quantity noPOST',(await page.evaluate(()=>window.__miniTrace.posts.length))===1);
     await page.screenshot({path:path.join(dir,f.Name+'-'+width+'.png'),fullPage:true});
    }finally{await ctx.close()}
@@ -295,6 +304,7 @@ try{
   await target.locator('[data-ks-mini-quantity-input]').press('Enter');
   await native.page.waitForTimeout(50);
   check('noJS Enter draft cannot submit unrelated shared-form actions',native.nativeBody()==='');
+  check('noJS steps hidden and native Aggiorna visible',!await target.locator('[data-ks-mini-step="1"]').isVisible()&&await target.locator('[data-ks-mini-update]').isVisible());
   await target.locator('[data-ks-mini-quantity-input]').fill('3');
   await Promise.all([native.page.waitForURL('**/fixture'),target.locator('[data-ks-mini-update]').click()]);
   const body=new URLSearchParams(native.nativeBody()),action=new URLSearchParams(body.get('ksCartAction'));

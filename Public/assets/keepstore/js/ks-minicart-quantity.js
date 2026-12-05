@@ -10,6 +10,8 @@
   var generation = 0;
   var controller = null;
   var lockedControls = [];
+  // SIDECART-QTY-STEPPER-1B: i passi "-"/"+" sono type=button senza form, quindi vanno nominati qui per essere bloccati.
+  var lockSelector = 'button[form="ksNativeCartForm"],[data-ks-mini-quantity-input],[data-ks-mini-step]';
 
   function quantity(value) {
     var text = String(value == null ? '' : value).trim();
@@ -35,7 +37,7 @@
   }
 
   function lockControls() {
-    var controls = canvas.querySelectorAll('button[form="ksNativeCartForm"],[data-ks-mini-quantity-input]');
+    var controls = canvas.querySelectorAll(lockSelector);
     Array.prototype.forEach.call(controls, function (control) {
       lockedControls.push({ node: control, disabled: control.disabled });
       control.disabled = true;
@@ -50,10 +52,24 @@
     lockedControls = [];
     canvas.removeAttribute('aria-busy');
     if (blocked) {
-      Array.prototype.forEach.call(canvas.querySelectorAll('button[form="ksNativeCartForm"],[data-ks-mini-quantity-input]'), function (control) {
+      Array.prototype.forEach.call(canvas.querySelectorAll(lockSelector), function (control) {
         control.disabled = true;
       });
     }
+  }
+
+  // Un contenuto del cassetto ricreato da fuori (aggiunta da una scheda) durante l'invio o dopo un esito incerto arriva
+  // con i controlli attivi: si bloccano anche quelli, ricordando lo stato d'origine per lo sblocco. Lo snapshot di questo
+  // script arriva qui dopo busy = false (microtask), quindi non viene toccato.
+  function lockReplacedControls() {
+    if (!busy && !blocked) return;
+    Array.prototype.forEach.call(canvas.querySelectorAll(lockSelector), function (control) {
+      if (busy && !lockedControls.some(function (item) { return item.node === control; })) {
+        lockedControls.push({ node: control, disabled: control.disabled });
+      }
+      control.disabled = true;
+    });
+    if (busy) canvas.setAttribute('aria-busy', 'true');
   }
 
   function sameOriginEndpoint(raw, filename) {
@@ -104,7 +120,8 @@
     var body = canvas.querySelector('.offcanvas-body');
     var active = document.activeElement;
     return { scrollTop: body ? body.scrollTop : 0, scrollLeft: body ? body.scrollLeft : 0,
-      active: active, inputFocused: active === target.input, buttonFocused: active === target.button };
+      active: active, inputFocused: active === target.input, buttonFocused: active === target.button,
+      stepFocused: active && active.matches && active.matches('[data-ks-mini-step]') ? active.getAttribute('data-ks-mini-step') : null };
   }
 
   function restoreView(view, target, restoreFocus) {
@@ -115,7 +132,19 @@
       for (var i = 0; i < wrappers.length; i += 1) {
         if (identity(wrappers[i].getAttribute('data-ks-id'), false) !== target.id ||
             identity(wrappers[i].getAttribute('data-ks-tcid'), true) !== target.tcid) continue;
-        focus = wrappers[i].querySelector(view.inputFocused ? '[data-ks-mini-quantity-input]' : '[data-ks-mini-update]');
+        if (view.stepFocused) {
+          // Stesso passo della stessa riga; se ora e al limite (disabilitato), l'altro passo: mai il campo (tastiera).
+          focus = wrappers[i].querySelector('[data-ks-mini-step="' + view.stepFocused + '"]');
+          if (!focus || focus.disabled) focus = wrappers[i].querySelector('[data-ks-mini-step="' + (view.stepFocused === '1' ? '-1' : '1') + '"]');
+        } else if (view.inputFocused) {
+          focus = wrappers[i].querySelector('[data-ks-mini-quantity-input]');
+        } else {
+          focus = wrappers[i].querySelector('[data-ks-mini-update]');
+          if (canvas.classList.contains('ks-mini-stepper-ready')) {
+            focus = wrappers[i].querySelector('[data-ks-mini-step="1"]:not(:disabled)') ||
+              wrappers[i].querySelector('[data-ks-mini-step="-1"]:not(:disabled)') || focus;
+          }
+        }
         break;
       }
       if (!focus || focus.disabled) focus = canvas.querySelector('[data-ks-cart-full-link]') || canvas.querySelector('[data-bs-dismiss="offcanvas"]');
@@ -200,7 +229,7 @@
           if (token !== generation) return;
           var matches = requestedQuantityPresent(data, target);
           var active = document.activeElement;
-          var restoreFocus = (view.inputFocused || view.buttonFocused) &&
+          var restoreFocus = (view.inputFocused || view.buttonFocused || view.stepFocused) &&
             (active === view.active || active === document.body || active === canvas);
           if (!window.KeepStoreCartStateApi.applyAuthoritativeResponse(data)) throw new Error('Invalid MiniCart snapshot');
           // The snapshot supplies fresh native action IDs. No POST is retried here.
@@ -221,7 +250,7 @@
       }).catch(function () {
         if (token !== generation) return;
         var active = document.activeElement;
-        var restoreFocus = (view.inputFocused || view.buttonFocused) &&
+        var restoreFocus = (view.inputFocused || view.buttonFocused || view.stepFocused) &&
           (active === view.active || active === document.body || active === canvas);
         blocked = true;
         busy = false;
@@ -229,6 +258,43 @@
         restoreView(view, target, restoreFocus);
         showStatus('error', 'Non è possibile confermare il carrello. Apri il carrello completo per verificare prima di riprovare.');
       });
+  }
+
+  // Riga modificata: "Aggiorna" compare (CSS) solo se il numero scritto e diverso dalla quantita del carrello; i limiti
+  // dei passi seguono il numero scritto se valido. Nessun salvataggio qui: solo Invio o "Aggiorna" salvano un numero
+  // scritto, cosi un tocco successivo su "+" o "Rimuovi" non viene assorbito da un invio partito all'uscita dal campo.
+  function syncRow(wrapper) {
+    var input = wrapper && wrapper.querySelector('[data-ks-mini-quantity-input]');
+    if (!input) return;
+    var current = quantity(wrapper.getAttribute('data-ks-quantity'));
+    var typed = quantity(input.value);
+    var dirty = input.value.trim() !== String(current);
+    wrapper.classList.toggle('ks-mini-quantity-dirty', dirty);
+    if (busy || blocked) return;
+    var base = typed === null ? current : typed;
+    var minus = wrapper.querySelector('[data-ks-mini-step="-1"]');
+    var plus = wrapper.querySelector('[data-ks-mini-step="1"]');
+    if (minus && base !== null) minus.disabled = base <= 1;
+    if (plus && base !== null) plus.disabled = base >= 9999;
+  }
+
+  // Un passo = numero scritto (se valido, altrimenti quello del carrello) +/- 1, inviato con la stessa azione cart-set di
+  // "Aggiorna". Nessuna coda: durante un invio o dopo un esito incerto il tocco non cambia nulla.
+  function stepQuantity(step) {
+    if (busy || blocked || !step || step.disabled) return;
+    var wrapper = step.closest('[data-ks-mini-quantity]');
+    var input = wrapper && wrapper.querySelector('[data-ks-mini-quantity-input]');
+    var update = wrapper && wrapper.querySelector('[data-ks-mini-update]');
+    if (!input || !update) return;
+    var delta = step.getAttribute('data-ks-mini-step') === '1' ? 1 : -1;
+    var base = quantity(input.value);
+    if (base === null) base = quantity(wrapper.getAttribute('data-ks-quantity'));
+    if (base === null) return;
+    var next = Math.min(9999, Math.max(1, base + delta));
+    if (next === base) return;
+    input.value = String(next);
+    submit(update);
+    if (!busy) syncRow(wrapper);
   }
 
   function initialize() {
@@ -241,10 +307,20 @@
         typeof window.KeepStoreCartStateApi.applyAuthoritativeResponse !== 'function') return;
 
     canvas.addEventListener('click', function (event) {
+      var step = event.target && event.target.closest ? event.target.closest('[data-ks-mini-step]') : null;
+      if (step && canvas.contains(step)) {
+        event.preventDefault();
+        stepQuantity(step);
+        return;
+      }
       var button = event.target && event.target.closest ? event.target.closest('[data-ks-mini-update]') : null;
       if (!button || !canvas.contains(button)) return;
       event.preventDefault();
       submit(button);
+    });
+    canvas.addEventListener('input', function (event) {
+      if (!event.target.matches || !event.target.matches('[data-ks-mini-quantity-input]')) return;
+      syncRow(event.target.closest('[data-ks-mini-quantity]'));
     });
     canvas.addEventListener('keydown', function (event) {
       if (event.key !== 'Enter' || !event.target.matches('[data-ks-mini-quantity-input]')) return;
@@ -274,6 +350,13 @@
         showStatus('error', 'Esito dell’aggiornamento non confermato. Apri il carrello completo per verificare prima di riprovare.');
       }
     });
+    var content = canvas.querySelector('.ks-mini-cart-content');
+    if (content && typeof window.MutationObserver === 'function') {
+      new window.MutationObserver(lockReplacedControls).observe(content, { childList: true });
+    }
+    // Solo con lo script pronto i passi compaiono e "Aggiorna" resta nascosto finche il numero non viene cambiato a mano;
+    // senza script (o configurazione non valida) restano campo + "Aggiorna", il submit nativo.
+    if (configuration()) canvas.classList.add('ks-mini-stepper-ready');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize);
