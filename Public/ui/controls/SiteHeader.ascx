@@ -163,7 +163,7 @@
                                 <i class="icon icon-arrow-down"></i>
                             </a>
                             <nav class="category-menu sub-menu-container ks-header-catalog-menu" aria-label="Catalogo completo">
-                                <div id="ksDesktopCategoryMenu" class="menu-category-menu-container ks-header-catalog-wrapper">
+                                <div id="ksDesktopCategoryMenu" class="menu-category-menu-container ks-header-catalog-wrapper"<%= DesktopMenuAttributes %>>
                                     <ul class="megamenu ks-header-catalog-list">
                                         <asp:Literal ID="litDesktopCatalogMegaMenu" runat="server" EnableViewState="false" />
                                     </ul>

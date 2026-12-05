@@ -875,6 +875,70 @@
       });
     }
   }
+  // SITE-PERF-2B: pannelli del menu Catalogo del computer da catalog-menu.ashx (una volta, poi dalla cache del browser).
+  // Solo da 1200 px (sotto il menu del computer non si vede): in quiete dopo il caricamento o al primo passaggio sul menu.
+  // Le voci dei settori sono gia nella pagina, quindi il menu resta utilizzabile anche prima dell'arrivo o se fallisce.
+  function bindDesktopMegaMenuLoader() {
+    var host = document.getElementById('ksDesktopCategoryMenu');
+    if (!host || host.__ksMenuLoaderBound || !window.fetch || !window.matchMedia) return;
+    var src = host.getAttribute('data-ks-menu-src');
+    if (!src) return;
+    host.__ksMenuLoaderBound = true;
+    var wide = window.matchMedia('(min-width: 1200px)');
+    var state = 0;
+    function setPath(link, current) {
+      link.setAttribute('data-ks-current-path', current ? 'current' : 'ancestor');
+      if (current) link.setAttribute('aria-current', 'location');
+    }
+    function markPath() {
+      var sector = host.getAttribute('data-ks-scope-sector'), category = host.getAttribute('data-ks-scope-category');
+      var tipology = host.getAttribute('data-ks-scope-tipology');
+      if (!/^\d+$/.test(sector || '') || !/^\d+$/.test(category || '')) return;
+      var item = q(host, '.ks-header-catalog-sector[data-sector-id="' + sector + '"]');
+      var link = item && q(item, ':scope > .ks-header-sector-panel a[data-ks-category-id="' + category + '"]');
+      if (!link) return;
+      var hasTipology = /^\d+$/.test(tipology || '');
+      setPath(link, !hasTipology);
+      if (!hasTipology) return;
+      var block = link.closest('.ks-header-catalog-category-block');
+      var tip = block && q(block, 'a[data-ks-tipology-id="' + tipology + '"]');
+      if (tip) setPath(tip, true);
+    }
+    function insert(html) {
+      var tpl = document.createElement('template');
+      tpl.innerHTML = html;
+      all(tpl.content, '.ks-header-sector-panel[data-sector-id]').forEach(function (panel) {
+        var id = panel.getAttribute('data-sector-id');
+        if (!/^\d+$/.test(id || '')) return;
+        var item = q(host, '.ks-header-catalog-sector[data-sector-id="' + id + '"]');
+        if (item && !q(item, ':scope > .ks-header-sector-panel')) item.appendChild(panel);
+      });
+      markPath();
+      host.setAttribute('data-ks-menu-loaded', '1');
+    }
+    function load() {
+      if (state !== 0 || !wide.matches) return;
+      state = 1;
+      window.fetch(src, { credentials: 'same-origin' }).then(function (response) {
+        if (!response.ok) throw new Error('menu ' + response.status);
+        return response.text();
+      }).then(function (html) { insert(html); state = 2; }, function () { state = 0; });
+    }
+    function schedule() {
+      if (!wide.matches) return;
+      if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 3000 });
+      else window.setTimeout(load, 1200);
+    }
+    var item = host.closest('.ks-header-catalog-item');
+    if (item) {
+      item.addEventListener('mouseenter', load);
+      item.addEventListener('focusin', load);
+    }
+    if (wide.addEventListener) wide.addEventListener('change', schedule);
+    else if (wide.addListener) wide.addListener(schedule);
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule);
+  }
   function bindMobileCatalogPanels() {
     var drawer = document.getElementById('mobileMenu');
     if (!drawer || drawer.__ksPanelsBound || !window.bootstrap || !bootstrap.Collapse) return;
@@ -1027,6 +1091,7 @@
     bindHeaderSearch();
     bindGlobalSubmitGuard();
     bindCatalogNavigation();
+    bindDesktopMegaMenuLoader();
     bindMobileCatalogPanels();
     applyRankingOnCatalog();
     initHomeMarketplace();
@@ -1035,7 +1100,7 @@
   window.KSRecent = { read: readMergedRecent, push: updateRecent };
   window.KSMarketplaceSearch = { endpoint: SEARCH_ENDPOINT, refresh: function () { bindHeaderSearch(); initHomeMarketplace(); } };
   onReady(boot);
-  window.setTimeout(function () { try { bindHeaderSearch(); bindCatalogNavigation(); bindMobileCatalogPanels(); initHomeMarketplace(); } catch (err) {} }, 700);
+  window.setTimeout(function () { try { bindHeaderSearch(); bindCatalogNavigation(); bindDesktopMegaMenuLoader(); bindMobileCatalogPanels(); initHomeMarketplace(); } catch (err) {} }, 700);
   if (window.matchMedia) {
     var mobileCatalogViewport = window.matchMedia('(max-width: 1199px)');
     if (mobileCatalogViewport.addEventListener) mobileCatalogViewport.addEventListener('change', bindMobileCatalogPanels);

@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PERF-2B — 05/12/2026 — SOURCE (menu Catalogo del computer scaricato una volta)
+
+**Esito: A. Livello L (intestazione di ogni pagina, cache pubblica), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): ogni pagina portava il menu del computer (139 KB) e quello del telefono (161 KB), dal 39 al 73% dell'HTML; il server online non comprime nulla (HOME 609.558 B anche con `gzip` richiesto).
+**Fatto.** La pagina scrive solo i settori (link, settore corrente e percorso dal server, nuovo `App_Code/CatalogMegaMenuRenderer.vb`); i pannelli con categorie e tipologie arrivano da `catalog-menu.ashx` (senza sessione, `public, immutable` solo con la versione = impronta SHA-256 del contenuto, altrimenti `no-store`, `noindex`); `ks-page-flags.js` li chiede solo da 1200 px, in quiete o al primo passaggio sul menu, li inserisce e segna categoria e tipologia correnti dagli id risolti dal server. Telefono invariato.
+**Revisioni.** Scartati H1 (anche il telefono: registro dei pannelli non ricostruibile) e H5 (menu sbagliato). Accolti i BLOCCANTI di entrambi (versione legata al contenuto, confine della cache, parita del percorso) e il piano di Opus, ristretto ai soli pannelli: il menu resta utilizzabile prima dell'arrivo o se il frammento fallisce. Rimandati: compressione IIS (PO), menu del telefono, carrello laterale ed elenchi della ricerca nel ViewState (riga SITE-PERF-2B2).
+**Prove.** `Tools/Test-SitePerf2B.ps1`: 9 controlli di sorgente con 5 mutanti (rosso sulla stable 1c1355f9), 40 nel LAB: 7 pagine senza pannelli nell'HTML (HOME 609.704 -> 465.095 B), menu dopo l'inserimento uguale alla stable (729 link, percorso corrente su categoria e tipologia), una sola richiesta di rete in 7 pagine, intestazioni, passaggio vero del mouse, frammento bloccato con settori cliccabili, nessuna richiesta a 390. Limiti: un solo database sul LAB, nessun lettore di schermo vero.
+
 ## PDP-RELATED-UNAVAILABLE-BUY-1A — 05/12/2026 — SOURCE («Acquista» spento nei riquadri della scheda prodotto)
 
 **Esito: A. Livello L (pulsanti del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): nei «Simili» di 10704 9 schede «Non disponibile» su 10 con il carrello attivo, 12229 nei «Visti di recente» della 19913 attivo; il clic tornava con «Prodotto non aggiunto».

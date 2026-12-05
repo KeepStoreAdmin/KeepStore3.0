@@ -35,7 +35,7 @@ function Test-Source($t) {
     if ($master -notmatch '<span class="old-price text-main-2" id="ksQuickViewOldPriceWrap" hidden><span class="visually-hidden">Prezzo precedente: </span><span id="ksQuickViewOldPrice"></span></span>') { $bad.Add('S1 manca il prezzo precedente dell''anteprima (nascosto, con etichetta)') }
     if ($js -notmatch '\.ks-suggest-price\{[^}]*color:var\(--ks-price-normal,#000\)') { $bad.Add('S2 il prezzo dei suggerimenti non usa il colore del prezzo normale') }
     if ($js -match '\.ks-suggest-price\{[^}]*#b0001f') { $bad.Add('S2 rosso fisso nel prezzo dei suggerimenti') }
-    if ($master -notmatch 'js/ks-page-flags\.js"\) %>\?v=(?:20261122-price-states-1b|20261204-mobile-nav-flow-1a)') { $bad.Add('S3 versione dello script dei suggerimenti non aggiornata') }
+    if ($master -notmatch 'js/ks-page-flags\.js"\) %>\?v=(?:20261122-price-states-1b|20261204-mobile-nav-flow-1a|20261205-site-perf-2b)') { $bad.Add('S3 versione dello script dei suggerimenti non aggiornata') }
     if (-not $pj.Contains("price.className = 'ks-price-state--' + state;")) { $bad.Add('S4 lo script non assegna per intero la classe di stato del prezzo') }
     $i = $pj.IndexOf('function setQuickViewPrice'); $body = $(if ($i -ge 0) { $pj.Substring($i, [Math]::Min(900, $pj.Length - $i)) } else { '' })
     if ($body -match 'text-primary|parseFloat|toFixed|Number\(') { $bad.Add('S4 lo script usa una classe generica o calcola importi nel browser') }

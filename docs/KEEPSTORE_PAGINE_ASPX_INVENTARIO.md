@@ -6,7 +6,7 @@ Inventario prodotto dal task `KS-GOV-TEAM-1A` (sottoagente in sola lettura, base
 
 ## Inventario (Inventario pagine e controlli (sola lettura, 2026-11-29))
 
-Totale 99 file (aspx/ashx/master/ascx, radice e sottocartelle, esclusi Tools, Bin, obj, .claude, .ai-review). Metodo: link in ingresso cercati per nome file in .vb/.aspx/.ascx/.master/.js/.config/Global.asax, **escludendo** le liste bianche `StorefrontReturnUrlPolicy.vb`, `PostLoginReturnUrlPolicy.vb`, `StorefrontCanonicalHostPolicy.vb`, `KeepStoreConsent.vb`, `KeepStoreContentSecurityPolicy.vb` (elencano molte pagine ma non sono link). Interruttori appSettings del sito: `KeepStore.StaySignedIn.Enabled`, `KeepStore.HardeningModule.Enabled`, `KeepStore.Sitemap.*`; altri interruttori sono sui dati (flag per azienda in tabella: Groupon/Coupon, feed, pixel, widget Google). Colonna prova = file:riga o conteggio link in ingresso (n. file che citano la pagina).
+Totale 100 file (aspx/ashx/master/ascx, radice e sottocartelle, esclusi Tools, Bin, obj, .claude, .ai-review). Metodo: link in ingresso cercati per nome file in .vb/.aspx/.ascx/.master/.js/.config/Global.asax, **escludendo** le liste bianche `StorefrontReturnUrlPolicy.vb`, `PostLoginReturnUrlPolicy.vb`, `StorefrontCanonicalHostPolicy.vb`, `KeepStoreConsent.vb`, `KeepStoreContentSecurityPolicy.vb` (elencano molte pagine ma non sono link). Interruttori appSettings del sito: `KeepStore.StaySignedIn.Enabled`, `KeepStore.HardeningModule.Enabled`, `KeepStore.Sitemap.*`; altri interruttori sono sui dati (flag per azienda in tabella: Groupon/Coupon, feed, pixel, widget Google). Colonna prova = file:riga o conteggio link in ingresso (n. file che citano la pagina).
 Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 
 ## Catalogo, ricerca, HOME
@@ -19,6 +19,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | articolix.aspx | vecchia scheda articolo (HTTP 500) | PONTE | ritirata il 29/11/2026: risponde sempre 410 (`App_Code/KeepStoreRetiredPage.vb`), codice tolto (task LEGACY-PAGES-CLEANUP-1A, PR 709) | 2026-11-29 | tenere il ponte |
 | compare.aspx | confronto prodotti | ATTIVA | Page.master, catalog_cart_async.aspx.vb | 2026-11-22 | tenere |
 | compare-commercial-snapshot.ashx | JSON prezzi commerciali del confronto | ATTIVA | compare.aspx | 2026-10-11 | tenere |
+| catalog-menu.ashx | pannelli del menu Catalogo del computer (categorie e tipologie), senza sessione, memorizzabile con la versione giusta | ATTIVA | `SiteHeader.ascx.vb` (`data-ks-menu-src`), `ks-page-flags.js` (task SITE-PERF-2B) | 2026-12-05 | tenere |
 | search_suggest.aspx | suggerimenti di ricerca (JSON) | ATTIVA | Default.aspx, ks-page-flags.js, ks-shopping-guide.js | 2026-10-21 | tenere |
 | search_complete.aspx | ricerca avanzata ritirata, 301 verso catalogo | PONTE | search_complete.aspx:1-10 (301/303); 0 link | 2026-11-15 | eliminare con ponte: gia deciso, vedi START_HERE ("cancellare .vb") |
 | promozioni.aspx | shim 301 verso `articoli.aspx?inpromo=1` | PONTE | promozioni.aspx.vb:18-19; Blueprint:524 | 2026-09-16 | tenere (ponte per segnalibri) |
@@ -160,7 +161,7 @@ Nota: per i cinque controlli i "link in ingresso" si basano su registrazione `<%
 
 ## Conteggio per stato
 
-ATTIVA 52, PONTE 5 (search_complete, promozioni, promo, promo_in_scadenza, pay_your_orders; piu export_amazon = 6), DORMIENTE 11 (coupon/Groupon), LEGACY 17, DUPLICATO 5 (art_stampabile, cambiapassword, export, export_csv, codebar.ashx), INCERTO 3 (main, datiutente, ProductDetailView) (conteggi arrotondati sulle righe sopra; PONTE = 6 con export_amazon).
+ATTIVA 53, PONTE 5 (search_complete, promozioni, promo, promo_in_scadenza, pay_your_orders; piu export_amazon = 6), DORMIENTE 11 (coupon/Groupon), LEGACY 17, DUPLICATO 5 (art_stampabile, cambiapassword, export, export_csv, codebar.ashx), INCERTO 3 (main, datiutente, ProductDetailView) (conteggi arrotondati sulle righe sopra; PONTE = 6 con export_amazon).
 
 ## Duplicati e legacy: proposta
 
