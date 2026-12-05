@@ -699,7 +699,7 @@
                 <asp:TemplateField ShowHeader="False">
                     <ItemTemplate>
                         <ccwc:RadioButton ID="rbSpedizione" runat="server" AutoPostBack="True" Checked='false'
-                            GroupName="spedizione" Value='<%#: Eval("Id") %>' aria-label='<%#: Eval("Descrizione") %>' />
+                            GroupName="spedizione" Value='<%#: Eval("Id") %>' aria-label='<%# Eval("Descrizione") %>' />
                     </ItemTemplate>
                     <ItemStyle CssClass="ks-option-select" HorizontalAlign="Left" VerticalAlign="Middle" />
                 </asp:TemplateField>
@@ -825,7 +825,7 @@
                 <asp:TemplateField HeaderText="Seleziona">
                     <ItemTemplate>
                         <ccwc:radiobutton id="rbSpedizione" runat="server" autopostback="True" checked='false'
-                            groupname="spedizione" value='<%#: Eval("Id") %>' aria-label='<%#: Eval("Descrizione") %>'></ccwc:radiobutton>
+                            groupname="spedizione" value='<%#: Eval("Id") %>' aria-label='<%# Eval("Descrizione") %>'></ccwc:radiobutton>
                     </ItemTemplate>
                     <ItemStyle CssClass="ks-option-select" />
                 </asp:TemplateField>
@@ -996,7 +996,7 @@
 							<asp:TemplateField HeaderText="sel">
 								<ItemTemplate>
 									<ccwc:radiobutton id="rbPagamento" runat="server" checked='<%#: Eval("Predefinito") %>'
-										groupname="pagamento" value='<%# eval("id") %>' AutoPostBack="True" aria-label='<%#: Eval("Descrizione") %>'></ccwc:radiobutton>
+										groupname="pagamento" value='<%# eval("id") %>' AutoPostBack="True" aria-label='<%# Eval("Descrizione") %>'></ccwc:radiobutton>
 								</ItemTemplate>
                                 <ItemStyle CssClass="ks-option-select" />
 							</asp:TemplateField>

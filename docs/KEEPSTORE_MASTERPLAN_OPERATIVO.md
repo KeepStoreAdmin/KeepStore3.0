@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CART-ARIA-ENCODE-1A — 05/12/2026 — SOURCE (nome di vettori e pagamenti codificato una volta)
+
+**Esito: A. Livello L (carrello e riepilogo della conferma), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, browser): con una descrizione «KS all'indirizzo città & "co" <24h>» il nome del radio era «KS all&#39;indirizzo citt&#224; &amp; ...»: il radio `ConwayControls.Web.RadioButton` codifica da solo gli attributi e `<%#:` lo faceva una seconda volta. Dati di taikun tutti ASCII (latente per le altre aziende).
+**Fatto.** `carrello.aspx`: `aria-label='<%# Eval("Descrizione") %>'` sui tre radio (vettori promo, vettori, pagamenti). Riepilogo della conferma invariato con `HtmlDecode`, che accetta anche il ViewState di una pagina aperta prima del rilascio (i pagamenti non vengono rilegati prima della conferma).
+**Revisioni.** ChatGPT e Opus concordi sulla causa, sul binding grezzo, sul rischio del ViewState dei pagamenti e sull'oracolo da rafforzare (riepilogo a confronto esatto, ripristino del LAB per HEX, mappa per griglia). Scartati: togliere `HtmlDecode` (vedi sopra), identita del LAB «bloccante» (lo strumento collega solo il LAB). Rimandato: togliere l'`aria-label` (le `<label for>` danno gia il nome).
+**Prove.** `Tools/Test-CartMethodNames.ps1`: 3 controlli e 5 mutanti; LAB 8 controlli (nomi dall'albero di accessibilita di Edge, riepilogo, descrizioni rimesse identiche). `Test-HeadingLevels` aveva reso il LAB non compilabile: aggiunti i due file TikTok mancanti; corretta la riga di `Test-CartShippingNumericRead` fra i fallimenti noti (PR 766: era il LAB non compilabile; il test e invece intermittente, 36 casi su 36 verdi). Limiti: LAB azienda 1, nessun lettore di schermo vero.
+
 ## CART-REMOVE-NAMES-1A — 05/12/2026 — SOURCE (nomi dei controlli di riga del carrello completo)
 
 **Esito: A. Livello L (pagina del carrello, nessuna logica cambia), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): su ogni riga «Rimuovi articolo», «Diminuisci quantità», «Aumenta quantità», «Quantità articolo», «Aggiorna», uguali per tutti i prodotti.
