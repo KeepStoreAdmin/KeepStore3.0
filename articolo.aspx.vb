@@ -115,6 +115,9 @@ Partial Class articolo
         Public Property IsAvailable As Boolean
         Public Property PriceValue As Nullable(Of Decimal)
         Public Property OldPriceValue As Nullable(Of Decimal)
+        ' PDP-BUNDLE-TOTAL-1A: giacenza netta (la stessa del carrello) e offerte risolte senza errore tecnico, per il gruppo «Spesso acquistati insieme».
+        Public Property AvailableQty As Decimal
+        Public Property PromotionResolved As Boolean
         Public Property IsCurrent As Boolean
         Public Property BusinessKey As String
         Public Property AddToCartUrl As String
@@ -458,17 +461,20 @@ Partial Class articolo
     End Sub
 
     Private Sub BindBundleProducts(row As DataRow, companionItems As List(Of RelatedItem), compatibleItems As List(Of RelatedItem), linkedItems As List(Of RelatedItem), manualRelated As List(Of RelatedItem), similarItems As List(Of RelatedItem))
+        ' PDP-BUNDLE-TOTAL-1A: «Acquista tutti» passa al carrello un lotto tutto-o-niente (CartMutationService): un solo articolo
+        ' senza prezzo, con offerte in errore o senza giacenza fa rifiutare tutto il gruppo. Nel gruppo entrano quindi solo articoli
+        ' acquistabili, a partire da questo: se questo non lo e, la sezione non c'e. Le fonti si filtrano su copie, perche le stesse
+        ' liste alimentano anche Simili e Correlati. Il carrello resta l'autorita: al clic ricontrolla prezzo e giacenza.
         Dim bundleItems As New List(Of RelatedItem)()
         Dim currentItem As RelatedItem = BuildCurrentRelatedItem(row)
-        If currentItem IsNot Nothing Then
+        If IsBundlePurchasable(currentItem) Then
             bundleItems.Add(currentItem)
+            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(companionItems), 4)
+            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(compatibleItems), 3)
+            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(linkedItems), 3)
+            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(manualRelated), 3)
+            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(similarItems), 3)
         End If
-
-        AddUniqueRelatedItems(bundleItems, companionItems, 4)
-        AddUniqueRelatedItems(bundleItems, compatibleItems, 3)
-        AddUniqueRelatedItems(bundleItems, linkedItems, 3)
-        AddUniqueRelatedItems(bundleItems, manualRelated, 3)
-        AddUniqueRelatedItems(bundleItems, similarItems, 3)
 
         rptBundle.DataSource = bundleItems
         rptBundle.DataBind()
@@ -491,6 +497,39 @@ Partial Class articolo
         End If
         Session("ks_product_bundle_cart_items") = cartItems
     End Sub
+
+    ' Acquistabile come parte del gruppo: prezzo positivo, offerte risolte senza errore tecnico (il carrello rifiuterebbe) e
+    ' giacenza netta per un pezzo in piu di quelli gia nel carrello (OrderInventoryAvailabilityService.AreCartIncreasesAvailable).
+    Private Function IsBundlePurchasable(it As RelatedItem) As Boolean
+        If it Is Nothing OrElse it.Id <= 0 Then Return False
+        Return IsBundlePurchasable(it, BundleCartQuantity(it))
+    End Function
+
+    Private Shared Function IsBundlePurchasable(it As RelatedItem, cartQuantity As Decimal) As Boolean
+        Return it IsNot Nothing AndAlso it.Id > 0 AndAlso
+               it.PriceValue.HasValue AndAlso it.PriceValue.Value > 0D AndAlso
+               it.PromotionResolved AndAlso
+               it.AvailableQty >= Decimal.Add(Math.Max(0D, cartQuantity), 1D)
+    End Function
+
+    Private Shared Function BundleCartQuantity(it As RelatedItem) As Decimal
+        Try
+            Return CartStateSnapshotProvider.GetCurrent(HttpContext.Current).GetQuantity(it.Id, it.Tcid)
+        Catch
+            ' Stato del carrello illeggibile: nessun articolo nel gruppo (il lotto non si potrebbe garantire).
+            Return Decimal.MaxValue - 1D
+        End Try
+    End Function
+
+    ' Copia filtrata della fonte: la lista originale resta intatta per le altre sezioni.
+    Private Function PurchasableBundleItems(source As List(Of RelatedItem)) As List(Of RelatedItem)
+        Dim result As New List(Of RelatedItem)()
+        If source Is Nothing Then Return result
+        For Each it As RelatedItem In source
+            If IsBundlePurchasable(it) Then result.Add(it)
+        Next
+        Return result
+    End Function
 
     Private Sub BindProductCarousel(holder As PlaceHolder, repeater As Repeater, items As List(Of RelatedItem))
         If items Is Nothing OrElse items.Count = 0 Then
@@ -517,14 +556,15 @@ Partial Class articolo
         Dim brandName As String = FirstNonEmpty(GetRowString(row, "MarcheDescrizione"), GetRowString(row, "Marca"))
         Dim categoryName As String = BuildCategoryCaption(row)
         Dim variantInfo As VariantInfo = LoadVariantInfo(_id, tcidVal)
-        Dim price As PriceContext = BuildAuthorizedPriceContext(_id,
-                                                                tcidVal,
-                                                                GetRowDecimal(row, "Prezzo"),
-                                                                ResolveEffectiveProductGross(row))
         Dim promotionModel As ProductPromotionDisplayModel = GetAuthorizedPromotionModel(_id,
                                                                                           tcidVal,
                                                                                           GetRowDecimal(row, "Prezzo"),
                                                                                           ResolveEffectiveProductGross(row))
+        Dim price As PriceContext = BuildAuthorizedPriceContext(_id,
+                                                                tcidVal,
+                                                                GetRowDecimal(row, "Prezzo"),
+                                                                ResolveEffectiveProductGross(row),
+                                                                promotionModel)
         Dim availability As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(row, HttpContext.Current)
 
         Dim item As New RelatedItem() With {
@@ -550,6 +590,8 @@ Partial Class articolo
             .AvailabilityText = availability.Text,
             .AvailabilityHtml = availability.Html,
             .IsAvailable = availability.IsAvailable,
+            .AvailableQty = availability.AvailableQty,
+            .PromotionResolved = IsPromotionResolved(promotionModel),
             .PriceValue = price.CurrentPrice,
             .OldPriceValue = price.OldPrice,
             .IsCurrent = True
@@ -563,17 +605,24 @@ Partial Class articolo
             Return "Prezzo su richiesta"
         End If
 
+        ' Somma dei prezzi unitari arrotondati al centesimo come li mostra ogni scheda e li applica il carrello (mezzo centesimo
+        ' verso l'alto), non del valore grezzo arrotondato alla fine.
         Dim total As Decimal = 0D
         Dim hasPrice As Boolean = False
         For Each it As RelatedItem In items
             If it IsNot Nothing AndAlso it.PriceValue.HasValue AndAlso it.PriceValue.Value > 0D Then
-                total += it.PriceValue.Value
+                total += CartPriceRevalidationHelper.RoundCurrency(it.PriceValue.Value)
                 hasPrice = True
             End If
         Next
 
         If Not hasPrice Then Return "Prezzo su richiesta"
         Return FormatMoney(total)
+    End Function
+
+    ' Offerte risolte: un errore tecnico del resolver lascia sulla scheda il prezzo base, ma il carrello rifiuterebbe l'articolo.
+    Private Shared Function IsPromotionResolved(model As ProductPromotionDisplayModel) As Boolean
+        Return model IsNot Nothing AndAlso model.ResolutionState <> ProductPromotionDisplayResolutionState.TechnicalError
     End Function
 
     Private Sub AddUniqueRelatedItems(target As List(Of RelatedItem), source As List(Of RelatedItem), maxItems As Integer)
@@ -1184,14 +1233,16 @@ Partial Class articolo
                 Dim effectiveGross As Nullable(Of Decimal) = ResolveEffectiveGross(netPrice,
                     SafeDec(rdr("PrezzoIvato"), 0D), SafeInt(rdr("IdIvaRC"), -1),
                     SafeDec(rdr("ValoreIvaRC"), -1D))
-                Dim price As PriceContext = BuildAuthorizedPriceContext(idVal,
-                                                                        tcidVal,
-                                                                        netPrice,
-                                                                        effectiveGross)
+                ' Un solo modello delle offerte per prezzo, bollino e stato (gli errori tecnici non vanno in cache).
                 Dim promotionModel As ProductPromotionDisplayModel = GetAuthorizedPromotionModel(idVal,
                                                                                                   tcidVal,
                                                                                                   netPrice,
                                                                                                   effectiveGross)
+                Dim price As PriceContext = BuildAuthorizedPriceContext(idVal,
+                                                                        tcidVal,
+                                                                        netPrice,
+                                                                        effectiveGross,
+                                                                        promotionModel)
 
                 Dim item As New RelatedItem()
                 item.Id = idVal
@@ -1226,6 +1277,8 @@ Partial Class articolo
                 item.AvailabilityText = availability.Text
                 item.AvailabilityHtml = availability.Html
                 item.IsAvailable = availability.IsAvailable
+                item.AvailableQty = availability.AvailableQty
+                item.PromotionResolved = IsPromotionResolved(promotionModel)
                 FinalizeRelatedItem(item)
 
                 Dim businessKey As String = RelatedBusinessKey(item)

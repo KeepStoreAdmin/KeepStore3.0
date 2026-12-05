@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## PDP-BUNDLE-TOTAL-1A — 05/12/2026 — SOURCE («Acquista tutti» della scheda prodotto)
+
+**Esito: A. Livello L (carrello e prezzi), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): 9 gruppi su 10 provati avevano articoli «Non disponibile» e il carrello, che accetta il gruppo solo tutto insieme, lo rifiutava sempre (20863: carrello da 0 a 0); 17189 e 20206 offrivano il gruppo con l'articolo stesso non disponibile; il totale sommava i prezzi grezzi.
+**Fatto.** `articolo.aspx.vb`: nel gruppo solo articoli acquistabili (prezzo > 0, offerte senza errore tecnico, giacenza netta per un pezzo in piu di quelli gia nel carrello), fonti filtrate su copie, sezione assente se l'articolo stesso non lo e; un solo modello delle offerte per articolo; totale sui prezzi arrotondati come il carrello. Carrello invariato (resta l'autorita).
+**Revisioni.** ChatGPT e Opus concordi: giacenza >= 1 piu il carrello, offerte in errore, arrotondamento, oracolo per riga; Opus: liste condivise con Simili/Correlati, `Test-PdpUx2C` con articoli di prova non piu validi. Verificati con misure: giacenza della pagina = quella del carrello (40 articoli), file del carrello del LAB = stable. Rimandato: i «Simili» nel gruppo (PDP-BUNDLE-SIMILAR-1A).
+**Prove.** `Tools/Test-PdpBundleTotal.ps1`: sorgente e 8 mutanti; LAB rosso prima e verde dopo (sezione assente su 17189/20206, 8 gruppi acquistabili, totale = schede, clic vero con le righe del carrello ai prezzi delle schede). `Test-PdpUx2C`, `Test-PdpBundlePriceGap`, `Test-PdpSections` verdi; `Test-PdpOfferBox` ha rotto il LAB (ripristinato, riga LAB-SITE-SYNC-1A).
+
 ## HOME-CART-HOVER-1A — 05/12/2026 — SOURCE (carrello della HOME al passaggio del mouse)
 
 **Esito: A. Livello L (alzato da S: tocca il pulsante del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, mouse vero): carrello nero al passaggio per entrambe le aziende (il tema ha `background-color` nero `!important`), bordo rosso fisso sull'arancio, icona bianca sull'arancio (circa 2,3:1).

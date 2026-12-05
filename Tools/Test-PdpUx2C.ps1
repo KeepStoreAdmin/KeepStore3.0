@@ -3,8 +3,8 @@ param(
     # Misura nel browser sul sito del LAB (telefono emulato 320/390/430, tablet 768, 1024, desktop 1280).
     [switch]$Lab,
     [string]$BaseUrl = 'https://www.taikun.it:18843/',
-    # Prodotto con gruppo di 4 e senza recensioni; prodotto con gruppo di 4 e una recensione.
-    [int]$EmptyReviewsProductId = 17189,
+    # Prodotto con gruppo di 4 articoli acquistabili e senza recensioni; prodotto con una recensione (il gruppo non si prova li).
+    [int]$EmptyReviewsProductId = 20033,
     [int]$WithReviewsProductId = 20206
 )
 
@@ -118,7 +118,8 @@ if ($Lab) {
     $probe = @'
 (function(){
  var res={bad:[]}; function R(e){return e.getBoundingClientRect();}
- var row=document.querySelector('#prd-usually .tab-usually'); if(!row){return JSON.stringify({bad:['nobundle']});}
+ var row=document.querySelector('#prd-usually .tab-usually'); res.nobundle=!row;
+ if(row){
  res.display=getComputedStyle(row).display;
  res.scroll=row.scrollWidth>row.clientWidth+1;
  var rr=R(row), cards=[].slice.call(row.querySelectorAll('.card-usually'));
@@ -141,6 +142,7 @@ if ($Lab) {
   bt.scrollIntoView({block:'center',behavior:'instant'}); var b=R(bt), e=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2); if(!e||!(e===bt||bt.contains(e))) res.bad.push('button:covered '+(e?e.className:''));
  }
  res.height=Math.round(R(document.getElementById('prd-usually')).height);
+ }
  var d=document.querySelector('#prd-des .ks-product-description'); if(d){res.desDisplay=getComputedStyle(d).display; var tw=document.createTreeWalker(d,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return /\S/.test(n.nodeValue)?1:3;}}),tn=tw.nextNode(); if(tn){var rg=document.createRange(); rg.selectNodeContents(tn); res.desLeft=Math.round(rg.getClientRects()[0].left-R(d).left-parseFloat(getComputedStyle(d).paddingLeft));} else {res.desLeft=0;}}
  var w=document.querySelector('.ks-review-widget'), s=w&&w.querySelector('.tab-rating-wrap'), det=w&&w.querySelector('details.ks-review-form-details'), sm=det&&det.querySelector('summary');
  res.empty=!!(w&&w.classList.contains('ks-review-widget--empty')); res.summaryVisible=!!(s&&R(s).height>0); res.items=w?w.querySelectorAll('.ks-review-item').length:0;
@@ -163,13 +165,20 @@ if ($Lab) {
                 $null = Invoke-KsJs $b $openReviews; Start-Sleep -Milliseconds 400
                 $m = ([string](Invoke-KsJs $b $probe)) | ConvertFrom-Json
                 $tag = "L$w-$($p[0])"
-                Check ($m.bad.Count -eq 0 -and $m.cards -eq 4 -and $m.boxes -eq 0 -and $m.plusHidden) ("$tag gruppo: righe intere, titolo quasi nero, pulsante raggiungibile " + ($m.bad -join ' '))
-                Check ($m.btnText -eq 'Acquista tutti' -and $m.btnLabel -eq $buttonLabel) ("$tag pulsante " + $m.btnText + ' / ' + $m.btnLabel)
-                Check (-not $m.overflowX -and -not $m.scroll) "$tag nessuno scorrimento orizzontale"
-                if ($w -lt 1440) {
-                    Check ($m.display -eq 'grid') ("$tag gruppo in elenco " + $m.display + ' alto ' + $m.height)
-                } else {
-                    Check ($m.display -eq 'flex') ("$tag gruppo in riga come prima " + $m.display + ' alto ' + $m.height)
+                Check (-not $m.overflowX) "$tag nessuno scorrimento orizzontale della pagina"
+                if ($p[0] -eq 'e') {
+                    # Il gruppo si prova sull'articolo con gruppo acquistabile; quello con recensioni (LAB: 20206) non e disponibile e dal
+                    # 05/12/2026 non ha la sezione (PDP-BUNDLE-TOTAL-1A, provato da Tools/Test-PdpBundleTotal.ps1).
+                    Check (-not $m.nobundle -and $m.bad.Count -eq 0 -and $m.cards -eq 4 -and $m.boxes -eq 0 -and $m.plusHidden) ("$tag gruppo: righe intere, titolo quasi nero, pulsante raggiungibile " + ($m.bad -join ' '))
+                    Check ($m.btnText -eq 'Acquista tutti' -and $m.btnLabel -eq $buttonLabel) ("$tag pulsante " + $m.btnText + ' / ' + $m.btnLabel)
+                    Check (-not $m.scroll) "$tag gruppo senza scorrimento orizzontale"
+                    if ($w -lt 1440) {
+                        Check ($m.display -eq 'grid') ("$tag gruppo in elenco " + $m.display + ' alto ' + $m.height)
+                    } else {
+                        Check ($m.display -eq 'flex') ("$tag gruppo in riga come prima " + $m.display + ' alto ' + $m.height)
+                    }
+                }
+                if ($w -ge 1440) {
                     Check ($m.desDisplay -eq 'block' -and $m.desLeft -le 32) ("$tag descrizione dal bordo sinistro " + $m.desDisplay + ' ' + $m.desLeft)
                 }
                 if ($p[0] -eq 'e') {
