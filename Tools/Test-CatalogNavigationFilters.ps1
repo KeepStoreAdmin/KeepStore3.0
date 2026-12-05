@@ -66,7 +66,7 @@ function Test-BatchKeepsAriaState([string]$js) {
 function Test-CacheBusters([string]$aspx, [string]$master) {
     return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=(?:20261114-(?:(?:catalog-nav|dept-nav|cards)1a|deadcode-c1a)|20261115-(?:(?:grey|palette)-aa|focus-fc)1a|20261119-compact-1a|20261203-refurb-badge-1a|20261204-catalog-list-ux-2[abc])' -and
             $aspx -match 'js/catalog-ui\.js"\) %>\?v=(?:20261114-catalog-nav1a|20261204-catalog-list-ux-2[ab])' -and
-            $master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(catalog-nav1a|dept-nav1a|search-panel1a|home-vetrina[12]a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2c)"')
+            $master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(catalog-nav1a|dept-nav1a|search-panel1a|home-vetrina[12]a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2c|20261205-home-cart-hover1a)"')
 }
 function Test-AvailabilitySeparator([string]$aspx, [string]$css) {
     return ($aspx -match 'widget-facet facet-fieldset ks-facet-availability' -and

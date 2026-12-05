@@ -95,7 +95,7 @@ function Test-Countdown([string]$vb) {
 # S10 regole della vecchia colonna sulla foto tolte anche dalla pagina; versione del foglio di stile cambiata.
 function Test-Leftovers([string]$aspx, [string]$master) {
     return ($aspx -notmatch 'ks-home-catalog-discovery \.card-product \.list-product-btn' -and
-            $master -match 'theme-overrides\.css"\) & "\?v=20261204-home-redesign-2c"')
+            $master -match 'theme-overrides\.css"\) & "\?v=(?:20261204-home-redesign-2c|20261205-home-cart-hover1a)"')
 }
 
 $css = Read-Repo 'Public\assets\keepstore\css\theme-overrides.css'

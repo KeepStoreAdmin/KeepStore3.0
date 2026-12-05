@@ -3689,17 +3689,25 @@ body.ks-page-home #ksHomePage .ks-home-card-actions .box-icon {
   width: 44px;
   height: 44px;
 }
-/* Il carrello e l'azione principale (rosso, direzione di stile 3.2); le altre restano contornate, senza ombra (non galleggiano piu sulla foto). */
+/* Il carrello e l'azione principale (accento dell'azienda, direzione di stile 3.2); le altre restano contornate, senza ombra (non galleggiano piu sulla foto).
+   HOME-CART-HOVER-1A: icona nel colore pensato per stare sull'accento (nera sull'arancio, bianca sul rosso); al passaggio l'accento piu scuro
+   dell'azienda, con !important sul fondo perche il tema fa nero ogni tondo (.card-product .box-icon:hover, styles.css). Come la scheda prodotto. */
 body.ks-page-home #ksHomePage .ks-home-card-actions .ks-home-top-buy-action {
   border-color: var(--primary-2, #D80027);
   background: var(--primary-2, #D80027);
-  color: #fff;
+  color: var(--ks-on-accent, #fff);
   box-shadow: none;
 }
 body.ks-page-home #ksHomePage .ks-home-card-actions .ks-home-top-buy-action:hover {
-  border-color: #B8001F;
-  background: #B8001F;
+  border-color: var(--primary-hover, #B8001F);
+  background-color: var(--primary-hover, #B8001F) !important;
+  color: var(--ks-on-accent, #fff);
   box-shadow: none;
+}
+/* Durante l'aggiunta l'anello che gira prende il colore dell'icona: bianco fisso spariva sugli accenti chiari. */
+body.ks-page-home #ksHomePage .ks-home-card-actions .ks-home-top-buy-action[data-ks-cart-busy="1"] .icon-cart-2::before {
+  border-color: currentColor;
+  border-right-color: transparent;
 }
 body.ks-page-home #ksHomePage .ks-home-card-actions .box-icon:focus-visible {
   outline: 3px solid var(--focus-ring, #B8001F);

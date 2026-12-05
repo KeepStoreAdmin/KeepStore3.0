@@ -83,7 +83,7 @@ function Test-Alt([string]$vb) {
     return ($f -match "alt='' loading='lazy'" -and $f -notmatch 'Dim alt As String')
 }
 # S07 versione del foglio di stile cambiata.
-function Test-Version([string]$master) { return ($master -match 'theme-overrides\.css"\) & "\?v=20261204-home-redesign-2[bc]"') }
+function Test-Version([string]$master) { return ($master -match 'theme-overrides\.css"\) & "\?v=(?:20261204-home-redesign-2[bc]|20261205-home-cart-hover1a)"') }
 
 $css = Read-Repo 'Public\assets\keepstore\css\theme-overrides.css'
 $vb = Read-Repo 'Default.aspx.vb'

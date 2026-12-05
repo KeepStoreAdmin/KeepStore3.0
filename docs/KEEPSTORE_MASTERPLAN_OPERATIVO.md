@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## HOME-CART-HOVER-1A — 05/12/2026 — SOURCE (carrello della HOME al passaggio del mouse)
+
+**Esito: A. Livello L (alzato da S: tocca il pulsante del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, mouse vero): carrello nero al passaggio per entrambe le aziende (il tema ha `background-color` nero `!important`), bordo rosso fisso sull'arancio, icona bianca sull'arancio (circa 2,3:1).
+**Fatto.** Blocco HOME-REDESIGN-2C: icona `--ks-on-accent`, hover `--primary-hover` con `!important` sul solo fondo, anello dell'aggiunta in corso `currentColor`; versione del foglio aggiornata e aggiunta ai 7 test che la fissano.
+**Revisioni.** ChatGPT: livello L, test che fissano la versione, spinner, oracolo testuale. Opus: 7 test (non 5), lo spinner peggiorava proprio con la correzione, precedenza di `!important` e selettore unico nell'oracolo. Scartato nulla; limite: browser senza `@supports` (come scheda e catalogo).
+**Prove.** `Tools/Test-HomeCartHover.ps1`: sorgente e 8 mutanti; LAB rosso prima e verde dopo (due aziende, 1280 offerta e griglia con mouse vero, 390 a riposo, anello); mutante dal vivo (senza `!important`) scoperto. Incidente: `Test-TenantAccent` e `Test-PriceStates` hanno copiato file della stable sul LAB indietro e lo hanno rotto; ripristinati a mano (riga LAB-SITE-SYNC-1A).
+
 ## HOME-AI-GUIDE-2B — 05/12/2026 — SOURCE (domande sulle caratteristiche)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: l'unica domanda era «Marca» (nessuna descrizione del LAB ha tabelle etichetta-valore), i mouse con 7 marche nessuna.

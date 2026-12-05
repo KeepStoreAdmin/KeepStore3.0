@@ -63,7 +63,7 @@ function Test-BarScript([string]$js) {
 }
 function Test-MasterWiring([string]$master) {
     return ($master -match 'js/ks-departments-bar\.js"\) %>\?v=20261114-dept-nav1a' -and
-            $master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:dept-nav1a|search-panel1a|home-vetrina[12]a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2c)"')
+            $master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:dept-nav1a|search-panel1a|home-vetrina[12]a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2c|20261205-home-cart-hover1a)"')
 }
 function Test-TilesMarkup([string]$aspx) {
     $i = $aspx.IndexOf('ID="pnlCatalogDepartmentTiles"')
