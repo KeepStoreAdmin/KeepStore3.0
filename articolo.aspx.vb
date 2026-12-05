@@ -3036,6 +3036,25 @@ Partial Class articolo
                "' data-ks-request-id='" & EncodeAttr(requestId) & "' data-ks-cart-url='" & EncodeAttr(cartUrl) & "'"
     End Function
 
+    ' UNAVAILABLE-BUY-BUTTON-1A: con giacenza netta sotto 1 pezzo (la stessa del carrello, che rifiuta ogni aumento oltre il
+    ' netto) la scheda non offre «Acquista»: pulsante disabilitato «Non disponibile», pulsanti della quantita senza data-ks-qty
+    ' e campo disabilitato. Senza modello (postback senza caricamento) resta il pulsante di sempre: il carrello controlla comunque.
+    ' Una quantita gia nel carrello si cambia dal carrello.
+    Protected ReadOnly Property PdpBuyUnavailable As Boolean
+        Get
+            Return _pdpStructuredAvailability IsNot Nothing AndAlso _pdpStructuredAvailability.AvailableQty < 1D
+        End Get
+    End Property
+
+    Protected Function PdpQtyButtonAttributes(ByVal mode As String) As String
+        If PdpBuyUnavailable Then Return "disabled='disabled' aria-disabled='true'"
+        Return "data-ks-qty='" & If(mode = "minus", "minus", "plus") & "'"
+    End Function
+
+    Protected Sub Page_PreRender(sender As Object, e As EventArgs) Handles Me.PreRender
+        txtQty.Enabled = Not PdpBuyUnavailable
+    End Sub
+
     Protected ReadOnly Property PdpMainNativeCartAttributes As String
         Get
             If String.IsNullOrWhiteSpace(_pdpMainCartRequestId) Then

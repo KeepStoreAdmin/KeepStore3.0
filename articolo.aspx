@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2c" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-collapsible.css") %>?v=20261121-pdp-collapsible-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-offer-box.css") %>?v=20261121-pdp-offer-box-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-unavailable.css") %>?v=20261205-unavailable-buy-1a" />
 
     <asp:Literal ID="litJsonLdHead" runat="server" EnableViewState="false" />
 </asp:Content>
@@ -196,11 +197,11 @@
                                                 <asp:PlaceHolder ID="phOffersLink" runat="server" Visible="false"><a class="ks-pdp-offers-link" href="#ksPdpOffers"><asp:Literal ID="litOffersLinkText" runat="server" Mode="Encode" /></a></asp:PlaceHolder>
                                             </p>
                                             <div class="wg-quantity">
-                                                <button class="btn-quantity btn-decrease" type="button" data-ks-qty="minus" aria-label="Riduci quantità">
+                                                <button class="btn-quantity btn-decrease" type="button" <%= PdpQtyButtonAttributes("minus") %> aria-label="Riduci quantità">
                                                     <i class="icon-minus"></i>
                                                 </button>
                                                 <asp:TextBox ID="txtQty" runat="server" CssClass="quantity-product" Text="1" form="ksNativeCartForm" inputmode="numeric" aria-label="Quantità da acquistare" />
-                                                <button class="btn-quantity btn-increase" type="button" data-ks-qty="plus" aria-label="Aumenta quantità">
+                                                <button class="btn-quantity btn-increase" type="button" <%= PdpQtyButtonAttributes("plus") %> aria-label="Aumenta quantità">
                                                     <i class="icon-plus"></i>
                                                 </button>
                                             </div>
@@ -215,10 +216,16 @@
                                         </div>
 
                                         <div class="product-box-btn">
+                                            <% If PdpBuyUnavailable Then %>
+                                            <button type="button" id="MainContent_btnAddToCart" class="tf-btn ks-pdp-buy-unavailable" disabled="disabled" aria-disabled="true">
+                                                <span>Non disponibile</span>
+                                            </button>
+                                            <% Else %>
                                             <button type="submit" id="MainContent_btnAddToCart" <%= PdpMainNativeCartAttributes %> class="tf-btn text-white js-ks-cart-context" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
                                                 <span>Acquista</span>
                                                 <i class="icon-cart-2" aria-hidden="true"></i>
                                             </button>
+                                            <% End If %>
                                             <a class="tf-btn btn-line ks-pdp-cart-link" href="/carrello.aspx">Vai al carrello</a>
                                         </div>
 

@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## UNAVAILABLE-BUY-BUTTON-1A — 05/12/2026 — SOURCE («Acquista» spento per gli articoli non disponibili)
+
+**Esito: A. Livello L (pulsante del carrello nella scheda), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, Edge a 390 e 1280): 12229 «Non disponibile» con «Acquista» attivo anche nella barra del telefono; il tocco tornava con «Prodotto non aggiunto... non e acquistabile».
+**Fatto.** `articolo.aspx.vb` `PdpBuyUnavailable` = modello presente e giacenza netta < 1 (la stessa del carrello); `articolo.aspx` rende allora un pulsante `type=button` disabilitato «Non disponibile» senza `form`/`name`/`value` (stesso id: la barra si nasconde da sola), toglie `data-ks-qty` a − e + e `Page_PreRender` disabilita il campo quantita; nuovo `ks-pdp-unavailable.css` (grigio, nessun hover). Senza modello resta il pulsante di sempre.
+**Revisioni.** Accolti da entrambi: nome accessibile dal testo visibile, aspetto spento, quantita bloccata, riduzione dal carrello. Il BLOCCANTE comune (parita delle giacenze) chiuso con una misura sul LAB: 4621 identita, 0 differenze in entrambe le direzioni. Opus in piu: soglia «netto < 1», gestori di − e + che ignorano `disabled`, nessun evento AddToCart da proteggere.
+**Prove.** `Tools/Test-PdpUnavailableBuyButton.ps1`: 3 controlli e 6 mutanti; LAB 23 controlli a 1280 e 390 (clic veri su + e sul pulsante senza invio, nome accessibile, hover, barra, rifiuto dal catalogo, 13473 invariato con aggiunta riuscita). Limiti: LAB azienda 1 senza varianti positive, nessun lettore di schermo vero; catalogo e HOME restano un task a parte.
+
 ## PDP-ADD-OPENS-MINICART-1A — 05/12/2026 — SOURCE (carrello laterale dopo «Acquista» nella scheda)
 
 **Esito: A. Livello L (aggiunta al carrello dalla scheda), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, Edge a 390 e 1280): dopo «Acquista» la scheda tornava con il solo messaggio e il cassetto chiuso; dal catalogo (aggiunta asincrona) il cassetto si apriva.

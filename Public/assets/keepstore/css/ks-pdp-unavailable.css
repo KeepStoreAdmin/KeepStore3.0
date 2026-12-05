@@ -1,0 +1,19 @@
+/* KeepStore - scheda prodotto di un articolo non disponibile (UNAVAILABLE-BUY-BUTTON-1A).
+   Pulsante "Non disponibile" disabilitato: grigio, nessun cambio al passaggio del mouse, cursore non consentito.
+   Pulsanti della quantita e campo disabilitati attenuati. Foglio a parte: le versioni di product-ui.css sono fissate nei test. */
+.product-box-btn .tf-btn.ks-pdp-buy-unavailable,
+.product-box-btn .tf-btn.ks-pdp-buy-unavailable:hover,
+.product-box-btn .tf-btn.ks-pdp-buy-unavailable:focus,
+.product-box-btn .tf-btn.ks-pdp-buy-unavailable:active {
+  background-color: #e9ecef !important;
+  border-color: #ced4da !important;
+  color: #495057 !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.product-quantity .btn-quantity:disabled,
+.product-quantity .quantity-product:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
