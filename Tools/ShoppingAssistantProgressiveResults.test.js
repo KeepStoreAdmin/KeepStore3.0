@@ -1552,7 +1552,7 @@ async function advisorRegressions() {
       }finally{await f.close();}
     }
   }
-  for(const [name,mutate] of [['cross-family source',p=>p.suggestions[0].family='8/801/8001/0/0'],['unavailable known fact',p=>p.guided.attributes.find(a=>a.id===p.suggestions[0].values[0].attributeId).available=false],['opaque receipt shape',p=>p.guided.attributes[0].receipt='<script>']]){
+  for(const [name,mutate] of [['cross-family source',p=>p.suggestions[0].family='8/801/8001'],['unavailable known fact',p=>p.guided.attributes.find(a=>a.id===p.suggestions[0].values[0].attributeId).available=false],['opaque receipt shape',p=>p.guided.attributes[0].receipt='<script>']]){
     const p=clone(initialTech.response);mutate(p);assert.throws(()=>api.validateAdvisor(p,s.brief,paths,s.criteria,s.skipped));record('REV1 browser rejects '+name);
   }
   const changedScope=await fixture({advisor:true,width:390});

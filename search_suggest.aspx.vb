@@ -93,6 +93,7 @@ Partial Public Class search_suggest
         Public Property Criteria As List(Of ShoppingCriterion)
         Public Property Skipped As HashSet(Of String)
         Public Property Receipts As Dictionary(Of String, String)
+        Public Property TaxonomyTree As IList(Of CatalogMenuSector)
     End Class
 
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As EventArgs) Handles Me.Load
@@ -231,7 +232,8 @@ Partial Public Class search_suggest
             Return New Guided2Request With {.Query = query, .Filters = filters, .Limit = ReadGuidedLimit(),
                 .Criteria = KeepStoreShoppingDecisionPolicy.ParseCriteria(Request.QueryString("criteria")),
                 .Skipped = KeepStoreShoppingDecisionPolicy.ParseSkipped(Request.QueryString("skipped")),
-                .Receipts = KeepStoreShoppingDecisionPolicy.ParseReceipts(Request.Headers("X-KeepStore-Advisor-Criteria"))}
+                .Receipts = KeepStoreShoppingDecisionPolicy.ParseReceipts(Request.Headers("X-KeepStore-Advisor-Criteria")),
+                .TaxonomyTree = taxonomyTree}
         Catch ex As ArgumentException
             Throw New SearchSuggestCommercialException("invalid_criteria", 400)
         End Try
@@ -342,9 +344,14 @@ Partial Public Class search_suggest
         Dim summary As String = If(products.Count = 0,
             If(truncated, "Nessun candidato conforme nei 96 analizzati. La ricerca nella selezione è incompleta.", "Nessun candidato conforme nella selezione corrispondente ai termini e filtri confermati."),
             "Risultati valutati sui dati documentati nella selezione; i dati mancanti non confermano un requisito.")
-        If decision.TaxonomyRequired Then summary = If(filters.SettoreId > 0,
+        Dim typeChoices As List(Of Dictionary(Of String, Object)) = Guided2TypeChoices(corpus, filters, decision, request.TaxonomyTree)
+        If decision.TaxonomyRequired AndAlso typeChoices.Count > 0 Then
+            summary = "La selezione comprende tipi di prodotto diversi. Scegli il tipo di prodotto per ricevere le domande sulle caratteristiche, oppure continua nel catalogo."
+        ElseIf decision.TaxonomyRequired Then
+            summary = If(filters.SettoreId > 0,
             "Nel reparto selezionato restano famiglie diverse o la famiglia del criterio non coincide. Precisa la ricerca oppure scegli una categoria nel catalogo; le domande sulle caratteristiche restano sospese.",
             "La selezione comprende famiglie diverse o non coincide con la famiglia del criterio. Scegli un reparto, precisa la ricerca oppure continua nel catalogo; nessuna domanda sulle caratteristiche è applicata a famiglie diverse.")
+        End If
         If Not decision.TaxonomyRequired AndAlso corpus.Attributes.Any(Function(a) Not a.Available) Then summary = "Un criterio confermato non è valutabile nel pool corrente. Non conferma caratteristiche di altri prodotti: modifica i filtri oppure rimuovilo esplicitamente."
         Dim metadata As New Dictionary(Of String, Object) From {
             {"version", 2}, {"policyVersion", KeepStoreShoppingKnowledge.CurrentPolicyVersion & "/" & KeepStoreShoppingDecisionPolicy.PolicyVersion},
@@ -362,13 +369,60 @@ Partial Public Class search_suggest
                 {"operators", definition.Operators}, {"origin", definition.Origin}, {"canAsk", definition.CanAsk AndAlso Not decision.TaxonomyRequired}, {"canHardFilter", definition.CanHardFilter AndAlso Not decision.TaxonomyRequired},
                 {"risk", definition.Risk}, {"coverage", definition.Coverage}, {"observedValues", definition.ObservedValues}, {"available", definition.Available},
                 {"receipt", If(decision.TaxonomyRequired, String.Empty, If(Not definition.Available, request.Receipts(definition.Id), KeepStoreShoppingDecisionPolicy.IssueReceipt(definition, scope & "|" & query)))}}).ToList()},
-            {"question", decision.Question}, {"actions", decision.Actions}}
+            {"question", decision.Question}, {"actions", decision.Actions}, {"typeChoices", typeChoices}}
         Dim result As New Dictionary(Of String, Object) From {
             {"query", query}, {"recent", False}, {"mode", "guided2"}, {"suggestions", products}, {"total", products.Count},
             {"guided", metadata}, {"catalogUrl", BuildCatalogUrl(query, filters)}}
         ' Hard bound includes the envelope; raw descriptions and the internal pool never leave.
         If Encoding.UTF8.GetByteCount(New JavaScriptSerializer().Serialize(result)) > 131056 Then Throw New SearchSuggestCommercialException("advisor_payload_unavailable", 503)
         Return result
+    End Function
+
+    ' HOME-AI-GUIDE-2A: con tipi di prodotto diversi nel pool (famiglia = Settore/Categoria/Tipologia) la guida propone al massimo
+    ' 6 tipi, solo se il cliente non ne ha gia scelto uno. Ogni tipo e verificato con lo stesso albero del catalogo che convalida
+    ' st/ct/tp in ReadGuided2FiltersCore (una scelta mostrata e sempre accettata); nome dall'albero, con la categoria se due nomi
+    ' coincidono. Ordine: il tipo del primo articolo nell'ordine di pertinenza del pool (titolo che inizia con la parola chiesta,
+    ' HOME-AI-GUIDE-1A), poi piu articoli, poi gli id: per "notebook" i notebook prima degli alimentatori, che sono di piu ma
+    ' compaiono dopo (misura sul LAB). Famiglie con uno 0 escluse.
+    Private Function Guided2TypeChoices(corpus As ShoppingKnowledgeCorpus, filters As SearchFilters, decision As ShoppingDecisionResult,
+                                        taxonomyTree As IList(Of CatalogMenuSector)) As List(Of Dictionary(Of String, Object))
+        Dim choices As New List(Of Dictionary(Of String, Object))
+        If Not decision.TaxonomyRequired OrElse filters.TipologiaId > 0 OrElse Not corpus.MixedFamilies Then Return choices
+        Dim groups = corpus.Products.Select(Function(product, index) New With {.Family = product.FamilyId, .Index = index}).
+            GroupBy(Function(entry) entry.Family, StringComparer.Ordinal).
+            Select(Function(g) New With {.Family = g.Key, .Count = g.Count(), .First = g.Min(Function(entry) entry.Index)}).
+            OrderBy(Function(g) g.First).ThenByDescending(Function(g) g.Count).ThenBy(Function(g) g.Family, StringComparer.Ordinal).ToList()
+        For Each g In groups
+            Dim parts As String() = g.Family.Split("/"c)
+            Dim ids(2) As Integer
+            If parts.Length <> 3 OrElse Not Enumerable.Range(0, 3).All(Function(i) Integer.TryParse(parts(i), NumberStyles.None, CultureInfo.InvariantCulture, ids(i)) AndAlso ids(i) > 0) Then Continue For
+            If filters.SettoreId > 0 AndAlso ids(0) <> filters.SettoreId Then Continue For
+            If filters.CategoriaId > 0 AndAlso ids(1) <> filters.CategoriaId Then Continue For
+            Dim tipology As String = ids(2).ToString(CultureInfo.InvariantCulture)
+            Dim taxonomy As CatalogTaxonomyContext = If(taxonomyTree Is Nothing,
+                CatalogTaxonomyResolver.Resolve(ids(0), ids(1), tipology),
+                CatalogTaxonomyResolver.Resolve(taxonomyTree, ids(0), ids(1), tipology))
+            If taxonomy Is Nothing OrElse Not taxonomy.IsCoherent OrElse taxonomy.SectorId <> ids(0) OrElse taxonomy.CategoryId <> ids(1) OrElse
+                taxonomy.TipologyId <> ids(2) OrElse String.IsNullOrWhiteSpace(taxonomy.TipologyName) Then Continue For
+            Dim label As String = Guided2Text(taxonomy.TipologyName.Trim(), 100).Trim()
+            If label.Length = 0 Then Continue For
+            choices.Add(New Dictionary(Of String, Object) From {
+                {"st", ids(0)}, {"ct", ids(1)}, {"tp", ids(2)}, {"count", g.Count},
+                {"label", label}, {"category", Guided2Text(If(taxonomy.CategoryName, String.Empty).Trim(), 100).Trim()}})
+            If choices.Count = 6 Then Exit For
+        Next
+        choices = choices.Take(6).ToList()
+        Dim repeated As New HashSet(Of String)(choices.GroupBy(Function(choice) CStr(choice("label")), StringComparer.OrdinalIgnoreCase).
+            Where(Function(g) g.Count() > 1).Select(Function(g) g.Key), StringComparer.OrdinalIgnoreCase)
+        For Each choice In choices
+            If repeated.Contains(CStr(choice("label"))) AndAlso CStr(choice("category")).Length > 0 Then
+                choice("label") = Guided2Text(CStr(choice("label")) & " (" & CStr(choice("category")) & ")", 120)
+            End If
+        Next
+        For Each choice In choices
+            choice.Remove("category")
+        Next
+        Return choices
     End Function
 
     Private Function Guided2Scope(filters As SearchFilters) As String

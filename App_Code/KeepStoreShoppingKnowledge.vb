@@ -70,7 +70,7 @@ Public NotInheritable Class ShoppingKnowledgeCorpus
 End Class
 
 Public NotInheritable Class KeepStoreShoppingKnowledge
-    Public Const CurrentPolicyVersion As String = "ks-attributes-1c.2"
+    Public Const CurrentPolicyVersion As String = "ks-attributes-1c.3"
     Public Const MaxProducts As Integer = 96
     Public Const MaxTextChars As Integer = 16384
     Public Const MaxAttributes As Integer = 32
@@ -227,7 +227,7 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
             Case "fronte/retro automatico"
                 Approve(item, "boolean")
         End Select
-        If family.StartsWith("0/", StringComparison.Ordinal) Then
+        If family.Split("/"c).Any(Function(part) part = "0") Then
             item.CanAsk = False : item.CanHardFilter = False : item.Risk = "unknown-family"
         End If
         item.Operators.Add("eq")
@@ -410,7 +410,7 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
     ' Called only after an authenticated continuation receipt has been opened.
     ' It reconstructs CURRENT policy, never old product values or offers.
     Public Shared Function RestoreCriterionDefinition(family As String, label As String, unit As String, catalogScope As String) As ShoppingAttributeDefinition
-        If family Is Nothing OrElse Not Rx("^[0-9]+/[0-9]+/[0-9]+/[0-9]+/[0-9]+$").IsMatch(family) OrElse family.Length > 54 OrElse
+        If family Is Nothing OrElse Not Rx("^[0-9]+/[0-9]+/[0-9]+$").IsMatch(family) OrElse family.Length > 54 OrElse
             label Is Nothing OrElse label.Length > MaxLabelChars OrElse unit Is Nothing OrElse unit.Length > 8 Then Throw New ArgumentException("invalid_criteria")
         Dim item As ShoppingAttributeDefinition = CreateDefinition(New Pair With {.Label = label, .Text = "1 " & unit, .Field = If(label = "Marca", "MarcheDescrizione", "DescrizioneHTML")}, family, catalogScope)
         If item.Risk <> "low" OrElse item.Unit <> unit Then Throw New ArgumentException("invalid_criteria")
@@ -429,8 +429,10 @@ Public NotInheritable Class KeepStoreShoppingKnowledge
         Return Rx("\s+").Replace(If(value, String.Empty), " ").Trim().Normalize(NormalizationForm.FormC).ToLowerInvariant()
     End Function
 
+    ' HOME-AI-GUIDE-2A: la famiglia e il tipo di prodotto (Settore/Categoria/Tipologia). Gruppo e Sottogruppo del gestionale
+    ' sono caratteristiche (CPU, pollici, Wi-Fi) e non separano piu i prodotti; un livello mancante o negativo vale 0.
     Private Shared Function Family(ByVal row As DataRow) As String
-        Return String.Join("/", {"SettoriId", "CategorieId", "TipologieId", "GruppiId", "SottoGruppiId"}.Select(Function(field) IntegerField(row, field, 0).ToString(CultureInfo.InvariantCulture)))
+        Return String.Join("/", {"SettoriId", "CategorieId", "TipologieId"}.Select(Function(field) Math.Max(0, IntegerField(row, field, 0)).ToString(CultureInfo.InvariantCulture)))
     End Function
 
     Private Shared Function IntegerField(ByVal row As DataRow, ByVal field As String, ByVal fallback As Integer) As Integer

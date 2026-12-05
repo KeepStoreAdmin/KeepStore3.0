@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## HOME-AI-GUIDE-2A — 05/12/2026 — SOURCE (la guida fa domande)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima, sul LAB: notebook (tp 58) e monitor (tp 77) mai una domanda, perche la famiglia a 5 livelli separava i prodotti per CPU, pollici, Wi-Fi (Gruppo e Sottogruppo sono caratteristiche, non tipi) e il pool risultava «misto».
+**Fatto.** Famiglia = Settore/Categoria/Tipologia (zero in qualunque posizione = nessuna domanda), versione della politica 1c.3 (ricevute vecchie scadono); `typeChoices` in guided2 (al massimo 6, ordine del pool, verificati con `CatalogTaxonomyResolver`, omonimi con la categoria); browser: «Che tipo di prodotto cerchi?», pillola «Tipo: ... ×», ct/tp nella richiesta e nel validatore, tipo azzerato a nuova ricerca, reparto o modalita, mai nella guida v1.
+**Revisioni.** Accolti da entrambi: formato a 3 parti anche in ricevute e browser, banco che non compilava riparato prima (981 PASS), tipo fuori dalla brief v1. Rimandato a HOME-AI-GUIDE-2B: Gruppo/Sottogruppo come domande, collisione id «Marca». Smentito: proiezione da aggiungere (gia presente).
+**Prove.** `Tools/Test-GuideFamilyQuestions.ps1`: sorgente 11 controlli e 5 mutanti; LAB rosso prima, verde dopo (domanda «Marca» su tp 58 e 77, 6 tipi per «notebook», 400 su catena incoerente e su v1 con ct, browser a 390 px tipo -> domanda -> risposta -> risultati); 2 mutanti dal vivo scoperti. Banco 981 e Rev2 78 PASS; 11 test correlati senza nuovi fallimenti.
+**Limiti.** Solo «Marca» fino a 2B; tipi con piu di 6 marche senza domanda; scelte dai primi 96 candidati; un tenant (LAB).
+
 ## TIKTOK-PIXEL-1A — 05/12/2026 — SOURCE (pixel di TikTok, spento)
 
 **Esito: A. Livello L (consenso, dati verso terzi, CSP, tabella nuova), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Coda del PO, punto 11. Prima: nessun pixel di TikTok; il consenso `v3` aveva le finalita `m`, `s`, `w`; la revoca dei cookie usciva se Meta era accettato.

@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$EvidenceDirectory, [switch]$Rev1Baseline, [switch]$Rev2Only)
+param([string]$EvidenceDirectory = (Join-Path ([IO.Path]::GetTempPath()) ('ks-shopping-knowledge-' + [Guid]::NewGuid().ToString('N'))), [switch]$Rev1Baseline, [switch]$Rev2Only)
+# HOME-AI-GUIDE-2A: cartella delle prove facoltativa (default in TEMP) perche il runner dei test correlati lo chiama senza parametri.
+# -Rev1Baseline riproduce di proposito il difetto storico REV1-A: fallisce sul codice corretto (si usa solo su un commit vecchio).
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 if($PSVersionTable.PSEdition -ne 'Desktop' -or $PSVersionTable.PSVersion.Major -ne 5){throw 'WINDOWS_POWERSHELL_51_REQUIRED'}
@@ -59,7 +61,7 @@ $knowledgeCases=@'
         Dim fact = corpus.Products(0).Values(memory.Id)
         Assert(fact.EvidenceStatus = "known" AndAlso fact.NumericValue.HasValue AndAlso fact.NumericValue.Value = 16D AndAlso memory.Unit = "GB", "AC01 exact HTML technical pair typed")
         Assert(fact.KeyId = 1 AndAlso fact.TCId = -1 AndAlso fact.ProductKey = "1:-1" AndAlso fact.SourceField = "DescrizioneHTML" AndAlso fact.EvidenceRef.StartsWith("e_") AndAlso fact.EvidenceText = "Memoria installata: 16 GB", "AC01 evidence source variant and quote")
-        Assert(memory.CanAsk AndAlso memory.CanHardFilter AndAlso memory.Risk = "low" AndAlso memory.Scope = "7/12/3/4/5", "AC01 exact family and authored policy")
+        Assert(memory.CanAsk AndAlso memory.CanHardFilter AndAlso memory.Risk = "low" AndAlso memory.Scope = "7/12/3", "AC01 product-type family (Settore/Categoria/Tipologia, HOME-AI-GUIDE-2A) and authored policy")
         Dim positives As String() = {good, "<dl><dt>Memoria installata</dt><dd>16 GB</dd></dl>", "<table><tr><td><strong>Memoria installata</strong></td><td>16&nbsp;GB</td></tr></table>", PairHtml("Colore del prodotto", "bl" & ChrW(&HF9)), PairHtml("Peso netto", "2,5 kg"), PairHtml("Fronte/retro automatico", "No")}
         Dim truePositive As Integer = 0
         Dim hardTruePositive As Integer = 0
@@ -294,7 +296,7 @@ $endpointCases=@'
         Dim request = Invoke(page, "ReadGuided2FiltersCore", AdvisorTree())
         Dim result = DirectCast(Invoke(page, "BuildGuided2Result", request), Dictionary(Of String, Object))
         result("ok") = True
-        Assert(commands.Where(Function(sql) Not sql.Contains("FROM vlogin")).Count() = 2 AndAlso commands.Last().EndsWith(" LIMIT 97"), "advisor one pool plus existing projection check, bounded97")
+        Assert(commands.Where(Function(sql) Not sql.Contains("FROM vlogin")).Count() = 1 AndAlso commands.Last().EndsWith(" LIMIT 97"), "advisor one bounded97 pool query (integrity window inside it since KS-A04-SEARCH-LATENCY-1A)")
         Assert(commands.Last().Contains("v.SettoriId, v.CategorieId, v.TipologieId"), "advisor real taxonomy projection")
         Assert(captures.Last().Any(Function(p) p.Name = "?promoListino" AndAlso CInt(p.Value) = If(authenticated, list + 3, list)), "advisor server list authority")
         Return result
@@ -312,7 +314,7 @@ $endpointCases=@'
     End Function
 
     Private Sub RunAdvisorEndpoint(outputDirectory As String)
-        relationalRows = Nothing : invalidProjection = 0 : offers.Clear()
+        relationalRows = Nothing : offers.Clear()
         batchStatus = ProductPromotionEligibilityLoadStatus.Success
         Dim samples As New List(Of Object)
         Dim baseQuery As String = "mode=guided2&q=scelta&st=7&limit=6"
@@ -427,7 +429,7 @@ $endpointCases=@'
 '@
 $rev1Cases=@'
     Private Sub RunTaxonomyContinuity(outputDirectory As String)
-        relationalRows = Nothing : invalidProjection = 0 : offers.Clear()
+        relationalRows = Nothing : offers.Clear()
         batchStatus = ProductPromotionEligibilityLoadStatus.Success
         Dim samples As New List(Of Object)
         For Each company As Integer In {1, 2}
@@ -442,13 +444,17 @@ $rev1Cases=@'
                     End If
                 End Sub)
                 Dim meta = DirectCast(result("guided"), Dictionary(Of String, Object))
-                Assert(CBool(meta("taxonomyRequired")) = (field <> "homogeneous"), "REV2 exact family differentiation " & field & " company" & company)
+                ' HOME-AI-GUIDE-2A: Gruppi/Sottogruppi sono caratteristiche del tipo (CPU, pollici): stessa famiglia, domanda possibile.
+                Dim mixedType As Boolean = (field = "CategorieId" OrElse field = "TipologieId")
+                Assert(CBool(meta("taxonomyRequired")) = mixedType, "REV2 product-type family differentiation " & field & " company" & company)
                 Assert(CInt(DirectCast(meta("criteria"), Dictionary(Of String, Object))("st")) = 7 AndAlso CInt(result("total")) = 6, "REV2 existing sector and shortlist preserved")
-                If field = "homogeneous" Then
-                    Assert(meta("question") IsNot Nothing, "REV2 homogeneous question preserved")
+                If Not mixedType Then
+                    Assert(meta("question") IsNot Nothing, "REV2 homogeneous question preserved " & field)
                 Else
                     Assert(meta("question") Is Nothing AndAlso DirectCast(meta("attributes"), List(Of Dictionary(Of String, Object))).All(Function(a) Not CBool(a("canAsk")) AndAlso Not CBool(a("canHardFilter"))), "REV2 no general technical question on mixed families")
-                    Assert(CStr(meta("summary")).Contains("Precisa la ricerca") AndAlso Not CStr(meta("summary")).Contains("Scegli prima il reparto"), "REV2 no repeated selected-sector instruction")
+                    Dim types = DirectCast(meta("typeChoices"), List(Of Dictionary(Of String, Object)))
+                    Assert(If(types.Count > 0, CStr(meta("summary")).Contains("Scegli il tipo di prodotto"), CStr(meta("summary")).Contains("Precisa la ricerca")) AndAlso Not CStr(meta("summary")).Contains("Scegli prima il reparto"), "REV2 no repeated selected-sector instruction")
+                    Assert(types.Count <= 6 AndAlso types.All(Function(t) CInt(t("st")) = 7 AndAlso CInt(t("ct")) > 0 AndAlso CInt(t("tp")) > 0 AndAlso CInt(t("count")) > 0), "REV2 type choices inside the selected sector, at most 6")
                 End If
                 samples.Add(New With {.name = "rev2-" & company & "-" & field, .queryString = query, .response = result})
             Next

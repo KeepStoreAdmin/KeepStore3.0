@@ -110,10 +110,11 @@
         target.search || target.hash || target.username || target.password) throw new Error('configuration');
     return { base: directory, endpoint: target, catalog: new URL('articoli.aspx', directory), product: new URL('articolo.aspx', directory) };
   }
-  function catalogURL(b, paths) {
+  function catalogURL(b, paths, type) {
     var target = new URL(paths.catalog.href);
     if (b.q) target.searchParams.set('q', b.q);
     if (b.st) target.searchParams.set('st', String(b.st));
+    if (type) { target.searchParams.set('ct', String(type.ct)); target.searchParams.set('tp', String(type.tp)); }
     if (b.pmin !== '0') target.searchParams.set('pmin', b.pmin);
     if (b.pmax !== '0') target.searchParams.set('pmax', b.pmax);
     if (b.disponibile) target.searchParams.set('disponibile', '1');
@@ -127,14 +128,16 @@
     target.searchParams.set('limit', String(MAX_RESULTS));
     return target.href;
   }
-  function requestAdvisorURL(b, paths, criteria, skipped) {
+  function requestAdvisorURL(b, paths, criteria, skipped, type) {
     var target = new URL(requestURL(b, paths));
     target.searchParams.set('mode', 'guided2');
+    // HOME-AI-GUIDE-2A: tipo di prodotto scelto dal cliente, solo in guided2 (la guida v1 non accetta ct/tp).
+    if (type) { target.searchParams.set('ct', String(type.ct)); target.searchParams.set('tp', String(type.tp)); }
     target.searchParams.set('criteria', JSON.stringify(criteria));
     target.searchParams.set('skipped', JSON.stringify(skipped));
     return target.href;
   }
-  function validateAdvisor(payload, b, paths, criteria, skipped) {
+  function validateAdvisor(payload, b, paths, criteria, skipped, type) {
     var meta = payload && payload.guided;
     if (!object(payload) || payload.mode !== 'guided2' || !object(meta) || meta.version !== 2 ||
         !object(meta.criteria) || !Array.isArray(meta.attributes) || meta.attributes.length > 32 ||
@@ -142,11 +145,19 @@
         meta.selectionScope !== 'bounded-catalog-candidates' || typeof meta.exhaustive !== 'boolean' ||
         !Number.isSafeInteger(meta.analyzedCount) || meta.analyzedCount < 0 || meta.analyzedCount > 96 ||
         !Number.isSafeInteger(meta.eligibleCount) || meta.eligibleCount < 0 || meta.eligibleCount > meta.analyzedCount || typeof meta.knowledgeLimited!=='boolean' || meta.knowledgeLimited&&meta.exhaustive) throw new Error('payload');
-    keys(meta,['version','policyVersion','scope','selectionScope','exhaustive','poolLimit','knowledgeLimited','taxonomyRequired','analyzedCount','eligibleCount','returnedCount','selectionLimited','limit','displayLabel','summary','criteria','attributes','question','actions']);
+    keys(meta,['version','policyVersion','scope','selectionScope','exhaustive','poolLimit','knowledgeLimited','taxonomyRequired','analyzedCount','eligibleCount','returnedCount','selectionLimited','limit','displayLabel','summary','criteria','attributes','question','actions','typeChoices']);
     if(typeof meta.taxonomyRequired!=='boolean'||meta.taxonomyRequired&&(meta.question!==null||criteria.length&&payload.suggestions.length))throw new Error('payload');
     keys(meta.criteria,['q','st','ct','tp','pmin','pmax','disponibile','ordinamento','attributes','skipped']);
     text(meta.scope, 200, false); text(meta.policyVersion, 80, false); text(meta.summary, 1000, true);
-    if (Object.keys(b).some(function (key) { return meta.criteria[key] !== b[key]; }) || meta.criteria.ct !== 0 || meta.criteria.tp !== 0) throw new Error('payload');
+    if (Object.keys(b).some(function (key) { return meta.criteria[key] !== b[key]; }) || meta.criteria.ct !== (type ? type.ct : 0) || meta.criteria.tp !== (type ? type.tp : 0) || type && b.st !== type.st) throw new Error('payload');
+    if (!Array.isArray(meta.typeChoices) || meta.typeChoices.length > 6 || meta.typeChoices.length && (!meta.taxonomyRequired || type)) throw new Error('payload');
+    var typeKeys = new Set();
+    meta.typeChoices.forEach(function (c) {
+      keys(c, ['st', 'ct', 'tp', 'count', 'label']);
+      if (['st', 'ct', 'tp'].some(function (k) { return !Number.isSafeInteger(c[k]) || c[k] < 1 || c[k] > 2147483647; }) ||
+          !Number.isSafeInteger(c.count) || c.count < 1 || c.count > meta.analyzedCount || b.st && c.st !== b.st || typeKeys.has(c.st + '/' + c.ct + '/' + c.tp)) throw new Error('payload');
+      text(c.label, 120, false); typeKeys.add(c.st + '/' + c.ct + '/' + c.tp);
+    });
     function signature(list) {
       if (!Array.isArray(list) || list.length > 8) throw new Error('payload');
       return list.map(function (c) {
@@ -186,10 +197,10 @@
     });
     // Reuse the unchanged v1 commercial URL, identity, price and stock guards.
     var old = Object.assign({},payload,{mode:'guided',guided:{version:1,criteria:b,displayLabel:meta.displayLabel,returnedCount:meta.returnedCount,selectionLimited:true,limit:6}});
-    var result=validate(old,b,paths);
+    var result=validate(old,b,paths,type);
     result.items.forEach(function(item,i){
       var source=payload.suggestions[i];
-      if(source.productKey!==item.key || typeof source.family!=='string'||source.family.length>54||!/^\d+\/\d+\/\d+\/\d+\/\d+$/.test(source.family)||!Array.isArray(source.values)||source.values.length>32||!Array.isArray(source.evaluations)||source.evaluations.length>8||['complete','partial','unconstrained'].indexOf(source.match)<0)throw new Error('payload');
+      if(source.productKey!==item.key || typeof source.family!=='string'||source.family.length>54||!/^\d+\/\d+\/\d+$/.test(source.family)||!Array.isArray(source.values)||source.values.length>32||!Array.isArray(source.evaluations)||source.evaluations.length>8||['complete','partial','unconstrained'].indexOf(source.match)<0)throw new Error('payload');
       var ids=new Set();source.values.forEach(function(v){
         if(!object(v)||!definitions.has(v.attributeId)||ids.has(v.attributeId)||['known','missing','ambiguous','conflicting'].indexOf(v.evidenceStatus)<0)throw new Error('payload');
         if(definitions.get(v.attributeId).scope!==source.family||!definitions.get(v.attributeId).available&&v.evidenceStatus==='known')throw new Error('payload');
@@ -265,7 +276,7 @@
       return { label: text(r.label, 40, false), status: r.status, field: r.field, excerpt: text(r.excerpt, 80, true) };
     });
   }
-  function validate(payload, brief, paths) {
+  function validate(payload, brief, paths, type) {
     if (!object(payload) || payload.ok !== true || payload.mode !== 'guided' || payload.recent !== false || payload.query !== brief.q ||
         !Array.isArray(payload.suggestions) || payload.suggestions.length > MAX_RESULTS || payload.total !== payload.suggestions.length) throw new Error('payload');
     var meta = payload.guided;
@@ -275,7 +286,7 @@
         meta.returnedCount !== payload.suggestions.length || Object.keys(brief).some(function (key) { return meta.criteria[key] !== brief[key]; })) throw new Error('payload');
     var label = text(meta.displayLabel, 100, false);
     if (['Prezzi visualizzati IVA inclusa', 'Prezzi visualizzati IVA esclusa'].indexOf(label) < 0) throw new Error('payload');
-    var actual = localURL(payload.catalogUrl, paths.catalog), expected = catalogURL(brief, paths);
+    var actual = localURL(payload.catalogUrl, paths.catalog), expected = catalogURL(brief, paths, type);
     if (Array.from(actual.searchParams).length !== Array.from(expected.searchParams).length ||
         Array.from(expected.searchParams).some(function (entry) { return actual.searchParams.get(entry[0]) !== entry[1]; })) throw new Error('payload');
     var seen = new Set();
@@ -388,11 +399,11 @@
     });
     var state = { phase: 'idle', confirmed: null, confirmedGoal: '', draftSector: 0, history: [], request: null, result: null, selected: [], generation: 0, unknown: '', handoffSectorPending: false, visibleCount:3 };
     var skippedQuestions = [], proposedNeed = null, needPatch = null;
-    var advisor = { enabled:false, criteria:[], skipped:[], attributes:[], receipts:{}, confirmedReceipts:{}, draft:false, confirmedCriteria:[], confirmedSkipped:[] };
+    var advisor = { enabled:false, criteria:[], skipped:[], attributes:[], receipts:{}, confirmedReceipts:{}, draft:false, confirmedCriteria:[], confirmedSkipped:[], type:null, confirmedType:null, keepType:false };
     var advisorPanel=find('[data-ks-advisor-panel]'), advisorControls=find('[data-ks-advisor-controls]'),
       advisorCriteria=find('[data-ks-advisor-criteria]'), advisorAttribute=find('#ksAdvisorAttribute'), advisorOperator=find('#ksAdvisorOperator'),
       advisorValue=find('#ksAdvisorValue'), advisorPriority=find('#ksAdvisorPriority'),advisorNumber=find('#ksAdvisorNumber');
-    function advisorSignature(){return JSON.stringify([advisor.criteria,advisor.skipped]);}
+    function advisorSignature(){return JSON.stringify([advisor.criteria,advisor.skipped,advisor.type]);}
     function advisorOption(select,value,label){var option=node('option',label);option.value=value;select.appendChild(option);return option;}
     function clearAdvisorInputs(){
       advisor.attributes=[];advisor.draft=false;if(advisorAttribute){advisorAttribute.replaceChildren();advisorOption(advisorAttribute,'','Scegli una caratteristica');advisorOperator.replaceChildren();advisorValue.replaceChildren();}
@@ -431,8 +442,14 @@
       renderAdvisorCriteria();
       var analysis=node('details'),analysisSummary=node('summary','Come è stata costruita la selezione','ks-guide-edit');analysis.appendChild(analysisSummary);
       analysis.appendChild(node('p',data.summary||'Selezione analizzata nel contesto corrente.','ks-guide-hint'));
+      if(data.taxonomyRequired&&data.typeChoices.length){var types=node('div',undefined,'ks-guide-question');types.setAttribute('data-ks-advisor-types','');types.appendChild(node('h3','Che tipo di prodotto cerchi?'));
+        data.typeChoices.forEach(function(c){var pick=button(c.label,function(){
+          if(!canRefineConfirmed())return;focusOn(command);advisor.type={st:c.st,ct:c.ct,tp:c.tp,label:c.label};advisor.keepType=true;
+          advisor.criteria=[];advisor.skipped=[];advisor.receipts={};clearAdvisorInputs();renderAdvisorCriteria();
+          var next=copy(state.confirmed);next.st=c.st;accept(next,true);announce('Tipo scelto: '+c.label+'. Caricamento delle domande.');
+        });pick.setAttribute('data-ks-advisor-type',c.st+'/'+c.ct+'/'+c.tp);types.appendChild(pick);});presentation.appendChild(types);}
       if(data.taxonomyRequired){
-        if(!state.confirmed.st){var choose=button('Scegli il reparto nei controlli della guida',function(){var choice=choices.find(function(x){return !x.disabled&&!x.hidden&&Number(x.getAttribute('data-ks-guide-sector'))>0;});focusOn(choice||input);});choose.setAttribute('data-ks-advisor-taxonomy','');presentation.appendChild(choose);}
+        if(!state.confirmed.st&&!data.typeChoices.length){var choose=button('Scegli il reparto nei controlli della guida',function(){var choice=choices.find(function(x){return !x.disabled&&!x.hidden&&Number(x.getAttribute('data-ks-guide-sector'))>0;});focusOn(choice||input);});choose.setAttribute('data-ks-advisor-taxonomy','');presentation.appendChild(choose);}
         var editQuery=button('Modifica la ricerca'+(state.confirmed.st?' nel reparto selezionato':''),function(){focusOn(input);input.select();invalidate('editing');reviewDraft();announce('Precisa le parole della ricerca, poi conferma. Nessun criterio viene rimosso automaticamente.');});
         editQuery.setAttribute('data-ks-advisor-edit-query','');presentation.appendChild(editQuery);
         var browse=link('Scegli una categoria nel catalogo',state.result.catalog,'ks-guide-catalog-fallback');browse.setAttribute('data-ks-advisor-taxonomy-catalog','');presentation.appendChild(browse);
@@ -541,14 +558,23 @@
         }, 'ks-guide-chip');
         chip.setAttribute('aria-label', 'Rimuovi ' + entry[1]); chips.appendChild(chip);
       });
+      if (advisor.enabled && advisor.type) {
+        var typeLabel = 'Tipo: ' + advisor.type.label, typeChip = button(typeLabel + ' \u00d7', function () {
+          if (!canRefineConfirmed()) return;
+          advisor.type = null; advisor.criteria = []; advisor.skipped = []; advisor.receipts = {}; clearAdvisorInputs(); renderAdvisorCriteria();
+          focusOn(prepare); accept(copy(state.confirmed), true); announce('Preferenza rimossa: ' + typeLabel + '. Caricamento della selezione.');
+        }, 'ks-guide-chip');
+        typeChip.setAttribute('aria-label', 'Rimuovi ' + typeLabel); typeChip.setAttribute('data-ks-advisor-type-chip', ''); chips.appendChild(typeChip);
+      }
     }
-    function remember(b) { if (b) { state.history.push({ brief: copy(b), goal: state.confirmedGoal, advisor:advisor.enabled?{criteria:JSON.parse(JSON.stringify(advisor.confirmedCriteria)),skipped:advisor.confirmedSkipped.slice(),receipts:Object.assign({},advisor.confirmedReceipts)}:null }); if (state.history.length > MAX_HISTORY) state.history.shift(); } }
+    function remember(b) { if (b) { state.history.push({ brief: copy(b), goal: state.confirmedGoal, advisor:advisor.enabled?{criteria:JSON.parse(JSON.stringify(advisor.confirmedCriteria)),skipped:advisor.confirmedSkipped.slice(),receipts:Object.assign({},advisor.confirmedReceipts),type:advisor.confirmedType}:null }); if (state.history.length > MAX_HISTORY) state.history.shift(); } }
     function accept(b, record, nextGoal, restoreAdvisor) {
+      var keepType = advisor.keepType; advisor.keepType = false;
       var purpose = typeof nextGoal === 'string' ? nextGoal : state.confirmedGoal;
       if (state.request && same(state.request.brief, b) && purpose === state.confirmedGoal && (!advisor.enabled||state.request.advisorSignature===advisorSignature())) return;
-      if (record && (!same(state.confirmed, b) || purpose !== state.confirmedGoal || advisor.enabled&&advisorSignature()!==JSON.stringify([advisor.confirmedCriteria,advisor.confirmedSkipped]))) remember(state.confirmed);
-      if(advisor.enabled&&!restoreAdvisor&&state.confirmed&&(b.q!==state.confirmed.q||b.st!==state.confirmed.st)){advisor.criteria=[];advisor.skipped=[];advisor.receipts={};clearAdvisorInputs();renderAdvisorCriteria();}
-      if(advisor.enabled){advisor.confirmedCriteria=JSON.parse(JSON.stringify(advisor.criteria));advisor.confirmedSkipped=advisor.skipped.slice();advisor.confirmedReceipts=Object.assign({},advisor.receipts);}
+      if (record && (!same(state.confirmed, b) || purpose !== state.confirmedGoal || advisor.enabled&&advisorSignature()!==JSON.stringify([advisor.confirmedCriteria,advisor.confirmedSkipped,advisor.confirmedType]))) remember(state.confirmed);
+      if(advisor.enabled&&!restoreAdvisor&&!keepType&&state.confirmed&&(b.q!==state.confirmed.q||b.st!==state.confirmed.st)){advisor.type=null;advisor.criteria=[];advisor.skipped=[];advisor.receipts={};clearAdvisorInputs();renderAdvisorCriteria();}
+      if(advisor.enabled){advisor.confirmedCriteria=JSON.parse(JSON.stringify(advisor.criteria));advisor.confirmedSkipped=advisor.skipped.slice();advisor.confirmedReceipts=Object.assign({},advisor.receipts);advisor.confirmedType=advisor.type;}
       if (!same(state.confirmed, b) || purpose !== state.confirmedGoal) skippedQuestions = [];
       state.confirmedGoal = purpose;
       needPatch = null;
@@ -558,7 +584,7 @@
       search(b);
     }
     function resetGuide() {
-      advisor.criteria=[];advisor.skipped=[];advisor.attributes=[];advisor.receipts={};advisor.confirmedReceipts={};advisor.draft=false;renderAdvisorCriteria();if(advisorControls)advisorControls.disabled=true;
+      advisor.criteria=[];advisor.skipped=[];advisor.attributes=[];advisor.receipts={};advisor.confirmedReceipts={};advisor.draft=false;advisor.type=null;advisor.confirmedType=null;renderAdvisorCriteria();if(advisorControls)advisorControls.disabled=true;
       clearAdvisorInputs();
       needPatch = null; proposedNeed = null; skippedQuestions = [];
       var proposedView = find('[data-ks-guide-interpretation]'); if (proposedView) proposedView.replaceChildren();
@@ -574,7 +600,7 @@
         announce('La richiesta è in modifica. Premi “Aiutami a scegliere” per confermarla oppure “Ricomincia” per scartare la bozza.'); return;
       }
       if (!canRefineConfirmed()) return;
-      var previous = state.history.pop();if(advisor.enabled){advisor.criteria=previous.advisor?previous.advisor.criteria:[];advisor.skipped=previous.advisor?previous.advisor.skipped:[];advisor.receipts=previous.advisor?Object.assign({},previous.advisor.receipts):{};}
+      var previous = state.history.pop();if(advisor.enabled){advisor.criteria=previous.advisor?previous.advisor.criteria:[];advisor.skipped=previous.advisor?previous.advisor.skipped:[];advisor.receipts=previous.advisor?Object.assign({},previous.advisor.receipts):{};advisor.type=previous.advisor&&previous.advisor.type||null;}
       renderAdvisorCriteria();
       accept(previous.brief, false, previous.goal, true);
     }
@@ -823,7 +849,7 @@
       invalidate('loading'); root.setAttribute('aria-busy', 'true');
       prepare.setAttribute('aria-disabled', 'true'); announce('Caricamento della selezione in corso.');
       var generation = state.generation, controller = new win.AbortController();
-      var snapshot=advisor.enabled?{criteria:JSON.parse(JSON.stringify(advisor.criteria)),skipped:advisor.skipped.slice(),receipts:advisor.criteria.filter(function(c){return !!advisor.receipts[c.attributeId];}).map(function(c){return {attributeId:c.attributeId,receipt:advisor.receipts[c.attributeId]};})}:null;
+      var snapshot=advisor.enabled?{type:advisor.type?Object.assign({},advisor.type):null,criteria:JSON.parse(JSON.stringify(advisor.criteria)),skipped:advisor.skipped.slice(),receipts:advisor.criteria.filter(function(c){return !!advisor.receipts[c.attributeId];}).map(function(c){return {attributeId:c.attributeId,receipt:advisor.receipts[c.attributeId]};})}:null;
       var request = { brief: copy(b), controller: controller, timer: null, advisorSignature:advisorSignature() }; state.request = request;
       try {
         var timeout = new win.Promise(function (_, reject) {
@@ -832,14 +858,14 @@
         var operation = (async function () {
           var headers={Accept:'application/json'};
           if(snapshot&&snapshot.receipts.length)headers['X-KeepStore-Advisor-Criteria']=JSON.stringify(snapshot.receipts);
-          var response = await win.fetch(snapshot?requestAdvisorURL(b,paths,snapshot.criteria,snapshot.skipped):requestURL(b, paths), { method: 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+          var response = await win.fetch(snapshot?requestAdvisorURL(b,paths,snapshot.criteria,snapshot.skipped,snapshot.type):requestURL(b, paths), { method: 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
             headers: headers, signal: controller.signal });
           if (!response.ok) throw new Error('http-' + response.status);
           if (!/^application\/json(?:;|$)/i.test(response.headers.get('content-type') || '') ||
               Number(response.headers.get('content-length')) > (snapshot?196608:MAX_BODY)) throw new Error('payload');
           var raw = await response.text();
           if (raw.length > (snapshot?196608:MAX_BODY)) throw new Error('payload');
-          return snapshot?validateAdvisor(JSON.parse(raw),b,paths,snapshot.criteria,snapshot.skipped):validate(JSON.parse(raw), b, paths);
+          return snapshot?validateAdvisor(JSON.parse(raw),b,paths,snapshot.criteria,snapshot.skipped,snapshot.type):validate(JSON.parse(raw), b, paths);
         }());
         var result = await win.Promise.race([operation, timeout]);
         if (generation !== state.generation || state.request !== request) return;
@@ -866,7 +892,7 @@
       syncModeControls();
       function activateMode(enabled,control){
         state.history.forEach(function(h){h.advisor=null;});
-        invalidate('editing');advisor.enabled=enabled;advisor.criteria=[];advisor.skipped=[];advisor.receipts={};advisor.confirmedReceipts={};advisor.attributes=[];advisor.draft=false;advisor.confirmedCriteria=[];advisor.confirmedSkipped=[];
+        invalidate('editing');advisor.enabled=enabled;advisor.criteria=[];advisor.skipped=[];advisor.receipts={};advisor.confirmedReceipts={};advisor.attributes=[];advisor.draft=false;advisor.confirmedCriteria=[];advisor.confirmedSkipped=[];advisor.type=null;advisor.confirmedType=null;
         summaryView();renderAdvisorCriteria();clearAdvisorInputs();if(advisorPanel)advisorPanel.hidden=true;
         if(modeReview){modeReview.hidden=true;modeReview.replaceChildren();}
         syncModeControls();reviewDraft();focusOn(input);
@@ -933,7 +959,7 @@
         choice.addEventListener('click', function () {
           if (state.handoffSectorPending) { state.handoffSectorPending = false; handoffMessage('Reparto scelto. Controlla la bozza e premi “Aiutami a scegliere”.'); }
           state.draftSector = Number(choice.getAttribute('data-ks-guide-sector'));
-          if(advisor.enabled){advisor.criteria=[];advisor.skipped=[];advisor.attributes=[];advisor.draft=false;renderAdvisorCriteria();clearAdvisorInputs();}
+          if(advisor.enabled){advisor.type=null;advisor.criteria=[];advisor.skipped=[];advisor.attributes=[];advisor.draft=false;renderAdvisorCriteria();clearAdvisorInputs();}
           choices.forEach(function (other) { other.setAttribute('aria-pressed', other === choice ? 'true' : 'false'); });
           invalidate('editing'); reviewDraft(); announce('Reparto modificato. Premi “Aiutami a scegliere” per confermare.');
         });
