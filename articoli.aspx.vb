@@ -46,6 +46,10 @@ Partial Class Articoli
     Private Const DefaultCatalogPageSize As Integer = 12
     Private catalogSideFiltersDeferred As Boolean = False
     Private catalogSideFiltersBound As Boolean = False
+    ' CATALOG-SEARCH-FACET-COUNT-1A: con la ricerca le query dei filtri filtrano per gli id trovati, letti una volta per richiesta.
+    Private Const CatalogSearchIdsMarker As String = "/*ks-catalog-search-ids*/"
+    Private catalogSearchIdsSql As String = String.Empty
+    Private catalogSearchIdsCache As String = Nothing
     Private catalogTagliaCandidateSql As String = String.Empty
     Private catalogColoreCandidateSql As String = String.Empty
     Private catalogPagerSettingsApplying As Boolean = False
@@ -879,8 +883,6 @@ End Sub
             Dim prefixTerm As String = SqlEscapeLike(userCerca).ToLowerInvariant() & "%"
             Dim searchTokens As List(Of String) = IntelligentSearch.ExpandSearchTokens(userCerca, 10)
             Dim scoreBuilder As New StringBuilder()
-            Dim mainWhereBuilder As New StringBuilder()
-            Dim filtersWhereBuilder As New StringBuilder()
 
             Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter("qExact", TypeCode.String, exactTerm))
             Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter("qLike", TypeCode.String, likeTerm))
@@ -902,23 +904,6 @@ End Sub
             scoreBuilder.Append("WHEN LOWER(COALESCE(Descrizione2,'')) LIKE ?qLike THEN 1800000 ")
             scoreBuilder.Append("WHEN LOWER(COALESCE(DescrizioneHTML,'')) LIKE ?qLike THEN 1200000 ")
             scoreBuilder.Append("ELSE 0 END)")
-
-            mainWhereBuilder.Append(" AND (")
-            mainWhereBuilder.Append("LOWER(COALESCE(Codice,'')) LIKE ?qLike ")
-            mainWhereBuilder.Append("OR LOWER(COALESCE(Ean,'')) LIKE ?qLike ")
-            mainWhereBuilder.Append("OR LOWER(COALESCE(Descrizione1,'')) LIKE ?qLike ")
-            mainWhereBuilder.Append("OR LOWER(COALESCE(Descrizione2,'')) LIKE ?qLike ")
-            mainWhereBuilder.Append("OR LOWER(COALESCE(DescrizioneLunga,'')) LIKE ?qLike ")
-            mainWhereBuilder.Append("OR LOWER(COALESCE(MarcheDescrizione,'')) LIKE ?qLike ")
-            mainWhereBuilder.Append("OR LOWER(CONCAT(' ',COALESCE(MarcheDescrizione,''),' ',COALESCE(Descrizione1,''))) LIKE CONCAT('% ',?qExact,'%') ")
-            mainWhereBuilder.Append("OR LOWER(CONCAT(COALESCE(MarcheDescrizione,''),' ',COALESCE(Descrizione1,''))) LIKE ?qLike ")
-            mainWhereBuilder.Append("OR LOWER(CONCAT(COALESCE(MarcheDescrizione,''),' ',COALESCE(Descrizione2,''))) LIKE ?qLike ")
-
-            filtersWhereBuilder.Append(" AND (")
-            filtersWhereBuilder.Append("LOWER(COALESCE(varticolibase.Codice,'')) LIKE ?qLike ")
-            filtersWhereBuilder.Append("OR LOWER(COALESCE(varticolibase.Ean,'')) LIKE ?qLike ")
-            filtersWhereBuilder.Append("OR LOWER(COALESCE(varticolibase.Descrizione1,'')) LIKE ?qLike ")
-
 
             For i As Integer = 0 To searchTokens.Count - 1
                 Dim token As String = searchTokens(i).ToLowerInvariant()
@@ -947,27 +932,7 @@ End Sub
                 scoreBuilder.Append("WHEN LOWER(DescrizioneHTML) LIKE ?").Append(tokenLikeName).Append(" THEN 1200 ")
                 scoreBuilder.Append("WHEN LOWER(Descrizione2) LIKE ?").Append(tokenLikeName).Append(" THEN 1000 ")
                 scoreBuilder.Append("ELSE 0 END)")
-
-                mainWhereBuilder.Append("OR LOWER(Codice)=?").Append(tokenName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(Ean)=?").Append(tokenName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(Codice) LIKE ?").Append(tokenPrefixName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(Ean) LIKE ?").Append(tokenPrefixName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(Descrizione1) LIKE ?").Append(tokenLikeName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(Descrizione2) LIKE ?").Append(tokenLikeName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(DescrizioneLunga) LIKE ?").Append(tokenLikeName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(CONCAT(IFNULL(MarcheDescrizione,''),' ',IFNULL(Descrizione1,''))) LIKE ?").Append(tokenLikeName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(CONCAT(IFNULL(MarcheDescrizione,''),' ',IFNULL(Descrizione2,''))) LIKE ?").Append(tokenLikeName).Append(" ")
-                mainWhereBuilder.Append("OR LOWER(CONCAT(IFNULL(SettoriDescrizione,''),' ',IFNULL(CategorieDescrizione,''),' ',IFNULL(TipologieDescrizione,''),' ',IFNULL(GruppiDescrizione,''),' ',IFNULL(SottogruppiDescrizione,''))) LIKE ?").Append(tokenLikeName).Append(" ")
-
-                filtersWhereBuilder.Append("OR LOWER(varticolibase.Codice)=?").Append(tokenName).Append(" ")
-                filtersWhereBuilder.Append("OR LOWER(varticolibase.Ean)=?").Append(tokenName).Append(" ")
-                filtersWhereBuilder.Append("OR LOWER(varticolibase.Codice) LIKE ?").Append(tokenPrefixName).Append(" ")
-                filtersWhereBuilder.Append("OR LOWER(varticolibase.Ean) LIKE ?").Append(tokenPrefixName).Append(" ")
-                filtersWhereBuilder.Append("OR LOWER(varticolibase.Descrizione1) LIKE ?").Append(tokenLikeName).Append(" ")
             Next
-
-            mainWhereBuilder.Append(")")
-            filtersWhereBuilder.Append(")")
 
             scoreBuilder.Append(" + (CASE WHEN COALESCE(Disponibilita,0)>0 THEN 600 ELSE 0 END)")
             scoreBuilder.Append(" + (CASE WHEN COALESCE(Export,1)<>0 THEN 500 ELSE 0 END)")
@@ -985,8 +950,11 @@ End Sub
                     Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter(name, TypeCode.String, value))
                     Return "?" & name
                 End Function)
-            searchWhereMain = mainWhereBuilder.ToString()
-            searchWhereFilters = filtersWhereBuilder.ToString()
+            ' CATALOG-SEARCH-FACET-COUNT-1A: i filtri vedono gli stessi articoli dei risultati (prima cercavano solo in codice, EAN e titolo):
+            ' gli id trovati dalla stessa condizione si leggono una volta in CatalogSearchIdList, al posto del segnaposto.
+            searchWhereMain = BuildCatalogSearchWhere(searchTokens.Count)
+            catalogSearchIdsSql = "SELECT DISTINCT vsuperarticoli.id FROM vsuperarticoli WHERE Nlistino=?NListino " & searchWhereMain
+            searchWhereFilters = " AND varticolibase.id IN (" & CatalogSearchIdsMarker & ") "
         End If
 
         Dim effectiveBaseGrossSql As String = StorefrontEffectivePriceSqlBuilder.BuildEffectiveGrossExpression(
@@ -1342,6 +1310,40 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
                " CASE WHEN COALESCE(vsuperarticoli.TCid,0)>0 THEN 0 ELSE 1 END," &
                " COALESCE(vsuperarticoli.TCid,-1),COALESCE(vsuperarticoli.ArticoliListiniId,0)," &
                " COALESCE(vsuperarticoli.OfferteDettagliId,0)) AS CatalogRowRank"
+    End Function
+
+    ' CATALOG-SEARCH-FACET-COUNT-1A: condizione della ricerca dei risultati (colonne di vsuperarticoli, il FROM), usata anche per
+    ' gli id dei filtri (catalogSearchIdsSql). Solo testo: i parametri qLike, qExact e qt/qtLike/qtPrefix<i> li aggiunge chi la chiama.
+    ' DescrizioneHTML resta solo nel punteggio. Vedi Tools/Test-CatalogSearchFacetCount.ps1 (testo uguale a prima, carattere per carattere).
+    Private Shared Function BuildCatalogSearchWhere(ByVal tokenCount As Integer) As String
+        Dim sb As New StringBuilder()
+        sb.Append(" AND (")
+        sb.Append("LOWER(COALESCE(Codice,'')) LIKE ?qLike ")
+        sb.Append("OR LOWER(COALESCE(Ean,'')) LIKE ?qLike ")
+        sb.Append("OR LOWER(COALESCE(Descrizione1,'')) LIKE ?qLike ")
+        sb.Append("OR LOWER(COALESCE(Descrizione2,'')) LIKE ?qLike ")
+        sb.Append("OR LOWER(COALESCE(DescrizioneLunga,'')) LIKE ?qLike ")
+        sb.Append("OR LOWER(COALESCE(MarcheDescrizione,'')) LIKE ?qLike ")
+        sb.Append("OR LOWER(CONCAT(' ',COALESCE(MarcheDescrizione,''),' ',COALESCE(Descrizione1,''))) LIKE CONCAT('% ',?qExact,'%') ")
+        sb.Append("OR LOWER(CONCAT(COALESCE(MarcheDescrizione,''),' ',COALESCE(Descrizione1,''))) LIKE ?qLike ")
+        sb.Append("OR LOWER(CONCAT(COALESCE(MarcheDescrizione,''),' ',COALESCE(Descrizione2,''))) LIKE ?qLike ")
+        For i As Integer = 0 To tokenCount - 1
+            Dim tokenName As String = "qt" & i.ToString()
+            Dim tokenLikeName As String = "qtLike" & i.ToString()
+            Dim tokenPrefixName As String = "qtPrefix" & i.ToString()
+            sb.Append("OR LOWER(Codice)=?").Append(tokenName).Append(" ")
+            sb.Append("OR LOWER(Ean)=?").Append(tokenName).Append(" ")
+            sb.Append("OR LOWER(Codice) LIKE ?").Append(tokenPrefixName).Append(" ")
+            sb.Append("OR LOWER(Ean) LIKE ?").Append(tokenPrefixName).Append(" ")
+            sb.Append("OR LOWER(Descrizione1) LIKE ?").Append(tokenLikeName).Append(" ")
+            sb.Append("OR LOWER(Descrizione2) LIKE ?").Append(tokenLikeName).Append(" ")
+            sb.Append("OR LOWER(DescrizioneLunga) LIKE ?").Append(tokenLikeName).Append(" ")
+            sb.Append("OR LOWER(CONCAT(IFNULL(MarcheDescrizione,''),' ',IFNULL(Descrizione1,''))) LIKE ?").Append(tokenLikeName).Append(" ")
+            sb.Append("OR LOWER(CONCAT(IFNULL(MarcheDescrizione,''),' ',IFNULL(Descrizione2,''))) LIKE ?").Append(tokenLikeName).Append(" ")
+            sb.Append("OR LOWER(CONCAT(IFNULL(SettoriDescrizione,''),' ',IFNULL(CategorieDescrizione,''),' ',IFNULL(TipologieDescrizione,''),' ',IFNULL(GruppiDescrizione,''),' ',IFNULL(SottogruppiDescrizione,''))) LIKE ?").Append(tokenLikeName).Append(" ")
+        Next
+        sb.Append(")")
+        Return sb.ToString()
     End Function
 
     Private Shared Function BuildCatalogListingSql(ByVal selectSql As String,
@@ -4662,8 +4664,51 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
     Private Sub CatalogDataSource_Selecting(ByVal sender As Object, ByVal e As SqlDataSourceSelectingEventArgs) _
         Handles sdsArticoli.Selecting, sdsMarche.Selecting, sdsTipologie.Selecting, sdsGruppo.Selecting, sdsSottogruppo.Selecting
-        If Not EnsureCatalogPriceDisplayContext() OrElse catalogQuantityOnePriceFailed Then e.Cancel = True
+        If Not EnsureCatalogPriceDisplayContext() OrElse catalogQuantityOnePriceFailed Then
+            e.Cancel = True
+            Return
+        End If
+        ' CATALOG-SEARCH-FACET-COUNT-1A: il segnaposto delle query dei filtri diventa l'elenco degli id trovati; se non si possono
+        ' leggere i filtri non si mostrano (i risultati restano), mai una query con il segnaposto.
+        If e.Command IsNot Nothing AndAlso e.Command.CommandText IsNot Nothing AndAlso e.Command.CommandText.Contains(CatalogSearchIdsMarker) Then
+            Dim ids As String = CatalogSearchIdList(e.Command)
+            If ids Is Nothing Then
+                e.Cancel = True
+            Else
+                e.Command.CommandText = e.Command.CommandText.Replace(CatalogSearchIdsMarker, ids)
+            End If
+        End If
     End Sub
+
+    ' Id (solo interi) degli articoli trovati dalla condizione dei risultati sullo stesso listino, una volta per richiesta: la query
+    ' dei gruppi gira due volte (FormView1 e DataList1). Nessun id -> NULL (IN (NULL): nessuna riga); errore -> Nothing.
+    Private Function CatalogSearchIdList(ByVal facetCommand As System.Data.Common.DbCommand) As String
+        If catalogSearchIdsCache Is Nothing Then
+            catalogSearchIdsCache = String.Empty
+            Try
+                Dim ids As New List(Of String)()
+                Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+                    Using cmd As New MySqlCommand(catalogSearchIdsSql, conn)
+                        For Each p As System.Data.Common.DbParameter In facetCommand.Parameters
+                            cmd.Parameters.AddWithValue(p.ParameterName, p.Value)
+                        Next
+                        conn.Open()
+                        Using reader As MySqlDataReader = cmd.ExecuteReader()
+                            While reader.Read()
+                                ids.Add(Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture))
+                            End While
+                        End Using
+                    End Using
+                End Using
+                catalogSearchIdsCache = If(ids.Count = 0, "NULL", String.Join(",", ids))
+            Catch ex As Exception
+                catalogSearchIdsCache = String.Empty
+                KeepStoreLog.Error("catalog-search-facets", "Unable to load the search ids of the side filters. Error type: " & ex.GetType().Name & ".", Nothing, HttpContext.Current)
+            End Try
+        End If
+        If catalogSearchIdsCache.Length = 0 Then Return Nothing
+        Return catalogSearchIdsCache
+    End Function
 
     Private Function EnsureCatalogPromotionEligibility(ByVal listino As Integer) As Boolean
         If Not catalogEligibilityPreloaded Then
