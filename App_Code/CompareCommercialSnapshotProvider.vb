@@ -335,8 +335,10 @@ Public NotInheritable Class CompareCommercialSnapshotProvider
             ReadDecimal(row, "InOrdine")
             ReadDecimal(row, "ScortaMinima")
             Dim availability As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(row, context)
+            ' COMPARE-HOME-FRACTION-BUY-1A: il booleano decide solo il pulsante "Aggiungi": acquistabile con almeno 1 pezzo netto,
+            ' come il carrello (pezzi interi); il testo della disponibilita resta quello di sempre.
             Return New CompareCommercialSnapshotItem(key, CompareCommercialFailure.None, price,
-                                                      availability.IsAvailable, availability.Text)
+                                                      availability.AvailableQty >= 1D, availability.Text)
         Catch ex As Exception
             Return New CompareCommercialSnapshotItem(key, CompareCommercialFailure.TechnicalError)
         End Try

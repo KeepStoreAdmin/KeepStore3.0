@@ -1118,8 +1118,10 @@ Partial Public Class _Default
                     result.ImportRow(row)
                     Dim selected As DataRow = result.Rows(result.Rows.Count - 1)
                     selected("HomeMerchandisingLabel") = If(group = 0, "Novità", "In arrivo")
+                    ' COMPARE-HOME-FRACTION-BUY-1A: il carrello vende pezzi interi, quindi "In arrivo" resta senza pulsanti anche con un netto
+                    ' frazionario sotto 1 pezzo (la guardia sulla giacenza resta: la regola puo solo togliere pulsanti).
                     selected("HomeInformativeOnly") = (group = 1 AndAlso
-                        (ToDecimal(row("Giacenza")) <= 0D OrElse Not AvailabilityDisplayHelper.BuildFromDataItem(row, HttpContext.Current).IsAvailable))
+                        (ToDecimal(row("Giacenza")) <= 0D OrElse AvailabilityDisplayHelper.BuildFromDataItem(row, HttpContext.Current).AvailableQty < 1D))
                     articles.Add(id)
                     usedBusinessKeys.Add(businessKey)
                     usedDisplayKeys.Add(displayKey)
