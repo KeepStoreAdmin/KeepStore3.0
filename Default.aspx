@@ -261,6 +261,64 @@
             transition: none;
         }
     </style>
+    <style id="ksHomeCarouselControlStyles">
+        /* HOME-CAROUSEL-CONTROLS-1A - frecce e pallini dei caroselli comodi da toccare (06/12/2026).
+           Prima frecce 16x16 (10x16 la precedente) e pallini 8x8 (10x10 da 768), passo 18 px. Frecce: 44x44 a ogni larghezza, cerchio
+           come i pulsanti tondi delle schede (ONSUS ha la stessa variante a 45 px); nessun display, cosi .swiper-button-lock di Swiper
+           le nasconde ancora quando non c'e nulla da scorrere. Pallini (anche le Marche, visibili pure sul computer): area 24x24 con il
+           padding, punto visibile invariato (content-box: Bootstrap mette border-box su tutto e il punto sparirebbe), anello del focus
+           dentro l'area (la fila sta in .swiper, che taglia cio che esce). La fila cresce di 8 px sotto 768 e di 6 da 768. */
+        body.ks-page-home #ksHomePage .flat-title .box-btn-slide > .nav-swiper {
+            flex: 0 0 44px;
+            width: 44px;
+            height: 44px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--line, #e1e1e1);
+            border-radius: 50%;
+            background-color: #fff;
+            touch-action: manipulation;
+        }
+        body.ks-page-home #ksHomePage .sw-dot-default {
+            gap: 0;
+            margin-top: 8px;
+        }
+        body.ks-page-home #ksHomePage .sw-dot-default .swiper-pagination-bullet {
+            box-sizing: content-box;
+            padding: 8px;
+            background-clip: content-box;
+            outline-offset: -2px;
+            touch-action: manipulation;
+        }
+        @media (min-width: 768px) {
+            body.ks-page-home #ksHomePage .sw-dot-default .swiper-pagination-bullet {
+                padding: 7px;
+            }
+        }
+        /* Colori forzati: lo sfondo sparisce e il tema disegna il bordo sul pallino, che ora sarebbe di 24 px: il bordo va sul punto. */
+        @media (forced-colors: active) {
+            body.ks-page-home #ksHomePage .sw-dot-default .swiper-pagination-bullet {
+                border: 0;
+            }
+            body.ks-page-home #ksHomePage .sw-dot-default .swiper-pagination-bullet::after {
+                content: "";
+                position: absolute;
+                inset: 8px;
+                box-sizing: border-box;
+                border: 1px solid ButtonText;
+                border-radius: 100px;
+            }
+            body.ks-page-home #ksHomePage .sw-dot-default .swiper-pagination-bullet-active::after {
+                border: 3px solid Highlight;
+            }
+        }
+        @media (forced-colors: active) and (min-width: 768px) {
+            body.ks-page-home #ksHomePage .sw-dot-default .swiper-pagination-bullet::after {
+                inset: 7px;
+            }
+        }
+        /* /HOME-CAROUSEL-CONTROLS-1A */
+    </style>
     <noscript><style>
         #KsLocalAiSearch130:not([data-ks-guide-bound]):not([data-ks-guide-failed]) [data-ks-guide-fields][hidden] { display: none !important; }
         #KsLocalAiSearch130:not([data-ks-guide-bound]):not([data-ks-guide-failed]) .ks-guide-fallback-departments,

@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## HOME-CAROUSEL-CONTROLS-1A — 06/12/2026 — SOURCE (HOME: frecce e pallini dei caroselli comodi da toccare)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable a75f70a0): frecce 16x16 px (10x16 la disattivata), pallini 8x8 (10x10 da 768), passo 18 px, a ogni larghezza.
+**Fatto.** `Default.aspx`, nuovo blocco `ksHomeCarouselControlStyles`: frecce 44x44 a ogni larghezza (cerchio con bordo, come la variante ONSUS da 45), senza `display` cosi `.swiper-button-lock` le nasconde ancora; pallini con `box-sizing: content-box` + padding 8 (7 da 768) + `background-clip`, area 24x24 e punto invariato, anche le Marche visibili sul computer; anello del focus `-2px` (la fila sta in `.swiper` che taglia); colori forzati: bordo sul punto (`::after`). Nessuna versione di foglio cambiata.
+**Revisioni.** ChatGPT: Marche senza `d-lg-none` (accolto), +8/+6 invece di +8 (accolto), Invio/Spazio rotti con l'array passato a Swiper (misurato sul LAB: si, rimandato a HOME-CAROUSEL-KEYS-1A con le etichette inglesi), oracolo con clic e fixture (accolto). Opus: `box-sizing` di Bootstrap fa sparire il punto (BLOCCANTE, accolto), niente `display` (accolto), anello e colori forzati (accolti), riga del titolo che cresce anche sopra 576 (accettato).
+**Prove.** `Tools/Test-HomeCarouselControls.ps1`: sorgente con 7 mutanti; LAB 320-1280 con fotografia della stable: frecce >= 44x44 dentro il titolo, pallini >= 24x24 senza sovrapposizioni e punto invariato, clic vero fuori dal vecchio punto su freccia e pallino che scorrono, freccia bloccata nascosta, titolo e fila uguali alla stable salvo le crescite dichiarate (fra 576 e ~610 le frecce vanno sotto il pulsante); rosso sulla stable (41 fallimenti), due mutanti respinti anche nel browser. Limiti: Marche e Visti di recente senza dati sul LAB (solo sorgente), solo Chromium.
+
 ## CATALOG-QTY-TOUCH-1A — 06/12/2026 — SOURCE (catalogo: «−» / «+» della quantita da 44 px sul telefono)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 5ab03d88): in ogni vista e larghezza i pulsanti della quantita erano 23-27 x 46 px: il campo ha `Width="70"` in linea con massimo 70 px e tutto era compresso nel gruppo da 108 px.
