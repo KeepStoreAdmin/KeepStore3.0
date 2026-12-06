@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## WISHLIST-STOCK-DISPLAY-1A — 06/12/2026 — SOURCE (wishlist: disponibilita uguale al resto del sito e al pulsante)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable c3ebbbc9, PROVA, DispoTipo 2): la colonna mostrava la giacenza lorda in rosso e gli arrivi come numero nudo (20063 «11» e «30» con netto 4; 21959 «1» accanto a «Non disponibile»), mentre la scheda prodotto mostrava «Disponibili 4 / Impegnati 7 / In arrivo 30 · Pochi pezzi».
+**Fatto.** `wishlist.aspx.vb`: la sottoquery canonica del pulsante (magazzino 1, TCId -1) da anche giacenza, impegnata e in arrivo; `WishlistAvailabilityHtml` passa i valori a `AvailabilityDisplayHelper` (senza una sola riga canonica: «Non disponibile» senza numeri); ciclo legacy del `PreRender` tolto. `wishlist.aspx`: un `Literal` legato senza ViewState; `white-space: nowrap` su etichette e stato (senza, le parole si spezzavano a meta, righe fino a 312 px).
+**Revisioni.** Accolti da entrambi: rendering fuori dal ritorno anticipato di `RowDataBound`, valori dalla riga canonica, test precedente adeguato. Opus in piu: ViewState spento, modo a parole senza riga canonica, misura a 1024. Scartato: «oracolo contraddittorio» di ChatGPT (il test legge la sola cella). Rimandati: WISHLIST-FORM-STATE-1A, WISHLIST-MOBILE-CARDS-1A, CATALOG-AVAILABILITY-THRESHOLD-1A, frazioni (AVAILABILITY-FRACTION-TEXT-1A).
+**Prove.** `Tools/Test-WishlistStockDisplay.ps1`: sorgente con 8 mutanti; LAB HTTP (4 blocchi, parita con pulsante e scheda) e browser 390/1024/1280 (parole intere, nulla fuori cella, righe 132-134 px contro 103-129); rosso sulla stable, M5 e M8 respinti nel LAB. Limiti: nessuna variante sul LAB; telefono ancora a tabella orizzontale.
+
 ## WISHLIST-UNAVAILABLE-BUY-1A — 06/12/2026 — SOURCE (wishlist: niente acquisto sotto 1 pezzo, messaggi veri, quantita intera)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 9498d7b4, utente PROVA): 21959 con netto 0 aveva il pulsante del carrello attivo e il clic non diceva nulla; «1,5» metteva 1,5 pezzi nel carrello e «1.5» valeva 15 (`Decimal.TryParse` con `NumberStyles.Number` it-IT); un esito non confermato veniva trattato come rifiuto (`AbandonIntent`) e un nuovo clic poteva aggiungere due volte.

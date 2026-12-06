@@ -17,8 +17,6 @@ Partial Class wishlist
 
 
     Dim IvaTipo As Integer
-    Dim DispoTipo As Integer
-    Dim DispoMinima As Integer
     Dim InOfferta As Integer
     Private _wishlistSelectedRows As Integer = -1
     Private _wishlistBindingCompleted As Boolean = False
@@ -47,8 +45,6 @@ End Function
 
         Me.Session("Carrello_Pagina") = "articoli.aspx"
 
-        DispoTipo = Me.Session("DispoTipo")
-        DispoMinima = Me.Session("DispoMinima")
 
         
     End Sub
@@ -215,7 +211,7 @@ Public Sub CaricaArticoli()
     ' MySQL 8 con ONLY_FULL_GROUP_BY rifiuta il vecchio GROUP BY id su ~76 colonne non aggregate (errore 1055, pagina in InternalError).
     ' Una riga completa per articolo, scelta con lo stesso criterio del catalogo (BuildCatalogRowRankSql in articoli.aspx.vb): utente e listino
     ' filtrano DENTRO la sottoquery, prima del rank; nessun MIN/MAX/ANY_VALUE su prezzi o giacenze; ordine esterno per id come col vecchio GROUP BY.
-    Dim Sqlstring As String = "SELECT ks_w.* FROM (SELECT vsuperarticoli.id AS id, vsuperarticoli.Codice AS Codice, vsuperarticoli.Ean AS Ean, vsuperarticoli.Descrizione1 AS Descrizione1, vsuperarticoli.Descrizione2 AS Descrizione2, vsuperarticoli.DescrizioneLunga AS DescrizioneLunga, vsuperarticoli.UmId AS UmId, vsuperarticoli.Vetrina AS Vestrina, vsuperarticoli.MarcheId AS MarcheId, vsuperarticoli.MarcheDescrizione AS MarcheDescrizione, vsuperarticoli.Marche_img AS Marche_img, vsuperarticoli.MarcheOrdinamento AS MarcheOrdinamento, vsuperarticoli.SettoriId AS SettoriId, vsuperarticoli.SettoriDescrizione AS SettoriDescrizione, vsuperarticoli.SettoriOrdinamento AS SettoriOrdinamento, vsuperarticoli.CategorieId AS CategorieId, vsuperarticoli.CategorieDescrizione AS CategorieDescrizione, vsuperarticoli.CategorieOrdinamento AS CategorieOrdinamento, vsuperarticoli.TipologieId AS TipologieId, vsuperarticoli.TipologieDescrizione AS TipologieDescrizione, vsuperarticoli.TipologieOrdinamento AS TipologieOrdinamento, vsuperarticoli.GruppiId AS GruppiId, vsuperarticoli.GruppiDescrizione AS GruppiDescrizione, vsuperarticoli.GruppiOrdinamento AS GruppiOrdinamento, vsuperarticoli.SottoGruppiId AS SottoGruppiId, vsuperarticoli.SottogruppiDescrizione AS SottogruppiDescrizione, vsuperarticoli.SottogruppiOrdinamento AS SottogruppiOrdinamento, vsuperarticoli.ArticoliIva AS ArticoliId, vsuperarticoli.Peso AS Peso, vsuperarticoli.ArticoliPrezzoAcquisto AS ArticoliPrezzoAcquisto, vsuperarticoli.ListinoUfficiale AS ListinoUfficiale, vsuperarticoli.Img1 AS Img1, vsuperarticoli.Img2 AS Img2, vsuperarticoli.Img3 AS Img3, vsuperarticoli.Img4 AS Img4, vsuperarticoli.LinkProduttore AS LinkProduttore, vsuperarticoli.Brochure AS Brochure, vsuperarticoli.DataCreazione AS DataCreazione, vsuperarticoli.visite AS Visite, vsuperarticoli.Export AS Export, vsuperarticoli.Giacenza AS Giacenza, vsuperarticoli.InOrdine AS InOrdine, vsuperarticoli.Disponibilita AS Disponibilita, vsuperarticoli.Impegnata AS Impegnata, vsuperarticoli.ScortaMinima AS ScortaMinima, vsuperarticoli.ArticoliListiniId AS ArticoliListiniId, vsuperarticoli.NListino AS NListino, vsuperarticoli.PrezzoAcquisto AS PrezzoAcquisto, vsuperarticoli.Ricarico AS Ricarico, vsuperarticoli.sconto1 AS sconto1, vsuperarticoli.sconto2 AS sconto2, vsuperarticoli.iva AS iva, vsuperarticoli.Prezzo AS Prezzo, IF(@IvaUtente>0,((vsuperarticoli.Prezzo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoIvato) AS PrezzoIvato, vsuperarticoli.SpedizioneGratis_Listini AS SpedizioneGratis_Listini, vsuperarticoli.SpedizioneGratis_Data_Inizio AS SpedizioneGratis_Data_Inizio, vsuperarticoli.SpedizioneGratis_Data_Fine AS SpedizioneGratis_Data_Fine, vsuperarticoli.OfferteID AS OfferteID, vsuperarticoli.OfferteDettagliId AS OfferteDettagliId, vsuperarticoli.OfferteDescrizione AS OfferteDescrizione, vsuperarticoli.OfferteImmagine AS OfferteImmagine, vsuperarticoli.OfferteDataInizio AS OfferteDataInizio, vsuperarticoli.OfferteDataFine AS OfferteDataFine, vsuperarticoli.OfferteDaListino AS OfferteDaListino, vsuperarticoli.OfferteAListino AS OfferteAListino, vsuperarticoli.OfferteQntMinima AS OfferteQntMinima, vsuperarticoli.OfferteMultipli AS OfferteMultipli, vsuperarticoli.OffertePrezzo AS OffertePrezzo, vsuperarticoli.InOfferta AS InOfferta, vsuperarticoli.PrezzoPromo AS PrezzoPromo, IF(@IvaUtente>0,((vsuperarticoli.PrezzoPromo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoPromoIvato) AS PrezzoPromoIvato, wishlist.id_utente, " & tcSelect & ", varticoli_iva.valore as ValoreIva, COALESCE(ks_g.KsStockRows, 0) AS KsCanonicalStockRows, COALESCE(ks_g.KsStockNet, 0) AS KsCanonicalStockNet, ROW_NUMBER() OVER (PARTITION BY vsuperarticoli.id ORDER BY CASE WHEN COALESCE(vsuperarticoli.TCid,0)>0 THEN 0 ELSE 1 END, COALESCE(vsuperarticoli.TCid,-1), COALESCE(vsuperarticoli.ArticoliListiniId,0), COALESCE(vsuperarticoli.OfferteDettagliId,0), wishlist.id_wishlist) AS WishlistRowRank FROM wishlist"
+    Dim Sqlstring As String = "SELECT ks_w.* FROM (SELECT vsuperarticoli.id AS id, vsuperarticoli.Codice AS Codice, vsuperarticoli.Ean AS Ean, vsuperarticoli.Descrizione1 AS Descrizione1, vsuperarticoli.Descrizione2 AS Descrizione2, vsuperarticoli.DescrizioneLunga AS DescrizioneLunga, vsuperarticoli.UmId AS UmId, vsuperarticoli.Vetrina AS Vestrina, vsuperarticoli.MarcheId AS MarcheId, vsuperarticoli.MarcheDescrizione AS MarcheDescrizione, vsuperarticoli.Marche_img AS Marche_img, vsuperarticoli.MarcheOrdinamento AS MarcheOrdinamento, vsuperarticoli.SettoriId AS SettoriId, vsuperarticoli.SettoriDescrizione AS SettoriDescrizione, vsuperarticoli.SettoriOrdinamento AS SettoriOrdinamento, vsuperarticoli.CategorieId AS CategorieId, vsuperarticoli.CategorieDescrizione AS CategorieDescrizione, vsuperarticoli.CategorieOrdinamento AS CategorieOrdinamento, vsuperarticoli.TipologieId AS TipologieId, vsuperarticoli.TipologieDescrizione AS TipologieDescrizione, vsuperarticoli.TipologieOrdinamento AS TipologieOrdinamento, vsuperarticoli.GruppiId AS GruppiId, vsuperarticoli.GruppiDescrizione AS GruppiDescrizione, vsuperarticoli.GruppiOrdinamento AS GruppiOrdinamento, vsuperarticoli.SottoGruppiId AS SottoGruppiId, vsuperarticoli.SottogruppiDescrizione AS SottogruppiDescrizione, vsuperarticoli.SottogruppiOrdinamento AS SottogruppiOrdinamento, vsuperarticoli.ArticoliIva AS ArticoliId, vsuperarticoli.Peso AS Peso, vsuperarticoli.ArticoliPrezzoAcquisto AS ArticoliPrezzoAcquisto, vsuperarticoli.ListinoUfficiale AS ListinoUfficiale, vsuperarticoli.Img1 AS Img1, vsuperarticoli.Img2 AS Img2, vsuperarticoli.Img3 AS Img3, vsuperarticoli.Img4 AS Img4, vsuperarticoli.LinkProduttore AS LinkProduttore, vsuperarticoli.Brochure AS Brochure, vsuperarticoli.DataCreazione AS DataCreazione, vsuperarticoli.visite AS Visite, vsuperarticoli.Export AS Export, vsuperarticoli.Giacenza AS Giacenza, vsuperarticoli.InOrdine AS InOrdine, vsuperarticoli.Disponibilita AS Disponibilita, vsuperarticoli.Impegnata AS Impegnata, vsuperarticoli.ScortaMinima AS ScortaMinima, vsuperarticoli.ArticoliListiniId AS ArticoliListiniId, vsuperarticoli.NListino AS NListino, vsuperarticoli.PrezzoAcquisto AS PrezzoAcquisto, vsuperarticoli.Ricarico AS Ricarico, vsuperarticoli.sconto1 AS sconto1, vsuperarticoli.sconto2 AS sconto2, vsuperarticoli.iva AS iva, vsuperarticoli.Prezzo AS Prezzo, IF(@IvaUtente>0,((vsuperarticoli.Prezzo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoIvato) AS PrezzoIvato, vsuperarticoli.SpedizioneGratis_Listini AS SpedizioneGratis_Listini, vsuperarticoli.SpedizioneGratis_Data_Inizio AS SpedizioneGratis_Data_Inizio, vsuperarticoli.SpedizioneGratis_Data_Fine AS SpedizioneGratis_Data_Fine, vsuperarticoli.OfferteID AS OfferteID, vsuperarticoli.OfferteDettagliId AS OfferteDettagliId, vsuperarticoli.OfferteDescrizione AS OfferteDescrizione, vsuperarticoli.OfferteImmagine AS OfferteImmagine, vsuperarticoli.OfferteDataInizio AS OfferteDataInizio, vsuperarticoli.OfferteDataFine AS OfferteDataFine, vsuperarticoli.OfferteDaListino AS OfferteDaListino, vsuperarticoli.OfferteAListino AS OfferteAListino, vsuperarticoli.OfferteQntMinima AS OfferteQntMinima, vsuperarticoli.OfferteMultipli AS OfferteMultipli, vsuperarticoli.OffertePrezzo AS OffertePrezzo, vsuperarticoli.InOfferta AS InOfferta, vsuperarticoli.PrezzoPromo AS PrezzoPromo, IF(@IvaUtente>0,((vsuperarticoli.PrezzoPromo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoPromoIvato) AS PrezzoPromoIvato, wishlist.id_utente, " & tcSelect & ", varticoli_iva.valore as ValoreIva, COALESCE(ks_g.KsStockRows, 0) AS KsCanonicalStockRows, COALESCE(ks_g.KsStockNet, 0) AS KsCanonicalStockNet, COALESCE(ks_g.KsStockGiacenza, 0) AS KsCanonicalGiacenza, COALESCE(ks_g.KsStockImpegnata, 0) AS KsCanonicalImpegnata, COALESCE(ks_g.KsStockInOrdine, 0) AS KsCanonicalInOrdine, ROW_NUMBER() OVER (PARTITION BY vsuperarticoli.id ORDER BY CASE WHEN COALESCE(vsuperarticoli.TCid,0)>0 THEN 0 ELSE 1 END, COALESCE(vsuperarticoli.TCid,-1), COALESCE(vsuperarticoli.ArticoliListiniId,0), COALESCE(vsuperarticoli.OfferteDettagliId,0), wishlist.id_wishlist) AS WishlistRowRank FROM wishlist"
 
     Sqlstring = Sqlstring + " INNER JOIN vsuperarticoli ON (wishlist.id_articolo = vsuperarticoli.id)"
 
@@ -229,7 +225,8 @@ Public Sub CaricaArticoli()
     ' WISHLIST-UNAVAILABLE-BUY-1A: il carrello compra solo TCId -1 dal magazzino 1 (OrderInventoryAvailabilityService); la giacenza
     ' della riga scelta dal rank puo essere una variante o un altro magazzino, quindi la riga canonica si legge a parte (indice unico
     ' idxTC: al massimo una riga; il conteggio resta per chiudere in sicurezza se mancasse o fosse doppia).
-    Sqlstring = Sqlstring + " LEFT OUTER JOIN (SELECT ArticoliId, COUNT(*) AS KsStockRows, GREATEST(0, SUM(COALESCE(Giacenza,0)) - SUM(COALESCE(Impegnata,0))) AS KsStockNet FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) GROUP BY ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo"
+    ' WISHLIST-STOCK-DISPLAY-1A: dalla stessa riga anche giacenza, impegnata e in arrivo mostrati nella colonna della disponibilita.
+    Sqlstring = Sqlstring + " LEFT OUTER JOIN (SELECT ArticoliId, COUNT(*) AS KsStockRows, GREATEST(0, SUM(COALESCE(Giacenza,0)) - SUM(COALESCE(Impegnata,0))) AS KsStockNet, SUM(COALESCE(Giacenza,0)) AS KsStockGiacenza, SUM(COALESCE(Impegnata,0)) AS KsStockImpegnata, SUM(COALESCE(InOrdine,0)) AS KsStockInOrdine FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) GROUP BY ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo"
     Sqlstring = Sqlstring + " WHERE (wishlist.id_utente=@id) AND (vsuperarticoli.NListino=@listino)) ks_w WHERE ks_w.WishlistRowRank=1 ORDER BY ks_w.id"
 
     sdsArticoli.SelectParameters.Clear()
@@ -268,65 +265,6 @@ End Sub
     End Sub
 
     Protected Sub GridView1_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles GridView1.PreRender
-        Dim img, img2 As Image
-        Dim dispo As Label
-        Dim arrivo As Label
-        Dim impegnato As Label
-        Dim label_impegnato As Label
-        Dim i As Integer
-
-        For i = 0 To GridView1.Rows.Count - 1
-            img = GridView1.Rows(i).FindControl("imgDispo")
-            img2 = GridView1.Rows(i).FindControl("imgArrivo")
-            dispo = GridView1.Rows(i).FindControl("Label_dispo")
-            arrivo = GridView1.Rows(i).FindControl("Label_arrivo")
-            impegnato = GridView1.Rows(i).FindControl("Label_imp")
-            label_impegnato = GridView1.Rows(i).FindControl("lblImpegnata")
-
-            '------------------------------ Visualizzazione a Pallini delle Disponibilità, Impegnate, Ariivi -------------------------
-            'Immagine di Default 
-            img.ImageUrl = "~/images/rosso2.gif"
-            img.AlternateText = "Non Disponibile"
-            img.Visible = True
-            '------------------------------------
-            If DispoTipo = 1 Then
-                'Nascondo gli oggetti impegnati
-                impegnato.Visible = False
-                label_impegnato.Visible = False
-                '-------------------------------
-                dispo.Visible = False
-                If arrivo.Text > 0 Then
-                    img2.ImageUrl = "~/images/azzurro2.gif"
-                    img2.AlternateText = "In Arrivo"
-                    arrivo.Visible = False
-                    img2.Visible = True
-                Else
-                    arrivo.Visible = True
-                    img2.Visible = False
-                End If
-
-                If dispo.Text > DispoMinima Then
-                    img.ImageUrl = "~/images/verde2.gif"
-                    img.AlternateText = "Disponibile"
-                ElseIf dispo.Text > 0 Then
-                    img.ImageUrl = "~/images/giallo2.gif"
-                    img.AlternateText = "Disponibilità Scarsa"
-                Else
-                    If arrivo.Text <= 0 Then
-                        img.ImageUrl = "~/images/rosso2.gif"
-                        img.AlternateText = "Non Disponibile"
-                    End If
-                End If
-
-                '------------------------------ Visualizzazione a quantità delle Disponibilità, Impegnate, Arrivi -------------------------
-            ElseIf DispoTipo = 2 Then
-                arrivo.Visible = True
-                img.Visible = False
-                dispo.Visible = True
-            End If
-
-        Next
-
         Me.lblLinee.Text = Me.GridView1.PageSize
 
     End Sub
@@ -368,6 +306,31 @@ End Sub
         quantity = 0
         Return Integer.TryParse(Convert.ToString(rawValue).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, quantity) AndAlso
                quantity >= 1 AndAlso quantity <= 9999
+    End Function
+
+    ' WISHLIST-STOCK-DISPLAY-1A: la colonna della disponibilita usa lo stesso blocco del resto del sito (AvailabilityDisplayHelper:
+    ' Disponibili / Impegnati / In arrivo e stato, numeri solo per DispoTipo 2) con la riga canonica che decide il pulsante. Senza una
+    ' sola riga canonica nessuna metrica inventata: modo a parole con quantita zero, cioe "Non disponibile".
+    Protected Shared Function WishlistAvailabilityHtml(ByVal dataItem As Object) As String
+        Dim ctx As HttpContext = HttpContext.Current
+        If dataItem Is Nothing Then Return AvailabilityDisplayHelper.BuildFromValuesExplicit(0D, 0D, 0D, 0D, 0D, 1).Html
+        Dim rows As Long = 0
+        Dim stock As Decimal = 0D
+        Dim committed As Decimal = 0D
+        Dim incoming As Decimal = 0D
+        Dim threshold As Decimal = 0D
+        Try
+            rows = Convert.ToInt64(DataBinder.Eval(dataItem, "KsCanonicalStockRows"), CultureInfo.InvariantCulture)
+            stock = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalGiacenza"), CultureInfo.InvariantCulture)
+            committed = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalImpegnata"), CultureInfo.InvariantCulture)
+            incoming = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalInOrdine"), CultureInfo.InvariantCulture)
+            Dim rawThreshold As Object = DataBinder.Eval(dataItem, "ScortaMinima")
+            If rawThreshold IsNot Nothing AndAlso Not Convert.IsDBNull(rawThreshold) Then threshold = Convert.ToDecimal(rawThreshold, CultureInfo.InvariantCulture)
+        Catch
+            rows = 0
+        End Try
+        If rows <> 1 Then Return AvailabilityDisplayHelper.BuildFromValuesExplicit(0D, 0D, 0D, 0D, 0D, 1).Html
+        Return AvailabilityDisplayHelper.BuildFromValues(stock, 0D, committed, incoming, threshold, ctx).Html
     End Function
 
     ' WISHLIST-UNAVAILABLE-BUY-1A: stessa regola del carrello: una sola riga canonica (magazzino 1, TCId -1) e almeno 1 pezzo netto.

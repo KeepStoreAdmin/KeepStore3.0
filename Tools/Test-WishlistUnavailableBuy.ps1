@@ -46,7 +46,8 @@ $aspxSrc = Read-Repo 'wishlist.aspx'
 # S01 identita canonica: una sottoquery su articoli_giacenze magazzino 1 / TCId -1 della wishlist dell'utente, mai la riga del rank.
 function Test-Query([string]$vb) {
     $f = Flat $vb
-    return ($f.Contains('LEFT OUTER JOIN (SELECT ArticoliId, COUNT(*) AS KsStockRows, GREATEST(0, SUM(COALESCE(Giacenza,0)) - SUM(COALESCE(Impegnata,0))) AS KsStockNet FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) GROUP BY ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo') -and
+    return ($f.Contains('LEFT OUTER JOIN (SELECT ArticoliId, COUNT(*) AS KsStockRows, GREATEST(0, SUM(COALESCE(Giacenza,0)) - SUM(COALESCE(Impegnata,0))) AS KsStockNet, ') -and
+        $f.Contains(' FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) GROUP BY ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo') -and
         $f.Contains('COALESCE(ks_g.KsStockRows, 0) AS KsCanonicalStockRows, COALESCE(ks_g.KsStockNet, 0) AS KsCanonicalStockNet'))
 }
 # S02 regola: una sola riga canonica e netto di almeno 1 pezzo.

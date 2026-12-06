@@ -9,6 +9,12 @@
         .tf-table-wishlist .wishlist-item_action .ks-btn-image:disabled { opacity: .35; cursor: not-allowed; }
         .tf-table-wishlist .wishlist-item_action .ks-wl-unavailable { font-size: 14px; font-weight: 600; line-height: 1.3; color: #b42318; }
     </style>
+    <style id="ksWishlistStockStyles">
+        /* WISHLIST-STOCK-DISPLAY-1A: nella cella della tabella etichette e stato del blocco di disponibilita restano interi (con
+           overflow-wrap:anywhere del blocco la colonna automatica si stringeva fino a "Disponibil-i" e "Non disponibi-le"). */
+        .tf-table-wishlist td.wishlist-item_stock .ks-availability__label,
+        .tf-table-wishlist td.wishlist-item_stock .ks-availability__status-text { white-space: nowrap; }
+    </style>
 </asp:Content>
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" Runat="Server">
 <div class="ks-myaccount">
@@ -140,13 +146,7 @@
                             <HeaderStyle CssClass="wishlist-item_stock" />
                             <ItemStyle CssClass="wishlist-item_stock" />
                             <ItemTemplate>
-                                <asp:Image ID="imgDispo" runat="server" Visible="false" />
-                                <asp:Image ID="imgArrivo" runat="server" Visible="false" />
-
-                                <asp:Label ID="Label_dispo" runat="server" CssClass="wishlist-stock-status" ForeColor="Red" Text='<%# Eval("Giacenza") %>'></asp:Label>
-                                <asp:Label ID="Label_arrivo" runat="server" Visible="false" Text='<%# Eval("InOrdine") %>'></asp:Label>
-                                <asp:Label ID="Label_imp" runat="server" Visible="false" Text='<%# Eval("Impegnata") %>'></asp:Label>
-                                <asp:Label ID="lblImpegnata" runat="server" Visible="false" Text='<%# Eval("Impegnata") %>'></asp:Label>
+                                <asp:Literal ID="litWishlistAvailability" runat="server" Mode="PassThrough" EnableViewState="false" Text='<%# WishlistAvailabilityHtml(Container.DataItem) %>' />
 
                             </ItemTemplate>
                         </asp:TemplateField>
