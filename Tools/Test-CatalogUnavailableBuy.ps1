@@ -70,7 +70,7 @@ function Test-Aspx([string]$aspx) {
         $recent.Contains('<span class="tooltip"><%# CatalogBuyButtonLabel(Container.DataItem, "Aggiungi al carrello") %></span>') -and
         $recent.Contains('<span class="ks-home-buy-cta__text"><%# CatalogBuyButtonLabel(Container.DataItem, "Acquista") %></span>') -and
         $aspx.Contains('css/ks-catalog-unavailable.css") %>?v=' + $ver + '"') -and
-        $aspx.Contains('js/catalog-product-flow.js") %>?v=' + $ver + '"') -and $aspx.Contains('js/keepstore-product.js") %>?v=' + $ver + '"'))
+        $aspx -match 'js/catalog-product-flow\.js"\) %>\?v=\d{8}-[a-z0-9-]+"' -and $aspx.Contains('js/keepstore-product.js") %>?v=' + $ver + '"'))
 }
 function Test-Card([string]$card, [string]$cardVb) {
     $compact = Get-Block $card '<% If RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart Then %>'

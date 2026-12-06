@@ -330,6 +330,32 @@
     control.classList.add('ks-sort-enhanced-ready');
   }
 
+  // Invio nella quantita, sulla spunta della scheda e su "Solo disponibili": il browser farebbe l'invio implicito del modulo
+  // con il primo pulsante (la ricerca dell'intestazione) e la pagina perderebbe filtri e selezione. Qui Invio non fa nulla,
+  // anche ripetuto o con i modificatori; si aggiunge al carrello con "Aggiungi selezionati".
+  var catalogEnterGuardSelector = [
+    '.card-product .ks-card-purchase-actions input.ks-qty',
+    '.card-product .ks-card-purchase-actions input[type=checkbox]',
+    '.card-product .ks-catalog-card-actions input.ks-qty',
+    '.card-product .ks-catalog-card-actions input[type=checkbox]',
+    '[data-ks-batch-key="disponibile"] input[type=checkbox]'
+  ].join(', ');
+
+  function initializeCatalogEnterGuard() {
+    var root = document.getElementById('ksCatalogPage');
+    if (!root || root.getAttribute('data-ks-enter-guard') === '1') return;
+    root.setAttribute('data-ks-enter-guard', '1');
+    root.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.keyCode !== 13) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.defaultPrevented) return;
+      var target = event.target;
+      if (!target || !target.matches || !target.matches(catalogEnterGuardSelector)) return;
+      event.preventDefault();
+      if (target.classList.contains('ks-qty')) normalizeQty(target);
+    });
+  }
+
   // Re-run after UpdatePanel async postback (WebForms)
   function wireUpdatePanel() {
     try {
@@ -350,6 +376,7 @@
     ensureQtyEnhancement(document);
     initializeCatalogLayout();
     initializeCatalogSort();
+    initializeCatalogEnterGuard();
     wireUpdatePanel();
   });
 })();
