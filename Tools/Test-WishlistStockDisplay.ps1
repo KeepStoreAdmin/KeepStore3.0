@@ -175,7 +175,7 @@ if ($Lab) {
                 $rows = @(([string](Invoke-KsJs $b $layoutJs)) | ConvertFrom-Json | ForEach-Object { $_ })
                 Check ($rows.Count -ge 4 -and @($rows | Where-Object { $_.words -lt 2 -or $_.broken -gt 0 }).Count -eq 0) ('L07 ' + $w + ': etichette e stato su una riga (' + (@($rows | ForEach-Object { [string]$_.broken + '/' + $_.words }) -join ' ') + ')')
                 Check ($rows.Count -ge 4 -and @($rows | Where-Object { $_.out -gt 0 }).Count -eq 0) ('L08 ' + $w + ': nulla fuori dalla cella')
-                Check ($rows.Count -ge 4 -and @($rows | Where-Object { $_.h -gt 155 }).Count -eq 0) ('L09 ' + $w + ': righe entro 155 px (' + (@($rows | ForEach-Object { $_.h }) -join ' ') + ')')
+                Check ($rows.Count -ge 4 -and ($w -lt 1200 -or @($rows | Where-Object { $_.h -gt 155 }).Count -eq 0)) ('L09 ' + $w + ': righe di tabella entro 155 px da 1200 in su, sotto sono schede (WISHLIST-MOBILE-CARDS-1A) (' + (@($rows | ForEach-Object { $_.h }) -join ' ') + ')')
             } finally { Stop-KsBrowser $b }
         }
     } finally {

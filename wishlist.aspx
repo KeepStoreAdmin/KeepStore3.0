@@ -15,6 +15,32 @@
         .tf-table-wishlist td.wishlist-item_stock .ks-availability__label,
         .tf-table-wishlist td.wishlist-item_stock .ks-availability__status-text { white-space: nowrap; }
     </style>
+    <%-- WISHLIST-MOBILE-CARDS-1A: sotto 1200 px ogni riga di dati e una scheda. Prima la tabella del tema scorreva in orizzontale
+         (sotto 992) o usciva dalla colonna dell'account (992-1199: larghezze fisse 200/150/200 del tema), con disponibilita,
+         quantita e carrello fuori dallo schermo. Solo le righe ks-wl-row: intestazione nel thead e pager restano fuori. --%>
+    <style id="ksWishlistCardStyles">
+        @media (max-width: 1199.98px) {
+            .ks-myaccount .tf-table-wishlist { display: block; width: 100%; overflow: visible; border: 0; }
+            .ks-myaccount .tf-table-wishlist > thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+            .ks-myaccount .tf-table-wishlist > tbody { display: block; width: 100%; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px; grid-template-areas: "image info remove" "image price remove" "stock stock stock" "action action action"; gap: 8px 12px; margin: 0 0 12px; padding: 12px; border: 1px solid #e0e0e0; border-radius: 12px; background: #fff; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td { display: block; width: auto; min-width: 0; max-width: 100%; padding: 0; border: 0; white-space: normal; text-align: left; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_remove { grid-area: remove; justify-self: end; align-self: start; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_image { grid-area: image; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_image img { display: block; width: 76px; max-width: 100%; height: auto; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_info { grid-area: info; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_price { grid-area: price; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_stock { grid-area: stock; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_action { grid-area: action; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_remove > a { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_action > div.d-flex { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; gap: 8px 12px !important; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_action .ks-btn-image { width: 44px; height: 44px; padding: 6px; box-sizing: border-box; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_action .ks-qty { width: 72px; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_action span.aspNetDisabled { display: inline-flex; align-items: center; }
+            .ks-myaccount .tf-table-wishlist > tbody > tr.ks-wl-row > td.wishlist-item_action input[type="checkbox"] + label { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 8px; margin: 0; cursor: pointer; }
+        }
+        .tf-table-wishlist td.wishlist-item_action input[type="checkbox"] + label { margin: 0 0 0 4px; cursor: pointer; }
+    </style>
 </asp:Content>
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" Runat="Server">
 <div class="ks-myaccount">
@@ -98,8 +124,8 @@
                             <HeaderStyle CssClass="wishlist-item_remove" />
                             <ItemStyle CssClass="wishlist-item_remove" />
                             <ItemTemplate>
-                                <asp:LinkButton ID="BT_Rimuovi_wishlist" runat="server" OnClick="BT_Rimuovi_wishlist_Click" CausesValidation="false"
-                                    CssClass="link cs-pointer" Text="<i class='icon-close remove'></i>"></asp:LinkButton>
+                                <asp:LinkButton ID="BT_Rimuovi_wishlist" runat="server" EnableViewState="false" OnClick="BT_Rimuovi_wishlist_Click" CausesValidation="false"
+                                    CssClass="link cs-pointer" Text="<i class='icon-close' aria-hidden='true'></i>"></asp:LinkButton>
                                 <asp:Label ID="label_idArticolo" runat="server" Text='<%# Eval("id") %>' Visible="false"></asp:Label>
                             </ItemTemplate>
                         </asp:TemplateField>
@@ -108,13 +134,13 @@
                             <HeaderStyle CssClass="wishlist-item_image" />
                             <ItemStyle CssClass="wishlist-item_image" />
                             <ItemTemplate>
-                                <asp:HyperLink ID="HyperLink3" runat="server" NavigateUrl='<%# "~/articolo.aspx?id=" & Eval("id") %>'>
-                                    <img alt="Image" class="lazyload" src='<%# CheckImg(Eval("Img1")) %>' data-src='<%# CheckImg(Eval("Img1")) %>' />
+                                <asp:HyperLink ID="HyperLink3" runat="server" aria-hidden="true" TabIndex="-1" NavigateUrl='<%# "~/articolo.aspx?id=" & Eval("id") %>'>
+                                    <img alt="" class="lazyload" src='<%# CheckImg(Eval("Img1")) %>' data-src='<%# CheckImg(Eval("Img1")) %>' />
                                 </asp:HyperLink>
                             </ItemTemplate>
                         </asp:TemplateField>
 
-                        <asp:TemplateField>
+                        <asp:TemplateField HeaderText="Prodotto">
                             <HeaderStyle CssClass="wishlist-item_info" />
                             <ItemStyle CssClass="wishlist-item_info" />
                             <ItemTemplate>
@@ -132,7 +158,7 @@
                             </ItemTemplate>
                         </asp:TemplateField>
 
-                        <asp:TemplateField>
+                        <asp:TemplateField HeaderText="Prezzo">
                             <HeaderStyle CssClass="wishlist-item_price" />
                             <ItemStyle CssClass="wishlist-item_price" />
                             <ItemTemplate>
@@ -142,7 +168,7 @@
                             </ItemTemplate>
                         </asp:TemplateField>
 
-                        <asp:TemplateField>
+                        <asp:TemplateField HeaderText="Disponibilità">
                             <HeaderStyle CssClass="wishlist-item_stock" />
                             <ItemStyle CssClass="wishlist-item_stock" />
                             <ItemTemplate>
@@ -151,7 +177,7 @@
                             </ItemTemplate>
                         </asp:TemplateField>
 
-                        <asp:TemplateField>
+                        <asp:TemplateField HeaderText="Acquista">
                             <HeaderStyle CssClass="wishlist-item_action" />
                             <ItemStyle CssClass="wishlist-item_action" />
                             <ItemTemplate>
@@ -188,11 +214,11 @@
 
                                 <div class="d-flex flex-column align-items-end gap-2">
                                     <div class="d-flex align-items-center gap-2">
-                                        <asp:TextBox ID="tbQuantita" runat="server" Text="1" CssClass="ks-qty" />
-                                        <asp:CheckBox ID="CheckBox_SelezioneMultipla" runat="server" />
+                                        <asp:TextBox ID="tbQuantita" runat="server" Text="1" CssClass="ks-qty" EnableViewState="false" />
+                                        <asp:CheckBox ID="CheckBox_SelezioneMultipla" runat="server" Text="Seleziona" EnableViewState="false" />
                                     </div>
 
-                                    <asp:ImageButton ID="ImageButton1" runat="server" ImageUrl="Images/cart.png" ToolTip="Aggiungi al Carrello" OnClick="ImageButton1_Click"
+                                    <asp:ImageButton ID="ImageButton1" runat="server" EnableViewState="false" ImageUrl="Images/cart.png" ToolTip="Aggiungi al Carrello" OnClick="ImageButton1_Click"
                                         CssClass="ks-btn-image" CausesValidation="false" />
                                     <asp:Label ID="lblWishlistUnavailable" runat="server" Visible="false" CssClass="ks-wl-unavailable" Text="Non disponibile" />
 
@@ -205,6 +231,7 @@
 
                     </Columns>
 
+                    <RowStyle CssClass="ks-wl-row" />
                     <PagerStyle CssClass="nav" />
                 </asp:GridView>
 

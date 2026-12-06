@@ -266,6 +266,10 @@ End Sub
 
     Protected Sub GridView1_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles GridView1.PreRender
         Me.lblLinee.Text = Me.GridView1.PageSize
+        ' WISHLIST-MOBILE-CARDS-1A: intestazioni in un <thead> vero (prima stavano nel corpo), cosi le schede prendono solo le righe
+        ' di dati; qui gira dopo ogni bind. Il pager resta in basso: in alto finirebbe nel corpo prima del thead.
+        Me.GridView1.UseAccessibleHeader = True
+        If Me.GridView1.HeaderRow IsNot Nothing Then Me.GridView1.HeaderRow.TableSection = TableRowSection.TableHeader
 
     End Sub
 
@@ -351,20 +355,41 @@ End Sub
     ' Il carrello resta la guardia: un clic da una pagina vecchia riceve il messaggio di disponibilita.
     Protected Sub GridView1_RowDataBound(ByVal sender As Object, ByVal e As GridViewRowEventArgs) Handles GridView1.RowDataBound
         If e.Row.RowType <> DataControlRowType.DataRow Then Return
-        If IsWishlistRowPurchasable(e.Row.DataItem) Then Return
         Dim buy As ImageButton = TryCast(e.Row.FindControl("ImageButton1"), ImageButton)
         Dim pick As CheckBox = TryCast(e.Row.FindControl("CheckBox_SelezioneMultipla"), CheckBox)
         Dim qty As TextBox = TryCast(e.Row.FindControl("tbQuantita"), TextBox)
         Dim unavailable As Label = TryCast(e.Row.FindControl("lblWishlistUnavailable"), Label)
+        Dim remove As LinkButton = TryCast(e.Row.FindControl("BT_Rimuovi_wishlist"), LinkButton)
+        ' WISHLIST-MOBILE-CARDS-1A: ogni controllo dice di quale articolo e (prima gli stessi nomi su ogni riga). Controlli server:
+        ' codificano da soli gli attributi; la casella sull'input (InputAttributes), non sullo span che la avvolge.
+        Dim name As String = WishlistRowName(e.Row.DataItem)
+        If remove IsNot Nothing Then remove.Attributes("aria-label") = "Rimuovi " & name & " dalla wishlist"
+        If qty IsNot Nothing Then qty.Attributes("aria-label") = "Quantità di " & name
+        If pick IsNot Nothing Then pick.InputAttributes("aria-label") = "Seleziona " & name
+        If buy IsNot Nothing Then buy.AlternateText = "Aggiungi " & name & " al carrello"
+        If IsWishlistRowPurchasable(e.Row.DataItem) Then Return
         If buy IsNot Nothing Then
             buy.Enabled = False
             buy.ToolTip = "Non disponibile"
-            buy.AlternateText = "Non disponibile"
+            buy.AlternateText = name & " non disponibile"
         End If
         If pick IsNot Nothing Then pick.Enabled = False
         If qty IsNot Nothing Then qty.Enabled = False
         If unavailable IsNot Nothing Then unavailable.Visible = True
     End Sub
+
+    ' Nome intero dell'articolo per i nomi dei controlli della riga (spazi compressi); senza descrizione "articolo".
+    Private Shared Function WishlistRowName(ByVal dataItem As Object) As String
+        Dim name As String = String.Empty
+        Try
+            name = Convert.ToString(DataBinder.Eval(dataItem, "Descrizione1"))
+        Catch
+            name = String.Empty
+        End Try
+        name = System.Text.RegularExpressions.Regex.Replace(If(name, String.Empty), "\s+", " ").Trim()
+        If name.Length = 0 Then Return "articolo"
+        Return name
+    End Function
 
     ' Prezzo della scheda: lo stesso che il carrello applichera a un pezzo (vedi App_Code/KeepStoreWishlistPriceDisplay.vb).
     Protected Function WishlistPriceHtml(ByVal dataItem As Object) As String

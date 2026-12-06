@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## WISHLIST-MOBILE-CARDS-1A — 06/12/2026 — SOURCE (wishlist a schede sul telefono, X che funziona al tocco)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 48ba3dd9, PROVA): a 320-430 px disponibilita, quantita e carrello fuori dallo schermo dentro una tabella da scorrere, a 1024 pagina larga 1040 su 997; intestazioni vuote nel corpo; stessi nomi su ogni riga; tocco sulla X senza effetto (`main.js` `deleteFile`: `.remove` con `preventDefault`), riga ancora nel database.
+**Fatto.** `wishlist.aspx`: sotto 1200 px righe `ks-wl-row` a scheda (grid), thead nascosto alla vista, pager escluso, aree di 44 px; intestazioni «Prodotto / Prezzo / Disponibilità / Acquista»; icona senza `remove`; casella con etichetta «Seleziona»; link dell'immagine fuori dal tab. `wishlist.aspx.vb`: thead in `PreRender`, nomi con l'articolo in `RowDataBound` (anche sulla riga spenta). ViewState spento sui quattro controlli nominati: 51.224 caratteri contro 51.840.
+**Revisioni.** Accolti da entrambi: thead vero, marcatore delle righe di dati, nomi anche sulla riga spenta, oracolo con pager e nomi difficili. Opus in piu: X bloccata da `main.js` (confermata col tocco vero), `InputAttributes`, etichetta costante. Scartato: pulizia del blocco morto di `account-ui.css`. Rimandato: WISHLIST-MULTI-ADD-BUTTON-1A.
+**Prove.** `Tools/Test-WishlistMobileCards.ps1`: sorgente con 8 mutanti; LAB 320-1280 con 16 righe e pager, tocchi veri su X e casella; rosso sulla stable, 3 mutanti respinti nel browser. Limiti: Safari/VoiceOver non provati, nessuna variante sul LAB.
+
 ## WISHLIST-STOCK-DISPLAY-1A — 06/12/2026 — SOURCE (wishlist: disponibilita uguale al resto del sito e al pulsante)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable c3ebbbc9, PROVA, DispoTipo 2): la colonna mostrava la giacenza lorda in rosso e gli arrivi come numero nudo (20063 «11» e «30» con netto 4; 21959 «1» accanto a «Non disponibile»), mentre la scheda prodotto mostrava «Disponibili 4 / Impegnati 7 / In arrivo 30 · Pochi pezzi».
