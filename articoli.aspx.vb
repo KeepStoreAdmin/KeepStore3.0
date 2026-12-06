@@ -50,6 +50,8 @@ Partial Class Articoli
     Private Const CatalogSearchIdsMarker As String = "/*ks-catalog-search-ids*/"
     Private catalogSearchIdsSql As String = String.Empty
     Private catalogSearchIdsCache As String = Nothing
+    ' SITE-PERF-2C3: aggiunta al carrello riuscita, la risposta e solo il redirect (vedi EndCatalogPageAfterCartRedirect).
+    Private catalogCartRedirected As Boolean = False
     Private catalogTagliaCandidateSql As String = String.Empty
     Private catalogColoreCandidateSql As String = String.Empty
     Private catalogPagerSettingsApplying As Boolean = False
@@ -246,6 +248,7 @@ Partial Class Articoli
     End Function
 
     Protected Sub Page_PreRenderComplete(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.PreRenderComplete
+        If catalogCartRedirected Then Return
         If Not EnsureCatalogPriceDisplayContext() Then Return
         Dim newUrl As String = oldUrl
         Dim mrAreEquals As Boolean = True
@@ -619,6 +622,7 @@ Partial Class Articoli
     End Function
 
     Protected Sub Page_LoadComplete(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.LoadComplete
+        If catalogCartRedirected Then Return
         If Not EnsureCatalogPriceDisplayContext() Then Return
         Me.lblPrezzi.Text = _priceDisplayContext.DisplayLabel
 
@@ -1023,7 +1027,6 @@ End Sub
                 Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter("CategorieId", TypeCode.Int32, CategorieId.ToString()))
                 strWhere2 = strWhere2 & " AND (varticolibase.CategorieId=?CategorieId) "
             End If
-            TitoloCategoria()
         ElseIf OfferteId > 0 AndAlso Not promoActive Then
             strWhere &= " AND (OfferteId=?OfferteId) "
             Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter("OfferteId", TypeCode.Int32, OfferteId.ToString()))
@@ -1585,7 +1588,6 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         catalogSideFiltersBound = True
 
         If ksFilters IsNot Nothing Then ksFilters.Visible = True
-        If FormView1 IsNot Nothing Then FormView1.DataBind()
         If DataList1 IsNot Nothing Then DataList1.DataBind()
         If DataList2 IsNot Nothing Then DataList2.DataBind()
         If DataList3 IsNot Nothing Then DataList3.DataBind()
@@ -1910,20 +1912,9 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
             StoreCatalogCartFeedback(1, result.ProductName, result.ArticleId, result.TCId)
             ClearCatalogCartMutationSession()
-            Response.Redirect(Request.RawUrl, False)
-            Context.ApplicationInstance.CompleteRequest()
+            EndCatalogPageAfterCartRedirect()
         Else
             Response.Redirect("settore_disabilitato.aspx")
-        End If
-    End Sub
-
-    Public Sub TitoloCategoria()
-        Dim lblCategoria As Label
-        lblCategoria = Me.FormView1.FindControl("lblCategoria")
-        If (Not lblCategoria Is Nothing) AndAlso (Session.Item("ct") <> 30000) Then
-            Me.Title = Me.Title & " > " & lblCategoria.Text
-        Else
-            Me.Title = "Tutte le Categorie"
         End If
     End Sub
 
@@ -2224,10 +2215,41 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         End If
 
         CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
-        StoreCatalogCartFeedback(batchResult.Items.Count, String.Empty, 0, -1)
+        StoreCatalogBatchFeedback(batchResult)
         ClearCatalogCartMutationSession()
+        EndCatalogPageAfterCartRedirect()
+    End Sub
+
+    ' SITE-PERF-2C3: dopo un'aggiunta riuscita la risposta e solo il redirect alla stessa pagina. Con la pagina invisibile ASP.NET
+    ' salta PreRender e Render di pagina, master e controlli: nessuna query del catalogo, nessun HTML nel 302, e il master non
+    ' consuma il messaggio del carrello (BindCartFeedback), che compare nel GET dopo il redirect. LoadComplete (CaricaArticoli)
+    ' e PreRenderComplete escono da soli. Solo sul successo, dopo CompleteIntent: gli errori restano sulla pagina.
+    Private Sub EndCatalogPageAfterCartRedirect()
+        catalogCartRedirected = True
+        Me.Visible = False
         Response.Redirect(Request.RawUrl, False)
         Context.ApplicationInstance.CompleteRequest()
+    End Sub
+
+    ' SITE-PERF-2C3: messaggio di «Aggiungi selezionati». Un solo articolo: nome e tipo come cart_add.aspx (aumento, riduzione,
+    ' uguale). Piu articoli: «N prodotti aggiunti» solo se TUTTI aumentano; con una riduzione nessun messaggio (niente testo falso).
+    Private Sub StoreCatalogBatchFeedback(ByVal batchResult As CartStandardBatchMutationResult)
+        If batchResult Is Nothing OrElse batchResult.Items Is Nothing OrElse batchResult.Items.Count = 0 Then Return
+        If batchResult.Items.Count = 1 Then
+            Dim item As CartStandardMutationResult = batchResult.Items(0)
+            If item Is Nothing Then Return
+            StoreCatalogCartFeedback(1, item.ProductName, item.ArticleId, item.TCId)
+            If item.Quantity < item.PreviousQuantity Then
+                Session("ks_cart_feedback_kind") = "updated"
+            ElseIf item.Quantity = item.PreviousQuantity Then
+                Session("ks_cart_feedback_kind") = "unchanged"
+            End If
+            Return
+        End If
+        For Each item As CartStandardMutationResult In batchResult.Items
+            If item Is Nothing OrElse item.Quantity <= item.PreviousQuantity Then Return
+        Next
+        StoreCatalogCartFeedback(batchResult.Items.Count, String.Empty, 0, -1)
     End Sub
 
     Private Function EnsureCatalogCartRequestId() As String
@@ -4656,7 +4678,6 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         DataList2.Visible = False
         DataList3.Visible = False
         DataList4.Visible = False
-        FormView1.Visible = False
         filtritagliaecolore.Visible = False
         HttpContext.Current.ApplicationInstance.CompleteRequest()
         Return False
@@ -4681,7 +4702,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Sub
 
     ' Id (solo interi) degli articoli trovati dalla condizione dei risultati sullo stesso listino, una volta per richiesta: la query
-    ' dei gruppi gira due volte (FormView1 e DataList1). Nessun id -> NULL (IN (NULL): nessuna riga); errore -> Nothing.
+    ' dei gruppi gira una volta (DataList1). Nessun id -> NULL (IN (NULL): nessuna riga); errore -> Nothing.
     Private Function CatalogSearchIdList(ByVal facetCommand As System.Data.Common.DbCommand) As String
         If catalogSearchIdsCache Is Nothing Then
             catalogSearchIdsCache = String.Empty

@@ -100,11 +100,6 @@
 
                                 <details id="facetGruppi" runat="server" class="widget-facet facet-fieldset ks-facet-box ks-facet-details ks-facet-list" data-ks-facet="gr">
                                     <summary class="ks-facet-summary"><span class="facet-title title-sidebar fw-semibold">Gruppi</span><asp:Literal ID="litFacetStateGr" runat="server" EnableViewState="false" /></summary>
-                                    <asp:FormView ID="FormView1" runat="server" DataSourceID="sdsGruppo">
-                                        <ItemTemplate>
-                                            <asp:Label ID="lblCategoria" runat="server" Text='<%# Eval("descrizione") %>' Visible="false" />
-                                        </ItemTemplate>
-                                    </asp:FormView>
                                     <div class="box-fieldset-item">
                                         <asp:DataList ID="DataList1" runat="server" DataSourceID="sdsGruppo" RepeatLayout="Flow" CssClass="ks-filter-list" EnableViewState="false">
                                             <ItemTemplate>
