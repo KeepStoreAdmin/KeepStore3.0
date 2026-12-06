@@ -91,7 +91,7 @@ function Test-BestSwiper([string]$aspx) {
     return ($aspx -match 'data-pagination-lg="4" data-grid="1" data-grid-mobile="1">')
 }
 function Test-Busters([string]$master) {
-    return ($master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:home-vetrina2a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2[abc]|20261205-home-cart-hover1a)"' -and $master -match 'js/carousel\.js"\) %>\?v=20261114-home-vetrina1a')
+    return ($master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(?:home-vetrina2a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2[abc]|20261205-home-cart-hover1a)"' -and $master -match 'js/carousel\.js"\) %>\?v=20261206-carousel-keys1a')
 }
 
 $css = Read-Repo 'Public\assets\keepstore\css\theme-overrides.css'
@@ -142,7 +142,7 @@ $m = Mutate-Text $js 'var gridRowsMobile = $this.data("grid-mobile") || gridRows
 Assert-Detected (Test-CarouselRows $m) 'M11_EVERY_SWIPER_FORCED_TO_ONE_ROW_ON_PHONES'
 $m = Mutate-Text $aspx ' data-grid-mobile="1">' '>' 'M12'
 Assert-Detected (Test-BestSwiper $m) 'M12_BEST_SELLER_KEEPS_TWO_ROWS_ON_PHONES'
-$m = Mutate-Text $master 'js/carousel.js") %>?v=20261114-home-vetrina1a' 'js/carousel.js") %>' 'M13'
+$m = Mutate-Text $master 'js/carousel.js") %>?v=20261206-carousel-keys1a' 'js/carousel.js") %>' 'M13'
 Assert-Detected (Test-Busters $m) 'M13_CAROUSEL_CACHE_BUSTER_MISSING'
 
 Write-Output 'HOME_MOBILE_RAILS_OK'

@@ -200,7 +200,7 @@
         <script src="<%= ThemeManager.Asset("js/bootstrap-select.min.js") %>"></script>
         <script src="<%= ThemeManager.Asset("js/jquery.nice-select.js") %>"></script>
         <script src="<%= ThemeManager.Asset("js/swiper-bundle.min.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/carousel.js") %>?v=20261114-home-vetrina1a"></script>
+        <script src="<%= ThemeManager.Asset("js/carousel.js") %>?v=20261206-carousel-keys1a"></script>
         <script src="<%= ThemeManager.Asset("js/wow.min.js") %>"></script>
         <script src="<%= ThemeManager.Asset("js/infinityslide.js") %>"></script>
         <script src="<%= ThemeManager.Asset("js/multiple-modal.js") %>"></script>

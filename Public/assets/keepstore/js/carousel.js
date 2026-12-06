@@ -1,3 +1,32 @@
+// HOME-CAROUSEL-KEYS-1A: etichette di Swiper in italiano per tutte le istanze create dopo questo file
+// (Page.master lo carica subito dopo swiper-bundle.min.js).
+if (window.Swiper && typeof window.Swiper.extendDefaults === "function") {
+    window.Swiper.extendDefaults({
+        a11y: {
+            prevSlideMessage: 'Scorri indietro',
+            nextSlideMessage: 'Scorri avanti',
+            firstSlideMessage: "Inizio dell'elenco",
+            lastSlideMessage: "Fine dell'elenco",
+            paginationBulletMessage: 'Vai alla posizione {{index}}',
+            slideLabelMessage: '{{index}} di {{slidesLength}}',
+        },
+    });
+}
+// Spazio su frecce e pallini (div e span con role=button): Swiper scorre ma non ferma lo scorrimento della pagina.
+document.addEventListener("keydown", function (e) {
+    if (e.key !== " " && e.keyCode !== 32) return;
+    var t = e.target;
+    if (!t || !t.matches || t.tagName === "BUTTON" || t.getAttribute("role") !== "button") return;
+    if (t.matches(".swiper-button-next, .swiper-button-prev, .swiper-pagination-bullet")) e.preventDefault();
+});
+// Swiper riconosce Invio e Spazio solo su una freccia singola (confronto con ===): mai un array.
+function ksFirstEl(list) {
+    for (var i = 0; i < list.length; i++) {
+        if (list[i]) return list[i];
+    }
+    return null;
+}
+
 $(".tf-sw-categories").each(function (index, element) {
     var $this = $(element);
     var preview = $this.data("preview");
@@ -84,14 +113,14 @@ if ($(".tf-sw-products").length > 0) {
             observer: true,
             observeParents: true,
             navigation: {
-                nextEl: [
+                nextEl: ksFirstEl([
                     $this.closest(".container, .box-btn-slide-item").find(".nav-next-products")[0],
                     $this.closest(".box-btn-slide-2").find(".nav-next-products-2")[0],
-                ],
-                prevEl: [
+                ]),
+                prevEl: ksFirstEl([
                     $this.closest(".container, .box-btn-slide-item").find(".nav-prev-products")[0],
                     $this.closest(".box-btn-slide-2").find(".nav-prev-products-2")[0],
-                ],
+                ]),
             },
             breakpoints: {
                 575: {

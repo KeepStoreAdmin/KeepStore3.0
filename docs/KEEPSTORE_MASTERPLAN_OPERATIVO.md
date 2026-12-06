@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## HOME-CAROUSEL-KEYS-1A — 06/12/2026 — SOURCE (caroselli: Invio e Spazio sulle frecce, etichette italiane, pallini dei recenti)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 68b29364): Invio sulle frecce dei caroselli di HOME e scheda non scorreva (`carousel.js` passava a Swiper `[freccia, undefined]` e il gestore della tastiera confronta con `===`), Spazio faceva scendere la pagina di ~710 px (anche sui pallini), etichette «Next slide» / «Go to slide N», «Visti di recente» ricreato senza pallini e un prodotto alla volta.
+**Fatto.** `carousel.js`: `Swiper.extendDefaults` con le etichette italiane (prima di ogni istanza), `ksFirstEl()` al posto dell'array, un ascoltatore `keydown` delegato che su Spazio sopra frecce e pallini con `role=button` chiama solo `preventDefault`; `keepstore-recently-viewed.js`: pallini se la pagina ha la fila e `slidesPerGroup` dagli attributi `data-pagination*`; nuove versioni dei due script; pin di `Test-HomeMobileRails`.
+**Revisioni.** ChatGPT: Spazio senza `preventDefault` (BLOCCANTE, accolto), oracolo da rifare (scartato: la bozza misurava gia l'indice esatto), «gruppo» sulle gallerie (scartato). Opus: correzione delegata (accolta), `<button>` scartato (fuoco perso a fine elenco), banner in autoplay e precondizione di pagina scorrevole nel test (accolti), recenti a gruppi come dichiara la pagina (accolto).
+**Prove.** `Tools/Test-HomeCarouselKeys.ps1`: sorgente con 6 mutanti; LAB 390 e 1280, HOME (anche «Visti di recente» dopo 8 schede visitate) e scheda 20206: Invio e Spazio su avanti, indietro e pallino 2 con indice esatto, pagina ferma, altri caroselli fermi e fuoco sul controllo; etichette italiane; clic vero sul pallino 2 dei recenti; rosso sulla stable (44 fallimenti a 390), due mutanti respinti anche nel browser (senza `preventDefault` falliscono solo le prove di Spazio; array e recenti senza paginazione). Limiti: solo Chromium, lettore di schermo non provato, Marche senza dati sul LAB.
+
 ## HOME-CAROUSEL-CONTROLS-1A — 06/12/2026 — SOURCE (HOME: frecce e pallini dei caroselli comodi da toccare)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable a75f70a0): frecce 16x16 px (10x16 la disattivata), pallini 8x8 (10x10 da 768), passo 18 px, a ogni larghezza.

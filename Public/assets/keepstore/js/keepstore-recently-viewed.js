@@ -155,9 +155,15 @@
       if (swiperEl.swiper && typeof swiperEl.swiper.destroy === 'function') {
         swiperEl.swiper.destroy(true, true);
       }
-      new window.Swiper(swiperEl, {
+      // Passo dichiarato dalla pagina (data-pagination*, come in carousel.js); senza attributi resta 1.
+      var group = function (name) {
+        var n = parseInt(swiperEl.getAttribute(name), 10);
+        return n > 0 ? n : 1;
+      };
+      var options = {
         slidesPerView: 2,
         spaceBetween: 15,
+        slidesPerGroup: group('data-pagination'),
         watchOverflow: true,
         observer: true,
         observeParents: true,
@@ -166,11 +172,15 @@
           prevEl: block.querySelector('.ks-rv-prev')
         },
         breakpoints: {
-          576: { slidesPerView: 3, spaceBetween: 15 },
-          768: { slidesPerView: 4, spaceBetween: 20 },
-          1200: { slidesPerView: 5, spaceBetween: 30 }
+          576: { slidesPerView: 3, spaceBetween: 15, slidesPerGroup: group('data-pagination-sm') },
+          768: { slidesPerView: 4, spaceBetween: 20, slidesPerGroup: group('data-pagination-md') },
+          1200: { slidesPerView: 5, spaceBetween: 30, slidesPerGroup: group('data-pagination-lg') }
         }
-      });
+      };
+      // Pallini solo dove la pagina ha la fila (HOME); il catalogo non la ha.
+      var pagEl = swiperEl.querySelector('.sw-pagination-products');
+      if (pagEl) options.pagination = { el: pagEl, clickable: true };
+      new window.Swiper(swiperEl, options);
     } catch (e) {
       // Swiper is progressive enhancement.
     }
