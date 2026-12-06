@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## WISHLIST-UNAVAILABLE-BUY-1A — 06/12/2026 — SOURCE (wishlist: niente acquisto sotto 1 pezzo, messaggi veri, quantita intera)
+
+**Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 9498d7b4, utente PROVA): 21959 con netto 0 aveva il pulsante del carrello attivo e il clic non diceva nulla; «1,5» metteva 1,5 pezzi nel carrello e «1.5» valeva 15 (`Decimal.TryParse` con `NumberStyles.Number` it-IT); un esito non confermato veniva trattato come rifiuto (`AbandonIntent`) e un nuovo clic poteva aggiungere due volte.
+**Fatto.** `wishlist.aspx.vb`: giacenza canonica letta a parte (magazzino 1, TCId -1, una sola riga, netto >= 1), riga spenta in `RowDataBound` con «Non disponibile» visibile (`wishlist.aspx`, stile in pagina); quantita intera 1..9999 nel singolo e nel batch; esiti come `cart_add.aspx`: rifiuto solo con rollback confermato, altrimenti intento indeterminato e testo neutro; messaggio con `role="alert"`.
+**Revisioni.** Accolti da entrambi: identita canonica separata, messaggio per ogni esito, quantita intera. Opus in piu: «1.5» = 15, indeterminato non protetto (smentita ChatGPT D4), pagina vecchia come caso reale. Rimandati: contenitore fuori da `phTable`, quantita persa dopo un rifiuto, colonna con la giacenza grezza (riga WISHLIST-STOCK-DISPLAY-1A).
+**Prove.** `Tools/Test-WishlistUnavailableBuy.ps1`: sorgente con 7 mutanti; LAB HTTP 17 controlli con scrittura di prova ripristinata (netto 0 / 0,5 spento, 1 acceso, pagina vecchia, POST forzato, quantita «1.5» «1,5» «abc» 0 10000, aggiunta di 2 pezzi esatti, batch); rosso sulla stable (11), mutanti M1 M3 M5 respinti nel LAB. Limiti: esito indeterminato solo nel sorgente, nessuna variante sul LAB.
+
 ## COMPARE-HOME-FRACTION-BUY-1A — 06/12/2026 — SOURCE (HOME e confronto: nessun pulsante del carrello sotto 1 pezzo netto)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 8fb9da48, scrittura di prova ripristinata su 18503: giacenza 1, impegnata 0,5): la scheda «In arrivo» della HOME aveva «Acquista» attivo e il confronto «Aggiungi», ma il carrello accetta solo pezzi interi con netto sufficiente (`cart_add.aspx.vb:373`), quindi rifiutava. Sul LAB nessun dato frazionario reale (colonne `double` a 5 decimali: possibile per articoli venduti a metri o chili).

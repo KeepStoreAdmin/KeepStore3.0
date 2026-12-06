@@ -215,7 +215,7 @@ Public Sub CaricaArticoli()
     ' MySQL 8 con ONLY_FULL_GROUP_BY rifiuta il vecchio GROUP BY id su ~76 colonne non aggregate (errore 1055, pagina in InternalError).
     ' Una riga completa per articolo, scelta con lo stesso criterio del catalogo (BuildCatalogRowRankSql in articoli.aspx.vb): utente e listino
     ' filtrano DENTRO la sottoquery, prima del rank; nessun MIN/MAX/ANY_VALUE su prezzi o giacenze; ordine esterno per id come col vecchio GROUP BY.
-    Dim Sqlstring As String = "SELECT ks_w.* FROM (SELECT vsuperarticoli.id AS id, vsuperarticoli.Codice AS Codice, vsuperarticoli.Ean AS Ean, vsuperarticoli.Descrizione1 AS Descrizione1, vsuperarticoli.Descrizione2 AS Descrizione2, vsuperarticoli.DescrizioneLunga AS DescrizioneLunga, vsuperarticoli.UmId AS UmId, vsuperarticoli.Vetrina AS Vestrina, vsuperarticoli.MarcheId AS MarcheId, vsuperarticoli.MarcheDescrizione AS MarcheDescrizione, vsuperarticoli.Marche_img AS Marche_img, vsuperarticoli.MarcheOrdinamento AS MarcheOrdinamento, vsuperarticoli.SettoriId AS SettoriId, vsuperarticoli.SettoriDescrizione AS SettoriDescrizione, vsuperarticoli.SettoriOrdinamento AS SettoriOrdinamento, vsuperarticoli.CategorieId AS CategorieId, vsuperarticoli.CategorieDescrizione AS CategorieDescrizione, vsuperarticoli.CategorieOrdinamento AS CategorieOrdinamento, vsuperarticoli.TipologieId AS TipologieId, vsuperarticoli.TipologieDescrizione AS TipologieDescrizione, vsuperarticoli.TipologieOrdinamento AS TipologieOrdinamento, vsuperarticoli.GruppiId AS GruppiId, vsuperarticoli.GruppiDescrizione AS GruppiDescrizione, vsuperarticoli.GruppiOrdinamento AS GruppiOrdinamento, vsuperarticoli.SottoGruppiId AS SottoGruppiId, vsuperarticoli.SottogruppiDescrizione AS SottogruppiDescrizione, vsuperarticoli.SottogruppiOrdinamento AS SottogruppiOrdinamento, vsuperarticoli.ArticoliIva AS ArticoliId, vsuperarticoli.Peso AS Peso, vsuperarticoli.ArticoliPrezzoAcquisto AS ArticoliPrezzoAcquisto, vsuperarticoli.ListinoUfficiale AS ListinoUfficiale, vsuperarticoli.Img1 AS Img1, vsuperarticoli.Img2 AS Img2, vsuperarticoli.Img3 AS Img3, vsuperarticoli.Img4 AS Img4, vsuperarticoli.LinkProduttore AS LinkProduttore, vsuperarticoli.Brochure AS Brochure, vsuperarticoli.DataCreazione AS DataCreazione, vsuperarticoli.visite AS Visite, vsuperarticoli.Export AS Export, vsuperarticoli.Giacenza AS Giacenza, vsuperarticoli.InOrdine AS InOrdine, vsuperarticoli.Disponibilita AS Disponibilita, vsuperarticoli.Impegnata AS Impegnata, vsuperarticoli.ScortaMinima AS ScortaMinima, vsuperarticoli.ArticoliListiniId AS ArticoliListiniId, vsuperarticoli.NListino AS NListino, vsuperarticoli.PrezzoAcquisto AS PrezzoAcquisto, vsuperarticoli.Ricarico AS Ricarico, vsuperarticoli.sconto1 AS sconto1, vsuperarticoli.sconto2 AS sconto2, vsuperarticoli.iva AS iva, vsuperarticoli.Prezzo AS Prezzo, IF(@IvaUtente>0,((vsuperarticoli.Prezzo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoIvato) AS PrezzoIvato, vsuperarticoli.SpedizioneGratis_Listini AS SpedizioneGratis_Listini, vsuperarticoli.SpedizioneGratis_Data_Inizio AS SpedizioneGratis_Data_Inizio, vsuperarticoli.SpedizioneGratis_Data_Fine AS SpedizioneGratis_Data_Fine, vsuperarticoli.OfferteID AS OfferteID, vsuperarticoli.OfferteDettagliId AS OfferteDettagliId, vsuperarticoli.OfferteDescrizione AS OfferteDescrizione, vsuperarticoli.OfferteImmagine AS OfferteImmagine, vsuperarticoli.OfferteDataInizio AS OfferteDataInizio, vsuperarticoli.OfferteDataFine AS OfferteDataFine, vsuperarticoli.OfferteDaListino AS OfferteDaListino, vsuperarticoli.OfferteAListino AS OfferteAListino, vsuperarticoli.OfferteQntMinima AS OfferteQntMinima, vsuperarticoli.OfferteMultipli AS OfferteMultipli, vsuperarticoli.OffertePrezzo AS OffertePrezzo, vsuperarticoli.InOfferta AS InOfferta, vsuperarticoli.PrezzoPromo AS PrezzoPromo, IF(@IvaUtente>0,((vsuperarticoli.PrezzoPromo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoPromoIvato) AS PrezzoPromoIvato, wishlist.id_utente, " & tcSelect & ", varticoli_iva.valore as ValoreIva, ROW_NUMBER() OVER (PARTITION BY vsuperarticoli.id ORDER BY CASE WHEN COALESCE(vsuperarticoli.TCid,0)>0 THEN 0 ELSE 1 END, COALESCE(vsuperarticoli.TCid,-1), COALESCE(vsuperarticoli.ArticoliListiniId,0), COALESCE(vsuperarticoli.OfferteDettagliId,0), wishlist.id_wishlist) AS WishlistRowRank FROM wishlist"
+    Dim Sqlstring As String = "SELECT ks_w.* FROM (SELECT vsuperarticoli.id AS id, vsuperarticoli.Codice AS Codice, vsuperarticoli.Ean AS Ean, vsuperarticoli.Descrizione1 AS Descrizione1, vsuperarticoli.Descrizione2 AS Descrizione2, vsuperarticoli.DescrizioneLunga AS DescrizioneLunga, vsuperarticoli.UmId AS UmId, vsuperarticoli.Vetrina AS Vestrina, vsuperarticoli.MarcheId AS MarcheId, vsuperarticoli.MarcheDescrizione AS MarcheDescrizione, vsuperarticoli.Marche_img AS Marche_img, vsuperarticoli.MarcheOrdinamento AS MarcheOrdinamento, vsuperarticoli.SettoriId AS SettoriId, vsuperarticoli.SettoriDescrizione AS SettoriDescrizione, vsuperarticoli.SettoriOrdinamento AS SettoriOrdinamento, vsuperarticoli.CategorieId AS CategorieId, vsuperarticoli.CategorieDescrizione AS CategorieDescrizione, vsuperarticoli.CategorieOrdinamento AS CategorieOrdinamento, vsuperarticoli.TipologieId AS TipologieId, vsuperarticoli.TipologieDescrizione AS TipologieDescrizione, vsuperarticoli.TipologieOrdinamento AS TipologieOrdinamento, vsuperarticoli.GruppiId AS GruppiId, vsuperarticoli.GruppiDescrizione AS GruppiDescrizione, vsuperarticoli.GruppiOrdinamento AS GruppiOrdinamento, vsuperarticoli.SottoGruppiId AS SottoGruppiId, vsuperarticoli.SottogruppiDescrizione AS SottogruppiDescrizione, vsuperarticoli.SottogruppiOrdinamento AS SottogruppiOrdinamento, vsuperarticoli.ArticoliIva AS ArticoliId, vsuperarticoli.Peso AS Peso, vsuperarticoli.ArticoliPrezzoAcquisto AS ArticoliPrezzoAcquisto, vsuperarticoli.ListinoUfficiale AS ListinoUfficiale, vsuperarticoli.Img1 AS Img1, vsuperarticoli.Img2 AS Img2, vsuperarticoli.Img3 AS Img3, vsuperarticoli.Img4 AS Img4, vsuperarticoli.LinkProduttore AS LinkProduttore, vsuperarticoli.Brochure AS Brochure, vsuperarticoli.DataCreazione AS DataCreazione, vsuperarticoli.visite AS Visite, vsuperarticoli.Export AS Export, vsuperarticoli.Giacenza AS Giacenza, vsuperarticoli.InOrdine AS InOrdine, vsuperarticoli.Disponibilita AS Disponibilita, vsuperarticoli.Impegnata AS Impegnata, vsuperarticoli.ScortaMinima AS ScortaMinima, vsuperarticoli.ArticoliListiniId AS ArticoliListiniId, vsuperarticoli.NListino AS NListino, vsuperarticoli.PrezzoAcquisto AS PrezzoAcquisto, vsuperarticoli.Ricarico AS Ricarico, vsuperarticoli.sconto1 AS sconto1, vsuperarticoli.sconto2 AS sconto2, vsuperarticoli.iva AS iva, vsuperarticoli.Prezzo AS Prezzo, IF(@IvaUtente>0,((vsuperarticoli.Prezzo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoIvato) AS PrezzoIvato, vsuperarticoli.SpedizioneGratis_Listini AS SpedizioneGratis_Listini, vsuperarticoli.SpedizioneGratis_Data_Inizio AS SpedizioneGratis_Data_Inizio, vsuperarticoli.SpedizioneGratis_Data_Fine AS SpedizioneGratis_Data_Fine, vsuperarticoli.OfferteID AS OfferteID, vsuperarticoli.OfferteDettagliId AS OfferteDettagliId, vsuperarticoli.OfferteDescrizione AS OfferteDescrizione, vsuperarticoli.OfferteImmagine AS OfferteImmagine, vsuperarticoli.OfferteDataInizio AS OfferteDataInizio, vsuperarticoli.OfferteDataFine AS OfferteDataFine, vsuperarticoli.OfferteDaListino AS OfferteDaListino, vsuperarticoli.OfferteAListino AS OfferteAListino, vsuperarticoli.OfferteQntMinima AS OfferteQntMinima, vsuperarticoli.OfferteMultipli AS OfferteMultipli, vsuperarticoli.OffertePrezzo AS OffertePrezzo, vsuperarticoli.InOfferta AS InOfferta, vsuperarticoli.PrezzoPromo AS PrezzoPromo, IF(@IvaUtente>0,((vsuperarticoli.PrezzoPromo)*((@IvaUtente/100)+1)),vsuperarticoli.PrezzoPromoIvato) AS PrezzoPromoIvato, wishlist.id_utente, " & tcSelect & ", varticoli_iva.valore as ValoreIva, COALESCE(ks_g.KsStockRows, 0) AS KsCanonicalStockRows, COALESCE(ks_g.KsStockNet, 0) AS KsCanonicalStockNet, ROW_NUMBER() OVER (PARTITION BY vsuperarticoli.id ORDER BY CASE WHEN COALESCE(vsuperarticoli.TCid,0)>0 THEN 0 ELSE 1 END, COALESCE(vsuperarticoli.TCid,-1), COALESCE(vsuperarticoli.ArticoliListiniId,0), COALESCE(vsuperarticoli.OfferteDettagliId,0), wishlist.id_wishlist) AS WishlistRowRank FROM wishlist"
 
     Sqlstring = Sqlstring + " INNER JOIN vsuperarticoli ON (wishlist.id_articolo = vsuperarticoli.id)"
 
@@ -226,6 +226,10 @@ Public Sub CaricaArticoli()
     End If
 
     Sqlstring = Sqlstring + " LEFT OUTER JOIN varticoli_iva ON varticoli_iva.ArticoliId = wishlist.id_articolo"
+    ' WISHLIST-UNAVAILABLE-BUY-1A: il carrello compra solo TCId -1 dal magazzino 1 (OrderInventoryAvailabilityService); la giacenza
+    ' della riga scelta dal rank puo essere una variante o un altro magazzino, quindi la riga canonica si legge a parte (indice unico
+    ' idxTC: al massimo una riga; il conteggio resta per chiudere in sicurezza se mancasse o fosse doppia).
+    Sqlstring = Sqlstring + " LEFT OUTER JOIN (SELECT ArticoliId, COUNT(*) AS KsStockRows, GREATEST(0, SUM(COALESCE(Giacenza,0)) - SUM(COALESCE(Impegnata,0))) AS KsStockNet FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) GROUP BY ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo"
     Sqlstring = Sqlstring + " WHERE (wishlist.id_utente=@id) AND (vsuperarticoli.NListino=@listino)) ks_w WHERE ks_w.WishlistRowRank=1 ORDER BY ks_w.id"
 
     sdsArticoli.SelectParameters.Clear()
@@ -344,14 +348,59 @@ End Sub
         End If
 
         Dim articleId As Integer = 0
-        Dim quantity As Decimal = 0D
-        If Not Integer.TryParse(ID.Text, articleId) OrElse articleId <= 0 OrElse
-           Not Decimal.TryParse(Qta.Text, NumberStyles.Number, CultureInfo.GetCultureInfo("it-IT"), quantity) OrElse quantity <= 0D Then Exit Sub
-        If ExecuteWishlistCartMutation(articleId, quantity, "wishlist:single:" & articleId.ToString(CultureInfo.InvariantCulture)) Then
+        If Not Integer.TryParse(ID.Text, articleId) OrElse articleId <= 0 Then Exit Sub
+        Dim quantity As Integer = 0
+        If Not TryParseWishlistQuantity(Qta.Text, quantity) Then ShowWishlistFeedback(InvalidQuantityMessage) : Return
+        Dim outcome As WishlistCartOutcome =
+            ExecuteWishlistCartMutation(articleId, quantity, "wishlist:single:" & articleId.ToString(CultureInfo.InvariantCulture))
+        If outcome = WishlistCartOutcome.Added Then
             Response.Redirect(Request.RawUrl, False)
             Context.ApplicationInstance.CompleteRequest()
+        Else
+            ShowWishlistFeedback(WishlistOutcomeMessage(outcome, False))
         End If
 
+    End Sub
+
+    ' WISHLIST-UNAVAILABLE-BUY-1A: il carrello vende pezzi interi (cart_add.aspx.vb TryParseQuantity); il servizio accetta decimali e
+    ' NumberStyles.Number in it-IT leggeva "1.5" come 15, quindi qui solo cifre, da 1 a 9999.
+    Private Shared Function TryParseWishlistQuantity(ByVal rawValue As String, ByRef quantity As Integer) As Boolean
+        quantity = 0
+        Return Integer.TryParse(Convert.ToString(rawValue).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, quantity) AndAlso
+               quantity >= 1 AndAlso quantity <= 9999
+    End Function
+
+    ' WISHLIST-UNAVAILABLE-BUY-1A: stessa regola del carrello: una sola riga canonica (magazzino 1, TCId -1) e almeno 1 pezzo netto.
+    Private Shared Function IsWishlistRowPurchasable(ByVal dataItem As Object) As Boolean
+        If dataItem Is Nothing Then Return False
+        Dim rows As Long = 0
+        Dim net As Decimal = 0D
+        Try
+            rows = Convert.ToInt64(DataBinder.Eval(dataItem, "KsCanonicalStockRows"), CultureInfo.InvariantCulture)
+            net = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalStockNet"), CultureInfo.InvariantCulture)
+        Catch
+            Return False
+        End Try
+        Return rows = 1 AndAlso net >= 1D
+    End Function
+
+    ' WISHLIST-UNAVAILABLE-BUY-1A: riga non acquistabile spenta, con il motivo scritto (il tooltip non si vede sul telefono).
+    ' Il carrello resta la guardia: un clic da una pagina vecchia riceve il messaggio di disponibilita.
+    Protected Sub GridView1_RowDataBound(ByVal sender As Object, ByVal e As GridViewRowEventArgs) Handles GridView1.RowDataBound
+        If e.Row.RowType <> DataControlRowType.DataRow Then Return
+        If IsWishlistRowPurchasable(e.Row.DataItem) Then Return
+        Dim buy As ImageButton = TryCast(e.Row.FindControl("ImageButton1"), ImageButton)
+        Dim pick As CheckBox = TryCast(e.Row.FindControl("CheckBox_SelezioneMultipla"), CheckBox)
+        Dim qty As TextBox = TryCast(e.Row.FindControl("tbQuantita"), TextBox)
+        Dim unavailable As Label = TryCast(e.Row.FindControl("lblWishlistUnavailable"), Label)
+        If buy IsNot Nothing Then
+            buy.Enabled = False
+            buy.ToolTip = "Non disponibile"
+            buy.AlternateText = "Non disponibile"
+        End If
+        If pick IsNot Nothing Then pick.Enabled = False
+        If qty IsNot Nothing Then qty.Enabled = False
+        If unavailable IsNot Nothing Then unavailable.Visible = True
     End Sub
 
     ' Prezzo della scheda: lo stesso che il carrello applichera a un pezzo (vedi App_Code/KeepStoreWishlistPriceDisplay.vb).
@@ -377,9 +426,9 @@ End Sub
                 Qta = Me.GridView1.Rows(i).FindControl("tbQuantita")
 
                 Dim articleId As Integer = 0
-                Dim quantity As Decimal = 0D
+                Dim quantity As Integer = 0
                 If Integer.TryParse(ID.Text, articleId) AndAlso articleId > 0 AndAlso
-                   Decimal.TryParse(Qta.Text, NumberStyles.Number, CultureInfo.GetCultureInfo("it-IT"), quantity) AndAlso quantity > 0D Then
+                   TryParseWishlistQuantity(Qta.Text, quantity) Then
                     batchItems.Add(New CartStandardBatchMutationRequest With {
                         .ArticleId = articleId,
                         .RequestedTCId = -1,
@@ -392,23 +441,69 @@ End Sub
         Next
 
         If selectedCount = 0 Then
-            ShowWishlistBatchFeedback("Seleziona almeno un prodotto prima di aggiungerlo al carrello.")
+            ShowWishlistFeedback("Seleziona almeno un prodotto prima di aggiungerlo al carrello.")
             Return
         End If
-        If invalidSelection OrElse selectedCount > CartMutationIdempotencyService.MaxStandardBatchItems Then
-            ShowWishlistBatchFeedback("La selezione contiene dati non validi o troppi prodotti.")
+        If invalidSelection Then
+            ShowWishlistFeedback(InvalidQuantityMessage)
+            Return
+        End If
+        If selectedCount > CartMutationIdempotencyService.MaxStandardBatchItems Then
+            ShowWishlistFeedback("La selezione contiene dati non validi o troppi prodotti.")
             Return
         End If
 
-        If ExecuteWishlistCartBatch(batchItems) Then
+        Dim outcome As WishlistCartOutcome = ExecuteWishlistCartBatch(batchItems)
+        If outcome = WishlistCartOutcome.Added Then
             Response.Redirect(Request.RawUrl, False)
             Context.ApplicationInstance.CompleteRequest()
         Else
-            ShowWishlistBatchFeedback("I prodotti selezionati non sono stati aggiunti. Verifica disponibilità e prezzo.")
+            ShowWishlistFeedback(WishlistOutcomeMessage(outcome, True))
         End If
     End Sub
 
-    Private Sub ShowWishlistBatchFeedback(ByVal message As String)
+    ' WISHLIST-UNAVAILABLE-BUY-1A: esito dell'aggiunta. Rifiuto certo solo dopo un rollback confermato del servizio (Commercial o
+    ' StockInsufficient, come cart_add.aspx.vb); ogni altro caso e "non confermato": l'intento resta indeterminato e non si invita
+    ' a riprovare alla cieca, perche il primo invio potrebbe essere gia nel carrello.
+    Private Enum WishlistCartOutcome
+        Added
+        StockInsufficient
+        Rejected
+        InvalidSelection
+        Unconfirmed
+    End Enum
+
+    Private Const InvalidQuantityMessage As String = "Quantità non valida: indica un numero intero di pezzi da 1 a 9999."
+    Private Const UnconfirmedMessage As String = "Non è stato possibile confermare l'aggiornamento. Controlla il carrello prima di riprovare."
+
+    Private Shared Function WishlistOutcomeMessage(ByVal outcome As WishlistCartOutcome, ByVal batch As Boolean) As String
+        Select Case outcome
+            Case WishlistCartOutcome.StockInsufficient
+                Return If(batch, "Disponibilità insufficiente per la quantità richiesta. I prodotti selezionati non sono stati aggiunti.",
+                                 "Disponibilità insufficiente per la quantità richiesta. Il prodotto non è stato aggiunto al carrello.")
+            Case WishlistCartOutcome.Rejected
+                Return If(batch, "I prodotti selezionati non sono stati aggiunti. Verifica disponibilità e prezzo.",
+                                 "Il prodotto non è stato aggiunto al carrello. Verifica disponibilità e prezzo.")
+            Case WishlistCartOutcome.InvalidSelection
+                Return "La selezione contiene dati non validi o troppi prodotti."
+            Case Else
+                Return UnconfirmedMessage
+        End Select
+    End Function
+
+    Private Shared Function ResolveWishlistFailure(ByVal requestId As String,
+                                                   ByVal failureKind As CartMutationFailureKind,
+                                                   ByVal confirmedAbort As Boolean) As WishlistCartOutcome
+        If confirmedAbort AndAlso
+           (failureKind = CartMutationFailureKind.Commercial OrElse failureKind = CartMutationFailureKind.StockInsufficient) Then
+            CartMutationIdempotencyService.AbandonIntent(HttpContext.Current, requestId)
+            Return If(failureKind = CartMutationFailureKind.StockInsufficient, WishlistCartOutcome.StockInsufficient, WishlistCartOutcome.Rejected)
+        End If
+        CartMutationIdempotencyService.MarkCurrentIntentIndeterminate(HttpContext.Current, True)
+        Return WishlistCartOutcome.Unconfirmed
+    End Function
+
+    Private Sub ShowWishlistFeedback(ByVal message As String)
         Dim feedback As New CustomValidator() With {
             .ID = "cvWishlistBatchFeedback",
             .IsValid = False,
@@ -417,6 +512,8 @@ End Sub
             .Display = ValidatorDisplay.Dynamic,
             .CssClass = "ks-cart-message ks-cart-message-warning"
         }
+        ' WISHLIST-UNAVAILABLE-BUY-1A: annunciato dai lettori di schermo appena compare.
+        feedback.Attributes("role") = "alert"
         Me.phTable.Controls.AddAt(0, feedback)
     End Sub
 
@@ -512,57 +609,78 @@ End Sub
 
     Private Function ExecuteWishlistCartMutation(ByVal articleId As Integer,
                                                  ByVal quantity As Decimal,
-                                                 ByVal slotName As String) As Boolean
+                                                 ByVal slotName As String) As WishlistCartOutcome
         Dim payload As String = CartMutationIdempotencyService.BuildStandardPayload(articleId, -1, quantity)
         Dim requestId As String = CartMutationIdempotencyService.GetOrCreateProgressiveRequestId(
             HttpContext.Current, slotName, "wishlist-add", payload)
         Dim decision As CartMutationIntentDecision = CartMutationIdempotencyService.RegisterIntent(
             HttpContext.Current, requestId, "wishlist-add", payload)
-        If decision = CartMutationIntentDecision.Completed Then Return True
-        If decision <> CartMutationIntentDecision.Accepted AndAlso decision <> CartMutationIntentDecision.Pending Then Return False
+        If decision = CartMutationIntentDecision.Completed Then Return WishlistCartOutcome.Added
+        If decision <> CartMutationIntentDecision.Accepted AndAlso decision <> CartMutationIntentDecision.Pending Then Return WishlistCartOutcome.Unconfirmed
         decision = CartMutationIdempotencyService.BeginIntent(HttpContext.Current, requestId, "wishlist-add", payload)
-        If decision = CartMutationIntentDecision.Completed Then Return True
-        If decision <> CartMutationIntentDecision.Accepted Then Return False
+        If decision = CartMutationIntentDecision.Completed Then Return WishlistCartOutcome.Added
+        If decision <> CartMutationIntentDecision.Accepted Then Return WishlistCartOutcome.Unconfirmed
 
-        Dim result As CartStandardMutationResult = CartMutationService.AddStandardProductForCurrentOwner(
-            HttpContext.Current, articleId, -1, quantity)
-        If result Is Nothing OrElse Not result.Succeeded Then
-            CartMutationIdempotencyService.AbandonIntent(HttpContext.Current, requestId)
-            Return False
+        Dim result As CartStandardMutationResult = Nothing
+        Try
+            result = CartMutationService.AddStandardProductForCurrentOwner(HttpContext.Current, articleId, -1, quantity)
+        Catch ex As Exception
+            CartMutationIdempotencyService.MarkCurrentIntentIndeterminate(HttpContext.Current, True)
+            Try
+                KeepStoreLog.Error("wishlist.aspx", "Errore aggiunta al carrello dalla wishlist.", ex, HttpContext.Current)
+            Catch
+                System.Diagnostics.Trace.TraceError("Wishlist cart mutation logging failed.")
+            End Try
+            Return WishlistCartOutcome.Unconfirmed
+        End Try
+        If result IsNot Nothing AndAlso result.Succeeded AndAlso result.FailureKind = CartMutationFailureKind.None AndAlso
+           result.ArticleId = articleId Then
+            CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
+            Return WishlistCartOutcome.Added
         End If
-        CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
-        Return True
+        Return ResolveWishlistFailure(requestId, If(result Is Nothing, CartMutationFailureKind.Indeterminate, result.FailureKind),
+                                      result IsNot Nothing AndAlso Not result.Succeeded)
     End Function
 
     Private Function ExecuteWishlistCartBatch(
-        ByVal items As IList(Of CartStandardBatchMutationRequest)) As Boolean
+        ByVal items As IList(Of CartStandardBatchMutationRequest)) As WishlistCartOutcome
 
         Dim normalized As List(Of CartStandardBatchMutationRequest) = Nothing
         Dim payload As String = String.Empty
         If Not CartMutationIdempotencyService.TryNormalizeStandardBatchItems(
-            items, CartMutationIdempotencyService.MaxStandardBatchItems, normalized, payload) Then Return False
+            items, CartMutationIdempotencyService.MaxStandardBatchItems, normalized, payload) Then Return WishlistCartOutcome.InvalidSelection
 
         Dim requestId As String = CartMutationIdempotencyService.GetOrCreateProgressiveRequestId(
             HttpContext.Current, "wishlist:multi", "wishlist-add-batch", payload)
         Dim decision As CartMutationIntentDecision = CartMutationIdempotencyService.RegisterIntent(
             HttpContext.Current, requestId, "wishlist-add-batch", payload)
-        If decision = CartMutationIntentDecision.Completed Then Return True
-        If decision <> CartMutationIntentDecision.Accepted AndAlso decision <> CartMutationIntentDecision.Pending Then Return False
+        If decision = CartMutationIntentDecision.Completed Then Return WishlistCartOutcome.Added
+        If decision <> CartMutationIntentDecision.Accepted AndAlso decision <> CartMutationIntentDecision.Pending Then Return WishlistCartOutcome.Unconfirmed
 
         decision = CartMutationIdempotencyService.BeginIntent(
             HttpContext.Current, requestId, "wishlist-add-batch", payload)
-        If decision = CartMutationIntentDecision.Completed Then Return True
-        If decision <> CartMutationIntentDecision.Accepted Then Return False
+        If decision = CartMutationIntentDecision.Completed Then Return WishlistCartOutcome.Added
+        If decision <> CartMutationIntentDecision.Accepted Then Return WishlistCartOutcome.Unconfirmed
 
-        Dim result As CartStandardBatchMutationResult =
-            CartMutationService.AddStandardProductsBatchForCurrentOwner(HttpContext.Current, items)
-        If result Is Nothing OrElse Not result.Succeeded OrElse result.Items.Count = 0 Then
-            CartMutationIdempotencyService.AbandonIntent(HttpContext.Current, requestId)
-            Return False
+        Dim result As CartStandardBatchMutationResult = Nothing
+        Try
+            result = CartMutationService.AddStandardProductsBatchForCurrentOwner(HttpContext.Current, items)
+        Catch ex As Exception
+            CartMutationIdempotencyService.MarkCurrentIntentIndeterminate(HttpContext.Current, True)
+            Try
+                KeepStoreLog.Error("wishlist.aspx", "Errore aggiunta multipla al carrello dalla wishlist.", ex, HttpContext.Current)
+            Catch
+                System.Diagnostics.Trace.TraceError("Wishlist cart batch logging failed.")
+            End Try
+            Return WishlistCartOutcome.Unconfirmed
+        End Try
+        If result IsNot Nothing AndAlso result.Succeeded AndAlso result.Items IsNot Nothing AndAlso result.Items.Count > 0 Then
+            CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
+            Return WishlistCartOutcome.Added
         End If
-
-        CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)
-        Return True
+        ' Come il catalogo (CATALOG-MULTISELECT-KEEP-1A): rifiuto certo solo senza righe applicate.
+        Return ResolveWishlistFailure(requestId, If(result Is Nothing, CartMutationFailureKind.Indeterminate, result.FailureKind),
+                                      result IsNot Nothing AndAlso Not result.Succeeded AndAlso result.Items IsNot Nothing AndAlso result.Items.Count = 0)
     End Function
 
 End Class

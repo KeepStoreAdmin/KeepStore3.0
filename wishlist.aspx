@@ -4,6 +4,11 @@
 </asp:Content>
 <asp:Content ID="HeadContent" ContentPlaceHolderID="HeadContent" runat="server">
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-filters-ui.css") %>?v=20261114-filter-buttons1a" />
+    <%-- WISHLIST-UNAVAILABLE-BUY-1A: pulsante del carrello spento riconoscibile e motivo scritto accanto. --%>
+    <style id="ksWishlistUnavailableStyles">
+        .tf-table-wishlist .wishlist-item_action .ks-btn-image:disabled { opacity: .35; cursor: not-allowed; }
+        .tf-table-wishlist .wishlist-item_action .ks-wl-unavailable { font-size: 14px; font-weight: 600; line-height: 1.3; color: #b42318; }
+    </style>
 </asp:Content>
 <asp:Content ID="Content1" ContentPlaceHolderID="MainContent" Runat="Server">
 <div class="ks-myaccount">
@@ -189,6 +194,7 @@
 
                                     <asp:ImageButton ID="ImageButton1" runat="server" ImageUrl="Images/cart.png" ToolTip="Aggiungi al Carrello" OnClick="ImageButton1_Click"
                                         CssClass="ks-btn-image" CausesValidation="false" />
+                                    <asp:Label ID="lblWishlistUnavailable" runat="server" Visible="false" CssClass="ks-wl-unavailable" Text="Non disponibile" />
 
                                     <asp:RequiredFieldValidator ID="RequiredFieldValidator2" runat="server" ControlToValidate="tbQuantita" Display="Dynamic" ErrorMessage="!" SetFocusOnError="True"></asp:RequiredFieldValidator>
                                     <asp:CompareValidator ID="CompareValidator2" runat="server" ControlToValidate="tbQuantita" Display="Dynamic" ErrorMessage="!" Operator="GreaterThan" SetFocusOnError="True" Type="Integer" ValueToCompare="0"></asp:CompareValidator>
