@@ -207,3 +207,41 @@
     width: 2rem;
   }
 }
+
+/* CATALOG-QTY-TOUCH-1A - quantita delle schede comoda da toccare. Sotto 1200 px il selettore delle viste e nascosto e
+   telefoni e tablet vedono solo la griglia tabgrid-1: qui "-" e "+" da 44 px, campo elastico (batte width:70 in linea e il
+   massimo di catalog-ui.css), due righe "quantita" / "Seleziona + carrello" con la stessa altezza di prima, oppure una riga
+   con gruppo da 132-160 px. Le altre viste e il computer sopra 1200 restano come prima. */
+@media (max-width: 1199.98px) {
+  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .box-infor-detail > .ks-card-purchase-actions {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-areas: "quantity quantity" "selection buy";
+  }
+
+  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-purchase-actions > .ks-qty-wrap {
+    justify-self: stretch;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-purchase-actions > .ks-qty-wrap > .ks-qty-btn {
+    flex: 0 0 44px;
+    width: 44px;
+    touch-action: manipulation;
+  }
+
+  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-purchase-actions > .ks-qty-wrap > .ks-qty {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  @container ks-card-purchase-panel (min-width: 304px) {
+    #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .box-infor-detail > .ks-card-purchase-actions {
+      grid-template-columns: minmax(88px, 1fr) minmax(132px, 160px) 44px;
+      grid-template-areas: "selection quantity buy";
+    }
+  }
+}
+/* /CATALOG-QTY-TOUCH-1A */

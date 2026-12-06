@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-QTY-TOUCH-1A — 06/12/2026 — SOURCE (catalogo: «−» / «+» della quantita da 44 px sul telefono)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 5ab03d88): in ogni vista e larghezza i pulsanti della quantita erano 23-27 x 46 px: il campo ha `Width="70"` in linea con massimo 70 px e tutto era compresso nel gruppo da 108 px.
+**Fatto.** `catalog-product-flow.css`: sotto 1200 px (dove il selettore delle viste e nascosto e telefoni e tablet vedono solo la griglia predefinita `tabgrid-1`) pulsanti 44 px con `touch-action: manipulation`, campo elastico (`flex: 1 1 0`, batte i 70 px in linea), due righe «quantita a tutta larghezza» / «Seleziona + carrello» (stessa altezza: 46+44 invece di 44+46), una riga con gruppo 132-160 px e soglia del contenitore invariata (304). Nuova versione del foglio; regex di `Test-FocusVisible` aggiornata.
+**Revisioni.** ChatGPT: colonne e campo limitati oltre ai pulsanti (accolto), contratto «+0 di altezza» contraddittorio con soglia 328 (accolto: soglia lasciata a 304 con colonna da 88), oracolo con confronto per scheda, «9999» misurato, stato verde (accolti). Opus: due ID per battere (1,6,0) (accolto), «Seleziona» largo 114 nelle altre viste (misurato: si; perimetro ridotto a `tabgrid-1` sotto 1200, resto nella riga CATALOG-QTY-TOUCH-1B), ripiego escluso, ordine `quantity / selection buy` coerente con il DOM (accolto).
+**Prove.** `Tools/Test-CatalogQtyTouch.ps1`: sorgente con 7 mutanti; LAB con fotografia della stable (44 combinazioni vista x larghezza da 320 a 1280): pulsanti >= 44x44 e «9999» intero col font effettivo nella griglia predefinita, nessuna sovrapposizione, altezze di riquadro e scheda identiche ovunque, schede non disponibili spente, «+»/«−», stato verde; rosso sulla stable (22 fallimenti). Test correlati senza nuovi fallimenti. Limite: solo Chromium con emulazione.
+
 ## CATALOG-QTY-ENTER-1A — 06/12/2026 — SOURCE (catalogo: Invio nella quantita non perde piu filtri e selezione)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable e0f14581): Invio nella quantita di una scheda (spuntata o no), sulla sua spunta o su «Solo disponibili» spuntata faceva l'invio implicito del modulo unico con il primo pulsante, `btnSearch` dell'intestazione; `ks-page-flags.js` con la ricerca vuota portava alla pagina del solo reparto (`?st=11&disponibile=1` -> `?st=11`): filtri, spunte e quantita persi, nulla aggiunto.
