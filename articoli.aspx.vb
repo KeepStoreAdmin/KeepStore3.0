@@ -52,6 +52,14 @@ Partial Class Articoli
     Private catalogSearchIdsCache As String = Nothing
     ' SITE-PERF-2C3: aggiunta al carrello riuscita, la risposta e solo il redirect (vedi EndCatalogPageAfterCartRedirect).
     Private catalogCartRedirected As Boolean = False
+    ' CATALOG-MULTISELECT-KEEP-1A: selezione inviata con «Aggiungi selezionati» (chiave articolo|TCId), riapplicata alle schede
+    ' quando la pagina si ridisegna dopo un rifiuto; Nothing quando non va ripristinata (esito ignoto, gia aggiornato).
+    Private catalogMultiSelectPosted As Dictionary(Of String, CatalogMultiSelectPostedRow) = Nothing
+
+    Private NotInheritable Class CatalogMultiSelectPostedRow
+        Public Selected As Boolean
+        Public QuantityText As String
+    End Class
     Private catalogTagliaCandidateSql As String = String.Empty
     Private catalogColoreCandidateSql As String = String.Empty
     Private catalogPagerSettingsApplying As Boolean = False
@@ -1733,6 +1741,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         card.QuantityText = model.QuantityText
         Dim cartQty As Decimal = GetCatalogCartQuantity(model.ProductId, model.TCId)
         If cartQty > 0D Then card.QuantityText = FormatCatalogCartQuantity(cartQty)
+        ApplyCatalogMultiSelectPostedState(card, dataItem)
         card.ExistingCartQuantity = cartQty
         card.ActionDataAttributes = model.ActionDataAttributes
         card.IsDemoMode = Not isRealPreview
@@ -2114,6 +2123,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Sub
 
     Private Sub ProcessSelezioneMultipla()
+        CaptureCatalogMultiSelectState()
         Dim listaArticoli As New ArrayList()
         Dim batchItems As New List(Of CartStandardBatchMutationRequest)()
         Dim selectedCount As Integer = 0
@@ -2209,8 +2219,24 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Dim batchResult As CartStandardBatchMutationResult =
             CartMutationService.AddStandardProductsBatchForCurrentOwner(HttpContext.Current, batchItems)
         If batchResult Is Nothing OrElse Not batchResult.Succeeded OrElse batchResult.Items.Count = 0 Then
-            CartMutationIdempotencyService.AbandonIntent(HttpContext.Current, requestId)
-            ShowMultiSelectFeedback("I prodotti selezionati non sono stati aggiunti. Verifica disponibilità e prezzo.")
+            ' CATALOG-MULTISELECT-KEEP-1A, come cart_add.aspx: Commercial e StockInsufficient arrivano solo dopo un rollback
+            ' confermato (o prima della transazione). L'intento abbandonato si dimentica, cosi un nuovo invio della stessa pagina
+            ' con un contenuto diverso non finisce in Collision. Altrimenti l'esito e ignoto: intento indeterminato e nessun
+            ' ripristino della selezione.
+            If batchResult IsNot Nothing AndAlso Not batchResult.Succeeded AndAlso
+               batchResult.Items IsNot Nothing AndAlso batchResult.Items.Count = 0 AndAlso
+               (batchResult.FailureKind = CartMutationFailureKind.Commercial OrElse
+                batchResult.FailureKind = CartMutationFailureKind.StockInsufficient) Then
+                CartMutationIdempotencyService.AbandonIntent(HttpContext.Current, requestId)
+                CartMutationIdempotencyService.ForgetAbandonedIntent(HttpContext.Current, requestId)
+                ShowMultiSelectFeedback(If(batchResult.FailureKind = CartMutationFailureKind.StockInsufficient,
+                                           "Disponibilità insufficiente per la quantità richiesta. I prodotti selezionati non sono stati aggiunti.",
+                                           "I prodotti selezionati non sono stati aggiunti. Verifica disponibilità e prezzo."))
+            Else
+                CartMutationIdempotencyService.MarkCurrentIntentIndeterminate(HttpContext.Current, True)
+                catalogMultiSelectPosted = Nothing
+                ShowMultiSelectFeedback("Non è stato possibile confermare l'aggiornamento. Aggiorna il carrello e riprova.")
+            End If
             Return
         End If
 
@@ -2218,6 +2244,47 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         StoreCatalogBatchFeedback(batchResult)
         ClearCatalogCartMutationSession()
         EndCatalogPageAfterCartRedirect()
+    End Sub
+
+    ' CATALOG-MULTISELECT-KEEP-1A: fotografia della selezione inviata, letta come la legge l'aggiunta (stesse funzioni per articolo,
+    ' TCId, spunta e quantita), prima di ogni uscita. Righe senza articolo o senza nulla di inviato restano fuori.
+    Private Sub CaptureCatalogMultiSelectState()
+        Dim rows As New Dictionary(Of String, CatalogMultiSelectPostedRow)(StringComparer.Ordinal)
+        For Each it As ListViewDataItem In Me.lvProdotti.Items
+            Dim articleId As Integer = GetArticoloIdFromContainer(it)
+            If articleId <= 0 Then Continue For
+            Dim key As String = BuildCatalogMultiSelectKey(articleId, GetTCIdFromContainer(it))
+            If rows.ContainsKey(key) Then Continue For
+            Dim checkBox As CheckBox = TryCast(it.FindControl("CheckBox_SelezioneMultipla"), CheckBox)
+            Dim selected As Boolean = (checkBox IsNot Nothing AndAlso (checkBox.Checked OrElse IsPostedCheckboxChecked(checkBox, it)))
+            Dim quantityBox As TextBox = TryCast(it.FindControl("tbQuantita"), TextBox)
+            Dim rawQuantity As String = Nothing
+            If quantityBox IsNot Nothing Then rawQuantity = GetPostedListViewControlValue(quantityBox, it, "tbQuantita")
+            If rawQuantity Is Nothing AndAlso Not selected Then Continue For
+            rows(key) = New CatalogMultiSelectPostedRow With {
+                .Selected = selected,
+                .QuantityText = If(rawQuantity Is Nothing, Nothing,
+                                   NormalizeCartQuantity(rawQuantity, 1, 9999).ToString(CultureInfo.InvariantCulture))
+            }
+        Next
+        catalogMultiSelectPosted = rows
+    End Sub
+
+    Private Shared Function BuildCatalogMultiSelectKey(ByVal articleId As Integer, ByVal tcId As Integer) As String
+        Return articleId.ToString(CultureInfo.InvariantCulture) & "|" &
+               If(tcId > 0, tcId, -1).ToString(CultureInfo.InvariantCulture)
+    End Function
+
+    ' Nel legame della scheda, dopo la quantita del carrello: la chiave viene dall'elemento appena legato (hfID/hfTCId in linea,
+    ' come nel POST), non dal modello della scheda (con le promozioni il modello usa PromotionTCId).
+    Private Sub ApplyCatalogMultiSelectPostedState(ByVal card As Public_ui_controls_ProductCard, ByVal dataItem As ListViewDataItem)
+        If catalogMultiSelectPosted Is Nothing OrElse card Is Nothing OrElse dataItem Is Nothing Then Return
+        Dim articleId As Integer = GetArticoloIdFromContainer(dataItem)
+        If articleId <= 0 Then Return
+        Dim posted As CatalogMultiSelectPostedRow = Nothing
+        If Not catalogMultiSelectPosted.TryGetValue(BuildCatalogMultiSelectKey(articleId, GetTCIdFromContainer(dataItem)), posted) Then Return
+        card.LegacyQuantityOverride = posted.QuantityText
+        card.LegacyMultiSelectChecked = posted.Selected
     End Sub
 
     ' SITE-PERF-2C3: dopo un'aggiunta riuscita la risposta e solo il redirect alla stessa pagina. Con la pagina invisibile ASP.NET
@@ -2273,6 +2340,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             Case CartMutationIntentDecision.Accepted, CartMutationIntentDecision.Pending
                 Return True
             Case CartMutationIntentDecision.Completed
+                catalogMultiSelectPosted = Nothing
                 ShowMultiSelectFeedback("Carrello già aggiornato.")
             Case CartMutationIntentDecision.Collision
                 Try
@@ -2292,6 +2360,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Dim decision As CartMutationIntentDecision = CartMutationIdempotencyService.BeginIntent(
             HttpContext.Current, requestId, operationType, payload)
         If decision = CartMutationIntentDecision.Completed Then
+            catalogMultiSelectPosted = Nothing
             ShowMultiSelectFeedback("Carrello già aggiornato.")
             Return False
         End If

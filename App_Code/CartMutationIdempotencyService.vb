@@ -492,6 +492,21 @@ Public NotInheritable Class CartMutationIdempotencyService
         ClearActiveIntent(context, requestId)
     End Sub
 
+    ' CATALOG-MULTISELECT-KEEP-1A: dopo AbandonIntent di un rifiuto con rollback confermato toglie la voce dal registro, solo se
+    ' e ancora "pending" (completed, processing e indeterminate restano protetti): lo stesso id puo portare un contenuto nuovo
+    ' senza Collision e il registro non cresce.
+    Public Shared Sub ForgetAbandonedIntent(ByVal context As HttpContext, ByVal requestId As String)
+        Dim normalized As String = String.Empty
+        If Not IsUsableContext(context) OrElse Not NormalizeRequestId(requestId, normalized) Then Return
+        Dim registry As Dictionary(Of String, IntentEntry) = GetRegistry(context.Session, False)
+        If registry Is Nothing Then Return
+        Dim existing As IntentEntry = Nothing
+        If Not registry.TryGetValue(normalized, existing) OrElse existing Is Nothing Then Return
+        If Not String.Equals(existing.State, "pending", StringComparison.OrdinalIgnoreCase) Then Return
+        registry.Remove(normalized)
+        context.Session(RegistrySessionKey) = registry
+    End Sub
+
     Public Shared Function GetCurrentRequestId(ByVal context As HttpContext) As String
         If context Is Nothing OrElse context.Items Is Nothing Then Return String.Empty
         Dim normalized As String = String.Empty

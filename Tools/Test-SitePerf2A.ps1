@@ -101,13 +101,13 @@ if ($Lab) {
         Click-Add $b
         $s = State $b
         Check ($s.fb -like 'Seleziona almeno*' -and $s.cards -eq $n -and $s.full -eq $n -and (Light $s)) ("LAB errore senza spunte: messaggio e schede complete " + ($s | ConvertTo-Json -Compress))
-        # 4. Errore del server (quantita oltre 9999; lettere le blocca gia il browser con pattern [0-9]*):
-        #    messaggio; le spunte si perdono gia oggi sulla stable (misurato): mai su un prodotto diverso.
+        # 4. Errore del server (quantita oltre 9999 messa da script, senza blur): messaggio; dal task
+        #    CATALOG-MULTISELECT-KEEP-1A spunte e quantita restano sugli stessi prodotti (99999 normalizzata a 9999).
         $want = Select-Rows $b @(0, 2) @('2', '99999')
         Click-Add $b
         $s = State $b; $kept = Checked $b
         Check ($s.fb -like '*dati non validi*' -and $s.cards -eq $n -and $s.full -eq $n) ("LAB errore con quantita non valida: messaggio e schede complete " + ($s | ConvertTo-Json -Compress))
-        Check ($kept -eq '' -or $kept -eq $want) ("LAB nessuna spunta su un prodotto diverso dopo l'errore '" + $kept + "' (vuoto come sulla stable) o " + $want)
+        Check ($kept -eq $want.Replace('x99999', 'x9999')) ("LAB spunte e quantita conservate sugli stessi prodotti dopo l'errore '" + $kept + "' atteso " + $want.Replace('x99999', 'x9999'))
         # 5. Secondo invio dalla pagina d'errore, valido: articoli e quantita esatti nel carrello.
         $null = Invoke-KsJs $b "[].slice.call(document.querySelectorAll('input[id*=CheckBox_SelezioneMultipla]')).forEach(function(c){c.checked=false});1"
         $want = Select-Rows $b @(1, 3) @('2', '3')
