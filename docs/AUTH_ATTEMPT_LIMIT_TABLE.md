@@ -55,7 +55,7 @@ Nessuna chiave esterna, come per `login_password_reset_tokens`. L'account del si
 Deve restituire 9 colonne e due indici (`PRIMARY` su tre colonne e `idx_login_attempt_limits_updated`).
 ```sql
 SELECT COUNT(*) AS colonne FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'login_attempt_limits';
-SELECT INDEX_NAME, NON_UNIQUE, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS colonne FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'login_attempt_limits' GROUP BY INDEX_NAME;
+SELECT INDEX_NAME, MAX(NON_UNIQUE) AS NON_UNIQUE, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS colonne FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'login_attempt_limits' GROUP BY INDEX_NAME;
 ```
 
 ## 6. Assistenza: un cliente dice di essere bloccato

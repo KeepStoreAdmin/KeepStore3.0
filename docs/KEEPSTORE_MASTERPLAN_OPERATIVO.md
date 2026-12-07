@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## PDP-BUNDLE-SIMILAR-1A — 07/12/2026 — SOURCE («Spesso acquistati insieme» solo con articoli da abbinare)
+
+**Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: il gruppo prendeva anche i «Simili» e il companion riempiva i posti con articoli dello stesso tipo (per esempio quattro schede madri); il PO ha deciso: solo complementari, automatici senza lo stesso tipo, colori della stessa serie tenuti.
+**Fatto.** `App_Code/ProductBundleRules.vb`: stesso tipo (stesso articolo, tipologia uguale, o categoria se la tipologia manca), automatico ammesso, composizione con tetto 4. In `articolo.aspx.vb` prima correlati, compatibili e collegati scritti nel gestionale, poi companion e ripieghi filtrati; Simili fuori; il companion toglie i non ammessi prima di cercarne altri, marca e categoria escludono lo stesso tipo nel WHERE. Testo: «Articoli da abbinare a questo prodotto».
+**Prove.** `Test-ProductBundleRules`: 12 casi a sequenza esatta, 9 mutanti respinti, rosso senza la classe. `Test-PdpBundleTotal`: 11 mutanti; `-Lab` su 81 prodotti, tipo di ogni scheda letto dal database: 427 controlli verdi, serie 16339 con tre colori, clic su «Acquista tutti» corretto. Abbinamento scritto di prova (16339-10513) primo nel gruppo, poi tolto. Su 82 prodotti: 59 gruppi cambiati, 1 senza gruppo (software).
+**Revisioni.** ChatGPT: accolti livello L, classe pura, tetto unico, testo nuovo; rimandata una sola variante nelle fonti scritte. Opus: accolti filtro prima del taglio, candidati senza tipologia, oracolo a sequenza esatta; scartata una query nuova per il gruppo.
+
 ## LAB-DB-SYNC-1A — 07/12/2026 — LAB (database LAB ricopiato da `taikun` del 07/12)
 
 **Esito: A. Lavoro sul solo LAB, senza modifiche al prodotto.** Prima: il database LAB era la copia del 26/11, senza newsletter, vetrina con chiave e pixel TikTok.
