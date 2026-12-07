@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## COMPARE-HOME-FRACTION-BUY-2A — 07/12/2026 — SOURCE (HOME con la stessa giacenza del carrello)
+
+**Esito: A. Livello L (pulsante del carrello e quantita mostrata), ChatGPT xhigh, revisore Opus (SICURO), esecutore Opus 5.5.** Prima: i gruppi della HOME diversi dalla scoperta (`Default.aspx.vb` `TryLoadProducts`) sommavano `articoli_giacenze` di tutti i magazzini e varianti, con precedenza sulla vista (gia magazzino 1 per variante); il carrello controlla magazzino 1 e TCId esatto. Riprodotto sul LAB con una riga di prova magazzino 2 (5 pezzi) su 18503: «Acquista» e, da loggato, «Disponibili: 5»; con netto 1 «Disponibili: 6». Sui dati di oggi 0 differenze (3.332 righe della vetrina).
+**Fatto.** Una sola sottoquery canonica (INNER per la scoperta, LEFT per gli altri gruppi), nessun ripiego su `v.*` (`COALESCE(stk.X,0)`), filtro `TCid` -1 o > 0 per tutti i gruppi (il pulsante manda -1 per ogni TCid <= 0). `Test-HomeVetrinaDesktop.ps1` riallineato (:85, M22).
+**Prove.** `Tools/Test-HomeCanonicalStock.ps1`: sorgente S01-S04 con 6 mutanti; LAB HTTP ospite e PROVA: magazzino 2 senza pulsante e con i numeri del magazzino 1, netto 1 con pulsante e «Disponibili: 1», riga TCId 0 senza pulsante (mutante senza filtro preso dal LAB), righe ripristinate identiche; rosso sulla stable.
+**Revisioni.** ChatGPT: accolti alias, filtro TCid, niente ripiego, oracolo con caso positivo e loggato; smentita da Opus la pulizia troppo ampia (gia per id). Opus: accolti test da riallineare e nomi dei metodi invariati; scartati `cart_add` (opzionale) e il confronto con TCid 0 (altra superficie): riga HOME-STOCK-IDENTITY-REST-1A con varianti orfane e magazzino web contro `MagazzinoDefault` (PO/Enzo).
+
 ## CATALOG-AVAILABILITY-THRESHOLD-1A — 07/12/2026 — SOURCE (soglia «Pochi pezzi» solo dell'azienda)
 
 **Esito: A. Livello L (il carrello mostra l'HTML dell'helper; solo presentazione), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Decisione PO 07/12/2026: «Pochi pezzi» usa solo `aziende.DispoMinima` (default 2); `articoli_giacenze.ScortaMinima` e il livello di riordino del gestionale. Prima: scheda, confronto, esportazioni, carrello e wishlist usavano `ScortaMinima` se > 0, catalogo e correlati no (stesso articolo con due stati). Oggi 0 righe con `ScortaMinima` > 0 sul LAB: nessun cambio visibile ora.

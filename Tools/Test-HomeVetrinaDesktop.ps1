@@ -82,7 +82,7 @@ function Test-NetQuantityEquivalence([string]$v) {
     return ($load.Contains('Dim stockSql As String = If(catalogDiscovery, "COALESCE(stk.Giacenza,0)", StockWhereClause())') -and
             $load.Contains('Dim reservedSql As String = If(catalogDiscovery, "COALESCE(stk.Impegnata,0)", ReservedWhereClause())') -and
             $load.Contains('sql.Append(stockSql).Append(" AS Giacenza, ")') -and $load.Contains('sql.Append(reservedSql).Append(" AS Impegnata, ")') -and
-            $v.Contains('Return "COALESCE(stk.Giacenza, COALESCE(v.Giacenza,0))"') -and $v.Contains('Return "COALESCE(stk.Impegnata, COALESCE(v.Impegnata,0))"'))
+            $v.Contains('Return "COALESCE(stk.Giacenza,0)"') -and $v.Contains('Return "COALESCE(stk.Impegnata,0)"'))
 }
 function Test-PriceMarkup([string]$v) {
     $fn = Get-Method $v 'RenderPriceBlock'
@@ -230,7 +230,7 @@ Assert-Detected (Test-TabletRail $m) 'M19_TABLET_RAIL_WITHOUT_SNAP'
 Assert-Detected (Test-Names ($css.Replace('/* ===== KS-A04-HOME-VETRINA-2A', "/* ===== KS-A04-HOME-VETRINA-2A extra: copiato da ONSUS */`n/* ===== KS-A04-HOME-VETRINA-2A"))) 'M20_TEMPLATE_NAME_IN_THE_NEW_CSS'
 $m = Mutate-Text $master 'css/theme-overrides.css") & "?v=20261205-home-cart-hover1a"' 'css/theme-overrides.css") & "?v=20261114-home-vetrina1a"' 'M21'
 Assert-Detected (Test-Buster $m) 'M21_CSS_CACHE_BUSTER_NOT_UPDATED'
-$m = Mutate-Text $vb 'Return "COALESCE(stk.Impegnata, COALESCE(v.Impegnata,0))"' 'Return "stk.Impegnata"' 'M22'
+$m = Mutate-Text $vb 'Return "COALESCE(stk.Impegnata,0)"' 'Return "stk.Impegnata"' 'M22'
 Assert-Detected (Test-NetQuantityEquivalence $m) 'M22_COMMITTED_QUANTITY_CAN_BE_NULL_IN_THE_FILTER'
 $m = Mutate-Text $vb 'sql.Append(reservedSql).Append(" AS Impegnata, ")' 'sql.Append("0").Append(" AS Impegnata, ")' 'M23'
 Assert-Detected (Test-NetQuantityEquivalence $m) 'M23_CARD_READS_A_DIFFERENT_COMMITTED_QUANTITY_THAN_THE_FILTER'

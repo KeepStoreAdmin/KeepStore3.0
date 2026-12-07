@@ -1408,28 +1408,23 @@ Partial Public Class _Default
         End If
         sql.Append("FROM vsuperarticoli v ")
         sql.Append("INNER JOIN articoli aBase ON aBase.id = v.id ")
-        If catalogDiscovery Then
-            ' Web warehouse 1 and exact TCId match the existing inventory service.
-            ' Missing or ambiguous stock identities fail closed; never borrow another variant/warehouse.
-            sql.Append("INNER JOIN (SELECT ArticoliId, TCId, MAX(COALESCE(Giacenza,0)) AS Giacenza, MAX(COALESCE(Impegnata,0)) AS Impegnata ")
-            sql.Append("FROM articoli_giacenze WHERE MagazziniId=1 GROUP BY ArticoliId, TCId HAVING COUNT(*)=1")
-            sql.Append(") stk ON stk.ArticoliId=v.id AND stk.TCId=COALESCE(v.TCid,-1) ")
-        Else
-            sql.Append("LEFT JOIN (")
-            sql.Append(" SELECT ArticoliId, SUM(COALESCE(Giacenza,0)) AS Giacenza, SUM(COALESCE(Disponibilita,0)) AS Disponibilita, SUM(COALESCE(Impegnata,0)) AS Impegnata")
-            sql.Append(" FROM articoli_giacenze")
-            sql.Append(" GROUP BY ArticoliId")
-            sql.Append(") stk ON stk.ArticoliId = v.id ")
-        End If
+        ' Web warehouse 1 and exact TCId match the existing inventory service (OrderInventoryAvailabilityService) in EVERY group.
+        ' Missing or ambiguous stock identities fail closed; never borrow another variant/warehouse. COMPARE-HOME-FRACTION-BUY-2A:
+        ' the other groups summed every warehouse and variant, so stock only in warehouse 2 showed "Acquista" that the cart refused.
+        sql.Append(If(catalogDiscovery, "INNER JOIN (", "LEFT JOIN ("))
+        sql.Append("SELECT ArticoliId, TCId, MAX(COALESCE(Giacenza,0)) AS Giacenza, MAX(COALESCE(Impegnata,0)) AS Impegnata ")
+        sql.Append("FROM articoli_giacenze WHERE MagazziniId=1 GROUP BY ArticoliId, TCId HAVING COUNT(*)=1")
+        sql.Append(") stk ON stk.ArticoliId=v.id AND stk.TCId=COALESCE(v.TCid,-1) ")
         If commercialRanking Then
             sql.Append("INNER JOIN (").Append(BuildHomeCommercialActivitySql()).Append(") ca ON ca.ArticoliId=v.id ")
         End If
         sql.Append("WHERE v.NListino=@listino AND COALESCE(v.id,0)>0 ")
         sql.Append("AND COALESCE(aBase.Abilitato,1)=1 ")
         sql.Append("AND COALESCE(v.Vetrina,0)=1 ")
+        ' Only identities the cart button sends (RenderActionButtons maps TCid <= 0 to -1): TCid 0 or below -1 never qualifies.
+        sql.Append("AND (COALESCE(v.TCid,-1)=-1 OR v.TCid>0) ")
         If catalogDiscovery Then
             sql.Append("AND ").Append(availableSql).Append(">=1 ")
-            sql.Append("AND (COALESCE(v.TCid,-1)=-1 OR v.TCid>0) ")
         ElseIf allowIncoming Then
             sql.Append("AND (").Append(NetStockSql()).Append(">=1 OR COALESCE(v.InOrdine,0)>0) ")
         Else
@@ -1622,15 +1617,15 @@ Partial Public Class _Default
     End Function
 
     Private Function StockWhereClause() As String
-        Return "COALESCE(stk.Giacenza, COALESCE(v.Giacenza,0))"
+        Return "COALESCE(stk.Giacenza,0)"
     End Function
 
     Private Function AvailabilityWhereClause() As String
-        Return "COALESCE(stk.Disponibilita, COALESCE(v.Disponibilita,0))"
+        Return "GREATEST(0,COALESCE(stk.Giacenza,0)-COALESCE(stk.Impegnata,0))"
     End Function
 
     Private Function ReservedWhereClause() As String
-        Return "COALESCE(stk.Impegnata, COALESCE(v.Impegnata,0))"
+        Return "COALESCE(stk.Impegnata,0)"
     End Function
 
     ' Quantita netta acquistabile: giacenza meno impegnata, la stessa che la scheda e l'etichetta "Non disponibile" leggono
