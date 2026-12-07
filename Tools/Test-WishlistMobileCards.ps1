@@ -65,7 +65,7 @@ function Test-Icon([string]$aspx) {
 # riga spenta con il nome nell'alternativa del pulsante.
 function Test-Names([string]$vb) {
     $fn = Flat (Get-Block $vb 'Protected Sub GridView1_RowDataBound(' 'End Sub')
-    $ret = $fn.IndexOf('If IsWishlistRowPurchasable(e.Row.DataItem) Then Return')
+    $ret = $fn.IndexOf('If IsWishlistRowPurchasable(e.Row.DataItem) Then RestoreWishlistPostedState(e.Row.DataItem, qty, pick) Return End If')
     $lines = @('Dim name As String = WishlistRowName(e.Row.DataItem)',
         'If remove IsNot Nothing Then remove.Attributes("aria-label") = "Rimuovi " & name & " dalla wishlist"',
         ('If qty IsNot Nothing Then qty.Attributes("aria-label") = "Quantit' + $aGrave + ' di " & name'),

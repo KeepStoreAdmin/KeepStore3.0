@@ -20,6 +20,10 @@ Partial Class wishlist
     Dim InOfferta As Integer
     Private _wishlistSelectedRows As Integer = -1
     Private _wishlistBindingCompleted As Boolean = False
+    ' WISHLIST-FORM-STATE-1A: quantita e spunte postate, per id articolo, da rimettere dopo il rebind di LoadComplete (che ricrea
+    ' i controlli con 1 / non spuntata). Solo per la richiesta corrente; mai dopo un esito non confermato (come il catalogo).
+    Private _wishlistPostedState As Dictionary(Of Integer, KeyValuePair(Of String, Boolean))
+    Private _wishlistKeepPostedState As Boolean = True
 
     Function sostituisci_caratteri_speciali(ByRef stringa As String) As String
     If stringa Is Nothing Then Return ""
@@ -118,6 +122,7 @@ End Function
     Private Sub BindWishlistDeterministically()
         If _wishlistBindingCompleted Then Return
 
+        CaptureWishlistPostedState()
         _wishlistSelectedRows = -1
         Me.GridView1.DataBind()
 
@@ -141,6 +146,38 @@ End Function
         Me.phEmpty.Visible = (totalRows = 0)
         Me.phTable.Visible = (totalRows > 0)
         _wishlistBindingCompleted = True
+    End Sub
+
+    ' WISHLIST-FORM-STATE-1A: prima del DataBind le righe sono ancora quelle del post (ricostruite dal ViewState della griglia, con i
+    ' valori postati: i gestori le leggono gia). Chiave = id articolo, non posizione: una X o un'altra scheda spostano le righe.
+    ' Un articolo presente due volte non si ripristina affatto.
+    Private Sub CaptureWishlistPostedState()
+        _wishlistPostedState = Nothing
+        If Not IsPostBack OrElse Not _wishlistKeepPostedState Then Return
+        Dim state As New Dictionary(Of Integer, KeyValuePair(Of String, Boolean))()
+        Dim repeated As New HashSet(Of Integer)()
+        For Each row As GridViewRow In Me.GridView1.Rows
+            If row.RowType <> DataControlRowType.DataRow Then Continue For
+            Dim idLabel As Label = TryCast(row.FindControl("lblID"), Label)
+            Dim qty As TextBox = TryCast(row.FindControl("tbQuantita"), TextBox)
+            Dim pick As CheckBox = TryCast(row.FindControl("CheckBox_SelezioneMultipla"), CheckBox)
+            Dim articleId As Integer = 0
+            If idLabel Is Nothing OrElse qty Is Nothing OrElse pick Is Nothing OrElse
+               Not Integer.TryParse(idLabel.Text, articleId) OrElse articleId <= 0 Then Continue For
+            If repeated.Contains(articleId) Then Continue For
+            If state.ContainsKey(articleId) Then state.Remove(articleId) : repeated.Add(articleId) : Continue For
+            state(articleId) = New KeyValuePair(Of String, Boolean)(qty.Text, pick.Checked)
+        Next
+        _wishlistPostedState = state
+    End Sub
+
+    ' Testo grezzo, anche se non valido (il cliente vede cosa correggere; il TextBox lo codifica). Solo righe acquistabili.
+    Private Sub RestoreWishlistPostedState(ByVal dataItem As Object, ByVal qty As TextBox, ByVal pick As CheckBox)
+        If _wishlistPostedState Is Nothing OrElse qty Is Nothing OrElse pick Is Nothing Then Return
+        Dim posted As KeyValuePair(Of String, Boolean)
+        If Not _wishlistPostedState.TryGetValue(UiData.Int(dataItem, "id"), posted) Then Return
+        qty.Text = posted.Key
+        pick.Checked = posted.Value
     End Sub
 
     Protected Function TruncateText(ByVal testo As String, ByVal lunghezza As Integer) As String
@@ -299,6 +336,7 @@ End Sub
             Response.Redirect(Request.RawUrl, False)
             Context.ApplicationInstance.CompleteRequest()
         Else
+            If outcome = WishlistCartOutcome.Unconfirmed Then _wishlistKeepPostedState = False
             ShowWishlistFeedback(WishlistOutcomeMessage(outcome, False))
         End If
 
@@ -367,7 +405,10 @@ End Sub
         If qty IsNot Nothing Then qty.Attributes("aria-label") = "Quantità di " & name
         If pick IsNot Nothing Then pick.InputAttributes("aria-label") = "Seleziona " & name
         If buy IsNot Nothing Then buy.AlternateText = "Aggiungi " & name & " al carrello"
-        If IsWishlistRowPurchasable(e.Row.DataItem) Then Return
+        If IsWishlistRowPurchasable(e.Row.DataItem) Then
+            RestoreWishlistPostedState(e.Row.DataItem, qty, pick)
+            Return
+        End If
         If buy IsNot Nothing Then
             buy.Enabled = False
             buy.ToolTip = "Non disponibile"
@@ -446,6 +487,7 @@ End Sub
             Response.Redirect(Request.RawUrl, False)
             Context.ApplicationInstance.CompleteRequest()
         Else
+            If outcome = WishlistCartOutcome.Unconfirmed Then _wishlistKeepPostedState = False
             ShowWishlistFeedback(WishlistOutcomeMessage(outcome, True))
         End If
     End Sub
@@ -502,7 +544,10 @@ End Sub
         }
         ' WISHLIST-UNAVAILABLE-BUY-1A: annunciato dai lettori di schermo appena compare.
         feedback.Attributes("role") = "alert"
-        Me.phTable.Controls.AddAt(0, feedback)
+        ' WISHLIST-FORM-STATE-1A: nel segnaposto sopra la tabella (che si nasconde con 0 righe) e pagina in alto, non allo scroll del clic: sul telefono il
+        ' messaggio restava sopra la finestra.
+        Me.phFeedback.Controls.Add(feedback)
+        Me.MaintainScrollPositionOnPostBack = False
     End Sub
 
     Protected Sub BT_Rimuovi_wishlist_Click(ByVal sender As Object, ByVal e As System.EventArgs)

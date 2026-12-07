@@ -105,6 +105,8 @@
             </div>
 
             
+                        <%-- WISHLIST-FORM-STATE-1A: messaggi delle aggiunte fuori da phTable, cosi si vedono anche con la wishlist vuota. --%>
+                        <asp:PlaceHolder ID="phFeedback" runat="server" />
                         <asp:PlaceHolder ID="phEmpty" runat="server" Visible="false">
                             <div class="tf-page-title style-2 mb_30">
                                 <div class="heading text-center">La tua wishlist è vuota</div>

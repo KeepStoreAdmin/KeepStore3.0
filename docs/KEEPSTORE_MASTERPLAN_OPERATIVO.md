@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## WISHLIST-FORM-STATE-1A — 07/12/2026 — SOURCE (wishlist: le scelte restano dopo un rifiuto, messaggio sempre visibile)
+
+**Esito: A. Livello L (alzato da M su richiesta concorde dei revisori: decide cosa parte nel prossimo invio al carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 58a4644c): dopo un'aggiunta rifiutata (batch o carrello della riga) o una X, quantita e spunte tornavano a 1 / non spuntate (rebind in `LoadComplete`); con 0 righe il messaggio era nascosto in `phTable`; a 390 px il messaggio restava sopra la finestra (scroll mantenuto).
+**Fatto.** `wishlist.aspx.vb`: `CaptureWishlistPostedState` prima del primo DataBind, solo su postback, mappa per id articolo (id doppio escluso), valida per entrambi i bind; `RestoreWishlistPostedState` nel ramo acquistabile del RowDataBound (righe spente intatte); nessun ripristino dopo esito non confermato (come il catalogo); messaggio in `phFeedback` (nuovo, `wishlist.aspx`) e `MaintainScrollPositionOnPostBack = False` quando c'e un messaggio.
+**Revisioni.** Accolti: livello L, ripristino prima del `Return`, duplicati esclusi, Unconfirmed (Opus), scroll (Opus), oracolo con ripristino fedele della wishlist di PROVA, X sulla prima riga, riga spenta riaccesa nel browser, carrello dopo ogni POST, pagina vecchia svuotata altrove (ChatGPT e Opus). Scartati: azzeramento su pager (chiave = articolo, innocuo), troncare il testo. Rimandato: varianti (`WISHLIST-VARIANT-TCID-1A`).
+**Prove.** `Tools/Test-WishlistFormState.ps1` (sorgente S01-S06, 9 mutanti; LAB 1280 e 390 L01-L05 con L04b; rosso sulla stable; mutanti LAB righe spente e scroll uccisi, lo scroll dipende dai tempi). Limiti: Chromium; Unconfirmed solo per sorgente; varianti non sul LAB.
+
 ## WISHLIST-QTY-ENTER-1A — 07/12/2026 — SOURCE (Invio nella wishlist non apre piu il catalogo)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 3813fc6f): Invio nella quantita o sulla casella di una riga faceva l'invio implicito del modulo con il primo submit, `btnSearch` dell'intestazione (`ks-page-flags.js:802` `resolveSearch` a ricerca vuota): si apriva `/articoli.aspx`, spunte e quantita perse, carrello invariato.

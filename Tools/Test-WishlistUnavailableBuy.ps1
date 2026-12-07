@@ -59,7 +59,7 @@ function Test-Rule([string]$vb) {
 # S03 riga spenta: pulsante, spunta e quantita disabilitati e testo visibile.
 function Test-Row([string]$vb, [string]$aspx) {
     $fn = Flat (Get-Block $vb 'Protected Sub GridView1_RowDataBound(' 'End Sub')
-    return ($fn.Contains('Handles GridView1.RowDataBound') -and $fn.Contains('If IsWishlistRowPurchasable(e.Row.DataItem) Then Return') -and
+    return ($fn.Contains('Handles GridView1.RowDataBound') -and $fn.Contains('If IsWishlistRowPurchasable(e.Row.DataItem) Then RestoreWishlistPostedState(e.Row.DataItem, qty, pick) Return End If') -and
         $fn.Contains('buy.Enabled = False') -and $fn.Contains('pick.Enabled = False') -and $fn.Contains('qty.Enabled = False') -and
         $fn.Contains('unavailable.Visible = True') -and
         (Flat $aspx).Contains('<asp:Label ID="lblWishlistUnavailable" runat="server" Visible="false" CssClass="ks-wl-unavailable" Text="Non disponibile" />'))
@@ -92,7 +92,7 @@ function Test-Feedback([string]$vb) {
     $single = Flat (Get-Block $vb 'Protected Sub ImageButton1_Click(' 'End Sub')
     $msg = Flat (Get-Block $vb 'Private Shared Function WishlistOutcomeMessage(' 'End Function')
     return ($fn.Contains('feedback.Attributes("role") = "alert"') -and
-        $single.Contains('Else ShowWishlistFeedback(WishlistOutcomeMessage(outcome, False))') -and
+        $single.Contains('Else If outcome = WishlistCartOutcome.Unconfirmed Then _wishlistKeepPostedState = False ShowWishlistFeedback(WishlistOutcomeMessage(outcome, False))') -and
         $msg.Contains('Case WishlistCartOutcome.StockInsufficient') -and $msg.Contains('Case WishlistCartOutcome.Rejected') -and
         $msg.Contains('Case Else Return UnconfirmedMessage'))
 }
