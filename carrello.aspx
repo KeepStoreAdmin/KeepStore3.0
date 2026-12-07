@@ -495,7 +495,7 @@
             </asp:Panel>
 
             <div id="Qnt_Errata" runat="server" class="ks-alert ks-alert-danger" visible="false">
-                E' stata impostata una quantità articolo minore o uguale a 0.<br />Eliminare l'articolo dal carrello o impostare una quantità maggiore di 0.
+                La quantità di un articolo non è valida.<br />Inserisci una quantità intera da 1 a 9999 oppure rimuovi l'articolo dal carrello.
             </div>
 
             <asp:Panel ID="pnlLoginRequired" runat="server" ClientIDMode="Static" CssClass="ks-cart-message ks-cart-message-login" Visible="false" tabindex="-1">

@@ -989,7 +989,8 @@ Public Module CartMutationService
     End Function
 
     Private Function IsValidQuantity(ByVal quantity As Decimal) As Boolean
-        Return quantity > 0D AndAlso quantity <= 9999999.99999999D
+        ' CART-QTY-INTEGER-1A: quantita finale della riga intera da 1 a 9999 (aggiunta singola, a lotti, aggiornamento).
+        Return CartQuantityRule.IsValidLineQuantity(quantity)
     End Function
 
     Private Function NormalizeTCId(ByVal tcId As Integer) As Integer

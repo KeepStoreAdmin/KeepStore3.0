@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CART-QTY-INTEGER-1A — 07/12/2026 — SOURCE (carrello solo a quantita intere da 1 a 9999)
+
+**Esito: A. Livello L (carrello e ordine), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: «Aggiorna» del carrello leggeva il campo con il parser dei prezzi («0.5» -> 0,5, «0.002» -> 2, «1e3» -> 1000) e il server controllava solo > 0 fino a 9999999; nessun controllo sulle righe gia salvate, quindi una riga 0,5 arrivava fino all'ordine (`ordine.aspx.vb:1323`). Riprodotto sul LAB.
+**Fatto.** Regola unica `App_Code/CartQuantityRule.vb` (testo solo cifre 1..9999, valore intero 1..9999, messaggio di `cart_quantity_async`): lettura della riga e controllo prima dell'ordine in `carrello.aspx.vb`, quantita finale in `CartMutationService.IsValidQuantity`, ogni riga in `RevalidateCurrentCart` (caricamento, aggiornamento, ordine); la fusione al login passa `False` e resta com'era (nessuna riga ospite persa, poi si corregge nel carrello); testo di `Qnt_Errata`.
+**Prove.** `Tools/Test-CartQuantityInteger.ps1`: regola compilata con 20 casi e 3 mutanti, cablaggio S02-S11; LAB in Edge: 0.5, 0,5, 1.5, 0.002, 1e3, 10000 rifiutati con la riga ferma, 2 accettato, riga salvata a 0,5 segnalata e bloccata, correzione a 1; mutanti M4 (rivalidazione) e M5 (parser) presi dal LAB. Test correlati: nessun fallimento nuovo. Limiti: ordine reale e fusione oltre 9999 non provati dal vivo.
+**Revisioni.** ChatGPT: accolti regola sul testo (parser), prove del server, messaggio; scartato «Fatto 6 smentito» (Opus: l'ordine frazionario si raggiunge). Opus: accolti regola unica in `App_Code`, controllo per riga nella rivalidazione, esclusione della fusione; scartati il troncamento a 9999 e la riga non fusa (la fusione resta invariata, nessuna decisione del PO); rimandati messaggio del catalogo e formattazione del campo.
+
 ## AVAILABILITY-FILTER-WHOLE-PIECE-1A — 07/12/2026 — SOURCE («Solo disponibili» e ricerca da 1 pezzo netto)
 
 **Esito: A. Livello M (catalogo, suggerimenti, guida HOME), ChatGPT xhigh, revisore Opus (nessun punto per il PO), esecutore Opus 5.5.** Prima: la scheda dice disponibile solo da 1 pezzo (PR 792) ma «Solo disponibili» del catalogo (elenco e sfaccettature), gli ordinamenti per disponibilita (catalogo e correlati della scheda), i suggerimenti (filtro, premio di 600 anche per l'ammissione AI, distintivo, motivazione) e la guida della HOME contavano netto > 0. Riprodotto sul LAB (20063, netto 0,5): articolo nell'elenco filtrato e suggerito con «Disponibile».

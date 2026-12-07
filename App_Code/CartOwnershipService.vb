@@ -112,7 +112,7 @@ Public Module CartOwnershipService
 
             attemptResult.PriceRevalidation = CartPriceRevalidationHelper.RevalidateCurrentCart(
                 ctx, conn, transaction, attemptLoginId, String.Empty, attemptListino,
-                True, True, Nothing, True)
+                True, True, Nothing, True, False)
             If attemptResult.PriceRevalidation Is Nothing OrElse attemptResult.PriceRevalidation.HasBlockingError Then
                 Throw New InvalidOperationException("Post-login cart price revalidation did not complete.")
             End If

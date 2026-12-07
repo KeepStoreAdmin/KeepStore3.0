@@ -3038,7 +3038,9 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
     r.ArtId = SafeInt(If(tbArtID IsNot Nothing, tbArtID.Text, 0), 0)
     r.TCId = SafeInt(If(tbTCID IsNot Nothing, tbTCID.Text, -1), -1)
 
-    r.Qnt = ParseDecimalForDb(If(tbQta IsNot Nothing, tbQta.Text, 0), 0D)
+    ' CART-QTY-INTEGER-1A: solo cifre 1..9999 (mai il parser dei prezzi); un testo non valido vale 0 e blocca l'aggiornamento.
+    Dim parsedQuantity As Integer
+    If tbQta IsNot Nothing AndAlso CartQuantityRule.TryParseLineText(tbQta.Text, parsedQuantity) Then r.Qnt = parsedQuantity
 
     Return r
     End Function
@@ -4987,12 +4989,13 @@ AddOrReplaceMeta(Me.Page, "robots", "noindex, nofollow")
     'Restituisce 1, se il controllo Ã¨ andato a buon fine, altrimenti 0
     Function controlla_articoli_quantita_zero() As Integer
         Dim row As RepeaterItem
+        Dim parsedQuantity As Integer
 
         'Controllo che non ci siano articoli con quantitÃ  zero
         If Repeater1.items.Count > 0 Then
             For Each row In Repeater1.items
                 Dim Qta As TextBox = row.FindControl("tbQta")
-                If (ParseDecimalForDb(Qta.Text, 0D) <= 0D) Then
+                If Not CartQuantityRule.TryParseLineText(Qta.Text, parsedQuantity) Then
                     Return 0
                 End If
             Next
@@ -5002,7 +5005,7 @@ AddOrReplaceMeta(Me.Page, "robots", "noindex, nofollow")
         If Me.gvArticoliGratis.items.Count > 0 Then
             For Each row In gvArticoliGratis.items
                 Dim Qta As TextBox = row.FindControl("tbQta")
-                If (ParseDecimalForDb(Qta.Text, 0D) <= 0D) Then
+                If Not CartQuantityRule.TryParseLineText(Qta.Text, parsedQuantity) Then
                     Return 0
                 End If
             Next
@@ -5049,11 +5052,11 @@ AddOrReplaceMeta(Me.Page, "robots", "noindex, nofollow")
         If rows.Count = 0 Then Return True
 
         For Each row As CartRowInfo In rows
-            If row.Qnt <= 0D Then
+            If Not CartQuantityRule.IsValidLineQuantity(row.Qnt) Then
                 Qnt_Errata.Visible = True
                 Dim invalidQuantity As New CartPriceRevalidationResult() With {
                     .HasBlockingError = True,
-                    .ErrorMessage = "La quantità richiesta non è valida."
+                    .ErrorMessage = CartQuantityRule.InvalidLineQuantityMessage
                 }
                 _cartPriceRevalidationBlockedThisRequest = True
                 CartPriceRevalidationHelper.StoreResultInSession(HttpContext.Current, invalidQuantity)

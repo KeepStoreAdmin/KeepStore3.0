@@ -128,7 +128,8 @@ Public Module CartPriceRevalidationHelper
                                           ByVal updateCart As Boolean,
                                           ByVal lockRows As Boolean,
                                           ByVal quantityOverrides As IDictionary(Of Integer, Decimal),
-                                          Optional ByVal propagateTransactionTransientErrors As Boolean = False) As CartPriceRevalidationResult
+                                          Optional ByVal propagateTransactionTransientErrors As Boolean = False,
+                                          Optional ByVal enforceLineQuantityRule As Boolean = True) As CartPriceRevalidationResult
         Dim result As New CartPriceRevalidationResult()
         Try
             If ctx Is Nothing OrElse conn Is Nothing OrElse conn.State <> ConnectionState.Open OrElse
@@ -162,6 +163,13 @@ Public Module CartPriceRevalidationHelper
                     End If
                     row.Quantity = requestedQuantity
                     matchedOverrides += 1
+                End If
+                ' CART-QTY-INTEGER-1A: ogni riga (anche gia salvata) intera da 1 a 9999 prima di carrello, ordine e aggiornamento;
+                ' la fusione al login passa False e resta com'era, poi la riga si corregge nel carrello.
+                If enforceLineQuantityRule AndAlso Not CartQuantityRule.IsValidLineQuantity(row.Quantity) Then
+                    result.HasBlockingError = True
+                    result.ErrorMessage = CartQuantityRule.InvalidLineQuantityMessage
+                    Return result
                 End If
 
                 Dim resolved As CartResolvedPrice = ResolveStandardPrice(
