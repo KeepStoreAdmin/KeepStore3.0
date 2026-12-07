@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## WISHLIST-MULTI-ADD-BUTTON-1A — 07/12/2026 — SOURCE (pulsante «Aggiungi selezionati» vero nella wishlist)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 17c6ac47): `asp:ImageButton` con `~/Public/Images/aggiungiMultiplo.png`, file mai esistito: icona rotta e testo del `title` su due righe (336x70 a 390 px), nome solo dal `title`.
+**Fatto.** `wishlist.aspx`: `asp:Button` con lo stesso ID, testo «Aggiungi selezionati al carrello» (come il catalogo), `CausesValidation="false"` (validatori della quantita su ogni riga), `UseSubmitBehavior="true"`; `wishlist.aspx.vb`: gestore con `EventArgs`, corpo invariato. 255x46, testo intero a 320 px.
+**Revisioni.** Accolti: verifica del testo intero (un submit non va a capo), prova con due righe e quantita diverse, POST dei test come `name=value`. BLOCCANTE di ChatGPT sull'Invio declassato con misura: l'Invio va alla ricerca dell'intestazione prima e dopo (nuova riga WISHLIST-QTY-ENTER-1A). Wishlist vuota senza messaggio gia in WISHLIST-FORM-STATE-1A.
+**Prove.** `Tools/Test-WishlistMultiAddButton.ps1` (sorgente 4 mutanti; LAB 320/1280/390 con tocchi veri: senza spunte messaggio, due spunte 2+1 nel carrello, Invio senza effetti; rosso sulla stable, mutante senza `OnClick` respinto); `Test-WishlistUnavailableBuy -Lab` verde. Limiti: Safari/VoiceOver e zoom del testo non provati.
+
 ## WISHLIST-MOBILE-CARDS-1A — 06/12/2026 — SOURCE (wishlist a schede sul telefono, X che funziona al tocco)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 48ba3dd9, PROVA): a 320-430 px disponibilita, quantita e carrello fuori dallo schermo dentro una tabella da scorrere, a 1024 pagina larga 1040 su 997; intestazioni vuote nel corpo; stessi nomi su ogni riga; tocco sulla X senza effetto (`main.js` `deleteFile`: `.remove` con `preventDefault`), riga ancora nel database.

@@ -89,8 +89,11 @@
                         </asp:LinkButton>
                     <% End If %>
 
-                    <asp:ImageButton CssClass="tf-btn btn-line" ID="Selezione_Multipla" runat="server" title="Aggiungi gli articoli selezionati al carrello"
-                        OnClick="Selezione_Multipla_Click" ImageUrl="~/Public/Images/aggiungiMultiplo.png" CausesValidation="false" />
+                    <%-- WISHLIST-MULTI-ADD-BUTTON-1A: pulsante di testo (prima ImageButton con un'immagine mai esistita). --%>
+                    <asp:Button ID="Selezione_Multipla" runat="server" CssClass="tf-btn btn-line"
+                        CausesValidation="false" UseSubmitBehavior="true"
+                        Text="Aggiungi selezionati al carrello"
+                        OnClick="Selezione_Multipla_Click" />
 
                     <% If Convert.ToString(Session("genera_html_mail")) = "1" Then%>
                         <asp:LinkButton ID="LB_crea_html" runat="server" CssClass="tf-btn btn-gray" CausesValidation="false">

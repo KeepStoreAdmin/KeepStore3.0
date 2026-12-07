@@ -396,7 +396,7 @@ End Sub
         Return WishlistPriceDisplay.PriceHtml(UiData.Int(dataItem, "id"))
     End Function
 
-    Protected Sub Selezione_Multipla_Click(ByVal sender As Object, ByVal e As System.Web.UI.ImageClickEventArgs)
+    Protected Sub Selezione_Multipla_Click(ByVal sender As Object, ByVal e As System.EventArgs)
         Dim i As Integer = 0
         Dim temp_check As CheckBox
         Dim batchItems As New List(Of CartStandardBatchMutationRequest)()

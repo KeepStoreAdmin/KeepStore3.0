@@ -212,7 +212,7 @@ if ($Lab) {
         Set-Impegnata '0'
         $p = Invoke-Http '/wishlist.aspx' $jar; $cards = Get-Cards $p.Body
         Set-Impegnata $origI
-        $mb = [Net.WebUtility]::HtmlDecode([regex]::Match($p.Body, 'name="([^"]*Selezione_Multipla)"').Groups[1].Value); $set = @{ ($mb + '.x') = '5'; ($mb + '.y') = '5' }
+        $mb = [Net.WebUtility]::HtmlDecode([regex]::Match($p.Body, 'name="([^"]*Selezione_Multipla)"').Groups[1].Value); $set = @{ $mb = 'Aggiungi selezionati al carrello' }
         $set[(Get-Name $cards[[string]$ControlArticleId] 'CheckBox_SelezioneMultipla')] = 'on'
         $set[(Get-Name $cards[[string]$ArticleId] 'CheckBox_SelezioneMultipla')] = 'on'
         $f = New-FormFile $p.Body $set
@@ -220,7 +220,7 @@ if ($Lab) {
         Check ($r.Status -eq 200 -and (Get-Alert $r.Body) -match 'Disponibilit. insufficiente' -and (New-Cart) -eq '') 'L11 batch con articolo esaurito: messaggio e carrello invariato'
 
         $p = Invoke-Http '/wishlist.aspx' $jar; $cards = Get-Cards $p.Body
-        $mb = [Net.WebUtility]::HtmlDecode([regex]::Match($p.Body, 'name="([^"]*Selezione_Multipla)"').Groups[1].Value); $set = @{ ($mb + '.x') = '5'; ($mb + '.y') = '5' }
+        $mb = [Net.WebUtility]::HtmlDecode([regex]::Match($p.Body, 'name="([^"]*Selezione_Multipla)"').Groups[1].Value); $set = @{ $mb = 'Aggiungi selezionati al carrello' }
         $set[(Get-Name $cards[[string]$ControlArticleId] 'CheckBox_SelezioneMultipla')] = 'on'
         $set[(Get-Name $cards[[string]$ControlArticleId] 'tbQuantita')] = '1,5'
         $f = New-FormFile $p.Body $set
