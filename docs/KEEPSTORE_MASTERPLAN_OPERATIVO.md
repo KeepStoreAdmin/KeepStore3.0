@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## LAB-TESTS-RESTORE-1A — 07/12/2026 — SOURCE (i test che scrivono nel sito LAB partono solo da un LAB allineato, uno alla volta)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: `Test-TenantAccent`, `Test-PriceStates`, `Test-PdpOfferBox` e `Test-HeadingLevels` copiavano i propri file nel LAB e a fine giro rimettevano quelli della copia di lavoro anche su un LAB indietro (lo hanno rotto due volte); `Test-TenantAccent` stampava solo un avviso se il ripristino falliva; il runner li lanciava in parallelo e dopo 480 s li uccideva senza ripristino.
+**Fatto.** `Tools/KeepStoreLabSiteGuard.ps1`, chiamata prima del `try` che riscrive il sito: piano di Sync come processo figlio (uscita 0 e riga del piano obbligatorie), piu file non tracciati di codice/CSS/JS e tracciati cancellati; tolti solo i file propri del test (uguaglianza esatta). Lucchetto `C:/Temp/KeepStoreLabSiteTests.lock` tenuto per tutto il processo (`LAB_BUSY`); `Sync -Apply`/`-Restore` rifiutano `LOCKED`. Runner: questi test per ultimi e da soli, `LAB_CHECK` dopo un `Kill`. `Test-TenantAccent`: ripristino verificato byte per byte nella condizione di uscita.
+**Prove.** `Tools/Test-LabSiteGuard.ps1`: 17 controlli su sito finto, 9 di sorgente, 8 mutanti respinti; `-Lab`: con un CSS non tracciato `Test-PdpOfferBox` si ferma (`LAB_NOT_ALIGNED`) e il sito resta com era. Sul LAB `Test-PdpOfferBox` verde e `Test-TenantAccent` gira e ripristina (piano a zero dopo ognuno); il suo L03 (colori di filtri scelti e titoletto della HOME) fallisce identico sulla stable pulita 702d2c8c: tra i fallimenti noti. `Test-LabSiteSync` verde.
+**Revisioni.** ChatGPT: accolti guardia fuori dal `try`, file non tracciati, lucchetto, ripristino nell uscita; scartati collegamenti e `ShotDir` (opzionali). Opus: accolti piano come processo figlio (in-process darebbe falso PASS), uccisione del runner, testo del rimedio.
+
 ## LAB-SITE-SYNC-1A — 07/12/2026 — SOURCE (sito LAB di nuovo uguale alla stable, con copia di sicurezza e ripristino)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (stable c89d762c): il sito LAB 18843 aveva 67 file diversi, 101 mancanti e 40 file di codice ritirati dalla stable; `registrazione.aspx` andava in errore interno (classi di `App_Code` mancanti) e `rettificaMagazzino.aspx`, `test.aspx`, `search-suggest.ashx` rispondevano ancora.

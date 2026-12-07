@@ -12,7 +12,8 @@ param(
 # Mappa: file cambiato (rispetto a $BaseRef, piu i nuovi file in Tools) -> i Tools\Test-*.ps1 che ne citano il nome; un test cambiato gira da se. I file citati da molti test (Page.master, articoli.aspx...)
 # sono 'hub': per quelli conta solo cio che il diff ha TOLTO (le righe che un test puo fissare: buster, regole, markup). -Wide usa invece il solo nome del file (piu test, piu lento).
 # Fallimenti noti: Tools\known-baseline-failures.txt (una riga per test: Nome # motivo, verificati sulla stable). Un test noto che fallisce e BASELINE; uno che passa e segnalato.
-# Esce con 1 solo se un test NON noto fallisce. Node (per i test .cjs) e risolto dal pacchetto OpenAI.Codex. Un solo browser per test: il parallelismo e sicuro.
+# Esce con 1 solo se un test NON noto fallisce. Node (per i test .cjs) e risolto dal pacchetto OpenAI.Codex.
+# I test che caricano KeepStoreLabSiteGuard.ps1 scrivono nel sito LAB e chiudono gli Edge dei test: girano per ultimi, uno alla volta e da soli.
 # Solo ASCII: Windows PowerShell 5.1 legge i file senza BOM come ANSI.
 # Uso:  powershell -NoProfile -File Tools\Run-KeepStoreRelatedTests.ps1 [-BaseRef origin/frontend-rebuild] [-Parallel 4]   (in background)
 
@@ -62,14 +63,18 @@ if ($nodeDir) { $env:PATH = $nodeDir + ';' + $env:PATH }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('ks-related-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
-$queue = New-Object 'System.Collections.Generic.Queue[string]'
-foreach ($t in $Tests) { $queue.Enqueue($t) }
+$queue = New-Object 'System.Collections.Generic.Queue[object]'
+$items = @($Tests | ForEach-Object { [pscustomobject]@{ Test = $_; Exclusive = ([IO.File]::ReadAllText((Join-Path $toolsDir $_)).IndexOf('KeepStoreLabSiteGuard.ps1', [StringComparison]::OrdinalIgnoreCase) -ge 0) } })
+foreach ($i in @($items | Where-Object { -not $_.Exclusive }) + @($items | Where-Object { $_.Exclusive })) { $queue.Enqueue($i) }
 $running = @()
 $results = @()
 $sw = [Diagnostics.Stopwatch]::StartNew()
 while ($queue.Count -gt 0 -or $running.Count -gt 0) {
     while ($queue.Count -gt 0 -and $running.Count -lt $Parallel) {
-        $t = $queue.Dequeue()
+        $next = $queue.Peek()
+        $runningExclusive = (@($running | Where-Object { $_.Exclusive }).Count -gt 0)
+        if ($running.Count -gt 0 -and ($next.Exclusive -or $runningExclusive)) { break }
+        $t = $queue.Dequeue().Test
         $name = [IO.Path]::GetFileNameWithoutExtension($t)
         $log = Join-Path $work ($name + '.log')
         $evArg = ''
@@ -77,7 +82,7 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
         $argLine = '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -Command "& ''' + (Join-Path $toolsDir $t) + '''' + $evArg + '"'
         $p = Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
         $null = $p.Handle   # tiene vivo l'handle: senza, ExitCode torna nullo con l'output rediretto
-        $running += [pscustomobject]@{ Name = $name; Proc = $p; Log = $log; Start = [Diagnostics.Stopwatch]::StartNew() }
+        $running += [pscustomobject]@{ Name = $name; Proc = $p; Log = $log; Start = [Diagnostics.Stopwatch]::StartNew(); Exclusive = $next.Exclusive }
     }
     Start-Sleep -Milliseconds 500
     $still = @()
@@ -86,6 +91,7 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
             $results += [pscustomobject]@{ Name = $r.Name; Exit = $r.Proc.ExitCode; Sec = [int]$r.Start.Elapsed.TotalSeconds; Log = $r.Log }
         } elseif ($r.Start.Elapsed.TotalSeconds -gt $TimeoutSec) {
             try { $r.Proc.Kill() } catch { }
+            if ($r.Exclusive) { Write-Output ('LAB_CHECK ' + $r.Name + ' interrotto dopo ' + $TimeoutSec + ' s senza ripristinare il sito LAB: lancia Tools\Sync-KeepStoreLabSite.ps1 (piano) e, se non e a zero, -Apply') }
             $results += [pscustomobject]@{ Name = $r.Name; Exit = 124; Sec = [int]$r.Start.Elapsed.TotalSeconds; Log = $r.Log }
         } else { $still += $r }
     }

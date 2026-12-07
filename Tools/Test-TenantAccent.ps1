@@ -40,6 +40,8 @@ $sourceFailed = ($fail.Count -gt 0)
 
 # ---------- (B) sito LAB ----------
 if (-not (Test-Path -LiteralPath (Join-Path $SitePath 'Page.master'))) { Write-Host ('TENANT_ACCENT FAIL: cartella del sito LAB non trovata: ' + $SitePath); exit 1 }
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }   # LAB-TESTS-RESTORE-1A: prima di ogni scrittura
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
 function Sync-Site {
@@ -242,6 +244,7 @@ function Test-User($browser, [string]$sheetText) {
 $browser = $null
 $mutantFail = New-Object Collections.Generic.List[string]
 $siteFailed = $false
+$siteRestoreFailed = $false
 try {
     Sync-Site
     $rows = @(Invoke-Sql "SELECT CONCAT('ksrow|', id, '|', LOWER(TRIM(url1))) AS r FROM aziende WHERE id IN (1,2) ORDER BY id;")
@@ -320,13 +323,19 @@ try {
     }
 } finally {
     if ($browser) { Stop-KsBrowser $browser }
-    try { Sync-Site } catch { Write-Host '  ATTENZIONE: file del sito LAB non ripristinati' }
+    try { Sync-Site } catch { $siteRestoreFailed = $true }
+    foreach ($f in $files) {   # LAB-TESTS-RESTORE-1A: il sito deve tornare byte per byte uguale alla copia di lavoro
+        $p = Join-Path $SitePath $f
+        if ($null -eq $repoBytes[$f]) { if (Test-Path -LiteralPath $p) { $siteRestoreFailed = $true }; continue }
+        if (-not (Test-Path -LiteralPath $p) -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($p)) -ne [Convert]::ToBase64String($repoBytes[$f])) { $siteRestoreFailed = $true }
+    }
     Close-LabSite
 }
 
 if ($sourceFailed) { Write-Host 'TENANT_ACCENT FAIL (sorgente)' }
 if ($e2e.Count -gt 0) { Write-Host ('TENANT_ACCENT FAIL (sito LAB): ' + $e2e.Count) }
 foreach ($x in $mutantFail) { Write-Host ('  FAIL ' + $x) }
-if ($sourceFailed -or $e2e.Count -gt 0 -or $mutantFail.Count -gt 0) { exit 1 }
+if ($siteRestoreFailed) { Write-Host 'TENANT_ACCENT FAIL: file del sito LAB non ripristinati' }
+if ($sourceFailed -or $e2e.Count -gt 0 -or $mutantFail.Count -gt 0 -or $siteRestoreFailed) { exit 1 }
 if ($SkipMutants) { Write-Host 'TENANT_ACCENT OK (mutazioni saltate)' } else { Write-Host 'TENANT_ACCENT OK (12 mutazioni uccise sul sito LAB)' }
 exit 0

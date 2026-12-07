@@ -18,6 +18,8 @@ foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $root $f)))
 $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $root $f)) }
 function Get-Text([byte[]]$bytes) { $o = 0; if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $o = 3 }; return $utf8.GetString($bytes, $o, $bytes.Length - $o) }
 if (-not (Test-Path -LiteralPath (Join-Path $SitePath 'articolo.aspx'))) { Write-Host ('PDP_OFFER_BOX FAIL: cartella del sito LAB non trovata: ' + $SitePath); exit 1 }
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }   # LAB-TESTS-RESTORE-1A: prima di ogni scrittura
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $base = 'https://www.taikun.it:18843'
 $page = '/articolo.aspx?id=' + $Article

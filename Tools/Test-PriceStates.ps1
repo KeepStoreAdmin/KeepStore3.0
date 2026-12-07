@@ -37,6 +37,8 @@ if ($SkipSite) { if ($fail.Count -eq 0) { Write-Host 'PRICE_STATES PASS (solo cl
 
 # ---------- (B) sito LAB ----------
 if (-not (Test-Path -LiteralPath (Join-Path $SitePath 'Default.aspx.vb'))) { Write-Host ('PRICE_STATES FAIL: cartella del sito LAB non trovata: ' + $SitePath); exit 1 }
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }   # LAB-TESTS-RESTORE-1A: prima di ogni scrittura
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $base = 'https://www.taikun.it:18843'
 function Write-Site([string]$rel, [byte[]]$bytes) { $p = Join-Path $SitePath $rel; if (-not (Test-Path -LiteralPath $p) -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($p)) -ne [Convert]::ToBase64String($bytes)) { [IO.File]::WriteAllBytes($p, $bytes) } }

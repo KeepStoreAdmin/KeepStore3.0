@@ -106,8 +106,14 @@ function Get-LabOnlyCode([string]$root, $tracked) {
 function Remove-AppOffline([string]$root) { $p = Join-Path $root 'App_Offline.htm'; if ([IO.File]::Exists($p)) { [IO.File]::Delete($p) } }
 function Lock-Sync {
     if (-not [IO.Directory]::Exists($BackupRoot)) { [IO.Directory]::CreateDirectory($BackupRoot) | Out-Null }
-    try { return [IO.File]::Open((Join-Path $BackupRoot 'KeepStoreLabSiteSync.lock'), [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None) }
+    try { $s = [IO.File]::Open((Join-Path $BackupRoot 'KeepStoreLabSiteSync.lock'), [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None) }
     catch { Stop-Sync 'LOCKED' ('un''altra sincronizzazione e in corso o e rimasto il lucchetto in ' + $BackupRoot) }
+    # LAB-TESTS-RESTORE-1A: un test di Tools che scrive nel sito tiene KeepStoreLabSiteTests.lock aperto in esclusiva (KeepStoreLabSiteGuard.ps1).
+    $busy = $false
+    $t = Join-Path $BackupRoot 'KeepStoreLabSiteTests.lock'
+    if ([IO.File]::Exists($t)) { try { [IO.File]::Open($t, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None).Dispose() } catch { $busy = $true } }
+    if ($busy) { Unlock-Sync $s; Stop-Sync 'LOCKED' 'un test sta usando il sito LAB; riprova quando ha finito' }
+    return $s
 }
 function Unlock-Sync($stream) { if ($null -ne $stream) { $stream.Dispose(); $p = Join-Path $BackupRoot 'KeepStoreLabSiteSync.lock'; if ([IO.File]::Exists($p)) { [IO.File]::Delete($p) } } }
 function Get-Full([string]$rel) { return (Join-Path $SiteRoot $rel.Replace('/', '\')) }
