@@ -221,14 +221,14 @@ if ($Lab) {
     }
     foreach ($id in $groups.Keys) {
         $cards = @($groups[$id])
-        $rows = @(); if ($rowsByProduct.ContainsKey([int]$id)) { $rows = @($rowsByProduct[[int]$id]) }
+        $rows = @(); if ($rowsByProduct.ContainsKey([int]$id)) { $rows = $rowsByProduct[[int]$id].ToArray() }   # PowerShell 5.1: @() su una List[object] di oggetti da errore
         $wrong = @($rows | Where-Object { -not $_.Explicit -and (Test-SameType $_ $id) -and -not $_.Color } | ForEach-Object { $_.Cid })
         Check ($cards.Count -ge 1 -and $cards[0] -eq $id -and $rows.Count -eq ($cards.Count - 1) -and $wrong.Count -eq 0) ("L08 $id gruppo [" + ($cards -join ',') + '] prima il prodotto, nessun automatico dello stesso tipo ' + ($wrong -join ','))
         $firstAuto = -1; $lateExplicit = $false
         foreach ($r in $rows) { if (-not $r.Explicit -and $firstAuto -lt 0) { $firstAuto = $r.Pos }; if ($r.Explicit -and $firstAuto -ge 0) { $lateExplicit = $true } }
         Check (-not $lateExplicit) ("L09 $id abbinamenti scritti nel gestionale prima degli automatici")
     }
-    $series = @(); if ($rowsByProduct.ContainsKey($SeriesProductId)) { $series = @($rowsByProduct[$SeriesProductId] | Where-Object { -not $_.Explicit -and (Test-SameType $_ $SeriesProductId) -and $_.Color }) }
+    $series = @(); if ($rowsByProduct.ContainsKey($SeriesProductId)) { $series = @($rowsByProduct[$SeriesProductId].ToArray() | Where-Object { -not $_.Explicit -and (Test-SameType $_ $SeriesProductId) -and $_.Color }) }
     Check ($series.Count -ge 1) ("L10 $SeriesProductId altri colori della stessa serie nel gruppo: " + (@($series | ForEach-Object { $_.Cid }) -join ','))
 }
 
