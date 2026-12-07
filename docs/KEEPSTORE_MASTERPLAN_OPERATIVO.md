@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## WISHLIST-QTY-ENTER-1A — 07/12/2026 — SOURCE (Invio nella wishlist non apre piu il catalogo)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 3813fc6f): Invio nella quantita o sulla casella di una riga faceva l'invio implicito del modulo con il primo submit, `btnSearch` dell'intestazione (`ks-page-flags.js:802` `resolveSearch` a ricerca vuota): si apriva `/articoli.aspx`, spunte e quantita perse, carrello invariato.
+**Fatto.** `wishlist.aspx`: script in linea dopo la tabella (`ksWishlistEnterGuard`, CSP con `'unsafe-inline'`), un `keydown` sulla tabella che consuma Invio solo su `td.wishlist-item_action input.ks-qty` e `input[type=checkbox]` (anche con Maiusc, Ctrl, ripetuto; esce solo con composizione/229); nessuna aggiunta al carrello, nessuna normalizzazione (il server valida). Come CATALOG-QTY-ENTER-1A.
+**Revisioni.** Accolti: casi con quantita vuota e non numerica, casella non spuntata, Spazio, Invio sul carrello della riga, limite del telefono corretto (tastiera completa con «Vai», bloccato; IME 229 rischio residuo), L06 di Test-WishlistMultiAddButton con l'URL. Scartato: consumare anche keypress (non generato dopo il preventDefault).
+**Prove.** `Tools/Test-WishlistQtyEnter.ps1` (sorgente 5 mutanti; LAB 1280 e 390: 6 casi di Invio con stessa pagina, scelte, fuoco e carrello invariati, Spazio, ricerca dell'intestazione, Invio su carrello della riga e su «Aggiungi selezionati» che aggiungono; rosso sulla stable, mutante su tutti gli input respinto). Limiti: Chromium; senza JavaScript come prima.
+
 ## WISHLIST-MULTI-ADD-BUTTON-1A — 07/12/2026 — SOURCE (pulsante «Aggiungi selezionati» vero nella wishlist)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 17c6ac47): `asp:ImageButton` con `~/Public/Images/aggiungiMultiplo.png`, file mai esistito: icona rotta e testo del `title` su due righe (336x70 a 390 px), nome solo dal `title`.

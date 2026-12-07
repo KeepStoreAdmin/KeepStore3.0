@@ -127,7 +127,7 @@ if ($Lab) {
                     $hit = Tap-Button $b
                     $msg = [string](Invoke-KsJs $b "(function(){var e=document.querySelector('.ks-cart-message');return e?e.textContent.replace(/\s+/g,' ').trim():''})()")
                     Check ($hit -eq 'IN' -and $msg -match 'Seleziona almeno un prodotto' -and (New-Cart) -eq '') ('L03 tocco senza spunte: messaggio e carrello invariato (' + $hit + ' ' + $msg + ')')
-                    # Invio nella quantita: oggi lo riceve il primo submit del modulo (ricerca dell'intestazione), non il batch; il carrello non cambia.
+                    # Invio nella quantita: consumato dalla guardia della wishlist (WISHLIST-QTY-ENTER-1A), non va ne alla ricerca ne al batch.
                     Open-KsUrl $b ($base + '/wishlist.aspx') 300 | Out-Null; Start-Sleep -Seconds 1
                     $foc = [string](Invoke-KsJs $b "(function(){var a=document.querySelector('#MainContent_GridView1 td.wishlist-item_info a[href*=""id=20063""]');var x=a.closest('tr');x.querySelector('input[type=checkbox]').checked=true;var q=x.querySelector('input.ks-qty');q.scrollIntoView({block:'center',behavior:'instant'});q.focus();return document.activeElement===q?'FOCUS':'NOFOCUS'})()")
                     $null = Invoke-KsCdp $b 'Input.dispatchKeyEvent' @{ type = 'keyDown'; key = 'Enter'; code = 'Enter'; windowsVirtualKeyCode = 13; text = "`r" }
@@ -135,7 +135,7 @@ if ($Lab) {
                     Start-Sleep -Seconds 3
                     try { Wait-KsLoad $b 30 } catch { }
                     $url = [string](Invoke-KsJs $b 'location.pathname')
-                    Check ($foc -eq 'FOCUS' -and (New-Cart) -eq '' -and (All-Cart) -eq $cartBefore) ('L06 Invio nella quantita: carrello invariato (' + $foc + ' -> ' + $url + ')')
+                    Check ($foc -eq 'FOCUS' -and $url -eq '/wishlist.aspx' -and (New-Cart) -eq '' -and (All-Cart) -eq $cartBefore) ('L06 Invio nella quantita: stessa pagina e carrello invariato (' + $foc + ' -> ' + $url + ')')
                     # Tocco vero con due articoli acquistabili spuntati e quantita diverse: aggiunta vera di entrambi.
                     Open-KsUrl $b ($base + '/wishlist.aspx') 300 | Out-Null; Start-Sleep -Seconds 1
                     $setJs = "(function(){var q={'20063':'2','14147':'1'},n=0;Object.keys(q).forEach(function(k){var a=document.querySelector('#MainContent_GridView1 td.wishlist-item_info a[href*=""id='+k+'""]');if(!a)return;var x=a.closest('tr');x.querySelector('input[type=checkbox]').checked=true;x.querySelector('input.ks-qty').value=q[k];n++});return String(n)})()"

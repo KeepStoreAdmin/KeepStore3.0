@@ -238,6 +238,25 @@
                     <PagerStyle CssClass="nav" />
                 </asp:GridView>
 
+                <%-- WISHLIST-QTY-ENTER-1A: Invio nella quantita o sulla casella di una riga non invia il modulo (il primo submit e la
+                     ricerca dell'intestazione: si apriva il catalogo e spunte e quantita si perdevano). Si aggiunge solo con i pulsanti. --%>
+                <script id="ksWishlistEnterGuard">
+                    (function () {
+                        var table = document.querySelector('.ks-myaccount table.tf-table-wishlist');
+                        if (!table || table.getAttribute('data-ks-enter-guard') === '1') return;
+                        table.setAttribute('data-ks-enter-guard', '1');
+                        var guard = 'td.wishlist-item_action input.ks-qty, td.wishlist-item_action input[type=checkbox]';
+                        table.addEventListener('keydown', function (event) {
+                            if (event.key !== 'Enter' && event.keyCode !== 13) return;
+                            if (event.isComposing || event.keyCode === 229) return;
+                            if (event.defaultPrevented) return;
+                            var target = event.target;
+                            if (!target || !target.matches || !target.matches(guard)) return;
+                            event.preventDefault();
+                        });
+                    })();
+                </script>
+
             </div>
 
             <div class="mt-3">
