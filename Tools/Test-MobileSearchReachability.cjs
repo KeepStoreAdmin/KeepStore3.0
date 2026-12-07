@@ -86,19 +86,25 @@ const trace=`Private Sub TraceEvent(value As String)
 End Sub`;
 write('header.ascx',header.replace(/^<%@[^\n]+\n/,'<%@ Control Language="VB" AutoEventWireup="false" %>\n')+`<script runat="server">
 ${trace}
+' Like SiteHeader.ascx.vb (SITE-PERF-2B2): the scope lists have no ViewState and are bound on every request in Init.
+Protected Sub FixtureInit(sender As Object,e As EventArgs) Handles Me.Init
+ Dim food As Boolean=Request.QueryString("tenant")="webaffare"
+ Dim sid As Integer=If(food,22,11),cid As Integer=If(food,222,111),other As Integer=If(food,23,12)
+ Dim title As String=If(food,"Webaffare Food","Taikun Tech")
+ For Each ddl As DropDownList In New DropDownList(){product_cat,product_cat_mobile}
+  ddl.Items.Add(New ListItem("Tutti i settori",""))
+  ddl.Items.Add(New ListItem(title,"articoli.aspx?st=" & sid))
+  ddl.Items.Add(New ListItem(title & " / Categoria","articoli.aspx?st=" & sid & "&ct=" & cid))
+  ddl.Items.Add(New ListItem("Altro " & title,"articoli.aspx?st=" & other))
+  ddl.SelectedIndex=2
+ Next
+End Sub
 Protected Sub FixtureLoad(sender As Object,e As EventArgs) Handles Me.Load
  TraceEvent("HEADER_LOAD")
  If Not IsPostBack Then
   Dim food As Boolean=Request.QueryString("tenant")="webaffare"
   Dim sid As Integer=If(food,22,11),cid As Integer=If(food,222,111),other As Integer=If(food,23,12)
   Dim title As String=If(food,"Webaffare Food","Taikun Tech")
-  For Each ddl As DropDownList In New DropDownList(){product_cat,product_cat_mobile}
-   ddl.Items.Add(New ListItem("Tutti i settori",""))
-   ddl.Items.Add(New ListItem(title,"articoli.aspx?st=" & sid))
-   ddl.Items.Add(New ListItem(title & " / Categoria","articoli.aspx?st=" & sid & "&ct=" & cid))
-   ddl.Items.Add(New ListItem("Altro " & title,"articoli.aspx?st=" & other))
-   ddl.SelectedIndex=2
-  Next
   tbCercaMobile.Text="lampada"
   If Request.QueryString("desktopProbe")="1" Then
    tbCercaMobile.Text="mobile sentinel"

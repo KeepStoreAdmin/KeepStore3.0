@@ -26,12 +26,26 @@ Partial Class SiteHeader
     Private Const FreeShippingPromoCacheSeconds As Integer = 120
     Private _headerCurrentScope As CatalogTaxonomyContext
     Private _desktopMenuAttributes As String = String.Empty
+    Private _catalogMenu As List(Of CatalogMenuSector)
 
     Private Class HeaderLogoInfo
         Public Property DesktopLogoFile As String = String.Empty
         Public Property MobileLogoFile As String = String.Empty
         Public Property CompanyName As String = String.Empty
     End Class
+
+    ' Gli elenchi "Ambito di ricerca" hanno il ViewState spento (erano circa 18 KB di ogni pagina): si legano a ogni richiesta
+    ' prima di LoadPostData, cosi dopo un postback la scelta inviata si applica e Cerca la legge (SITE-PERF-2B2).
+    Protected Overrides Sub OnInit(ByVal e As EventArgs)
+        BindSearchCategories(HeaderCatalogMenu())
+        MyBase.OnInit(e)
+    End Sub
+
+    ' Menu del catalogo letto una sola volta per richiesta.
+    Private Function HeaderCatalogMenu() As List(Of CatalogMenuSector)
+        If _catalogMenu Is Nothing Then _catalogMenu = CatalogMenuProvider.LoadCatalogMenuCached()
+        Return _catalogMenu
+    End Function
 
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As EventArgs) Handles Me.Load
         BindLogo()
@@ -95,7 +109,7 @@ Partial Class SiteHeader
     Protected Sub Page_PreRender(ByVal sender As Object, ByVal e As EventArgs) Handles Me.PreRender
         BindAccountLinks()
         If IsPostBack Then
-            Dim catalogMenu As List(Of CatalogMenuSector) = CatalogMenuProvider.LoadCatalogMenuCached()
+            Dim catalogMenu As List(Of CatalogMenuSector) = HeaderCatalogMenu()
             _headerCurrentScope = ResolveHeaderSearchScope(catalogMenu, Request.QueryString)
             BindDesktopCatalog(catalogMenu)
             ' Il menu mobile non salva piu il proprio testo nel ViewState (era il pezzo piu grande di ogni pagina):
@@ -105,9 +119,8 @@ Partial Class SiteHeader
     End Sub
 
     Private Sub BindHeaderData()
-        Dim catalogMenu As List(Of CatalogMenuSector) = CatalogMenuProvider.LoadCatalogMenuCached()
+        Dim catalogMenu As List(Of CatalogMenuSector) = HeaderCatalogMenu()
 
-        BindSearchCategories(catalogMenu)
         BindDesktopCatalog(catalogMenu)
         BindMobileCatalog(catalogMenu)
         BindCompanyContacts()

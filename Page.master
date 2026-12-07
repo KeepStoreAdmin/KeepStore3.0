@@ -106,7 +106,7 @@
             </asp:ContentPlaceHolder>
         </div>
 
-        <ks:MiniCart ID="MiniCart1" runat="server" />
+        <ks:MiniCart ID="MiniCart1" runat="server" EnableViewState="false" />
 
         <asp:Panel ID="pnlCartFeedbackToast"
                    runat="server"

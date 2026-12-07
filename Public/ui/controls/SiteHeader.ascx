@@ -74,7 +74,7 @@
                         <div class="form-search-product m-auto ks-search-shell" data-ks-search-form="desktop">
                             <div class="select-category">
                                 <asp:Label runat="server" AssociatedControlID="product_cat" CssClass="visually-hidden" Text="Ambito di ricerca" />
-                                <asp:DropDownList ID="product_cat" runat="server" ClientIDMode="AutoID" CssClass="dropdown_product_cat ks-search-category-select" />
+                                <asp:DropDownList ID="product_cat" runat="server" ClientIDMode="AutoID" EnableViewState="false" CssClass="dropdown_product_cat ks-search-category-select" />
                             </div>
                             <span class="br-line type-vertical bg-line"></span>
                             <fieldset>
@@ -141,7 +141,7 @@
                 <span class="br-line type-vertical bg-line d-none d-sm-block"></span>
                 <div class="select-category">
                     <asp:Label runat="server" AssociatedControlID="product_cat_mobile" CssClass="visually-hidden" Text="Ambito di ricerca" />
-                    <asp:DropDownList ID="product_cat_mobile" runat="server" ClientIDMode="Static" CssClass="dropdown_product_cat ks-search-category-select" form="ksMobileSearchForm" />
+                    <asp:DropDownList ID="product_cat_mobile" runat="server" ClientIDMode="Static" EnableViewState="false" CssClass="dropdown_product_cat ks-search-category-select" form="ksMobileSearchForm" />
                 </div>
                 <div class="ks-search-suggest" id="ksSearchSuggestMobile" aria-live="polite"></div>
             </div>
