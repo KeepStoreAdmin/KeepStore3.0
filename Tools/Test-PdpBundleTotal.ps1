@@ -11,7 +11,7 @@ param(
     # Articolo del LAB per il clic vero su "Acquista tutti".
     [int]$ClickProductId = 20863,
     # Toner o cartuccia del LAB con altri colori della stessa serie nel gruppo (decisione del PO: restano).
-    [int]$SeriesProductId = 0
+    [int]$SeriesProductId = 16339
 )
 
 # PDP-BUNDLE-TOTAL-1A - scheda prodotto, "Spesso acquistati insieme" (05/12/2026).
