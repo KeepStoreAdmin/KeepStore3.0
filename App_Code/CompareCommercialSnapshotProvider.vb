@@ -330,7 +330,7 @@ Public NotInheritable Class CompareCommercialSnapshotProvider
                 End If
             Next
             ' Incoming NULL legitimately means zero in the legacy view/helper.
-            ' An unset product threshold legitimately uses the tenant threshold.
+            ' ScortaMinima is read for column integrity only: "Pochi pezzi" uses the tenant threshold (CATALOG-AVAILABILITY-THRESHOLD-1A).
             ' Both columns must exist and be convertible when populated.
             ReadDecimal(row, "InOrdine")
             ReadDecimal(row, "ScortaMinima")

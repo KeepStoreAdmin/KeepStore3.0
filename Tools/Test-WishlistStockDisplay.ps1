@@ -56,7 +56,7 @@ function Test-Html([string]$vb) {
         $fn.Contains('committed = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalImpegnata")') -and
         $fn.Contains('incoming = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalInOrdine")') -and
         $fn.Contains('If rows <> 1 Then Return AvailabilityDisplayHelper.BuildFromValuesExplicit(0D, 0D, 0D, 0D, 0D, 1).Html') -and
-        $fn.Contains('Return AvailabilityDisplayHelper.BuildFromValues(stock, 0D, committed, incoming, threshold, ctx).Html') -and
+        $fn.Contains('Return AvailabilityDisplayHelper.BuildFromValues(stock, 0D, committed, incoming, 0D, ctx).Html') -and
         -not $fn.Contains('"Giacenza"') -and -not $fn.Contains('"InOrdine"') -and -not $fn.Contains('"Impegnata"'))
 }
 # S03 colonna: un solo Literal legato nel markup (non in RowDataBound, che ritorna presto per le righe acquistabili), HTML gia codificato
@@ -84,7 +84,7 @@ Check (Test-Column $vbSrc $aspxSrc) 'S03 colonna con un Literal legato, senza lo
 if ($failures.Count -eq 0) {
     function Detected([bool]$stillPasses, [string]$code) { Check (-not $stillPasses) ('MUTATION_DETECTED ' + $code) }
     Detected (Test-Html (Mutate $vbSrc 'DataBinder.Eval(dataItem, "KsCanonicalGiacenza")' 'DataBinder.Eval(dataItem, "Giacenza")' 'M1')) 'M1 giacenza lorda della vista'
-    Detected (Test-Html (Mutate $vbSrc 'BuildFromValues(stock, 0D, committed, incoming, threshold, ctx)' 'BuildFromValues(stock, 0D, 0D, incoming, threshold, ctx)' 'M2')) 'M2 impegnata ignorata'
+    Detected (Test-Html (Mutate $vbSrc 'BuildFromValues(stock, 0D, committed, incoming, 0D, ctx)' 'BuildFromValues(stock, 0D, 0D, incoming, 0D, ctx)' 'M2')) 'M2 impegnata ignorata'
     Detected (Test-Html (Mutate $vbSrc 'DataBinder.Eval(dataItem, "KsCanonicalInOrdine")' 'DataBinder.Eval(dataItem, "InOrdine")' 'M3')) 'M3 in arrivo della vista'
     Detected (Test-Query (Mutate $vbSrc 'WHERE MagazziniId = 1 AND TCId = -1' 'WHERE TCId = -1' 'M4')) 'M4 tutti i magazzini'
     Detected (Test-Column $vbSrc (Mutate $aspxSrc 'Mode="PassThrough" EnableViewState="false"' 'Mode="Encode" EnableViewState="false"' 'M5')) 'M5 HTML codificato due volte'

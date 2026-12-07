@@ -66,8 +66,17 @@ Assert-Source (Test-RelatedExcludesSimilar $vb) 'S03_RELATED_PRODUCTS_DO_NOT_REP
 Assert-Source (Test-HelperGateUsesAuthContract $helper) 'S04_AVAILABILITY_NUMBERS_GATED_BY_STOREFRONT_AUTH_CONTRACT'
 Assert-Source (Test-CssMobileOrder $css) 'S05_CSS_MOBILE_ORDER_AND_NO_DEAD_RULES'
 Assert-Source ($aspx -match 'product-ui\.css"\) %>\?v=(20261114-(pdp-(hierarchy|buybar)1a|deadcode-c1a)|20261115-palette-aa1a|20261119-compact-1a|20261115-focus-obscured1a|20261118-pdp-sections1a|20261118-pdp-tools1a|20261119-compact-1b|20261203-refurb-badge-1a|20261204-pdp-ux-2a|20261204-pdp-ux-2b|20261204-pdp-ux-2c)') 'S06_CSS_CACHE_BUSTER_UPDATED'
-$explicitCallers = @(& git -C $repoRoot grep -l -E 'BuildFromDataItemExplicit|BuildFromValuesExplicit' -- '*.vb' '*.aspx' '*.ascx' '*.master' ':!Tools' ':!docs' ':!App_Code/AvailabilityDisplayHelper.vb' 2>$null)
-Assert-Source ($explicitCallers.Count -eq 0) 'S07_NO_PRODUCTION_CALLER_OF_EXPLICIT_MODE_THAT_BYPASSES_THE_VISITOR_RULE'
+# S07: il modo esplicito non deve aggirare la regola del visitatore. Ammessa solo la chiamata a valori con modo letterale 1
+# (a parole, nessun numero), come la wishlist senza riga canonica (CATALOG-AVAILABILITY-THRESHOLD-1A).
+function Get-BypassingExplicitCalls([string[]]$lines) {
+    return @($lines | Where-Object { $_ -match 'BuildFromDataItemExplicit|BuildFromValuesExplicit' } | Where-Object {
+        $rest = [regex]::Replace($_, 'BuildFromValuesExplicit\([^()]*,\s*1\)', '')
+        $rest -match 'BuildFromDataItemExplicit|BuildFromValuesExplicit' })
+}
+$explicitLines = @(& git -C $repoRoot grep -h -E 'BuildFromDataItemExplicit|BuildFromValuesExplicit' -- '*.vb' '*.aspx' '*.ascx' '*.master' ':!Tools' ':!docs' ':!App_Code/AvailabilityDisplayHelper.vb' 2>$null)
+Assert-Source (@(Get-BypassingExplicitCalls $explicitLines).Count -eq 0) 'S07_NO_PRODUCTION_CALLER_OF_EXPLICIT_MODE_THAT_BYPASSES_THE_VISITOR_RULE'
+Assert-Detects 'M5_EXPLICIT_NUMERIC_MODE_CALLER' (@(Get-BypassingExplicitCalls @('x = AvailabilityDisplayHelper.BuildFromValuesExplicit(1D, 0D, 0D, 0D, 0D, 2).Html')).Count -eq 0)
+Assert-Detects 'M6_EXPLICIT_DATAITEM_CALLER' (@(Get-BypassingExplicitCalls @('x = AvailabilityDisplayHelper.BuildFromDataItemExplicit(row, 1, 5D)')).Count -eq 0)
 
 Assert-Detects 'M1_FEATURE_LIST_REAPPEARS' (Test-PdpMarkupClean ($aspx + '<ul class="product-fearture-list"></ul>'))
 Assert-Detects 'M2_SIMILAR_FILLS_RELATED_AGAIN' (Test-RelatedExcludesSimilar ($vb + "`n AddUniqueRelatedItems(relatedItems, similarItems, 10)"))

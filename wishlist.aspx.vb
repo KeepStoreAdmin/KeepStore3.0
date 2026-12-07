@@ -353,6 +353,7 @@ End Sub
     ' WISHLIST-STOCK-DISPLAY-1A: la colonna della disponibilita usa lo stesso blocco del resto del sito (AvailabilityDisplayHelper:
     ' Disponibili / Impegnati / In arrivo e stato, numeri solo per DispoTipo 2) con la riga canonica che decide il pulsante. Senza una
     ' sola riga canonica nessuna metrica inventata: modo a parole con quantita zero, cioe "Non disponibile".
+    ' CATALOG-AVAILABILITY-THRESHOLD-1A: soglia "Pochi pezzi" solo dell'azienda (0D = DispoMinima dalla sessione), mai ScortaMinima.
     Protected Shared Function WishlistAvailabilityHtml(ByVal dataItem As Object) As String
         Dim ctx As HttpContext = HttpContext.Current
         If dataItem Is Nothing Then Return AvailabilityDisplayHelper.BuildFromValuesExplicit(0D, 0D, 0D, 0D, 0D, 1).Html
@@ -360,19 +361,16 @@ End Sub
         Dim stock As Decimal = 0D
         Dim committed As Decimal = 0D
         Dim incoming As Decimal = 0D
-        Dim threshold As Decimal = 0D
         Try
             rows = Convert.ToInt64(DataBinder.Eval(dataItem, "KsCanonicalStockRows"), CultureInfo.InvariantCulture)
             stock = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalGiacenza"), CultureInfo.InvariantCulture)
             committed = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalImpegnata"), CultureInfo.InvariantCulture)
             incoming = Convert.ToDecimal(DataBinder.Eval(dataItem, "KsCanonicalInOrdine"), CultureInfo.InvariantCulture)
-            Dim rawThreshold As Object = DataBinder.Eval(dataItem, "ScortaMinima")
-            If rawThreshold IsNot Nothing AndAlso Not Convert.IsDBNull(rawThreshold) Then threshold = Convert.ToDecimal(rawThreshold, CultureInfo.InvariantCulture)
         Catch
             rows = 0
         End Try
         If rows <> 1 Then Return AvailabilityDisplayHelper.BuildFromValuesExplicit(0D, 0D, 0D, 0D, 0D, 1).Html
-        Return AvailabilityDisplayHelper.BuildFromValues(stock, 0D, committed, incoming, threshold, ctx).Html
+        Return AvailabilityDisplayHelper.BuildFromValues(stock, 0D, committed, incoming, 0D, ctx).Html
     End Function
 
     ' WISHLIST-UNAVAILABLE-BUY-1A: stessa regola del carrello: una sola riga canonica (magazzino 1, TCId -1) e almeno 1 pezzo netto.

@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-AVAILABILITY-THRESHOLD-1A — 07/12/2026 — SOURCE (soglia «Pochi pezzi» solo dell'azienda)
+
+**Esito: A. Livello L (il carrello mostra l'HTML dell'helper; solo presentazione), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Decisione PO 07/12/2026: «Pochi pezzi» usa solo `aziende.DispoMinima` (default 2); `articoli_giacenze.ScortaMinima` e il livello di riordino del gestionale. Prima: scheda, confronto, esportazioni, carrello e wishlist usavano `ScortaMinima` se > 0, catalogo e correlati no (stesso articolo con due stati). Oggi 0 righe con `ScortaMinima` > 0 sul LAB: nessun cambio visibile ora.
+**Fatto.** `AvailabilityDisplayHelper.vb`: `LowStockThreshold` -> `ResolveLowStockThreshold(0D, ctx)`, `BuildFromDataItemExplicit` solo soglia dell'azienda; `wishlist.aspx.vb` passa 0D. S07 di `Test-PdpHierarchyAvailability.ps1` (rosso sulla stable per le chiamate a modo 1 della wishlist) ammette solo `BuildFromValuesExplicit(..., 1)`, mutanti M5-M6; harness storico, commento del confronto e Blueprint (:328, :820) allineati.
+**Prove.** `Tools/Test-AvailabilityThreshold.ps1`: sorgente S01-S04 con 3 mutanti; harness `Tools/AvailabilityThresholdHarness.vb` sull'helper reale (10 casi, due aziende) con 4 mutanti comportamentali; LAB HTTP con `ScortaMinima` 1 di prova su 20063 (netto 4, soglia 5): scheda, catalogo, wishlist «Pochi pezzi» (stable: scheda e wishlist «Disponibile»), ripristino verificato.
+**Revisioni.** ChatGPT: accolti soglia in tre punti, superfici, oracolo; scartato come blocco il testo del modo 1 (riga AVAILABILITY-LEGACY-TEXT-1A, PROPOSTA); rimandata la `DispoMinima` caricata solo al cambio azienda (preesistente). Opus: accolti mutanti, Blueprint, commento; scartato togliere `ScortaMinima` dai SELECT (il confronto la legge).
+
 ## WISHLIST-VARIANT-TCID-1A — 07/12/2026 — DOCS (non applicabile, nessuna modifica)
 
 **Esito: A, non applicabile. Lavoro di sola verifica (esente dalla catena: nessun file del prodotto).** Ipotesi in coda (revisori di WISHLIST-FORM-STATE-1A): una riga della wishlist salvata come variante si compra come articolo base (TCId -1).

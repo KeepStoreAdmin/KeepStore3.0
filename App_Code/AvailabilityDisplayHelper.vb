@@ -99,8 +99,9 @@ Public Module AvailabilityDisplayHelper
         Dim committedQty As Decimal = Quantity(dataItem, "Impegnata")
         Dim incomingQty As Decimal = Quantity(dataItem, "InOrdine")
         Dim rawAvailableQty As Decimal = Quantity(dataItem, "Disponibilita")
-        Dim productThreshold As Decimal = Quantity(dataItem, "ScortaMinima")
-        Dim threshold As Decimal = If(productThreshold > 0D, productThreshold, tenantLowStockThreshold)
+        ' CATALOG-AVAILABILITY-THRESHOLD-1A: "Pochi pezzi" usa solo la soglia dell'azienda (DispoMinima, default 2), mai la scorta
+        ' minima del gestionale (articoli_giacenze.ScortaMinima, livello di riordino interno). Decisione PO 07/12/2026.
+        Dim threshold As Decimal = tenantLowStockThreshold
         Dim model As AvailabilityDisplayModel = BuildFromValuesExplicit(stockQty, rawAvailableQty,
                                                                          committedQty, incomingQty,
                                                                          threshold, displayMode)
@@ -285,8 +286,8 @@ Public Module AvailabilityDisplayHelper
     End Function
 
     Private Function LowStockThreshold(ByVal dataItem As Object, ByVal ctx As HttpContext) As Decimal
-        Dim threshold As Decimal = Quantity(dataItem, "ScortaMinima")
-        Return ResolveLowStockThreshold(threshold, ctx)
+        ' CATALOG-AVAILABILITY-THRESHOLD-1A: solo la soglia dell'azienda dalla sessione (DispoMinima, default 2).
+        Return ResolveLowStockThreshold(0D, ctx)
     End Function
 
     Private Function ResolveLowStockThreshold(ByVal threshold As Decimal, ByVal ctx As HttpContext) As Decimal
