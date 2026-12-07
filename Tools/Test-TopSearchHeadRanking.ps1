@@ -86,7 +86,7 @@ function Find-SourceProblems([string]$Vb, [string]$Cat, [string]$Module) {
     $g2 = Get-Block $Vb 'Private Function BuildGuided2Result('
     if ($g2 -notmatch '0 AS ExactId, 0 AS IdTier, 0 AS HeadRank') { $p.Add('S4b guided2 senza q: ExactId non proiettato (503)') }
     if ($Cat -notmatch 'searchScoreSql &= KeepStoreSearchHeadRank\.Projection\("vsuperarticoli\.Codice", "vsuperarticoli\.Ean", "vsuperarticoli\.MarcheDescrizione", "vsuperarticoli\.Descrizione1", exactTerm, KeepStoreSearchHeadRank\.Tokens\(userCerca\), "Search"') { $p.Add('S5 catalogo: proiezione assente o non dalla richiesta') }
-    if ($Cat -notmatch 'sortSql &= " ORDER BY SearchExactId DESC, SearchIdTier DESC, SearchCoverage DESC, SearchHeadRank DESC, SearchScore DESC, \(\(Giacenza-Impegnata\)>0\) DESC, InOfferta DESC, COALESCE\(Vetrina,0\) DESC, visite DESC, id DESC"') { $p.Add('S5b catalogo: ordine per rilevanza senza le chiavi') }
+    if ($Cat -notmatch 'sortSql &= " ORDER BY SearchExactId DESC, SearchIdTier DESC, SearchCoverage DESC, SearchHeadRank DESC, SearchScore DESC, \(ROUND\(Giacenza-Impegnata,5\)>=1\) DESC, InOfferta DESC, COALESCE\(Vetrina,0\) DESC, visite DESC, id DESC"') { $p.Add('S5b catalogo: ordine per rilevanza senza le chiavi') }
     if (([regex]::Matches($Cat, 'ORDER BY SearchExactId')).Count -ne 1) { $p.Add('S5c catalogo: chiavi in piu di un ordinamento') }
     if ($Cat -notmatch 'sortSql &= " ORDER BY CASE WHEN CatalogDisplayPrice>0 THEN 0 ELSE 1 END ASC, CatalogDisplayPrice ASC, \(Giacenza-Impegnata\) DESC, id ASC"') { $p.Add('S5d catalogo: prima i meno costosi cambiato') }
     if ([regex]::IsMatch($Cat, 'ROW_NUMBER\(\) OVER \(PARTITION BY vsuperarticoli\.id ORDER BY[^)]*Search')) { $p.Add('S5e catalogo: chiavi dentro ROW_NUMBER') }

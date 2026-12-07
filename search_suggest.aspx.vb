@@ -726,7 +726,7 @@ Partial Public Class search_suggest
             sb.Append("ELSE 0 END)")
         Next
         ' Tie-breaker only: never let commercial boosts outrank textual relevance bands.
-        sb.Append(" + (CASE WHEN v.SuggestAvailable > 0 THEN 600 ELSE 0 END)")
+        sb.Append(" + (CASE WHEN ROUND(v.SuggestAvailable,5) >= 1 THEN 600 ELSE 0 END)")
         sb.Append(" + (CASE WHEN v.SuggestOffer <> 0 THEN 450 ELSE 0 END)")
         sb.Append(" + (CASE WHEN COALESCE(v.Vetrina,0) <> 0 THEN 250 ELSE 0 END)")
         sb.Append(" + LEAST(COALESCE(v.visite,0),999)")
@@ -812,7 +812,7 @@ Partial Public Class search_suggest
         AppendIntFilter(sql, parameters, filters.MarcaId, a & "MarcheId", "@mr")
 
         If filters.SoloPromo Then sql.Append(" AND " & a & "SuggestHasPromotion <> 0")
-        If filters.SoloDisponibili Then sql.Append(" AND " & a & "SuggestAvailable > 0")
+        If filters.SoloDisponibili Then sql.Append(" AND ROUND(" & a & "SuggestAvailable,5) >= 1")
         If filters.SoloRicondizionati Then sql.Append(" AND COALESCE(" & a & "Ricondizionato,0) = 1")
 
         If filters.MinPrice > 0D Then
@@ -901,7 +901,7 @@ Partial Public Class search_suggest
     Private Function BuildBadges(ByVal item As SuggestItem, ByVal intent As QueryIntent) As List(Of String)
         Dim badges As New List(Of String)()
         If item.IsOffer Then badges.Add("Promo")
-        If item.Availability > 0D Then badges.Add("Disponibile")
+        If item.Availability >= 1D Then badges.Add("Disponibile")
         If item.IsRefurbished Then badges.Add("Ricondizionato")
         If item.FreeShipping Then badges.Add("Spedizione gratis")
         If intent IsNot Nothing AndAlso intent.MaxPrice > 0D AndAlso item.PriceValue > 0D AndAlso item.PriceValue <= intent.MaxPrice Then badges.Add("Budget ok")
@@ -912,7 +912,7 @@ Partial Public Class search_suggest
     Private Function BuildReason(ByVal item As SuggestItem, ByVal intent As QueryIntent) As String
         Dim parts As New List(Of String)()
         If item.MatchKind.StartsWith("exact", StringComparison.OrdinalIgnoreCase) Then parts.Add("corrispondenza esatta")
-        If item.Availability > 0D Then parts.Add("disponibile")
+        If item.Availability >= 1D Then parts.Add("disponibile")
         If item.IsOffer Then parts.Add("in offerta")
         If item.IsRefurbished Then parts.Add("ricondizionato")
         If item.FreeShipping Then parts.Add("spedizione gratis")

@@ -781,7 +781,7 @@ Partial Class articolo
                         cmdCat.Connection = conn
                         cmdCat.CommandText = RelatedSelectSql("vsuperarticoli v",
                                                               "WHERE v.NListino=?n AND v.id<>?id AND v.CategorieId=?cat " &
-                                                              "ORDER BY ((v.Giacenza-v.Impegnata)>0) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
+                                                              "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                               "LIMIT " & SafeLimit(maxItems))
                         cmdCat.Parameters.AddWithValue("?n", _listino)
                         cmdCat.Parameters.AddWithValue("?id", _id)
@@ -795,7 +795,7 @@ Partial Class articolo
                         cmdTp.Connection = conn
                         cmdTp.CommandText = RelatedSelectSql("vsuperarticoli v",
                                                              "WHERE v.NListino=?n AND v.id<>?id AND v.TipologieId=?tp " &
-                                                             "ORDER BY ((v.Giacenza-v.Impegnata)>0) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
+                                                             "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                              "LIMIT " & SafeLimit(maxItems))
                         cmdTp.Parameters.AddWithValue("?n", _listino)
                         cmdTp.Parameters.AddWithValue("?id", _id)
@@ -809,7 +809,7 @@ Partial Class articolo
                         cmdBrand.Connection = conn
                         cmdBrand.CommandText = RelatedSelectSql("vsuperarticoli v",
                                                                 "WHERE v.NListino=?n AND v.id<>?id AND v.MarcheId=?mr " &
-                                                                "ORDER BY ((v.Giacenza-v.Impegnata)>0) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
+                                                                "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                                 "LIMIT " & SafeLimit(maxItems))
                         cmdBrand.Parameters.AddWithValue("?n", _listino)
                         cmdBrand.Parameters.AddWithValue("?id", _id)
@@ -928,7 +928,7 @@ Partial Class articolo
 
             cmd.CommandText = RelatedSelectSql("vsuperarticoli v",
                                                "WHERE v.NListino=?n AND NOT (v.id=?id AND v.TCid=?currentTcid) AND (" & whereClause & ") " &
-                                               "ORDER BY ((v.Giacenza-v.Impegnata)>0) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
+                                               "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                "LIMIT " & SafeLimit(candidateLimit))
             cmd.Parameters.AddWithValue("?n", _listino)
             cmd.Parameters.AddWithValue("?id", _id)
@@ -1168,7 +1168,7 @@ Partial Class articolo
                         cmd.Connection = conn
                         cmd.CommandText = RelatedSelectSql("vsuperarticoli v",
                                                            "WHERE v.NListino=?n AND v.id<>?id AND v.TipologieId=?tp " &
-                                                           "ORDER BY ((v.Giacenza-v.Impegnata)>0) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
+                                                           "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                            "LIMIT " & SafeLimit(maxItems))
                         cmd.Parameters.AddWithValue("?n", _listino)
                         cmd.Parameters.AddWithValue("?id", _id)
@@ -1182,7 +1182,7 @@ Partial Class articolo
                         cmdBrand.Connection = conn
                         cmdBrand.CommandText = RelatedSelectSql("vsuperarticoli v",
                                                                 "WHERE v.NListino=?n AND v.id<>?id AND v.MarcheId=?mr " &
-                                                                "ORDER BY ((v.Giacenza-v.Impegnata)>0) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
+                                                                "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                                 "LIMIT " & SafeLimit(maxItems))
                         cmdBrand.Parameters.AddWithValue("?n", _listino)
                         cmdBrand.Parameters.AddWithValue("?id", _id)
@@ -1196,7 +1196,7 @@ Partial Class articolo
                         cmdCat.Connection = conn
                         cmdCat.CommandText = RelatedSelectSql("vsuperarticoli v",
                                                               "WHERE v.NListino=?n AND v.id<>?id AND v.CategorieId=?cat " &
-                                                              "ORDER BY ((v.Giacenza-v.Impegnata)>0) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
+                                                              "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                               "LIMIT " & SafeLimit(maxItems))
                         cmdCat.Parameters.AddWithValue("?n", _listino)
                         cmdCat.Parameters.AddWithValue("?id", _id)

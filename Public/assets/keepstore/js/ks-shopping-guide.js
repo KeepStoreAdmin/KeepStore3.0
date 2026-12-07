@@ -75,7 +75,7 @@
   function chooseQuestion(items, brief, skipped) {
     skipped = skipped || [];
     if (items.length < 2) return null;
-    if (!brief.disponibile && skipped.indexOf('stock') < 0 && items.some(function (x) { return x.availability > 0; }) && items.some(function (x) { return x.availability !== null && x.availability <= 0; }))
+    if (!brief.disponibile && skipped.indexOf('stock') < 0 && items.some(function (x) { return x.availability >= 1; }) && items.some(function (x) { return x.availability !== null && x.availability < 1; }))
       return { key: 'stock', message: 'Alcuni di questi candidati non sono disponibili. Vuoi escluderli?', patch: { disponibile: true } };
     var prices = Array.from(new Set(items.map(function (x) { return x.priceValue; }))).sort(function (a, b) { return a - b; });
     if (prices.length > 1 && decimal(String(prices[0])) && brief.pmax === '0' && skipped.indexOf('budget') < 0)
@@ -305,7 +305,7 @@
       // A malformed response must never turn an essential filter into a recommendation.
       if ((brief.pmax !== '0' && row.priceValue > Number(brief.pmax)) ||
           (brief.pmin !== '0' && row.priceValue < Number(brief.pmin)) ||
-          (brief.disponibile && !(row.availability > 0))) throw new Error('criteria');
+          (brief.disponibile && !(row.availability >= 1))) throw new Error('criteria');
       return { key: key, id: row.id, tc: row.TCId, url: link.href, title: text(row.title, 500, false),
         price: text(row.price, 80, false), priceValue: row.priceValue, brand: text(row.brand, 180, true), category: text(row.category, 180, true),
         department: text(row.department, 180, true),
@@ -316,7 +316,7 @@
     });
     return { items: items, label: label, catalog: actual.href };
   }
-  function stock(item) { return item.availability === null ? 'Disponibilità: dato non disponibile' : item.availability > 0 ? 'Disponibile' : 'Non disponibile'; }
+  function stock(item) { return item.availability === null ? 'Disponibilità: dato non disponibile' : item.availability >= 1 ? 'Disponibile' : 'Non disponibile'; }
   function words(value) {
     // Literal, whole tokens only: never expand synonyms or interpret an intended use.
     return clean(value).normalize('NFC').toLocaleLowerCase('it-IT').match(/[\p{L}\p{N}]+(?:[-.,/+][\p{L}\p{N}]+)*/gu) || [];
@@ -699,7 +699,7 @@
       if (requirements.length) information.appendChild(node('p', requirements.join(' '), 'ks-guide-unverified'));
       article.appendChild(information);
       }
-      article.appendChild(link(item.availability > 0 ? 'Vai alla scheda e acquista' : 'Scopri questo prodotto', item.url, 'ks-guide-product-cta'));
+      article.appendChild(link(item.availability >= 1 ? 'Vai alla scheda e acquista' : 'Scopri questo prodotto', item.url, 'ks-guide-product-cta'));
       var label = node('label', undefined, 'ks-guide-check'), check = doc.createElement('input');
       check.type = 'checkbox'; check.setAttribute('data-ks-guide-compare-key', item.key);
       check.addEventListener('change', function () {

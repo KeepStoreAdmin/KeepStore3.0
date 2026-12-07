@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## AVAILABILITY-FILTER-WHOLE-PIECE-1A — 07/12/2026 — SOURCE («Solo disponibili» e ricerca da 1 pezzo netto)
+
+**Esito: A. Livello M (catalogo, suggerimenti, guida HOME), ChatGPT xhigh, revisore Opus (nessun punto per il PO), esecutore Opus 5.5.** Prima: la scheda dice disponibile solo da 1 pezzo (PR 792) ma «Solo disponibili» del catalogo (elenco e sfaccettature), gli ordinamenti per disponibilita (catalogo e correlati della scheda), i suggerimenti (filtro, premio di 600 anche per l'ammissione AI, distintivo, motivazione) e la guida della HOME contavano netto > 0. Riprodotto sul LAB (20063, netto 0,5): articolo nell'elenco filtrato e suggerito con «Disponibile».
+**Fatto.** Soglia `ROUND(Giacenza-Impegnata,5)>=1` in `articoli.aspx.vb` (filtro, sfaccettature, due ordinamenti) e nei 7 ordinamenti di `articolo.aspx.vb`; `ROUND(SuggestAvailable,5) >= 1` e `>= 1D` in `search_suggest.aspx.vb`; guida `>= 1` / `< 1` in `ks-shopping-guide.js` (nuova `?v=` in `Default.aspx`). Misurato: nei suggerimenti `GREATEST(DECIMAL, DOUBLE)` perde la scala e 1,001-0,001 vale 0,9999999999999999, quindi ROUND serve (sulle colonne `DOUBLE(15,5)` MySQL confronta gia a 5 decimali).
+**Prove.** `Tools/Test-AvailabilityFilterWholePiece.ps1`: `chooseQuestion` reale in Edge headless con 2 mutazioni JS; LAB 0,5 / 0,99999 / 1 / 1,001-0,001, sfaccettatura marca su elenco non vuoto (+1), riga identica; 5 mutazioni sul LAB prese; harness dei suggerimenti aggiornato (651 asserzioni). Rosso sulla stable.
+**Revisioni.** ChatGPT: accolti premio/motivazione, entrambi i lati del JS, correlati, harness con il modello, oracolo comportamentale, S13 positivo; scartato lo STOP B (correzioni del test). Opus: accolti `DOUBLE` (misurato, il suo esempio 3,3-2,3 fa esattamente 1), sfaccettature, pubblicazione JS+server insieme; premio della ricerca del catalogo sulla colonna memorizzata (1663/4337 righe divergenti) -> CATALOG-SEARCH-AVAILABILITY-SCORE-1A.
+
 ## AVAILABILITY-FRACTION-TEXT-1A — 07/12/2026 — SOURCE (disponibile solo da 1 pezzo netto)
 
 **Esito: A. Livello L (l'helper decide anche JSON-LD e testo nel carrello), ChatGPT xhigh, revisore Opus (SICURO), esecutore Opus 5.5.** Prima: `AvailabilityDisplayHelper` diceva «Disponibile» / «Pochi pezzi» e `IsAvailable` vero con netto > 0, anche 0,5, mentre «Acquista» e spento sotto 1 pezzo e `cart_add` aggiunge solo interi. Riprodotto sul LAB (20063, Impegnata 10,5): scheda e catalogo «Pochi pezzi», JSON-LD InStock. Sui dati di oggi 0 righe frazionarie.

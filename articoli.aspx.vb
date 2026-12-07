@@ -1096,8 +1096,8 @@ End Sub
 
         If CheckBox_Disponibile.Checked = True Then
             Session.Item("Disp") = 0
-            strWhere = strWhere & " AND ((Giacenza-Impegnata)>0)"
-            strWhere2 = strWhere2 & " AND ((COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0))>0)"
+            strWhere = strWhere & " AND (ROUND(Giacenza-Impegnata,5)>=1)"
+            strWhere2 = strWhere2 & " AND (ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1)"
         End If
 
 ' Applica filtro prezzo con parametri (Pmin/Pmax) se valorizzato
@@ -1239,11 +1239,11 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             Case "p_descrizione"
                 sortSql &= " ORDER BY Descrizione1 ASC, (Giacenza-Impegnata) DESC"
             Case "p_disponibilita"
-                sortSql &= " ORDER BY ((Giacenza-Impegnata)>0) DESC, Disponibilita DESC, InOfferta DESC, id DESC"
+                sortSql &= " ORDER BY (ROUND(Giacenza-Impegnata,5)>=1) DESC, Disponibilita DESC, InOfferta DESC, id DESC"
             Case Else
                 ' Default: rilevanza (stabile)
                 If userCerca <> "" Then
-                    sortSql &= " ORDER BY SearchExactId DESC, SearchIdTier DESC, SearchCoverage DESC, SearchHeadRank DESC, SearchScore DESC, ((Giacenza-Impegnata)>0) DESC, InOfferta DESC, COALESCE(Vetrina,0) DESC, visite DESC, id DESC"
+                    sortSql &= " ORDER BY SearchExactId DESC, SearchIdTier DESC, SearchCoverage DESC, SearchHeadRank DESC, SearchScore DESC, (ROUND(Giacenza-Impegnata,5)>=1) DESC, InOfferta DESC, COALESCE(Vetrina,0) DESC, visite DESC, id DESC"
                 Else
                     sortSql &= " ORDER BY (Giacenza-Impegnata) DESC, id DESC"
                 End If
