@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## LAB-DB-SYNC-1A — 07/12/2026 — LAB (database LAB ricopiato da `taikun` del 07/12)
+
+**Esito: A. Lavoro sul solo LAB, senza modifiche al prodotto.** Prima: il database LAB era la copia del 26/11, senza newsletter, vetrina con chiave e pixel TikTok.
+**Fatto.** Dump del PO `taikun_07122026.sql` con la ricetta del 26/11: copia di sicurezza del LAB, svuotamento, DEFINER riscritti all account del LAB, import, verifica dell identita (UUID e schema). Risultato uguale al dump: 296 tabelle, 151 viste, 656 routine, 27 trigger; unico errore il `SET GLOBAL` finale, innocuo.
+**Prove.** `Test-LabSiteSync.ps1 -Lab`: piano a zero; HOME, catalogo, scheda, carrello, login e registrazione a 200.
+**Trovato.** `login_attempt_limits` manca anche online: lo script di AUTH-ATTEMPT-LIMIT-1A non e ancora stato lanciato su `taikun`. Trappola: il primo import si e fermato perche il dump passava al client come testo della console (lettere accentate alterate); ora passa come byte.
+
 ## LAB-TESTS-RESTORE-1A — 07/12/2026 — SOURCE (i test che scrivono nel sito LAB partono solo da un LAB allineato, uno alla volta)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: `Test-TenantAccent`, `Test-PriceStates`, `Test-PdpOfferBox` e `Test-HeadingLevels` copiavano i propri file nel LAB e a fine giro rimettevano quelli della copia di lavoro anche su un LAB indietro (lo hanno rotto due volte); `Test-TenantAccent` stampava solo un avviso se il ripristino falliva; il runner li lanciava in parallelo e dopo 480 s li uccideva senza ripristino.
