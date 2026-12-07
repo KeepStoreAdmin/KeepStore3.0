@@ -149,7 +149,7 @@ Public Module AvailabilityDisplayHelper
         model.IncomingTooltipText = DefaultIncomingTooltipText
 
         ApplySyntheticStatus(model)
-        model.LegacyText = If(model.AvailableQty > 0D,
+        model.LegacyText = If(model.AvailableQty >= 1D,
                               "Disponibile",
                               If(model.IncomingQty > 0D, "In ordine", "Verifica disponibilita"))
         CompletePresentation(model)
@@ -159,7 +159,8 @@ Public Module AvailabilityDisplayHelper
     Private Sub CompletePresentation(ByVal model As AvailabilityDisplayModel)
         If model Is Nothing Then Return
 
-        model.AvailableQtyText = FormatQuantity(model.AvailableQty)
+        ' AVAILABILITY-FRACTION-TEXT-1A: troncato a due decimali, cosi 0,99999 non si legge "1" accanto a "Non disponibile".
+        model.AvailableQtyText = FormatQuantity(Decimal.Truncate(model.AvailableQty * 100D) / 100D)
         model.CommittedQtyText = FormatQuantity(model.CommittedQty)
         model.IncomingQtyText = FormatQuantity(model.IncomingQty)
         model.AvailableMetricClass = If(model.AvailableQty > 0D, "has-value", String.Empty)
@@ -227,7 +228,9 @@ Public Module AvailabilityDisplayHelper
     Private Sub ApplySyntheticStatus(ByVal model As AvailabilityDisplayModel)
         If model Is Nothing Then Return
 
-        If model.AvailableQty > 0D Then
+        ' AVAILABILITY-FRACTION-TEXT-1A: il carrello vende pezzi interi, quindi disponibile solo con netto di almeno 1 pezzo
+        ' (stessa soglia di "Acquista"); sotto 1 pezzo vale "In arrivo" o "Non disponibile".
+        If model.AvailableQty >= 1D Then
             If model.AvailableQty <= model.LowStockThreshold Then
                 ApplyStatus(model, "Pochi pezzi", "ks-availability-status-low", "ks-availability-dot-low", "is-low", "#b45309")
             Else
@@ -239,7 +242,7 @@ Public Module AvailabilityDisplayHelper
             ApplyStatus(model, "Non disponibile", "ks-availability-status-ko", "ks-availability-dot-ko", "is-unavailable", "#b42318")
         End If
 
-        model.IsAvailable = (model.AvailableQty > 0D)
+        model.IsAvailable = (model.AvailableQty >= 1D)
     End Sub
 
     Private Sub ApplyStatus(ByVal model As AvailabilityDisplayModel, ByVal text As String, ByVal statusCssClass As String, ByVal dotCssClass As String, ByVal toneClass As String, ByVal color As String)
@@ -252,7 +255,7 @@ Public Module AvailabilityDisplayHelper
     End Sub
 
     Private Function BuildLegacyStatusText(ByVal dataItem As Object, ByVal availabilityQty As Decimal, ByVal incomingQty As Decimal) As String
-        If availabilityQty > 0D Then Return "Disponibile"
+        If availabilityQty >= 1D Then Return "Disponibile"
 
         Dim arrivalText As String = FirstNonEmpty(TextValue(dataItem, "Arrivo"), StripHtml(TextValue(dataItem, "arrivi")))
         If Not String.IsNullOrEmpty(arrivalText) Then

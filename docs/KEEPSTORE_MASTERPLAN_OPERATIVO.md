@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## AVAILABILITY-FRACTION-TEXT-1A — 07/12/2026 — SOURCE (disponibile solo da 1 pezzo netto)
+
+**Esito: A. Livello L (l'helper decide anche JSON-LD e testo nel carrello), ChatGPT xhigh, revisore Opus (SICURO), esecutore Opus 5.5.** Prima: `AvailabilityDisplayHelper` diceva «Disponibile» / «Pochi pezzi» e `IsAvailable` vero con netto > 0, anche 0,5, mentre «Acquista» e spento sotto 1 pezzo e `cart_add` aggiunge solo interi. Riprodotto sul LAB (20063, Impegnata 10,5): scheda e catalogo «Pochi pezzi», JSON-LD InStock. Sui dati di oggi 0 righe frazionarie.
+**Fatto.** Soglia `>= 1D` nei quattro punti (stato, `IsAvailable`, `LegacyText`, `BuildLegacyStatusText`); numero disponibile troncato a due decimali (0,99999 non si legge «1» accanto a «Non disponibile»). Effetto: «Chiedi di essere avvisato» compare anche con netto 0,5.
+**Prove.** `Tools/Test-AvailabilityFraction.ps1` + `AvailabilityFractionHarness.vb` (18 controlli, 6 mutanti); LAB ospite e PROVA: «In arrivo», OutOfStock sullo sku, numeri veri, netto 1 «Pochi pezzi»/InStock, avviso presente/assente, riga identica in tutte le colonne (mutante `IsAvailable` preso dal LAB); rosso sulla stable.
+**Revisioni.** ChatGPT: accolti ripristino su tutte le colonne, oracoli su sku/HTML/Disponibilita memorizzata, limite del formattatore; scartato come bloccante il carrello che accetta 0,5 in aggiornamento (riga entrata con pezzi interi) -> CART-QTY-INTEGER-1A. Opus: accolti troncamento e oracolo dell'avviso; filtro «Solo disponibili» e suggerimenti -> AVAILABILITY-FILTER-WHOLE-PIECE-1A.
+
 ## COMPARE-HOME-FRACTION-BUY-2A — 07/12/2026 — SOURCE (HOME con la stessa giacenza del carrello)
 
 **Esito: A. Livello L (pulsante del carrello e quantita mostrata), ChatGPT xhigh, revisore Opus (SICURO), esecutore Opus 5.5.** Prima: i gruppi della HOME diversi dalla scoperta (`Default.aspx.vb` `TryLoadProducts`) sommavano `articoli_giacenze` di tutti i magazzini e varianti, con precedenza sulla vista (gia magazzino 1 per variante); il carrello controlla magazzino 1 e TCId esatto. Riprodotto sul LAB con una riga di prova magazzino 2 (5 pezzi) su 18503: «Acquista» e, da loggato, «Disponibili: 5»; con netto 1 «Disponibili: 6». Sui dati di oggi 0 differenze (3.332 righe della vetrina).
