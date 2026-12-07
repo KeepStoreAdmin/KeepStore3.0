@@ -325,7 +325,7 @@
                     <section class="ks-pdp-section" id="prd-usually" aria-labelledby="prdUsuallyTitle" tabindex="-1">
                         <header class="ks-pdp-section__head">
                             <h2 class="ks-pdp-section__title" id="prdUsuallyTitle">Spesso acquistati insieme</h2>
-                            <p class="ks-pdp-section__lead">Gli articoli che i clienti abbinano a questo prodotto: li aggiungi al carrello con un solo clic.</p>
+                            <p class="ks-pdp-section__lead">Articoli da abbinare a questo prodotto: li aggiungi al carrello con un solo clic.</p>
                         </header>
                         <div class="ks-pdp-section__body flat-title-tab-product-des">
                         <div class="tab-main tab-usually flex-md-wrap">

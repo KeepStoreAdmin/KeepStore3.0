@@ -378,21 +378,28 @@ Partial Class articolo
     End Sub
 
     Private Sub BindProductRelations(row As DataRow)
-        Dim compatibleItems As List(Of RelatedItem) = LoadPairRelation("articoli_compatibili", "ArticoliCompatibiliId", 10)
-        If compatibleItems.Count = 0 Then
-            compatibleItems = LoadSmartRelationFallback(row, "compatibili", 10)
+        ' PDP-BUNDLE-SIMILAR-1A: le liste scritte nel gestionale e i ripieghi automatici restano separati, perche nel gruppo
+        ' «Spesso acquistati insieme» hanno regole diverse; Simili e Correlati ricevono le stesse liste di prima.
+        Dim explicitCompatible As List(Of RelatedItem) = LoadPairRelation("articoli_compatibili", "ArticoliCompatibiliId", 10)
+        Dim compatibleFallback As New List(Of RelatedItem)()
+        If explicitCompatible.Count = 0 Then
+            compatibleFallback = LoadSmartRelationFallback(row, "compatibili", 10)
         End If
+        Dim compatibleItems As List(Of RelatedItem) = If(explicitCompatible.Count > 0, explicitCompatible, compatibleFallback)
 
-        Dim linkedItems As List(Of RelatedItem) = LoadPairRelation("articoli_collegati", "ArticoliCollegatiId", 10)
-        If linkedItems.Count = 0 Then
-            linkedItems = LoadSmartRelationFallback(row, "collegati", 10)
+        Dim explicitLinked As List(Of RelatedItem) = LoadPairRelation("articoli_collegati", "ArticoliCollegatiId", 10)
+        Dim linkedFallback As New List(Of RelatedItem)()
+        If explicitLinked.Count = 0 Then
+            linkedFallback = LoadSmartRelationFallback(row, "collegati", 10)
         End If
+        Dim linkedItems As List(Of RelatedItem) = If(explicitLinked.Count > 0, explicitLinked, linkedFallback)
 
         Dim manualRelated As List(Of RelatedItem) = LoadManualRelated(10)
         Dim similarItems As List(Of RelatedItem) = LoadSimilarProducts(row, 10)
-        Dim companionItems As List(Of RelatedItem) = LoadCompanionProducts(row, 10)
+        Dim affinity As AffinityProfile = BuildAffinityProfile(row)
+        Dim companionItems As List(Of RelatedItem) = LoadCompanionProducts(row, affinity, 10)
 
-        BindBundleProducts(row, companionItems, compatibleItems, linkedItems, manualRelated, similarItems)
+        BindBundleProducts(row, affinity, manualRelated, explicitCompatible, explicitLinked, companionItems, compatibleFallback, linkedFallback)
 
         BindProductCarousel(phSimilar, rptSimilar, similarItems)
 
@@ -464,21 +471,23 @@ Partial Class articolo
         End Try
     End Sub
 
-    Private Sub BindBundleProducts(row As DataRow, companionItems As List(Of RelatedItem), compatibleItems As List(Of RelatedItem), linkedItems As List(Of RelatedItem), manualRelated As List(Of RelatedItem), similarItems As List(Of RelatedItem))
+    Private Sub BindBundleProducts(row As DataRow, affinity As AffinityProfile,
+                                   manualRelated As List(Of RelatedItem), explicitCompatible As List(Of RelatedItem), explicitLinked As List(Of RelatedItem),
+                                   companionItems As List(Of RelatedItem), compatibleFallback As List(Of RelatedItem), linkedFallback As List(Of RelatedItem))
         ' PDP-BUNDLE-TOTAL-1A: «Acquista tutti» passa al carrello un lotto tutto-o-niente (CartMutationService): un solo articolo
         ' senza prezzo, con offerte in errore o senza giacenza fa rifiutare tutto il gruppo. Nel gruppo entrano quindi solo articoli
-        ' acquistabili, a partire da questo: se questo non lo e, la sezione non c'e. Le fonti si filtrano su copie, perche le stesse
-        ' liste alimentano anche Simili e Correlati. Il carrello resta l'autorita: al clic ricontrolla prezzo e giacenza.
-        Dim bundleItems As New List(Of RelatedItem)()
+        ' acquistabili, a partire da questo: se questo non lo e, la sezione non c'e. Il carrello resta l'autorita: al clic
+        ' ricontrolla prezzo e giacenza.
+        ' PDP-BUNDLE-SIMILAR-1A: solo articoli da abbinare (ProductBundleRules). Prima quelli scritti nel gestionale (correlati,
+        ' compatibili, collegati), poi gli automatici senza articoli dello stesso tipo, salvo gli altri colori della stessa serie;
+        ' i Simili non entrano. Le liste restano intatte per Simili e Correlati.
         Dim currentItem As RelatedItem = BuildCurrentRelatedItem(row)
-        If IsBundlePurchasable(currentItem) Then
-            bundleItems.Add(currentItem)
-            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(companionItems), 4)
-            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(compatibleItems), 3)
-            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(linkedItems), 3)
-            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(manualRelated), 3)
-            AddUniqueRelatedItems(bundleItems, PurchasableBundleItems(similarItems), 3)
-        End If
+        Dim explicitLists As New List(Of IEnumerable(Of RelatedItem)) From {manualRelated, explicitCompatible, explicitLinked}
+        Dim automaticLists As New List(Of IEnumerable(Of RelatedItem)) From {companionItems, compatibleFallback, linkedFallback}
+        Dim bundleItems As List(Of RelatedItem) = ProductBundleRules.Compose(Of RelatedItem)(currentItem, explicitLists, automaticLists,
+                                                                                            AddressOf RelatedBusinessKey,
+                                                                                            AddressOf IsBundlePurchasable,
+                                                                                            Function(candidate As RelatedItem) IsBundleAutomaticAllowed(affinity, candidate))
 
         rptBundle.DataSource = bundleItems
         rptBundle.DataBind()
@@ -525,14 +534,20 @@ Partial Class articolo
         End Try
     End Function
 
-    ' Copia filtrata della fonte: la lista originale resta intatta per le altre sezioni.
-    Private Function PurchasableBundleItems(source As List(Of RelatedItem)) As List(Of RelatedItem)
-        Dim result As New List(Of RelatedItem)()
-        If source Is Nothing Then Return result
-        For Each it As RelatedItem In source
-            If IsBundlePurchasable(it) Then result.Add(it)
-        Next
-        Return result
+    ' Articolo trovato in automatico ammesso nel gruppo: non dello stesso tipo del prodotto, oppure un altro colore della stessa
+    ' serie (colore riconosciuto come in ScoreCompanion, almeno una sigla di codice o descrizione del prodotto in comune).
+    Private Function IsBundleAutomaticAllowed(profile As AffinityProfile, candidate As RelatedItem) As Boolean
+        If profile Is Nothing OrElse candidate Is Nothing Then Return False
+        Dim candidateText As String = NormalizeAffinityText(candidate.Nome & " " & candidate.Codice & " " & candidate.TagliaName & " " & candidate.ColoreName)
+        Dim candidateCode As String = NormalizeAffinityText(candidate.Codice).Replace(" ", "")
+        Dim candidateCompact As String = candidateText.Replace(" ", "")
+        Dim sharesSeriesToken As Boolean = CountTokenMatches(candidateCode & " " & candidateCompact, profile.CodeTokens) > 0 OrElse
+                                           CountTokenMatches(candidateCompact & " " & candidateText, profile.DescriptionTokens) > 0
+        Dim currentColor As String = FirstNonEmpty(ExtractColorKey(profile.Colore), NormalizeAffinityText(profile.Colore))
+        Dim candidateColor As String = FirstNonEmpty(ExtractColorKey(candidate.ColoreName), ExtractColorKey(candidateText), NormalizeAffinityText(candidate.ColoreName))
+        Return ProductBundleRules.IsAutomaticAllowed(_id, profile.TipologiaId, profile.CategoryId, currentColor,
+                                                     candidate.Id, candidate.TipologiaId, candidate.CategoryId, candidateColor,
+                                                     sharesSeriesToken)
     End Function
 
     Private Sub BindProductCarousel(holder As PlaceHolder, repeater As Repeater, items As List(Of RelatedItem))
@@ -825,27 +840,32 @@ Partial Class articolo
         Return results
     End Function
 
-    Private Function LoadCompanionProducts(row As DataRow, maxItems As Integer) As List(Of RelatedItem)
+    Private Function LoadCompanionProducts(row As DataRow, profile As AffinityProfile, maxItems As Integer) As List(Of RelatedItem)
         Dim results As New List(Of RelatedItem)()
-        If row Is Nothing OrElse maxItems <= 0 Then Return results
+        If row Is Nothing OrElse profile Is Nothing OrElse maxItems <= 0 Then Return results
+        ' PDP-BUNDLE-SIMILAR-1A: il companion serve solo al gruppo, dove gli articoli dello stesso tipo non entrano; senza
+        ' tipologia ne categoria del prodotto nessun automatico e ammesso.
+        If profile.TipologiaId <= 0 AndAlso profile.CategoryId <= 0 Then Return results
 
-        Dim profile As AffinityProfile = BuildAffinityProfile(row)
         Dim candidateLimit As Integer = Math.Max(maxItems * 5, 20)
 
         Try
             Using conn As New MySqlConnection(GetConnectionString())
                 conn.Open()
 
-                ' Ordine richiesto: codice, descrizione, marca, categoria, tipologia, taglia TC, colore TC.
+                ' Ordine richiesto: codice, descrizione, marca, categoria, taglia TC, colore TC. I candidati non ammessi nel gruppo
+                ' escono prima delle passate successive, cosi non occupano i posti; marca e categoria escludono gia nel WHERE
+                ' lo stesso tipo; la passata per tipologia non si fa (troverebbe solo articoli dello stesso tipo).
                 AddCompanionCandidates(conn, results, profile, "code", candidateLimit)
                 AddCompanionCandidates(conn, results, profile, "description", candidateLimit)
+                results.RemoveAll(Function(candidate As RelatedItem) Not IsBundleAutomaticAllowed(profile, candidate))
 
                 If results.Count < candidateLimit Then AddCompanionCandidates(conn, results, profile, "brand", candidateLimit)
                 If results.Count < candidateLimit Then AddCompanionCandidates(conn, results, profile, "category", candidateLimit)
-                If results.Count < candidateLimit Then AddCompanionCandidates(conn, results, profile, "tipologia", candidateLimit)
                 If results.Count < candidateLimit Then AddCompanionCandidates(conn, results, profile, "taglia", candidateLimit)
                 If results.Count < candidateLimit Then AddCompanionCandidates(conn, results, profile, "colore", candidateLimit)
             End Using
+            results.RemoveAll(Function(candidate As RelatedItem) Not IsBundleAutomaticAllowed(profile, candidate))
 
             results.Sort(Function(a As RelatedItem, b As RelatedItem)
                              Dim scoreA As Integer = ScoreCompanion(profile, a)
@@ -944,17 +964,21 @@ Partial Class articolo
             Case "description"
                 Return BuildTokenWhere(cmd, profile.DescriptionTokens, "ds", True, True, True)
             Case "brand"
+                ' PDP-BUNDLE-SIMILAR-1A: senza lo stesso tipo (stessa tipologia, o stessa categoria se la tipologia manca).
                 If profile.BrandId <= 0 Then Return ""
                 cmd.Parameters.AddWithValue("?brand", profile.BrandId)
-                Return "v.MarcheId=?brand"
+                If profile.TipologiaId > 0 Then
+                    cmd.Parameters.AddWithValue("?tpx", profile.TipologiaId)
+                    Return "v.MarcheId=?brand AND COALESCE(v.TipologieId,0)<>?tpx"
+                End If
+                cmd.Parameters.AddWithValue("?catx", profile.CategoryId)
+                Return "v.MarcheId=?brand AND COALESCE(v.CategorieId,0)<>?catx"
             Case "category"
-                If profile.CategoryId <= 0 Then Return ""
+                ' Senza tipologia del prodotto tutta la categoria e dello stesso tipo: passata saltata.
+                If profile.CategoryId <= 0 OrElse profile.TipologiaId <= 0 Then Return ""
                 cmd.Parameters.AddWithValue("?cat", profile.CategoryId)
-                Return "v.CategorieId=?cat"
-            Case "tipologia"
-                If profile.TipologiaId <= 0 Then Return ""
-                cmd.Parameters.AddWithValue("?tp", profile.TipologiaId)
-                Return "v.TipologieId=?tp"
+                cmd.Parameters.AddWithValue("?tpx", profile.TipologiaId)
+                Return "v.CategorieId=?cat AND COALESCE(v.TipologieId,0)>0 AND v.TipologieId<>?tpx"
             Case "taglia"
                 Dim taglia As String = NormalizeAffinityText(profile.Taglia)
                 If taglia.Length < 2 Then Return ""
