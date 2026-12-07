@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## WISHLIST-VARIANT-TCID-1A — 07/12/2026 — DOCS (non applicabile, nessuna modifica)
+
+**Esito: A, non applicabile. Lavoro di sola verifica (esente dalla catena: nessun file del prodotto).** Ipotesi in coda (revisori di WISHLIST-FORM-STATE-1A): una riga della wishlist salvata come variante si compra come articolo base (TCId -1).
+**Misure (LAB, copia di taikun, stable 1496044d).** `wishlist` ha solo `id_wishlist`, `id_utente`, `id_articolo` (nessun `TCid`, nessun trigger); `NewElement_Wishlist` ha solo `pIdUtente`, `pIdArticolo`; `articoli_tagliecolori` vuota e nessuna giacenza con `TCId > 0`. `wishlist_add.aspx` con utente PROVA: `?id=14147` e `?id=20063&TCid=5` salvano entrambi l'articolo base (302 verso la wishlist; il connettore ignora il `pTCid` in piu). Con lo schema unico (AGENTS.md) nessuna installazione ha `wishlist.TCid`: le letture condizionali di `wishlist.aspx.vb` e `wishlist_add.aspx.vb` non scattano mai, e `BT_Aggiungi_wishlist_Click` di `articoli.aspx.vb` (che legge `TCid`) non e collegato a nessun controllo.
+**Conseguenza.** Nessun acquisto sbagliato possibile: la wishlist non conosce le varianti; per un articolo venduto solo a varianti la riga resta «Non disponibile» (regola canonica magazzino 1, TCId -1). Ricordare taglia e colore nella wishlist sarebbe una funzione nuova (colonna, routine, gestionale): decisione del PO, non avviata.
+
 ## WISHLIST-FORM-STATE-1A — 07/12/2026 — SOURCE (wishlist: le scelte restano dopo un rifiuto, messaggio sempre visibile)
 
 **Esito: A. Livello L (alzato da M su richiesta concorde dei revisori: decide cosa parte nel prossimo invio al carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable 58a4644c): dopo un'aggiunta rifiutata (batch o carrello della riga) o una X, quantita e spunte tornavano a 1 / non spuntate (rebind in `LoadComplete`); con 0 righe il messaggio era nascosto in `phTable`; a 390 px il messaggio restava sopra la finestra (scroll mantenuto).
