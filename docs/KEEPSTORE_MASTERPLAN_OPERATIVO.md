@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-QTY-TOUCH-1B — 07/12/2026 — SOURCE («−», «+» e «Seleziona» da 44 px in ogni vista del catalogo al tocco)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable b1c6c6d0): sotto 1200 px il selettore delle viste passa nel pannello «Visualizzazione» (la premessa di 1A diceva «nascosto»); in griglia 2 e nelle liste i pulsanti «−»/«+» erano larghi 18-27 px e «Seleziona» alta 18; al tocco sopra 1200 tutte le viste a 27 px.
+**Fatto.** `catalog-product-flow.css`: il blocco 1A diventa un blocco unico per tutte le viste con `(max-width:1199.98px), (hover:none), (pointer:coarse)`: pulsanti 44, campo elastico, casella unica con area alta 44 e focus visibile, etichetta attenuata se non disponibile, una riga sopra 304 px di riquadro, griglia 2 senza cornice sotto 152 px (la riga verde la conserva con 2 px di margine). `articoli.aspx`: nuova versione del foglio.
+**Prove.** `Tools/Test-CatalogQtyTouch.ps1` riscritto: sorgente con 12 mutanti; LAB col tocco emulato a 320-1366 in ogni vista (44x44, «9999» intero, nessuna sovrapposizione, stato verde, schede spente) e col mouse a 1280/1440 uguale alla fotografia della stable; rosso sulla stable (29 FAIL), 80 PASS dopo; mutante LAB «senza `:is`» preso. Correlati verdi (FocusVisible noto).
+**Revisioni.** ChatGPT e Opus: premessa di 1A smentita, specificita dell'etichetta e larghezza in griglia 2 (BLOCCANTI) accolte; `width:auto` smentito; `any-pointer` per i portatili ibridi scartato (restano a 27 px, sopra il minimo AA); Opus: focus, schede spente e stato verde accolti. Limiti: solo Chromium col tocco emulato, ordine di Tab invariato. HOME-STOCK-IDENTITY-REST-1A punti 1-2 DIFFERITI (0 casi nella copia di taikun).
+
 ## SITE-PERF-2B2 — 07/12/2026 — SOURCE (meno ViewState in ogni pagina: elenchi della ricerca e carrello laterale)
 
 **Esito: A. Livello L (carrello laterale di ogni pagina), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable c8c99d1b): i due elenchi «Ambito di ricerca» (153 voci ciascuno) erano circa 18,5 KB del ViewState di ogni pagina (HOME 28.560 caratteri) e ogni riga del carrello laterale aggiungeva circa 2.750 caratteri, rimandati al server a ogni postback.

@@ -66,7 +66,7 @@ Assert-Source ($injectedCss.Length -gt 500 -and $injectedCss.Contains('.ks-searc
 function Test-Busters([string]$m, [string]$catalogPage, [string]$productPage, [string]$cartPage) {
     $tag = '20261119-compact-1a'
     return ($m -match ('css/styles\.css"\) & "\?v=' + $tag + '"') -and $m -match ('css/theme-overrides\.css"\) & "\?v=' + $tag + '"') -and $m -match ('css/auth-ui\.css"\) & "\?v=' + $tag + '"') -and $m -match ('css/minicart-ui\.css"\) & "\?v=' + $tag + '"') -and
-        $catalogPage -match ('css/catalog-ui\.css"\)[^\r\n]*\?v=(?:' + $tag + '|20261203-refurb-badge-1a|20261204-catalog-list-ux-2[abc])') -and $catalogPage -match ('css/catalog-product-flow\.css"\)[^\r\n]*\?v=(?:' + $tag + '|20261206-catalog-qty-touch-1a)') -and
+        $catalogPage -match ('css/catalog-ui\.css"\)[^\r\n]*\?v=(?:' + $tag + '|20261203-refurb-badge-1a|20261204-catalog-list-ux-2[abc])') -and $catalogPage -match ('css/catalog-product-flow\.css"\)[^\r\n]*\?v=(?:' + $tag + '|20261207-catalog-qty-touch-1b)') -and
         $productPage -match ('css/product-ui\.css"\)[^\r\n]*\?v=(?:' + $tag + '|20261115-focus-obscured1a|20261118-pdp-sections1a|20261118-pdp-tools1a|20261119-compact-1b|20261203-refurb-badge-1a|20261204-pdp-ux-2a|20261204-pdp-ux-2b|20261204-pdp-ux-2c)') -and $cartPage -match ('css/cart-ui\.css"\)[^\r\n]*\?v=(?:' + $tag + '|20261117-pay-guide-[12]a|20261118-vat-note-1a|20261120-recent-1b)'))
 }
 $productAspx = Read-Repo 'articolo.aspx'

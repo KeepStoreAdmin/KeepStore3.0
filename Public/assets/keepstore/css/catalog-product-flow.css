@@ -208,40 +208,97 @@
   }
 }
 
-/* CATALOG-QTY-TOUCH-1A - quantita delle schede comoda da toccare. Sotto 1200 px il selettore delle viste e nascosto e
-   telefoni e tablet vedono solo la griglia tabgrid-1: qui "-" e "+" da 44 px, campo elastico (batte width:70 in linea e il
-   massimo di catalog-ui.css), due righe "quantita" / "Seleziona + carrello" con la stessa altezza di prima, oppure una riga
-   con gruppo da 132-160 px. Le altre viste e il computer sopra 1200 restano come prima. */
-@media (max-width: 1199.98px) {
-  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .box-infor-detail > .ks-card-purchase-actions {
+/* CATALOG-QTY-TOUCH-1B - quantita e "Seleziona" delle schede comode da toccare in ogni vista (sostituisce 1A, che copriva
+   solo tabgrid-1 sotto 1200 px). Sotto 1200 px le viste si scelgono anche dal telefono (pannello "Visualizzazione"), quindi
+   la regola vale sotto 1200 e per i dispositivi a tocco (hover:none / pointer:coarse) a ogni larghezza; il computer col
+   mouse sopra 1200 resta compatto. Pulsanti 44 px, campo elastico (batte width:70 in linea con flex-basis), casella unica
+   con etichetta alta 44 e contorno al focus, etichetta attenuata se la scheda non e disponibile; due righe sotto 304 px di
+   riquadro, una riga sopra; tabgrid-2 sotto 152 px senza cornice (a 320 px restano 139 px; il riquadro
+   verde "gia nel carrello" tiene la cornice con 2 px ai lati). :is() tiene la specificita
+   delle regole per vista di catalog-ui.css, che questo foglio segue. */
+@media (max-width: 1199.98px), (hover: none), (pointer: coarse) {
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .box-infor-detail > .ks-card-purchase-actions {
     grid-template-columns: minmax(0, 1fr) 44px;
     grid-template-areas: "quantity quantity" "selection buy";
   }
-
-  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-purchase-actions > .ks-qty-wrap {
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .ks-qty-wrap {
     justify-self: stretch;
     width: 100%;
     max-width: 100%;
   }
-
-  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-purchase-actions > .ks-qty-wrap > .ks-qty-btn {
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .ks-qty-wrap > .ks-qty-btn {
     flex: 0 0 44px;
     width: 44px;
     touch-action: manipulation;
   }
-
-  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-purchase-actions > .ks-qty-wrap > .ks-qty {
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .ks-qty-wrap > .ks-qty {
     flex: 1 1 0;
     width: auto;
     min-width: 0;
     max-width: none;
   }
-
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .form-check-input {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .form-check-input::before,
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .form-check-input::after {
+    content: none;
+    display: none;
+  }
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .form-check-input input[type="checkbox"] {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--primary-2, #D80027);
+  }
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .form-check-input input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--primary-2, #D80027);
+    outline-offset: 2px;
+  }
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .form-check-input label {
+    margin: 0 0 0 -26px;
+    padding: 13px 0 13px 26px;
+    color: var(--text-4, #40484E);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .ks-card-purchase-actions > .form-check-input:has(input:disabled) label {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
   @container ks-card-purchase-panel (min-width: 304px) {
-    #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .box-infor-detail > .ks-card-purchase-actions {
+    #ksCatalogPage #gridLayout:is(.layout-tabgrid-1, .layout-tabgrid-2, .layout-tablist-1, .layout-tablist-2) article.card-product .box-infor-detail > .ks-card-purchase-actions {
       grid-template-columns: minmax(88px, 1fr) minmax(132px, 160px) 44px;
       grid-template-areas: "selection quantity buy";
     }
   }
+  @container ks-card-purchase-panel (max-width: 151.98px) {
+    #ksCatalogPage #gridLayout.layout-tabgrid-2 article.card-product .box-infor-detail > .ks-card-purchase-actions:not(.ks-cart-qty-present) {
+      padding-inline: 0;
+      border-color: transparent;
+      background: none;
+      column-gap: 4px;
+    }
+
+    #ksCatalogPage #gridLayout.layout-tabgrid-2 article.card-product .box-infor-detail > .ks-card-purchase-actions.ks-cart-qty-present {
+      padding-inline: 2px;
+      column-gap: 4px;
+    }
+  }
 }
-/* /CATALOG-QTY-TOUCH-1A */
+/* /CATALOG-QTY-TOUCH-1B */
