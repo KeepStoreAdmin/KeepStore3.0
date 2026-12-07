@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-SEARCH-AVAILABILITY-SCORE-1A — 07/12/2026 — SOURCE (la ricerca premia chi e disponibile davvero)
+
+**Esito: A. Livello M (ordine dei risultati del catalogo), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: il premio di 600 della ricerca (`articoli.aspx.vb:949`) e la seconda chiave dell'ordinamento «Disponibilità» leggevano `Disponibilita`, che il gestionale scrive solo a 0 (LAB: 0 in tutte le 18.411 righe): premio mai attivo, chiave inerte (si vedevano gli id piu recenti).
+**Fatto.** Premio `ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1` (come card, sfaccettature e suggerimenti); ordinamento `disponibili, InOfferta, (Giacenza-Impegnata) DESC, id` (le offerte restano davanti come oggi). S03 di `Test-AvailabilityFilterWholePiece.ps1` riallineato.
+**Prove.** `Tools/Test-CatalogSearchAvailabilityScore.ps1`: sorgente S01-S05; LAB coppia reale «cavo rete» (20063 a netto 0,5 dietro a 21070, a netto 1 e 4 davanti) e coppia della marca (netto 7 prima di 6); rosso sulla stable, 3 mutanti presi (soglia >0, premio tolto, netto crescente), riga identica. Effetto su 6 ricerche: in rilevanza 9-12 articoli su 12 gli stessi con posizioni spostate; con «Disponibilità» la prima pagina mostra chi ha piu pezzi. Correlati verdi.
+**Revisioni.** ChatGPT: accolti esempi sbagliati (CASE a primo ramo vero), S03 da aggiornare, oracolo su coppie reali, contratto NULL (0 righe). Opus: accolti forma di `:1100`, query solo del catalogo, coppia naturale; scartata la chiave «piu pezzi prima delle offerte» (decisione commerciale non chiesta); scartato `Test-CatalogSortSignals.cjs` come gate (storico).
+
 ## CART-QTY-INTEGER-1A — 07/12/2026 — SOURCE (carrello solo a quantita intere da 1 a 9999)
 
 **Esito: A. Livello L (carrello e ordine), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: «Aggiorna» del carrello leggeva il campo con il parser dei prezzi («0.5» -> 0,5, «0.002» -> 2, «1e3» -> 1000) e il server controllava solo > 0 fino a 9999999; nessun controllo sulle righe gia salvate, quindi una riga 0,5 arrivava fino all'ordine (`ordine.aspx.vb:1323`). Riprodotto sul LAB.

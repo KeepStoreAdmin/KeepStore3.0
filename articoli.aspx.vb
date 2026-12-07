@@ -946,7 +946,9 @@ End Sub
                 scoreBuilder.Append("ELSE 0 END)")
             Next
 
-            scoreBuilder.Append(" + (CASE WHEN COALESCE(Disponibilita,0)>0 THEN 600 ELSE 0 END)")
+            ' CATALOG-SEARCH-AVAILABILITY-SCORE-1A: premio sul netto da 1 pezzo (come card, sfaccettature e suggerimenti); la colonna
+            ' memorizzata Disponibilita il gestionale la scrive sempre a 0 e il premio non scattava mai.
+            scoreBuilder.Append(" + (CASE WHEN ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1 THEN 600 ELSE 0 END)")
             scoreBuilder.Append(" + (CASE WHEN COALESCE(Export,1)<>0 THEN 500 ELSE 0 END)")
             scoreBuilder.Append(" + (CASE WHEN COALESCE(InOfferta,0)<>0 THEN 450 ELSE 0 END)")
             scoreBuilder.Append(" + (CASE WHEN COALESCE(Vetrina,0)<>0 THEN 250 ELSE 0 END)")
@@ -1239,7 +1241,8 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             Case "p_descrizione"
                 sortSql &= " ORDER BY Descrizione1 ASC, (Giacenza-Impegnata) DESC"
             Case "p_disponibilita"
-                sortSql &= " ORDER BY (ROUND(Giacenza-Impegnata,5)>=1) DESC, Disponibilita DESC, InOfferta DESC, id DESC"
+                ' CATALOG-SEARCH-AVAILABILITY-SCORE-1A: disponibili, offerte, poi piu pezzi (la chiave Disponibilita era sempre 0).
+                sortSql &= " ORDER BY (ROUND(Giacenza-Impegnata,5)>=1) DESC, InOfferta DESC, (Giacenza-Impegnata) DESC, id DESC"
             Case Else
                 ' Default: rilevanza (stabile)
                 If userCerca <> "" Then

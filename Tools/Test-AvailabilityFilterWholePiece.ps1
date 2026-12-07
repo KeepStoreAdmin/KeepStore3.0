@@ -30,7 +30,7 @@ function Count-Of([string]$text, [string]$needle) { return ([regex]::Matches($te
 $rules = @(
     @('S01 catalogo: filtro (vista)', 'articoli.aspx.vb', 'strWhere = strWhere & " AND (ROUND(Giacenza-Impegnata,5)>=1)"', '" AND ((Giacenza-Impegnata)>0)"'),
     @('S02 catalogo: filtro e sfaccettature (vsuperarticoli)', 'articoli.aspx.vb', 'strWhere2 = strWhere2 & " AND (ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1)"', 'COALESCE(vsuperarticoli.Impegnata,0))>0)'),
-    @('S03 catalogo: ordinamento per disponibilita', 'articoli.aspx.vb', '" ORDER BY (ROUND(Giacenza-Impegnata,5)>=1) DESC, Disponibilita DESC,', '" ORDER BY ((Giacenza-Impegnata)>0) DESC'),
+    @('S03 catalogo: ordinamento per disponibilita', 'articoli.aspx.vb', '" ORDER BY (ROUND(Giacenza-Impegnata,5)>=1) DESC, InOfferta DESC, (Giacenza-Impegnata) DESC,', '" ORDER BY ((Giacenza-Impegnata)>0) DESC'),
     @('S04 catalogo: ricerca, disponibili prima', 'articoli.aspx.vb', 'SearchScore DESC, (ROUND(Giacenza-Impegnata,5)>=1) DESC, InOfferta DESC', 'SearchScore DESC, ((Giacenza-Impegnata)>0) DESC'),
     @('S05 suggerimenti: filtro', 'search_suggest.aspx.vb', 'If filters.SoloDisponibili Then sql.Append(" AND ROUND(" & a & "SuggestAvailable,5) >= 1")', '"SuggestAvailable > 0")'),
     @('S06 suggerimenti: premio di punteggio', 'search_suggest.aspx.vb', 'sb.Append(" + (CASE WHEN ROUND(v.SuggestAvailable,5) >= 1 THEN 600 ELSE 0 END)")', 'CASE WHEN v.SuggestAvailable > 0 THEN 600'),
