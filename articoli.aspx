@@ -496,6 +496,7 @@
                     <asp:Panel ID="ksMultiFooter" runat="server" ClientIDMode="Static" CssClass="mt-4 ks-multi-footer" Visible="false">
                         <div class="ks-multi-footer__content">
                             <div>
+                                <asp:PlaceHolder ID="phMultiFooterIntro" runat="server">
                                 <p class="ks-multi-footer__title">
                                     <span class="ks-multi-select-icon" aria-hidden="true"></span>
                                     Acquisto multiplo
@@ -506,7 +507,8 @@
                                     <li><span>2</span>Modifica le quantita</li>
                                     <li><span>3</span>Premi il pulsante</li>
                                 </ul>
-                                <asp:Label ID="lblMultiSelectFeedback" runat="server" CssClass="ks-multi-footer__feedback" Visible="false" />
+                                </asp:PlaceHolder>
+                                <asp:Label ID="lblMultiSelectFeedback" runat="server" CssClass="ks-multi-footer__feedback" Visible="false" EnableViewState="false" />
                             </div>
                             <asp:Button ID="btnAggiungiSelezionati" runat="server"
                                 CssClass="tf-btn btn-fill ks-multi-footer__cta"

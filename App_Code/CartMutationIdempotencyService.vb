@@ -507,6 +507,18 @@ Public NotInheritable Class CartMutationIdempotencyService
         context.Session(RegistrySessionKey) = registry
     End Sub
 
+    ' CATALOG-MULTISELECT-REST-1A: sola lettura. Vero solo se l'id e nel registro della sessione con stato "completed"; nessun
+    ' proprietario del carrello (IsUsableContext interroga il database), nessun Prune, nessun registro creato.
+    Public Shared Function IsCompletedIntent(ByVal context As HttpContext, ByVal requestId As String) As Boolean
+        Dim normalized As String = String.Empty
+        If context Is Nothing OrElse context.Session Is Nothing OrElse Not NormalizeRequestId(requestId, normalized) Then Return False
+        Dim registry As Dictionary(Of String, IntentEntry) = GetRegistry(context.Session, False)
+        If registry Is Nothing Then Return False
+        Dim existing As IntentEntry = Nothing
+        Return registry.TryGetValue(normalized, existing) AndAlso existing IsNot Nothing AndAlso
+               String.Equals(existing.State, "completed", StringComparison.Ordinal)
+    End Function
+
     Public Shared Function GetCurrentRequestId(ByVal context As HttpContext) As String
         If context Is Nothing OrElse context.Items Is Nothing Then Return String.Empty
         Dim normalized As String = String.Empty

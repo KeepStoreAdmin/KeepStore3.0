@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-MULTISELECT-REST-1A — 07/12/2026 — SOURCE («Aggiungi selezionati» non resta bloccato dopo un doppio clic)
+
+**Esito: A. Livello L (id di idempotenza del carrello), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB): con due clic a 100-300 ms il secondo POST aveva delta 0, usciva senza redirect e la pagina conservava l'id gia `completed`: ogni aggiunta successiva finiva in `Collision` («Riprova») o in `Completed` («Carrello già aggiornato», nulla aggiunto) per 15 minuti. Con la lista vuota al ridisegno il pannello si nascondeva con il messaggio.
+**Fatto.** `CartMutationIdempotencyService.IsCompletedIntent` (sola lettura del registro in sessione, senza proprietario del carrello ne `Prune`); `Page_PreRender` rinnova l'id solo se `completed`; pannello visibile anche con il solo messaggio (`multiSelectFeedbackShown`, istruzioni in `phMultiFooterIntro`, pulsante solo con risultati), etichetta senza ViewState.
+**Prove.** `Tools/Test-CatalogMultiselectRest.ps1`: sorgente con 8 mutanti; LAB doppio clic, seconda aggiunta, reinvio non vuoto del primo POST (A=2, delta -1) senza effetto, lista vuota con messaggio; rosso sulla stable; mutante LAB «lettura che toglie la voce» preso. Correlati verdi (RangeFacetAlias noto).
+**Revisioni.** ChatGPT: accolti lettura pura, nessun rinnovo per `indeterminate`, oracolo del reinvio non vuoto; scartata la formula con `Visible` del figlio. Opus: accolti flag + PlaceHolder, etichetta senza ViewState, lettura senza `IsUsableContext`; misurati avviso del primo POST (nessuno) e messaggio a 390 px (sotto lo schermo, limite). Resti in HEADER-SEARCH-BUTTON-1A.
+
 ## CATALOG-SEARCH-AVAILABILITY-SCORE-1A — 07/12/2026 — SOURCE (la ricerca premia chi e disponibile davvero)
 
 **Esito: A. Livello M (ordine dei risultati del catalogo), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: il premio di 600 della ricerca (`articoli.aspx.vb:949`) e la seconda chiave dell'ordinamento «Disponibilità» leggevano `Disponibilita`, che il gestionale scrive solo a 0 (LAB: 0 in tutte le 18.411 righe): premio mai attivo, chiave inerte (si vedevano gli id piu recenti).

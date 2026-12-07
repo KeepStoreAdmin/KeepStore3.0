@@ -52,6 +52,7 @@ Partial Class Articoli
     Private catalogSearchIdsCache As String = Nothing
     ' SITE-PERF-2C3: aggiunta al carrello riuscita, la risposta e solo il redirect (vedi EndCatalogPageAfterCartRedirect).
     Private catalogCartRedirected As Boolean = False
+    Private multiSelectFeedbackShown As Boolean = False
     ' CATALOG-MULTISELECT-KEEP-1A: selezione inviata con «Aggiungi selezionati» (chiave articolo|TCId), riapplicata alle schede
     ' quando la pagina si ridisegna dopo un rifiuto; Nothing quando non va ripristinata (esito ignoto, gia aggiornato).
     Private catalogMultiSelectPosted As Dictionary(Of String, CatalogMultiSelectPostedRow) = Nothing
@@ -1451,9 +1452,12 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             ApplyMultiSelectCheckboxMicrocopy(it)
         Next
 
-        ' Footer multi-selezione: lo mostro solo se ho risultati.
+        ' Footer multi-selezione: con risultati completo; senza risultati solo il messaggio di "Aggiungi selezionati", se c'e
+        ' (CATALOG-MULTISELECT-REST-1A; mai lblMultiSelectFeedback.Visible, che e False quando il pannello e nascosto).
         Dim hasItems As Boolean = (Me.lvProdotti.Items.Count > 0)
-        If Me.ksMultiFooter IsNot Nothing Then Me.ksMultiFooter.Visible = hasItems
+        If Me.ksMultiFooter IsNot Nothing Then Me.ksMultiFooter.Visible = hasItems OrElse multiSelectFeedbackShown
+        If Me.phMultiFooterIntro IsNot Nothing Then Me.phMultiFooterIntro.Visible = hasItems
+        If Me.btnAggiungiSelezionati IsNot Nothing Then Me.btnAggiungiSelezionati.Visible = hasItems
         If catalogSideFiltersDeferred Then
             If hasItems Then
                 BindDeferredCatalogSideFilters()
@@ -2400,6 +2404,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         If Me.lblMultiSelectFeedback IsNot Nothing Then
             Me.lblMultiSelectFeedback.Text = Server.HtmlEncode(Convert.ToString(message))
             Me.lblMultiSelectFeedback.Visible = True
+            multiSelectFeedbackShown = True
         End If
     End Sub
 
@@ -3968,6 +3973,12 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     ' SEO (Catalogo)
     ' ============================================================
     Protected Sub Page_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.PreRender
+        ' CATALOG-MULTISELECT-REST-1A: una pagina ridisegnata senza redirect (doppio clic, "gia presenti", "gia aggiornato", errore
+        ' del prezzo) non deve portare un id gia completato, altrimenti ogni nuova aggiunta finisce in Collision o in Completed. Il
+        ' POST vecchio resta protetto: i suoi byte hanno l'id vecchio. pending, processing e indeterminate restano invariati.
+        If CartMutationIdempotencyService.IsCompletedIntent(HttpContext.Current, hfCartMutationRequestId.Value) Then
+            hfCartMutationRequestId.Value = CartMutationIdempotencyService.CreateRequestId()
+        End If
         If Not EnsureCatalogPriceDisplayContext() Then Return
         BindCatalogRecentlyViewed()
         Try
