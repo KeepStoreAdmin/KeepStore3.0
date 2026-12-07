@@ -1,5 +1,9 @@
 # KeepStore 3.0 — Mappa ambienti IIS e test locale
 
+## Aggiornamento 2026-12-07 — allineamento del sito LAB con uno strumento (LAB-SITE-SYNC-1A)
+
+Il codice del sito LAB `:18843` si allinea alla copia di lavoro con `Tools/Sync-KeepStoreLabSite.ps1`. Senza opzioni mostra il piano. Con `-Apply` fa la copia di sicurezza verificata in `C:\Temp\KeepStoreLabSiteBackup-<data>-<sha7>\` (con `manifest.json`), mette `App_Offline.htm` durante la copia e sposta nella copia di sicurezza i file di codice che la stable ha ritirato. Con `-Restore <cartella>` torna indietro file per file. Non tocca `web.config`, `App_Data`, `Bin` solo-LAB e le immagini. Allineato a `c89d762c` il 2026-12-07: 168 file copiati, 40 in quarantena. Il database LAB resta la copia del 26/11 (riga LAB-DB-SYNC-1A).
+
 ## Aggiornamento 2026-11-14 (pomeriggio) — LAB avviato, codice sincronizzato, prima prova nel browser
 
 Il PO ha avviato il pool `KeepStoreRegOrderLabPool-20261025`: il LAB `:18843` risponde 200 su entrambe le vetrine (prima richiesta 17-21 s per la compilazione a freddo). Il codice del LAB e stato allineato alla copia canonica a `bf194d2e` (160 file sostituiti e 4 aggiunti, tutti versioni storiche gia committate; backup con hash in `C:\Temp\KeepStoreLabSyncBackup-20261114-483cc6e2`; `web.config` e Banca Sella esclusi). Per le prove si usa il pilota `Tools/KeepStoreBrowserDriver.ps1` e lo script `Tools/Test-LabCartCheckoutSmoke.ps1` (solo LAB). Un ordine sintetico e stato inviato e confrontato con il database: [esito](KEEPSTORE_MASTERPLAN_OPERATIVO.md#ks-c01-lab-browser-cart-checkout-1a--14112026--lab-test--docs). Per ordinare servono due fixture temporanee nel LAB (una fascia in `vettoricosti` e `pagamentitipo.CostoMassimo` alto), ripristinate a fine prova. Account web sintetico `ks_test_regorder_1a`: password solo nel deposito DPAPI locale.

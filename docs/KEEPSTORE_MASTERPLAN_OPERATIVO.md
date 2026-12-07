@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## LAB-SITE-SYNC-1A — 07/12/2026 — SOURCE (sito LAB di nuovo uguale alla stable, con copia di sicurezza e ripristino)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (stable c89d762c): il sito LAB 18843 aveva 67 file diversi, 101 mancanti e 40 file di codice ritirati dalla stable; `registrazione.aspx` andava in errore interno (classi di `App_Code` mancanti) e `rettificaMagazzino.aspx`, `test.aspx`, `search-suggest.ashx` rispondevano ancora.
+**Fatto.** `Tools/Sync-KeepStoreLabSite.ps1`: piano per default; `-Apply` solo sul LAB (percorso esatto + UUID del MySQL LAB), copia di lavoro uguale a HEAD, lucchetto, controllo dei collegamenti, copia di sicurezza verificata e manifest prima di scrivere, `App_Offline.htm` durante la copia, quarantena dei file di codice solo-LAB; `-Restore` file per file. Mai toccati `web.config`, `App_Data`, `Bin` solo-LAB e immagini. Applicato: 168 copiati, 40 in quarantena, piano a zero.
+**Prove.** `Tools/Test-LabSiteSync.ps1`: repository e sito finti (39 controlli, compreso l'`-Apply` interrotto) e 12 mutanti respinti; `-Lab`: piano a zero, HOME, catalogo, scheda, carrello, login e registrazione a 200, CSP presente, `consent.aspx` 404, pagine ritirate non servite. Login con POST (`Test-LoginSessionRenew`), catalogo e `Test-AuthAttemptLimitPages` sul LAB verdi; quest'ultimo, prima fra i fallimenti noti perche il LAB non aveva i file, esce dall'elenco.
+**Revisioni.** ChatGPT: accolti quarantena, copia interrotta, collegamenti, guardia separata dal motore, oracolo (`consent.aspx` 404); smentito sulle tabelle dei feed (ci sono) e sul worktree (cambierebbe IIS). Opus: nessun bloccante; trovata la registrazione rotta, accolti `App_Offline.htm` e ripristino per file. Resto in LAB-DB-SYNC-1A e LAB-TESTS-RESTORE-1A.
+
 ## CATALOG-QTY-TOUCH-1B — 07/12/2026 — SOURCE («−», «+» e «Seleziona» da 44 px in ogni vista del catalogo al tocco)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima (LAB, stable b1c6c6d0): sotto 1200 px il selettore delle viste passa nel pannello «Visualizzazione» (la premessa di 1A diceva «nascosto»); in griglia 2 e nelle liste i pulsanti «−»/«+» erano larghi 18-27 px e «Seleziona» alta 18; al tocco sopra 1200 tutte le viste a 27 px.
