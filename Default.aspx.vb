@@ -318,6 +318,8 @@ Partial Public Class _Default
         Using HomeServerStageTiming.Measure(_homeTiming, "bind.rptHeroSlides")
             rptHeroSlides.DataBind()
         End Using
+        ' Frecce, punti e Pausa solo se c'e qualcosa da scorrere.
+        HeroControls.Visible = (rptHeroSlides.Items.Count > 1)
 
         rptSideBanners.DataSource = sideBanners
         Using HomeServerStageTiming.Measure(_homeTiming, "bind.rptSideBanners")
@@ -590,6 +592,11 @@ Partial Public Class _Default
         Return FormatHeroImageSizeAttributes(If(size Is Nothing, 0, size(0)), If(size Is Nothing, 0, size(1)))
     End Function
 
+    ' HOME-HERO-ROTATION-1A: solo il primo banner e prioritario; gli altri si caricano quando servono (Swiper precarica il successivo).
+    Protected Shared Function HeroImageLoadingAttributes(ByVal itemIndex As Integer) As String
+        Return If(itemIndex = 0, "fetchpriority=""high""", "loading=""lazy""")
+    End Function
+
     Friend Shared Function FormatHeroImageSizeAttributes(ByVal width As Integer, ByVal height As Integer) As String
         If width <= 0 OrElse height <= 0 OrElse width > 20000 OrElse height > 20000 Then Return "class=""ks-home-hero-img-unsized"""
         Return String.Format(CultureInfo.InvariantCulture, "width=""{0}"" height=""{1}""", width, height)
@@ -711,9 +718,10 @@ Partial Public Class _Default
     End Sub
 
     Private Function GetHeroSlides() As DataTable
+        ' HOME-HERO-ROTATION-1A: tutti i banner in alto con il file presente scorrono (limite della query), nell'ordine del gestionale.
         Dim wideSource As DataTable = DistinctRowsByColumn(GetHeroWideBanners(), "Image")
         If wideSource IsNot Nothing AndAlso wideSource.Rows.Count > 0 Then
-            Return SliceTable(wideSource, 0, 1)
+            Return wideSource
         End If
 
         Return HeroSlidesFallback()

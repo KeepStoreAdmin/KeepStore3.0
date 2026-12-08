@@ -319,6 +319,99 @@
         }
         /* /HOME-CAROUSEL-CONTROLS-1A */
     </style>
+    <style id="ksHomeHeroRotationStyles">
+        /* HOME-HERO-ROTATION-1A - i banner in alto scorrono tutti (08/12/2026). Barra sotto il banner: freccia, punti, freccia, Pausa/Avvia.
+           Prima dell'avvio di Swiper la barra occupa gia il suo spazio ma resta invisibile (e fuori dal Tab): nessun salto della pagina.
+           Le slide prendono l'altezza della piu alta; il riquadro del banner la riempie, cosi il bordo non lascia vuoti sotto i testi corti. */
+        body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-slider .swiper-slide {
+            height: auto;
+        }
+        body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-slider .swiper-slide > .ks-home-hero-banner {
+            height: 100%;
+        }
+        body.ks-page-home #ksHomePage .ks-home-hero-slider .ks-hero-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            margin-top: 8px;
+            visibility: hidden;
+        }
+        body.ks-page-home #ksHomePage .ks-home-hero-slider.swiper-initialized .ks-hero-controls {
+            visibility: visible;
+        }
+        body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-nav,
+        body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            height: 44px;
+            margin: 0;
+            padding: 0;
+            border: 1px solid var(--line, #e1e1e1);
+            border-radius: 22px;
+            background-color: #fff;
+            color: #1d2733;
+            font: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-nav {
+            width: 44px;
+        }
+        body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-toggle {
+            gap: 6px;
+            min-width: 44px;
+            padding: 0 14px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-nav:focus-visible,
+        body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-toggle:focus-visible {
+            outline: 3px solid #1d2733;
+            outline-offset: -3px;
+        }
+        body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-pagination {
+            position: static;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            width: auto;
+            margin-top: 0;
+        }
+        /* Icona disegnata: due barre (Pausa) o triangolo (Avvia). */
+        body.ks-page-home #ksHomePage .ks-hero-toggle-icon {
+            display: inline-block;
+            box-sizing: border-box;
+            width: 10px;
+            height: 12px;
+            border-left: 3px solid currentColor;
+            border-right: 3px solid currentColor;
+        }
+        body.ks-page-home #ksHomePage .ks-hero-toggle[data-ks-hero-state="paused"] .ks-hero-toggle-icon {
+            width: 0;
+            height: 0;
+            border-top: 6px solid transparent;
+            border-bottom: 6px solid transparent;
+            border-left: 10px solid currentColor;
+            border-right: 0;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            body.ks-page-home #ksHomePage .ks-home-hero-slider .swiper-wrapper {
+                transition-duration: 0ms;
+            }
+        }
+        @media (forced-colors: active) {
+            body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-nav,
+            body.ks-page-home #ksHomePage .ks-hero-controls .ks-hero-toggle {
+                border-color: ButtonText;
+            }
+        }
+        /* /HOME-HERO-ROTATION-1A */
+    </style>
     <noscript><style>
         #KsLocalAiSearch130:not([data-ks-guide-bound]):not([data-ks-guide-failed]) [data-ks-guide-fields][hidden] { display: none !important; }
         #KsLocalAiSearch130:not([data-ks-guide-bound]):not([data-ks-guide-failed]) .ks-guide-fallback-departments,
@@ -379,17 +472,20 @@
                                         <%-- HOME-REDESIGN-2A: il banner e un annuncio gia completo, con il suo testo: l'immagine si mostra intera (nessun ritaglio, nessun velo)
                                              e il nostro testo sta accanto o sotto, mai sopra. width/height reali dal file, contro lo spostamento del layout. --%>
                                         <div class="ks-home-hero-banner ks-home-hero-panel">
-                                            <a href='<%# ResolveLink(Eval("LinkUrl"), "articoli.aspx") %>' class="ks-home-hero-media" aria-label='<%# SafeText(Eval("Caption")) %>'>
-                                                <img <%# HeroImageSizeAttributes(Eval("Image")) %> fetchpriority="high" decoding="async" src='<%# ResolveHeroSlideImage(Eval("Image"), String.Empty) %>' alt='<%# SafeText(Eval("Caption")) %>' />
+                                            <%-- HOME-HERO-ROTATION-1A: tutti i banner scorrono; un solo h1 e una sola immagine prioritaria (il primo banner),
+                                                 link e immagini codificati negli attributi (un apostrofo nel Link del gestionale chiudeva l'attributo). --%>
+                                            <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="ks-home-hero-media" aria-label='<%# SafeText(Eval("Caption")) %>'>
+                                                <img <%# HeroImageSizeAttributes(Eval("Image")) %> <%# HeroImageLoadingAttributes(Container.ItemIndex) %> decoding="async" src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' alt='<%# SafeText(Eval("Caption")) %>' />
                                             </a>
                                             <div class="ks-home-hero-content d-flex flex-column gap-2">
                                                 <p class="caption fw-semibold ks-home-hero-eyebrow mb-0"><%# SafeText(Eval("Eyebrow")) %></p>
-                                                <h1 class="fw-semibold ks-home-hero-title mb-0"><%# SafeText(Eval("Caption")) %></h1>
+                                                <asp:PlaceHolder runat="server" Visible='<%# Container.ItemIndex = 0 %>'><h1 class="fw-semibold ks-home-hero-title mb-0"><%# SafeText(Eval("Caption")) %></h1></asp:PlaceHolder>
+                                                <asp:PlaceHolder runat="server" Visible='<%# Container.ItemIndex > 0 %>'><p class="fw-semibold ks-home-hero-title mb-0"><%# SafeText(Eval("Caption")) %></p></asp:PlaceHolder>
                                                 <asp:PlaceHolder runat="server" Visible='<%# Not String.IsNullOrWhiteSpace(Convert.ToString(Eval("Description"))) %>'>
                                                     <p class="body-text ks-home-hero-copy mb-0"><%# SafeText(Eval("Description")) %></p>
                                                 </asp:PlaceHolder>
                                                 <div class="ks-home-hero-actions d-flex align-items-center gap-2 mt-2">
-                                                    <a href='<%# ResolveLink(Eval("LinkUrl"), "articoli.aspx") %>' class="tf-btn btn-large animate-btn bg-primary text-white">
+                                                    <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="tf-btn btn-large animate-btn bg-primary text-white">
                                                         <span><%# HomeHeroCtaText(Eval("LinkUrl")) %></span>
                                                     </a>
                                                 </div>
@@ -399,6 +495,14 @@
                                 </ItemTemplate>
                             </asp:Repeater>
                         </div>
+                        <%-- Barra in flusso sotto il banner (mai sopra l'immagine o il testo), resa solo con piu banner; invisibile e fuori dal Tab finche
+                             Swiper non aggiunge swiper-initialized: lo spazio e gia riservato, nessun salto della pagina. --%>
+                        <div id="HeroControls" runat="server" class="ks-hero-controls" Visible="false">
+                            <button type="button" class="ks-hero-nav ks-hero-prev" aria-label="Banner precedente"><i class="icon-arrow-left-lg" aria-hidden="true"></i></button>
+                            <div class="ks-hero-pagination sw-dot-default"></div>
+                            <button type="button" class="ks-hero-nav ks-hero-next" aria-label="Banner successivo"><i class="icon-arrow-right-lg" aria-hidden="true"></i></button>
+                            <button type="button" class="ks-hero-toggle" aria-label="Metti in pausa i banner" data-ks-hero-state="running"><span class="ks-hero-toggle-icon" aria-hidden="true"></span><span class="ks-hero-toggle-text" aria-hidden="true">Pausa</span></button>
+                        </div><!-- /HeroControls -->
                     </div>
                 </div>
 
@@ -406,8 +510,8 @@
                     <asp:Repeater ID="rptSideBanners" runat="server" EnableViewState="false">
                         <ItemTemplate>
                             <div class="cls-category style-abs hover-img ks-home-side-banner">
-                                <a href='<%# ResolveLink(Eval("LinkUrl"), "articoli.aspx") %>' class="img-box img-style d-block" aria-label='<%# SafeText(Eval("Title")) %>'>
-                                    <img width="540" height="398" class="lazyload" src='<%# ResolveHeroSlideImage(Eval("Image"), String.Empty) %>' data-src='<%# ResolveHeroSlideImage(Eval("Image"), String.Empty) %>' alt='<%# SafeText(Eval("Title")) %>' />
+                                <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="img-box img-style d-block" aria-label='<%# SafeText(Eval("Title")) %>'>
+                                    <img width="540" height="398" class="lazyload" src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' data-src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' alt='<%# SafeText(Eval("Title")) %>' />
                                 </a>
                                 <div class="content d-flex flex-column gap-2">
                                     <span class="box-sale-wrap"><span class="small-text"><%# SafeText(Eval("Badge")) %></span></span>
@@ -417,7 +521,7 @@
                                         </asp:PlaceHolder>
                                         <h6 class="text-white mb-0"><%# SafeText(Eval("Title")) %></h6>
                                     </div>
-                                    <a href='<%# ResolveLink(Eval("LinkUrl"), "articoli.aspx") %>' class="tf-btn btn-line-white mt-1"><span>Scopri ora</span></a>
+                                    <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="tf-btn btn-line-white mt-1"><span>Scopri ora</span></a>
                                 </div>
                             </div>
                         </ItemTemplate>
@@ -811,5 +915,5 @@
     <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20261206-carousel-keys1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-shopping-guide.js") & "?v=20261207-guide-whole-piece" %>"></script>
-    <script src="<%= ThemeManager.Asset("js/home-default.js") & "?v=20261120-hover-full1a" %>"></script>
+    <script src="<%= ThemeManager.Asset("js/home-default.js") & "?v=20261208-hero-rotation1a" %>"></script>
 </asp:Content>

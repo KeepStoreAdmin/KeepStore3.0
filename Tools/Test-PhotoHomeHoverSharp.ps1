@@ -43,7 +43,7 @@ function Test-Source([string]$v, [string]$a, [string]$script) {
     if ($init -eq '' -or $init.Contains('data-ks-hover-full') -or $init.Contains('__ksHomeHoverFullBound')) { $fail.Add('S03 nessuna registrazione dentro l''inizializzazione della HOME') }
     if (-not $init.Contains("    try {`r`n      initHomeSwipers();`r`n      initDepartmentsMenu();`r`n    } finally {`r`n      initShoppingGuide();`r`n    }") -and -not $init.Contains("    try {`n      initHomeSwipers();`n      initDepartmentsMenu();`n    } finally {`n      initShoppingGuide();`n    }")) { $fail.Add('S03 blocco di inizializzazione della HOME invariato') }
     # S04 nuova sigla dello script nella pagina
-    if ($a -notmatch 'js/home-default\.js"\) & "\?v=20261120-hover-full1a"') { $fail.Add('S04 sigla dello script aggiornata') }
+    if ($a -notmatch 'js/home-default\.js"\) & "\?v=20261208-hero-rotation1a"') { $fail.Add('S04 sigla dello script aggiornata') }
     return $fail
 }
 

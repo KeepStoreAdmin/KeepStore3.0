@@ -69,24 +69,70 @@
     }
   }
 
-  function initHomeSwipers() {
-    qsa('.ks-home-hero-slider').forEach(function (el) {
-      var hasMultipleSlides = qsa('.swiper-slide', el).length > 1;
-      initSwiper(el, {
-        slidesPerView: 1,
-        loop: hasMultipleSlides,
-        speed: 650,
-        autoplay: hasMultipleSlides ? { delay: 5200, disableOnInteraction: false } : false,
-        navigation: {
-          nextEl: qs('.ks-hero-next', el),
-          prevEl: qs('.ks-hero-prev', el)
-        },
-        pagination: {
-          el: qs('.ks-hero-pagination', el),
-          clickable: true
+  // HOME-HERO-ROTATION-1A. I banner in alto scorrono da soli ogni 6 s. Si fermano: col mouse sopra (pausa, riprende all'uscita), con il
+  // focus su un link del banner, con il pulsante Pausa (stop: ne il mouse ne il cambio di scheda lo annullano), con frecce e punti e con un
+  // tocco anche senza trascinamento. Con prefers-reduced-motion non partono. initHome gira a ogni resize e riusa l'istanza di Swiper:
+  // i gestori si registrano una sola volta (data-ks-hero-bound), altrimenti un clic cambierebbe stato due volte.
+  function initHeroSlider(el) {
+    var multiple = qsa('.swiper-slide', el).length > 1;
+    var reduce = multiple && !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var swiper = initSwiper(el, {
+      slidesPerView: 1,
+      loop: multiple,
+      speed: reduce ? 0 : 650,
+      lazyPreloadPrevNext: multiple ? 1 : 0,
+      autoplay: { enabled: multiple && !reduce, delay: 6000, disableOnInteraction: true, pauseOnMouseEnter: true },
+      navigation: {
+        nextEl: qs('.ks-hero-next', el),
+        prevEl: qs('.ks-hero-prev', el)
+      },
+      pagination: {
+        el: qs('.ks-hero-pagination', el),
+        clickable: true
+      },
+      a11y: { prevSlideMessage: 'Banner precedente', nextSlideMessage: 'Banner successivo', paginationBulletMessage: 'Vai al banner {{index}}' }
+    });
+    if (!swiper || !multiple || el.getAttribute('data-ks-hero-bound') === '1') return;
+    el.setAttribute('data-ks-hero-bound', '1');
+    var toggle = qs('.ks-hero-toggle', el);
+    function sync() {
+      if (!toggle) return;
+      var running = !!swiper.autoplay.running;
+      toggle.setAttribute('data-ks-hero-state', running ? 'running' : 'paused');
+      toggle.setAttribute('aria-label', running ? 'Metti in pausa i banner' : 'Avvia i banner');
+      var text = qs('.ks-hero-toggle-text', toggle);
+      if (text) text.textContent = running ? 'Pausa' : 'Avvia';
+    }
+    swiper.on('autoplayStart', sync);
+    swiper.on('autoplayStop', sync);
+    // Un tocco (non il mouse, che ha la sua pausa) ferma lo scorrimento anche senza trascinare.
+    swiper.on('touchStart', function (s, e) {
+      if (e && e.pointerType !== 'mouse' && s.autoplay.running) s.autoplay.stop();
+    });
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        if (swiper.autoplay.running) {
+          swiper.autoplay.stop();
+        } else {
+          swiper.autoplay.paused = false;
+          swiper.autoplay.start();
+          // Avviato col mouse sopra il banner: resta in pausa finche il mouse non esce, come al passaggio normale.
+          if (el.matches && el.matches(':hover')) swiper.autoplay.pause();
         }
       });
+    }
+    el.addEventListener('focusin', function (e) {
+      if (e.target !== toggle && swiper.autoplay.running && !swiper.autoplay.paused) swiper.autoplay.pause();
     });
+    el.addEventListener('focusout', function (e) {
+      if (el.contains(e.relatedTarget)) return;
+      if (swiper.autoplay.running && swiper.autoplay.paused && !(el.matches && el.matches(':hover'))) swiper.autoplay.resume();
+    });
+    sync();
+  }
+
+  function initHomeSwipers() {
+    qsa('.ks-home-hero-slider').forEach(initHeroSlider);
 
     qsa('.tf-sw-iconbox').forEach(function (el) {
       initSwiper(el, {
