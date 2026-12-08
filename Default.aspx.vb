@@ -735,6 +735,9 @@ Partial Public Class _Default
         dt.Columns.Add("Eyebrow", GetType(String))
         dt.Columns.Add("Description", GetType(String))
         dt.Columns.Add("ProductId", GetType(Integer))
+        ' HOME-BANNER-TARGET-1A: modo del link dal gestionale (none/internal/external) e testo del pulsante, calcolati nel produttore.
+        dt.Columns.Add("LinkMode", GetType(String))
+        dt.Columns.Add("CtaText", GetType(String))
         Return dt
     End Function
 
@@ -777,7 +780,7 @@ Partial Public Class _Default
     Private Function GetHeroWideBanners() As DataTable
         Dim companyId As Integer = GetCurrentAziendaId()
         If companyId <= 0 Then Return HeroSlidesFallback()
-        Dim sql As String = "SELECT id, NULLIF(Descrizione,'') AS Caption, Immagine AS Image, Link AS LinkUrl " &
+        Dim sql As String = "SELECT id, NULLIF(Descrizione,'') AS Caption, Immagine AS Image, Link AS LinkUrl, Target " &
                             "FROM bannerv2 " &
                             "WHERE AziendeId=@companyId AND COALESCE(Posizione,0)=3 " &
                             "ORDER BY COALESCE(Ordinamento,0), id DESC LIMIT 24"
@@ -817,7 +820,9 @@ Partial Public Class _Default
             Dim newRow As DataRow = result.NewRow()
             newRow("Caption") = CleanMarketingText(If(row.Table.Columns.Contains("Caption"), row("Caption"), String.Empty), "Scopri i prodotti")
             newRow("Image") = Convert.ToString(row("Image")).Trim()
-            newRow("LinkUrl") = NormalizeProjectLink(Convert.ToString(If(row.Table.Columns.Contains("LinkUrl"), row("LinkUrl"), String.Empty)), "articoli.aspx")
+            Dim rawLink As String = Convert.ToString(If(row.Table.Columns.Contains("LinkUrl"), row("LinkUrl"), String.Empty))
+            Dim linkMode As String = StorefrontBannerLinkPolicy.ResolveMode(If(row.Table.Columns.Contains("Target"), Convert.ToString(row("Target")), Nothing), rawLink)
+            SetBannerLink(newRow, rawLink, linkMode)
             newRow("Eyebrow") = BuildHeroEyebrow(defaultEyebrow)
             newRow("Description") = CleanMarketingText(If(row.Table.Columns.Contains("Description"), row("Description"), String.Empty), defaultDescription)
             newRow("ProductId") = 0
@@ -857,7 +862,7 @@ Partial Public Class _Default
             Dim newRow As DataRow = result.NewRow()
             newRow("Caption") = CleanMarketingText(If(row.Table.Columns.Contains("Title"), row("Title"), String.Empty), "Scopri i prodotti")
             newRow("Image") = Convert.ToString(If(row.Table.Columns.Contains("Image"), row("Image"), String.Empty)).Trim()
-            newRow("LinkUrl") = NormalizeProjectLink(Convert.ToString(If(row.Table.Columns.Contains("LinkUrl"), row("LinkUrl"), String.Empty)), "articoli.aspx")
+            SetBannerLink(newRow, Convert.ToString(If(row.Table.Columns.Contains("LinkUrl"), row("LinkUrl"), String.Empty)), StorefrontBannerLinkPolicy.ModeInternal)
             newRow("Eyebrow") = BuildHeroEyebrow(String.Empty)
             newRow("Description") = CleanMarketingText(If(row.Table.Columns.Contains("Description"), row("Description"), String.Empty), String.Empty)
             newRow("ProductId") = 0
@@ -913,14 +918,63 @@ Partial Public Class _Default
                Not StorefrontCanonicalHostPolicy.IsRequestHostAllowed(tenant, absoluteLink.DnsSafeHost, False) Then
                 Return defaultLink
             End If
-            Return If(String.IsNullOrWhiteSpace(absoluteLink.PathAndQuery), defaultLink, absoluteLink.PathAndQuery)
+            Return SafeProjectLink(If(String.IsNullOrWhiteSpace(absoluteLink.PathAndQuery), defaultLink, absoluteLink.PathAndQuery), defaultLink)
         End If
 
         If link.StartsWith("~", StringComparison.OrdinalIgnoreCase) Then
-            Return ResolveUrl(link)
+            Return SafeProjectLink(ResolveUrl(link), defaultLink)
         End If
 
-        Return link
+        Return SafeProjectLink(link, defaultLink)
+    End Function
+
+    ' HOME-BANNER-TARGET-1A: controllo finale su ogni link del sito (java<TAB>script:, http:host, //host o /<TAB>/host vanno al ripiego).
+    Private Shared Function SafeProjectLink(ByVal link As String, ByVal defaultLink As String) As String
+        Return If(StorefrontBannerLinkPolicy.IsSafeLink(link), link, defaultLink)
+    End Function
+
+    ' Link, modo e testo del pulsante del banner, calcolati una sola volta. "Link Esterno" verso un altro dominio: URL assoluto http/https;
+    ' verso il proprio dominio o relativo: percorso del sito, sempre in una nuova scheda.
+    Private Sub SetBannerLink(ByVal row As DataRow, ByVal rawLink As String, ByVal linkMode As String)
+        Dim isExternalUrl As Boolean = False
+        Dim link As String = String.Empty
+        If linkMode = StorefrontBannerLinkPolicy.ModeExternal Then
+            Dim absoluteLink As String = String.Empty
+            Dim host As String = String.Empty
+            If StorefrontBannerLinkPolicy.TryExternal(HttpUtility.HtmlDecode(Convert.ToString(rawLink)).Trim(), absoluteLink, host) AndAlso Not IsOwnStorefrontHost(host) Then
+                isExternalUrl = True
+                link = absoluteLink
+            End If
+        End If
+        If Not isExternalUrl Then link = NormalizeProjectLink(rawLink, "articoli.aspx")
+        row("LinkUrl") = link
+        row("LinkMode") = linkMode
+        row("CtaText") = If(isExternalUrl, "Scopri di più", HomeHeroCtaText(link))
+    End Sub
+
+    Private Shared Function IsOwnStorefrontHost(ByVal host As String) As Boolean
+        Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
+        Return tenant IsNot Nothing AndAlso StorefrontCanonicalHostPolicy.IsRequestHostAllowed(tenant, host, False)
+    End Function
+
+    Protected Function BannerMediaOpenTag(ByVal linkMode As Object, ByVal linkUrl As Object, ByVal caption As Object, ByVal cssClass As String) As String
+        Return StorefrontBannerLinkPolicy.OpenTag(Convert.ToString(linkMode), Convert.ToString(linkUrl), Convert.ToString(caption), cssClass)
+    End Function
+
+    Protected Function BannerMediaCloseTag(ByVal linkMode As Object) As String
+        Return StorefrontBannerLinkPolicy.CloseTag(Convert.ToString(linkMode))
+    End Function
+
+    Protected Function BannerHasLink(ByVal linkMode As Object) As Boolean
+        Return StorefrontBannerLinkPolicy.HasLink(Convert.ToString(linkMode))
+    End Function
+
+    Protected Function BannerTargetAttributes(ByVal linkMode As Object) As String
+        Return StorefrontBannerLinkPolicy.TargetAttributes(Convert.ToString(linkMode))
+    End Function
+
+    Protected Function BannerNewTabHint(ByVal linkMode As Object) As String
+        Return StorefrontBannerLinkPolicy.NewTabHint(Convert.ToString(linkMode))
     End Function
 
     Private Function SideBannersFallback() As DataTable

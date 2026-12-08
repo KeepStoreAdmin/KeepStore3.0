@@ -57,7 +57,8 @@ function Test-Source([string]$vb, [string]$aspx, [string]$js) {
     foreach ($blk in @($hero, $side)) {
         if ($blk -match "href='<%# ResolveLink" -or $blk -match "src='<%# ResolveHeroSlideImage" -or $blk -match "data-src='<%# ResolveHeroSlideImage") { $e.Add('S06 attributo href/src non codificato') }
     }
-    if ((Count-Of $hero "href='<%# SafeText(ResolveLink(Eval(""LinkUrl""), ""articoli.aspx"")) %>'") -ne 2) { $e.Add('S06 href del banner in alto') }
+    # HOME-BANNER-TARGET-1A: href dell'immagine codificato da BannerMediaOpenTag, quello del pulsante con SafeText.
+    if ((Count-Of $hero "href='<%# SafeText(Eval(""LinkUrl"")) %>'") -ne 1 -or -not $hero.Contains('<%# BannerMediaOpenTag(Eval("LinkMode"), Eval("LinkUrl"), Eval("Caption"), "ks-home-hero-media") %>')) { $e.Add('S06 href del banner in alto') }
     if ((Count-Of $hero " src='<%# SafeText(ResolveHeroSlideImage(Eval(""Image""), String.Empty)) %>'") -ne 1) { $e.Add('S06 src del banner in alto') }
     if ((Count-Of $side "href='<%# SafeText(ResolveLink(Eval(""LinkUrl""), ""articoli.aspx"")) %>'") -ne 2) { $e.Add('S06 href dei banner laterali') }
     if ((Count-Of $side " src='<%# SafeText(ResolveHeroSlideImage(Eval(""Image""), String.Empty)) %>'") -ne 1 -or (Count-Of $side "data-src='<%# SafeText(ResolveHeroSlideImage(Eval(""Image""), String.Empty)) %>'") -ne 1) { $e.Add('S06 src dei banner laterali') }
@@ -103,7 +104,7 @@ if ($src.Count -eq 0) {
     $mutants = [ordered]@{
         'M01 un solo banner'         = { Test-Source (Mutate $vb 'Return wideSource' 'Return SliceTable(wideSource, 0, 1)' 'M01') $aspx $js }
         'M02 h1 su tutti'            = { Test-Source $vb (Mutate $aspx "Visible='<%# Container.ItemIndex > 0 %>'><p class=""fw-semibold ks-home-hero-title mb-0"">" "Visible='<%# Container.ItemIndex > 0 %>'><h1 class=""fw-semibold ks-home-hero-title mb-0"">" 'M02') $js }
-        'M03 href non codificato'    = { Test-Source $vb (Mutate $aspx "href='<%# SafeText(ResolveLink(Eval(""LinkUrl""), ""articoli.aspx"")) %>' class=""ks-home-hero-media""" "href='<%# ResolveLink(Eval(""LinkUrl""), ""articoli.aspx"") %>' class=""ks-home-hero-media""" 'M03') $js }
+        'M03 href non codificato'    = { Test-Source $vb (Mutate $aspx "href='<%# SafeText(Eval(""LinkUrl"")) %>' class=""tf-btn" "href='<%# Eval(""LinkUrl"") %>' class=""tf-btn" 'M03') $js }
         'M04 pausa con pause()'      = { Test-Source $vb $aspx (Mutate $js '        swiper.autoplay.stop();' '        swiper.autoplay.pause();' 'M04') }
         'M05 tocco ignorato'         = { Test-Source $vb $aspx (Mutate $js "swiper.on('touchStart', function (s, e) {" "swiper.on('touchEnd', function (s, e) {" 'M05') }
         'M06 gestori a ogni init'    = { Test-Source $vb $aspx (Mutate $js "if (!swiper || !multiple || el.getAttribute('data-ks-hero-bound') === '1') return;" 'if (!swiper || !multiple) return;' 'M06') }

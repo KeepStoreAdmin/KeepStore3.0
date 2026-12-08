@@ -474,9 +474,11 @@
                                         <div class="ks-home-hero-banner ks-home-hero-panel">
                                             <%-- HOME-HERO-ROTATION-1A: tutti i banner scorrono; un solo h1 e una sola immagine prioritaria (il primo banner),
                                                  link e immagini codificati negli attributi (un apostrofo nel Link del gestionale chiudeva l'attributo). --%>
-                                            <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="ks-home-hero-media" aria-label='<%# SafeText(Eval("Caption")) %>'>
+                                            <%-- HOME-BANNER-TARGET-1A: il collegamento segue il gestionale (No Link = nessun collegamento, Link Esterno = nuova scheda);
+                                                 link calcolato una volta nel code-behind, tag e attributi codificati da StorefrontBannerLinkPolicy. --%>
+                                            <%# BannerMediaOpenTag(Eval("LinkMode"), Eval("LinkUrl"), Eval("Caption"), "ks-home-hero-media") %>
                                                 <img <%# HeroImageSizeAttributes(Eval("Image")) %> <%# HeroImageLoadingAttributes(Container.ItemIndex) %> decoding="async" src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' alt='<%# SafeText(Eval("Caption")) %>' />
-                                            </a>
+                                            <%# BannerMediaCloseTag(Eval("LinkMode")) %>
                                             <div class="ks-home-hero-content d-flex flex-column gap-2">
                                                 <p class="caption fw-semibold ks-home-hero-eyebrow mb-0"><%# SafeText(Eval("Eyebrow")) %></p>
                                                 <asp:PlaceHolder runat="server" Visible='<%# Container.ItemIndex = 0 %>'><h1 class="fw-semibold ks-home-hero-title mb-0"><%# SafeText(Eval("Caption")) %></h1></asp:PlaceHolder>
@@ -484,11 +486,13 @@
                                                 <asp:PlaceHolder runat="server" Visible='<%# Not String.IsNullOrWhiteSpace(Convert.ToString(Eval("Description"))) %>'>
                                                     <p class="body-text ks-home-hero-copy mb-0"><%# SafeText(Eval("Description")) %></p>
                                                 </asp:PlaceHolder>
+                                                <asp:PlaceHolder runat="server" Visible='<%# BannerHasLink(Eval("LinkMode")) %>'>
                                                 <div class="ks-home-hero-actions d-flex align-items-center gap-2 mt-2">
-                                                    <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="tf-btn btn-large animate-btn bg-primary text-white">
-                                                        <span><%# HomeHeroCtaText(Eval("LinkUrl")) %></span>
+                                                    <a href='<%# SafeText(Eval("LinkUrl")) %>' class="tf-btn btn-large animate-btn bg-primary text-white"<%# BannerTargetAttributes(Eval("LinkMode")) %>>
+                                                        <span><%# SafeText(Eval("CtaText")) %></span><%# BannerNewTabHint(Eval("LinkMode")) %>
                                                     </a>
                                                 </div>
+                                                </asp:PlaceHolder>
                                             </div>
                                         </div>
                                     </div>

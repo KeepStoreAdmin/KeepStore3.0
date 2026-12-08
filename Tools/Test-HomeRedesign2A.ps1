@@ -53,13 +53,14 @@ function Test-Order([string]$a) {
 function Test-Hero([string]$a) {
     $hero = Get-Section $a 'HomeHeroSection'
     $slide = [regex]::Match($hero, '(?s)<asp:Repeater ID="rptHeroSlides".*?</asp:Repeater>').Value
-    $link = [regex]::Match($slide, '<a href=''[^'']*'' class="[^"]*ks-home-hero-media[^"]*"').Value
+    # HOME-BANNER-TARGET-1A: il tag dell'immagine viene dal modo del link (a oppure div), calcolato nel code-behind.
+    $link = [regex]::Match($slide, '<%# BannerMediaOpenTag\(Eval\("LinkMode"\), Eval\("LinkUrl"\), Eval\("Caption"\), "[^"]*ks-home-hero-media[^"]*"\) %>').Value
     $panel = [regex]::Match($slide, '<div class="[^"]*ks-home-hero-banner[^"]*">').Value
     $actions = [regex]::Match($slide, '(?s)<div class="ks-home-hero-actions.*?</div>').Value
     return ($link -ne '' -and $link -notmatch 'position-absolute|top-0|start-0|img-style' -and $panel -ne '' -and $panel -notmatch 'hover-img|banner-image-product-4' -and
             $slide.Contains('<img <%# HeroImageSizeAttributes(Eval("Image")) %>') -and $slide -notmatch 'width="800"' -and
-            ([regex]::Matches($actions, '<a ')).Count -eq 1 -and $actions.Contains('HomeHeroCtaText(Eval("LinkUrl"))') -and
-            $hero -notmatch 'ks-home-hero-slider wow' -and $slide.IndexOf('ks-home-hero-content') -gt $slide.IndexOf('</a>'))
+            ([regex]::Matches($actions, '<a ')).Count -eq 1 -and $actions.Contains('SafeText(Eval("CtaText"))') -and
+            $hero -notmatch 'ks-home-hero-slider wow' -and $slide.IndexOf('ks-home-hero-content') -gt $slide.IndexOf('BannerMediaCloseTag('))
 }
 # S03 via i riquadri di solo testo: tutti i settori scelti nella griglia dei reparti.
 function Test-Departments([string]$a, [string]$v) {
@@ -120,7 +121,7 @@ function Detected([bool]$stillPasses, [string]$code) { Check (-not $stillPasses)
 $guide = Get-Section $aspx 'KsLocalAiSearch130'
 $m = $aspx.Replace($guide, '').Replace('    <section id="HomeIntroSection"', ($guide + "`n`n    <section id=`"HomeIntroSection`""))
 Detected (Test-Order $m) 'M01 guide back second'
-Detected (Test-Hero (Mutate $aspx 'class="ks-home-hero-media"' 'class="img-style ks-home-hero-media position-absolute top-0 start-0 w-100"' 'M02')) 'M02 absolute link back'
+Detected (Test-Hero (Mutate $aspx '"ks-home-hero-media") %>' '"img-style ks-home-hero-media position-absolute top-0 start-0 w-100") %>' 'M02')) 'M02 absolute link back'
 Detected (Test-Hero (Mutate $aspx '<img <%# HeroImageSizeAttributes(Eval("Image")) %>' '<img width="800" height="794"' 'M03')) 'M03 fixed fake size back'
 Detected (Test-Departments ($aspx + '<section id="HomeCollectionSection"') $vb) 'M04 secondary tiles back'
 Detected (Test-Departments $aspx (Mutate $vb 'result.MainSectors.AddRange(sectors)' 'result.MainSectors.AddRange(sectors.GetRange(0, Math.Min(12, sectors.Count)))' 'M05')) 'M05 departments grid capped at 12'
