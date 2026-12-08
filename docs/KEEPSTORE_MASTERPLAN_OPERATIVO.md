@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SETTORI-LIST-STARTUP-1A — 09/12/2026 — SOURCE (un sito nuovo non va piu in errore all'avvio per la lista dei settori)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Sul sito nuovo del PO la prima pagina di ogni visitatore dava `ArgumentOutOfRangeException` in `Settore.controllaSottoLivelli` (chiamata da `Page_Init` del master): la lista raggruppava per nome e leggeva l'ultimo figlio di un nodo senza figli. Bastano due categorie (o tipologie) omonime adiacenti senza articoli. La lista era scritta in sessione e mai letta (il menu viene da `CatalogMenuProvider`, che raggruppa per id).
+**Fatto.** Tolte le tre righe da `Page.master.vb`; cancellate `App_Code/Settore.vb`, `Categoria.vb`, `SottoLivello.vb` (anche la connessione mai chiusa con zero righe). Rilascio: master e cancellazioni sempre insieme.
+**Prove.** `Test-SettoriListStartup` (LAB, guardia): settore di prova con due categorie omonime e una senza nome; codice della stable in errore con la firma nel registro eventi, codice nuovo 200 con lo stesso menu; righe e `AUTO_INCREMENT` rimessi. Gate sulla copia pulita (precompilazione).
+**Revisioni.** ChatGPT: secondo percorso (tipologie omonime), test con attesa su pagina col master, `AUTO_INCREMENT` e firma del mutante (accolti). Opus: connessione aperta, `Ordinamento` di prova unico (9999 gia usato), uscita di git in S3 (accolti); interruttore `Abilitato` (scartato: prima/dopo basta).
+**Limiti.** Sito del PO non provato direttamente (stessa causa riprodotta sul LAB); etichetta vuota nel menu per categorie senza nome. Errore `KeepStoreDescriptionHtml` su taikun e webaffare: pubblicazione parziale, manca `App_Code/KeepStoreDescriptionHtml.vb`.
+
 ## QUERY-VALIDATION-OTHER-PAGES-1A — 08/12/2026 — SOURCE (ponti e consenso anche con query sporche)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `search_complete`, `cambiapassword` e `pay_your_orders` con `<script>` nella query o nel corpo davano 302 a `InternalError.htm` (POST con query e corpo sporchi: 500); `pay_your_orders` mandava 237 KB di pagina dietro al 302; `consent.aspx` e `KeepStoreFeedService` leggevano query e modulo convalidati.

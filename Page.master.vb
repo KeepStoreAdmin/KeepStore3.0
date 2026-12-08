@@ -1044,10 +1044,6 @@ Dim IvaTipo As Integer
         If Response.StatusCode = 421 Then Return
         SettaCatalogo()
 
-        If Me.Session.Item("ListaSettori") Is Nothing Then
-            Me.Session.Item("ListaSettori") = Settore.creaListaSettori()
-        End If
-
         Dim aziendaId As Integer = 0
         Integer.TryParse(Convert.ToString(Me.Session("AziendaID")), aziendaId)
         Dim dr As MySqlDataReader
