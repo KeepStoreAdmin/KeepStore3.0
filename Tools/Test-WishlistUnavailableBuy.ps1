@@ -118,27 +118,27 @@ if ($failures.Count -eq 0) {
 if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false)
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
+    # LAB-STOCK-FIXTURE-1B: lucchetto dei test LAB, poi fotografia e impostazione completa delle tre righe e ripristino esatto.
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @())) { exit 1 }
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabStockFixture.ps1')
     $uid = 5630; $loginId = 2154
-    $guard = "SELECT CONCAT(@@server_uuid, '|', (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'articoli_giacenze'), '|', (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'articoli_giacenze' AND EXTRA LIKE '%on update%')) AS ksval;"
-    $rowSql = "SELECT CONCAT(COUNT(*), '|', COALESCE(MAX(id),0), '|', COALESCE(MAX(Giacenza),''), '|', COALESCE(MAX(Impegnata),''), '|', COALESCE(MAX(Disponibilita),''), '|', COALESCE(MAX(InOrdine),'')) AS ksval FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId = $ArticleId;"
+    $ids = @($UnavailableArticleId, $ArticleId, $ControlArticleId)
+    if (@($ids | Select-Object -Unique).Count -ne 3) { throw 'LAB_ARTICLES_NOT_DISTINCT' }
+    $fx = Start-LabFixture
+    if ((Get-SqlCheckedScalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = $loginId;") -ne "$loginId|$uid") { throw 'LAB_TEST_USER_MISMATCH' }
+    # Il carrello di PROVA non deve contenere i tre articoli (un'aggiunta aggiornerebbe la riga esistente e L10 non la vedrebbe).
+    if ((Get-SqlCheckedScalar ("SELECT COUNT(*) AS ksval FROM carrello WHERE LoginId = $loginId AND ArticoliId IN (" + ($ids -join ',') + ');')) -ne '0') { throw 'LAB_TEST_CART_NOT_EMPTY' }
     $cartSql = "SELECT COALESCE(GROUP_CONCAT(CONCAT(id, ':', ArticoliId, ':', TCId, ':', Qnt) ORDER BY id SEPARATOR ';'), '') AS ksval FROM carrello WHERE LoginId = $loginId;"
-    $identity = Get-Scalar $guard
-    if ($identity -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10|0|0') { throw ('LAB_IDENTITY_OR_SIDE_EFFECTS ' + $identity) }
-    if ((Get-Scalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = $loginId;") -ne "$loginId|$uid") { throw 'LAB_TEST_USER_MISMATCH' }
-    $origRow = Get-Scalar $rowSql
-    $origParts = $origRow.Split('|')
-    if ($origParts.Count -ne 6 -or $origParts[0] -ne '1') { throw ('LAB_STOCK_ROW_NOT_UNIQUE ' + $origRow) }
-    $origI = $origParts[3]
-    $wlBefore = [int](Get-Scalar "SELECT COALESCE(MAX(id_wishlist),0) AS ksval FROM wishlist;")
-    $cartMax = [int](Get-Scalar "SELECT COALESCE(MAX(id),0) AS ksval FROM carrello;")
-    $cartOrig = Get-Scalar $cartSql
+    $wlBefore = [int](Get-SqlCheckedScalar "SELECT COALESCE(MAX(id_wishlist),0) AS ksval FROM wishlist;")
+    $cartMax = [int](Get-SqlCheckedScalar "SELECT COALESCE(MAX(id),0) AS ksval FROM carrello;")
+    $cartOrig = Get-SqlCheckedScalar $cartSql
     if ($wlBefore -le 0 -or $cartMax -le 0) { throw 'LAB_BASELINE_UNREADABLE' }
-    function Set-Impegnata([string]$value) {
-        if ((Get-Scalar $guard) -ne $identity) { throw 'LAB_GUARD_CHANGED' }
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET Impegnata = $value WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId = $ArticleId AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write
-    }
-    function New-Cart() { return (Get-Scalar "SELECT COALESCE(GROUP_CONCAT(CONCAT(ArticoliId, ':', TCId, ':', Qnt) ORDER BY id SEPARATOR ';'), '') AS ksval FROM carrello WHERE LoginId = $loginId AND id > $cartMax;") }
-    function Clear-NewCart() { $null = Invoke-Sql ("DELETE FROM carrello WHERE id > $cartMax AND LoginId = $loginId AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write }
+    $stock = Add-StockSnapshot $fx $ids
+    # Articolo principale: Giacenza 1; netto 0,5 / 1 / 0 secondo Impegnata (esaurito = Impegnata 1).
+    function Set-Impegnata([decimal]$value) { Set-StockRow $stock[$ArticleId] ([ordered]@{ Giacenza = 1; Impegnata = $value; InOrdine = 0 }) }
+    function New-Cart() { return (Get-SqlCheckedScalar "SELECT COALESCE(GROUP_CONCAT(CONCAT(ArticoliId, ':', TCId, ':', Qnt) ORDER BY id SEPARATOR ';'), '') AS ksval FROM carrello WHERE LoginId = $loginId AND id > $cartMax;") }
+    function Clear-NewCart() { $null = Invoke-SqlChecked ("DELETE FROM carrello WHERE id > $cartMax AND LoginId = $loginId AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write }
     function Get-Cards([string]$html) {
         $cards = @{}
         foreach ($c in @([regex]::Split($html, 'id="[^"]*_BT_Rimuovi_wishlist_\d+"') | Select-Object -Skip 1)) {
@@ -169,25 +169,28 @@ if ($Lab) {
         $f = New-FormFile $html $set
         try { return (Invoke-Http '/wishlist.aspx' $jar $f '/wishlist.aspx') } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
     }
-    $restored = $false
+    $restored = $false; $wlClean = $false; $cartClean = $false
     try {
-        $null = Invoke-Sql ("INSERT INTO wishlist (id_utente, id_articolo) VALUES ($uid, $UnavailableArticleId), ($uid, $ArticleId), ($uid, $ControlArticleId);") -Write
+        # Righe impostate per intero: 21959 netto 0, 20063 netto 4 (11 - 7), principale netto 0,5.
+        Set-StockRow $stock[$UnavailableArticleId] ([ordered]@{ Giacenza = 1; Impegnata = 1; InOrdine = 0 })
+        Set-StockRow $stock[$ControlArticleId] ([ordered]@{ Giacenza = 11; Impegnata = 7; InOrdine = 0 })
+        $null = Invoke-SqlChecked (Get-WishlistInsertSql $uid $ids) -Write
         $jar = Join-Path $tmp 'wl.txt'
         $null = Invoke-Login $jar $false
 
-        Set-Impegnata '0.5'
+        Set-Impegnata 0.5
         $p = Invoke-Http '/wishlist.aspx' $jar; $cards = Get-Cards $p.Body
         Check ($p.Status -eq 200 -and $cards.Count -ge 3) 'L01 wishlist con le tre schede'
         Check (Test-Off $cards[[string]$UnavailableArticleId]) 'L02 netto 0: pulsante, spunta e quantita spenti con Non disponibile'
         Check (Test-Off $cards[[string]$ArticleId]) 'L03 netto 0,5: spento'
         Check (Test-On $cards[[string]$ControlArticleId]) 'L04 controllo netto 4: acceso'
 
-        Set-Impegnata '0'
+        Set-Impegnata 0
         $p = Invoke-Http '/wishlist.aspx' $jar; $cards = Get-Cards $p.Body
         Check (Test-On $cards[[string]$ArticleId]) 'L05 netto 1: acceso'
 
         # Pagina vecchia: acceso quando disegnato, esaurito prima del clic.
-        Set-Impegnata $origI
+        Set-Impegnata 1
         $r = Post-Click $p.Body ([string]$ArticleId) '' $jar
         Check ($r.Status -eq 200 -and (Get-Alert $r.Body) -match 'Disponibilit. insufficiente') 'L06 pagina vecchia: messaggio di disponibilita con role alert'
         Check ((New-Cart) -eq '') 'L07 pagina vecchia: carrello invariato'
@@ -209,9 +212,9 @@ if ($Lab) {
         Clear-NewCart
 
         # Batch: controllo + articolo esaurito, spuntati con una pagina vecchia: tutto o niente, con messaggio.
-        Set-Impegnata '0'
+        Set-Impegnata 0
         $p = Invoke-Http '/wishlist.aspx' $jar; $cards = Get-Cards $p.Body
-        Set-Impegnata $origI
+        Set-Impegnata 1
         $mb = [Net.WebUtility]::HtmlDecode([regex]::Match($p.Body, 'name="([^"]*Selezione_Multipla)"').Groups[1].Value); $set = @{ $mb = 'Aggiungi selezionati al carrello' }
         $set[(Get-Name $cards[[string]$ControlArticleId] 'CheckBox_SelezioneMultipla')] = 'on'
         $set[(Get-Name $cards[[string]$ArticleId] 'CheckBox_SelezioneMultipla')] = 'on'
@@ -227,14 +230,15 @@ if ($Lab) {
         try { $r = Invoke-Http '/wishlist.aspx' $jar $f '/wishlist.aspx' } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
         Check ($r.Status -eq 200 -and (Get-Alert $r.Body) -match 'Quantit. non valida' -and (New-Cart) -eq '') 'L12 batch con quantita 1,5: messaggio e carrello invariato'
     } finally {
-        try { Set-Impegnata $origI } catch { Write-Host 'restore stock failed' }
-        $null = Invoke-Sql ("DELETE FROM wishlist WHERE id_wishlist > $wlBefore AND id_utente = $uid AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write
-        Clear-NewCart
-        $restored = ((Get-Scalar $rowSql) -eq $origRow -and (Get-Scalar $cartSql) -eq $cartOrig -and
-            (Get-Scalar "SELECT COUNT(*) AS ksval FROM wishlist WHERE id_wishlist > $wlBefore AND id_utente = $uid;") -eq '0' -and (Get-Scalar $guard) -eq $identity)
+        # Tre pulizie indipendenti: un errore in una non salta le altre.
+        try { $restored = Restore-LabFixture $fx } catch { $restored = $false }
+        try { $wlClean = Remove-WishlistTestRows $uid $wlBefore $ids } catch { $wlClean = $false }
+        try { Clear-NewCart; $cartClean = ((Get-SqlCheckedScalar $cartSql) -eq $cartOrig) } catch { $cartClean = $false }
         Close-LabSite
     }
-    Check $restored 'L13 ripristino: riga di giacenza, carrello e wishlist di PROVA come prima'
+    Check $restored 'L13 ripristino: righe di giacenza dei tre articoli identiche alla fotografia'
+    Check $wlClean 'L13b wishlist di PROVA: nessuna riga di prova rimasta'
+    Check $cartClean 'L13c carrello di PROVA come prima'
     foreach ($e in $e2e) { $failures.Add($e) }
 }
 

@@ -18,16 +18,20 @@ function Add-Check([bool]$condition, [string]$code) { if ($condition) { $script:
 
 # 1. Sorgente.
 $users = @('Test-AvailabilityFilterWholePiece.ps1', 'Test-AvailabilityFraction.ps1', 'Test-AvailabilityThreshold.ps1',
-    'Test-CatalogSearchAvailabilityScore.ps1', 'Test-WishlistStockDisplay.ps1')
+    'Test-CatalogSearchAvailabilityScore.ps1', 'Test-WishlistStockDisplay.ps1',
+    'Test-WishlistUnavailableBuy.ps1', 'Test-HomeCanonicalStock.ps1', 'Test-CompareHomeFractionBuy.ps1')
 function Test-FixtureOrder([string]$text) {
-    $lab = $text.IndexOf('if ($Lab) {')
+    # LAB-STOCK-FIXTURE-1B: le righe di commento non contano (una chiamata scritta solo in un commento non e una chiamata).
+    $code = (@($text -split "`r?`n" | Where-Object { -not $_.TrimStart().StartsWith('#') }) -join "`n")
+    $lab = $code.IndexOf('if ($Lab) {')
     if ($lab -lt 0) { return $false }
-    $body = $text.Substring($lab)
-    $enter = $body.IndexOf('if (-not (Enter-LabSiteTest -OwnFiles @())) { exit 1 }')
+    $body = $code.Substring($lab)
+    $em = [regex]::Match($body, 'if \(-not \(Enter-LabSiteTest -OwnFiles @\(\)( -SiteRoot \$LabSite)?\)\) \{ exit 1 \}')
+    $enter = if ($em.Success) { $em.Index } else { -1 }
     $start = $body.IndexOf('$fx = Start-LabFixture')
     $snap = $body.IndexOf('= Add-StockSnapshot $fx')
     if ($enter -lt 0 -or $start -lt $enter -or $snap -lt $start) { return $false }
-    foreach ($w in @('Set-StockRow $', 'Set-Visits $', ' -Write', 'Get-WishlistInsertSql')) {
+    foreach ($w in @('Set-StockRow $', 'Set-Visits $', ' -Write', 'Get-WishlistInsertSql', 'Add-OwnedStockRow $')) {
         $i = $body.IndexOf($w)
         if ($i -ge 0 -and $i -lt $snap) { return $false }
     }
@@ -35,7 +39,7 @@ function Test-FixtureOrder([string]$text) {
     $restore = $body.IndexOf('Restore-LabFixture $fx', [Math]::Max($fin, 0))
     if ($fin -lt 0 -or $restore -lt 0) { return $false }
     # Nessuna lettura o scrittura SQL senza controllo dell'uscita, nessun valore della fixture pinnato.
-    foreach ($bad in @('Get-Scalar ', 'Invoke-Sql (', 'LAB_FIXTURE_CHANGED', 'id = 32532')) { if ($body.Contains($bad)) { return $false } }
+    foreach ($bad in @('Get-Scalar ', 'Invoke-Sql (', 'Invoke-LabSql', 'LAB_FIXTURE_CHANGED', 'id = 32532')) { if ($body.Contains($bad)) { return $false } }
     return $true
 }
 foreach ($u in $users) {
@@ -49,6 +53,9 @@ if ($thr.Contains($enterLine) -and $thr.Contains($snapLine)) {
     $moved = $thr.Replace($enterLine, '').Replace($snapLine, $snapLine + $enterLine)
     Add-Check (-not (Test-FixtureOrder $moved)) 'M6 lucchetto dopo la fotografia: respinto'
 } else { $failures.Add('MUTATION_ANCHOR_MISSING M6') }
+if ($thr.Contains($enterLine)) {
+    Add-Check (-not (Test-FixtureOrder ($thr.Replace($enterLine, '    # ' + $enterLine.TrimStart())))) 'M7 lucchetto scritto solo in un commento: respinto'
+} else { $failures.Add('MUTATION_ANCHOR_MISSING M7') }
 $helperPath = Join-Path $PSScriptRoot 'KeepStoreLabStockFixture.ps1'
 $helper = [IO.File]::ReadAllText($helperPath)
 Add-Check (-not [regex]::IsMatch($helper, '[^\x00-\x7F]')) 'S02 aiuto solo ASCII'
@@ -68,7 +75,10 @@ if ($Lab) {
     $printSql = "SELECT CONCAT_WS('|', id, QUOTE(Giacenza), QUOTE(InOrdine), QUOTE(Disponibilita), QUOTE(Impegnata), QUOTE(ScortaMinima), TCid) AS ksval FROM articoli_giacenze WHERE ArticoliId = $art AND MagazziniId = 1 AND TCId = -1;"
     $visitSql = 'SELECT QUOTE(visite) AS ksval FROM articoli WHERE id = 21070;'
     $wlSql = "SELECT COUNT(*) AS ksval FROM wishlist WHERE id_utente = $uid;"
-    $print0 = Get-SqlCheckedScalar $printSql; $visit0 = Get-SqlCheckedScalar $visitSql; $wl0 = Get-SqlCheckedScalar $wlSql
+    # LAB-STOCK-FIXTURE-1B: righe di prova di 20063 nel magazzino 2 e righe con la sentinella (devono essere 0 prima e dopo).
+    $ownSql = "SELECT CONCAT((SELECT COUNT(*) FROM articoli_giacenze WHERE ArticoliId = $art AND MagazziniId = 2), '|', (SELECT COUNT(*) FROM articoli_giacenze WHERE ScortaMinima <=> '4242.42424')) AS ksval;"
+    $print0 = Get-SqlCheckedScalar $printSql; $visit0 = Get-SqlCheckedScalar $visitSql; $wl0 = Get-SqlCheckedScalar $wlSql; $own0 = Get-SqlCheckedScalar $ownSql
+    if ($own0 -ne '0|0') { throw ('LAB_OWNED_BASELINE ' + $own0) }
     $fake = Join-Path $tmp 'fake-client.ps1'
     [IO.File]::WriteAllText($fake, "param([string]`$SqlFile, [switch]`$Write)`r`nWrite-Output 'ksval'`r`nWrite-Output '1'`r`nexit 3`r`n", $utf8)
 
@@ -102,6 +112,35 @@ if ($Lab) {
             $null = Start-LabFixture
             (Get-SqlCheckedScalar $printSql) -eq $print0 -and -not [IO.File]::Exists($journal)
         }
+        'S6' = {
+            # Riga di prova inserita (magazzino 2) e tolta dal ripristino; la riga canonica resta com'era.
+            $fx = Start-LabFixture; $id = Add-OwnedStockRow $fx $art 2 -1 ([ordered]@{ Giacenza = 5; Disponibilita = 5 })
+            $mid = Get-SqlCheckedScalar "SELECT COUNT(*) AS ksval FROM articoli_giacenze WHERE id = $id AND ArticoliId = $art AND MagazziniId = 2 AND Giacenza <=> '5' AND ScortaMinima <=> '4242.42424';"
+            $ok = Restore-LabFixture $fx
+            $mid -eq '1' -and $ok -and (Get-SqlCheckedScalar $ownSql) -eq '0|0' -and (Get-SqlCheckedScalar $printSql) -eq $print0 -and -not [IO.File]::Exists($journal)
+        }
+        'S7' = {
+            # Una riga gia presente non si adotta: ci si ferma, e il ripristino toglie solo la riga del primo inserimento.
+            $fx = Start-LabFixture; $null = Add-OwnedStockRow $fx $art 2 -1 ([ordered]@{ Giacenza = 3 })
+            $refused = $false
+            try { $fx2 = New-Object Collections.Generic.List[object]; $null = Add-OwnedStockRow $fx2 $art 2 -1 ([ordered]@{ Giacenza = 4 }) } catch { $refused = ([string]$_ -match 'LAB_OWNED_ROW_EXISTS') }
+            $two = Get-SqlCheckedScalar "SELECT COUNT(*) AS ksval FROM articoli_giacenze WHERE ArticoliId = $art AND MagazziniId = 2;"
+            $ok = Restore-LabFixture $fx
+            $refused -and $two -eq '1' -and $ok -and (Get-SqlCheckedScalar $ownSql) -eq '0|0'
+        }
+        'S8' = {
+            # Processo interrotto dopo l'INSERT: il prossimo avvio toglie la riga di prova dal diario.
+            $fx = Start-LabFixture; $null = Add-OwnedStockRow $fx $art 2 -1 ([ordered]@{ Giacenza = 5 })
+            $null = Start-LabFixture
+            (Get-SqlCheckedScalar $ownSql) -eq '0|0' -and -not [IO.File]::Exists($journal)
+        }
+        'S9' = {
+            # La riga canonica (magazzino 1, TCId -1) non si inserisce ne si cancella come riga di prova.
+            $fx = Start-LabFixture
+            $refused = $false; try { $null = Add-OwnedStockRow $fx $art 1 -1 ([ordered]@{ Giacenza = 5 }) } catch { $refused = ([string]$_ -match 'LAB_OWNED_CANONICAL_ROW|LAB_OWNED_ROW_EXISTS') }
+            $entry = [pscustomobject]@{ Table = 'articoli_giacenze'; Id = 0; Article = $art; Assign = 'OWNED MagazziniId=1 TCId=-1' }
+            $refused -and -not (Restore-FixtureEntries @($entry)) -and (Get-SqlCheckedScalar $printSql) -eq $print0 -and (Restore-LabFixture $fx)
+        }
     }
     $mutants = [ordered]@{
         'M1' = @('S1', 'Invoke-SqlChecked ("UPDATE $($e.Table) SET $($e.Assign) WHERE', 'Invoke-SqlChecked ("UPDATE $($e.Table) SET Giacenza = 11, Impegnata = 7 WHERE', 'ripristino a valori fissi')
@@ -109,6 +148,9 @@ if ($Lab) {
         'M3' = @('S3', ") x WHERE @@server_uuid = '`$(`$script:FixtureLabUuid)';", ') x;', 'INSERT senza guardia UUID')
         'M4' = @('S4', "-ne '1') { throw ('LAB_SET_FAILED '", "-eq 'mai') { throw ('LAB_SET_FAILED '", 'impostazione senza rilettura')
         'M5' = @('S5', 'if ([IO.File]::Exists($script:FixtureJournal)) {', 'if ($false) {', 'diario ignorato')
+        'M8' = @('S8', "            if (`$owned.Success) {`r`n                # Riga di prova", "            if (`$false) {`r`n                # Riga di prova", 'ripristino delle righe di prova ignorato')
+        'M9' = @('S7', "-ne '0') { throw ('LAB_OWNED_ROW_EXISTS '", "-eq 'mai') { throw ('LAB_OWNED_ROW_EXISTS '", 'riga gia presente adottata')
+        'M10' = @('S9', "-and -not (`$owned.Groups[1].Value -eq '1' -and `$owned.Groups[2].Value -eq '-1'))", ')', 'riga canonica ammessa come riga di prova')
     }
     try {
         foreach ($k in $scenarios.Keys) {
@@ -131,11 +173,11 @@ if ($Lab) {
         try {
             $null = Start-LabFixture
             $final = ((Get-SqlCheckedScalar $printSql) -eq $print0 -and (Get-SqlCheckedScalar $visitSql) -eq $visit0 -and
-                (Get-SqlCheckedScalar $wlSql) -eq $wl0 -and -not [IO.File]::Exists($journal))
+                (Get-SqlCheckedScalar $wlSql) -eq $wl0 -and (Get-SqlCheckedScalar $ownSql) -eq '0|0' -and -not [IO.File]::Exists($journal))
         } catch { $final = $false }
         Close-LabSite
     }
-    Add-Check $final 'L06 alla fine: riga di 20063, visite di 21070 e wishlist di PROVA come all''inizio, nessun diario'
+    Add-Check $final 'L06 alla fine: riga di 20063, visite di 21070 e wishlist di PROVA come all''inizio, nessuna riga di prova, nessun diario'
 }
 
 if ($passes -eq 0) { $failures.Add('ZERO_CHECKS nessun controllo eseguito') }

@@ -86,18 +86,25 @@ if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false)
     # Il file condiviso ridefinisce Check (scrive in $e2e): da qui i controlli LAB vanno in $e2e e si contano alla fine.
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
-    $guard = '1167ebae-d0c0-11f1-b348-9c7bef540c10'
-    if ((Get-Scalar ("SELECT CONCAT(@@server_uuid, '|', (SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = DATABASE() AND event_object_table = 'articoli_giacenze'), '|', (SELECT COUNT(*) FROM magazzini WHERE id = 2), '|', (SELECT CONCAT(DispoTipo, ':', DispoMinima) FROM aziende WHERE id = 1)) AS ksval;")) -ne ($guard + '|0|1|2:5')) { throw 'LAB_GUARD_FAILED (uuid|trigger|magazzino 2|DispoTipo:DispoMinima)' }
-    if ((Get-Scalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = 2154;") -ne '2154|5630') { throw 'LAB_TEST_USER_MISMATCH' }
-    $state = "SELECT CONCAT(COUNT(*), '|', COALESCE(GROUP_CONCAT(CONCAT(id, ':', MagazziniId, ':', COALESCE(TCid, 'N'), ':', Giacenza, ':', COALESCE(Impegnata, 'N'), ':', COALESCE(InOrdine, 'N'), ':', COALESCE(Disponibilita, 'N'), ':', COALESCE(ScortaMinima, 'N')) ORDER BY id SEPARATOR ';'), '')) AS ksval FROM articoli_giacenze WHERE ArticoliId = $ArticleId;"
-    # Fissati dai dati del LAB (letti): una sola riga, magazzino 1, netto 0, 32 in arrivo, nessuna riga nel magazzino 2.
-    $orig = Get-Scalar $state
-    if ($orig -notmatch '^1\|\d+:1:-1:1\.00000:1\.00000:32\.00000:') { throw ('LAB_FIXTURE_CHANGED ' + $orig) }
-    $canonicalId = $orig.Split('|')[1].Split(':')[0]
+    # LAB-STOCK-FIXTURE-1B: lucchetto dei test LAB, fotografia della riga canonica impostata per intero, righe di prova possedute
+    # (diario prima dell'INSERT, sentinella, id oltre il massimo): niente pin dei valori del database, niente ripristino fisso.
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @() -SiteRoot $LabSite)) { exit 1 }
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabStockFixture.ps1')
+    $fx = Start-LabFixture
+    if ((Get-SqlCheckedScalar "SELECT CONCAT((SELECT COUNT(*) FROM magazzini WHERE id = 2), '|', (SELECT CONCAT(DispoTipo, ':', DispoMinima) FROM aziende WHERE id = 1)) AS ksval;") -ne '1|2:5') { throw 'LAB_GUARD_FAILED (magazzino 2|DispoTipo:DispoMinima)' }
+    if ((Get-SqlCheckedScalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = 2154;") -ne '2154|5630') { throw 'LAB_TEST_USER_MISMATCH' }
+    $state = "SELECT CONCAT(COUNT(*), '|', COALESCE(GROUP_CONCAT(CONCAT(id, ':', MagazziniId, ':', COALESCE(TCid, 'N'), ':', QUOTE(Giacenza), ':', QUOTE(Impegnata), ':', QUOTE(InOrdine), ':', QUOTE(Disponibilita), ':', QUOTE(ScortaMinima)) ORDER BY id SEPARATOR ';'), '')) AS ksval FROM articoli_giacenze WHERE ArticoliId = $ArticleId;"
+    $orig = Get-SqlCheckedScalar $state
+    $stock = Add-StockSnapshot $fx @($ArticleId)
+    $canonical = $stock[$ArticleId]
+    # InOrdine 900 (sopra ogni altro articolo del LAB): 18503 entra sempre nella finestra del gruppo In arrivo; la scheda deve mostrarlo.
+    function Set-Canonical([decimal]$impegnata) { Set-StockRow $canonical ([ordered]@{ Giacenza = 1; Impegnata = $impegnata; InOrdine = 900; Disponibilita = 0 }) }
     # Schede HOME dell'articolo (tutte le occorrenze): pulsante del carrello e testo della disponibilita. Le schede "In arrivo"
-    # cambiano a ogni caricamento: si ricarica finche l'articolo compare (al massimo 15 volte).
+    # cambiano a ogni caricamento (finestra mescolata): si ricarica finche l'articolo compare, al massimo 40 volte. Se non compare
+    # l'esito e HOME_NON_OSSERVATO, un fallimento (mai un PASS sul vuoto).
     function Get-HomeCards([string]$jar) {
-        for ($try = 1; $try -le 15; $try++) {
+        for ($try = 1; $try -le 40; $try++) {
             $page = Invoke-Http '/' $jar
             $starts = @([regex]::Matches($page.Body, "<div class='card-product[ ']") | ForEach-Object { $_.Index })
             $cards = @()
@@ -113,44 +120,38 @@ if ($Lab) {
         }
         return @()
     }
-    function Show([object[]]$cards) { return (($cards | ForEach-Object { $_.Tag + '/' + $_.Buy + '/' + $_.Aria }) -join ' ; ') }
+    function Show([object[]]$cards) { if ($cards.Count -eq 0) { return 'HOME_NON_OSSERVATO' }; return (($cards | ForEach-Object { $_.Tag + '/' + $_.Buy + '/' + $_.Aria }) -join ' ; ') }
     $guestJar = Join-Path $tmp 'guest.txt'; [IO.File]::WriteAllText($guestJar, '')
     $userJar = Join-Path $tmp 'user.txt'
-    $back = ''
-    $ownedId = '0'
-    $ownedZeroId = '0'
+    $back = ''; $restored = $false
     try {
-        $null = Invoke-Sql ("INSERT INTO articoli_giacenze (MagazziniId, ArticoliId, Giacenza, Impegnata, InOrdine, Disponibilita, ScortaMinima, TCid) SELECT 2, $ArticleId, 5, 0, 0, 5, 0, -1 FROM DUAL WHERE @@server_uuid = '$guard' AND NOT EXISTS (SELECT 1 FROM articoli_giacenze WHERE ArticoliId = $ArticleId AND MagazziniId = 2);") -Write
-        $ownedId = Get-Scalar "SELECT COALESCE(MAX(id), 0) AS ksval FROM articoli_giacenze WHERE ArticoliId = $ArticleId AND MagazziniId = 2;"
-        Check ($ownedId -ne '0' -and (Get-Scalar $state).StartsWith('2|')) ('L01 riga di prova nel magazzino 2 inserita (id ' + $ownedId + ')')
+        Set-Canonical 1
+        $ownedId = Add-OwnedStockRow $fx $ArticleId 2 -1 ([ordered]@{ Giacenza = 5; Impegnata = 0; InOrdine = 0; Disponibilita = 5 })
+        Check ((Get-SqlCheckedScalar $state).StartsWith('2|')) ('L01 riga di prova nel magazzino 2 inserita (id ' + $ownedId + ')')
         $null = Invoke-Login $userJar $false
         # Caso negativo: 5 pezzi solo nel magazzino 2, netto 0 nel magazzino 1. Nessun pulsante, nessun numero del magazzino 2.
         $g = @(Get-HomeCards $guestJar)
         Check ($g.Count -gt 0 -and @($g | Where-Object { $_.Buy }).Count -eq 0) ('L02 ospite: 18503 senza pulsante del carrello (' + (Show $g) + ')')
         $u = @(Get-HomeCards $userJar)
-        Check ($u.Count -gt 0 -and @($u | Where-Object { $_.Buy }).Count -eq 0 -and @($u | Where-Object { $_.Aria -notlike 'Disponibili: 0. Impegnati: 1. *' }).Count -eq 0) ('L03 loggato: senza pulsante e con i numeri del magazzino 1 (' + (Show $u) + ')')
+        Check ($u.Count -gt 0 -and @($u | Where-Object { $_.Buy }).Count -eq 0 -and @($u | Where-Object { $_.Aria -notlike 'Disponibili: 0. Impegnati: 1. In arrivo: 900. *' }).Count -eq 0) ('L03 loggato: senza pulsante e con i numeri del magazzino 1 (' + (Show $u) + ')')
         # Caso positivo: netto 1 nel magazzino 1 (impegnata 0), riga del magazzino 2 ancora presente. Pulsante e numeri del magazzino 1.
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET Impegnata = 0 WHERE id = $canonicalId AND ArticoliId = $ArticleId AND MagazziniId = 1 AND @@server_uuid = '$guard';") -Write
+        Set-Canonical 0
         $u = @(Get-HomeCards $userJar)
-        Check ($u.Count -gt 0 -and @($u | Where-Object { -not $_.Buy }).Count -eq 0 -and @($u | Where-Object { $_.Aria -notlike 'Disponibili: 1. Impegnati: 0. *' }).Count -eq 0) ('L04 loggato, netto 1 nel magazzino 1: pulsante e numeri del magazzino 1 (' + (Show $u) + ')')
+        Check ($u.Count -gt 0 -and @($u | Where-Object { -not $_.Buy }).Count -eq 0 -and @($u | Where-Object { $_.Aria -notlike 'Disponibili: 1. Impegnati: 0. In arrivo: 900. *' }).Count -eq 0) ('L04 loggato, netto 1 nel magazzino 1: pulsante e numeri del magazzino 1 (' + (Show $u) + ')')
         $g = @(Get-HomeCards $guestJar)
         Check ($g.Count -gt 0 -and @($g | Where-Object { -not $_.Buy }).Count -eq 0) ('L05 ospite, netto 1 nel magazzino 1: pulsante (' + (Show $g) + ')')
         # Caso TCId 0: 5 pezzi nel magazzino 1 su TCId 0, netto 0 su -1. Il pulsante invierebbe -1: nessuna scheda acquistabile.
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET Impegnata = 1 WHERE id = $canonicalId AND ArticoliId = $ArticleId AND MagazziniId = 1 AND @@server_uuid = '$guard';") -Write
-        $null = Invoke-Sql ("INSERT INTO articoli_giacenze (MagazziniId, ArticoliId, Giacenza, Impegnata, InOrdine, Disponibilita, ScortaMinima, TCid) SELECT 1, $ArticleId, 5, 0, 0, 5, 0, 0 FROM DUAL WHERE @@server_uuid = '$guard' AND NOT EXISTS (SELECT 1 FROM articoli_giacenze WHERE ArticoliId = $ArticleId AND MagazziniId = 1 AND TCid = 0);") -Write
-        $ownedZeroId = Get-Scalar "SELECT COALESCE(MAX(id), 0) AS ksval FROM articoli_giacenze WHERE ArticoliId = $ArticleId AND MagazziniId = 1 AND TCid = 0;"
+        Set-Canonical 1
+        $ownedZeroId = Add-OwnedStockRow $fx $ArticleId 1 0 ([ordered]@{ Giacenza = 5; Impegnata = 0; InOrdine = 0; Disponibilita = 5 })
         $u = @(Get-HomeCards $userJar)
-        Check ($ownedZeroId -ne '0' -and @($u | Where-Object { $_.Buy }).Count -eq 0 -and @($u | Where-Object { $_.Aria -notlike 'Disponibili: 0. Impegnati: 1. *' }).Count -eq 0) ('L07 loggato, 5 pezzi su TCId 0: nessun pulsante, numeri della riga -1 (' + (Show $u) + ')')
+        Check ($u.Count -gt 0 -and @($u | Where-Object { $_.Buy }).Count -eq 0 -and @($u | Where-Object { $_.Aria -notlike 'Disponibili: 0. Impegnati: 1. In arrivo: 900. *' }).Count -eq 0) ('L07 loggato, 5 pezzi su TCId 0 (id ' + $ownedZeroId + '): nessun pulsante, numeri della riga -1 (' + (Show $u) + ')')
     } finally {
-        # Solo le righe del test: la riga di prova (per id) e l'impegnata della riga canonica.
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET Impegnata = 1 WHERE id = $canonicalId AND ArticoliId = $ArticleId AND MagazziniId = 1 AND @@server_uuid = '$guard';") -Write
-        if ($ownedZeroId -ne '0' -and $ownedZeroId -ne '') { $null = Invoke-Sql ("DELETE FROM articoli_giacenze WHERE id = $ownedZeroId AND ArticoliId = $ArticleId AND MagazziniId = 1 AND TCid = 0 AND @@server_uuid = '$guard';") -Write }
-        if ($ownedId -ne '0' -and $ownedId -ne '') { $null = Invoke-Sql ("DELETE FROM articoli_giacenze WHERE id = $ownedId AND ArticoliId = $ArticleId AND MagazziniId = 2 AND @@server_uuid = '$guard';") -Write }
-        $back = Get-Scalar $state
+        # Riga canonica dalla fotografia, righe di prova cancellate per i loro segni; poi il confronto di tutte le righe di 18503.
+        try { $restored = Restore-LabFixture $fx } catch { $restored = $false }
+        try { $back = Get-SqlCheckedScalar $state } catch { $back = '' }
         Close-LabSite
-        if ($back -ne $orig) { throw ('LAB_RESTORE_FAILED ' + $back + ' atteso ' + $orig) }
     }
-    Check ($back -eq $orig) ('L06 righe di 18503 di nuovo identiche (' + $orig + ')')
+    Check ($restored -and $back -eq $orig) ('L06 righe di 18503 di nuovo identiche (' + $orig + ')')
     $passes = $sourcePasses + 7 - $e2e.Count
     foreach ($e in $e2e) { $failures.Add($e) }
 }

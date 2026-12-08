@@ -7,6 +7,9 @@
 #   try { Set-StockRow $g[20063] ([ordered]@{ Giacenza = 11; Impegnata = 7; InOrdine = 30 }); ... }
 #   finally { $restored = Restore-LabFixture $fx }             # vero solo se ogni riga e di nuovo identica; poi il diario sparisce
 # Ogni scrittura porta la guardia @@server_uuid del LAB; ogni chiamata SQL controlla l'uscita del client. Solo ASCII.
+# LAB-STOCK-FIXTURE-1B: righe di prova inserite (Add-OwnedStockRow, mai magazzino 1 / TCId -1): intenzione nel diario PRIMA
+# dell'INSERT, riga marcata con ScortaMinima = sentinella e id oltre il massimo letto prima; il ripristino la cancella solo con tutti
+# questi segni ed e idempotente (vale anche se l'INSERT non e avvenuto).
 
 $script:FixtureLabUuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10'
 $script:FixtureJournal = 'C:\Temp\KeepStoreLabStockFixture.pending.txt'
@@ -15,6 +18,8 @@ $script:FixtureColumns = @{
     'articoli' = @('visite')
 }
 $script:FixtureAssignPattern = "^[A-Za-z]+ = ('-?[0-9]+(\.[0-9]+)?'|NULL)(, [A-Za-z]+ = ('-?[0-9]+(\.[0-9]+)?'|NULL))*$"
+$script:FixtureOwnedPattern = '^OWNED MagazziniId=([0-9]+) TCId=(-?[0-9]+)$'
+$script:FixtureOwnedSentinel = '4242.42424'
 
 # Come Invoke-Sql di KeepStoreLabSiteHttp.ps1, ma si ferma se il client SQL esce con un codice diverso da 0.
 function Invoke-SqlChecked([string]$sql, [switch]$Write) {
@@ -28,8 +33,8 @@ function Invoke-SqlChecked([string]$sql, [switch]$Write) {
     if ($code -ne 0) { throw ('LAB_SQL_FAILED exit=' + $code) }
     return @($o)
 }
-function Get-SqlCheckedScalar([string]$sql) {
-    $o = @(Invoke-SqlChecked $sql)
+function Get-SqlCheckedScalar([string]$sql, [switch]$Write) {
+    $o = @(Invoke-SqlChecked $sql -Write:$Write)
     for ($i = 0; $i -lt $o.Count - 1; $i++) { if ([string]$o[$i] -eq 'ksval') { return ([string]$o[$i + 1]).Trim() } }
     throw 'LAB_SQL_NO_VALUE'
 }
@@ -43,6 +48,8 @@ function Get-FixtureEqualSql([string]$assign) { return '(' + $assign.Replace(' =
 
 function Test-FixtureEntry($e) {
     if (-not $script:FixtureColumns.ContainsKey($e.Table)) { return $false }
+    $owned = [regex]::Match($e.Assign, $script:FixtureOwnedPattern)
+    if ($owned.Success) { return ($e.Table -eq 'articoli_giacenze' -and -not ($owned.Groups[1].Value -eq '1' -and $owned.Groups[2].Value -eq '-1')) }
     if ($e.Assign -notmatch $script:FixtureAssignPattern) { return $false }
     foreach ($part in $e.Assign.Split(',')) { if ($script:FixtureColumns[$e.Table] -notcontains $part.Trim().Split(' ')[0]) { return $false } }
     return $true
@@ -50,7 +57,10 @@ function Test-FixtureEntry($e) {
 
 function Write-FixtureJournal($fx) {
     $lines = @($fx | ForEach-Object { $_.Table + '|' + $_.Id + '|' + $_.Article + '|' + $_.Assign })
-    [IO.File]::WriteAllLines($script:FixtureJournal, [string[]]$lines, (New-Object Text.ASCIIEncoding))
+    # File temporaneo e poi sostituzione: un processo ucciso a meta scrittura non lascia un diario troncato.
+    $part = $script:FixtureJournal + '.part'
+    [IO.File]::WriteAllLines($part, [string[]]$lines, (New-Object Text.ASCIIEncoding))
+    if ([IO.File]::Exists($script:FixtureJournal)) { [IO.File]::Replace($part, $script:FixtureJournal, [NullString]::Value) } else { [IO.File]::Move($part, $script:FixtureJournal) }
 }
 
 function Restore-FixtureEntries($entries) {
@@ -58,6 +68,14 @@ function Restore-FixtureEntries($entries) {
     foreach ($e in $entries) {
         try {
             if (-not (Test-FixtureEntry $e)) { throw 'LAB_FIXTURE_ENTRY_INVALID' }
+            $owned = [regex]::Match($e.Assign, $script:FixtureOwnedPattern)
+            if ($owned.Success) {
+                # Riga di prova: si cancella solo con articolo, magazzino, TCId, id oltre il massimo letto prima e sentinella; mai la canonica.
+                $ownWhere = "ArticoliId = $($e.Article) AND MagazziniId = $($owned.Groups[1].Value) AND TCId = $($owned.Groups[2].Value) AND id > $($e.Id) AND NOT (MagazziniId = 1 AND TCId = -1)"
+                $null = Invoke-SqlChecked ("DELETE FROM articoli_giacenze WHERE $ownWhere AND ScortaMinima <=> '$($script:FixtureOwnedSentinel)' AND @@server_uuid = '$($script:FixtureLabUuid)';") -Write
+                if ((Get-SqlCheckedScalar "SELECT COUNT(*) AS ksval FROM articoli_giacenze WHERE $ownWhere;") -ne '0') { $ok = $false }
+                continue
+            }
             $where = Get-FixtureWhere $e
             $null = Invoke-SqlChecked ("UPDATE $($e.Table) SET $($e.Assign) WHERE $where AND @@server_uuid = '$($script:FixtureLabUuid)';") -Write
             if ((Get-SqlCheckedScalar ("SELECT COUNT(*) AS ksval FROM $($e.Table) WHERE $where AND " + (Get-FixtureEqualSql $e.Assign) + ';')) -ne '1') { $ok = $false }
@@ -70,6 +88,7 @@ function Restore-FixtureEntries($entries) {
 function Start-LabFixture {
     if ((Get-SqlCheckedScalar 'SELECT @@server_uuid AS ksval;') -ne $script:FixtureLabUuid) { throw 'LAB_IDENTITY' }
     if ((Get-SqlCheckedScalar "SELECT COUNT(*) AS ksval FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'articoli_giacenze';") -ne '0') { throw 'LAB_TRIGGERS_PRESENT' }
+    if ((Get-SqlCheckedScalar "SELECT COUNT(*) AS ksval FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'articoli_giacenze' AND LOWER(EXTRA) LIKE '%on update%';") -ne '0') { throw 'LAB_ON_UPDATE_COLUMNS' }
     if ([IO.File]::Exists($script:FixtureJournal)) {
         $pending = @([IO.File]::ReadAllLines($script:FixtureJournal) | Where-Object { $_ -ne '' } | ForEach-Object {
             $p = $_.Split('|')
@@ -102,6 +121,28 @@ function Add-FixtureEntries($fx, [string]$table, [string]$keySql, [int[]]$articl
     return $byArticle
 }
 function Add-StockSnapshot($fx, [int[]]$articleIds) { return (Add-FixtureEntries $fx 'articoli_giacenze' 'ArticoliId' $articleIds) }
+
+# Riga di prova nuova (mai magazzino 1 / TCId -1): se una riga per articolo, magazzino e TCId c'e gia ci si ferma (mai adottarla).
+# L'intenzione va nel diario prima dell'INSERT; l'id si legge nella stessa chiamata (stessa sessione) e deve superare il massimo letto prima.
+function Add-OwnedStockRow($fx, [int]$article, [int]$warehouse, [int]$tcid, $values) {
+    if ($warehouse -eq 1 -and $tcid -eq -1) { throw 'LAB_OWNED_CANONICAL_ROW' }
+    $key = "ArticoliId = $article AND MagazziniId = $warehouse AND TCId = $tcid"
+    if ((Get-SqlCheckedScalar "SELECT COUNT(*) AS ksval FROM articoli_giacenze WHERE $key;") -ne '0') { throw ('LAB_OWNED_ROW_EXISTS ' + $article + '/' + $warehouse + '/' + $tcid) }
+    $max = [int](Get-SqlCheckedScalar 'SELECT COALESCE(MAX(id), 0) AS ksval FROM articoli_giacenze;')
+    $fx.Add([pscustomobject]@{ Table = 'articoli_giacenze'; Id = $max; Article = $article; Assign = "OWNED MagazziniId=$warehouse TCId=$tcid" })
+    Write-FixtureJournal $fx
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $cols = @('MagazziniId', 'ArticoliId', 'TCid', 'ScortaMinima'); $vals = @([string]$warehouse, [string]$article, [string]$tcid, "'$($script:FixtureOwnedSentinel)'")
+    foreach ($k in $values.Keys) {
+        if (@('Giacenza', 'InOrdine', 'Disponibilita', 'Impegnata') -notcontains $k) { throw ('LAB_SET_UNKNOWN_COLUMN ' + $k) }
+        $cols += $k; $vals += ("'" + ([decimal]$values[$k]).ToString($inv) + "'")
+    }
+    $r = Get-SqlCheckedScalar -Write ("INSERT INTO articoli_giacenze (" + ($cols -join ', ') + ") SELECT " + ($vals -join ', ') + " FROM DUAL WHERE @@server_uuid = '$($script:FixtureLabUuid)';" +
+        " SELECT CONCAT(ROW_COUNT(), '|', LAST_INSERT_ID()) AS ksval;")
+    $p = $r.Split('|')
+    if ($p.Count -ne 2 -or $p[0] -ne '1' -or [int]$p[1] -le $max) { throw ('LAB_OWNED_INSERT_FAILED ' + $r) }
+    return [int]$p[1]
+}
 function Add-VisitsSnapshot($fx, [int[]]$articleIds) { return (Add-FixtureEntries $fx 'articoli' 'id' $articleIds) }
 
 # Imposta i campi indicati (numeri) sulla riga fotografata e li rilegge: se il database non ha preso proprio quei valori si ferma.

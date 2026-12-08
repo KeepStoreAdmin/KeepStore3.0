@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LAB-STOCK-FIXTURE-1B — 08/12/2026 — SOURCE (tre prove LAB sulle giacenze con lucchetto e aiuto comune, solo `Tools/`)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: `Test-WishlistUnavailableBuy` L10 falliva (controllo 20063 netto 1 dopo la copia del 07/12), `Test-HomeCanonicalStock` L03 intermittente (rotazione della HOME: circa 15% per corsa con 15 ricariche) e L07 vero anche senza schede; le tre prove scrivevano giacenze senza lucchetto, HomeCanonical rimetteva Impegnata 1 fissa e adottava con `MAX(id)` una riga gia presente.
+**Fatto.** Aiuto: `Add-OwnedStockRow` (precondizione 0 righe, intenzione nel diario prima dell'INSERT, sentinella `ScortaMinima` 4242.42424, `ROW_COUNT|LAST_INSERT_ID` nella stessa chiamata, ripristino idempotente, mai magazzino 1 / TCId -1), controllo colonne ON UPDATE, diario atomico. Test: impostazione completa delle righe, InOrdine 900 (la scheda mostra «In arrivo: 900»: la vista legge il magazzino 1), 40 ricariche e `HOME_NON_OSSERVATO` = fallimento, Compare senza l'aiuto HTTP che ridefiniva `Check`.
+**Prove.** `Test-LabStockFixture -Lab` 30 ok (scenari S6-S9, mutazioni M7-M10 scoperte); le tre prove `-Lab` verdi (HomeCanonical due giri); mutazioni dirette: Compare con atteso sbagliato fallisce, HomeCanonical con HOME vuota fallisce su L02-L05 e L07. LAB come prima, nessuna sentinella, nessun diario.
+**Revisioni.** ChatGPT e Opus concordi: accolti protocollo delle righe inserite, L07, `Check` di Compare, ON UPDATE, controlli sorgente senza commenti; scartato togliere `-LabSite`; rimandati gli altri scrittori fuori dalle giacenze (LAB-WRITERS-LOCK-1A).
+**Limiti.** Il runner dei test correlati non passa `-Lab`; la HOME resta probabilistica (fallimento dichiarato). Niente da pubblicare.
+
 ## PROMO-OFFER-BY-LISTINO-1A — 08/12/2026 — SOURCE (offerte per listino su ogni sito dello stesso database, come il sito vecchio)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: www.webaffare.it (azienda 2, listino 10, database taikun) non mostrava nessuna offerta: tutte le offerte del gestionale hanno `AziendeId` 1 (il gestionale scrive l'azienda con cui si entra, `frmOfferta.vb:132`) e il sito nuovo filtrava `offerte.AziendeId` = azienda del dominio. Il sito vecchio (`vsuperarticoli`) guardava solo il listino. Decisione PO 2026-12-08: tornare alla regola del sito vecchio.

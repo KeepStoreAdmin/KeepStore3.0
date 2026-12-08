@@ -79,27 +79,18 @@ if ($Lab) {
     }
     if ($failures.Count -gt $before) { throw ('LAB_NOT_SYNCED: ' + (($failures | Select-Object -Skip $before) -join '; ')) }
 
-    $sqlTool = Join-Path $PSScriptRoot 'Invoke-KeepStoreLabSql.ps1'
+    # LAB-STOCK-FIXTURE-1B: lucchetto dei test LAB, fotografia e impostazione completa di 18503 e del controllo 20063, ripristino esatto.
+    . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @() -SiteRoot $LabSite)) { exit 1 }
+    # Solo le variabili che l'aiuto usa: KeepStoreLabSiteHttp.ps1 ridefinirebbe Check e i fallimenti LAB andrebbero persi.
+    $labSql = Join-Path $PSScriptRoot 'Invoke-KeepStoreLabSql.ps1'; $utf8 = New-Object Text.UTF8Encoding($false)
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ks-fraction-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
-    $where = 'MagazziniId=1 AND ArticoliId=' + $ArticleId + ' AND TCId=-1'
-    function Invoke-LabSql([string]$sql, [switch]$Write) {
-        $file = Join-Path $tmp ('q' + [Guid]::NewGuid().ToString('N') + '.sql')
-        [IO.File]::WriteAllText($file, $sql, (New-Object Text.UTF8Encoding($false)))
-        $out = if ($Write) { & powershell -NoProfile -ExecutionPolicy RemoteSigned -File $sqlTool -SqlFile $file -Write } else { & powershell -NoProfile -ExecutionPolicy RemoteSigned -File $sqlTool -SqlFile $file }
-        Remove-Item -LiteralPath $file -Force
-        if (-not (($out | Select-Object -First 1) -match 'exit=0')) { throw ('LAB_SQL_FAILED: ' + ($out -join ' | ')) }
-        return @($out | Select-Object -Skip 1)
-    }
-    function Get-Row {
-        $rows = Invoke-LabSql ('SELECT COUNT(*) AS n, MAX(Giacenza) AS g, MAX(Impegnata) AS i, MAX(Disponibilita) AS d, MAX(InOrdine) AS o, COUNT(*) AS t FROM articoli_giacenze WHERE ' + $where + '; SELECT CONCAT(@@server_uuid, ''|'', (SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND event_object_table=''articoli_giacenze''), ''|'', (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=''articoli_giacenze'' AND LOWER(EXTRA) LIKE ''%on update%'')) AS guard;')
-        return (($rows[1] -split "`t") + @($rows[3]))
-    }
-    $orig = Get-Row
-    if ($orig[0] -ne '1') { throw ('LAB_ROW_NOT_UNIQUE ' + $orig[0]) }
-    # Nessun trigger sulla tabella: la scrittura di prova tocca solo Giacenza e Impegnata, si ripristina e si verifica la riga intera.
-    if ($orig[6] -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10|0|0') { throw ('LAB_GUARD_FAILED (uuid|trigger|on update) ' + $orig[6]) }
-    $origG = $orig[1]; $origI = $orig[2]
+    . (Join-Path $PSScriptRoot 'KeepStoreLabStockFixture.ps1')
+    if ($ArticleId -eq $ControlArticleId) { throw 'LAB_ARTICLES_NOT_DISTINCT' }
+    $fx = Start-LabFixture
+    $netSql = "SELECT CONCAT(Giacenza, '|', Impegnata) AS ksval FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId = $ArticleId;"
+    $stock = Add-StockSnapshot $fx @($ArticleId, $ControlArticleId)
 
     . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
     function Open-Page($b, [string]$path) {
@@ -107,11 +98,12 @@ if ($Lab) {
         Open-KsUrl $b ($BaseUrl + $path) | Out-Null; Start-Sleep -Milliseconds 2500
     }
     # Scheda HOME dell'articolo: etichetta, pulsante del carrello, testo della disponibilita. Le schede "In arrivo"
-    # cambiano a ogni caricamento: si ricarica finche l'articolo compare (al massimo 15 volte).
+    # cambiano a ogni caricamento (finestra mescolata): si ricarica finche l'articolo compare, al massimo 40 volte; se non compare
+    # il controllo fallisce con HOME_NON_OSSERVATO.
     function Home-Card($b) {
         $js = "(function(){var c=[].slice.call(document.querySelectorAll('.card-product')).filter(function(c){var a=c.querySelector('a.ks-card-title');return a&&/[?&]id=" + $ArticleId + "(&|$)/.test(a.getAttribute('href')||'')});" +
             "return JSON.stringify({n:c.length,arrivo:c.filter(function(x){return ((x.querySelector('.ks-card-tag')||{}).textContent||'')==='In arrivo'}).length,buy:c.filter(function(x){return !!x.querySelector('.js-ks-cart-link')}).length,action:c.filter(function(x){return !!x.querySelector('[name=ksCartAction]')}).length,text:c.length?c[0].textContent.replace(/\s+/g,' ').trim().slice(0,300):''})})()"
-        for ($try = 1; $try -le 15; $try++) {
+        for ($try = 1; $try -le 40; $try++) {
             Open-Page $b ''
             $card = ([string](Invoke-KsJs $b $js)) | ConvertFrom-Json
             if ($card.n -gt 0) { return $card }
@@ -128,19 +120,22 @@ if ($Lab) {
         return ([string](Invoke-KsJs $b $js)) | ConvertFrom-Json
     }
 
-    $b = Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width 1280 -Height 900
+    $b = $null; $restored = $false
     try {
+        # Controllo netto 4 (11 - 7); l'articolo in prova con InOrdine 900, cosi resta nella finestra del gruppo In arrivo.
+        Set-StockRow $stock[$ControlArticleId] ([ordered]@{ Giacenza = 11; Impegnata = 7; InOrdine = 0 })
+        $b = Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width 1280 -Height 900
         $null = Invoke-KsCdp $b 'Emulation.setFocusEmulationEnabled' @{ enabled = $true }
         foreach ($case in @(@{ g = '1'; i = '0.5'; net = '0,5'; buy = $false }, @{ g = '1'; i = '0.00001'; net = '0,99999'; buy = $false }, @{ g = '1'; i = '0'; net = '1'; buy = $true })) {
-            $null = Invoke-LabSql ('UPDATE articoli_giacenze SET Giacenza=' + $case.g + ', Impegnata=' + $case.i + ' WHERE ' + $where + ';') -Write
-            $now = Get-Row
-            Check ([decimal]::Parse($now[1], [Globalization.CultureInfo]::InvariantCulture) - [decimal]::Parse($now[2], [Globalization.CultureInfo]::InvariantCulture) -eq [decimal]::Parse($case.net.Replace(',', '.'), [Globalization.CultureInfo]::InvariantCulture)) ('L01 netto ' + $case.net + ' scritto (' + ($now -join ',') + ')')
+            Set-StockRow $stock[$ArticleId] ([ordered]@{ Giacenza = [decimal]$case.g; Impegnata = [decimal]::Parse($case.i, [Globalization.CultureInfo]::InvariantCulture); InOrdine = 900; Disponibilita = 0 })
+            $now = (Get-SqlCheckedScalar $netSql).Split('|')
+            Check ([decimal]::Parse($now[0], [Globalization.CultureInfo]::InvariantCulture) - [decimal]::Parse($now[1], [Globalization.CultureInfo]::InvariantCulture) -eq [decimal]::Parse($case.net.Replace(',', '.'), [Globalization.CultureInfo]::InvariantCulture)) ('L01 netto ' + $case.net + ' scritto (' + ($now -join ',') + ')')
             $h = Home-Card $b
             if ($case.buy) {
                 # Con netto 1 l'articolo puo finire anche in un'altra fascia: basta una sua scheda con il pulsante.
-                Check ($h.n -ge 1 -and $h.buy -ge 1 -and $h.action -ge 1) ('L02 netto ' + $case.net + ' HOME: scheda con il pulsante del carrello (' + ($h | ConvertTo-Json -Compress) + ')')
+                Check ($h.n -ge 1 -and $h.buy -ge 1 -and $h.action -ge 1) ('L02 netto ' + $case.net + ' HOME: scheda con il pulsante del carrello (' + $(if ($h.n -eq 0) { 'HOME_NON_OSSERVATO ' } else { '' }) + ($h | ConvertTo-Json -Compress) + ')')
             } else {
-                Check ($h.arrivo -ge 1 -and $h.buy -eq 0 -and $h.action -eq 0) ('L02 netto ' + $case.net + ' HOME: scheda In arrivo senza pulsanti, nessuna altra scheda acquistabile (' + ($h | ConvertTo-Json -Compress) + ')')
+                Check ($h.arrivo -ge 1 -and $h.buy -eq 0 -and $h.action -eq 0) ('L02 netto ' + $case.net + ' HOME: scheda In arrivo senza pulsanti, nessuna altra scheda acquistabile (' + $(if ($h.n -eq 0) { 'HOME_NON_OSSERVATO ' } else { '' }) + ($h | ConvertTo-Json -Compress) + ')')
             }
             $c = Compare-Cards $b
             $a = $c.PSObject.Properties | Where-Object { $_.Name -eq 'A' } | Select-Object -First 1
@@ -149,15 +144,15 @@ if ($Lab) {
             Check ($null -ne $ctl -and $ctl.Value.buy -and $ctl.Value.id -eq [string]$ControlArticleId) ('L05 netto ' + $case.net + ' confronto: articolo di controllo con Aggiungi (' + ($c | ConvertTo-Json -Compress -Depth 4) + ')')
         }
     } finally {
-        # Prima il ripristino della riga, poi la pulizia del browser (un errore del browser non salta il ripristino).
-        $null = Invoke-LabSql ('UPDATE articoli_giacenze SET Giacenza=' + $origG + ', Impegnata=' + $origI + ' WHERE ' + $where + ';') -Write
-        $back = Get-Row
-        try { $null = Invoke-KsJs $b "(function(){localStorage.removeItem('ks_compare_products');return 1})()" } catch { }
-        try { Stop-KsBrowser $b } catch { }
+        # Pulizie indipendenti: prima le righe (dalla fotografia), poi il browser, poi la cartella; un errore non salta le altre.
+        try { $restored = Restore-LabFixture $fx } catch { $restored = $false }
+        if ($null -ne $b) {
+            try { $null = Invoke-KsJs $b "(function(){localStorage.removeItem('ks_compare_products');return 1})()" } catch { }
+            try { Stop-KsBrowser $b } catch { }
+        }
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-        if (($back -join ',') -ne ($orig -join ',')) { throw ('LAB_RESTORE_FAILED ' + ($back -join ',') + ' atteso ' + ($orig -join ',')) }
     }
-    Check (($back -join ',') -eq ($orig -join ',')) ('L06 riga ripristinata identica (' + ($orig -join ',') + ')')
+    Check $restored ('L06 righe di ' + $ArticleId + ' e ' + $ControlArticleId + ' identiche alla fotografia')
 }
 
 if ($failures.Count -gt 0) {
