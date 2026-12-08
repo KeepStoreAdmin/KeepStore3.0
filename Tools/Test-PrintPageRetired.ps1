@@ -140,7 +140,8 @@ try {
             foreach ($p in $Pages) {
                 foreach ($c in $cases) {
                     $r = Invoke-Raw $c[0] ('/' + $p + $c[1]) $c[2]
-                    $bodyOk = if ($c[3] -eq 410) { $c[0] -eq 'HEAD' -or $r.Body -eq 'Pagina non piu disponibile' } else { $r.Body.Length -eq 0 }
+                    # Con curl -I le intestazioni finiscono anche nel file del corpo: per HEAD il corpo non si controlla.
+                    $bodyOk = if ($c[0] -eq 'HEAD') { $true } elseif ($c[3] -eq 410) { $r.Body -eq 'Pagina non piu disponibile' } else { $r.Body.Length -eq 0 }
                     $ok = ($r.Status -eq $c[3]) -and ($r.Location -ceq $c[4]) -and (-not $r.Cookie) -and $bodyOk
                     $name = ('L ' + $p + ' ' + $c[0] + ' ' + $c[1] + ' [' + $c[2] + '] -> ' + $c[3] + ' ' + $c[4] + ' (visto ' + $r.Status + ' ' + $r.Location + $(if ($r.Cookie) { ' COOKIE' } else { '' }) + ')')
                     if ($ok) { Write-Host ('  ok   ' + $name) } else { Add-Failure $name }
