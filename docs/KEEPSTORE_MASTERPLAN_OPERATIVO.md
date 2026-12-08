@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LAB-TESTS-BASELINE-REFRESH-1A — 08/12/2026 — SOURCE (due test della baseline di nuovo veri, solo `Tools/`)
+
+**Esito: A. Livello M (salito da S), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: `Test-ProductImageUrlSafety` rosso perche voleva `src` e `data-src` sulla stessa riga dell'`<img` (in `RenderGridCard` l'immagine di passaggio va a capo) e non controllava `data-ks-hover-full`; `Test-TypeScale` rosso per il blu atteso in «Spesso acquistati insieme» (quasi nero da PDP-UX-2C, la sua M08 non provava piu nulla) e per il carrello di PROVA vuoto dopo la copia del database del 07/12.
+**Fatto.** Immagini: scansione di tutto il corpo delle funzioni, ogni attributo URL (`src`, `data-src`, `data-ks-hover-full`, `srcset`) in `EncodeAttr(`, una mutazione per attributo e una per `src` letterale. Titoli: attesa `#1F2933`, M08 = classe `ks-pdp-card-title` tolta, guardia `Enter-LabSiteTest` prima di ogni scrittura (anche in `Test-LabSiteGuard`), riga di prova nel carrello di PROVA solo se vuoto, cancellata per id con guardia UUID, uscita del client SQL controllata; intestazione corretta (non era sola lettura: `articoli.Visite`).
+**Prove.** Immagini: verde, mutazioni uccise (deal 2 + grid 5 attributi). `Test-TypeScale` sul LAB: verde a 1280 e 390 con le 12 mutazioni; carrello di PROVA vuoto alla fine. Tolti da `known-baseline-failures.txt`.
+**Revisioni.** ChatGPT e Opus: accolti copertura multilinea, esclusivita del LAB, carrello preparato con SQL invece dell'acquisto dal browser (Opus), attestazione sito -> database LAB; scartato il livello L (il diff tocca solo `Tools/`). Spezzato: i cinque test fermi sulla riga 32532 (Opus ne ha trovati tre in piu) vanno in LAB-STOCK-FIXTURE-1A.
+**Limiti.** Serve ancora una scheda in promozione con «Spesso acquistati insieme» nel LAB. Pubblicazione: nessuna (solo strumenti di prova).
+
 ## HOME-SIDE-BANNERS-1A — 08/12/2026 — SOURCE (banner laterali della HOME interi, testo sotto)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: i due banner laterali (`slideshows_parts`, annunci completi 600x300) erano tagliati da `object-fit: cover` con altezza minima 180px (taglio misurato 1,6% / 0,3% / 36,5% a 390/768/1280, non il «40%» della proposta) e un pannello scuro con titolo e pulsante bianco copriva il testo dell'annuncio.

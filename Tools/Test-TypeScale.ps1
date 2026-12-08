@@ -3,11 +3,13 @@ param([switch]$SkipMutants, [string]$MutantFilter = '', [string]$SitePath = 'C:\
 
 # STYLE-TYPE-TITLES-1A. Un carattere e una scala dei titoli su tutto il sito (linea di stile 3.1):
 # titolo di pagina 22 px (26 px da 992 px), titolo di sezione 20 px (24 px), peso 700; titolo della scheda delle occasioni 16 px;
-# titolo delle schede blu anche in "spesso acquistati insieme"; un solo carattere, carrello e classi di titolo del tema compresi.
+# titolo delle schede quasi nero #1F2933 anche in "spesso acquistati insieme" (PDP-UX-2C, fine della deroga del blu); un solo carattere, carrello e classi di titolo del tema compresi.
 # Prova sul sito LAB (https, 127.0.0.1, porta 18843) con i file di lavoro, a 390 e 1280 px. Gli elementi attesi sono scelti per
 # identita (tag visibile, id, posizione) e non con i selettori del foglio; un titolo atteso che manca e un fallimento.
 # In stampa il titolo della scheda prodotto deve restare quello del foglio di pagina. Mutazioni sulla copia LAB, file rimessi alla fine.
-# Sola lettura sul database (accesso dell'utente di prova per carrello e area cliente). Solo ASCII.
+# Database: accesso dell'utente di prova PROVA per carrello e area cliente; se il suo carrello del LAB e vuoto il test vi mette una riga
+# di prova con lo strumento del LAB (guardia UUID) e la cancella per id alla fine (LAB-TESTS-BASELINE-REFRESH-1A). La visita alla
+# scheda prodotto aumenta articoli.Visite come per ogni visitatore. Guardia del sito LAB prima di ogni scrittura. Solo ASCII.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -18,6 +20,8 @@ foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $root $f)))
 $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $root $f)) }
 function Get-Text([byte[]]$bytes) { $o = 0; if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $o = 3 }; return $utf8.GetString($bytes, $o, $bytes.Length - $o) }
 if (-not (Test-Path -LiteralPath (Join-Path $SitePath 'Page.master'))) { Write-Host ('TYPE_SCALE FAIL: cartella del sito LAB non trovata: ' + $SitePath); exit 1 }
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }   # LAB-TESTS-BASELINE-REFRESH-1A: prima di ogni scrittura
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $base = 'https://www.taikun.it:18843'
 function Write-Site([string]$rel, [byte[]]$bytes) { $p = Join-Path $SitePath $rel; if (-not (Test-Path -LiteralPath $p) -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($p)) -ne [Convert]::ToBase64String($bytes)) { [IO.File]::WriteAllBytes($p, $bytes) } }
@@ -83,6 +87,49 @@ function Enter-User($browser) {
     }
 }
 
+# LAB-TESTS-BASELINE-REFRESH-1A: con il carrello vuoto la pagina non mostra testata, riepilogo e consigli. Se il carrello di PROVA
+# (login 2154) nel LAB e vuoto si mette una riga di prova con lo strumento del LAB (guardia UUID) e alla fine si cancella per id:
+# la riga che compare nella pagina prova anche che il sito LAB legge proprio il database del LAB. Carrello gia pieno: nessuna scrittura.
+$labSql = Join-Path $PSScriptRoot 'Invoke-KeepStoreLabSql.ps1'
+$labUuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10'
+$provaLogin = 2154
+function Invoke-LabSql([string]$sql, [switch]$Write) {
+    $f = Join-Path ([IO.Path]::GetTempPath()) ('ks-typescale-' + [Guid]::NewGuid().ToString('N') + '.sql')
+    [IO.File]::WriteAllText($f, $sql, $utf8)
+    try {
+        if ($Write) { $o = @(& powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write) }
+        else { $o = @(& powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f) }
+        $code = $LASTEXITCODE
+    } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+    if ($code -ne 0) { throw ('LAB_SQL_FAILED uscita ' + $code) }
+    return $o
+}
+function Get-LabScalar([string]$sql) {
+    $o = @(Invoke-LabSql $sql)
+    for ($i = 0; $i -lt $o.Count - 1; $i++) { if ([string]$o[$i] -eq 'ksval') { return ([string]$o[$i + 1]).Trim() } }
+    throw 'LAB_SQL_NO_VALUE'
+}
+function Get-ProvaCart { return (Get-LabScalar "SELECT COALESCE(GROUP_CONCAT(CONCAT(id, ':', ArticoliId, ':', TCId, ':', Qnt) ORDER BY id SEPARATOR ';'), '') AS ksval FROM carrello WHERE LoginId = $provaLogin;") }
+$script:cartMax = -1; $script:cartBefore = ''; $script:cartArticle = 0
+function Add-ProvaCartRow {
+    if ((Get-LabScalar "SELECT @@server_uuid AS ksval;") -ne $labUuid) { throw 'LAB_IDENTITY' }
+    if ((Get-LabScalar "SELECT COUNT(*) AS ksval FROM login l JOIN utenti u ON u.id = l.UtentiId WHERE l.id = $provaLogin;") -ne '1') { throw 'LAB_TEST_USER_MISSING' }
+    $script:cartBefore = Get-ProvaCart
+    if ($script:cartBefore -ne '') { return }
+    $art = [int](Get-LabScalar "SELECT COALESCE(MIN(g.ArticoliId), 0) AS ksval FROM articoli_giacenze g JOIN articoli a ON a.id = g.ArticoliId WHERE g.MagazziniId = 1 AND g.TCId = -1 AND g.Giacenza - g.Impegnata >= 1 AND g.ArticoliId NOT IN (20063, 14147, 21959);")
+    if ($art -le 0) { throw 'LAB_NO_AVAILABLE_ARTICLE' }
+    $script:cartMax = [int](Get-LabScalar "SELECT COALESCE(MAX(id), 0) AS ksval FROM carrello;")
+    $null = Invoke-LabSql ("INSERT INTO carrello (LoginId, SessionId, ArticoliId, TCId, Codice, Descrizione1, Qnt, NListino) SELECT $provaLogin, '', a.id, -1, a.Codice, a.Descrizione1, 1, u.Listino FROM articoli a JOIN login l ON l.id = $provaLogin JOIN utenti u ON u.id = l.UtentiId WHERE a.id = $art AND @@server_uuid = '$labUuid';") -Write
+    $now = Get-ProvaCart
+    if ($now -notmatch ('^(\d+):' + $art + ':-1:1\.0+$') -or [int]$Matches[1] -le $script:cartMax) { throw ('LAB_CART_ROW_NOT_ADDED ' + $now) }
+    $script:cartArticle = $art
+}
+function Remove-ProvaCartRow {
+    if ($script:cartMax -lt 0) { return $true }
+    $null = Invoke-LabSql ("DELETE FROM carrello WHERE id > $($script:cartMax) AND LoginId = $provaLogin AND @@server_uuid = '$labUuid';") -Write
+    return ((Get-ProvaCart) -eq $script:cartBefore)
+}
+
 $script:pdp = ''
 # Un caso = una pagina. Restituisce i difetti con il prefisso del caso. $w = larghezza del browser.
 function Invoke-Case([string]$case, $browser, [int]$w) {
@@ -103,7 +150,7 @@ function Invoke-Case([string]$case, $browser, [int]$w) {
             foreach ($b in (Test-Group 'SCHEDA' $o 'sezione' 4 0 $sec '700')) { $bad.Add($b) }
             $ins = @($o.insieme)
             if ($ins.Count -lt 1) { $bad.Add('SCHEDA insieme NON PROVATO: nessun titolo in "spesso acquistati insieme"') }
-            foreach ($x in $ins) { if ([string]$x.color -ne '#004EC3') { $bad.Add('SCHEDA insieme: titolo della scheda ' + [string]$x.color + ' invece del blu #004EC3') }; if ([double]$x.size -ne 14 -or [string]$x.weight -ne '600') { $bad.Add('SCHEDA insieme: titolo ' + [string]$x.size + ' / ' + [string]$x.weight + ' invece di 14 / 600') } }
+            foreach ($x in $ins) { if ([string]$x.color -ne '#1F2933') { $bad.Add('SCHEDA insieme: titolo della scheda ' + [string]$x.color + ' invece di #1F2933') }; if ([double]$x.size -ne 14 -or [string]$x.weight -ne '600') { $bad.Add('SCHEDA insieme: titolo ' + [string]$x.size + ' / ' + [string]$x.weight + ' invece di 14 / 600') } }
             if ([string]$o.__fonts -ne '') { $bad.Add('SCHEDA carattere diverso da quello del sito: ' + [string]$o.__fonts) }
             # stampa: il titolo resta quello del foglio di pagina (15 pt = 20 px), non la scala dello schermo
             $null = Invoke-KsCdp $browser 'Emulation.setEmulatedMedia' @{ media = 'print' }
@@ -147,6 +194,7 @@ function Invoke-Case([string]$case, $browser, [int]$w) {
             foreach ($b in (Test-Group 'CARRELLO' $o 'riepilogo' 1 0 $sec '700')) { $bad.Add($b) }
             foreach ($b in (Test-Group 'CARRELLO' $o 'consigli' 1 1 $sec '700')) { $bad.Add($b) }
             if ([string]$o.__fonts -ne '') { $bad.Add('CARRELLO carattere diverso da quello del sito: ' + [string]$o.__fonts) }
+            if ($script:cartArticle -gt 0 -and [int](Invoke-KsJs $browser ("[].slice.call(document.querySelectorAll('a[href]')).filter(function(a){return /articolo\.aspx\?id=" + $script:cartArticle + "&/i.test(a.getAttribute('href'))}).length")) -lt 1) { $bad.Add('CARRELLO NON PROVATO: la riga di prova del LAB non compare nella pagina') }
         }
         'AREA' {
             $o = Read-Groups $browser '/myaccount.aspx' @{ pagina = '.ks-dashboard-hero h1' }
@@ -164,6 +212,7 @@ Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.Co
 $browser = $null
 try {
     Sync-Site
+    Add-ProvaCartRow
     foreach ($w in @(1280, 390)) {
         $browser = Start-Sized $w
         foreach ($case in $anon) {
@@ -187,7 +236,7 @@ try {
             @{ Id = 'M05_WEIGHT_WITHOUT_IMPORTANT'; File = $css; Case = 'SCHEDA'; W = 390; User = $false; Expect = 'SCHEDA pagina'; Old = "    font-size: var(--ks-title-page-size) !important;`n    font-weight: var(--ks-title-weight) !important;"; New = "    font-size: var(--ks-title-page-size) !important;`n    font-weight: var(--ks-title-weight);" },
             @{ Id = 'M06_RULES_ALSO_IN_PRINT'; File = $css; Case = 'SCHEDA'; W = 390; User = $false; Expect = 'SCHEDA stampa'; Old = "@media screen {`n  /* un solo carattere"; New = "@media all {`n  /* un solo carattere" },
             @{ Id = 'M07_CART_FONT_RULE_REMOVED'; File = $css; Case = 'CARRELLO'; W = 390; User = $true; Expect = 'CARRELLO carattere'; Old = "  .ks-cart-page {`n    font-family"; New = "  .ks-cart-page-off {`n    font-family" },
-            @{ Id = 'M08_BUNDLE_TITLE_GREY_AGAIN'; File = 'articolo.aspx'; Case = 'SCHEDA'; W = 390; User = $false; Expect = 'SCHEDA insieme'; Old = 'class="prd-name body-md-2 text-secondary link fw-semibold'; New = 'class="prd-name body-md-2 text-main link-secondary fw-semibold' },
+            @{ Id = 'M08_BUNDLE_TITLE_CLASS_REMOVED'; File = 'articolo.aspx'; Case = 'SCHEDA'; W = 390; User = $false; Expect = 'SCHEDA insieme'; Old = 'class="prd-name body-md-2 text-secondary link fw-semibold ks-card-title ks-pdp-card-title"'; New = 'class="prd-name body-md-2 text-secondary link fw-semibold ks-card-title"' },
             @{ Id = 'M09_DEAL_TITLE_19_AGAIN'; File = $css; Case = 'HOME'; W = 1280; User = $false; Expect = 'HOME occasioni'; Old = '    font-size: var(--ks-card-title-large-size) !important;'; New = '    font-size-off: 16px;' },
             @{ Id = 'M10_THEME_TITLE_CLASSES_SERIF'; File = $css; Case = 'NEGATO'; W = 1280; User = $false; Expect = 'NEGATO'; Old = '  .h1, .h2, .h3, .h4, .h5, .h6,'; New = '  .h1-off,' },
             @{ Id = 'M12_FIXED_LINE_HEIGHT_AGAIN'; File = $css; Case = 'AREA'; W = 1280; User = $true; Expect = 'AREA pagina: interlinea'; Old = '    line-height: 1.25 !important;'; New = '    line-height-off: 1.25;' },
@@ -211,6 +260,8 @@ try {
     }
 } finally {
     if ($browser) { Stop-KsBrowser $browser }
+    $cartOk = $false; try { $cartOk = Remove-ProvaCartRow } catch { Write-Host ('  ATTENZIONE: ' + $_.Exception.Message) }
+    if (-not $cartOk) { Write-Host '  ATTENZIONE: carrello di PROVA del LAB non come prima'; $exit = 1 }
     Sync-Site
     foreach ($f in $files) { if ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $SitePath $f))) -ne [Convert]::ToBase64String($repoBytes[$f])) { Write-Host ('  ATTENZIONE: file del LAB non ripristinato: ' + $f); $exit = 1 } }
 }

@@ -158,7 +158,7 @@ function Test-GuardPosition([string]$text) {
 Write-Host 'Parte 1: sito finto'
 $n = Invoke-Suite $PSScriptRoot $true
 Write-Host 'Sorgente'
-foreach ($t in @('Test-PriceStates.ps1', 'Test-PdpOfferBox.ps1', 'Test-HeadingLevels.ps1', 'Test-TenantAccent.ps1')) {
+foreach ($t in @('Test-PriceStates.ps1', 'Test-PdpOfferBox.ps1', 'Test-HeadingLevels.ps1', 'Test-TenantAccent.ps1', 'Test-TypeScale.ps1')) {
     Check (Test-GuardPosition ([IO.File]::ReadAllText((Join-Path $PSScriptRoot $t)))) ($t + ': guardia prima di ogni scrittura')
 }
 $ta = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-TenantAccent.ps1'))

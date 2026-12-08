@@ -119,23 +119,27 @@ try {
         if (-not $m.Success) { throw ('FUNCTION_MISSING ' + $name) }
         return $m.Value
     }
+    # LAB-TESTS-BASELINE-REFRESH-1A: the whole function body is scanned, not only the lines with <img: an image URL
+    # attribute may continue on the next source line (RenderGridCard writes data-ks-hover-full there).
+    $urlAttr = "(?:src|data-src|data-ks-hover-full|srcset)='""\)\.Append\("
     function Check-Renderer([string]$body, [string]$label) {
-        $imgLines = @($body -split "`n" | Where-Object { $_ -match '<img ' })
-        if ($imgLines.Count -eq 0) { throw ('NO_IMG_IN ' + $label) }
-        foreach ($line in $imgLines) {
-            $sources = [regex]::Matches($line, "(?:src|data-src)='""\)\.Append\(([^\r\n]*?)\)\.Append\(""'")
-            if ($sources.Count -lt 2) { throw ('NO_SRC_APPEND_IN ' + $label) }
-            foreach ($s in $sources) {
-                if (-not $s.Groups[1].Value.StartsWith('EncodeAttr(')) { throw ('UNENCODED_IMAGE_URL ' + $label + ': ' + $s.Groups[1].Value) }
-            }
+        $imgCount = [regex]::Matches($body, '<img ').Count
+        if ($imgCount -eq 0) { throw ('NO_IMG_IN ' + $label) }
+        $srcCount = [regex]::Matches($body, "(?<![-\w])src='""\)\.Append\(").Count
+        if ($srcCount -lt $imgCount) { throw ('NO_SRC_APPEND_IN ' + $label + ': ' + $srcCount + ' src for ' + $imgCount + ' img') }
+        $attrs = [regex]::Matches($body, $urlAttr)
+        foreach ($a in $attrs) {
+            $after = $body.Substring($a.Index + $a.Length)
+            if (-not $after.StartsWith('EncodeAttr(')) { throw ('UNENCODED_IMAGE_URL ' + $label + ': ' + $a.Value + $after.Substring(0, [Math]::Min(40, $after.Length))) }
         }
-        return $imgLines.Count
+        return $attrs.Count
     }
     $deal = Extract-Function $homeSource 'RenderDealCard'
     $grid = Extract-Function $homeSource 'RenderGridCard'
     $n1 = Check-Renderer $deal 'RenderDealCard'
     $n2 = Check-Renderer $grid 'RenderGridCard'
-    $results.Add('HOME renderers encode image URLs: deal ' + $n1 + ' img lines, grid ' + $n2 + ' img lines')
+    if ($n2 -lt 5) { throw ('GRID_URL_ATTRIBUTES_MISSING ' + $n2) }
+    $results.Add('HOME renderers encode image URLs: deal ' + $n1 + ' URL attributes, grid ' + $n2 + ' URL attributes')
     foreach ($label in @('deal', 'grid')) {
         $body = if ($label -eq 'deal') { $deal } else { $grid }
         $mutated = $body.Replace('EncodeAttr(', '(')
@@ -143,6 +147,21 @@ try {
         try { [void](Check-Renderer $mutated $label) } catch { $caught = $true }
         if (-not $caught) { throw ('RENDERER_MUTANT_SURVIVED ' + $label) }
         $results.Add('renderer mutant caught: ' + $label)
+        # One mutant per URL attribute: only that EncodeAttr( removed (data-ks-hover-full on its own line included).
+        $attrs = [regex]::Matches($body, $urlAttr)
+        foreach ($a in $attrs) {
+            $at = $a.Index + $a.Length
+            $one = $body.Substring(0, $at) + '(' + $body.Substring($at + 'EncodeAttr('.Length)
+            $caught = $false
+            try { [void](Check-Renderer $one $label) } catch { $caught = $true }
+            if (-not $caught) { throw ('RENDERER_ATTRIBUTE_MUTANT_SURVIVED ' + $label + ' ' + $a.Value) }
+        }
+        # A literal src (no Append) must be refused too.
+        $literal = [regex]::Replace($body, "(?<![-\w])src='""\)\.Append\(EncodeAttr\(", "src='x' data-x='"").Append(EncodeAttr(", 1)
+        $caught = $false
+        try { [void](Check-Renderer $literal $label) } catch { $caught = $true }
+        if (-not $caught) { throw ('RENDERER_LITERAL_SRC_MUTANT_SURVIVED ' + $label) }
+        $results.Add('renderer attribute mutants caught: ' + $label + ' ' + $attrs.Count + ' + literal src')
     }
     $results | ForEach-Object { Write-Output $_ }
     Write-Output 'PRODUCT_IMAGE_URL_SAFETY=PASS; SQL_EXECUTED=NO; NETWORK=NO'
