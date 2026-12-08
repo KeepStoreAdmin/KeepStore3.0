@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## QUERY-VALIDATION-OTHER-PAGES-1A — 08/12/2026 — SOURCE (ponti e consenso anche con query sporche)
+
+**Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `search_complete`, `cambiapassword` e `pay_your_orders` con `<script>` nella query o nel corpo davano 302 a `InternalError.htm` (POST con query e corpo sporchi: 500); `pay_your_orders` mandava 237 KB di pagina dietro al 302; `consent.aspx` e `KeepStoreFeedService` leggevano query e modulo convalidati.
+**Fatto.** Nuovo `App_Code/KeepStoreBridgeRedirect.vb` (percorso relativo all'applicazione mai `//`, 301/303 o 302 con corpo soppresso) e classe `KeepStoreCatalogBridgePage`: `search_complete.aspx` e una sola direttiva senza sessione. `cambiapassword` e `pay_your_orders`: direttiva senza master ne sessione, `ProcessRequest` senza `MyBase`; `cambiapassword` 302 sempre a `password.aspx`, `pay_your_orders` con no-store e noindex. Consenso e feed: `Request.Unvalidated`.
+**Prove.** `Test-QueryValidationBridges` (LAB, guardia): 33 casi HTTP, catena anonima fino ad `accessonegato`, 5 mutanti sul sorgente e 7 sul sito uccisi. `Test-SearchCompleteRetired` (nuovo contratto, 26 mutanti), `Test-MetaPixelConsent` (216/216), `Test-ExportFeedEngine` (caso H8 e mutante Q1), `Test-CookieCatalog`, `Test-TikTokPixel` verdi.
+**Revisioni.** ChatGPT: dispositivo ricordato perso se `cambiapassword` legge la sessione, test esistenti da adeguare, oracolo con payload precisi (`x=1<2` passa), destinazione relativa (accolti); harness del consenso bloccante (scartato: proprieta sintattica, provata sul sorgente). Opus: `accessonegato` non ripristina, `EnableSessionState`, `logout` sporco non scollega (in coda); cookie sporchi misurati: falliscono prima del gestore (in coda).
+**Limiti.** Consenso provato sul sorgente (spento sul LAB); cookie sporchi e logout in `COOKIE-VALIDATION-SITE-1A` e `LOGOUT-QUERY-VALIDATION-1A`.
+
 ## LAB-WRITERS-LOCK-1A — 08/12/2026 — SOURCE (vetrina e feed scrivono sul LAB solo col lucchetto)
 
 **Esito: A. Livello L (rialzato da S: il feed crea offerte di prova), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `Test-VetrinaInternaScreen` e `Test-ExportFeedEngine` scrivevano sito e articoli del LAB senza il lucchetto comune dei test e fotografavano prima di qualsiasi protezione.

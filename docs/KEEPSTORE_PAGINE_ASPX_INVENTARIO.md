@@ -25,7 +25,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | compare-commercial-snapshot.ashx | JSON prezzi commerciali del confronto | ATTIVA | compare.aspx | 2026-10-11 | tenere |
 | catalog-menu.ashx | pannelli del menu Catalogo del computer (categorie e tipologie), senza sessione, memorizzabile con la versione giusta | ATTIVA | `SiteHeader.ascx.vb` (`data-ks-menu-src`), `ks-page-flags.js` (task SITE-PERF-2B) | 2026-12-05 | tenere |
 | search_suggest.aspx | suggerimenti di ricerca (JSON) | ATTIVA | Default.aspx, ks-page-flags.js, ks-shopping-guide.js | 2026-10-21 | tenere |
-| search_complete.aspx | ricerca avanzata ritirata, 301 verso catalogo | PONTE | search_complete.aspx:1-10 (301/303); 0 link | 2026-11-15 | eliminare con ponte: gia deciso, vedi START_HERE ("cancellare .vb") |
+| search_complete.aspx | ricerca avanzata ritirata, 301 verso catalogo | PONTE | sola direttiva, classe `KeepStoreCatalogBridgePage` (App_Code/KeepStoreBridgeRedirect.vb), 301/303 anche con query sporche; 0 link | 2026-12-08 | fatto: ponte senza file .vb (QUERY-VALIDATION-OTHER-PAGES-1A) |
 | promozioni.aspx | shim 301 verso `articoli.aspx?inpromo=1` | PONTE | promozioni.aspx.vb:23-24; Blueprint:524 | 2026-09-16 | tenere (ponte per segnalibri) |
 | promo.aspx | ponte 301/303 verso catalogo offerte (PR 665) | PONTE | promo.aspx.vb:21-22 | 2026-11-24 | tenere |
 | promo_in_scadenza.aspx | ponte 301/303 verso catalogo offerte | PONTE | promo_in_scadenza.aspx.vb:23-24 | 2026-11-24 | tenere |
@@ -58,7 +58,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | catalog_cart_async.aspx | aggiunta carrello asincrona da catalogo/HOME | ATTIVA | articoli.aspx, Default.aspx, Page.master.vb | 2026-09-02 | tenere |
 | ordine.aspx | conferma e invio ordine | ATTIVA | 13 file | 2026-11-28 | tenere |
 | pagamento.aspx | ritorno/sceglie pagamento dopo ordine | ATTIVA | documentidettaglio.aspx, Page.master.vb, coupon_opzioni | 2026-02-26 | tenere |
-| pay_your_orders.aspx | redirect a "ordini da pagare" | PONTE | pay_your_orders.aspx.vb:19; SiteFooter.ascx | 2026-02-26 | tenere (e sostituire il link del footer con documenti.aspx?t=4) |
+| pay_your_orders.aspx | redirect a "ordini da pagare" | PONTE | pay_your_orders.aspx.vb (ProcessRequest, 302 no-store); SiteFooter.ascx | 2026-12-08 | tenere (e sostituire il link del footer con documenti.aspx?t=4) |
 | condizioni-vendita.aspx | condizioni di vendita | ATTIVA | SiteFooter.ascx, carrello.aspx | 2026-11-22 | tenere |
 
 ## Account e accesso
@@ -73,7 +73,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | remind.aspx | richiesta recupero password | ATTIVA | login.aspx, resetpassword | 2026-11-22 | tenere |
 | resetpassword.aspx | reimposta password con codice | ATTIVA | PasswordResetTokenService.vb | 2026-06-16 | tenere |
 | password.aspx | cambio password da collegato | ATTIVA | 9 file | 2026-11-22 | tenere |
-| cambiapassword.aspx | vecchio cambio password (15 righe) | DUPLICATO | solo AccountSidebar.ascx.vb | 2026-05-29 | sostituire con password.aspx (ponte); verificare la barra laterale |
+| cambiapassword.aspx | vecchio cambio password, ora ponte | PONTE | cambiapassword.aspx.vb (ProcessRequest, 302 a password.aspx); AccountSidebar.ascx.vb lo riconosce soltanto, il link va gia a password.aspx | 2026-12-08 | fatto: ponte verso password.aspx (QUERY-VALIDATION-OTHER-PAGES-1A) |
 | accessonegato.aspx | sessione scaduta / accesso negato | ATTIVA | 20 file | 2026-11-19 | tenere |
 | myaccount.aspx | hub area cliente | ATTIVA | 16 file | 2026-11-22 | tenere |
 | my-account-edit.aspx | modifica dati account | ATTIVA | datiutente.aspx, Page.master.vb | 2026-11-22 | tenere |
@@ -188,7 +188,7 @@ ATTIVA 52, PONTE 7 (search_complete, promozioni, promo, promo_in_scadenza, pay_y
 - `promozioni.aspx` ritirata come UI e ridotta a shim 301 (Blueprint 524; AI_ASSISTED_SEARCH_BLUEPRINT:183).
 - `promo.aspx` e `promo_in_scadenza.aspx` ponti 301/303 (PR 665, MASTERPLAN:334-336).
 - `export_amazon.aspx` 410 (PR 687, ROADMAP:216); `import_amazon.asp.vb` residuo non compilato, da cancellare con si del PO (MASTERPLAN:196,202).
-- `search_complete.aspx` ricerca avanzata ritirata e ponte 301 (PR 500); ancora da fare: sostituirla con un ponte senza file .vb (START_HERE).
+- `search_complete.aspx` ricerca avanzata ritirata e ponte 301 (PR 500); dal QUERY-VALIDATION-OTHER-PAGES-1A e una sola direttiva senza file .vb.
 - `rettificaMagazzino.aspx`: gia cancellata, risponde 404 (PR 501, START_HERE); non e piu nell'elenco.
 - `listini.aspx`: NON ritirata, in standby (START_HERE, ROADMAP:301, MASTERPLAN:294).
 - Coupon/Groupon: STANDBY (AGENTS.md); nessun lavoro finche il PO non autorizza.
