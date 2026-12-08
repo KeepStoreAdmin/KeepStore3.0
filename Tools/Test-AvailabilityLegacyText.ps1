@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    # Prova HTTP sul sito del LAB da ospite: suggerimenti e anteprima rapida della HOME per l'articolo 20063 (netto 4, soglia 5).
+    # Prova HTTP sul sito del LAB da ospite: suggerimenti per l'articolo 20063 (pochi pezzi) e anteprima rapida di tutti i prodotti della HOME.
     [switch]$Lab
 )
 
@@ -133,7 +133,7 @@ try {
     Stop-KsBrowser $browser
 }
 
-# 4. LAB: HTTP reale da ospite (articolo 20063: netto 4 = 11 - 7, soglia dell'azienda 5).
+# 4. LAB: HTTP reale da ospite (articolo 20063 con pochi pezzi: netto fra 1 e la soglia dell'azienda).
 if ($Lab) {
     . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
     if (-not (Enter-LabSiteTest)) { Write-Output 'FAIL L00 sito LAB non disponibile o non allineato'; exit 1 }
@@ -142,8 +142,9 @@ if ($Lab) {
     Add-Type -AssemblyName System.Web.Extensions
     $art = 20063
     if ((Get-Scalar "SELECT @@server_uuid AS ksval;") -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { throw 'LAB_IDENTITY' }
-    if ((Get-Scalar "SELECT CONCAT(Giacenza, ':', Impegnata) AS ksval FROM articoli_giacenze WHERE ArticoliId = $art AND MagazziniId = 1 AND TCId = -1;") -ne '11.00000:7.00000') { throw 'LAB_FIXTURE_CHANGED' }
-    if ((Get-Scalar "SELECT DispoMinima AS ksval FROM aziende WHERE id = 1;") -ne '5') { throw 'LAB_COMPANY_THRESHOLD_CHANGED' }
+    # Serve un articolo con netto fra 1 pezzo e la soglia dell'azienda 1 (letti, non fissati: il LAB si riallinea ai dati online).
+    $inRange = Get-Scalar "SELECT (ROUND(g.Giacenza - g.Impegnata, 5) >= 1 AND g.Giacenza - g.Impegnata <= a.DispoMinima) AS ksval FROM articoli_giacenze g JOIN aziende a ON a.id = 1 WHERE g.ArticoliId = $art AND g.MagazziniId = 1 AND g.TCId = -1;"
+    if ($inRange -ne '1') { throw 'LAB_FIXTURE_NOT_LOW_STOCK' }
     $codice = Get-Scalar "SELECT Codice AS ksval FROM articoli WHERE id = $art;"
     if ([string]::IsNullOrWhiteSpace($codice)) { throw 'LAB_ARTICLE_CODE_MISSING' }
     $jar = Join-Path $tmp 'legacy-text-guest.txt'
@@ -156,12 +157,20 @@ if ($Lab) {
     if ($found -eq $null) { Check $false ('L02 suggerimenti: articolo non trovato (HTTP ' + $r.Status + ')') }
     else {
         $badges = @($found['badges']) -join ','
-        Check ($found['lowStock'] -eq $true -and $badges -match '(^|,)Pochi pezzi(,|$)' -and $badges -notmatch '(^|,)Disponibile(,|$)') ('L02 suggerimenti netto 4 soglia 5: lowStock e distintivo Pochi pezzi (' + $found['lowStock'] + ' / ' + $badges + ')')
+        Check ($found['lowStock'] -eq $true -and $badges -match '(^|,)Pochi pezzi(,|$)' -and $badges -notmatch '(^|,)Disponibile(,|$)') ('L02 suggerimenti con pochi pezzi: lowStock e distintivo Pochi pezzi (' + $found['lowStock'] + ' / ' + $badges + ')')
     }
-    # Anteprima rapida della HOME: se l'articolo e fra le schede, il testo dell'anteprima dice Pochi pezzi.
-    $m = [regex]::Match($homeResp.Body, "data-ks-id='" + $art + "'[^>]*?data-ks-available='([^']*)'")
-    if ($m.Success) { Check ($m.Groups[1].Value -eq 'Pochi pezzi') ('L03 anteprima HOME: ' + $m.Groups[1].Value) }
-    else { Write-Output 'L03 articolo non presente nella HOME del LAB: anteprima provata dal collaudo del helper' }
+    # Anteprima rapida della HOME: per ogni prodotto mostrato il testo segue netto e soglia letti dal database (stesso magazzino e TCId).
+    $pairs = [regex]::Matches($homeResp.Body, "data-ks-id='(\d+)' data-ks-tcid='(-?\d+)'[^>]*?data-ks-available='([^']*)'")
+    $low = 0; $ok = 0; $bad = New-Object System.Collections.Generic.List[string]
+    foreach ($p in $pairs) {
+        $id = $p.Groups[1].Value; $tc = $p.Groups[2].Value; $txt = $p.Groups[3].Value
+        $net = Get-Scalar ("SELECT CASE WHEN ROUND(g.Giacenza - g.Impegnata, 5) < 1 THEN 'under' WHEN g.Giacenza - g.Impegnata <= a.DispoMinima THEN 'low' ELSE 'ok' END AS ksval FROM articoli_giacenze g JOIN aziende a ON a.id = 1 WHERE g.ArticoliId = " + $id + " AND g.MagazziniId = 1 AND g.TCId = " + $tc + ";")
+        if ($net -eq 'low') { $low++; if ($txt -ne 'Pochi pezzi') { $bad.Add($id + ':' + $tc + '=' + $txt) } }
+        elseif ($net -eq 'ok') { $ok++; if ($txt -ne 'Disponibile') { $bad.Add($id + ':' + $tc + '=' + $txt) } }
+    }
+    Check ($pairs.Count -gt 0 -and $bad.Count -eq 0) ('L03 anteprima HOME: ' + $pairs.Count + ' prodotti, ' + $low + ' con pochi pezzi, ' + $ok + ' disponibili, difformi: ' + ($bad -join ' '))
+    foreach ($name in $e2e) { $failures.Add($name) }
+    $passes += 3 - @($e2e).Count
 }
 
 if ($failures.Count -gt 0) {
