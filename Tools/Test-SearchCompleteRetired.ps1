@@ -4,6 +4,9 @@ param()
 # KS-A04-SEARCH-COMPLETE-1A - la maschera "Ricerca Avanzata" (search_complete.aspx + codebehind) e stata ritirata: resta soltanto un ingresso di
 # compatibilita (301 verso il catalogo, 303 per gli altri metodi). Controllo statico con mutazioni: se la vecchia maschera, la sua classe o un
 # collegamento verso la pagina tornano, o se l'ingresso di compatibilita smette di essere minimo e sicuro, il test deve fallire.
+# QUERY-VALIDATION-OTHER-PAGES-1A: la pagina e una sola direttiva con Inherits="KeepStoreCatalogBridgePage" (App_Code\KeepStoreBridgeRedirect.vb),
+# che sostituisce ProcessRequest senza ciclo di pagina: una query o un corpo con "<script>" danno il rinvio e non la pagina di errore della convalida.
+# La risposta HTTP e provata da Tools\Test-QueryValidationBridges.ps1 sul LAB.
 # Non dimostra l'assenza di URL costruiti dinamicamente o letti dal database, ne la risposta HTTP reale (provata a mano sul Smoke e registrata nel Masterplan).
 # Solo ASCII: Windows PowerShell 5.1 legge i file senza BOM come ANSI.
 
@@ -44,13 +47,11 @@ if ($null -eq $page) { throw 'SEARCH_COMPLETE_ASPX_MISSING' }
 #  - policy dei ritorni: voce difensiva, la pagina non diventa mai un URL di ritorno se tornasse;
 #  - master: controllo del Referer (conserva il comportamento preesistente);
 #  - catalogo: ponte dei prezzi pendenti in sessione (fissato da Test-CatalogSearchContext, non si tocca qui);
-#  - la pagina stessa: soltanto il suo identificativo di task nel commento.
 $allowedMentions = @{
     'App_Code/StorefrontReturnUrlPolicy.vb :: "search_complete.aspx",' = 1
     'Page.master.vb :: If (Me.Request.UrlReferrer.AbsolutePath.ToString().IndexOf("search_complete") < 0) Then' = 1
     'articoli.aspx.vb :: '' search_complete resta il bridge one-shot; la listing legge solo la request.' = 1
     'articoli.aspx.vb :: Session("Sto_usando_search_complete") = 0' = 1
-    'search_complete.aspx :: '' KS-A04-SEARCH-COMPLETE-1A - la vecchia maschera "Ricerca Avanzata" non esiste piu: il catalogo ha gia tutti i suoi filtri' = 1
 }
 $mentionPattern = '(?i)search[_\- ]?complete'
 
@@ -86,39 +87,48 @@ function Test-NoOldClass([hashtable]$fileTexts) {
     }
     return $true
 }
+$pageDirective = '<%@ Page Language="VB" AutoEventWireup="false" EnableViewState="false" EnableSessionState="false" Inherits="KeepStoreCatalogBridgePage" %>'
 function Test-PageContract([string]$t) {
-    if ($t.Length -gt 2500) { return $false }
-    $lines = @($t -split "`n")
-    if ($lines[0] -cne '<%@ Page Language="VB" AutoEventWireup="false" EnableViewState="false" %>') { return $false }
-    foreach ($bad in @('MasterPageFile', 'CodeFile', 'CodeBehind', 'Inherits', '<asp:', '<form', 'ConnectionString', 'SqlDataSource', 'DataSource')) {
-        if ($t.Contains($bad)) { return $false }
-    }
-    if ([regex]::Matches($t, 'runat="server"').Count -ne 1) { return $false }
-    if ([regex]::Matches($t, '<script runat="server">').Count -ne 1) { return $false }
-    # solo il codice, senza le righe di commento: nessun valore della richiesta, della sessione o del referrer viene letto
-    $code = ($lines | Where-Object { $_.TrimStart() -notmatch "^'" }) -join "`n"
-    if ($code -match '(?i)Request\s*\.\s*(QueryString|Form|Params|Url|RawUrl|UrlReferrer|Cookies|Headers|ServerVariables|Item)') { return $false }
-    if ($code -match '(?i)Request\s*\(') { return $false }
-    if ($code -match '(?i)\bSession\b|ReturnUrl|Server\.Transfer|Response\.Redirect\s*\(|Response\.Write|Cache\.') { return $false }
+    # la pagina e una sola direttiva, senza master, code-behind, controlli, script o sessione
+    return ($t.Trim() -ceq $pageDirective)
+}
+$bridgeFile = 'App_Code/KeepStoreBridgeRedirect.vb'
+function Get-CodeOnly([string]$t) { return ((@($t -split "`n") | Where-Object { $_.TrimStart() -notmatch "^'" }) -join "`n") }
+function Test-BridgeContract([string]$t) {
+    if ($null -eq $t -or $t.Length -gt 6000) { return $false }
+    $code = Get-CodeOnly $t
+    # nessun ciclo di pagina e nessun valore della richiesta, della sessione o del referrer letto: solo metodo e cartella dell'applicazione
+    if ($code -match 'MyBase\.ProcessRequest|Handles Me\.|Overrides Sub On[A-Z]') { return $false }
+    if ($code -match '(?i)Request\s*\.\s*(QueryString|Form|Params|Url|RawUrl|UrlReferrer|Cookies|Headers|ServerVariables|Item|Unvalidated)') { return $false }
+    if ($code -match '(?i)\bRequest\s*\(') { return $false }
+    if ($code -match '(?i)\bSession\b|ReturnUrl|Server\.Transfer|\.Redirect\s*\(|\.RedirectPermanent\s*\(|\.Write\s*\(|\.Cache\.') { return $false }
     $must = @(
-        'Dim target As String = ResolveUrl("~/articoli.aspx")',
-        'String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase)',
-        'String.Equals(Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase)',
-        'Response.RedirectPermanent(target, True)',
-        'Response.StatusCode = 303',
-        'Response.AddHeader("Location", target)',
-        'Response.End()',
-        'Protected Overrides Sub OnPreInit(ByVal e As EventArgs)'
+        'Public Class KeepStoreCatalogBridgePage',
+        'Public Const CatalogPage As String = "articoli.aspx"',
+        'Public Overrides Sub ProcessRequest(ByVal context As HttpContext)',
+        'Dim target As String = KeepStoreBridgeRedirect.AppPagePath(context.Request.ApplicationPath, CatalogPage)',
+        'KeepStoreBridgeRedirect.Send(context, KeepStoreBridgeRedirect.PermanentStatusFor(context.Request.HttpMethod), target)',
+        'String.Equals(method, "GET", StringComparison.OrdinalIgnoreCase) OrElse',
+        'String.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase)',
+        'Return If(permanent, 301, 303)',
+        'r.Clear()',
+        'r.StatusCode = status',
+        'r.RedirectLocation = target',
+        'r.SuppressContent = True',
+        'If String.IsNullOrWhiteSpace(root) OrElse root = "/" Then Return "/" & page'
     )
     foreach ($m in $must) { if ([regex]::Matches($code, [regex]::Escape($m)).Count -ne 1) { return $false } }
-    # nessun'altra stringa di destinazione oltre al catalogo
-    if ([regex]::Matches($code, '"~/[^"]*"').Count -ne 1) { return $false }
+    # nessun'altra pagina di destinazione oltre al catalogo
+    if ([regex]::Matches($code, '"[^"]*\.aspx[^"]*"').Count -ne 1) { return $false }
     return $true
 }
+$bridge = $texts[$bridgeFile]
+if ($null -eq $bridge) { throw 'BRIDGE_CLASS_MISSING' }
 
 # --- Stato reale --------------------------------------------------------------------------------------------------------------------------
 Assert-Source (Test-NoOldFiles $allNames) 'RETIRED_FILES_ONLY_COMPAT_ENTRY_REMAINS'
-Assert-Source (Test-PageContract $page) 'COMPAT_ENTRY_CONTRACT_301_GET_HEAD_303_OTHERS_FIXED_TARGET_NO_CLIENT_INPUT'
+Assert-Source (Test-PageContract $page) 'COMPAT_ENTRY_IS_ONE_DIRECTIVE_WITH_THE_BRIDGE_CLASS_NO_SESSION'
+Assert-Source (Test-BridgeContract $bridge) 'COMPAT_ENTRY_CONTRACT_301_GET_HEAD_303_OTHERS_FIXED_TARGET_NO_CLIENT_INPUT_NO_PAGE_CYCLE'
 Assert-Source (Test-NoOldClass $texts) 'NO_CLASS_SEARCH_COMPLETE_IN_ANY_VB'
 Assert-Source (Test-Mentions $texts) 'ONLY_DECLARED_MENTIONS_OF_THE_PAGE_IN_RUNTIME'
 Assert-Source ($texts.ContainsKey('articoli.aspx')) 'REDIRECT_TARGET_PAGE_EXISTS'
@@ -151,15 +161,17 @@ Assert-Detected (Test-PageContract (Mutate-Text $page '<%@ Page Language="VB" Au
 Assert-Detected (Test-PageContract (Mutate-Text $page '<%@ Page Language="VB" AutoEventWireup="false"' '<%@ Page Language="VB" CodeFile="search_complete.aspx.vb" AutoEventWireup="false"' 'M02')) 'V05_CODEFILE_REINTRODUCED'
 Assert-Detected (Test-PageContract ($page + "`n" + '<asp:SqlDataSource ID="s" runat="server" />')) 'V06_DATA_SOURCE_REINTRODUCED'
 Assert-Detected (Test-PageContract ($page + "`n" + '<form id="f" runat="server"></form>')) 'V07_FORM_REINTRODUCED'
-Assert-Detected (Test-PageContract (Mutate-Text $page 'Response.RedirectPermanent(target, True)' 'Response.Redirect(target, True)' 'M03')) 'V08_REDIRECT_BECOMES_302'
-Assert-Detected (Test-PageContract (Mutate-Text $page '"~/articoli.aspx"' '"~/default.aspx"' 'M04')) 'V09_WRONG_TARGET'
-Assert-Detected (Test-PageContract (Mutate-Text $page 'Dim target As String = ResolveUrl("~/articoli.aspx")' 'Dim target As String = ResolveUrl("~/articoli.aspx") & Request.Url.Query' 'M05')) 'V10_QUERY_STRING_FORWARDED'
-Assert-Detected (Test-PageContract (Mutate-Text $page 'Dim target As String = ResolveUrl("~/articoli.aspx")' 'Dim target As String = ResolveUrl("~/articoli.aspx") & Request.Form("x")' 'M06')) 'V11_FORM_FIELD_FORWARDED'
-Assert-Detected (Test-PageContract (Mutate-Text $page 'Response.StatusCode = 303' 'Response.StatusCode = 200' 'M07')) 'V12_NON_GET_NO_LONGER_303'
-Assert-Detected (Test-PageContract (Mutate-Text $page 'String.Equals(Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase)' 'String.Equals(Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase)' 'M08')) 'V13_HEAD_NOT_REDIRECTED'
-Assert-Detected (Test-PageContract (Mutate-Text $page 'Response.End()' 'Response.Flush()' 'M09')) 'V14_RESPONSE_NOT_ENDED'
-Assert-Detected (Test-PageContract (Mutate-Text $page 'Dim target As String' ('Session("x") = 1' + "`n" + '        Dim target As String') 'M10')) 'V15_SESSION_TOUCHED'
-
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge 'Return If(permanent, 301, 303)' 'Return If(permanent, 302, 303)' 'M03')) 'V08_REDIRECT_BECOMES_302'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge '"articoli.aspx"' '"default.aspx"' 'M04')) 'V09_WRONG_TARGET'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge 'AppPagePath(context.Request.ApplicationPath, CatalogPage)' 'AppPagePath(context.Request.ApplicationPath, CatalogPage) & context.Request.Url.Query' 'M05')) 'V10_QUERY_STRING_FORWARDED'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge 'AppPagePath(context.Request.ApplicationPath, CatalogPage)' 'AppPagePath(context.Request.ApplicationPath, CatalogPage) & context.Request.Unvalidated.Form("x")' 'M06')) 'V11_FORM_FIELD_FORWARDED'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge 'Return If(permanent, 301, 303)' 'Return If(permanent, 301, 200)' 'M07')) 'V12_NON_GET_NO_LONGER_303'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge 'String.Equals(method, "HEAD", StringComparison.OrdinalIgnoreCase)' 'String.Equals(method, "POST", StringComparison.OrdinalIgnoreCase)' 'M08')) 'V13_HEAD_NOT_REDIRECTED'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge 'r.SuppressContent = True' 'r.Flush()' 'M09')) 'V14_RESPONSE_BODY_NOT_SUPPRESSED'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge '        Dim target As String' ('        context.Session("x") = 1' + "`n" + '        Dim target As String') 'M10')) 'V15_SESSION_TOUCHED'
+Assert-Detected (Test-BridgeContract (Mutate-Text $bridge '        Dim target As String' ('        MyBase.ProcessRequest(context)' + "`n" + '        Dim target As String') 'M13')) 'V24_PAGE_CYCLE_REINTRODUCED'
+Assert-Detected (Test-PageContract (Mutate-Text $page ' EnableSessionState="false"' '' 'M14')) 'V25_PAGE_TAKES_THE_SESSION'
+Assert-Detected (Test-PageContract (Mutate-Text $page 'Inherits="KeepStoreCatalogBridgePage"' 'Inherits="KeepStoreRetiredProductPage"' 'M15')) 'V26_PAGE_BOUND_TO_ANOTHER_CLASS'
 $m = Clone-Texts; $m['carrello.aspx'] = $m['carrello.aspx'] + "`n" + '<asp:HyperLink NavigateUrl="~/Search_Complete.aspx" runat="server" />'
 Assert-Detected (Test-Mentions $m) 'V16_LINK_TO_THE_PAGE_ANY_CASING'
 $m = Clone-Texts; $m['carrello.aspx.vb'] = $m['carrello.aspx.vb'] + "`n" + 'Response.Redirect("search_complete.aspx")'

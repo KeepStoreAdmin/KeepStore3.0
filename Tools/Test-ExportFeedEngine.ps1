@@ -728,6 +728,8 @@ try {
     Check ($nocode.Status -eq 404 -and -not ($nocode.Body -match '[0-9A-F]{48}')) 'H6 senza codice: 404'
     $gz = Get-Url ('/feed.aspx?c=' + $tok[9301]) @() 'GET' -Compressed
     Check ($gz.Status -eq 200 -and $gz.Bytes.Length -eq $h1.Bytes.Length) 'H7 con Accept-Encoding gzip il corpo decompresso e identico'
+    $hx = Get-Feed ($tok[9301] + '&x=%3Cscript%3E')
+    Check ($hx.Status -eq 200 -and $hx.Bytes.Length -eq $h1.Bytes.Length) 'H8 un altro parametro con <script> nella query non blocca il feed: 200 con lo stesso file (QUERY-VALIDATION-OTHER-PAGES-1A)'
 
     # ---------------- richieste con il file pronto: nessuna interrogazione ----------------
     $null = Get-Feed $tok[9301]; Start-Sleep -Milliseconds 300
@@ -886,7 +888,8 @@ try {
             @('guardia-non-scritta', 'App_Code\KeepStoreFeedService.vb', 'File.WriteAllText(guard, GuardConfigText, New UTF8Encoding(False))', 'Dim noGuard As Integer = 0', 'F1'),
             @('impronta-persa', 'App_Code\KeepStoreFeedService.vb', 'cfg.Options.Format, cfg.Fingerprint))', 'cfg.Options.Format, ""))', 'FP1'),
             @('anteprima-con-etag-sito', 'App_Code\KeepStoreFeedService.vb', 'r.AppendHeader("X-Feed-Generato"', 'r.AppendHeader("ETag", "x")' + "`n" + '        r.AppendHeader("X-Feed-Generato"', 'PV1'),
-            @('stato-errore-non-scritto', 'App_Code\KeepStoreFeedService.vb', 'WriteState(cfg, 0, 0, ex.Code, False)', 'Dim noState As Integer = 0', 'T2')
+            @('stato-errore-non-scritto', 'App_Code\KeepStoreFeedService.vb', 'WriteState(cfg, 0, 0, ex.Code, False)', 'Dim noState As Integer = 0', 'T2'),
+            @('query-convalidata', 'App_Code\KeepStoreFeedService.vb', 'context.Request.Unvalidated.QueryString("c")', 'context.Request.QueryString("c")', 'Q1')
         )
         $killed = 0; $total = 0
         foreach ($m in $siteMutants) {
@@ -910,6 +913,7 @@ try {
                     'F1' { $a1 = Get-Feed $tok[9301]; Check (Test-Path -LiteralPath (Join-Path $folder 'web.config')) ('mutante ' + $m[0] + ': guardia scritta') }
                     'FP1' { $null = Invoke-Sql "UPDATE export_opzioni SET Separatore='|' WHERE ExportId=9301;" -Write; Reset-App; $b1 = Get-Feed $tok[9301]; Check ($b1.Body.StartsWith('id|Codice|Ean')) ('mutante ' + $m[0] + ': prima del cambio il separatore e |'); $null = Invoke-Sql "UPDATE export_opzioni SET Separatore=';' WHERE ExportId=9301;" -Write; Reset-App; $b2 = Get-Feed $tok[9301]; Check ($b2.Body.StartsWith('id;Codice;Ean')) ('mutante ' + $m[0] + ': separatore nuovo subito') }
                     'PV1' { $b1 = Get-Feed ($tok[9301] + '&anteprima=1'); Check (-not $b1.Headers.ContainsKey('etag')) ('mutante ' + $m[0] + ': anteprima senza ETag') }
+                    'Q1' { $rr = Get-Feed ($tok[9301] + '&x=%3Cscript%3E'); Check ($rr.Status -eq 200) ('mutante ' + $m[0] + ': un parametro con <script> non blocca il feed') }
                     'T2' { $null = Get-Feed $tok[9308]; $s = Get-Scalar 'SELECT UltimoErrore AS ksval FROM export_stato WHERE ExportId=9308;'; Check ($s -eq 'AZIENDA_NON_RISOLTA') ('mutante ' + $m[0] + ': errore registrato') }
                 }
                 $diff = $e2e.Count - $before

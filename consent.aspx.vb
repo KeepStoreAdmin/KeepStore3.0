@@ -30,7 +30,7 @@ Partial Class consent
                 r.ContentType = "text/html"
                 r.AddHeader("X-Robots-Tag", "noindex, nofollow")
                 Dim css As String = ThemeManager.Asset("css/ks-consent.css") & "?v=20261129-cookie-1a"
-                r.Write(KeepStoreConsent.BuildManagePageHtml(context.Request.QueryString("r"), System.Web.VirtualPathUtility.ToAbsolute("~/consent.aspx"), System.Web.VirtualPathUtility.ToAbsolute("~/privacy.aspx"), active, KeepStoreConsent.ReadAcceptedScopes(context.Request), css))
+                r.Write(KeepStoreConsent.BuildManagePageHtml(context.Request.Unvalidated.QueryString("r"), System.Web.VirtualPathUtility.ToAbsolute("~/consent.aspx"), System.Web.VirtualPathUtility.ToAbsolute("~/privacy.aspx"), active, KeepStoreConsent.ReadAcceptedScopes(context.Request), css))
                 Return
             End If
             If Not String.Equals(context.Request.HttpMethod, "POST", System.StringComparison.OrdinalIgnoreCase) Then
@@ -43,12 +43,12 @@ Partial Class consent
                 Reply(r, 403, "Richiesta non ammessa")
                 Return
             End If
-            Dim choice As Integer = KeepStoreConsent.ChoiceFromField(context.Request.Form("c"))
+            Dim choice As Integer = KeepStoreConsent.ChoiceFromField(context.Request.Unvalidated.Form("c"))
             If choice < 0 Then
                 Reply(r, 400, "Richiesta non valida")
                 Return
             End If
-            Dim scopes As String = context.Request.Form("s")
+            Dim scopes As String = context.Request.Unvalidated.Form("s")
             If Not KeepStoreConsent.IsCanonicalScopes(scopes) Then
                 Reply(r, 400, "Richiesta non valida")
                 Return
@@ -57,7 +57,7 @@ Partial Class consent
             Dim shown As String = KeepStoreConsent.IntersectScopes(scopes, active)
             If shown.Length > 0 Then
                 Dim ok As Boolean = False
-                Dim accepted As String = KeepStoreConsent.AcceptedForChoice(choice, shown, context.Request.Form.GetValues("a"), ok)
+                Dim accepted As String = KeepStoreConsent.AcceptedForChoice(choice, shown, context.Request.Unvalidated.Form.GetValues("a"), ok)
                 If Not ok Then
                     Reply(r, 400, "Richiesta non valida")
                     Return
@@ -66,7 +66,7 @@ Partial Class consent
             End If
             r.StatusCode = 303
             r.StatusDescription = "See Other"
-            r.AddHeader("Location", KeepStoreConsent.SafeReturnPath(context.Request.Form("r")))
+            r.AddHeader("Location", KeepStoreConsent.SafeReturnPath(context.Request.Unvalidated.Form("r")))
         Catch
             r.StatusCode = 500
             r.Write("Errore")

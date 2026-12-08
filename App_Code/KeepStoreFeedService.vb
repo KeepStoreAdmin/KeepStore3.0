@@ -878,7 +878,7 @@ Public NotInheritable Class KeepStoreFeedService
             Return
         End If
 
-        Dim rawToken As String = context.Request.QueryString("c")
+        Dim rawToken As String = context.Request.Unvalidated.QueryString("c")
         If rawToken Is Nothing Then rawToken = ""
         Dim token As String = rawToken.Trim().ToUpperInvariant()
         If Not KeepStoreFeedEngine.IsValidToken(token) Then
@@ -913,7 +913,7 @@ Public NotInheritable Class KeepStoreFeedService
         Catch
         End Try
 
-        Dim preview As Boolean = String.Equals(context.Request.QueryString("anteprima"), "1", StringComparison.Ordinal)
+        Dim preview As Boolean = String.Equals(context.Request.Unvalidated.QueryString("anteprima"), "1", StringComparison.Ordinal)
         Dim path As String = FinalPath(cfg)
         If Not isHead Then
             Try
