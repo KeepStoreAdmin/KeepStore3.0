@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## HOME-SIDE-BANNERS-1A — 08/12/2026 — SOURCE (banner laterali della HOME interi, testo sotto)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: i due banner laterali (`slideshows_parts`, annunci completi 600x300) erano tagliati da `object-fit: cover` con altezza minima 180px (taglio misurato 1,6% / 0,3% / 36,5% a 390/768/1280, non il «40%» della proposta) e un pannello scuro con titolo e pulsante bianco copriva il testo dell'annuncio.
+**Fatto.** `Default.aspx`: scheda con classi nuove `ks-home-side-*` (le vecchie `cls-category style-abs img-style...` perdevano la cascata contro `theme-overrides.css`, caricato dopo la pagina), immagine intera con `HeroImageSizeAttributes`, titolo e descrizione sotto (2 righe), pulsante «Scopri ora» `btn-line` con focus scuro 3px, schede alte uguali; tolto il blocco 576-991 dei soli laterali. `Default.aspx.vb`: la descrizione uguale al titolo non si ripete.
+**Prove.** `Test-HomeSideBanners`: 9 controlli di sorgente, 6 mutanti; `-Lab` con presentazione di prova sull'azienda 1 (600x300, 730x202, titolo lungo senza spazi, poi un solo laterale) a 360/390/768/1280, 79 controlli: rapporto naturale, testo sotto, focus da tastiera, nessuno scorrimento orizzontale, CLS < 0,01; dati di prova cancellati. Aggiornati `Test-HomeHeroRotation` (S06) e `Test-HomeRedesign2A` (S05); 8 test correlati.
+**Revisioni.** ChatGPT e Opus: accolti cascata (classi nuove), pulsante e focus su fondo chiaro, descrizione condizionale, oracolo con PerformanceObserver e casi limite; rimandato lo stile inline `grid-template-rows` (innocuo). Ripristinato `googlec37b8dd0005906bf.html` tracciato, cancellato da terzi (identico al LAB).
+**Limiti.** Nessun dispositivo reale; le presentazioni reali del LAB sono scadute il 31/01/2026, provato con dati di prova. Pubblicazione: nessuna.
+
 ## HOME-BANNER-TARGET-1A — 08/12/2026 — SOURCE (il banner in alto segue la scelta del gestionale)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: `bannerv2.Target` («No Link» `_self`, «Link Interno» `_parent`, «Link Esterno» `_blank`, `frmBannerV2.vb:137-139`) mai letto; ogni banner era un link al catalogo; il link era normalizzato due volte e `java&#9;script:` o `http:host` uscivano invariati nell'`href` (misurato in .NET).

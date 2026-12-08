@@ -122,6 +122,8 @@ if ($Lab) {
         $hit = [string](Invoke-KsJs $b ("(function(){var c=document.querySelectorAll('.ks-home-side-card .ks-home-side-cta')[" + $k + "];c.scrollIntoView({block:'center',behavior:'instant'});var q=c.getBoundingClientRect(),h=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2);document.querySelectorAll('.ks-home-side-card .ks-home-side-media')[" + $k + "].focus();return (!!h&&(h===c||c.contains(h)))+''})()"))
         $null = Invoke-KsCdp $b 'Input.dispatchKeyEvent' @{ type = 'keyDown'; key = 'Tab'; code = 'Tab'; windowsVirtualKeyCode = 9 }
         $null = Invoke-KsCdp $b 'Input.dispatchKeyEvent' @{ type = 'keyUp'; key = 'Tab'; code = 'Tab'; windowsVirtualKeyCode = 9 }
+        # styles.css: a { transition: all 0.3s }: il contorno cresce in 0,3 s.
+        Start-Sleep -Milliseconds 500
         $focus = [string](Invoke-KsJs $b ("(function(){var c=document.querySelectorAll('.ks-home-side-card .ks-home-side-cta')[" + $k + "],s=getComputedStyle(c);return (document.activeElement===c)+'|'+s.outlineStyle+'|'+s.outlineWidth+'|'+s.outlineColor})()"))
         return @($hit, $focus)
     }
