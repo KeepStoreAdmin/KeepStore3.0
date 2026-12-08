@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    # Prova HTTP sul sito del LAB (ospite): riga 32532 dell'articolo 20063 portata a netto 0,5 e rimessa identica alla fine.
+    # Prova HTTP sul sito del LAB (ospite): riga dell'articolo 20063 portata a netto 0,5, visite fissate, tutto rimesso dalla fotografia.
     [switch]$Lab
 )
 
@@ -40,18 +40,22 @@ Add-Check ($i -gt 0 -and $j -gt $i -and ($j - $i) -lt 800) 'S05 premio dentro Se
 if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false); $e2e = New-Object System.Collections.Generic.List[string]
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
-    $labUuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10'
-    if ((Get-Scalar "SELECT @@server_uuid AS ksval;") -ne $labUuid) { throw 'LAB_IDENTITY' }
-    # Coppia della ricerca "cavo rete": A = 20063 (riga 32532, netto 4), B = 21070 (netto 4); a netto pari A precede B.
-    # Coppia dell'ordinamento nella marca di A: X = 21393 (netto 7), Y = 21665 (netto 6), stesse offerte (0), Y ha l'id maggiore.
-    $rowKey = "id = 32532 AND ArticoliId = 20063 AND MagazziniId = 1 AND TCId = -1"
-    $rowPrint = "SELECT CONCAT_WS('|', id, MagazziniId, ArticoliId, Giacenza, InOrdine, Disponibilita, Impegnata, ScortaMinima, TCid) AS ksval FROM articoli_giacenze WHERE $rowKey;"
-    if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'articoli_giacenze';") -ne '0') { throw 'LAB_TRIGGERS_PRESENT' }
-    $before = Get-Scalar $rowPrint
-    if ($before -ne '32532|1|20063|11.00000|30.00000|0.00000|7.00000|0.00000|-1') { throw 'LAB_FIXTURE_CHANGED' }
-    $facts = Get-Scalar ("SELECT GROUP_CONCAT(CONCAT(v.id, ':', ROUND(v.Giacenza-v.Impegnata,5), ':', v.InOfferta, ':', a.MarcheId) ORDER BY v.id SEPARATOR ' ') AS ksval " +
+    # LAB-STOCK-FIXTURE-1A: lucchetto dei test LAB prima di ogni lettura della fixture; poi fotografia, impostazione completa e ripristino.
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @())) { exit 1 }
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabStockFixture.ps1')
+    $fx = Start-LabFixture
+    # Coppia della ricerca "cavo rete": A = 20063 (giacenza impostata dal test), B = 21070 (letto: netto >= 1, nessuna offerta).
+    # Coppia dell'ordinamento nella marca 297: X = 21393, Y = 21665 (letti: netto X > netto Y >= 1, nessuna offerta, Y ha l'id maggiore).
+    # Relazioni, non numeri: una nuova copia del database non ferma il test finche le relazioni valgono.
+    $facts = Get-SqlCheckedScalar ("SELECT GROUP_CONCAT(CONCAT(v.id, ':', ROUND(v.Giacenza-v.Impegnata,5), ':', v.InOfferta, ':', a.MarcheId) ORDER BY v.id SEPARATOR ' ') AS ksval " +
         "FROM vsuperarticoli v JOIN articoli a ON a.id = v.id WHERE v.NListino = 1 AND v.id IN (21070, 21393, 21665);")
-    if ($facts -ne '21070:4:0:297 21393:7:0:297 21665:6:0:297') { throw ('LAB_PAIR_FACTS_CHANGED ' + $facts) }
+    $fact = @{}
+    foreach ($f in $facts.Split(' ')) { $p = $f.Split(':'); if ($p.Count -eq 4) { $fact[$p[0]] = @{ Net = [decimal]$p[1]; Off = $p[2]; Brand = $p[3] } } }
+    $pairOk = ($fact.Count -eq 3 -and $fact['21070'].Net -ge 1 -and $fact['21070'].Off -eq '0' -and
+        $fact['21393'].Net -gt $fact['21665'].Net -and $fact['21665'].Net -ge 1 -and $fact['21393'].Off -eq '0' -and $fact['21665'].Off -eq '0' -and
+        $fact['21393'].Brand -eq '297' -and $fact['21665'].Brand -eq '297')
+    if (-not $pairOk) { throw ('LAB_PAIR_FACTS_CHANGED ' + $facts) }
     $jar = Join-Path $tmp 'score-guest.txt'
     function Get-Order([string]$path) {
         $all = New-Object System.Collections.Generic.List[string]
@@ -68,25 +72,35 @@ if ($Lab) {
         $a = $list.IndexOf($first); $b = $list.IndexOf($second)
         return ($a -ge 0 -and $b -ge 0 -and $a -lt $b)
     }
-    function Set-Row([string]$assign) { $null = Invoke-Sql ("UPDATE articoli_giacenze SET $assign WHERE $rowKey AND @@server_uuid = '$labUuid';") -Write }
+    $stock = Add-StockSnapshot $fx @(20063)
+    $visits = Add-VisitsSnapshot $fx @(20063, 21070)
+    function Set-Row([decimal]$g) { Set-StockRow $stock[20063] ([ordered]@{ Giacenza = $g; Impegnata = 7 }) }
     $search = '/articoli.aspx?q=' + [Uri]::EscapeDataString('cavo rete')
+    # Le visite entrano nel punteggio (LEAST(visite,999)) e sono una chiave di spareggio: il test le fissa (200/200, poi 300/200) e le
+    # rimette dalla fotografia. L00 (visite pari: B davanti) e L01 (A con 100 visite in piu: davanti) insieme provano che il vantaggio
+    # di A sta fra 0 e 100 punti, sotto il premio di 600: senza il premio A resterebbe davanti, quindi L02 prova proprio il premio.
+    $restored = $false
     try {
+        Set-Row 11
+        Set-Visits $visits[20063] 200; Set-Visits $visits[21070] 200
         $o = Get-Order $search
-        Add-Check (Before $o '20063' '21070') 'L01 controllo: a netto pari (4 e 4) A precede B'
-        Set-Row 'Giacenza = 7.5, Impegnata = 7'
+        Add-Check (Before $o '21070' '20063') 'L00 controllo: netti >= 1 e visite pari, B davanti (A non ha vantaggio di base)'
+        Set-Visits $visits[20063] 300
+        $o = Get-Order $search
+        Add-Check (Before $o '20063' '21070') 'L01 controllo: A con 100 visite in piu precede B (vantaggio fra 0 e 100, sotto il premio)'
+        Set-Row 7.5
         $o = Get-Order $search
         Add-Check (Before $o '21070' '20063') 'L02 A a netto 0,5 perde il premio: B disponibile passa davanti'
-        Set-Row 'Giacenza = 8, Impegnata = 7'
+        Set-Row 8
         $o = Get-Order $search
         Add-Check (Before $o '20063' '21070') 'L03 A a netto 1 riprende il premio: torna davanti'
         $o = Get-Order '/articoli.aspx?mr=297&ordinamento=P_disponibilita'
-        Add-Check (Before $o '21393' '21665') 'L04 ordinamento Disponibilita: a pari offerta prima chi ha piu pezzi (7 prima di 6, id minore)'
+        Add-Check (Before $o '21393' '21665') 'L04 ordinamento Disponibilita: a pari offerta prima chi ha piu pezzi (X prima di Y, id minore)'
     } finally {
-        Set-Row 'Giacenza = 11, Impegnata = 7'
-        $restored = ((Get-Scalar $rowPrint) -eq $before)
+        $restored = Restore-LabFixture $fx
         Close-LabSite
     }
-    Add-Check $restored 'L05 ripristino: riga 32532 identica a prima in tutte le colonne'
+    Add-Check $restored 'L05 ripristino: riga di 20063 e visite di 20063 e 21070 identiche alla fotografia (confronto esatto)'
     foreach ($x in $e2e) { $failures.Add($x) }
 }
 

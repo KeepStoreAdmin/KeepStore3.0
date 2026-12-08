@@ -101,15 +101,21 @@ finally {
 if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false)
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
+    # LAB-STOCK-FIXTURE-1A: lucchetto dei test LAB prima di ogni lettura della fixture; poi fotografia, impostazione completa e ripristino.
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @())) { exit 1 }
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabStockFixture.ps1')
     $uid = 5630; $loginId = 2154; $art = 20063
-    if ((Get-Scalar "SELECT @@server_uuid AS ksval;") -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { throw 'LAB_IDENTITY' }
-    if ((Get-Scalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = $loginId;") -ne "$loginId|$uid") { throw 'LAB_TEST_USER_MISMATCH' }
-    # Fissati dai dati del LAB (letti): netto 4 (11 - 7), soglia dell'azienda 5, scorta minima 0. Se cambiano il test si ferma.
-    if ((Get-Scalar "SELECT CONCAT(Giacenza, ':', Impegnata, ':', ScortaMinima) AS ksval FROM articoli_giacenze WHERE ArticoliId = $art AND MagazziniId = 1 AND TCId = -1;") -ne '11.00000:7.00000:0.00000') { throw 'LAB_FIXTURE_CHANGED' }
-    if ((Get-Scalar "SELECT CONCAT(DispoMinima, ':', DispoTipo) AS ksval FROM aziende WHERE id = 1;") -ne '5:2') { throw 'LAB_COMPANY_THRESHOLD_CHANGED' }
-    $codice = Get-Scalar "SELECT Codice AS ksval FROM articoli WHERE id = $art;"
+    $fx = Start-LabFixture
+    if ((Get-SqlCheckedScalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = $loginId;") -ne "$loginId|$uid") { throw 'LAB_TEST_USER_MISMATCH' }
+    # Soglia dell'azienda 5, modo 2 (letta, non scritta). La riga di 20063 la imposta il test: netto 4 (11 - 7), in arrivo 30,
+    # scorta minima 1: sotto la soglia dell'azienda, sopra la scorta minima, cosi le due regole danno parole diverse.
+    if ((Get-SqlCheckedScalar "SELECT CONCAT(DispoMinima, ':', DispoTipo) AS ksval FROM aziende WHERE id = 1;") -ne '5:2') { throw 'LAB_COMPANY_THRESHOLD_CHANGED' }
+    $codice = Get-SqlCheckedScalar "SELECT Codice AS ksval FROM articoli WHERE id = $art;"
     if ([string]::IsNullOrWhiteSpace($codice)) { throw 'LAB_ARTICLE_CODE_MISSING' }
-    $wlRowsBefore = Get-Scalar "SELECT COALESCE(GROUP_CONCAT(CONCAT(id_wishlist, ':', id_articolo) ORDER BY id_wishlist SEPARATOR ';'), '') AS ksval FROM wishlist WHERE id_utente = $uid;"
+    # Lettura controllata (mai '' per errore): la pulizia toglie solo le righe nuove di 20063 oltre questo massimo.
+    $wlMax = [int](Get-SqlCheckedScalar "SELECT COALESCE(MAX(id_wishlist), 0) AS ksval FROM wishlist;")
+    $wlHad = [int](Get-SqlCheckedScalar "SELECT COUNT(*) AS ksval FROM wishlist WHERE id_utente = $uid AND id_articolo = $art;")
     function Get-Aria([string]$fragment) {
         return [Net.WebUtility]::HtmlDecode([regex]::Match($fragment, '<span class="ks-availability ks-availability--(?:numeric|synthetic)" role="status" aria-label="([^"]*)"').Groups[1].Value)
     }
@@ -123,12 +129,11 @@ if ($Lab) {
         return (Get-Aria $chunk)
     }
     $expected = 'Disponibili: 4. Impegnati: 7. In arrivo: 30. Pochi pezzi'
-    $restored = $false
+    $stock = Add-StockSnapshot $fx @($art)
+    $restored = $false; $wlClean = $false
     try {
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET ScortaMinima = 1 WHERE ArticoliId = $art AND MagazziniId = 1 AND TCId = -1 AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write
-        if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM wishlist WHERE id_utente = $uid AND id_articolo = $art;") -eq '0') {
-            $null = Invoke-Sql ("INSERT INTO wishlist (id_utente, id_articolo) VALUES ($uid, $art);") -Write
-        }
+        Set-StockRow $stock[$art] ([ordered]@{ Giacenza = 11; Impegnata = 7; InOrdine = 30; ScortaMinima = 1 })
+        if ($wlHad -eq 0) { $null = Invoke-SqlChecked (Get-WishlistInsertSql $uid @($art)) -Write }
         $jar = Join-Path $tmp 'thr.txt'
         $null = Invoke-Login $jar $false
         $pdp = Invoke-Http ('/articolo.aspx?id=' + $art) $jar
@@ -140,18 +145,13 @@ if ($Lab) {
         $wlAria = Get-AriaAfterLink $wl.Body ('articolo\.aspx\?id=' + $art + '\b')
         Check ($wl.Status -eq 200 -and $wlAria -eq $expected) ('L03 wishlist: stessa soglia (' + $wlAria + ')')
     } finally {
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET ScortaMinima = 0 WHERE ArticoliId = $art AND MagazziniId = 1 AND TCId = -1 AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write
-        $now = Get-Scalar "SELECT COALESCE(GROUP_CONCAT(CONCAT(id_wishlist, ':', id_articolo) ORDER BY id_wishlist SEPARATOR ';'), '') AS ksval FROM wishlist WHERE id_utente = $uid;"
-        if ($now -ne $wlRowsBefore) {
-            $keep = @($wlRowsBefore.Split(';') | Where-Object { $_ -ne '' } | ForEach-Object { $_.Split(':')[0] })
-            $drop = if ($keep.Count -gt 0) { " AND id_wishlist NOT IN (" + ($keep -join ',') + ")" } else { '' }
-            $null = Invoke-Sql ("DELETE FROM wishlist WHERE id_utente = $uid" + $drop + " AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write
-        }
-        $restored = ((Get-Scalar "SELECT ScortaMinima AS ksval FROM articoli_giacenze WHERE ArticoliId = $art AND MagazziniId = 1 AND TCId = -1;") -eq '0.00000' -and
-            (Get-Scalar "SELECT COALESCE(GROUP_CONCAT(CONCAT(id_wishlist, ':', id_articolo) ORDER BY id_wishlist SEPARATOR ';'), '') AS ksval FROM wishlist WHERE id_utente = $uid;") -eq $wlRowsBefore)
+        # Due pulizie indipendenti: un errore nella prima non salta la seconda.
+        try { $restored = Restore-LabFixture $fx } catch { $restored = $false }
+        try { $wlClean = Remove-WishlistTestRows $uid $wlMax @($art) } catch { $wlClean = $false }
         Close-LabSite
     }
-    Check $restored 'L04 ripristino: scorta minima 0 e wishlist di PROVA come prima'
+    Check $restored 'L04 ripristino: riga di 20063 identica alla fotografia (scorta minima compresa)'
+    Check $wlClean 'L04b wishlist di PROVA: nessuna riga di prova rimasta'
     foreach ($e in $e2e) { $failures.Add($e) }
 }
 

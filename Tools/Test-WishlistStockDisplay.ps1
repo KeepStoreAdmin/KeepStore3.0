@@ -96,18 +96,24 @@ if ($failures.Count -eq 0) {
 if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false)
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
+    # LAB-STOCK-FIXTURE-1A: lucchetto dei test LAB prima di ogni lettura della fixture; poi fotografia, impostazione completa e ripristino.
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @())) { exit 1 }
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabStockFixture.ps1')
     $uid = 5630; $loginId = 2154
-    if ((Get-Scalar "SELECT @@server_uuid AS ksval;") -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { throw 'LAB_IDENTITY' }
-    if ((Get-Scalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = $loginId;") -ne "$loginId|$uid") { throw 'LAB_TEST_USER_MISMATCH' }
+    $fx = Start-LabFixture
+    if ((Get-SqlCheckedScalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = $loginId;") -ne "$loginId|$uid") { throw 'LAB_TEST_USER_MISMATCH' }
     $ids = @($AvailableArticleId, $UnavailableArticleId, $IncomingArticleId, $EmptyArticleId)
-    $stockSql = "SELECT COALESCE(GROUP_CONCAT(CONCAT(ArticoliId, ':', MagazziniId, ':', TCId, ':', Giacenza, ':', Impegnata) ORDER BY ArticoliId, MagazziniId, TCId SEPARATOR ';'), '') AS ksval FROM articoli_giacenze WHERE ArticoliId IN (" + ($ids -join ',') + ");"
-    $stockOrig = Get-Scalar $stockSql
-    # Valori attesi dai dati del LAB (letti, non scritti): se cambiano il test si ferma invece di dare un esito falso.
-    $expectedStock = "${AvailableArticleId}:1:-1:11.00000:7.00000;${UnavailableArticleId}:1:-1:1.00000:1.00000;${IncomingArticleId}:1:-1:1.00000:1.00000;${EmptyArticleId}:1:-1:0.00000:0.00000"
-    $sortedExpected = (($expectedStock.Split(';') | Sort-Object) -join ';'); $sortedOrig = (($stockOrig.Split(';') | Sort-Object) -join ';')
-    if ($sortedExpected -ne $sortedOrig) { throw ('LAB_FIXTURE_CHANGED ' + $stockOrig) }
-    $wlBefore = [int](Get-Scalar "SELECT COALESCE(MAX(id_wishlist),0) AS ksval FROM wishlist;")
-    if ($wlBefore -le 0) { throw 'LAB_BASELINE_UNREADABLE' }
+    # Lettura controllata (0 se la tabella e vuota, mai '' per errore): la pulizia toglie solo le righe di prova oltre questo massimo.
+    $wlBefore = [int](Get-SqlCheckedScalar "SELECT COALESCE(MAX(id_wishlist),0) AS ksval FROM wishlist;")
+    # Le quattro righe di magazzino le imposta il test (disponibile, non disponibile, in arrivo, vuoto) e le rimette dalla fotografia.
+    $stock = Add-StockSnapshot $fx $ids
+    $fixture = @{
+        $AvailableArticleId = [ordered]@{ Giacenza = 11; Impegnata = 7; InOrdine = 30 }
+        $UnavailableArticleId = [ordered]@{ Giacenza = 1; Impegnata = 1; InOrdine = 0 }
+        $IncomingArticleId = [ordered]@{ Giacenza = 1; Impegnata = 1; InOrdine = 32 }
+        $EmptyArticleId = [ordered]@{ Giacenza = 0; Impegnata = 0; InOrdine = 0 }
+    }
     function Get-StockCells([string]$html) {
         $cells = @{}
         foreach ($c in @([regex]::Split($html, 'id="[^"]*_BT_Rimuovi_wishlist_\d+"') | Select-Object -Skip 1)) {
@@ -124,9 +130,10 @@ if ($Lab) {
         return [Net.WebUtility]::HtmlDecode([regex]::Match($fragment, '<span class="ks-availability ks-availability--(?:numeric|synthetic)" role="status" aria-label="([^"]*)"').Groups[1].Value)
     }
     function Test-ButtonOff([string]$action) { return ([regex]::Match($action, '<input[^>]*ImageButton1[^>]*>').Value -match 'disabled') }
-    $restored = $false
+    $restored = $false; $wlClean = $false
     try {
-        $null = Invoke-Sql ("INSERT INTO wishlist (id_utente, id_articolo) VALUES " + (($ids | ForEach-Object { "($uid, $_)" }) -join ', ') + ";") -Write
+        foreach ($a in $ids) { Set-StockRow $stock[$a] $fixture[$a] }
+        $null = Invoke-SqlChecked (Get-WishlistInsertSql $uid $ids) -Write
         $jar = Join-Path $tmp 'wls.txt'
         $null = Invoke-Login $jar $false
         $p = Invoke-Http '/wishlist.aspx' $jar
@@ -179,11 +186,13 @@ if ($Lab) {
             } finally { Stop-KsBrowser $b }
         }
     } finally {
-        $null = Invoke-Sql ("DELETE FROM wishlist WHERE id_wishlist > $wlBefore AND id_utente = $uid AND @@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10';") -Write
-        $restored = ((Get-Scalar $stockSql) -eq $stockOrig -and (Get-Scalar "SELECT COUNT(*) AS ksval FROM wishlist WHERE id_wishlist > $wlBefore AND id_utente = $uid;") -eq '0')
+        # Due pulizie indipendenti: un errore nella prima non salta la seconda.
+        try { $restored = Restore-LabFixture $fx } catch { $restored = $false }
+        try { $wlClean = Remove-WishlistTestRows $uid $wlBefore $ids } catch { $wlClean = $false }
         Close-LabSite
     }
-    Check $restored 'L06 ripristino: wishlist di PROVA come prima, giacenze invariate'
+    Check $restored 'L06 ripristino: le quattro righe di magazzino identiche alla fotografia (confronto esatto)'
+    Check $wlClean 'L06b wishlist di PROVA: nessuna riga di prova rimasta'
     foreach ($e in $e2e) { $failures.Add($e) }
 }
 

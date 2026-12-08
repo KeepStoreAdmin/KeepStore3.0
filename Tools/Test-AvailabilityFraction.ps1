@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    # Prova HTTP sul sito del LAB (ospite e utente PROVA): impegnata di prova 10,5 su 20063 (netto 0,5), rimessa a 7 alla fine.
+    # Prova HTTP sul sito del LAB (ospite e utente PROVA): impegnata di prova 10,5 su 20063 (netto 0,5), riga rimessa dalla fotografia.
     [switch]$Lab
 )
 
@@ -74,19 +74,16 @@ finally {
 if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false)
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
+    # LAB-STOCK-FIXTURE-1A: lucchetto dei test LAB prima di ogni lettura della fixture; poi fotografia, impostazione completa e ripristino.
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @())) { exit 1 }
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabStockFixture.ps1')
     $art = 20063
-    $labUuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10'
-    if ((Get-Scalar "SELECT @@server_uuid AS ksval;") -ne $labUuid) { throw 'LAB_IDENTITY' }
-    if ((Get-Scalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = 2154;") -ne '2154|5630') { throw 'LAB_TEST_USER_MISMATCH' }
-    # Fissati dai dati del LAB (letti): riga canonica 32532, 11 / 7 / 30 in arrivo; soglia dell'azienda 5, modo 2.
-    # La tabella non ha trigger ne colonne automatiche (misurato): l'impronta di tutte le colonne prova il ripristino.
-    $rowKey = "id = 32532 AND ArticoliId = $art AND MagazziniId = 1 AND TCId = -1"
-    if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'articoli_giacenze';") -ne '0') { throw 'LAB_TRIGGERS_PRESENT' }
-    $rowPrint = "SELECT CONCAT_WS('|', id, MagazziniId, ArticoliId, Giacenza, InOrdine, Disponibilita, Impegnata, ScortaMinima, TCid) AS ksval FROM articoli_giacenze WHERE $rowKey;"
-    $before = Get-Scalar $rowPrint
-    if ($before -ne '32532|1|20063|11.00000|30.00000|0.00000|7.00000|0.00000|-1') { throw 'LAB_FIXTURE_CHANGED' }
-    if ((Get-Scalar "SELECT CONCAT(DispoMinima, ':', DispoTipo) AS ksval FROM aziende WHERE id = 1;") -ne '5:2') { throw 'LAB_COMPANY_THRESHOLD_CHANGED' }
-    $codice = Get-Scalar "SELECT Codice AS ksval FROM articoli WHERE id = $art;"
+    $fx = Start-LabFixture
+    if ((Get-SqlCheckedScalar "SELECT CONCAT(id, '|', UtentiId) AS ksval FROM login WHERE id = 2154;") -ne '2154|5630') { throw 'LAB_TEST_USER_MISMATCH' }
+    # Soglia dell'azienda 5, modo 2 (letta, non scritta). La riga di 20063 la imposta il test: 11 pezzi, in arrivo 30.
+    if ((Get-SqlCheckedScalar "SELECT CONCAT(DispoMinima, ':', DispoTipo) AS ksval FROM aziende WHERE id = 1;") -ne '5:2') { throw 'LAB_COMPANY_THRESHOLD_CHANGED' }
+    $codice = Get-SqlCheckedScalar "SELECT Codice AS ksval FROM articoli WHERE id = $art;"
     if ([string]::IsNullOrWhiteSpace($codice)) { throw 'LAB_ARTICLE_CODE_MISSING' }
     function Get-Aria([string]$fragment) {
         return [Net.WebUtility]::HtmlDecode([regex]::Match($fragment, '<span class="ks-availability ks-availability--(?:numeric|synthetic)" role="status" aria-label="([^"]*)"').Groups[1].Value)
@@ -109,9 +106,10 @@ if ($Lab) {
         if ($found.Count -ne 1) { return ('BLOCCHI=' + $found.Count) }
         return $found[0]
     }
+    $stock = Add-StockSnapshot $fx @($art)
     $restored = $false
     try {
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET Impegnata = 10.5 WHERE $rowKey AND @@server_uuid = '$labUuid';") -Write
+        Set-StockRow $stock[$art] ([ordered]@{ Giacenza = 11; Impegnata = 10.5; InOrdine = 30 })
         # Ospite: parole, stato "In arrivo" (netto 0,5 e 30 in arrivo), dati strutturati OutOfStock.
         $gjar = Join-Path $tmp 'frac-guest.txt'
         $gpdp = Invoke-Http ('/articolo.aspx?id=' + $art) $gjar
@@ -127,16 +125,15 @@ if ($Lab) {
         $upd = Invoke-Http ('/articolo.aspx?id=' + $art) $ujar
         Check ($upd.Status -eq 200 -and (Get-Aria $upd.Body) -eq 'Disponibili: 0.5. Impegnati: 10.5. In arrivo: 30. In arrivo') ('L04 scheda PROVA: numeri veri e stato In arrivo (' + (Get-Aria $upd.Body) + ')')
         # Controllo: con netto 1 (impegnata 10) torna Pochi pezzi e InStock.
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET Impegnata = 10 WHERE $rowKey AND @@server_uuid = '$labUuid';") -Write
+        Set-StockRow $stock[$art] ([ordered]@{ Giacenza = 11; Impegnata = 10; InOrdine = 30 })
         $g1 = Invoke-Http ('/articolo.aspx?id=' + $art) $gjar
         Check ((Get-Aria $g1.Body) -eq 'Disponibilita: Pochi pezzi' -and (Get-JsonLdAvailability $g1.Body) -eq 'InStock') ('L05 netto 1: Pochi pezzi e InStock (' + (Get-Aria $g1.Body) + ' / ' + (Get-JsonLdAvailability $g1.Body) + ')')
         Check ($notifyHalf -and -not $g1.Body.Contains('ks-pdp-tool--notify')) ('L07 Chiedi di essere avvisato: presente con netto 0,5 (' + $notifyHalf + '), assente con netto 1')
     } finally {
-        $null = Invoke-Sql ("UPDATE articoli_giacenze SET Impegnata = 7 WHERE $rowKey AND @@server_uuid = '$labUuid';") -Write
-        $restored = ((Get-Scalar $rowPrint) -eq $before)
+        $restored = Restore-LabFixture $fx
         Close-LabSite
     }
-    Check $restored 'L06 ripristino: riga 32532 identica a prima in tutte le colonne'
+    Check $restored 'L06 ripristino: riga di 20063 identica alla fotografia in tutte le colonne (confronto esatto)'
     foreach ($e in $e2e) { $failures.Add($e) }
 }
 

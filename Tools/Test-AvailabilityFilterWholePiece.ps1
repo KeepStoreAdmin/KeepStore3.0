@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    # Prova HTTP sul sito del LAB (ospite) sulla riga 32532 dell'articolo 20063, rimessa identica alla fine.
+    # Prova HTTP sul sito del LAB (ospite) sulla riga di magazzino dell'articolo 20063, rimessa dalla fotografia alla fine.
     [switch]$Lab
 )
 
@@ -86,20 +86,17 @@ try {
 if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false)
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
+    # LAB-STOCK-FIXTURE-1A: lucchetto dei test LAB prima di ogni lettura della fixture; poi fotografia, impostazione completa e ripristino.
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest -OwnFiles @())) { exit 1 }
+    . (Join-Path $repoRoot 'Tools\KeepStoreLabStockFixture.ps1')
     Add-Type -AssemblyName System.Web.Extensions
     $art = 20063
-    $labUuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10'
-    if ((Get-Scalar "SELECT @@server_uuid AS ksval;") -ne $labUuid) { throw 'LAB_IDENTITY' }
-    # Riga canonica 32532 (11 / 7 / 30 in arrivo). Nessun trigger sulla tabella (misurato): l'impronta di tutte le colonne prova il ripristino.
-    $rowKey = "id = 32532 AND ArticoliId = $art AND MagazziniId = 1 AND TCId = -1"
-    if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'articoli_giacenze';") -ne '0') { throw 'LAB_TRIGGERS_PRESENT' }
-    $rowPrint = "SELECT CONCAT_WS('|', id, MagazziniId, ArticoliId, Giacenza, InOrdine, Disponibilita, Impegnata, ScortaMinima, TCid) AS ksval FROM articoli_giacenze WHERE $rowKey;"
-    $before = Get-Scalar $rowPrint
-    if ($before -ne '32532|1|20063|11.00000|30.00000|0.00000|7.00000|0.00000|-1') { throw 'LAB_FIXTURE_CHANGED' }
-    $codice = Get-Scalar "SELECT Codice AS ksval FROM articoli WHERE id = $art;"
-    $brand = Get-Scalar "SELECT MarcheId AS ksval FROM articoli WHERE id = $art;"
+    $fx = Start-LabFixture
+    $codice = Get-SqlCheckedScalar "SELECT Codice AS ksval FROM articoli WHERE id = $art;"
+    $brand = Get-SqlCheckedScalar "SELECT MarcheId AS ksval FROM articoli WHERE id = $art;"
     if ([string]::IsNullOrWhiteSpace($codice) -or [string]::IsNullOrWhiteSpace($brand)) { throw 'LAB_ARTICLE_FACTS_MISSING' }
-    $brandName = Get-Scalar "SELECT m.Descrizione AS ksval FROM articoli a JOIN marche m ON m.id = a.MarcheId WHERE a.id = $art;"
+    $brandName = Get-SqlCheckedScalar "SELECT m.Descrizione AS ksval FROM articoli a JOIN marche m ON m.id = a.MarcheId WHERE a.id = $art;"
     if ([string]::IsNullOrWhiteSpace($brandName)) { throw 'LAB_BRAND_NAME_MISSING' }
     $q = [Uri]::EscapeDataString($codice)
     $jar = Join-Path $tmp 'filter-guest.txt'
@@ -132,36 +129,37 @@ if ($Lab) {
         }
         return 'ASSENTE'
     }
-    function Set-Row([string]$assign) { $null = Invoke-Sql ("UPDATE articoli_giacenze SET $assign WHERE $rowKey AND @@server_uuid = '$labUuid';") -Write }
+    $stock = Add-StockSnapshot $fx @($art)
+    # Ogni passo imposta tutti i campi letti dalle pagine (giacenza, impegnata, in arrivo), mai uno solo.
+    function Set-Row([decimal]$g, [decimal]$i) { Set-StockRow $stock[$art] ([ordered]@{ Giacenza = $g; Impegnata = $i; InOrdine = 30 }) }
     $hasBadge = '(^|[=,])(Disponibile|Pochi pezzi)(,|$)'
     $restored = $false
     try {
         $null = Get-Catalog $false   # apre la sessione del negozio, richiesta dai suggerimenti
-        Set-Row 'Impegnata = 10.5'   # netto 0,5
+        Set-Row 11 10.5   # netto 0,5
         $c0 = Get-Catalog $false; $c1 = Get-Catalog $true
         Add-Check ($c0 -like 'elenco=True*' -and $c1 -eq 'elenco=False marca=0') ('L01 catalogo netto 0,5: presente senza filtro (' + $c0 + '), assente con Solo disponibili anche nella marca (' + $c1 + ')')
         $f05 = Get-BrandFacetCount
         $s0 = Get-Suggest $false; $s1 = Get-Suggest $true
         Add-Check ($s0 -like 'PRESENTE*' -and $s0 -notmatch $hasBadge) ('L02 suggerimenti netto 0,5: presente senza distintivo Disponibile (' + $s0 + ')')
         Add-Check ($s1 -eq 'ASSENTE') ('L03 suggerimenti netto 0,5 con Solo disponibili: assente (' + $s1 + ')')
-        Set-Row 'Impegnata = 10.00001'   # netto 0,99999
+        Set-Row 11 10.00001   # netto 0,99999
         $c9 = Get-Catalog $true; $s9 = Get-Suggest $true
         Add-Check ($c9 -eq 'elenco=False marca=0' -and $s9 -eq 'ASSENTE') ('L04 netto 0,99999 con Solo disponibili: assente (' + $c9 + ' / ' + $s9 + ')')
-        Set-Row 'Impegnata = 10'   # netto 1
+        Set-Row 11 10   # netto 1
         $c2 = Get-Catalog $true; $s2 = Get-Suggest $true; $f1 = Get-BrandFacetCount
         Add-Check ($f05 -gt 0 -and $f1 -eq ($f05 + 1)) ('L09 sfaccettatura marca su elenco non vuoto: netto 0,5 non contato, netto 1 contato (' + $f05 + ' -> ' + $f1 + ')')
         Add-Check ($c2 -eq 'elenco=True marca=1') ('L05 catalogo netto 1 con Solo disponibili: presente, marca 1 (' + $c2 + ')')
         Add-Check ($s2 -like 'PRESENTE*' -and $s2 -match $hasBadge) ('L06 suggerimenti netto 1 con Solo disponibili: presente con distintivo (' + $s2 + ')')
-        Set-Row 'Giacenza = 1.001, Impegnata = 0.001'   # 1 pezzo che in DOUBLE fa 0,9999999999999999
-        $doubleRaw = Get-Scalar "SELECT CONCAT(GREATEST(CAST(0 AS DECIMAL(38,16)),Giacenza-Impegnata)>=1, ':', ROUND(GREATEST(CAST(0 AS DECIMAL(38,16)),Giacenza-Impegnata),5)>=1) AS ksval FROM articoli_giacenze WHERE $rowKey;"
+        Set-Row 1.001 0.001   # 1 pezzo che in DOUBLE fa 0,9999999999999999
+        $doubleRaw = Get-SqlCheckedScalar "SELECT CONCAT(GREATEST(CAST(0 AS DECIMAL(38,16)),Giacenza-Impegnata)>=1, ':', ROUND(GREATEST(CAST(0 AS DECIMAL(38,16)),Giacenza-Impegnata),5)>=1) AS ksval FROM articoli_giacenze WHERE id = $($stock[$art].Id);"
         $c3 = Get-Catalog $true; $s3 = Get-Suggest $true
         Add-Check ($doubleRaw -eq '0:1' -and $c3 -eq 'elenco=True marca=1' -and $s3 -like 'PRESENTE*' -and $s3 -match $hasBadge) ('L07 DOUBLE 1,001-0,001 = 1 pezzo: presente come la scheda (' + $doubleRaw + ' / ' + $c3 + ' / ' + $s3 + ')')
     } finally {
-        Set-Row 'Giacenza = 11, Impegnata = 7'
-        $restored = ((Get-Scalar $rowPrint) -eq $before)
+        $restored = Restore-LabFixture $fx
         Close-LabSite
     }
-    Add-Check $restored 'L08 ripristino: riga 32532 identica a prima in tutte le colonne'
+    Add-Check $restored 'L08 ripristino: riga di 20063 identica alla fotografia in tutte le colonne (confronto esatto)'
     foreach ($e in $e2e) { $failures.Add($e) }
 }
 
