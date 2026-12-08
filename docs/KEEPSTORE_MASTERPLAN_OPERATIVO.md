@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## HOME-BANNER-TARGET-1A — 08/12/2026 — SOURCE (il banner in alto segue la scelta del gestionale)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: `bannerv2.Target` («No Link» `_self`, «Link Interno» `_parent`, «Link Esterno» `_blank`, `frmBannerV2.vb:137-139`) mai letto; ogni banner era un link al catalogo; il link era normalizzato due volte e `java&#9;script:` o `http:host` uscivano invariati nell'`href` (misurato in .NET).
+**Fatto.** Nuova classe pura `App_Code/StorefrontBannerLinkPolicy.vb` (modo, controllo finale, link esterno, tag). `Default.aspx.vb`: `Target` letto, link, modo e testo del pulsante calcolati una volta (`SetBannerLink`), controllo finale su ogni risultato di `NormalizeProjectLink` (anche banner laterali e slide promossa). `Default.aspx`: immagine `div` senza pulsante per «No Link», nuova scheda con `rel="noopener"` e testo per i lettori di schermo per «Link Esterno».
+**Prove.** `Test-HomeBannerTarget`: 11 controlli di sorgente, 5 mutanti di sorgente, collaudo VB sulla classe (52 casi) e 6 mutanti di comportamento (il `://` esplicito non ha mutante osservabile: .NET rifiuta già `http:host`); `-Lab` con 10 banner di prova sull'azienda 1, tutti i casi nell'HTML, nessun link ostile, dati di prova cancellati. `Test-HomeRedesign2A` e `Test-HomeHeroRotation` (anche `-Lab`) aggiornati e verdi.
+**Revisioni.** ChatGPT e Opus: accolti i tre bloccanti (XSS e redirect già presenti, doppia normalizzazione, colonne nei percorsi di ripiego), accessibilità della nuova scheda, testo del pulsante per l'esterno, «Link Esterno» vuoto come interno (Opus); `rel="noopener"` senza `noreferrer`, `http` e `https` ammessi; rimandati il frammento `#` e la deduplicazione per immagine; altre pagine in LINK-SANITIZE-SITE-1A.
+**Limiti.** `mailto:` e `tel:` in un banner vanno ora al catalogo; resa grafica di «No Link» provata sul LAB solo con i dati di prova. Pubblicazione: nessuna.
+
 ## AVAILABILITY-LEGACY-TEXT-1A — 08/12/2026 — SOURCE («Pochi pezzi» a parole ovunque)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: per un ospite (modo a parole) il distintivo diceva «Pochi pezzi» ma il testo «Disponibile» (`LegacyText` senza soglia) nell'anteprima rapida della HOME e dei correlati e nel confronto; il distintivo dei suggerimenti e la guida della HOME non usavano soglia. LAB: soglia 5 per le due aziende, 1.215 articoli fra 1 e 5 pezzi. Decisione del PO (03/12): stessa regola ovunque.

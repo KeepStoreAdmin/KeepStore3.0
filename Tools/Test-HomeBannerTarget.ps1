@@ -176,14 +176,14 @@ if ($Lab) {
         Check ((Get-Media 'KSBT01') -eq '<div class="ks-home-hero-media">' -and (Get-Cta 'KSBT01') -eq '') ('L03 No Link: nessun collegamento e nessun pulsante: ' + (Get-Media 'KSBT01'))
         $c2 = Get-Cta 'KSBT02'
         Check ((Get-Media 'KSBT02') -eq $ext2) ('L04 Link Esterno: nuova scheda e noopener: ' + (Get-Media 'KSBT02'))
-        Check ($c2.Contains('href="https://example.org/ksbt02?a=1&amp;b=2"') -and $c2.Contains(' target="_blank" rel="noopener">') -and $c2.Contains('<span>Scopri di pi&#249;</span><span class="visually-hidden"> ' + $nt + '</span>')) ('L05 pulsante esterno: ' + $c2)
+        Check ($c2.Contains("href='https://example.org/ksbt02?a=1&amp;b=2'") -and $c2.Contains(' target="_blank" rel="noopener">') -and $c2.Contains('<span>Scopri di pi&#249;</span><span class="visually-hidden"> ' + $nt + '</span>')) ('L05 pulsante esterno: ' + $c2)
         Check ((Get-Media 'KSBT03') -eq ('<a href="/articoli.aspx?q=ksbt03" class="ks-home-hero-media" target="_blank" rel="noopener" aria-label="KSBT03 ' + $nt + '">') -and (Get-Cta 'KSBT03').Contains('<span>Esplora il catalogo</span>')) ('L06 Link Esterno verso il proprio dominio: percorso del sito in una nuova scheda: ' + (Get-Media 'KSBT03'))
         Check ((Get-Media 'KSBT04') -eq '<a href="articoli.aspx" class="ks-home-hero-media" aria-label="KSBT04">') ('L07 Link Esterno vuoto: interno: ' + (Get-Media 'KSBT04'))
         Check ((Get-Media 'KSBT05') -eq '<a href="articoli.aspx?q=ksbt05" class="ks-home-hero-media" aria-label="KSBT05">' -and -not (Get-Cta 'KSBT05').Contains('target=')) ('L08 Link Interno invariato: ' + (Get-Media 'KSBT05'))
         Check ((Get-Media 'KSBT06') -eq '<a href="articolo.aspx?id=1" class="ks-home-hero-media" aria-label="KSBT06">' -and (Get-Cta 'KSBT06').Contains('<span>Vedi il prodotto</span>')) ('L09 Target NULL: interno: ' + (Get-Media 'KSBT06'))
         Check ((Get-Media 'KSBT07') -eq ('<a href="https://example.org/ksbt07" class="ks-home-hero-media" target="_blank" rel="noopener" aria-label="KSBT07 ' + $nt + '">')) ('L10 " _Blank ": esterno: ' + (Get-Media 'KSBT07'))
         foreach ($k in @('KSBT08', 'KSBT09', 'KSBT10')) {
-            Check ((Get-Media $k) -eq ('<a href="articoli.aspx" class="ks-home-hero-media" aria-label="' + $k + '">') -and (Get-Cta $k).Contains('href="articoli.aspx"')) ('L11 link ostile al catalogo ' + $k + ': ' + (Get-Media $k))
+            Check ((Get-Media $k) -eq ('<a href="articoli.aspx" class="ks-home-hero-media" aria-label="' + $k + '">') -and (Get-Cta $k).Contains("href='articoli.aspx'")) ('L11 link ostile al catalogo ' + $k + ': ' + (Get-Media $k))
         }
         Check (-not ($html -match '(?i)script:alert|outside\.example|evil\.example')) 'L12 nessun link ostile nella pagina'
     }
