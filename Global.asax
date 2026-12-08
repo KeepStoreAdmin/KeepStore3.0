@@ -9,6 +9,8 @@
 
 Sub Application_BeginRequest(ByVal sender As Object, ByVal e As EventArgs)
     KeepStoreTestIsolation.DemandRequestReady(Context)
+    ' COOKIE-VALIDATION-SITE-1A: prima di qualunque lettura dei cookie (anche in locale), via i cookie che la convalida rifiuterebbe.
+    KeepStoreRequestCookieFilter.RemoveRejectedCookies(Context)
     Try
         If Context Is Nothing OrElse Request Is Nothing OrElse Request.Url Is Nothing Then Exit Sub
 

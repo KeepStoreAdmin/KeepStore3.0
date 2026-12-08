@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## COOKIE-VALIDATION-SITE-1A — 09/12/2026 — SOURCE (un cookie sporco non blocca piu il sito)
+
+**Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Con un cookie `ksprobe=<script>` ogni pagina con sessione andava su `InternalError` (pila: `ValidateCookieCollection <- SessionIDManager.GetSessionID`, convalida 4.0). Bastava un cookie di terzi sul dominio.
+**Fatto.** Nuovo `App_Code/KeepStoreRequestCookieFilter.vb`, chiamato in `Global.asax` subito dopo `DemandRequestReady`: toglie dalla raccolta vera dei cookie (`EnsureCookies`, per riflessione con ripiego) quelli che la regola del framework rifiuta (sorgente `Cookies`, NUL tolti). Nessun cambio a `web.config`.
+**Prove.** `Test-CookieValidationSite` (LAB, guardia): visitatore con cookie sporco su 5 pagine, ponti dopo una sessione usata, PROVA con cookie sporchi prima e dopo (accesso con anti-CSRF, pagina riservata senza nuova sessione); 4 mutanti sul sito uccisi (senza chiamata, sorgente `Headers`, dopo `IsLocal`: errore con firma nel registro eventi; raccolta svuotata: PROVA scollegato).
+**Revisioni.** ChatGPT: `Unvalidated.Cookies` e una copia (accolto, H1 scartata), NUL e oracolo (accolti). Opus: H4 (riscrivere l'intestazione, scartata: misurato che la raccolta nasce dal valore originale), ricostruzione dopo `Response.Cookies.Set/Remove` (limite), lettore `Request(key)` di `search_suggest` (riga in coda), `machineKey` pubblica (riga per il PO).
+**Limiti.** Dopo `Response.Cookies.Set/Remove` il cookie rifiutato ricompare in quella richiesta senza errore; cookie omonimi tolti insieme; NUL non provabile via HTTP. `machineKey` nella storia pubblica: `SECURITY-MACHINEKEY-ROTATION-1A`.
+
 ## LAB-WRITERS-REST-1A — 09/12/2026 — SOURCE (chi cambia l'account di prova usa il lucchetto comune)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Undici test cambiavano l'account PROVA o le tabelle di accesso del LAB (anche con `DROP TABLE login_attempt_limits` nelle harness) senza il lucchetto comune: un test protetto che entrava come PROVA poteva fallire, e un test interrotto a meta poteva lasciare righe o trigger.
