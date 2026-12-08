@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LEGACY-BRIDGE-QUERY-VALIDATION-1A — 08/12/2026 — SOURCE (ponti promozioni anche con query sporche)
+
+**Esito: A. Livello L (rialzato da S su richiesta di ChatGPT), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `promozioni.aspx`, `promo.aspx` e `promo_in_scadenza.aspx` con `<script>` nella query o nel corpo davano 302 a `InternalError.htm` invece del 301/303: il ciclo della pagina legge la query convalidata prima di `PreInit` (IL verificato da ChatGPT), anche in `promo.aspx` che non la usava.
+**Fatto.** I tre code-behind sostituiscono `ProcessRequest` senza `MyBase` (come `export_amazon`, `feed`, `consent`), leggono da `context.Request.Unvalidated` e usano solo `context`; markup e regola invariati.
+**Prove.** `Test-LegacyPromoPagesRetired` sul LAB: 34 casi (prima 13; rosso sulla stable su 8), nessun cookie, `nosniff`, sorgente; 8/8 mutanti con caso di controllo e nessuno stato 0.
+**Revisioni.** ChatGPT: livello L, mutante M01 inutile, casi `pid=0`/duplicati/overflow (accolti). Opus: `Request` di `Page` non inizializzato, controlli di `Test-StorefrontPromotionRouteRetirement` mai eseguiti (verificati a mano), altri ponti (in coda `QUERY-VALIDATION-OTHER-PAGES-1A`).
+**Limiti.** Ramo non locale di `Global.asax` non provato sul LAB.
+
 ## LINK-SANITIZE-SITE-1A — 08/12/2026 — SOURCE (descrizione HTML della scheda prodotto senza XSS)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima il filtro della descrizione (`articolo.aspx.vb`) controllava solo `javascript:` sul valore grezzo e restituiva `InnerHtml` di HtmlAgilityPack 1.4.6: passavano `&#106;avascript:`, il tab, `<img src=x"onerror=...>` (riscritto come attributo nuovo) e i commenti con `--!>`; la CSP ha `unsafe-inline`. `rel` aggiunto nel ciclo faceva cadere 7 descrizioni in solo testo.

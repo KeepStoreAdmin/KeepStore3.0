@@ -2,6 +2,8 @@
 
 **Aggiornamento 29/11/2026 (LEGACY-PAGES-CLEANUP-1A, PR 709):** dieci pagine senza chiamanti ritirate con il ponte 410; i vecchi export restano (chiamati dal gestionale e dai comparatori); `vetrina_interna` resta (task del PO dopo il SEO); `art_stampabile` resta (e gia un ponte).
 
+**Aggiornamento 08/12/2026 (LEGACY-BRIDGE-QUERY-VALIDATION-1A):** i ponti `promozioni`, `promo` e `promo_in_scadenza` sostituiscono `ProcessRequest` senza il ciclo della pagina e leggono la query senza convalida: una query o un corpo con `<script>` danno il rinvio e non la pagina d'errore. Stesso difetto ancora su `search_complete`, `cambiapassword`, `pay_your_orders` (riga `QUERY-VALIDATION-OTHER-PAGES-1A`).
+
 **Aggiornamento 08/12/2026 (PRINT-PAGE-RETIRE-1A):** `vers_stampabile` e `art_stampabile` ritirate con il si del PO («Ritirarla»): una sola direttiva sul ponte `KeepStoreRetiredProductPage` (GET/HEAD 301, altri metodi 303 verso `articolo.aspx?id=N`; id mancante o non valido 410); nessun chiamante nel sito ne nel gestionale, la scheda prodotto si stampa con il suo pulsante.
 
 Inventario prodotto dal task `KS-GOV-TEAM-1A` (sottoagente in sola lettura, base `frontend-rebuild` 05d20c95). Serve al passaggio 1 del flusso (`docs/KEEPSTORE_TEAM_E_FLUSSO.md`): prima di toccare una pagina si confronta con le esistenti e si decide se modificarla o sostituirla. **E un controllo preliminare, non un'autorizzazione a eliminare**: zero link interni non prova che una pagina non sia usata (callback esterni, link salvati, caricamento dinamico). Ogni eliminazione e un task proprio, con il si del PO, un ponte (301/410) e prove su POST, postback, autenticazione, azienda e callback. Si aggiorna quando un task aggiunge, sostituisce o ritira una pagina.
@@ -24,9 +26,9 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | catalog-menu.ashx | pannelli del menu Catalogo del computer (categorie e tipologie), senza sessione, memorizzabile con la versione giusta | ATTIVA | `SiteHeader.ascx.vb` (`data-ks-menu-src`), `ks-page-flags.js` (task SITE-PERF-2B) | 2026-12-05 | tenere |
 | search_suggest.aspx | suggerimenti di ricerca (JSON) | ATTIVA | Default.aspx, ks-page-flags.js, ks-shopping-guide.js | 2026-10-21 | tenere |
 | search_complete.aspx | ricerca avanzata ritirata, 301 verso catalogo | PONTE | search_complete.aspx:1-10 (301/303); 0 link | 2026-11-15 | eliminare con ponte: gia deciso, vedi START_HERE ("cancellare .vb") |
-| promozioni.aspx | shim 301 verso `articoli.aspx?inpromo=1` | PONTE | promozioni.aspx.vb:18-19; Blueprint:524 | 2026-09-16 | tenere (ponte per segnalibri) |
-| promo.aspx | ponte 301/303 verso catalogo offerte (PR 665) | PONTE | promo.aspx.vb:19-20 | 2026-11-24 | tenere |
-| promo_in_scadenza.aspx | ponte 301/303 verso catalogo offerte | PONTE | promo_in_scadenza.aspx.vb:22-23 | 2026-11-24 | tenere |
+| promozioni.aspx | shim 301 verso `articoli.aspx?inpromo=1` | PONTE | promozioni.aspx.vb:23-24; Blueprint:524 | 2026-09-16 | tenere (ponte per segnalibri) |
+| promo.aspx | ponte 301/303 verso catalogo offerte (PR 665) | PONTE | promo.aspx.vb:21-22 | 2026-11-24 | tenere |
+| promo_in_scadenza.aspx | ponte 301/303 verso catalogo offerte | PONTE | promo_in_scadenza.aspx.vb:23-24 | 2026-11-24 | tenere |
 | settore_disabilitato.aspx | messaggio settore non attivo | ATTIVA | articoli.aspx.vb (1 link) | 2026-02-26 | tenere |
 | vers_stampabile.aspx | ponte 301 alla scheda prodotto | PONTE | nessun link (PDP usa `window.print()`), 0 risultati nei gestionali | 2026-12-08 | ritirata (PRINT-PAGE-RETIRE-1A) |
 | art_stampabile.aspx | ponte 301 alla scheda prodotto | PONTE | 0 link | 2026-12-08 | ritirata (PRINT-PAGE-RETIRE-1A) |
