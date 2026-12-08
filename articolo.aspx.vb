@@ -8,7 +8,6 @@ Imports System.Text
 Imports System.Text.RegularExpressions
 Imports System.Web
 Imports System.Web.UI.WebControls
-Imports HtmlAgilityPack
 Imports MySql.Data.MySqlClient
 
 Partial Class articolo
@@ -1596,7 +1595,7 @@ Partial Class articolo
             .MainImageUrl = mainImageUrl,
             .PlaceholderImageUrl = placeholderImageUrl,
             .ShortDescriptionHtml = shortDescHtml,
-            .LongDescriptionHtml = NormalizeDescriptionHtml(longValue),
+            .LongDescriptionHtml = KeepStoreDescriptionHtml.NormalizeDescription(longValue),
             .TechnicalInfoHtml = String.Empty,
             .PriceHtml = BuildPriceHtml(price.CurrentPrice, price.OldPrice, price.IsPromo),
             .PriceText = BuildPriceText(price.CurrentPrice),
@@ -1773,7 +1772,7 @@ Partial Class articolo
 
         ' Descrizione lunga (preferisco HTML)
         Dim longValue As String = FirstNonEmpty(GetRowString(row, "DescrizioneHTML"), GetRowString(row, "DescrizioneLunga"), GetRowString(row, "Descrizione2"))
-        litLongDesc.Text = NormalizeDescriptionHtml(longValue)
+        litLongDesc.Text = KeepStoreDescriptionHtml.NormalizeDescription(longValue)
         ' PDP-SECTIONS-RESTYLE-1A: senza descrizione la sezione e la sua voce d'indice non si mostrano.
         phDescSection.Visible = Not String.IsNullOrWhiteSpace(litLongDesc.Text)
 
@@ -2429,153 +2428,6 @@ Partial Class articolo
 
         Return plain
     End Function
-
-    Private Function NormalizeDescriptionHtml(value As String) As String
-        If String.IsNullOrEmpty(value) Then
-            Return ""
-        End If
-
-        Dim s As String = value.Trim()
-
-        ' Se sembra HTML, lascio passare (rimuovo solo eventuali <script>)
-        Dim looksHtml As Boolean = (s.IndexOf("<"c) >= 0 AndAlso s.IndexOf(">"c) >= 0)
-        If looksHtml Then
-            ' Hardening XSS: sanitizzazione allowlist (tag/attributi) + rimozione script/iframe.
-            Return SanitizeHtmlAllowBasic(s)
-        End If
-
-        s = Server.HtmlEncode(s)
-        s = s.Replace(vbCrLf, "<br />").Replace(vbLf, "<br />")
-        Return "<p>" & s & "</p>"
-    End Function
-
-    Private Function RemoveScriptBlocks(html As String) As String
-        If String.IsNullOrEmpty(html) Then Return ""
-
-        Try
-            Dim lower As String = html.ToLowerInvariant()
-            Dim start As Integer = lower.IndexOf("<script")
-            While start >= 0
-                Dim endTag As Integer = lower.IndexOf("</script>", start)
-                If endTag < 0 Then Exit While
-
-                Dim endPos As Integer = endTag + 9
-                html = html.Remove(start, endPos - start)
-
-                lower = html.ToLowerInvariant()
-                start = lower.IndexOf("<script")
-            End While
-        Catch
-        End Try
-
-        Return html
-    End Function
-
-    Private Function SanitizeHtmlAllowBasic(html As String) As String
-        If String.IsNullOrEmpty(html) Then Return ""
-
-        ' 1) rimuove blocchi <script> (fallback) e poi parse HTML.
-        Dim input As String = RemoveScriptBlocks(html)
-
-        Try
-            Dim doc As New HtmlDocument()
-            doc.OptionFixNestedTags = True
-            doc.LoadHtml(input)
-
-            ' tag consentiti (basic eCommerce)
-            Dim allowedTags As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {
-                "p", "br", "strong", "b", "em", "i", "u",
-                "ul", "ol", "li",
-                "h1", "h2", "h3", "h4", "h5", "h6",
-                "div", "span",
-                "table", "thead", "tbody", "tr", "th", "td",
-                "a", "img"
-            }
-
-            ' attributi consentiti
-            Dim allowedAttrs As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {
-                "href", "src", "alt", "title", "class", "id", "name", "target", "rel"
-            }
-
-            Dim nodes As HtmlNodeCollection = doc.DocumentNode.SelectNodes("//*")
-            If nodes Is Nothing Then Return ""
-
-            Dim i As Integer
-            For i = nodes.Count - 1 To 0 Step -1
-                Dim n As HtmlNode = nodes(i)
-                Dim tag As String = n.Name
-
-                ' rimuove tag pericolosi e quelli non in allowlist (sostituisce con testo)
-                If tag.Equals("script", StringComparison.OrdinalIgnoreCase) OrElse
-                   tag.Equals("iframe", StringComparison.OrdinalIgnoreCase) OrElse
-                   tag.Equals("object", StringComparison.OrdinalIgnoreCase) OrElse
-                   tag.Equals("embed", StringComparison.OrdinalIgnoreCase) OrElse
-                   tag.Equals("link", StringComparison.OrdinalIgnoreCase) OrElse
-                   tag.Equals("meta", StringComparison.OrdinalIgnoreCase) OrElse
-                   tag.Equals("style", StringComparison.OrdinalIgnoreCase) Then
-                    n.Remove()
-                    Continue For
-                End If
-
-                If Not allowedTags.Contains(tag) Then
-                    ' conserva testo interno (se presente)
-                    Dim text As String = HttpUtility.HtmlEncode(n.InnerText)
-                    n.ParentNode.ReplaceChild(HtmlNode.CreateNode(text), n)
-                    Continue For
-                End If
-
-                ' pulizia attributi
-                If n.HasAttributes Then
-                    Dim toRemove As New List(Of HtmlAttribute)()
-                    For Each a As HtmlAttribute In n.Attributes
-                        Dim an As String = a.Name
-                        Dim av As String = If(a.Value, "")
-
-                        ' elimina handler on* e attributi non consentiti
-                        If an.StartsWith("on", StringComparison.OrdinalIgnoreCase) OrElse Not allowedAttrs.Contains(an) Then
-                            toRemove.Add(a)
-                            Continue For
-                        End If
-
-                        ' elimina javascript: nelle URL
-                        If (an.Equals("href", StringComparison.OrdinalIgnoreCase) OrElse an.Equals("src", StringComparison.OrdinalIgnoreCase)) Then
-                            Dim v As String = av.Trim()
-                            If v.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase) Then
-                                toRemove.Add(a)
-                                Continue For
-                            End If
-                        End If
-
-                        ' normalizza target
-                        If an.Equals("target", StringComparison.OrdinalIgnoreCase) Then
-                            If Not av.Equals("_blank", StringComparison.OrdinalIgnoreCase) Then
-                                toRemove.Add(a)
-                            Else
-                                ' security: rel
-                                If n.Name.Equals("a", StringComparison.OrdinalIgnoreCase) Then
-                                    If n.Attributes("rel") Is Nothing Then
-                                        n.Attributes.Add("rel", "noopener")
-                                    End If
-                                End If
-                            End If
-                        End If
-                    Next
-
-                    For Each a As HtmlAttribute In toRemove
-                        n.Attributes.Remove(a)
-                    Next
-                End If
-            Next
-
-            Return doc.DocumentNode.InnerHtml
-        Catch
-            ' fallback: encode
-            Dim safe As String = HttpUtility.HtmlEncode(input)
-            safe = safe.Replace(vbCrLf, "<br />").Replace(vbLf, "<br />")
-            Return "<p>" & safe & "</p>"
-        End Try
-    End Function
-
 
     Private Function StripHtml(html As String) As String
         If String.IsNullOrEmpty(html) Then Return ""

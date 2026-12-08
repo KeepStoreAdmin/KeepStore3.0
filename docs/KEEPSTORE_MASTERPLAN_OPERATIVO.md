@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LINK-SANITIZE-SITE-1A — 08/12/2026 — SOURCE (descrizione HTML della scheda prodotto senza XSS)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima il filtro della descrizione (`articolo.aspx.vb`) controllava solo `javascript:` sul valore grezzo e restituiva `InnerHtml` di HtmlAgilityPack 1.4.6: passavano `&#106;avascript:`, il tab, `<img src=x"onerror=...>` (riscritto come attributo nuovo) e i commenti con `--!>`; la CSP ha `unsafe-inline`. `rel` aggiunto nel ciclo faceva cadere 7 descrizioni in solo testo.
+**Fatto.** `App_Code/KeepStoreDescriptionHtml.vb` ricostruisce l'uscita: tag e attributi della lista, primo attributo per nome, virgolette codificate, commenti mai; `href`/`src` decodificati una volta, solo relativi o http/https (`StorefrontBannerLinkPolicy`), scritti codificati; `id` e `name` tolti; `rel` normalizzato dopo il ciclo.
+**Prove.** `Test-DescriptionHtml`: 46 casi con la grammatica dell'uscita, 10/10 mutanti. Confronto vecchio/nuovo sul DOM delle 7.569 descrizioni HTML del LAB: differenze solo id 704, commenti 9, ripiego corretto 7, entita 1; nessun link cambiato.
+**Revisioni.** ChatGPT: bypass delle virgolette, `rel`, regola «solo &amp;» troppo stretta, collisione `prd-review` (accolti). Opus: ricostruzione da zero, commenti `--!>`, `name="cookie"`, CSP (accolti); scartato restringere gli script della scheda.
+**Limiti.** Nessuna prova nel browser con una descrizione ostile (vale la grammatica dell'uscita). In coda `PDP-DESCRIPTION-CLASS-IMG-1A`.
+
 ## PRINT-PAGE-RETIRE-1A — 08/12/2026 — SOURCE (versione stampabile della scheda ritirata con un ponte 301)
 
 **Esito: A. Livello L (toglie una superficie con prezzi), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5. Decisione PO 08/12/2026: «Ritirarla».** Prima: `vers_stampabile.aspx` (senza chiamanti nel sito e nei gestionali) mostrava all'ospite giacenza lorda 8, impegnate 7, in arrivo 30 e 7,87 € contro «Pochi pezzi» e 3,50 € della scheda (LAB, articolo 20063).
