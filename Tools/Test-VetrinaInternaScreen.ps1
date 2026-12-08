@@ -23,6 +23,10 @@ $siteFiles = @('vetrina_interna.aspx', 'vetrina_interna.aspx.vb', 'App_Code\Keep
     'App_Code\KeepStoreSecurity.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'Public\assets\keepstore\css\vetrina-interna.css', 'Public\assets\keepstore\js\vetrina-interna.js',
     'Public\assets\keepstore\css\tenant-accent.css')
 $bolliniNames = @('novita.png', 'offertaSpeciale.gif', 'sottocosto.jpg', 'superOfferta.png')
+# LAB-WRITERS-LOCK-1A: lucchetto comune dei test LAB e sito allineato PRIMA della fotografia dei file e di ogni scrittura (sito e DB);
+# un altro test a meta non viene fotografato e poi rimesso nel suo stato intermedio. Un rifiuto esce senza toccare nulla.
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { Close-LabSite; exit 1 }
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Put-Site([string]$rel, [string]$text) { $p = Join-Path $SitePath $rel; $d = Split-Path -Parent $p; if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d | Out-Null }; [IO.File]::WriteAllText($p, $text, $utf8) }

@@ -10,7 +10,8 @@ param([switch]$SkipMutants, [string]$MutantFilter = '', [switch]$OnlyUnit, [swit
 # Scrive solo righe sintetiche (ID 9301-9330, offerte 9990101-9990140), tre campi di UN articolo (ripristinati) e i file in Public\assets\images\export del SITO LAB; la migrazione si annulla alla fine con il rollback.
 # Durata circa 12 minuti con le mutazioni: con Tools\Run-KeepStoreRelatedTests.ps1 serve -TimeoutSec 1800 (il tempo predefinito di 480 s interrompe la prova e lascia sul LAB la migrazione e le righe
 # sintetiche). Se la prova e stata interrotta: rilanciare con -Cleanup (riporta LAB e sito allo stato iniziale; non fa nient'altro).
-# Un solo uso del sito LAB alla volta: mutex Global\KeepStoreLabSite18843. Mai password in output. Solo ASCII (Windows PowerShell 5.1).
+# Un solo uso del sito LAB alla volta: mutex Global\KeepStoreLabSite18843 e poi il lucchetto comune dei test LAB (LAB-WRITERS-LOCK-1A: sito allineato,
+# fotografia solo dopo i lucchetti, rifiuti prima del try, ripristino soltanto di cio che la prova ha creato). Mai password in output. Solo ASCII (Windows PowerShell 5.1).
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -277,7 +278,7 @@ function Invoke-Sql([string]$sql, [switch]$Write) {
         return @($o | ForEach-Object { [string]$_ })
     } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
 }
-function Sql-Failed([string[]]$out) { return (($out -join "`n") -match '(?m)^stderr:|ERROR \d+') }
+function Sql-Failed([string[]]$out) { return (($out -join "`n") -match '(?m)^stderr:|ERROR \d+|LAB_BUSY_TIMEOUT') }
 function Get-Scalar([string]$sql) {
     $o = @(Invoke-Sql $sql)
     for ($i = 0; $i -lt $o.Count - 1; $i++) { if ($o[$i].Trim() -eq 'ksval') { return $o[$i + 1].Trim() } }
@@ -365,7 +366,6 @@ function Reset-App {
 }
 $siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb')
 $orig = @{}
-foreach ($rel in $siteFiles) { $p = Join-Path $SitePath $rel; $orig[$rel] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Deploy-Repo { foreach ($rel in $siteFiles) { [IO.File]::WriteAllBytes((Join-Path $SitePath $rel), [IO.File]::ReadAllBytes((Join-Path $root $rel))) }; Start-Sleep -Seconds 3; Wait-Site }
 function Restore-Site {
     foreach ($rel in $siteFiles) { $p = Join-Path $SitePath $rel; if ($null -ne $orig[$rel]) { [IO.File]::WriteAllBytes($p, $orig[$rel]) } elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
@@ -374,48 +374,67 @@ $folder = Join-Path $SitePath 'Public\assets\images\export'
 function Clear-FeedFiles { if (Test-Path -LiteralPath $folder) { Get-ChildItem -LiteralPath $folder -File | Remove-Item -Force } }
 function Clear-FeedFolder { if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force } }
 
+function Stop-Feed([string]$why) { Write-Host ('EXPORT_FEED_ENGINE FAIL: ' + $why); Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }
+function Get-TableCount([string]$names) { return Get-Scalar ("SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN (" + $names + ");") }
+
+# LAB-WRITERS-LOCK-1A: prima il mutex storico (lo usano anche Test-ExportAmazonClosed e altri), poi il lucchetto comune dei test LAB.
+# Prova normale: Enter-LabSiteTest (lucchetto + sito uguale alla copia di lavoro, tolti i file propri). -Cleanup: solo il lucchetto,
+# perche dopo un'interruzione il LAB puo essere rimasto a meta. Un rifiuto esce qui, prima di fotografare o scrivere qualsiasi cosa.
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+$siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843'); $siteHeld = $false
+try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
+if (-not $siteHeld) { Stop-Feed 'LAB_SITE_BUSY' }
 if ($Cleanup) {
-    # Recupero dopo una prova interrotta: righe sintetiche, offerte, articoli, migrazione e file del sito.
-    $uuid = Get-Scalar 'SELECT @@server_uuid AS ksval;'
-    if ($uuid -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { throw 'NOT_THE_LAB' }
-    $np = Get-Scalar 'SELECT ArticoliId AS ksval FROM offertedettaglio WHERE id=9990114;'
+    if (-not (Lock-LabSiteTests)) { Write-Host 'LAB_BUSY: un altro test o una sincronizzazione sta usando il sito LAB; riprova quando ha finito'; Stop-Feed 'LAB_BUSY' }
+} elseif (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { Stop-Feed 'LAB non disponibile o non allineato' }
+if ((Get-Scalar 'SELECT @@server_uuid AS ksval;') -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { Stop-Feed 'NOT_THE_LAB' }
+foreach ($rel in $siteFiles) { $p = Join-Path $SitePath $rel; $orig[$rel] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
+
+if ($Cleanup) {
+    # Recupero dopo una prova interrotta, soltanto di cio che la prova crea: offerte sintetiche, articoli dalle loro fotografie,
+    # migrazione solo se c'e il marcatore della prova, file del sito riscritti dalla copia di lavoro (com'erano col LAB allineato).
+    $bad = New-Object Collections.Generic.List[string]
     $q = New-Object Text.StringBuilder
-    if ($np -match '^[0-9]+$') { [void]$q.AppendLine('UPDATE articoli SET NoPromo=0 WHERE id=' + $np + ' AND NoPromo=1;') }
-    if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ks_feedengine_trick';") -eq '1') {
+    if ((Get-TableCount "'ks_feedengine_nopromo'") -eq '1') {
+        [void]$q.AppendLine('UPDATE articoli a JOIN ks_feedengine_nopromo s ON s.id=a.id SET a.NoPromo=s.NoPromo;')
+        [void]$q.AppendLine('DROP TABLE ks_feedengine_nopromo;')
+    }
+    if ((Get-TableCount "'ks_feedengine_trick'") -eq '1') {
         [void]$q.AppendLine('UPDATE articoli a JOIN ks_feedengine_trick t ON t.id=a.id SET a.Descrizione1=t.Descrizione1, a.Descrizione2=t.Descrizione2, a.Ean=t.Ean, a.DescrizioneHTML=t.DescrizioneHTML, a.SpedizioneGratis_Listini=t.SpedizioneGratis_Listini, a.SpedizioneGratis_Data_Inizio=t.SpedizioneGratis_Data_Inizio, a.SpedizioneGratis_Data_Fine=t.SpedizioneGratis_Data_Fine;')
-        [void]$q.AppendLine('DROP TABLE IF EXISTS ks_feedengine_trick;')
+        [void]$q.AppendLine('DROP TABLE ks_feedengine_trick;')
     }
     [void]$q.AppendLine('DELETE FROM voffertearticoli WHERE OfferteID BETWEEN 9990101 AND 9990140;')
     [void]$q.AppendLine('DELETE FROM offertedettaglio WHERE id BETWEEN 9990101 AND 9990140;')
     [void]$q.AppendLine('DELETE FROM offerte WHERE id BETWEEN 9990101 AND 9990140;')
-    $null = Invoke-Sql $q.ToString() -Write
-    if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='export_opzioni';") -eq '1') {
-        $null = Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write
+    if (Sql-Failed (Invoke-Sql $q.ToString() -Write)) { $bad.Add('offerte o articoli') }
+    if ((Get-TableCount "'ks_feedengine_mig'") -eq '1') {
+        if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $bad.Add('righe dei feed sintetici') }
         $rb = (Invoke-Sql ('SET @KeepStoreConfirmDropFeedData=1;' + "`n" + [IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'rollback.sql')), $utf8)) -Write) -join "`n"
-        Write-Host ('  rollback della migrazione: ' + $(if ($rb -match 'EXPORT_FEED_DB_ROLLBACK_OK') { 'ok' } else { 'NON RIUSCITO' }))
+        if ($rb -match 'EXPORT_FEED_DB_ROLLBACK_OK' -and -not (Sql-Failed @($rb))) {
+            if (Sql-Failed (Invoke-Sql 'DROP TABLE ks_feedengine_mig;' -Write)) { $bad.Add('marcatore della migrazione') }
+        } else { $bad.Add('rollback della migrazione') }
+    } elseif ((Get-TableCount "'export_opzioni'") -eq '1') {
+        Write-Host '  nota: export_opzioni c''e ma senza il marcatore della prova: non e della prova e non si tocca'
     }
-    foreach ($rel in 'feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb') { $p = Join-Path $SitePath $rel; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
-    if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+    try { foreach ($rel in $siteFiles) { [IO.File]::WriteAllBytes((Join-Path $SitePath $rel), [IO.File]::ReadAllBytes((Join-Path $root $rel))) } } catch { $bad.Add('file del sito') }
+    try { Clear-FeedFolder } catch { $bad.Add('cartella dei feed') }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    if ($bad.Count -gt 0) { Write-Host ('EXPORT_FEED_ENGINE CLEANUP FAIL: ' + ($bad -join ', ')); exit 1 }
     Write-Host 'EXPORT_FEED_ENGINE CLEANUP DONE'; exit 0
 }
 
-$siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843'); $siteHeld = $false
-$migApplied = $false; $fixtures = $false; $trickBackup = $false; $trickId = 0; $noPromoArt = $null; $folderPreexisted = Test-Path -LiteralPath $folder
+# Rifiuti prima del try: il finally ripristina solo cio che la prova ha creato, quindi qui non si e ancora toccato nulla.
+if (Test-Path -LiteralPath $folder) { Stop-Feed 'FEED_FOLDER_ALREADY_ON_SITE' }
+if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM `export` WHERE ID BETWEEN 9301 AND 9330;') -ne '0') { Stop-Feed 'FIXTURE_IDS_NOT_FREE' }
+if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM offerte WHERE id BETWEEN 9990101 AND 9990140;') -ne '0') { Stop-Feed 'FIXTURE_OFFERS_NOT_FREE' }
+if ((Get-TableCount "'export_opzioni', 'ks_feedengine_mig', 'ks_feedengine_trick', 'ks_feedengine_nopromo'") -ne '0') { Stop-Feed 'LAB_NOT_CLEAN (migrazione o fotografie di una prova precedente: rilanciare con -Cleanup)' }
+$migApplied = $false; $migMarker = $false; $fixtures = $false; $trickId = 0; $noPromoArt = $null
 try {
-    try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
-    if (-not $siteHeld) { throw 'LAB_SITE_BUSY' }
-    $uuid = Get-Scalar 'SELECT @@server_uuid AS ksval;'
-    if ($uuid -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { throw 'NOT_THE_LAB' }
-    if ($folderPreexisted) { throw 'FEED_FOLDER_ALREADY_ON_SITE' }
-    if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM `export` WHERE ID BETWEEN 9301 AND 9330;') -ne '0') { throw 'FIXTURE_IDS_NOT_FREE' }
-    if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM offerte WHERE id BETWEEN 9990101 AND 9990140;') -ne '0') { throw 'FIXTURE_OFFERS_NOT_FREE' }
-
-    # --- migrazione reale: preflight, forward, verify ---
-    $hasToken = Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='export_opzioni';"
-    if ($hasToken -ne '0') { throw 'MIGRATION_ALREADY_APPLIED_ON_LAB (prova precedente interrotta: rilanciare con -Cleanup)' }
+    # --- migrazione reale: preflight, marcatore della prova, forward, verify ---
     $pf = (Invoke-Sql ([IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'preflight.sql')), $utf8))) -join "`n"
     Check ($pf -match 'EXPORT_FEED_DB_PREFLIGHT_OK') 'C0 preflight della migrazione'
+    if (Sql-Failed (Invoke-Sql 'CREATE TABLE ks_feedengine_mig (id INT);' -Write)) { throw 'MIGRATION_MARKER_FAILED' }
+    $migMarker = $true
     $fw = (Invoke-Sql ([IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'forward.sql')), $utf8)) -Write) -join "`n"
     $migApplied = $true
     Check ($fw -match 'EXPORT_FEED_DB_FORWARD_OK') 'C0 forward della migrazione'
@@ -425,7 +444,7 @@ try {
     Deploy-Repo
 
     # --- articoli di prova: non variante, un solo prezzo nel listino 10, nessuna offerta, esportabili ---
-    $cand = @(Get-Rows ('SELECT al.ArticoliId AS id, al.Prezzo AS net, al.PrezzoIvato AS gross FROM articoli_listini al JOIN articoli a ON a.id=al.ArticoliId WHERE al.NListino=10 AND COALESCE(a.Abilitato,0)=1 AND al.Prezzo>=5 AND COALESCE(al.TCid,-1)<=0 ' +
+    $cand = @(Get-Rows ('SELECT al.ArticoliId AS id, al.Prezzo AS net, al.PrezzoIvato AS gross FROM articoli_listini al JOIN articoli a ON a.id=al.ArticoliId WHERE al.NListino=10 AND COALESCE(a.Abilitato,0)=1 AND a.NoPromo=0 AND al.Prezzo>=5 AND COALESCE(al.TCid,-1)<=0 ' +
         'AND NOT EXISTS (SELECT 1 FROM voffertearticoli va WHERE va.id=al.ArticoliId) AND (SELECT COUNT(*) FROM articoli_listini x WHERE x.ArticoliId=al.ArticoliId AND x.NListino=10)=1 ' +
         'AND EXISTS (SELECT 1 FROM vsuperarticoli v WHERE v.id=al.ArticoliId AND v.nlistino=10 AND v.export=1) ORDER BY al.ArticoliId DESC LIMIT 18;'))
     if ($cand.Count -lt 18) { throw 'NO_PROMO_ARTICLES' }
@@ -464,20 +483,20 @@ try {
         $c['oid'] = $oid
     }
     $noPromoArt = $cand[12]['id']
+    [void]$offSql.AppendLine('CREATE TABLE ks_feedengine_nopromo AS SELECT id, NoPromo FROM articoli WHERE id=' + $noPromoArt + ';')
     [void]$offSql.AppendLine('UPDATE articoli SET NoPromo=1 WHERE id=' + $noPromoArt + ';')
     # Articolo con testi difficili (ripristinati alla fine): virgolette, &, <, |, ;, a-capo, carattere di controllo non ammesso da XML, HTML con entita.
     $trickId = $cand[14]['id']
     $freeA = $cand[15]['id']; $freeB = $cand[16]['id']
-    [void]$offSql.AppendLine('DROP TABLE IF EXISTS ks_feedengine_trick;')
     [void]$offSql.AppendLine('CREATE TABLE ks_feedengine_trick AS SELECT id, Descrizione1, Descrizione2, Ean, DescrizioneHTML, SpedizioneGratis_Listini, SpedizioneGratis_Data_Inizio, SpedizioneGratis_Data_Fine FROM articoli WHERE id IN (' + $trickId + ', ' + $freeA + ', ' + $freeB + ');')
     [void]$offSql.AppendLine('UPDATE articoli SET SpedizioneGratis_Listini=''10;11;'', SpedizioneGratis_Data_Inizio=CURDATE() - INTERVAL 1 DAY, SpedizioneGratis_Data_Fine=CURDATE() + INTERVAL 5 DAY WHERE id=' + $freeA + ';')
     [void]$offSql.AppendLine('UPDATE articoli SET SpedizioneGratis_Listini=''110;'', SpedizioneGratis_Data_Inizio=CURDATE() - INTERVAL 1 DAY, SpedizioneGratis_Data_Fine=CURDATE() + INTERVAL 5 DAY WHERE id=' + $freeB + ';')
-    $trickBackup = $true
     $trickD1 = 'Cavo "A&B" <rosso>; 2|3 ' + [char]0xE8 + [char]0x20AC; $trickD2 = "riga1`nriga2" + [char]0xFFFE + 'x'; $trickH = '<p>Ciao&nbsp;<b>mondo</b> &amp; co</p>'
     [void]$offSql.AppendLine('UPDATE articoli SET Descrizione1=' + (Sql-Text $trickD1) + ', Descrizione2=' + (Sql-Text $trickD2) + ', Ean=''8001234567890'', DescrizioneHTML=' + (Sql-Text $trickH) + ' WHERE id=' + $trickId + ';')
+    # Segnate PRIMA del lotto: un lotto fallito a meta lascia scritte le istruzioni precedenti (autocommit) e il finally le ripulisce.
+    $fixtures = $true
     $r = Invoke-Sql $offSql.ToString() -Write
     if (Sql-Failed $r) { throw ('FIXTURE_OFFERS_FAILED ' + ($r -join ' ')) }
-    $fixtures = $true
 
     # --- feed sintetici ---
     $pw = 'KsEngine-1'
@@ -916,8 +935,8 @@ try {
             [void]$q.AppendLine('DELETE FROM voffertearticoli WHERE OfferteID BETWEEN 9990101 AND 9990140;')
             [void]$q.AppendLine('DELETE FROM offertedettaglio WHERE id BETWEEN 9990101 AND 9990140;')
             [void]$q.AppendLine('DELETE FROM offerte WHERE id BETWEEN 9990101 AND 9990140;')
-            if ($null -ne $noPromoArt) { [void]$q.AppendLine('UPDATE articoli SET NoPromo=0 WHERE id=' + $noPromoArt + ' AND NoPromo=1;') }
-            if ($trickBackup) { [void]$q.AppendLine('UPDATE articoli a JOIN ks_feedengine_trick t ON t.id=a.id SET a.Descrizione1=t.Descrizione1, a.Descrizione2=t.Descrizione2, a.Ean=t.Ean, a.DescrizioneHTML=t.DescrizioneHTML, a.SpedizioneGratis_Listini=t.SpedizioneGratis_Listini, a.SpedizioneGratis_Data_Inizio=t.SpedizioneGratis_Data_Inizio, a.SpedizioneGratis_Data_Fine=t.SpedizioneGratis_Data_Fine;'); [void]$q.AppendLine('DROP TABLE IF EXISTS ks_feedengine_trick;') }
+            if ((Get-TableCount "'ks_feedengine_nopromo'") -eq '1') { [void]$q.AppendLine('UPDATE articoli a JOIN ks_feedengine_nopromo s ON s.id=a.id SET a.NoPromo=s.NoPromo;'); [void]$q.AppendLine('DROP TABLE ks_feedengine_nopromo;') }
+            if ((Get-TableCount "'ks_feedengine_trick'") -eq '1') { [void]$q.AppendLine('UPDATE articoli a JOIN ks_feedengine_trick t ON t.id=a.id SET a.Descrizione1=t.Descrizione1, a.Descrizione2=t.Descrizione2, a.Ean=t.Ean, a.DescrizioneHTML=t.DescrizioneHTML, a.SpedizioneGratis_Listini=t.SpedizioneGratis_Listini, a.SpedizioneGratis_Data_Inizio=t.SpedizioneGratis_Data_Inizio, a.SpedizioneGratis_Data_Fine=t.SpedizioneGratis_Data_Fine;'); [void]$q.AppendLine('DROP TABLE ks_feedengine_trick;') }
             $rr = Invoke-Sql $q.ToString() -Write; if (Sql-Failed $rr) { Write-Host '  ATTENZIONE: pulizia delle offerte o dell articolo non riuscita' ; $e2e.Add('pulizia offerte') }
         } catch { Write-Host ('  ATTENZIONE: pulizia: ' + $_.Exception.Message); $e2e.Add('pulizia') }
     }
@@ -928,8 +947,12 @@ try {
             if ($rb -match 'ERROR \d+|^stderr:') { Write-Host '  ATTENZIONE: rollback della migrazione non riuscito'; $e2e.Add('rollback della migrazione') }
             $left = Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='export_opzioni';"
             Check ($left -eq '0') 'Z1 lo schema del LAB e tornato allo stato iniziale (nessuna colonna nuova)'
+            if ($left -eq '0' -and $rb -match 'EXPORT_FEED_DB_ROLLBACK_OK') { $migMarker = $false; if (Sql-Failed (Invoke-Sql 'DROP TABLE ks_feedengine_mig;' -Write)) { $e2e.Add('marcatore della migrazione') } }
         } catch { Write-Host ('  ATTENZIONE: rollback: ' + $_.Exception.Message); $e2e.Add('rollback') }
+    } elseif ($migMarker) {
+        if (Sql-Failed (Invoke-Sql 'DROP TABLE ks_feedengine_mig;' -Write)) { $e2e.Add('marcatore della migrazione') } else { $migMarker = $false }
     }
+    if ($migMarker) { Write-Host '  ATTENZIONE: migrazione non annullata, marcatore lasciato: rilanciare con -Cleanup' }
     if ($siteHeld) { try { $siteMutex.ReleaseMutex() } catch { } }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

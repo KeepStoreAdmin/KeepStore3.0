@@ -5,7 +5,8 @@
 # test, sul runner e su Sync; poi i mutanti (guardia, Sync, posizione della guardia), ognuno deve far fallire un controllo.
 # Parte 2 (-Lab): sito LAB vero, senza scriverci: con un file non tracciato nella copia di lavoro Test-PdpOfferBox deve fermarsi
 # con LAB_NOT_ALIGNED e i file del sito restano byte per byte com'erano. Da lanciare con il LAB allineato.
-# Solo ASCII.
+# Parte 3 (-Lab, LAB-WRITERS-LOCK-1A): col lucchetto preso vetrina e feed escono con LAB_BUSY senza cambiare nulla; cartella dei feed
+# gia presente: il feed la lascia (e un mutante col controllo dentro il try la perde). Solo ASCII.
 param([switch]$Lab, [switch]$SkipMutants)
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -169,6 +170,57 @@ Check ($ps.IndexOf('if ($SkipSite)') -lt $ps.IndexOf('Enter-LabSiteTest')) 'Test
 $rn = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Run-KeepStoreRelatedTests.ps1'))
 Check ($rn.Contains("IndexOf('KeepStoreLabSiteGuard.ps1'") -and $rn.Contains('$running.Count -gt 0 -and ($next.Exclusive -or $runningExclusive)')) 'runner: i test sul sito LAB girano da soli'
 Check ($rn.Contains('LAB_CHECK')) 'runner: dopo un Kill chiede di ricontrollare il sito LAB'
+# LAB-WRITERS-LOCK-1A: vetrina e feed scrivono sul LAB solo dopo il lucchetto comune (il feed anche dopo il mutex storico),
+# fotografano solo dopo averlo preso, rifiutano prima del try che ripristina e rimettono soltanto cio che hanno creato.
+function Get-CodeOnly([string]$text) { return (@($text -split "`r?`n" | Where-Object { -not $_.TrimStart().StartsWith('#') }) -join "`n") }
+function Test-VetrinaWriter([string]$text) {
+    $c = Get-CodeOnly $text
+    $load = $c.IndexOf(". (Join-Path `$PSScriptRoot 'KeepStoreLabSiteGuard.ps1')")
+    $call = $c.IndexOf('if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { Close-LabSite; exit 1 }')
+    $snap = $c.IndexOf('$original = @{}')
+    $try = [regex]::Match($c, '(?m)^try \{')
+    $sql = $c.IndexOf('Invoke-Sql ')
+    if ($load -lt 0 -or $call -lt 0 -or $snap -lt 0 -or -not $try.Success -or $sql -lt 0) { return 'guardia, fotografia o try non trovati' }
+    if (-not ($load -lt $call -and $call -lt $snap -and $call -lt $try.Index -and $call -lt $sql)) { return 'guardia dopo una fotografia o una scrittura' }
+    return ''
+}
+function Test-FeedWriter([string]$text) {
+    $c = Get-CodeOnly $text
+    $unit = $c.IndexOf('if ($OnlyUnit -or $SkipSite) {')
+    $load = $c.IndexOf(". (Join-Path `$PSScriptRoot 'KeepStoreLabSiteGuard.ps1')")
+    $mutex = $c.IndexOf('$siteHeld = $siteMutex.WaitOne(')
+    $lock = $c.IndexOf('if (-not (Lock-LabSiteTests)) {')
+    $enter = $c.IndexOf('elseif (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) {')
+    $uuid = $c.IndexOf("NOT_THE_LAB")
+    $snap = $c.IndexOf('foreach ($rel in $siteFiles) { $p = Join-Path $SitePath $rel; $orig[$rel] =')
+    $clean = if ($enter -ge 0) { $c.IndexOf('if ($Cleanup) {', $enter) } else { -1 }
+    $write = [regex]::Match($c, '(?m)Invoke-Sql [^\n]*-Write')
+    foreach ($v in @($unit, $load, $mutex, $lock, $enter, $uuid, $snap, $clean)) { if ($v -lt 0) { return 'un punto della sequenza non trovato' } }
+    if (-not ($unit -lt $load -and $load -lt $mutex -and $mutex -lt $lock -and $lock -lt $enter -and $enter -lt $uuid -and $uuid -lt $snap -and $snap -lt $clean)) { return 'ordine mutex, lucchetto, guardia, identita, fotografia' }
+    if (-not $write.Success -or $write.Index -lt $snap) { return 'una scrittura SQL prima della fotografia' }
+    $try = [regex]::Match($c, '(?m)^try \{\s*$')
+    $folder = $c.IndexOf("if (Test-Path -LiteralPath `$folder) { Stop-Feed 'FEED_FOLDER_ALREADY_ON_SITE' }")
+    $dirty = $c.IndexOf("Stop-Feed 'LAB_NOT_CLEAN")
+    if (-not $try.Success -or $folder -lt 0 -or $dirty -lt 0 -or $folder -gt $try.Index -or $dirty -gt $try.Index -or $folder -lt $snap) { return 'rifiuti non tutti prima del try' }
+    $candLine = [regex]::Match($c, '(?m)^\s*\$cand = @\(Get-Rows [^\n]*').Value
+    if ($candLine.Contains('COALESCE(a.NoPromo') -or -not $candLine.Contains('AND a.NoPromo=0 AND')) { return 'candidati non limitati a NoPromo=0' }
+    if ($c.Contains('9990114')) { return 'articolo NoPromo letto da un id di offerta' }
+    $nps = $c.IndexOf('CREATE TABLE ks_feedengine_nopromo AS SELECT id, NoPromo FROM articoli')
+    $npu = $c.IndexOf('UPDATE articoli SET NoPromo=1')
+    if ($nps -lt 0 -or $npu -lt 0 -or $nps -gt $npu) { return 'NoPromo cambiato senza fotografia' }
+    if (-not $c.Contains('UPDATE articoli a JOIN ks_feedengine_nopromo s ON s.id=a.id SET a.NoPromo=s.NoPromo')) { return 'NoPromo non rimesso dalla fotografia' }
+    if ($c.Contains('DROP TABLE IF EXISTS ks_feedengine_trick')) { return 'fotografia dei testi cancellata prima di usarla' }
+    $fx = $c.IndexOf('$fixtures = $true'); $batch = $c.IndexOf('$r = Invoke-Sql $offSql.ToString() -Write')
+    if ($fx -lt 0 -or $batch -lt 0 -or $fx -gt $batch) { return 'fixtures segnate solo dopo il lotto' }
+    $mk = $c.IndexOf('CREATE TABLE ks_feedengine_mig'); $fw = $c.IndexOf("(`$prefixMig + 'forward.sql')", $snap)
+    if ($mk -lt 0 -or $fw -lt 0 -or $mk -gt $fw) { return 'marcatore della migrazione non creato prima del forward' }
+    if (-not $c.Contains('EXPORT_FEED_ENGINE CLEANUP FAIL')) { return 'recupero che esce 0 anche se fallisce' }
+    return ''
+}
+$vt = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-VetrinaInternaScreen.ps1'))
+$ft = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-ExportFeedEngine.ps1'))
+$vr = Test-VetrinaWriter $vt; Check ($vr -eq '') ('Test-VetrinaInternaScreen: lucchetto e allineamento prima di fotografie e scritture ' + $vr)
+$fr = Test-FeedWriter $ft; Check ($fr -eq '') ('Test-ExportFeedEngine: mutex, lucchetto, rifiuti e ripristini di proprieta ' + $fr)
 $failed = $script:failures.Count
 
 if (-not $SkipMutants -and $failed -eq 0) {
@@ -203,6 +255,27 @@ if (-not $SkipMutants -and $failed -eq 0) {
     $call = 'if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }'
     $inside = [regex]::Replace($pdp.Replace($call, ''), '(?m)^try \{', ('try {' + "`r`n    " + $call), 1)
     Check (-not (Test-GuardPosition $inside)) 'G7 guardia dentro il try respinta'
+    # LAB-WRITERS-LOCK-1A: mutanti sul testo dei due test che scrivono articoli.
+    $vcall = 'if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { Close-LabSite; exit 1 }'
+    if ($vt.Contains($vcall)) {
+        Check ((Test-VetrinaWriter $vt.Replace($vcall, ('# ' + $vcall))) -ne '') 'W1 vetrina: guardia scritta solo in un commento respinta'
+        $vin = [regex]::Replace($vt.Replace($vcall, ''), '(?m)^try \{', ('try {' + "`r`n    " + $vcall), 1)
+        Check ((Test-VetrinaWriter $vin) -ne '') 'W2 vetrina: guardia dentro il try respinta'
+    } else { Check $false 'W1/W2 vetrina: chiamata della guardia non trovata' }
+    $fm = [ordered]@{
+        'W3 feed: guardia tolta' = @('elseif (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) {', 'elseif ($false) {')
+        'W4 feed: -Cleanup senza lucchetto' = @('if (-not (Lock-LabSiteTests)) {', 'if ($false) {')
+        'W5 feed: candidati con COALESCE' = @('AND a.NoPromo=0 AND', 'AND COALESCE(a.NoPromo,0)=0 AND')
+        'W6 feed: NoPromo dall''offerta 9990114' = @('UPDATE articoli a JOIN ks_feedengine_nopromo s ON s.id=a.id SET a.NoPromo=s.NoPromo', "UPDATE articoli SET NoPromo=0 WHERE id=(SELECT ArticoliId FROM offertedettaglio WHERE id=9990114)")
+        'W7 feed: fixtures segnate dopo il lotto' = @('$fixtures = $true', '$fixturesLater = $true')
+        'W8 feed: cartella controllata dentro il try' = @("if (Test-Path -LiteralPath `$folder) { Stop-Feed 'FEED_FOLDER_ALREADY_ON_SITE' }", '')
+        'W9 feed: recupero che esce 0' = @('EXPORT_FEED_ENGINE CLEANUP FAIL', 'EXPORT_FEED_ENGINE CLEANUP DONE')
+        'W10 feed: marcatore dopo il forward' = @('CREATE TABLE ks_feedengine_mig', 'CREATE TABLE ks_feedengine_dopo')
+    }
+    foreach ($k in $fm.Keys) {
+        if (-not $ft.Contains($fm[$k][0])) { Check $false ($k + ': testo non trovato'); continue }
+        Check ((Test-FeedWriter $ft.Replace($fm[$k][0], $fm[$k][1])) -ne '') ($k + ' respinto')
+    }
 }
 
 if ($Lab) {
@@ -220,6 +293,62 @@ if ($Lab) {
     Check $same 'LAB: i file del sito restano com''erano'
     $r = Invoke-Ps @('-File', $syncPath)
     Check ($r.Code -eq 0 -and $r.Text -match 'LAB_SYNC_PLAN diff=0 missing=0 labonly=0') 'LAB: piano a zero'
+    # LAB-WRITERS-LOCK-1A, parte 3: col lucchetto dei test tenuto da questo processo, vetrina, feed e feed -Cleanup escono 1 con LAB_BUSY
+    # e non cambiano nulla: file del sito, cartella dei feed, tabelle di prova, offerte sintetiche, impronta di articoli e vetrina.
+    Write-Host 'Parte 3: vetrina e feed col lucchetto preso'
+    $labSql = Join-Path $PSScriptRoot 'Invoke-KeepStoreLabSql.ps1'
+    $printSql = Join-Path ([IO.Path]::GetTempPath()) ('ks-labwriters-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.sql')
+    Write-File $printSql ("SELECT COUNT(*) AS tabelle FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE 'ks\_%' OR TABLE_NAME = 'export_opzioni');`n" +
+        "SELECT COUNT(*) AS offerte FROM offerte WHERE id BETWEEN 9990101 AND 9990140;`n" +
+        "SELECT COUNT(*) AS n, SUM(id) AS s, SUM(NoPromo IS NULL) AS nulli FROM articoli WHERE NOT (NoPromo <=> 0);`n" +
+        "SELECT SUM(CRC32(CONCAT_WS('|', id, Descrizione1, Descrizione2, Codice, Ean, NoPromo, SpedizioneGratis_Listini))) AS impronta FROM articoli;`n" +
+        "SELECT COUNT(*) AS righe, SUM(CRC32(CONCAT_WS('|', idArticolo, frequenza, id_bollino))) AS vetrina FROM vetrinainterna;`n")
+    $siteSet = @('vetrina_interna.aspx', 'vetrina_interna.aspx.vb', 'App_Code\KeepStoreVetrinaInterna.vb', 'Public\assets\keepstore\css\vetrina-interna.css',
+        'Public\assets\keepstore\js\vetrina-interna.js', 'Public\assets\keepstore\css\tenant-accent.css', 'feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb',
+        'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb', 'Public\assets\images\bollini\novita.png', 'Public\assets\images\bollini\sottocosto.jpg')
+    $exportDir = Join-Path $site 'Public\assets\images\export'
+    function Get-LabPrint {
+        $r = Invoke-Ps @('-File', $labSql, '-SqlFile', $printSql)
+        $files = @($siteSet | ForEach-Object { $_ + '=' + (Get-Sha (Join-Path $site $_)) }) -join ';'
+        return ($r.Code.ToString() + '|' + ($r.Text -replace '\s+', ' ') + '|' + $files + '|export=' + (Test-Path -LiteralPath $exportDir))
+    }
+    try {
+        $before = Get-LabPrint
+        Check ($before.StartsWith('0|') -and $before -match 'impronta') 'LAB: impronta letta'
+        $held = [IO.File]::Open('C:\Temp\KeepStoreLabSiteTests.lock', [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+        try {
+            $r = Invoke-Ps @('-File', (Join-Path $PSScriptRoot 'Test-VetrinaInternaScreen.ps1'), '-SkipMutants')
+            Check ($r.Code -eq 1 -and $r.Text -match 'LAB_BUSY' -and $r.Text -notmatch 'FAIL eccezione') 'LAB: vetrina col lucchetto preso esce con LAB_BUSY'
+            $r = Invoke-Ps @('-File', (Join-Path $PSScriptRoot 'Test-ExportFeedEngine.ps1'), '-SkipMutants')
+            Check ($r.Code -eq 1 -and $r.Text -match 'LAB_BUSY' -and $r.Text -notmatch '\(C\)[\s\S]*ok   C0') 'LAB: feed col lucchetto preso esce con LAB_BUSY'
+            $r = Invoke-Ps @('-File', (Join-Path $PSScriptRoot 'Test-ExportFeedEngine.ps1'), '-SkipMutants', '-Cleanup')
+            Check ($r.Code -eq 1 -and $r.Text -match 'LAB_BUSY' -and $r.Text -notmatch 'CLEANUP DONE') 'LAB: feed -Cleanup col lucchetto preso esce con LAB_BUSY'
+        } finally { $held.Dispose() }
+        Check ((Get-LabPrint) -eq $before) 'LAB: nulla e cambiato (file, cartella dei feed, tabelle, offerte, articoli, vetrina)'
+        # Cartella dei feed gia presente: il feed rifiuta prima del try e la cartella resta. Poi lo stesso con il controllo spostato nel try (mutante).
+        if (Test-Path -LiteralPath $exportDir) { Check $false 'LAB: cartella dei feed gia presente nel sito, prova della sentinella non eseguibile' }
+        else {
+            $sentinel = Join-Path $exportDir 'ks-sentinella.txt'
+            $mutPath = Join-Path $PSScriptRoot 'Test-ExportFeedEngine.ks-mutante.ps1'
+            try {
+                Write-File $sentinel 'sentinella'
+                $r = Invoke-Ps @('-File', (Join-Path $PSScriptRoot 'Test-ExportFeedEngine.ps1'), '-SkipMutants')
+                Check ($r.Code -eq 1 -and $r.Text -match 'FEED_FOLDER_ALREADY_ON_SITE' -and (Test-Path -LiteralPath $sentinel)) 'LAB: feed con la cartella gia presente rifiuta e la lascia'
+                $line = "if (Test-Path -LiteralPath `$folder) { Stop-Feed 'FEED_FOLDER_ALREADY_ON_SITE' }"
+                if (-not $ft.Contains($line)) { Check $false 'W11 controllo della cartella non trovato' }
+                else {
+                    $mt = [regex]::Replace($ft.Replace($line, ''), '(?m)^try \{\s*$', ('try {' + "`r`n    " + $line), 1)
+                    Write-File $mutPath $mt
+                    $r = Invoke-Ps @('-File', $mutPath, '-SkipMutants')
+                    Check (-not (Test-Path -LiteralPath $sentinel)) 'W11 mutante con il controllo della cartella dentro il try: la sentinella sparisce (mutante ucciso)'
+                }
+            } finally {
+                Remove-Item -LiteralPath $mutPath -Force -ErrorAction SilentlyContinue
+                if (Test-Path -LiteralPath $exportDir) { Remove-Item -LiteralPath $exportDir -Recurse -Force }
+            }
+            Check ((Get-LabPrint) -eq $before) 'LAB: dopo la sentinella nulla e cambiato'
+        }
+    } finally { Remove-Item -LiteralPath $printSql -Force -ErrorAction SilentlyContinue }
 }
 
 if ($script:failures.Count -gt 0) { Write-Host ('LAB_SITE_GUARD_TEST FAIL (' + $script:failures.Count + ' controlli)'); exit 1 }

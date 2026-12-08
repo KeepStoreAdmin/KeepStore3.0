@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LAB-WRITERS-LOCK-1A — 08/12/2026 — SOURCE (vetrina e feed scrivono sul LAB solo col lucchetto)
+
+**Esito: A. Livello L (rialzato da S: il feed crea offerte di prova), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `Test-VetrinaInternaScreen` e `Test-ExportFeedEngine` scrivevano sito e articoli del LAB senza il lucchetto comune dei test e fotografavano prima di qualsiasi protezione.
+**Fatto.** Vetrina: `Enter-LabSiteTest` prima della fotografia dei file. Feed: mutex storico, poi lucchetto (con `-Cleanup` senza controllo di allineamento), UUID, fotografia; rifiuti (cartella dei feed, id, migrazione o fotografie rimaste) prima del `try`; candidati con `NoPromo=0` e fotografia `ks_feedengine_nopromo`; marcatore `ks_feedengine_mig` prima del forward; `$fixtures` prima del lotto; `-Cleanup` riscrive i file dal repository ed esce 1 se fallisce.
+**Prove.** `Test-LabSiteGuard`: controlli sul sorgente (righe di commento escluse) e 10 mutanti sul testo; con `-Lab`, col lucchetto preso vetrina, feed e feed `-Cleanup` escono con `LAB_BUSY` e l'impronta del LAB (file, tabelle, offerte, articoli, vetrina) resta uguale; con una cartella sentinella il feed la lascia, il mutante W11 la perde. Giri reali di vetrina e feed verdi.
+**Revisioni.** ChatGPT: `$siteFiles` definita dopo, `finally` distruttivo, `$fixtures` tardivo, `-Cleanup` che cancella file tracciati ed esce 0, `NoPromo` NULL (tutti accolti). Opus: `-Cleanup` rimetteva l'articolo dell'offerta 9990114 invece della 9990115, `Test-GuardPosition` non riusabile, marcatore della migrazione (accolti).
+**Limiti.** Gli altri test che scrivono sul LAB senza guardia, il runner e il mutex unico restano in `LAB-WRITERS-REST-1A`.
+
 ## LEGACY-BRIDGE-QUERY-VALIDATION-1A — 08/12/2026 — SOURCE (ponti promozioni anche con query sporche)
 
 **Esito: A. Livello L (rialzato da S su richiesta di ChatGPT), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `promozioni.aspx`, `promo.aspx` e `promo_in_scadenza.aspx` con `<script>` nella query o nel corpo davano 302 a `InternalError.htm` invece del 301/303: il ciclo della pagina legge la query convalidata prima di `PreInit` (IL verificato da ChatGPT), anche in `promo.aspx` che non la usava.
