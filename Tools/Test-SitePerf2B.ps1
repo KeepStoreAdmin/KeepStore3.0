@@ -39,7 +39,7 @@ function Get-Block([string]$text, [string]$start, [string]$end) {
     return $text.Substring($i, $j - $i + $end.Length)
 }
 
-$ver = '20261205-site-perf-2b'
+$ver = '20261208-low-stock-badge'
 $files = @{
     renderer = 'App_Code\CatalogMegaMenuRenderer.vb'; handler = 'App_Code\CatalogMenuFragmentHandler.vb'; ashx = 'catalog-menu.ashx'
     header = 'Public\ui\controls\SiteHeader.ascx'; headerVb = 'Public\ui\controls\SiteHeader.ascx.vb'

@@ -61,7 +61,7 @@ Module AvailabilityFractionHarness
         ' Netto 0,5 senza arrivi.
         Dim g05 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(Row(1D, 0.5D, 0D, ""), guest)
         Check(g05.StatusText = "Non disponibile" AndAlso Not g05.IsAvailable, "01_NET_HALF_NOT_AVAILABLE")
-        Check(g05.Text <> "Disponibile" AndAlso g05.LegacyText <> "Disponibile", "02_NET_HALF_GUEST_TEXT_NOT_AVAILABLE")
+        Check(g05.Text = "Verifica disponibilita" AndAlso g05.LegacyText = "Verifica disponibilita", "02_NET_HALF_GUEST_TEXT_NOT_AVAILABLE")
         Check(g05.Html.Contains("aria-label=""Disponibilita: Non disponibile""") AndAlso g05.Html.Contains("<span class=""ks-availability__status-text"">Non disponibile</span>") AndAlso Not g05.Html.Contains("Pochi pezzi"), "03_NET_HALF_GUEST_HTML")
         ' Netto 0,5 con merce in arrivo.
         Dim g05in As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(Row(1D, 0.5D, 3D, ""), guest)
@@ -73,7 +73,7 @@ Module AvailabilityFractionHarness
         Check(g099.StatusText = "Non disponibile" AndAlso Not g099.IsAvailable, "06_NET_JUST_BELOW_ONE")
         ' Netto 1 e sopra: invariati.
         Dim g1 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(Row(1D, 0D, 0D, ""), guest)
-        Check(g1.StatusText = "Pochi pezzi" AndAlso g1.IsAvailable AndAlso g1.Text = "Disponibile", "07_NET_ONE_LOW_STOCK")
+        Check(g1.StatusText = "Pochi pezzi" AndAlso g1.IsAvailable AndAlso g1.Text = "Pochi pezzi", "07_NET_ONE_LOW_STOCK")
         Dim g15 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(Row(2D, 0.5D, 0D, ""), guest)
         Check(g15.StatusText = "Pochi pezzi" AndAlso g15.IsAvailable, "08_NET_ONE_AND_HALF_LOW_STOCK")
         Dim g6 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(Row(6D, 0D, 0D, ""), guest)
@@ -88,9 +88,9 @@ Module AvailabilityFractionHarness
         Dim v05 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromValues(1D, 0D, 0.5D, 0D, 0D, guest)
         Check(v05.StatusText = "Non disponibile" AndAlso Not v05.IsAvailable AndAlso v05.Text <> "Disponibile", "13_VALUES_PATH_HALF")
         Dim e05 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItemExplicit(Row(1D, 0.5D, 0D, ""), 1, 5D)
-        Check(e05.StatusText = "Non disponibile" AndAlso Not e05.IsAvailable AndAlso e05.Text <> "Disponibile", "14_EXPLICIT_PATH_HALF")
+        Check(e05.StatusText = "Non disponibile" AndAlso Not e05.IsAvailable AndAlso e05.Text = "Verifica disponibilita", "14_EXPLICIT_PATH_HALF")
         Dim x05 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromValuesExplicit(1D, 0D, 0.5D, 0D, 5D, 1)
-        Check(x05.StatusText = "Non disponibile" AndAlso Not x05.IsAvailable AndAlso x05.LegacyText <> "Disponibile", "15_VALUES_EXPLICIT_PATH_HALF")
+        Check(x05.StatusText = "Non disponibile" AndAlso Not x05.IsAvailable AndAlso x05.LegacyText = "Verifica disponibilita", "15_VALUES_EXPLICIT_PATH_HALF")
 
         ' Numero al confine: 0,99999 si mostra 0.99 (troncato), mai "1" accanto a "Non disponibile"; interi invariati.
         Dim u099 As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(Row(1D, 0.00001D, 0D, ""), user)

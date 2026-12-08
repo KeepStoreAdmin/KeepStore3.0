@@ -54,7 +54,7 @@ function Test-Header([string]$vb) {
             $fill.Contains('tbCerca.Text = text') -and $fill.Contains('tbCercaMobile.Text = text') -and
             -not $fill.Contains('Encode'))
 }
-function Test-Master([string]$master) { return $master.Contains('js/ks-page-flags.js") %>?v=20261205-site-perf-2b"') }
+function Test-Master([string]$master) { return $master.Contains('js/ks-page-flags.js") %>?v=20261208-low-stock-badge"') }
 
 $flags = Read-Repo 'Public/assets/keepstore/js/ks-page-flags.js'
 $header = Read-Repo 'Public/ui/controls/SiteHeader.ascx.vb'
@@ -72,7 +72,7 @@ if ($script:failures -eq 0) {
     Detected (Test-Header (Mutate $header "            FillSearchBoxesFromQuery()`n        End If" "        End If`n        FillSearchBoxesFromQuery()" 'M05')) 'M05 campo riempito anche nei postback'
     Detected (Test-Header (Mutate $header 'tbCerca.Text = text' 'tbCerca.Text = HttpUtility.HtmlEncode(text)' 'M06')) 'M06 doppia codifica'
     Detected (Test-Header (Mutate $header 'If(Request.QueryString("q"), String.Empty).Trim()' 'Convert.ToString(Request.QueryString("q")).Trim()' 'M08')) 'M08 Convert.ToString di Nothing (errore senza q)'
-    Detected (Test-Master (Mutate $master '?v=20261205-site-perf-2b' '?v=20261122-price-states-1b' 'M07')) 'M07 versione invariata'
+    Detected (Test-Master (Mutate $master '?v=20261208-low-stock-badge' '?v=20261122-price-states-1b' 'M07')) 'M07 versione invariata'
 }
 
 if ($Lab) {

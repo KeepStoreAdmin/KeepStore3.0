@@ -914,6 +914,6 @@
 <asp:Content ID="cntScripts" ContentPlaceHolderID="ScriptsContent" runat="server">
     <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20261206-carousel-keys1a"></script>
-    <script src="<%= ThemeManager.Asset("js/ks-shopping-guide.js") & "?v=20261207-guide-whole-piece" %>"></script>
+    <script src="<%= ThemeManager.Asset("js/ks-shopping-guide.js") & "?v=20261208-low-stock-text" %>"></script>
     <script src="<%= ThemeManager.Asset("js/home-default.js") & "?v=20261208-hero-rotation1a" %>"></script>
 </asp:Content>

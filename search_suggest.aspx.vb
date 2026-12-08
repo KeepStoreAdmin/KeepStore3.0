@@ -70,6 +70,7 @@ Partial Public Class search_suggest
         Public Property Image As String
         Public Property ImageFallback As String
         Public Property Availability As Decimal
+        Public Property LowStock As Boolean
         Public Property IsOffer As Boolean
         Public Property IsRefurbished As Boolean
         Public Property FreeShipping As Boolean
@@ -839,6 +840,8 @@ Partial Public Class search_suggest
         If table Is Nothing Then Return results
 
         _commercial.VerifyRows(table)
+        ' AVAILABILITY-LEGACY-TEXT-1A: soglia "Pochi pezzi" dell'azienda, letta una volta per richiesta.
+        Dim lowStockThreshold As Decimal = AvailabilityDisplayHelper.TenantLowStockThreshold(HttpContext.Current)
         For Each row As DataRow In table.Rows
             Dim code As String = SafeString(row("Codice"))
             Dim ean As String = SafeString(row("Ean"))
@@ -864,6 +867,7 @@ Partial Public Class search_suggest
             item.Score = If(row.Table.Columns.Contains("RankScore"), ReadInt(row("RankScore"), 0), 0)
             item.MatchKind = DetectMatchKind(code, ean, title, brand, query)
             item.Availability = ReadDec(row("Disponibilita"), 0D)
+            item.LowStock = AvailabilityDisplayHelper.IsLowStock(item.Availability, lowStockThreshold)
             item.IsOffer = ReadInt(row("InOfferta"), 0) <> 0
             item.IsRefurbished = ReadInt(row("Ricondizionato"), 0) = 1
             item.FreeShipping = If(row.Table.Columns.Contains("SpeditoGratis"), ReadInt(row("SpeditoGratis"), 0) <> 0, False)
@@ -893,7 +897,7 @@ Partial Public Class search_suggest
             {"id", item.Id}, {"TCId", ReadInt(item.TcId, -1)}, {"url", item.Url}, {"title", item.Title}, {"description", item.Description},
             {"code", item.Code}, {"ean", item.Ean}, {"brand", item.Brand}, {"category", item.Category}, {"department", item.Department},
             {"price", item.Price}, {"priceValue", item.PriceValue}, {"image", item.Image}, {"image_fallback", item.ImageFallback},
-            {"matchKind", item.MatchKind}, {"score", item.Score}, {"availability", item.Availability},
+            {"matchKind", item.MatchKind}, {"score", item.Score}, {"availability", item.Availability}, {"lowStock", item.LowStock},
             {"isOffer", item.IsOffer}, {"isRefurbished", item.IsRefurbished}, {"freeShipping", item.FreeShipping}, {"tcId", item.TcId}, {"reason", item.Reason}, {"badges", item.Badges}
         }
     End Function
@@ -901,7 +905,7 @@ Partial Public Class search_suggest
     Private Function BuildBadges(ByVal item As SuggestItem, ByVal intent As QueryIntent) As List(Of String)
         Dim badges As New List(Of String)()
         If item.IsOffer Then badges.Add("Promo")
-        If item.Availability >= 1D Then badges.Add("Disponibile")
+        If item.Availability >= 1D Then badges.Add(If(item.LowStock, "Pochi pezzi", "Disponibile"))
         If item.IsRefurbished Then badges.Add("Ricondizionato")
         If item.FreeShipping Then badges.Add("Spedizione gratis")
         If intent IsNot Nothing AndAlso intent.MaxPrice > 0D AndAlso item.PriceValue > 0D AndAlso item.PriceValue <= intent.MaxPrice Then badges.Add("Budget ok")

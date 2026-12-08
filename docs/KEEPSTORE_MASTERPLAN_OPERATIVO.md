@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## AVAILABILITY-LEGACY-TEXT-1A — 08/12/2026 — SOURCE («Pochi pezzi» a parole ovunque)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: per un ospite (modo a parole) il distintivo diceva «Pochi pezzi» ma il testo «Disponibile» (`LegacyText` senza soglia) nell'anteprima rapida della HOME e dei correlati e nel confronto; il distintivo dei suggerimenti e la guida della HOME non usavano soglia. LAB: soglia 5 per le due aziende, 1.215 articoli fra 1 e 5 pezzi. Decisione del PO (03/12): stessa regola ovunque.
+**Fatto.** `AvailabilityDisplayHelper.vb`: regola unica `IsLowStock` (almeno 1 pezzo, non oltre la soglia) e `TenantLowStockThreshold`; con almeno un pezzo il testo a parole e lo stato. `search_suggest.aspx.vb`: soglia letta una volta, distintivo «Pochi pezzi» dentro la guardia di un pezzo, campo `lowStock`. `ks-page-flags.js`: distintivo ambra (#b45309 su #fff7ed). `ks-shopping-guide.js`: `lowStock` validato e copiato, «Pochi pezzi» nelle schede e nel confronto. Versioni degli script aggiornate.
+**Prove.** `Test-AvailabilityLegacyText`: 19 casi sul helper reale (soglie 2/3/5, assente/0/"abc", quattro ingressi, sotto un pezzo e modo a numeri invariati), guida in Edge headless (lowStock assente/falso/vero/malformato), 3 mutanti di sorgente, 5 di comportamento, 4 sulla guida; rosso visto prima (9 casi del testo). Aggiornati i test che fissavano il vecchio testo o la versione: Fraction, FilterWholePiece, SitePerf2B, MobileNavFlow1A, PriceStatesSurfaces, SearchPanel.
+**Revisioni.** ChatGPT e Opus: accolti guardia di un pezzo nel distintivo, propagazione completa di `lowStock`, test esistenti da aggiornare, regola unica (Opus), colore ambra; scartata la funzione `CssClassForLegacyStatus` senza chiamanti; feed ed esportazioni restano con le loro parole; la versione stampabile va in VERS-STAMPABILE-AVAILABILITY-1A.
+
 ## HOME-HERO-ROTATION-1A — 08/12/2026 — SOURCE (i banner in alto della HOME scorrono tutti)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: con 8 banner in posizione alta (azienda 1 e 2) la HOME ne mostrava 1 (`GetHeroSlides` tagliava a 1); il PO (03/12) ha scelto la rotazione automatica con frecce e pausa.

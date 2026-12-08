@@ -301,6 +301,7 @@
           Array.from(link.searchParams.keys()).some(function (name) { return name !== 'id' && name !== 'TCId'; })) throw new Error('payload');
       if (typeof row.priceValue !== 'number' || !Number.isFinite(row.priceValue) || row.priceValue <= 0 ||
           typeof row.isOffer !== 'boolean' || typeof row.isRefurbished !== 'boolean' ||
+          (typeof row.lowStock !== 'undefined' && typeof row.lowStock !== 'boolean') ||
           (row.availability !== null && (typeof row.availability !== 'number' || !Number.isFinite(row.availability)))) throw new Error('payload');
       // A malformed response must never turn an essential filter into a recommendation.
       if ((brief.pmax !== '0' && row.priceValue > Number(brief.pmax)) ||
@@ -312,11 +313,13 @@
         code: text(row.code, 120, true), ean: text(row.ean, 120, true),
         image: imageURL(row.image, paths), fallback: imageURL(row.image_fallback, paths),
         availability: row.availability, offer: row.isOffer, refurbished: row.isRefurbished,
+        // AVAILABILITY-LEGACY-TEXT-1A: "Pochi pezzi" dalla soglia dell'azienda (server), solo con almeno un pezzo intero.
+        lowStock: row.lowStock === true && row.availability >= 1,
         requirements: requirementsOf(row.requirements) };
     });
     return { items: items, label: label, catalog: actual.href };
   }
-  function stock(item) { return item.availability === null ? 'Disponibilità: dato non disponibile' : item.availability >= 1 ? 'Disponibile' : 'Non disponibile'; }
+  function stock(item) { return item.availability === null ? 'Disponibilità: dato non disponibile' : item.availability >= 1 ? (item.lowStock ? 'Pochi pezzi' : 'Disponibile') : 'Non disponibile'; }
   function words(value) {
     // Literal, whole tokens only: never expand synonyms or interpret an intended use.
     return clean(value).normalize('NFC').toLocaleLowerCase('it-IT').match(/[\p{L}\p{N}]+(?:[-.,/+][\p{L}\p{N}]+)*/gu) || [];
@@ -1019,7 +1022,7 @@
     }
   }
   return { init: init, parseCommand: parseCommand, queryText: queryText, blank: blank, urls: urls,
-    requestURL: requestURL, catalogURL: catalogURL, validate: validate, reason: reason, evidence: evidence, decision: decision,
+    requestURL: requestURL, catalogURL: catalogURL, validate: validate, stock: stock, reason: reason, evidence: evidence, decision: decision,
     budgetValue: budgetValue, interpretNeed: interpretNeed, chooseQuestion: chooseQuestion, catalogHandoff: catalogHandoff,
     requestAdvisorURL:requestAdvisorURL,validateAdvisor:validateAdvisor };
 }));

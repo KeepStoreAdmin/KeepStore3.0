@@ -34,11 +34,11 @@ $rules = @(
     @('S04 catalogo: ricerca, disponibili prima', 'articoli.aspx.vb', 'SearchScore DESC, (ROUND(Giacenza-Impegnata,5)>=1) DESC, InOfferta DESC', 'SearchScore DESC, ((Giacenza-Impegnata)>0) DESC'),
     @('S05 suggerimenti: filtro', 'search_suggest.aspx.vb', 'If filters.SoloDisponibili Then sql.Append(" AND ROUND(" & a & "SuggestAvailable,5) >= 1")', '"SuggestAvailable > 0")'),
     @('S06 suggerimenti: premio di punteggio', 'search_suggest.aspx.vb', 'sb.Append(" + (CASE WHEN ROUND(v.SuggestAvailable,5) >= 1 THEN 600 ELSE 0 END)")', 'CASE WHEN v.SuggestAvailable > 0 THEN 600'),
-    @('S07 suggerimenti: distintivo', 'search_suggest.aspx.vb', 'If item.Availability >= 1D Then badges.Add("Disponibile")', 'If item.Availability > 0D Then badges.Add("Disponibile")'),
+    @('S07 suggerimenti: distintivo', 'search_suggest.aspx.vb', 'If item.Availability >= 1D Then badges.Add(If(item.LowStock, "Pochi pezzi", "Disponibile"))', 'If item.Availability > 0D Then badges.Add(If(item.LowStock, "Pochi pezzi", "Disponibile"))'),
     @('S08 suggerimenti: motivazione', 'search_suggest.aspx.vb', 'If item.Availability >= 1D Then parts.Add("disponibile")', 'If item.Availability > 0D Then parts.Add("disponibile")'),
     @('S09 guida: domanda sugli esclusi', 'Public/assets/keepstore/js/ks-shopping-guide.js', 'items.some(function (x) { return x.availability >= 1; }) && items.some(function (x) { return x.availability !== null && x.availability < 1; })', 'return x.availability > 0; })'),
     @('S10 guida: risposta filtrata', 'Public/assets/keepstore/js/ks-shopping-guide.js', '(brief.disponibile && !(row.availability >= 1))', '(brief.disponibile && !(row.availability > 0))'),
-    @('S11 guida: etichetta', 'Public/assets/keepstore/js/ks-shopping-guide.js', "item.availability >= 1 ? 'Disponibile' : 'Non disponibile'", "item.availability > 0 ? 'Disponibile'"),
+    @('S11 guida: etichetta', 'Public/assets/keepstore/js/ks-shopping-guide.js', "item.availability >= 1 ? (item.lowStock ? 'Pochi pezzi' : 'Disponibile') : 'Non disponibile'", "item.availability > 0 ? (item.lowStock ? 'Pochi pezzi' : 'Disponibile')"),
     @('S12 guida: collegamento', 'Public/assets/keepstore/js/ks-shopping-guide.js', "link(item.availability >= 1 ? 'Vai alla scheda e acquista'", "link(item.availability > 0 ? 'Vai alla scheda e acquista'"),
     @('S13 harness: filtro del modello', 'Tools/SearchSuggestCommercialContextHarness.vb', 'If sql.Contains(" AND ROUND(v.SuggestAvailable,5) >= 1") Then selected = selected.Where(Function(row) ModelAvailable(row).HasValue AndAlso ModelAvailable(row).Value >= 1D).ToList()', 'ModelAvailable(row).Value > 0D')
 )
@@ -133,7 +133,7 @@ if ($Lab) {
         return 'ASSENTE'
     }
     function Set-Row([string]$assign) { $null = Invoke-Sql ("UPDATE articoli_giacenze SET $assign WHERE $rowKey AND @@server_uuid = '$labUuid';") -Write }
-    $hasBadge = '(^|[=,])Disponibile(,|$)'
+    $hasBadge = '(^|[=,])(Disponibile|Pochi pezzi)(,|$)'
     $restored = $false
     try {
         $null = Get-Catalog $false   # apre la sessione del negozio, richiesta dai suggerimenti

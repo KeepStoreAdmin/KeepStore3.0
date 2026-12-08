@@ -33,8 +33,8 @@ $helperSrc = Read-Repo 'App_Code/AvailabilityDisplayHelper.vb'
 $behaviour = @(
     @('B1', 'If model.AvailableQty >= 1D Then', 'If model.AvailableQty > 0D Then'),
     @('B2', 'model.IsAvailable = (model.AvailableQty >= 1D)', 'model.IsAvailable = (model.AvailableQty > 0D)'),
-    @('B3', 'model.LegacyText = If(model.AvailableQty >= 1D,', 'model.LegacyText = If(model.AvailableQty > 0D,'),
-    @('B4', 'If availabilityQty >= 1D Then Return "Disponibile"', 'If availabilityQty > 0D Then Return "Disponibile"'),
+    @('B3', 'model.LegacyText = If(model.AvailableQty >= 1D, model.StatusText,', 'model.LegacyText = If(model.AvailableQty > 0D, model.StatusText,'),
+    @('B4', 'If availabilityQty >= 1D Then Return statusText', 'If availabilityQty > 0D Then Return statusText'),
     @('B5', 'If model.AvailableQty >= 1D Then', 'If model.AvailableQty > 1D Then'),
     @('B6', 'model.AvailableQtyText = FormatQuantity(Decimal.Truncate(model.AvailableQty * 100D) / 100D)', 'model.AvailableQtyText = FormatQuantity(model.AvailableQty)')
 )

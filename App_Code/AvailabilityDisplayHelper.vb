@@ -87,7 +87,7 @@ Public Module AvailabilityDisplayHelper
                                                                  incomingQty,
                                                                  LowStockThreshold(dataItem, ctx),
                                                                  ctx)
-        model.LegacyText = BuildLegacyStatusText(dataItem, model.AvailableQty, model.IncomingQty)
+        model.LegacyText = BuildLegacyStatusText(dataItem, model.AvailableQty, model.IncomingQty, model.StatusText)
         CompletePresentation(model)
         Return model
     End Function
@@ -105,7 +105,7 @@ Public Module AvailabilityDisplayHelper
         Dim model As AvailabilityDisplayModel = BuildFromValuesExplicit(stockQty, rawAvailableQty,
                                                                          committedQty, incomingQty,
                                                                          threshold, displayMode)
-        model.LegacyText = BuildLegacyStatusText(dataItem, model.AvailableQty, model.IncomingQty)
+        model.LegacyText = BuildLegacyStatusText(dataItem, model.AvailableQty, model.IncomingQty, model.StatusText)
         CompletePresentation(model)
         Return model
     End Function
@@ -149,8 +149,8 @@ Public Module AvailabilityDisplayHelper
         model.IncomingTooltipText = DefaultIncomingTooltipText
 
         ApplySyntheticStatus(model)
-        model.LegacyText = If(model.AvailableQty >= 1D,
-                              "Disponibile",
+        ' AVAILABILITY-LEGACY-TEXT-1A: con almeno un pezzo il testo a parole e lo stato (Pochi pezzi con la soglia dell'azienda).
+        model.LegacyText = If(model.AvailableQty >= 1D, model.StatusText,
                               If(model.IncomingQty > 0D, "In ordine", "Verifica disponibilita"))
         CompletePresentation(model)
         Return model
@@ -231,7 +231,7 @@ Public Module AvailabilityDisplayHelper
         ' AVAILABILITY-FRACTION-TEXT-1A: il carrello vende pezzi interi, quindi disponibile solo con netto di almeno 1 pezzo
         ' (stessa soglia di "Acquista"); sotto 1 pezzo vale "In arrivo" o "Non disponibile".
         If model.AvailableQty >= 1D Then
-            If model.AvailableQty <= model.LowStockThreshold Then
+            If IsLowStock(model.AvailableQty, model.LowStockThreshold) Then
                 ApplyStatus(model, "Pochi pezzi", "ks-availability-status-low", "ks-availability-dot-low", "is-low", "#b45309")
             Else
                 ApplyStatus(model, "Disponibile", "ks-availability-status-ok", "ks-availability-dot-ok", "is-ok", "#15803d")
@@ -254,8 +254,8 @@ Public Module AvailabilityDisplayHelper
         model.DotStyle = "background-color:" & color & ";"
     End Sub
 
-    Private Function BuildLegacyStatusText(ByVal dataItem As Object, ByVal availabilityQty As Decimal, ByVal incomingQty As Decimal) As String
-        If availabilityQty >= 1D Then Return "Disponibile"
+    Private Function BuildLegacyStatusText(ByVal dataItem As Object, ByVal availabilityQty As Decimal, ByVal incomingQty As Decimal, ByVal statusText As String) As String
+        If availabilityQty >= 1D Then Return statusText
 
         Dim arrivalText As String = FirstNonEmpty(TextValue(dataItem, "Arrivo"), StripHtml(TextValue(dataItem, "arrivi")))
         If Not String.IsNullOrEmpty(arrivalText) Then
@@ -291,6 +291,16 @@ Public Module AvailabilityDisplayHelper
     Private Function LowStockThreshold(ByVal dataItem As Object, ByVal ctx As HttpContext) As Decimal
         ' CATALOG-AVAILABILITY-THRESHOLD-1A: solo la soglia dell'azienda dalla sessione (DispoMinima, default 2).
         Return ResolveLowStockThreshold(0D, ctx)
+    End Function
+
+    ''' <summary>Soglia "Pochi pezzi" dell'azienda della richiesta (DispoMinima, default 2), per chi non costruisce un modello.</summary>
+    Public Function TenantLowStockThreshold(ByVal ctx As HttpContext) As Decimal
+        Return ResolveLowStockThreshold(Decimal.Zero, ctx)
+    End Function
+
+    ''' <summary>AVAILABILITY-LEGACY-TEXT-1A: regola unica di "Pochi pezzi": almeno un pezzo intero e non oltre la soglia.</summary>
+    Public Function IsLowStock(ByVal availableQty As Decimal, ByVal lowStockThreshold As Decimal) As Boolean
+        Return availableQty >= 1D AndAlso availableQty <= lowStockThreshold
     End Function
 
     Private Function ResolveLowStockThreshold(ByVal threshold As Decimal, ByVal ctx As HttpContext) As Decimal

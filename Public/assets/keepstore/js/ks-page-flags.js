@@ -124,6 +124,7 @@
       '.ks-suggest-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef1f4;color:#475569;font-size:11px;font-weight:800;line-height:1.4;white-space:nowrap;}',
       '.ks-suggest-badge.is-promo{background:#fde8ec;color:#b0001f;}',
       '.ks-suggest-badge.is-ok{background:#e4f5ea;color:#116533;}',
+      '.ks-suggest-badge.is-low{background:#fff7ed;color:#b45309;}',
       '.ks-suggest-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 12px 6px;border-top:1px solid #edf1f5;margin-top:6px;font-size:12px;color:#5b6573;}',
       '.ks-suggest-all{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;background:#d80027;color:#fff;font-size:14px;font-weight:800;text-decoration:none;}',
       '.ks-suggest-all:hover{background:#b0001f;color:#fff;}',
@@ -500,7 +501,7 @@
     (Array.isArray(item && item.badges) ? item.badges : []).forEach(function (badge) {
       var label = String(badge || '');
       if (!label || label === 'Catalogo' || label === 'Budget ok' || out.length >= 2) return;
-      out.push('<span class="ks-suggest-badge' + (label === 'Promo' ? ' is-promo' : (label === 'Disponibile' ? ' is-ok' : '')) + '">' + esc(label) + '</span>');
+      out.push('<span class="ks-suggest-badge' + (label === 'Promo' ? ' is-promo' : (label === 'Disponibile' ? ' is-ok' : (label === 'Pochi pezzi' ? ' is-low' : ''))) + '">' + esc(label) + '</span>');
     });
     return out.join('');
   }
