@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## HOME-HERO-ROTATION-1A — 08/12/2026 — SOURCE (i banner in alto della HOME scorrono tutti)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: con 8 banner in posizione alta (azienda 1 e 2) la HOME ne mostrava 1 (`GetHeroSlides` tagliava a 1); il PO (03/12) ha scelto la rotazione automatica con frecce e pausa.
+**Fatto.** `Default.aspx.vb`: tutti i banner con il file presente, nel limite della query (24) e nell'ordine del gestionale; barra resa solo con piu banner. `Default.aspx`: un solo `h1` e una sola immagine prioritaria (le altre `loading=lazy`, Swiper precarica la vicina); barra sotto il banner (freccia, punti, freccia, Pausa/Avvia, 44 px) invisibile fino all'avvio, senza salti; `SafeText` su `href`/`src` di banner in alto e laterali. `home-default.js`: ogni 6 s, pausa col mouse e col focus, stop con Pausa, tocco, frecce e punti; nessun avvio con movimento ridotto; gestori registrati una volta.
+**Prove.** `Test-HomeHeroRotation`: 12 controlli di sorgente, 9 mutanti respinti; `-Lab` con 10 banner di prova (un doppione e un file mancante scartati) a 390/768/1280: 9 slide nell'ordine, 1 `h1`, apostrofo nel link intatto, avanzamento, Pausa con mouse e focus fuori, Avvia, freccia, resize, tocco, movimento ridotto, azienda 2 isolata; banner di prova cancellati. All'apertura si scaricano 3-4 immagini su 4.
+**Revisioni.** ChatGPT e Opus: accolti codifica degli attributi, pausa con `stop()` e stop al tocco, gestori una volta, cache-buster e test che lo fissavano, 44 px, CSS nella pagina; scartato il tetto 8 (resta il limite della query); rimandati `Target` «No Link» (HOME-BANNER-TARGET-1A) e la pausa fuori schermo. Due test rossi anche sulla stable annotati (LAB-TESTS-BASELINE-REFRESH-1A).
+
 ## PDP-BUNDLE-SIMILAR-1A — 07/12/2026 — SOURCE («Spesso acquistati insieme» solo con articoli da abbinare)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: il gruppo prendeva anche i «Simili» e il companion riempiva i posti con articoli dello stesso tipo (per esempio quattro schede madri); il PO ha deciso: solo complementari, automatici senza lo stesso tipo, colori della stessa serie tenuti.
