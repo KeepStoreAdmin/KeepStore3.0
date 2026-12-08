@@ -119,6 +119,9 @@ $docText = ([IO.File]::ReadAllText((Join-Path $root 'docs\AUTH_ATTEMPT_LIMIT_TAB
 $ddl = [regex]::Match($docText, 'CREATE TABLE IF NOT EXISTS login_attempt_limits \([\s\S]*?\) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;').Value
 $blocked = 'Troppi tentativi'
 $generic = 'Accesso non riuscito'
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest)) { exit 1 }
 $loginId = ''
 try {
     if (-not (Test-Path -LiteralPath $secretFile)) { Write-Host 'AUTH_ATTEMPT_LIMIT_PAGES FAIL credenziale di prova assente'; exit 1 }

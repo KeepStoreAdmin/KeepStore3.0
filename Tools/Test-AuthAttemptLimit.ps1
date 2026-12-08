@@ -256,6 +256,9 @@ if (-not $SkipLab) {
     if (-not ((Test-Path -LiteralPath (Join-Path $env:APPDATA 'KeepStore\lab-13317-claude.clixml')) -and (Test-Path -LiteralPath (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe')) -and $labUp)) {
         $labNote = 'LAB non disponibile su questa macchina: parte (D) NON ESEGUITA'
     } else {
+        # LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+        . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+        if (-not (Lock-LabSiteTests)) { Write-Host 'LAB_BUSY: un altro test o una sincronizzazione sta usando il LAB; riprova quando ha finito'; exit 1 }
         $ddl = Get-Ddl $files.doc
         $result = Invoke-Lab $files.svc $ddl
         $summary = @($result -split "`n" | Where-Object { $_ -match '^AUTH_ATTEMPT_LIMIT_LAB ' }) | Select-Object -Last 1

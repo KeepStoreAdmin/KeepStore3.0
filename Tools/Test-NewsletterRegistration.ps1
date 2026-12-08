@@ -232,6 +232,9 @@ function Count-Users([string]$mail) { return (Get-Scalar ("SELECT COUNT(*) AS ks
 
 # file del sito LAB: copia del candidato (registrazione.aspx.vb con il servizio delle citta sostituito), originali rimessi alla fine
 $siteFiles = @('registrazione.aspx', 'registrazione.aspx.vb', 'App_Code\KeepStoreEmailUniqueness.vb', 'App_Code\KeepStoreClientIpFit.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { exit 1 }
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Put-Site([string]$rel, [string]$text) { [IO.File]::WriteAllText((Join-Path $SitePath $rel), $text, $utf8) }

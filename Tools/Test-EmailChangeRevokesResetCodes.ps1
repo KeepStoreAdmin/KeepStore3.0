@@ -71,6 +71,9 @@ if ($SkipLab) { Write-Host 'EMAIL_CHANGE_REVOKES_CODES PASS (senza prova sul sit
 
 # ---------------------------------------------------------------- (C) prova reale sul sito LAB
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest)) { exit 1 }
 $loginId = ''
 $tag = 'ks_test_codes'
 try {

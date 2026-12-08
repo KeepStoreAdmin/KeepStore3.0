@@ -104,6 +104,9 @@ if ($SkipLab) { Write-Host 'EMAIL_CHANGE_PASSWORD PASS (senza prova sul sito LAB
 
 # ---------------------------------------------------------------- (C) prova reale sul sito LAB
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest)) { exit 1 }
 $loginId = ''
 # Tutti i campi del modulo: input (non pulsanti), opzione scelta di ogni select, textarea; poi quelli indicati.
 function New-FullFormFile([string]$html, [hashtable]$set) {

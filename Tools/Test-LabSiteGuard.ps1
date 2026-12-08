@@ -221,6 +221,77 @@ $vt = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-VetrinaInternaScreen
 $ft = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Test-ExportFeedEngine.ps1'))
 $vr = Test-VetrinaWriter $vt; Check ($vr -eq '') ('Test-VetrinaInternaScreen: lucchetto e allineamento prima di fotografie e scritture ' + $vr)
 $fr = Test-FeedWriter $ft; Check ($fr -eq '') ('Test-ExportFeedEngine: mutex, lucchetto, rifiuti e ripristini di proprieta ' + $fr)
+# LAB-WRITERS-REST-1A: i test che cambiano l'account PROVA o le tabelle di accesso (login, tentativi, dispositivi ricordati, codici di
+# recupero, trigger su login) prendono il lucchetto comune prima di ogni chiamata al LAB e di ogni lettura o scrittura dei file del
+# sito, fuori da funzioni e try. Controllo sull'albero del codice (i commenti non contano).
+$accountWriters = [ordered]@{
+    'Test-AuthAttemptLimit.ps1' = @(); 'Test-AuthAttemptLimitPages.ps1' = @(); 'Test-AuthEmailUnique.ps1' = @('-SkipMutants')
+    'Test-CredentialsOldPassword.ps1' = @('-SkipMutants'); 'Test-EmailChangePassword.ps1' = @('-SkipMutants')
+    'Test-EmailChangeRevokesResetCodes.ps1' = @('-SkipMutants'); 'Test-NewsletterRegistration.ps1' = @('-SkipMutants')
+    'Test-PasswordChangeRevokesResetCodes.ps1' = @('-SkipMutants'); 'Test-ResetIssueLock.ps1' = @(); 'Test-StaySignedIn.ps1' = @()
+    'Test-StaySignedInPages.ps1' = @('-SkipMutants')
+}
+function Test-InFunctionOrTry($node, [bool]$alsoTry) {
+    for ($p = $node.Parent; $null -ne $p; $p = $p.Parent) {
+        if ($p -is [Management.Automation.Language.FunctionDefinitionAst]) { return $true }
+        if ($alsoTry -and $p -is [Management.Automation.Language.TryStatementAst]) { return $true }
+    }
+    return $false
+}
+function Find-AccountGuard($ast) {
+    return @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.IfStatementAst] -and
+        $n.Clauses[0].Item1.Extent.Text -match '^-not \((Enter-LabSiteTest\b[^()]*|Lock-LabSiteTests)\)$' -and $n.Clauses[0].Item2.Extent.Text -match '\bexit 1\b' }, $true))
+}
+function Get-AccountGuardFault([string]$text) {
+    $tk = $null; $er = $null
+    $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$tk, [ref]$er)
+    if ($er.Count -gt 0) { return 'sintassi' }
+    $guards = Find-AccountGuard $ast
+    if ($guards.Count -ne 1) { return ('guardia trovata ' + $guards.Count + ' volte') }
+    $g = $guards[0]; $at = $g.Extent.StartOffset
+    if (Test-InFunctionOrTry $g $true) { return 'guardia dentro una funzione o un try' }
+    $loads = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.InvocationOperator -eq 'Dot' -and $n.Extent.Text.Contains('KeepStoreLabSiteGuard.ps1') }, $true))
+    if (@($loads | Where-Object { $_.Extent.EndOffset -lt $at -and -not (Test-InFunctionOrTry $_ $false) }).Count -eq 0) { return 'guardia non caricata prima' }
+    # Comandi che toccano il LAB: quelli dell'helper HTTP, l'harness, lo strumento SQL e ogni funzione del file che li chiama.
+    $lab = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($n in @('Invoke-Sql', 'Invoke-Http', 'Invoke-Login', 'Get-Scalar', 'Invoke-Lab', 'curl', 'curl.exe', 'Invoke-WebRequest', 'Invoke-RestMethod')) { [void]$lab.Add($n) }
+    $funcs = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $true))
+    do {
+        $added = $false
+        foreach ($f in $funcs) {
+            if ($lab.Contains($f.Name)) { continue }
+            foreach ($c in @($f.Body.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true))) {
+                if (Test-LabCommand $c $lab) { [void]$lab.Add($f.Name); $added = $true; break }
+            }
+        }
+    } while ($added)
+    $io = @('ReadAllBytes', 'ReadAllText', 'WriteAllBytes', 'WriteAllText', 'Copy', 'Delete', 'Move')
+    $ioCmd = @('Copy-Item', 'Remove-Item', 'Move-Item', 'Set-Content', 'Get-Content')
+    foreach ($n in @($ast.FindAll({ param($x) ($x -is [Management.Automation.Language.CommandAst] -or $x -is [Management.Automation.Language.InvokeMemberExpressionAst]) }, $true))) {
+        if ($n.Extent.StartOffset -ge $at -or (Test-InFunctionOrTry $n $false)) { continue }
+        if ($n -is [Management.Automation.Language.CommandAst]) {
+            if (Test-LabCommand $n $lab) { return ('chiamata al LAB prima della guardia: ' + $n.Extent.Text.Split("`n")[0].Trim()) }
+            $isIo = ($ioCmd -contains $n.GetCommandName())
+        } else { $isIo = ($io -contains $n.Member.Extent.Text) }
+        if (-not $isIo) { continue }
+        $top = $n
+        while ($null -ne $top.Parent -and $top.Parent.Extent.EndOffset -le $at -and -not ($top.Parent -is [Management.Automation.Language.NamedBlockAst]) -and -not ($top.Parent -is [Management.Automation.Language.ScriptBlockAst])) { $top = $top.Parent }
+        if ($top.Extent.Text -match '(?i)\$site\w*') { return ('file del sito letto o scritto prima della guardia: ' + $top.Extent.Text.Split("`n")[0].Trim()) }
+    }
+    return ''
+}
+function Test-LabCommand($c, $lab) {
+    $name = $c.GetCommandName()
+    if ($name -and $lab.Contains($name)) { return $true }
+    $first = $c.CommandElements[0]
+    return ($c.InvocationOperator -ne 'Unknown' -and $first -is [Management.Automation.Language.VariableExpressionAst] -and $first.VariablePath.UserPath -eq 'labSql')
+}
+$writerText = @{}
+foreach ($t in $accountWriters.Keys) {
+    $writerText[$t] = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $t))
+    $why = Get-AccountGuardFault $writerText[$t]
+    Check ($why -eq '') ($t + ': lucchetto comune prima di ogni accesso al LAB ' + $why)
+}
 $failed = $script:failures.Count
 
 if (-not $SkipMutants -and $failed -eq 0) {
@@ -275,6 +346,28 @@ if (-not $SkipMutants -and $failed -eq 0) {
     foreach ($k in $fm.Keys) {
         if (-not $ft.Contains($fm[$k][0])) { Check $false ($k + ': testo non trovato'); continue }
         Check ((Test-FeedWriter $ft.Replace($fm[$k][0], $fm[$k][1])) -ne '') ($k + ' respinto')
+    }
+    # LAB-WRITERS-REST-1A: per ogni scrittore dell'account la guardia tolta, in commento, in fondo, dentro il primo try che segue
+    # o dopo la fotografia dei file del sito e respinta (i tre test solo database non hanno un try fuori dalle funzioni).
+    $afterSnapshot = @{ 'Test-AuthEmailUnique.ps1' = 'foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] ='
+        'Test-NewsletterRegistration.ps1' = 'foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] ='
+        'Test-PasswordChangeRevokesResetCodes.ps1' = '$origBytes = [IO.File]::ReadAllBytes($sitePage)' }
+    foreach ($t in $accountWriters.Keys) {
+        $tx = $writerText[$t]; $tk = $null; $er = $null
+        $g = @(Find-AccountGuard ([Management.Automation.Language.Parser]::ParseInput($tx, [ref]$tk, [ref]$er)))
+        if ($g.Count -ne 1) { Check $false ($t + ': guardia non trovata per i mutanti'); continue }
+        $gt = $g[0].Extent.Text; $at = $g[0].Extent.StartOffset
+        $rest = $tx.Remove($at, $gt.Length)
+        $m = [ordered]@{ 'tolta' = $rest; 'in commento' = $tx.Insert($at, '# '); 'in fondo' = ($rest + "`r`n" + $gt + "`r`n") }
+        $restAst = [Management.Automation.Language.Parser]::ParseInput($rest, [ref]$tk, [ref]$er)
+        $try = @($restAst.FindAll({ param($n) $n -is [Management.Automation.Language.TryStatementAst] }, $true) | Where-Object { $_.Extent.StartOffset -ge $at -and -not (Test-InFunctionOrTry $_ $false) } | Sort-Object { $_.Extent.StartOffset })
+        if ($try.Count -gt 0) { $m['dentro il try'] = $rest.Insert($try[0].Body.Extent.StartOffset + 1, "`r`n" + $gt) } elseif ($accountWriters[$t].Count -gt 0 -or @('Test-AuthAttemptLimitPages.ps1') -contains $t) { Check $false ($t + ': nessun try dopo la guardia per il mutante') }
+        if ($afterSnapshot.Contains($t)) {
+            $s = $rest.IndexOf($afterSnapshot[$t], [StringComparison]::Ordinal)
+            if ($s -lt 0) { Check $false ($t + ': fotografia non trovata per il mutante') }
+            else { $e = $rest.IndexOf("`n", $s) + 1; $m['dopo la fotografia del sito'] = $rest.Insert($e, $gt + "`r`n") }
+        }
+        foreach ($k in $m.Keys) { Check ((Get-AccountGuardFault $m[$k]) -ne '') ($t + ': guardia ' + $k + ' respinta') }
     }
 }
 
@@ -349,6 +442,34 @@ if ($Lab) {
             Check ((Get-LabPrint) -eq $before) 'LAB: dopo la sentinella nulla e cambiato'
         }
     } finally { Remove-Item -LiteralPath $printSql -Force -ErrorAction SilentlyContinue }
+    # LAB-WRITERS-REST-1A, parte 4: col lucchetto tenuto da questo processo ogni scrittore dell'account esce 1 con LAB_BUSY e non cambia
+    # nulla: tabelle di accesso e clienti (CHECKSUM TABLE), trigger, tabelle di prova ks_, file del sito che quei test riscrivono.
+    Write-Host 'Parte 4: scrittori dell''account col lucchetto preso'
+    $accSql = Join-Path ([IO.Path]::GetTempPath()) ('ks-labaccount-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.sql')
+    Write-File $accSql ("CHECKSUM TABLE login, login_attempt_limits, login_remembered_devices, login_password_reset_tokens, utenti;`n" +
+        "SELECT COUNT(*) AS trigger_accesso FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE IN ('login', 'utenti');`n" +
+        "SELECT COUNT(*) AS tabelle_ks FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'ks\_%';`n")
+    $accFiles = @('password.aspx.vb', 'my-account-edit.aspx.vb', 'registrazione.aspx', 'registrazione.aspx.vb', 'Page.master', 'App_Code\KeepStoreEmailUniqueness.vb',
+        'App_Code\KeepStoreClientIpFit.vb', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb',
+        'App_Code\TenantEmailTransportContracts.vb')
+    function Get-AccountPrint {
+        $r = Invoke-Ps @('-File', $labSql, '-SqlFile', $accSql)
+        return ($r.Code.ToString() + '|' + ($r.Text -replace '\s+', ' ') + '|' + (@($accFiles | ForEach-Object { $_ + '=' + (Get-Sha (Join-Path $site $_)) }) -join ';'))
+    }
+    try {
+        $before = Get-AccountPrint
+        Check ($before.StartsWith('0|') -and $before -match 'Checksum' -and $before -match 'tabelle_ks') 'LAB: impronta dell''account letta'
+        $held = [IO.File]::Open('C:\Temp\KeepStoreLabSiteTests.lock', [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+        try {
+            foreach ($t in $accountWriters.Keys) {
+                $r = Invoke-Ps (@('-File', (Join-Path $PSScriptRoot $t)) + @($accountWriters[$t]))
+                # Test-AuthAttemptLimit si ferma prima del LAB per il fallimento noto B8 della stable (known-baseline-failures.txt).
+                if ($t -eq 'Test-AuthAttemptLimit.ps1' -and $r.Code -eq 1 -and $r.Text -match 'FAIL B8 ' -and $r.Text -notmatch 'AUTH_ATTEMPT_LIMIT_LAB') { Write-Host ('  nota ' + $t + ': fermo prima del LAB per il fallimento noto B8'); continue }
+                Check ($r.Code -eq 1 -and $r.Text -match 'LAB_BUSY') ('LAB: ' + $t + ' col lucchetto preso esce con LAB_BUSY')
+            }
+        } finally { $held.Dispose() }
+        Check ((Get-AccountPrint) -eq $before) 'LAB: account, tabelle di accesso, trigger, tabelle ks_ e file del sito invariati'
+    } finally { Remove-Item -LiteralPath $accSql -Force -ErrorAction SilentlyContinue }
 }
 
 if ($script:failures.Count -gt 0) { Write-Host ('LAB_SITE_GUARD_TEST FAIL (' + $script:failures.Count + ' controlli)'); exit 1 }

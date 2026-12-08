@@ -68,6 +68,9 @@ foreach ($mu in $sourceMutants) {
 if ($survived.Count -gt 0) { Write-Host ('RESET_ISSUE_LOCK FAIL mutanti dei sorgenti sopravvissuti: ' + ($survived -join ', ')); exit 1 }
 Write-Host ('RESET_ISSUE_LOCK mutanti dei sorgenti uccisi: ' + $sourceMutants.Count)
 if ($SkipLab) { Write-Host 'RESET_ISSUE_LOCK PASS (senza LAB)'; exit 0 }
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Lock-LabSiteTests)) { Write-Host 'LAB_BUSY: un altro test o una sincronizzazione sta usando il LAB; riprova quando ha finito'; exit 1 }
 
 # ---------------------------------------------------------------- (C) LAB
 $labMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLocalLabSql')

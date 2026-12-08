@@ -246,6 +246,9 @@ if (-not $SkipMutants) {
 }
 
 if ($SkipLab) { Write-Host 'STAY_SIGNED_IN_PAGES PASS (senza prova sul sito LAB)'; exit 0 }
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest)) { exit 1 }
 
 # ---------------------------------------------------------------- (D) prova reale sul sito LAB
 $base = 'https://www.taikun.it:18843'

@@ -59,6 +59,9 @@ if ($SkipLab) { if (-not $sourceOk) { exit 1 }; Write-Host 'AUTH_EMAIL_UNIQUE PA
 # ---------------------------------------------------------------- (C) sito LAB: "Dati account"
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
 $siteFiles = @('my-account-edit.aspx.vb', 'App_Code\KeepStoreEmailUniqueness.vb')
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { exit 1 }
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 $taken = 'Questo indirizzo email e gia usato da un altro account.'

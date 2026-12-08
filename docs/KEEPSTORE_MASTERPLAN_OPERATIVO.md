@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LAB-WRITERS-REST-1A — 09/12/2026 — SOURCE (chi cambia l'account di prova usa il lucchetto comune)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Undici test cambiavano l'account PROVA o le tabelle di accesso del LAB (anche con `DROP TABLE login_attempt_limits` nelle harness) senza il lucchetto comune: un test protetto che entrava come PROVA poteva fallire, e un test interrotto a meta poteva lasciare righe o trigger.
+**Fatto.** Guardia in testa alla parte LAB di `Test-AuthAttemptLimit(Pages)`, `Test-AuthEmailUnique`, `Test-CredentialsOldPassword`, `Test-EmailChangePassword`, `Test-EmailChangeRevokesResetCodes`, `Test-NewsletterRegistration`, `Test-PasswordChangeRevokesResetCodes`, `Test-ResetIssueLock`, `Test-StaySignedIn(Pages)`: `Enter-LabSiteTest` con i file propri per i test sul sito, `Lock-LabSiteTests` per i tre solo database, sempre prima di fotografie, scritture, richieste e harness, mai in un `try`.
+**Prove.** `Test-LabSiteGuard`: controllo sull'albero del codice (chiusura delle funzioni che toccano il LAB, letture e scritture dei file del sito), 44 mutanti respinti; parte `-Lab` con il lucchetto preso: 10 escono con LAB_BUSY (`Test-AuthAttemptLimit` si ferma prima per il fallimento noto B8 della stable) e `CHECKSUM TABLE` di login, tentativi, dispositivi, codici e utenti, trigger, tabelle `ks_` e file del sito restano uguali.
+**Revisioni.** ChatGPT e Opus concordi: scartato il controllo per singola chiamata in `Invoke-KeepStoreLabSql -Write` (rifiuto a meta perso in silenzio da `Invoke-Sql`, harness con connessione diretta); accolta la protezione per tutta la durata; conteggio della guardia corretto (25 test, non 15).
+**Limiti.** I lettori di PROVA restano senza guardia (`LAB-PROVA-READERS-1A`); gli 11 diventano esclusivi nel runner; scrittori di file del sito e strumenti in `LAB-SITE-WRITERS-1A` e `LAB-TEST-TOOLING-1A`.
+
 ## SETTORI-LIST-STARTUP-1A — 09/12/2026 — SOURCE (un sito nuovo non va piu in errore all'avvio per la lista dei settori)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Sul sito nuovo del PO la prima pagina di ogni visitatore dava `ArgumentOutOfRangeException` in `Settore.controllaSottoLivelli` (chiamata da `Page_Init` del master): la lista raggruppava per nome e leggeva l'ultimo figlio di un nodo senza figli. Bastano due categorie (o tipologie) omonime adiacenti senza articoli. La lista era scritta in sessione e mai letta (il menu viene da `CatalogMenuProvider`, che raggruppa per id).

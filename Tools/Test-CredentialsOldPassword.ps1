@@ -108,6 +108,9 @@ if ($SkipLab) { Write-Host 'CREDENTIALS_OLD_PASSWORD PASS (senza prova sul sito 
 
 # ---------------------------------------------------------------- (C) prova reale sul sito LAB
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest)) { exit 1 }
 $loginId = ''
 function Get-PasswordFieldStats([string]$html) {
     $n = 0; $filled = 0

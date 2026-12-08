@@ -14,6 +14,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 if ($SitePath -notmatch '^C:\\Temp\\KeepStoreRegOrderLab-[0-9]+\\site$') { Write-Host 'PASSWORD_CHANGE_CODES FAIL: il sito di prova deve essere quello del LAB'; exit 1 }
+# LAB-WRITERS-REST-1A: lucchetto comune prima di ogni accesso al LAB (questo test cambia l'account di prova o le tabelle di accesso).
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+$labOwnFiles = @('password.aspx.vb')
+if (-not (Enter-LabSiteTest -OwnFiles $labOwnFiles -SiteRoot $SitePath)) { exit 1 }
 $rel = 'password.aspx.vb'
 $sitePage = Join-Path $SitePath $rel
 if (-not (Test-Path -LiteralPath $sitePage)) { Write-Host ('PASSWORD_CHANGE_CODES FAIL: pagina non trovata nel sito LAB: ' + $sitePage); exit 1 }
