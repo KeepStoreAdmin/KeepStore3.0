@@ -68,13 +68,13 @@ function Restore-Site { foreach ($f in $files) { Write-SiteFile $f $origBytes[$f
 function Set-Mutant([string]$f, [string]$text) { $bom = ($repoBytes[$f].Length -ge 3 -and $repoBytes[$f][0] -eq 0xEF); [IO.File]::WriteAllText((Join-Path $SitePath $f), $text, (New-Object Text.UTF8Encoding($bom))); Start-Sleep -Seconds 3; Wait-Site }
 
 $catalog = '/articoli.aspx'
-$password = '/password.aspx'
+$changePage = '/password.aspx'
 $orders = '/documenti.aspx?t=4'
 $dirty = @('?x=%3Cscript%3E', '?x=%3Ca', '?x=%26%23')
 $dirtyBody = @('x=%3Cscript%3E', 'x=%3Ca', 'x=%26%23')
 # (pagina, metodo, query, corpo POST, stato atteso, Location attesa)
 $cases = New-Object Collections.Generic.List[object]
-foreach ($p in @(@('search_complete.aspx', 301, 303, $catalog), @('cambiapassword.aspx', 302, 302, $password), @('pay_your_orders.aspx', 302, 302, $orders))) {
+foreach ($p in @(@('search_complete.aspx', 301, 303, $catalog), @('cambiapassword.aspx', 302, 302, $changePage), @('pay_your_orders.aspx', 302, 302, $orders))) {
     $cases.Add(@($p[0], 'GET', '', '', $p[1], $p[3]))
     $cases.Add(@($p[0], 'HEAD', '', '', $p[1], $p[3]))
     $cases.Add(@($p[0], 'POST', '', 'a=1', $p[2], $p[3]))
@@ -151,7 +151,7 @@ try {
     # --- HTTP ---
     Deploy-Repo
     $null = Run-Cases
-    $chain = Invoke-Raw 'GET' $password
+    $chain = Invoke-Raw 'GET' $changePage
     Check ($chain.Status -eq 302 -and $chain.Location -match '/accessonegato\.aspx$') ('C1 catena anonima: /password.aspx -> /accessonegato.aspx (visto ' + $chain.Status + ' ' + $chain.Location + ')')
     if ($e2e.Count -gt 0) { $exit = 1 }
     if (-not $SkipMutants -and $exit -eq 0) {
