@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## PRINT-PAGE-RETIRE-1A — 08/12/2026 — SOURCE (versione stampabile della scheda ritirata con un ponte 301)
+
+**Esito: A. Livello L (toglie una superficie con prezzi), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5. Decisione PO 08/12/2026: «Ritirarla».** Prima: `vers_stampabile.aspx` (senza chiamanti nel sito e nei gestionali) mostrava all'ospite giacenza lorda 8, impegnate 7, in arrivo 30 e 7,87 € contro «Pochi pezzi» e 3,50 € della scheda (LAB, articolo 20063).
+**Fatto.** Ponte `App_Code/KeepStoreRetiredProductPage.vb`: GET/HEAD 301, altri metodi 303 verso `<cartella>/articolo.aspx?id=N` (mai `//`), solo `Request.Unvalidated.QueryString.GetValues("id")`, un valore, `NumberStyles.None`, > 0; altrimenti il 410 delle pagine ritirate. Le due pagine: una direttiva con `EnableSessionState="false"`; code-behind eliminati.
+**Prove.** `Test-PrintPageRetired`: unitario 38 casi, sorgente, 11/11 mutanti; `-Lab` 26 casi HTTP su entrambe le rotte (301/303/410, nessun cookie, corpo vuoto). `Test-KeepStoreRetiredPages`: un crollo senza righe FAIL ora fallisce.
+**Revisioni.** ChatGPT e Opus concordi: accolti lettura non validata (misura LAB: con validazione `?x=<script>` va alla pagina di errore), percorso `//`, falso verde del test dei ponti, sessione disattivata, livello L, `TCid` lasciato cadere; Opus ha declassato sessione e validazione a CONSIGLIATO. Scartata la prova visiva di stampa della scheda (non toccata).
+**Limiti.** Prova HTTP locale: `Global.asax` salta azienda, 421 e canonico. In coda `LEGACY-BRIDGE-QUERY-VALIDATION-1A` (`promo_in_scadenza`). Da pubblicare: `App_Code` prima, poi i due `.aspx`, poi le due eliminazioni.
+
 ## LAB-STOCK-FIXTURE-1B — 08/12/2026 — SOURCE (tre prove LAB sulle giacenze con lucchetto e aiuto comune, solo `Tools/`)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Prima: `Test-WishlistUnavailableBuy` L10 falliva (controllo 20063 netto 1 dopo la copia del 07/12), `Test-HomeCanonicalStock` L03 intermittente (rotazione della HOME: circa 15% per corsa con 15 ricariche) e L07 vero anche senza schede; le tre prove scrivevano giacenze senza lucchetto, HomeCanonical rimetteva Impegnata 1 fissa e adottava con `MAX(id)` una riga gia presente.

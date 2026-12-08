@@ -4,7 +4,7 @@ param([switch]$SkipMutants)
 # LEGACY-PAGES-CLEANUP-1A - pagine ritirate con il ponte 410 (decisione del PO 2026-11-29: pagine vecchie senza link).
 # (A) prova unitaria del ponte (App_Code\KeepStoreRetiredPage.vb + Tools\KeepStoreRetiredPagesHarness.vb, HttpContext finto). (B) controlli sul sorgente: ogni pagina
 # ritirata e una sola direttiva sul ponte, nessun code-behind, articolix_fix.vb tolto, ammissioni post-login tolte, esclusioni tenute, pagine con un chiamante NON ritirate
-# (vecchi export: gestionale e comparatori; vetrina_interna: gestionale; art_stampabile: gia ponte). (C) mutanti. Limite: nessuna prova HTTP reale su IIS (dichiarato).
+# (vecchi export: gestionale e comparatori; vetrina_interna: gestionale). art_stampabile e vers_stampabile: ponte 301 a parte (Test-PrintPageRetired.ps1). (C) mutanti. Limite: nessuna prova HTTP reale su IIS (dichiarato).
 # Nessuna rete, nessun database. Solo ASCII (Windows PowerShell 5.1).
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +16,7 @@ function Read-Repo([string]$rel) { return ([IO.File]::ReadAllText((Join-Path $re
 $Retired = @('lastminute.aspx', 'wellcome.aspx', 'soundmp3.aspx', 'icecat.aspx', 'icecat_consult.aspx', 'diagnostic.aspx', 'xml_banner.aspx', 'click.aspx', 'articolix.aspx')
 $PageDirective = '<%@ Page Language="VB" AutoEventWireup="false" Inherits="KeepStoreRetiredPage" %>'
 $HandlerDirective = '<%@ WebHandler Language="VB" Class="KeepStoreRetiredHandler" %>'
-$Kept = @('export.aspx', 'export_csv.aspx', 'vetrina_interna.aspx', 'art_stampabile.aspx')
+$Kept = @('export.aspx', 'export_csv.aspx', 'vetrina_interna.aspx')
 
 $src = @{ core = (Read-Repo 'App_Code\KeepStoreRetiredPage.vb'); login = (Read-Repo 'App_Code\PostLoginReturnUrlPolicy.vb'); ret = (Read-Repo 'App_Code\StorefrontReturnUrlPolicy.vb'); codebar = (Read-Repo 'codebar.ashx') }
 foreach ($p in $Retired) { $src[$p] = Read-Repo $p }
@@ -33,7 +33,10 @@ function Run-Unit([string]$core) {
     if ($LASTEXITCODE -ne 0) { return [pscustomobject]@{ Compiled = $false; Fails = @(); Code = -1; Text = (@($out | Where-Object { [string]$_ -match 'error BC' }) -join ' ') } }
     $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     try { $lines = @(& $exe 2>&1 | ForEach-Object { [string]$_ }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $prev }
-    return [pscustomobject]@{ Compiled = $true; Fails = @($lines | Where-Object { $_ -like 'FAIL *' }); Code = $code; Lines = $lines }
+    # PRINT-PAGE-RETIRE-1A: esito completo solo con exit 0 e ultima riga failures=0 (prima un crollo senza righe FAIL dava PASS).
+    $fails = @($lines | Where-Object { $_ -like 'FAIL *' })
+    if (($code -ne 0 -or $lines.Count -eq 0 -or $lines[$lines.Count - 1] -ne 'RETIRED_PAGES_UNIT failures=0') -and $fails.Count -eq 0) { $fails = @('FAIL esito incompleto (exit ' + $code + ', manca RETIRED_PAGES_UNIT failures=0)') }
+    return [pscustomobject]@{ Compiled = $true; Fails = $fails; Code = $code; Lines = $lines }
 }
 
 function Get-SourceFailures($s) {

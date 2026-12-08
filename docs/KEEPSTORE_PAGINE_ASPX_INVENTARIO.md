@@ -2,6 +2,8 @@
 
 **Aggiornamento 29/11/2026 (LEGACY-PAGES-CLEANUP-1A, PR 709):** dieci pagine senza chiamanti ritirate con il ponte 410; i vecchi export restano (chiamati dal gestionale e dai comparatori); `vetrina_interna` resta (task del PO dopo il SEO); `art_stampabile` resta (e gia un ponte).
 
+**Aggiornamento 08/12/2026 (PRINT-PAGE-RETIRE-1A):** `vers_stampabile` e `art_stampabile` ritirate con il si del PO («Ritirarla»): una sola direttiva sul ponte `KeepStoreRetiredProductPage` (GET/HEAD 301, altri metodi 303 verso `articolo.aspx?id=N`; id mancante o non valido 410); nessun chiamante nel sito ne nel gestionale, la scheda prodotto si stampa con il suo pulsante.
+
 Inventario prodotto dal task `KS-GOV-TEAM-1A` (sottoagente in sola lettura, base `frontend-rebuild` 05d20c95). Serve al passaggio 1 del flusso (`docs/KEEPSTORE_TEAM_E_FLUSSO.md`): prima di toccare una pagina si confronta con le esistenti e si decide se modificarla o sostituirla. **E un controllo preliminare, non un'autorizzazione a eliminare**: zero link interni non prova che una pagina non sia usata (callback esterni, link salvati, caricamento dinamico). Ogni eliminazione e un task proprio, con il si del PO, un ponte (301/410) e prove su POST, postback, autenticazione, azienda e callback. Si aggiorna quando un task aggiunge, sostituisce o ritira una pagina.
 
 ## Inventario (Inventario pagine e controlli (sola lettura, 2026-11-29))
@@ -26,8 +28,8 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | promo.aspx | ponte 301/303 verso catalogo offerte (PR 665) | PONTE | promo.aspx.vb:19-20 | 2026-11-24 | tenere |
 | promo_in_scadenza.aspx | ponte 301/303 verso catalogo offerte | PONTE | promo_in_scadenza.aspx.vb:22-23 | 2026-11-24 | tenere |
 | settore_disabilitato.aspx | messaggio settore non attivo | ATTIVA | articoli.aspx.vb (1 link) | 2026-02-26 | tenere |
-| vers_stampabile.aspx | scheda articolo stampabile | ATTIVA | art_stampabile.aspx.vb, link da PDP? 1 file | 2026-09-04 | tenere (da verificare il link dalla PDP) |
-| art_stampabile.aspx | redirect a vers_stampabile | DUPLICATO | art_stampabile.aspx.vb:26 `Response.Redirect`; 0 link | 2026-02-26 | eliminare con ponte (301 a vers_stampabile) |
+| vers_stampabile.aspx | ponte 301 alla scheda prodotto | PONTE | nessun link (PDP usa `window.print()`), 0 risultati nei gestionali | 2026-12-08 | ritirata (PRINT-PAGE-RETIRE-1A) |
+| art_stampabile.aspx | ponte 301 alla scheda prodotto | PONTE | 0 link | 2026-12-08 | ritirata (PRINT-PAGE-RETIRE-1A) |
 | listino-catalogo.aspx | scarica listino/catalogo PDF e XLS | ATTIVA | KeepStoreAccountTiles.vb (tessera account) | 2026-11-24 | tenere |
 | listini.aspx | gestione listini cliente (GridView, GROUP BY non rigoroso) | LEGACY | 0 link; STANDBY PO 2026-11-24 (START_HERE) | 2026-02-26 | chiedere al PO (non toccare: standby deciso) |
 | Listino_Personalizzato.aspx | pagina vuota (solo content placeholder) | LEGACY | aspx 7 righe, 0 link | 2026-02-26 | eliminare con ponte |
@@ -161,7 +163,7 @@ Nota: per i cinque controlli i "link in ingresso" si basano su registrazione `<%
 
 ## Conteggio per stato
 
-ATTIVA 53, PONTE 5 (search_complete, promozioni, promo, promo_in_scadenza, pay_your_orders; piu export_amazon = 6), DORMIENTE 11 (coupon/Groupon), LEGACY 17, DUPLICATO 5 (art_stampabile, cambiapassword, export, export_csv, codebar.ashx), INCERTO 3 (main, datiutente, ProductDetailView) (conteggi arrotondati sulle righe sopra; PONTE = 6 con export_amazon).
+ATTIVA 52, PONTE 7 (search_complete, promozioni, promo, promo_in_scadenza, pay_your_orders, vers_stampabile, art_stampabile; piu export_amazon = 8), DORMIENTE 11 (coupon/Groupon), LEGACY 17, DUPLICATO 4 (cambiapassword, export, export_csv, codebar.ashx), INCERTO 3 (main, datiutente, ProductDetailView) (conteggi arrotondati sulle righe sopra; PONTE = 6 con export_amazon).
 
 ## Duplicati e legacy: proposta
 
@@ -169,7 +171,7 @@ ATTIVA 53, PONTE 5 (search_complete, promozioni, promo, promo_in_scadenza, pay_y
 |---|---|
 | export.aspx, export_csv.aspx | sostituite da feed.aspx; eliminare con ponte 410/301 e togliere `Public/Export`: richiede il si del PO (docs: ROADMAP:31 dice "non si eliminano" finche il motore nuovo non e pronto; MASTERPLAN:142,154) |
 | amazon.aspx, ebay.aspx | generatori storici fuori programma (Amazon dichiarato fuori, PO 2025-11-25); eliminare con ponte 410 dopo si del PO |
-| art_stampabile.aspx | solo un redirect: eliminare con ponte 301 a vers_stampabile |
+| art_stampabile.aspx | FATTO 08/12/2026: ponte 301 alla scheda prodotto (PRINT-PAGE-RETIRE-1A) |
 | cambiapassword.aspx | sostituire con password.aspx (togliere il riferimento in AccountSidebar.ascx.vb) |
 | codebar.ashx | duplicato di barcode.ashx: eliminare |
 | articolix.aspx | rotta (500): ponte 301 verso articolo.aspx, chiedere al PO |
