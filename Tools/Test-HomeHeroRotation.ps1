@@ -60,8 +60,8 @@ function Test-Source([string]$vb, [string]$aspx, [string]$js) {
     # HOME-BANNER-TARGET-1A: href dell'immagine codificato da BannerMediaOpenTag, quello del pulsante con SafeText.
     if ((Count-Of $hero "href='<%# SafeText(Eval(""LinkUrl"")) %>'") -ne 1 -or -not $hero.Contains('<%# BannerMediaOpenTag(Eval("LinkMode"), Eval("LinkUrl"), Eval("Caption"), "ks-home-hero-media") %>')) { $e.Add('S06 href del banner in alto') }
     if ((Count-Of $hero " src='<%# SafeText(ResolveHeroSlideImage(Eval(""Image""), String.Empty)) %>'") -ne 1) { $e.Add('S06 src del banner in alto') }
-    if ((Count-Of $side "href='<%# SafeText(ResolveLink(Eval(""LinkUrl""), ""articoli.aspx"")) %>'") -ne 2) { $e.Add('S06 href dei banner laterali') }
-    if ((Count-Of $side " src='<%# SafeText(ResolveHeroSlideImage(Eval(""Image""), String.Empty)) %>'") -ne 1 -or (Count-Of $side "data-src='<%# SafeText(ResolveHeroSlideImage(Eval(""Image""), String.Empty)) %>'") -ne 1) { $e.Add('S06 src dei banner laterali') }
+    if ((Count-Of $side "href='<%# SafeText(Eval(""LinkUrl"")) %>'") -ne 2) { $e.Add('S06 href dei banner laterali') }
+    if ((Count-Of $side " src='<%# SafeText(ResolveHeroSlideImage(Eval(""Image""), String.Empty)) %>'") -ne 1 -or (Count-Of $side "data-src=") -ne 0) { $e.Add('S06 src dei banner laterali') }
 
     $ctl = Get-Between $aspx '<div id="HeroControls" runat="server"' '<!-- /HeroControls -->'
     foreach ($s in @('class="ks-hero-controls"', 'Visible="false"', '<button type="button" class="ks-hero-nav ks-hero-prev" aria-label="Banner precedente">',

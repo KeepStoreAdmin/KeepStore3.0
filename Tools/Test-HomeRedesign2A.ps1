@@ -81,7 +81,7 @@ function Test-Css([string]$css, [string]$a) {
     return ($b -ne '' -and $b.Contains('height: auto;') -and $b.Contains('min-height: 0;') -and $b -notmatch 'object-fit:\s*cover' -and
             $b -notmatch 'position:\s*absolute' -and $b.Contains('position: static;') -and $b.Contains('.ks-home-hero-media:after { content: none;') -and
             $b.Contains('.ks-home-featured-rail:not(.swiper-initialized) .swiper-wrapper') -and $b.Contains('img.ks-home-hero-img-unsized') -and
-            $inline -ne '' -and $inline -notmatch 'ks-home-hero-banner|ks-home-hero-content')
+            $inline -notmatch 'ks-home-hero-banner|ks-home-hero-content')
 }
 # S06 nuova versione del foglio: chi lo ha in cache prende le regole nuove insieme al markup nuovo.
 function Test-Version([string]$m) { return ($m.Contains('css/theme-overrides.css") & "?v=') -and -not $m.Contains('theme-overrides.css") & "?v=20261119-compact-1a"')) }

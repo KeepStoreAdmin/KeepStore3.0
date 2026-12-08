@@ -93,13 +93,23 @@
             .ks-home-adaptive-intro .ks-home-intro-actions > .tf-btn:first-child { flex-basis: 100%; }
             .ks-home-adaptive-intro .ks-home-intro-actions > .btn-line { flex: 1 1 140px; }
         }
-        @media (min-width: 576px) and (max-width: 991.98px) {
-            /* HOME-REDESIGN-2A: le regole del banner principale stanno in theme-overrides.css (blocco HOME-REDESIGN-2A); qui restano solo i banner laterali. */
-            body.ks-page-home .ks-home-hero-area .ks-home-side-promos { grid-template-rows: auto; }
-            body.ks-page-home .ks-home-hero-area .ks-home-side-banner { display: flex; align-items: flex-end; }
-            body.ks-page-home .ks-home-hero-area .ks-home-side-banner .content { position: relative; inset: auto; margin: 14px; }
-        }
     </style>
+    <style id="ksHomeSideBannerStyles">
+        /* HOME-SIDE-BANNERS-1A: i laterali sono annunci completi (600x300 con il loro testo): immagine intera con le misure reali, testo sotto,
+           mai sopra. Classi proprie: nessuna regola del tema o di theme-overrides.css (cover, assoluto, min-height, pulsante bianco) le raggiunge. */
+        body.ks-page-home #ksHomePage .ks-home-side-promos { align-items: stretch; }
+        body.ks-page-home #ksHomePage .ks-home-side-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; }
+        body.ks-page-home #ksHomePage .ks-home-side-media { display: block; position: static; line-height: 0; background: #fff; }
+        body.ks-page-home #ksHomePage .ks-home-side-media img { display: block; width: 100%; max-width: 100%; height: auto; object-fit: contain; transform: none; }
+        body.ks-page-home #ksHomePage .ks-home-side-media img.ks-home-hero-img-unsized { aspect-ratio: 2 / 1; }
+        body.ks-page-home #ksHomePage .ks-home-side-body { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 6px; position: static; padding: 12px 14px 14px; }
+        body.ks-page-home #ksHomePage .ks-home-side-title,
+        body.ks-page-home #ksHomePage .ks-home-side-copy { display: -webkit-box; max-width: 100%; margin: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        body.ks-page-home #ksHomePage .ks-home-side-title { color: #1d2733; font-size: 16px; font-weight: 600; line-height: 1.3; }
+        body.ks-page-home #ksHomePage .ks-home-side-copy { color: #4b5563; font-size: 14px; line-height: 1.4; }
+        body.ks-page-home #ksHomePage .ks-home-side-cta { margin-top: auto; min-height: 44px; }
+        body.ks-page-home #ksHomePage .ks-home-side-cta:focus-visible { outline: 3px solid #1d2733; outline-offset: 3px; }
+        body.ks-page-home #ksHomePage .ks-home-side-media:focus-visible { outline: 3px solid #1d2733; outline-offset: -3px; }
     <style id="ksHomeCatalogDiscoveryStyles">
         body.ks-page-home .ks-home-main .ks-home-catalog-discovery .flat-title > .tf-btn {
             box-sizing: border-box;
@@ -513,19 +523,16 @@
                 <asp:Panel ID="HeroSideWrap" runat="server" CssClass="wrap-item-3 ks-home-side-promos" Visible="false">
                     <asp:Repeater ID="rptSideBanners" runat="server" EnableViewState="false">
                         <ItemTemplate>
-                            <div class="cls-category style-abs hover-img ks-home-side-banner">
-                                <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="img-box img-style d-block" aria-label='<%# SafeText(Eval("Title")) %>'>
-                                    <img width="540" height="398" class="lazyload" src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' data-src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' alt='<%# SafeText(Eval("Title")) %>' />
+                            <div class="ks-home-side-card">
+                                <a href='<%# SafeText(Eval("LinkUrl")) %>' class="ks-home-side-media" aria-label='<%# SafeText(Eval("Title")) %>'>
+                                    <img <%# HeroImageSizeAttributes(Eval("Image")) %> loading="lazy" decoding="async" src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' alt='<%# SafeText(Eval("Title")) %>' />
                                 </a>
-                                <div class="content d-flex flex-column gap-2">
-                                    <span class="box-sale-wrap"><span class="small-text"><%# SafeText(Eval("Badge")) %></span></span>
-                                    <div class="box-title mb-1">
-                                        <asp:PlaceHolder runat="server" Visible='<%# Not String.IsNullOrWhiteSpace(Convert.ToString(Eval("Description"))) %>'>
-                                            <p class="caption text-white mb-1"><%# SafeText(Eval("Description")) %></p>
-                                        </asp:PlaceHolder>
-                                        <h6 class="text-white mb-0"><%# SafeText(Eval("Title")) %></h6>
-                                    </div>
-                                    <a href='<%# SafeText(ResolveLink(Eval("LinkUrl"), "articoli.aspx")) %>' class="tf-btn btn-line-white mt-1"><span>Scopri ora</span></a>
+                                <div class="ks-home-side-body">
+                                    <p class="ks-home-side-title"><%# SafeText(Eval("Title")) %></p>
+                                    <asp:PlaceHolder runat="server" Visible='<%# Not String.IsNullOrWhiteSpace(Convert.ToString(Eval("Description"))) %>'>
+                                        <p class="ks-home-side-copy"><%# SafeText(Eval("Description")) %></p>
+                                    </asp:PlaceHolder>
+                                    <a href='<%# SafeText(Eval("LinkUrl")) %>' class="tf-btn btn-line ks-home-side-cta"><span>Scopri ora</span></a>
                                 </div>
                             </div>
                         </ItemTemplate>

@@ -842,7 +842,10 @@ Partial Public Class _Default
             Dim newRow As DataRow = result.NewRow()
             Dim title As String = CleanMarketingText(If(row.Table.Columns.Contains("Title"), row("Title"), String.Empty), "Scopri i prodotti")
             newRow("Title") = title
-            newRow("Description") = CleanMarketingText(If(row.Table.Columns.Contains("Description"), row("Description"), String.Empty), String.Empty)
+            ' HOME-SIDE-BANNERS-1A: la descrizione e della presentazione (uguale per ogni laterale) ed e anche l'ultimo ripiego del titolo: mai due volte.
+            Dim description As String = CleanMarketingText(If(row.Table.Columns.Contains("Description"), row("Description"), String.Empty), String.Empty)
+            If String.Equals(description, title, StringComparison.OrdinalIgnoreCase) Then description = String.Empty
+            newRow("Description") = description
             newRow("Image") = Convert.ToString(row("Image")).Trim()
             newRow("LinkUrl") = NormalizeProjectLink(Convert.ToString(If(row.Table.Columns.Contains("LinkUrl"), row("LinkUrl"), String.Empty)), "articoli.aspx")
             newRow("Badge") = BuildSideBannerBadge()
