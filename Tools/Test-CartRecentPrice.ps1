@@ -50,7 +50,7 @@ function Get-Oracle([int[]]$ids, [string]$company, [string]$listino) {
     # prezzo atteso per chi non e collegato: lordo di listino, oppure lordo dell'offerta pubblica valida oggi che vale gia per un pezzo
     $offer = "SELECT GROUP_CONCAT(DISTINCT CAST(CASE WHEN COALESCE(o.Prezzo,0) > 0 THEN o.Prezzo ELSE v.Prezzo * (1 - COALESCE(o.Sconto,0) / 100) END AS DECIMAL(20,8)) SEPARATOR ';') " +
              "FROM voffertearticoli va JOIN offerte o ON o.id = va.OfferteID JOIN offertedettaglio od ON od.id = va.OfferteDettagliId AND od.OfferteId = o.id JOIN articoli a ON a.id = va.id " +
-             "WHERE va.id = v.id AND o.AziendeId = $company AND COALESCE(o.Abilitato,0) = 1 AND COALESCE(a.Abilitato,0) = 1 AND COALESCE(a.NoPromo,0) = 0 " +
+             "WHERE va.id = v.id AND COALESCE(o.Abilitato,0) = 1 AND COALESCE(a.Abilitato,0) = 1 AND COALESCE(a.NoPromo,0) = 0 " +
              "AND (COALESCE(o.DaListino,0) <= 0 OR o.DaListino <= $listino) AND (COALESCE(o.AListino,0) <= 0 OR o.AListino >= $listino) " +
              "AND (o.DataInizio IS NULL OR o.DataInizio <= NOW()) AND (o.DataFine IS NULL OR o.DataFine >= CURDATE()) AND COALESCE(o.UtentiId,0) <= 0 " +
              "AND COALESCE(od.TCId,-1) <= 0 AND ((COALESCE(o.QntMinima,0) > 0 AND o.QntMinima <= 1 AND COALESCE(o.Multipli,0) <= 0) OR (COALESCE(o.QntMinima,0) <= 0 AND COALESCE(o.Multipli,0) > 0 AND MOD(1, o.Multipli) = 0)) " +

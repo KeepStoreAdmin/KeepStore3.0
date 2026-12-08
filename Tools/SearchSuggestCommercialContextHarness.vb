@@ -734,7 +734,7 @@ Private Sub RunGuided(ByVal payloadPath As String)
         products = ProductRows(s) : products.Columns.Remove("SuggestInvalidCount") : Reject(Sub() s.VerifyRows(products), "missing integrity column rejects the response")
         products = ProductRows(s) : s.VerifyRows(products) : Assert(True, "zero invalid count accepted")
         Dim projection = StorefrontPromotionCatalogProvider.BuildQuantityOnePriceJoin(False)
-        For Each clause As String In {"offer_header.DataInizio<=?promoEvaluationDate", "offer_header.AziendeId=?promoCompanyId", "offer_header.UtentiId=?promoCurrentUserId",
+        For Each clause As String In {"offer_header.DataInizio<=?promoEvaluationDate", "offer_header.UtentiId=?promoCurrentUserId",
                 "offer_header.DataFine>=?promoEvaluationDate", "offer_header.QntMinima<=1", "allowed_tc.ArticoliId IS NOT NULL"}
             Assert(projection.Contains(clause), "real eligibility SQL " & clause)
         Next
@@ -806,13 +806,16 @@ Private Sub RunGuided(ByVal payloadPath As String)
                Not commands(commands.Count - 1).Contains("v.id = @pid"), "promotion membership independent from unit price")
         Assert(CStr(response("catalogUrl")).Contains("pid=7"), "campaign catalog semantics")
         Reject(Sub() MakeSupport(Context(2, 10, False, "pid=invalid")), "invalid campaign")
+        ' PROMO-OFFER-BY-LISTINO-1A: le offerte valgono per listino, senza filtro sull'azienda che le ha create.
         Dim expectedQuantityOneJoin As String = SearchSuggestBaselinePromotionCatalogProvider.BuildQuantityOnePriceJoin().
+            Replace(" AND offer_header.AziendeId=?promoCompanyId", "").
             Replace(" PARTITION BY candidate.ArticleListPriceId ORDER BY", " PARTITION BY candidate.ArticleListPriceId,candidate.ResolvedTCId ORDER BY").
             Replace(" AND ks_qty1_price.ArticleListPriceId=vsuperarticoli.ArticoliListiniId ",
                     " AND ks_qty1_price.ArticleListPriceId=vsuperarticoli.ArticoliListiniId AND ks_qty1_price.ResolvedTCId=COALESCE(NULLIF(vsuperarticoli.TCid,0),atc_default.DefaultTCid,-1) ")
         Assert(StorefrontPromotionCatalogProvider.BuildQuantityOnePriceJoin() = expectedQuantityOneJoin, "catalog quantity join differs only by resolved variant identity")
-        Assert(StorefrontPromotionCatalogProvider.BuildMainCatalogJoin() = SearchSuggestBaselinePromotionCatalogProvider.BuildMainCatalogJoin(), "catalog membership join byte equivalence")
-        Assert(StorefrontPromotionCatalogProvider.BuildFacetCatalogJoin() = SearchSuggestBaselinePromotionCatalogProvider.BuildFacetCatalogJoin(), "catalog facet join byte equivalence")
+        Const baselineCompanyWhere As String = "WHERE offer_header.AziendeId=?promoCompanyId AND legacy_detail.AziendeId=?promoCompanyId AND "
+        Assert(StorefrontPromotionCatalogProvider.BuildMainCatalogJoin() = SearchSuggestBaselinePromotionCatalogProvider.BuildMainCatalogJoin().Replace(baselineCompanyWhere, "WHERE "), "catalog membership join byte equivalence")
+        Assert(StorefrontPromotionCatalogProvider.BuildFacetCatalogJoin() = SearchSuggestBaselinePromotionCatalogProvider.BuildFacetCatalogJoin().Replace(baselineCompanyWhere, "WHERE "), "catalog facet join byte equivalence")
 
         For Each excluded As Boolean In {False, True}
             Dim gross = StorefrontEffectivePriceSqlBuilder.BuildEffectiveGrossExpression("vsuperarticoli.Prezzo", "vsuperarticoli.PrezzoIvato",

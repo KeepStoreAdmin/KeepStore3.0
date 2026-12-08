@@ -163,10 +163,10 @@ Public Module PromotionVariantQty1Harness
  End Sub
  Private Sub Emit(outputPath As String)
 @@HISTORICAL_ASSERTION@@
-  Assert(StorefrontPromotionCatalogProvider.BuildMainCatalogJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildMainCatalogJoin(),"unchanged membership main SQL")
-  Assert(StorefrontPromotionCatalogProvider.BuildFacetCatalogJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildFacetCatalogJoin(),"unchanged membership facet SQL")
-  Assert(StorefrontPromotionCatalogProvider.BuildLegacyCatalogJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildLegacyCatalogJoin(),"unchanged legacy membership SQL")
-  Assert(StorefrontPromotionCatalogProvider.BuildSuggestPromotionJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildSuggestPromotionJoin(),"unchanged suggest membership SQL")
+  Assert(StorefrontPromotionCatalogProvider.BuildMainCatalogJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildMainCatalogJoin().Replace("WHERE offer_header.AziendeId=?promoCompanyId AND legacy_detail.AziendeId=?promoCompanyId AND ","WHERE "),"unchanged membership main SQL")
+  Assert(StorefrontPromotionCatalogProvider.BuildFacetCatalogJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildFacetCatalogJoin().Replace("WHERE offer_header.AziendeId=?promoCompanyId AND legacy_detail.AziendeId=?promoCompanyId AND ","WHERE "),"unchanged membership facet SQL")
+  Assert(StorefrontPromotionCatalogProvider.BuildLegacyCatalogJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildLegacyCatalogJoin().Replace("WHERE offer_header.AziendeId=?promoCompanyId AND legacy_detail.AziendeId=?promoCompanyId AND ","WHERE "),"unchanged legacy membership SQL")
+  Assert(StorefrontPromotionCatalogProvider.BuildSuggestPromotionJoin()=SearchSuggestBaselinePromotionCatalogProvider.BuildSuggestPromotionJoin().Replace("WHERE offer_header.AziendeId=?promoCompanyId AND legacy_detail.AziendeId=?promoCompanyId AND ","WHERE "),"unchanged suggest membership SQL")
   Dim gross=StorefrontEffectivePriceSqlBuilder.BuildEffectiveGrossExpression("vsuperarticoli.Prezzo","vsuperarticoli.PrezzoIvato","vsuperarticoli.IdIvaRC","vsuperarticoli.ValoreIvaRC","?ksRcEnabled","?ksHasVatOverride","?ksVatOverride")
   Dim result As New Dictionary(Of String,Object) From {{"baseGross",gross},{"net",StorefrontEffectivePriceSqlBuilder.BuildQuantityOneDisplayPriceExpression(gross,True)},{"gross",StorefrontEffectivePriceSqlBuilder.BuildQuantityOneDisplayPriceExpression(gross,False)}}
   result("authorizedOffers")=GetType(ProductPromotionEligibilityResolver).GetMethod("BuildAuthorizedOffersSql",BindingFlags.NonPublic Or BindingFlags.Static).Invoke(Nothing,New Object(){False,False})

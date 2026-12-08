@@ -529,8 +529,7 @@ Public Module ProductPromotionEligibilityResolver
                "INNER JOIN offerte o ON o.id=va.OfferteID " &
                "INNER JOIN offertedettaglio od ON od.id=va.OfferteDettagliId AND od.OfferteId=o.id " &
                "INNER JOIN articoli a ON a.id=va.id " &
-               "WHERE o.AziendeId=@companyId " &
-               "  AND COALESCE(o.Abilitato,0)=1 " &
+               "WHERE COALESCE(o.Abilitato,0)=1 " &
                "  AND COALESCE(a.Abilitato,0)=1 " &
                "  AND COALESCE(a.NoPromo,0)=0 " &
                "  AND (COALESCE(o.DaListino,0)<=0 OR o.DaListino<=@listino) " &

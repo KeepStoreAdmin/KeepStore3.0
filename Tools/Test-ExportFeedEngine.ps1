@@ -442,7 +442,9 @@ try {
         @{ n = 'ambigua-q1-m2'; art = $cand[7]; offers = @(@(1, 0, -1, 30, 1, 2, 0, 10, 1)) },
         @{ n = 'riservata-utente'; art = $cand[8]; offers = @(@(1, 5, -1, 30, 1, 0, 0, 30, 1)) },
         @{ n = 'offerta-spenta'; art = $cand[9]; offers = @(@(1, 0, -1, 30, 1, 0, 0, 30, 0)) },
-        @{ n = 'altra-azienda'; art = $cand[10]; offers = @(@(2, 0, -1, 30, 1, 0, 0, 30, 1)) },
+        # PROMO-OFFER-BY-LISTINO-1A: l'offerta vale per listino su ogni azienda dello stesso database (campi 10-11: DaListino, AListino).
+        @{ n = 'altra-azienda'; art = $cand[10]; offers = @(@(2, 0, -1, 30, 1, 0, 0, 30, 1, 10, 11)) },
+        @{ n = 'altra-azienda-altro-listino'; art = $cand[17]; offers = @(@(2, 0, -1, 30, 1, 0, 0, 30, 1, 1, 1)) },
         @{ n = 'prezzo-promo-maggiore'; art = $cand[11]; offers = @(@(1, 0, -1, 30, 1, 0, 99999, 0, 1)) },
         @{ n = 'articolo-NoPromo'; art = $cand[12]; offers = @(@(1, 0, -1, 30, 1, 0, 0, 40, 1)) },
         @{ n = 'prezzo-fisso'; art = $cand[13]; offers = @(@(1, 0, -1, 30, 1, 0, 'FIXED', 0, 1)) }
@@ -452,10 +454,11 @@ try {
         $offList = $c.offers; if ($offList[0] -isnot [array]) { $offList = @(, $offList) }
         foreach ($of in $offList) {
             $oid++
+            $daL = 0; $aL = 0; if ($of.Count -ge 11) { $daL = $of[9]; $aL = $of[10] }
             $price = $of[6]; if ($price -eq 'FIXED') { $price = (Round2 ((Dec $c.art['net']) * 0.7d)).ToString('0.00', $inv); $c['fixed'] = [decimal]$price }
-            [void]$offSql.AppendLine('INSERT INTO offerte (id, AziendeId, Descrizione, DataInizio, DataFine, DaListino, AListino, UtentiId, QntMinima, Multipli, Prezzo, Sconto, Abilitato, Ordinamento, Vetrina) VALUES (' + $oid + ', ' + $of[0] + ', ''KSFEEDENGINE'', ' + (& $day $of[2]) + ', ' + (& $day $of[3]) + ', 0, 0, ' + $of[1] + ', ' + $of[4] + ', ' + $of[5] + ', ' + $price + ', ' + $of[7] + ', ' + $of[8] + ', 0, 0);')
+            [void]$offSql.AppendLine('INSERT INTO offerte (id, AziendeId, Descrizione, DataInizio, DataFine, DaListino, AListino, UtentiId, QntMinima, Multipli, Prezzo, Sconto, Abilitato, Ordinamento, Vetrina) VALUES (' + $oid + ', ' + $of[0] + ', ''KSFEEDENGINE'', ' + (& $day $of[2]) + ', ' + (& $day $of[3]) + ', ' + $daL + ', ' + $aL + ', ' + $of[1] + ', ' + $of[4] + ', ' + $of[5] + ', ' + $price + ', ' + $of[7] + ', ' + $of[8] + ', 0, 0);')
             [void]$offSql.AppendLine('INSERT INTO offertedettaglio (id, OfferteId, MarcheId, SettoriId, CategorieId, TipologieId, GruppiId, SottoGruppiId, ArticoliId, TcId) VALUES (' + $oid + ', ' + $oid + ', 0, 0, 0, 0, 0, 0, ' + $c.art['id'] + ', NULL);')
-            [void]$offSql.AppendLine('INSERT INTO voffertearticoli (id, OfferteID, OfferteDettagliId, OfferteDescrizione, OfferteDataInizio, OfferteDataFine, OfferteDaListino, OfferteAListino, OfferteQntMinima, OfferteMultipli, OffertePrezzo, OfferteSconto) VALUES (' + $c.art['id'] + ', ' + $oid + ', ' + $oid + ', ''KSFEEDENGINE'', ' + (& $day $of[2]) + ', ' + (& $day $of[3]) + ', 0, 0, ' + $of[4] + ', ' + $of[5] + ', ' + $price + ', ' + $of[7] + ');')
+            [void]$offSql.AppendLine('INSERT INTO voffertearticoli (id, OfferteID, OfferteDettagliId, OfferteDescrizione, OfferteDataInizio, OfferteDataFine, OfferteDaListino, OfferteAListino, OfferteQntMinima, OfferteMultipli, OffertePrezzo, OfferteSconto) VALUES (' + $c.art['id'] + ', ' + $oid + ', ' + $oid + ', ''KSFEEDENGINE'', ' + (& $day $of[2]) + ', ' + (& $day $of[3]) + ', ' + $daL + ', ' + $aL + ', ' + $of[4] + ', ' + $of[5] + ', ' + $price + ', ' + $of[7] + ');')
             $c['oid'] = $oid
         }
         $c['oid'] = $oid
@@ -530,7 +533,7 @@ try {
     $baseRows = @(Get-RowsRange 'SELECT al.ArticoliId AS id, al.Prezzo AS net, al.PrezzoIvato AS gross, IFNULL(al.TCid,-1) AS tc FROM articoli_listini al WHERE al.NListino=10 AND al.ArticoliId {RANGE} AND (SELECT COUNT(*) FROM articoli_listini x WHERE x.ArticoliId=al.ArticoliId AND x.NListino=10)=1;' $maxArt)
     $baseMap = @{}; foreach ($b in $baseRows) { $baseMap[$b['id']] = @{ net = (Dec $b['net']); gross = (Dec $b['gross']); tc = [int]$b['tc'] } }
     $offRows = @(Get-RowsRange ('SELECT va.id AS aid, o.Prezzo AS oprice, o.Sconto AS osc, IFNULL(od.TCId,-1) AS otc FROM voffertearticoli va JOIN offerte o ON o.id=va.OfferteID JOIN offertedettaglio od ON od.id=va.OfferteDettagliId AND od.OfferteId=o.id JOIN articoli a ON a.id=va.id ' +
-        'WHERE o.AziendeId=1 AND o.Abilitato=1 AND a.Abilitato=1 AND COALESCE(a.NoPromo,0)=0 AND o.DataInizio<=CURDATE() AND o.DataFine>=CURDATE() AND COALESCE(o.UtentiId,0)<=0 ' +
+        'WHERE o.Abilitato=1 AND a.Abilitato=1 AND COALESCE(a.NoPromo,0)=0 AND o.DataInizio<=CURDATE() AND o.DataFine>=CURDATE() AND COALESCE(o.UtentiId,0)<=0 ' +
         'AND NOT (COALESCE(o.QntMinima,0)>0 AND COALESCE(o.Multipli,0)>0) AND ((COALESCE(o.QntMinima,0)>0 AND o.QntMinima<=1) OR (COALESCE(o.QntMinima,0)<=0 AND o.Multipli=1)) ' +
         'AND (COALESCE(o.DaListino,0)<=0 OR o.DaListino<=10) AND (COALESCE(o.AListino,0)<=0 OR o.AListino>=10) AND va.id {RANGE};') $maxArt)
     $offMap = @{}; foreach ($o in $offRows) { if (-not $offMap.ContainsKey($o['aid'])) { $offMap[$o['aid']] = New-Object Collections.Generic.List[object] }; $offMap[$o['aid']].Add($o) }
@@ -616,6 +619,7 @@ try {
             'valida10' { $promoNet = $net * 0.9d }
             'migliore-di-due' { $promoNet = $net * 0.8d }
             'multipli-1' { $promoNet = $net * 0.85d }
+            'altra-azienda' { $promoNet = $net * 0.7d }
             'prezzo-fisso' { $promoNet = [decimal]$c['fixed'] }
         }
         if ($null -ne $promoNet) { $expGross = Money ($promoNet * ($gross / $net)); $expNet = Money $promoNet } else { $expGross = Money $gross; $expNet = Money $net }

@@ -777,8 +777,7 @@ WITH authorized_ranked AS (
  INNER JOIN offerte o ON o.id=mapped.OfferteID
  INNER JOIN offertedettaglio detail ON detail.id=mapped.OfferteDettagliId AND detail.OfferteId=o.id
  INNER JOIN articoli article ON article.id=catalog.id
- WHERE o.AziendeId=@company AND legacy_detail.AziendeId=@company
-  AND COALESCE(o.Abilitato,0)=1 AND COALESCE(article.Abilitato,0)=1 AND COALESCE(article.NoPromo,0)=0
+ WHERE COALESCE(o.Abilitato,0)=1 AND COALESCE(article.Abilitato,0)=1 AND COALESCE(article.NoPromo,0)=0
   AND (COALESCE(detail.TCId,-1)<=0 OR COALESCE(catalog.TCId,-1)=detail.TCId)
   AND (COALESCE(o.DaListino,0)<=0 OR o.DaListino<=@listino)
   AND (COALESCE(o.AListino,0)<=0 OR o.AListino>=@listino)

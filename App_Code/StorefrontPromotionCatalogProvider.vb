@@ -73,7 +73,6 @@ Public Module StorefrontPromotionCatalogProvider
                " WHERE NListino=?" & ListinoParameter & ") allowed_tc" &
                " ON allowed_tc.ArticoliId=catalog.id AND allowed_tc.TCId=detail.TCId" &
                " WHERE catalog.NListino=?" & ListinoParameter &
-               " AND offer_header.AziendeId=?" & CompanyParameter &
                " AND COALESCE(offer_header.Abilitato,0)=1 AND COALESCE(article.Abilitato,0)=1" &
                " AND COALESCE(article.NoPromo,0)=0" &
                " AND (COALESCE(offer_header.DaListino,0)<=0 OR offer_header.DaListino<=?" & ListinoParameter & ")" &
@@ -165,9 +164,7 @@ Public Module StorefrontPromotionCatalogProvider
                "INNER JOIN offertedettaglio detail ON detail.id=mapped.OfferteDettagliId" &
                " AND detail.OfferteId=offer_header.id " &
                "INNER JOIN articoli article ON article.id=catalog.id " &
-               "WHERE offer_header.AziendeId=?" & CompanyParameter &
-               " AND legacy_detail.AziendeId=?" & CompanyParameter &
-               " AND COALESCE(offer_header.Abilitato,0)=1" &
+               "WHERE COALESCE(offer_header.Abilitato,0)=1" &
                " AND COALESCE(article.Abilitato,0)=1" &
                " AND COALESCE(article.NoPromo,0)=0" &
                " AND (COALESCE(detail.TCId,-1)<=0 OR COALESCE(catalog.TCId,-1)=detail.TCId)" &
