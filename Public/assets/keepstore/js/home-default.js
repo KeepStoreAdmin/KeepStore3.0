@@ -116,8 +116,9 @@
         } else {
           swiper.autoplay.paused = false;
           swiper.autoplay.start();
-          // Avviato col mouse sopra il banner: resta in pausa finche il mouse non esce, come al passaggio normale.
-          if (el.matches && el.matches(':hover')) swiper.autoplay.pause();
+          // Avviato col mouse sopra il banner: resta in pausa finche il mouse non esce, come al passaggio normale. Solo se Swiper ha
+          // agganciato i gestori del mouse (avvio automatico attivo all'apertura): altrimenti nessuno toglierebbe la pausa.
+          if (!reduce && el.matches && el.matches(':hover')) swiper.autoplay.pause();
         }
       });
     }
@@ -126,7 +127,7 @@
     });
     el.addEventListener('focusout', function (e) {
       if (el.contains(e.relatedTarget)) return;
-      if (swiper.autoplay.running && swiper.autoplay.paused && !(el.matches && el.matches(':hover'))) swiper.autoplay.resume();
+      if (swiper.autoplay.running && swiper.autoplay.paused && (reduce || !(el.matches && el.matches(':hover')))) swiper.autoplay.resume();
     });
     sync();
   }

@@ -187,9 +187,9 @@ if ($Lab) {
                 $href = [string](Invoke-KsJs $b "(function(){var a=[].slice.call(document.querySelectorAll('.ks-home-hero-slider a.ks-home-hero-media')).filter(function(x){return x.getAttribute('href').indexOf('ks')>=0&&x.getAttribute('href').indexOf('hero')>0})[0];return a?a.getAttribute('href')+'|'+a.attributes.length:'none'})()")
                 Check ($href -match "q=ks'hero\|") ("L03 $w link con apostrofo intatto nell'attributo: " + $href)
                 Check ($s.ctl -eq 'visible' -and $s.bound -eq '1') ("L04 $w barra visibile dopo l'avvio e gestori registrati: " + $s.ctl + ' ' + $s.bound)
-                $geo = [string](Invoke-KsJs $b "(function(){var r=[].slice.call(document.querySelectorAll('.ks-hero-controls .ks-hero-nav,.ks-hero-controls .ks-hero-toggle')).map(function(x){var q=x.getBoundingClientRect();return Math.round(q.width)+'x'+Math.round(q.height)});var d=[].slice.call(document.querySelectorAll('.ks-hero-pagination .swiper-pagination-bullet')).map(function(x){var q=x.getBoundingClientRect();return Math.round(q.width)+'x'+Math.round(q.height)});return r.join(',')+'|'+d.length+':'+d[0]})()")
+                $geo = [string](Invoke-KsJs $b "(function(){var r=[].slice.call(document.querySelectorAll('.ks-hero-controls .ks-hero-nav,.ks-hero-controls .ks-hero-toggle')).map(function(x){var q=x.getBoundingClientRect();return Math.round(q.width)+'x'+Math.round(q.height)});var d=[].slice.call(document.querySelectorAll('.ks-hero-pagination .swiper-pagination-bullet')).map(function(x){var q=x.getBoundingClientRect();return Math.round(q.width)+'x'+Math.round(q.height)});var mw=Math.min.apply(null,d.map(function(x){return +x.split('x')[0]})),mh=Math.min.apply(null,d.map(function(x){return +x.split('x')[1]}));return r.join(',')+'|'+d.length+':'+mw+'x'+mh})()")
                 $g = $geo.Split('|'); $okNav = (@($g[0].Split(',') | Where-Object { $_ -match '^(\d+)x(\d+)$' -and [int]$Matches[1] -ge 44 -and [int]$Matches[2] -ge 44 }).Count -eq 3)
-                Check ($okNav -and $g[1] -match '^9:2[4-9]x2[4-9]$') ("L05 $w comandi >= 44 px e 9 punti >= 24 px: " + $geo)
+                Check ($okNav -and $g[1] -match '^9:(\d+)x(\d+)$' -and [int]$Matches[1] -ge 24 -and [int]$Matches[2] -ge 24) ("L05 $w comandi >= 44 px e 9 punti >= 24 px (minimo): " + $geo)
                 # Titolo degli altri banner uguale al primo (stesso aspetto, tag diverso).
                 $sty = [string](Invoke-KsJs $b "(function(){var t=[].slice.call(document.querySelectorAll('.ks-home-hero-slider .ks-home-hero-title'));function k(e){var c=getComputedStyle(e);return [c.fontFamily,c.fontSize,c.fontWeight,c.lineHeight,c.color,c.marginTop,c.marginBottom].join(';')}var a=t.filter(function(e){return e.tagName==='H1'})[0],p=t.filter(function(e){return e.tagName==='P'})[0];return a&&p?(k(a)===k(p)?'same':k(a)+' VS '+k(p)):'missing'})()")
                 Check ($sty -eq 'same') ("L06 $w titolo h1 e p con lo stesso aspetto: " + $sty)
@@ -213,7 +213,10 @@ if ($Lab) {
                 if ($w -lt 1000) {
                     $pt = [string](Invoke-KsJs $b "(function(){var e=document.querySelector('.ks-home-hero-slider .swiper-slide-active .ks-home-hero-eyebrow');e.scrollIntoView({block:'center',behavior:'instant'});var q=e.getBoundingClientRect();return (q.left+10)+','+(q.top+q.height/2)})()")
                     $xy = $pt.Split(',')
-                    foreach ($t in @('touchStart', 'touchEnd')) { $null = Invoke-KsCdp $b 'Input.dispatchTouchEvent' @{ type = $t; touchPoints = $(if ($t -eq 'touchEnd') { @() } else { @(@{ x = [double]$xy[0]; y = [double]$xy[1] }) }) } }
+                    # Liste esplicite: $(...) in PowerShell 5.1 srotola l'array vuoto in $null e quello di un elemento nel solo elemento.
+                    $down = New-Object System.Collections.ArrayList; $null = $down.Add(@{ x = [double]$xy[0]; y = [double]$xy[1] })
+                    $null = Invoke-KsCdp $b 'Input.dispatchTouchEvent' @{ type = 'touchStart'; touchPoints = $down }
+                    $null = Invoke-KsCdp $b 'Input.dispatchTouchEvent' @{ type = 'touchEnd'; touchPoints = (New-Object System.Collections.ArrayList) }
                     Start-Sleep -Milliseconds 300; $s = Get-State $b
                     Check ((-not $s.run) -and $s.toggle -eq 'Avvia i banner|paused') ("L12 $w tocco ferma: run=" + $s.run + ' ' + $s.toggle)
                 }
@@ -226,6 +229,9 @@ if ($Lab) {
             Open-KsUrl $b $BaseUrl | Out-Null; Start-Sleep -Milliseconds 2500; Leave $b
             $r0 = (Get-State $b).real; Start-Sleep -Milliseconds 7600; $s = Get-State $b
             Check ((-not $s.run) -and $s.real -eq $r0 -and $s.toggle -eq 'Avvia i banner|paused') ("L13 movimento ridotto: fermo: run=" + $s.run + ' ' + $s.toggle)
+            # Avvia col mouse sopra (nessun gestore del mouse di Swiper in questo caso): all'uscita deve scorrere davvero.
+            $null = Click-El $b '.ks-hero-toggle'; Leave $b; $r1 = (Get-State $b).real; Start-Sleep -Milliseconds 7600; $s = Get-State $b
+            Check ($s.run -and $s.real -ne $r1 -and $s.toggle -eq 'Metti in pausa i banner|running') ("L16 movimento ridotto, Avvia col mouse sopra poi uscita: scorre: " + $r1 + '->' + $s.real + ' run=' + $s.run)
         } finally { Stop-KsBrowser $b }
         # Altra azienda: nessun banner di prova, nessuna barra con un solo banner.
         $b = Start-KsBrowser -LoopbackHosts @('www.webaffare.it') -Width 1280 -Height 900
