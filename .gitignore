@@ -1,5 +1,7 @@
 # Private installation configuration; the example remains versioned.
 /[Ww]eb.[Cc]onfig
+# Chiave del sito (MACHINEKEY-CONFIG-SOURCE-1A): vive solo sul server, mai versionata, in qualunque cartella e con ogni maiuscola.
+[Mm][Aa][Cc][Hh][Ii][Nn][Ee][Kk][Ee][Yy].[Cc][Oo][Nn][Ff][Ii][Gg]
 
 # Feed pronti generati dal sito (EXPORT-FEED-ENGINE-1A) e il web.config di guardia che il motore scrive nella cartella: mai versionati.
 /Public/assets/images/export/

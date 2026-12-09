@@ -227,7 +227,7 @@ function Test-PrivatePublicationPath([string]$Path, [switch]$AllowApprovedSource
         'Database Taikun/Migrations/20261113_ORDER_CHAIN_UNIVERSAL_1A_rollback.sql'
     )
     if ($AllowApprovedSourceMigration -and $normalized -cin $approvedVatMigrations) { return $false }
-    return $normalized -match '(?i)(?:^|/)(?:web(?:\.[^/]+)?\.config|\.env(?:\.[^/]+)?|[^/]+\.(?:pfx|p12|key|dpapi|bak|backup|sql|log))$' -or
+    return $normalized -match '(?i)(?:^|/)(?:web(?:\.[^/]+)?\.config|machinekey\.config|\.env(?:\.[^/]+)?|[^/]+\.(?:pfx|p12|key|dpapi|bak|backup|sql|log))$' -or
         $normalized -match '(?i)(?:^|/)(?:App_Data|backups|EmailCredentials)(?:/|$)'
 }
 
@@ -260,7 +260,10 @@ function Find-SecretViolations([string]$Text, [string]$Path, [bool]$AllowSynthet
     if ($Text -match '(?i)-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----') { [void]$codes.Add('PRIVATE_KEY_MATERIAL') }
     if ($Text -match '(?is)<RSAKeyValue>\s*<Modulus>[^<]+</Modulus>.*?<D>[^<]+</D>') { [void]$codes.Add('PRIVATE_RSA_XML') }
     if ($Text -match '(?i)dpapi-v1:[0-9a-f]{64}:[1-9][0-9]*:(?:TRANSACTIONAL|MARKETING):[0-9a-f]{32}') { [void]$codes.Add('CREDENTIAL_REFERENCE') }
-    if (($Path -match '(?i)\.example$' -or -not $AllowSynthetic) -and $Text -match '(?i)<machineKey\b') { [void]$codes.Add('INSTALLATION_MACHINE_KEY') }
+    # MACHINEKEY-CONFIG-SOURCE-1A: in a .example the only accepted form is one reference to the per-site file, without keys or other attributes.
+    $isExample = $Path -match '(?i)\.example$'
+    $machineKeyReference = $isExample -and [regex]::Matches($Text, '(?i)<machineKey\b').Count -eq 1 -and [regex]::Matches($Text, '<machineKey configSource="machineKey\.config" />').Count -eq 1
+    if (($isExample -or -not $AllowSynthetic) -and $Text -match '(?i)<machineKey\b' -and -not $machineKeyReference) { [void]$codes.Add('INSTALLATION_MACHINE_KEY') }
     foreach ($code in $codes) { [pscustomobject]@{Path=$Path;Code=$code} }
 }
 
@@ -276,6 +279,12 @@ function Invoke-GuardSelfTest {
         @{Name='unmarked-source';Text=($connectionName+'='+('not-'+'a-fixture')+';');Path='candidate.vb';Source=$true;Fail=$true},
         @{Name='second-secret-same-line';Text=($connectionName+'='+$marker+'; '+$shortName+'='+('not-'+'a-fixture')+';');Path='candidate.vb';Source=$true;Fail=$true},
         @{Name='dynamic-expression';Text='$builder.Password = $secureValue';Path='candidate.ps1';Source=$true;Fail=$false},
+        @{Name='machine-key-config-source-example';Text=('<machine'+'Key configSource="machineKey.config" />');Path='web.config.example';Source=$false;Fail=$false},
+        @{Name='machine-key-config-source-extra';Text=('<machine'+'Key configSource="machineKey.config" applicationName="x" />');Path='web.config.example';Source=$false;Fail=$true},
+        @{Name='machine-key-config-source-twice';Text=('<machine'+'Key configSource="machineKey.config" /><machine'+'Key configSource="machineKey.config" />');Path='web.config.example';Source=$false;Fail=$true},
+        @{Name='machine-key-config-source-other-path';Text=('<machine'+'Key configSource="other.config" />');Path='web.config.example';Source=$false;Fail=$true},
+        @{Name='machine-key-config-source-in-docs';Text=('<machine'+'Key configSource="machineKey.config" />');Path='docs/x.md';Source=$false;Fail=$true},
+        @{Name='machine-key-config-source-in-config';Text=('<machine'+'Key configSource="machineKey.config" />');Path='Public/web.config.example';Source=$false;Fail=$false},
         @{Name='machine-key-template';Text=('<machine'+'Key validationKey="'+$marker+'" />');Path='web.config.example';Source=$true;Fail=$true},
         @{Name='json-secret';Text=('{"'+$jsonName+'":"'+('not-'+'a-fixture')+'"}');Path='new.json';Source=$true;Fail=$true},
         @{Name='xml-secret-setting';Text=('<add key="ApiToken" value="'+('not-'+'a-fixture')+'" />');Path='new.config';Source=$true;Fail=$true},
@@ -294,7 +303,7 @@ function Invoke-GuardSelfTest {
         $found=@(Find-SecretViolations $case.Text $case.Path $case.Source)
         if (($found.Count -gt 0) -ne $case.Fail) { throw 'SECRETS_GUARD_SELFTEST_FAILED' }
     }
-    $privateCases=@('web.config','folder/Web.config','new.pfx','App_Data/new.json','.env','.env.local','recovery.dpapi','config.bak')
+    $privateCases=@('web.config','folder/Web.config','machineKey.config','Public/MachineKey.Config','a/b/MACHINEKEY.CONFIG','new.pfx','App_Data/new.json','.env','.env.local','recovery.dpapi','config.bak')
     foreach($path in $privateCases) {
         if(-not (Test-PrivatePublicationPath $path)){throw 'SECRETS_GUARD_PATH_SELFTEST_FAILED'}
     }

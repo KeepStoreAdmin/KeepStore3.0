@@ -64,6 +64,8 @@
     <sessionState timeout="30" />
     <httpRuntime maxQueryStringLength="4096" />
     <httpCookies httpOnlyCookies="true" requireSSL="true" />
+    <!-- MACHINEKEY-CONFIG-SOURCE-1A: la chiave del sito sta nel file machineKey.config accanto a questo, solo sul server (Tools/Set-KeepStoreMachineKeyFile.ps1). Senza quel file il sito non parte. -->
+    <machineKey configSource="machineKey.config" />
   </system.web>
   <system.data>
     <DbProviderFactories>

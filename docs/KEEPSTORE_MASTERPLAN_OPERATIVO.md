@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## MACHINEKEY-CONFIG-SOURCE-1A — 09/12/2026 — TOOLS (chiave di ogni sito in un file che resta sul server)
+
+**Esito: A (sorgente). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO dopo l'incidente del 09/12: la chiave in un piccolo file per sito, cosi il `web.config` standard torna copiabile ovunque cambiando solo la stringa di connessione.
+**Fatto.** `web.config.example` con il solo riferimento `configSource="machineKey.config"`; `.gitignore` per `machineKey.config` a ogni livello e maiuscola; guardia: nome privato (diff e pacchetti) e nei `.example` ammessa solo quella forma, una volta. Nuovo `Tools/Set-KeepStoreMachineKeyFile.ps1` per il server: radici delle applicazioni IIS da `applicationHost.config` (nessuna sottocartella, nessun doppione), stesse chiavi e attributi, chiave bruciata/automatica/vuota sostituita, preflight di tutti i siti prima di scrivere, prova su copia letta da .NET, file prima del `web.config`, scritture atomiche, copie solo Amministratori, `-Restore` che rifiuta chiavi bruciate, solo impronte in uscita.
+**Prove.** Misura .NET 4.8: file letto, file mancante/`..`/chiave mista = errore, riavvio al cambio. `Tools/Test-MachineKeyConfigSource.ps1` 33 controlli (rosso prima), 5 mutazioni dello script e 2 della guardia rosse; self-test della guardia 104.
+**Revisioni.** ChatGPT: promessa «nessun cliente scollegato» errata (Session InProc), ripristino di chiave bruciata, scrittura non transazionale, selezione delle applicazioni, attributi da conservare (accolti); blocco HTTP/ACL ridimensionato a controllo dopo l'esecuzione. Opus: ricorsione che romperebbe le sottocartelle, valori interpolati respinti dalla guardia, nessuna regola `.config` nell'esempio (500.19) (accolti).
+**Limiti.** Nessuna prova su IIS reale: il PO esegue la simulazione e poi `-Apply`; un riavvio per sito. Nessun file del sito da pubblicare.
+
 ## REQUEST-INDEXER-GATE-1A — 09/12/2026 — TOOLS (gate CI: nessuna lettura mista dei parametri nel sito)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Resto di SEARCH-SUGGEST-REQUEST-INDEXER-1A: il controllo di forma proteggeva solo `SafeRequestValue`; nel resto del sito nulla impediva di tornare a `Request(key)` o `Request.Params` (leggono anche cookie e variabili del server). Oggi 0 usi.
