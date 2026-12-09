@@ -104,9 +104,17 @@ $script:cur = New-Object Collections.Generic.List[string]
 # LAB: identita, fixture, utilita
 # ---------------------------------------------------------------------------------------------------------------------
 Write-Host '(B) LAB'
+# LAB-SITE-WRITERS-1A: mutex dei feed, poi lucchetto comune e sito allineato, per tutte le modalita (anche -Cleanup e -SkipSite scrivono sul DB),
+# prima di ogni SQL. I file propri sono quelli che riscrive Test-ExportFeedExamples.Site.ps1 (stesso elenco, riga 7), incluso dopo.
+$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb')
+$siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843'); $siteHeld = $false
+try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
+if (-not $siteHeld) { Write-Host 'EXPORT_FEED_EXAMPLES FAIL: LAB_SITE_BUSY (mutex dei feed occupato)'; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { try { $siteMutex.ReleaseMutex() } catch { }; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
+$parentMutexHeld = $true
 $uuid = Get-Scalar 'SELECT @@server_uuid AS ksval;'
 if ($uuid -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { Write-Host 'EXPORT_FEED_EXAMPLES FAIL: NOT_THE_LAB'; exit 1 }
-$siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843'); $siteHeld = $false
 $cleanExamplesSql = @'
 DROP TRIGGER IF EXISTS ks_ex_test_trg_abil;
 DROP TRIGGER IF EXISTS ks_ex_test_trg_err;
@@ -425,6 +433,7 @@ try {
     $script:quiet = $false
     try { $crcEnd = Others-Crc; if ($crcEnd -ne $crcStart) { Write-Host ('  FAIL i feed esistenti non sono tornati identici (' + $crcStart + ' <> ' + $crcEnd + ')'); $fails.Add('feed esistenti alterati') } } catch { }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    if ($parentMutexHeld) { try { $siteMutex.ReleaseMutex() } catch { } }
 }
 if ($fails.Count -gt 0) { Write-Host ('EXPORT_FEED_EXAMPLES FAIL: ' + (($fails.ToArray()) -join '; ')); exit 1 }
 Write-Host 'EXPORT_FEED_EXAMPLES PASS'

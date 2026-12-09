@@ -16,6 +16,8 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 $files = @('Page.master', 'Public\ui\controls\SiteHeader.ascx', 'Public\ui\controls\SiteHeader.ascx.vb', 'Public\assets\keepstore\css\mobile-menu.css')
 foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $root $f))) { Write-Host ('MOBILE_MENU FAIL: file mancante ' + $f); exit 1 } }
 $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $root $f)) }
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
 function Get-Text([byte[]]$bytes) { $o = 0; if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $o = 3 }; return $utf8.GetString($bytes, $o, $bytes.Length - $o) }
 if (-not (Test-Path -LiteralPath (Join-Path $SitePath 'Page.master'))) { Write-Host ('MOBILE_MENU FAIL: cartella del sito LAB non trovata: ' + $SitePath); exit 1 }
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')

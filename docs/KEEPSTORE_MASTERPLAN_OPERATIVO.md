@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LAB-SITE-WRITERS-1A — 09/12/2026 — TOOLS (lucchetto comune per i test che riscrivono il sito LAB)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Su 277 `Tools/Test-*.ps1`, 46 riscrivono il sito LAB: 15 test (piu `Test-ExportFeedExamples.Site.ps1`, incluso) lo facevano senza il lucchetto comune, 4 dei feed solo col loro mutex; Repair e SqlParams ripristinavano nel `finally` anche senza mutex.
+**Fatto.** Guardia `Enter-LabSiteTest -OwnFiles ... -SiteRoot $SitePath` prima di SQL, HTTP, browser e fotografie; feed: mutex fuori dal `try`, poi guardia, rifiuti con rilascio ed `exit 1`; PaymentLogos con il ramo LAB riscritto; TikTokPixel rifiuta un `web.config` gia sporco. `Test-LabSiteGuard`: lista `$siteWriters`, `-SiteRoot $SitePath` obbligatorio, alias di `$SitePath`, contratto padre/`.Site.ps1`, impronta su tutto il sito tracciato, `web.config` e tabelle dei feed, offerte, aziende.
+**Prove.** Rosso prima (16 controlli), poi verde; 401 mutanti respinti (nuovi: altro sito, scrittura per alias, E1/E2); parte 4 dal vivo: i 15 col lucchetto preso escono con LAB_BUSY, impronta invariata; giro libero: ExportSqlParams e PdpCollapsible passano; TikTokPixel si ferma dopo la guardia perche la tabella `aziende_tiktok_pixel` esiste gia sul LAB (identico sulla stable pulita, aggiunto ai fallimenti noti); Test-StaySignedIn (B1 noto) annotato nella parte 4.
+**Revisioni.** ChatGPT: censimento sbagliato (277), helper non autonomo, impronta incompleta, falsi verdi dell'AST (accolti); `-Cleanup` solo col lucchetto e `web.config` fra i file propri (scartati). Opus: ripristino senza mutex, `web.config` dopo un Kill, PaymentLogos ristrutturato, `.Site.ps1` intatto (accolti).
+**Limiti.** Test esclusivi nel runner; lettori del sito senza lucchetto. Righe nuove: LAB-GUARD-COVERAGE-1A, EXPORT-EXAMPLES-CAMPI-CLEANUP-1A.
+
 ## FEED-DESCRIPTION-IMAGES-1A — 09/12/2026 — SOURCE (icone si/no nei feed verso l'asset del sito)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** LAB: 586 descrizioni HTML e 35 lunghe con le icone, sempre in `<img src="http://<vecchio host>/Images/icecat/...">`; 13 dei 29 feed del motore vecchio le inviano. Tolta la vecchia cartella dai server, nei marketplace sarebbero sparite.

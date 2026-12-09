@@ -110,6 +110,8 @@ function Sql-Failed([string]$o) { return ($o -match '(?m)^stderr:' -or $o -match
 function Objects { return (Get-Scalar "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('newsletter_iscritti', 'newsletter_conferme')), '/', (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME LIKE 'Newsletter%')) AS ksval;") }
 $siteFiles = @('newsletter-conferma.aspx', 'newsletter-conferma.aspx.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb',
     'App_Code\KeepStoreConsent.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\StorefrontCanonicalHostPolicy.vb', 'App_Code\StorefrontReturnUrlPolicy.vb')
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { Close-LabSite; exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
 $original = @{}
 foreach ($f in $siteFiles) { $pp = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $pp) { [IO.File]::ReadAllBytes($pp) } else { $null } }
 $applied = $false

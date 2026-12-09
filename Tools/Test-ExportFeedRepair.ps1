@@ -25,7 +25,6 @@ $baseRef = 'b2066478'
 $pages = @('export.aspx.vb', 'export_csv.aspx.vb')
 $origBytes = @{}; $repoBytes = @{}
 foreach ($p in $pages) {
-    $origBytes[$p] = [IO.File]::ReadAllBytes((Join-Path $SitePath $p))
     if ($Baseline) {
         $tmpGit = Join-Path $env:TEMP ('ks-base-' + [Guid]::NewGuid().ToString('N') + '.vb')
         $psi = New-Object Diagnostics.ProcessStartInfo; $psi.FileName = 'git'; $psi.Arguments = '-C "' + $root + '" show ' + $baseRef + ':' + $p
@@ -164,9 +163,12 @@ function Expected-Price($rowsOfArticle, [int]$ivaTipo) {
 
 $exit = 0; $created = $false; $offCreated = $false
 $siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843'); $siteHeld = $false
+try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
+if (-not $siteHeld) { Write-Host 'EXPORT_FEED FAIL: LAB_SITE_BUSY (mutex dei feed occupato)'; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $pages -SiteRoot $SitePath)) { try { $siteMutex.ReleaseMutex() } catch { }; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
+foreach ($p in $pages) { $origBytes[$p] = [IO.File]::ReadAllBytes((Join-Path $SitePath $p)) }
 try {
-    try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
-    if (-not $siteHeld) { throw 'LAB_SITE_BUSY' }
 
     # --- Identita del LAB e righe libere ---
     $uuid = Get-Scalar 'SELECT @@server_uuid AS ksval;'

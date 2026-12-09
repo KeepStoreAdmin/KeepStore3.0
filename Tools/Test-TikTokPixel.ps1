@@ -206,6 +206,10 @@ $fakeId = 'KSTESTPIXEL000000001'
 # poi si rimette ogni file com'era (o si toglie se non c'era)
 $siteFiles = @(@(git -C $root ls-files -- 'App_Code/*.vb') | ForEach-Object { $_.Replace('/', '\') }) + @('App_Code\KeepStoreTikTokPixel.vb', 'App_Code\KeepStoreTikTokPixelData.vb', 'Page.master', 'Page.master.vb', 'consent.aspx', 'consent.aspx.vb', 'articolo.aspx.vb', 'privacy.aspx', 'privacy.aspx.vb', 'Public\assets\keepstore\css\ks-consent.css', 'Public\assets\keepstore\js\ks-consent.js')
 $siteFiles = @($siteFiles | Select-Object -Unique)
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { Close-LabSite; exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
+# Le chiavi della prova gia nel web.config del sito = prova interrotta (Kill): la fotografia le prenderebbe come originali.
+if ([IO.File]::ReadAllText((Join-Path $SitePath 'web.config')).Contains('KeepStore.TikTokPixel.Enabled')) { Write-Host 'TIKTOK_PIXEL FAIL: il web.config del sito LAB ha gia le chiavi della prova (prova interrotta): rimetterlo com''era prima di rilanciare'; Close-LabSite; exit 1 }
 $original = @{}
 foreach ($f in ($siteFiles + @('web.config'))) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 function Put-Site([string]$rel, [string]$text) { [IO.File]::WriteAllText((Join-Path $SitePath $rel), $text.Replace("`r`n", "`n").Replace("`n", "`r`n"), $utf8) }

@@ -249,7 +249,12 @@ if (-not $SkipMutants -and $exit -eq 0) {
 }
 
 if ($SkipLab) { Write-Host '  NON ESEGUITO: sito LAB (-SkipLab)' }
-elseif ($exit -eq 0) {
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not $SkipLab) {
+    $labOwn = @($labFiles + $labImages)
+    if (-not (Enter-LabSiteTest -OwnFiles $labOwn -SiteRoot $SitePath)) { exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
+}
+if (-not $SkipLab -and $exit -eq 0) {
     if (-not (Test-Path -LiteralPath (Join-Path $SitePath $relAscx))) { Write-Host ('  FAIL cartella del sito LAB non trovata: ' + $SitePath); $exit = 1 }
     else {
         Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine -match 'ks-edge-' } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch { } }

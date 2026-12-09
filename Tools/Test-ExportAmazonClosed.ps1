@@ -191,10 +191,13 @@ $labHeld = $false
 $siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843')
 $row0 = $null
 $script:origVb = $null; $script:origAspx = $null
+# 1) mutex dei feed (si aspettano fra loro), 2) lucchetto comune e sito allineato, 3) identita del LAB, 4) solo dopo le fotografie.
+try { $labHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $labHeld = $true }
+if (-not $labHeld) { Write-Host 'EXPORT_AMAZON FAIL: LAB_SITE_BUSY (mutex dei feed occupato)'; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }
+$files = @($vbFile, $aspxFile)
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { try { $siteMutex.ReleaseMutex() } catch { }; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
 try {
-    # 1) mutex di sito, 2) identita del LAB, 3) solo dopo le fotografie.
-    try { $labHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $labHeld = $true }
-    if (-not $labHeld) { throw 'LAB_SITE_BUSY' }
     $uuid = Get-Scalar 'SELECT @@server_uuid AS ksval;'
     if ($uuid -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { throw 'NOT_THE_LAB' }
     # Un nome temporaneo rimasto da una prova interrotta (uno solo): si rimette a posto prima di partire.

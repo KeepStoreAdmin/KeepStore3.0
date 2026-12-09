@@ -101,6 +101,9 @@ function Test-Cards($cards, $oracle) {
     return $bad.ToArray()
 }
 
+$files = @('carrello.aspx.vb')
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
 $browser = $null
 $mutantFail = New-Object Collections.Generic.List[string]
 $siteFailed = $false

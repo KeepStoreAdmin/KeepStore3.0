@@ -35,7 +35,10 @@ foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) }
 
 # ---------- (B) browser sul sito LAB ----------
 if (-not (Test-Path -LiteralPath (Join-Path $SitePath 'carrello.aspx'))) { Write-Host ('CART_RECENT_LAYOUT FAIL: cartella del sito LAB non trovata: ' + $SitePath); exit 1 }
-foreach ($rel in @('Public\assets\keepstore\css\cart-ui.css', 'carrello.aspx')) {
+$files = @('Public\assets\keepstore\css\cart-ui.css', 'carrello.aspx')
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
+foreach ($rel in $files) {
     $a = [IO.File]::ReadAllBytes((Join-Path $root $rel)); $bPath = Join-Path $SitePath $rel
     if (-not (Test-Path -LiteralPath $bPath) -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($bPath)) -ne [Convert]::ToBase64String($a)) { [IO.File]::WriteAllBytes($bPath, $a); Write-Host ('  sito LAB: ' + $rel + ' allineato alla copia di lavoro') }
 }

@@ -17,7 +17,6 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 if ($SitePath -notmatch '^C:\\Temp\\KeepStoreRegOrderLab-[0-9]+\\site$') { Write-Host 'EXPORT_SQL FAIL: il sito di prova deve essere quello del LAB'; exit 1 }
 $pageFile = 'export.aspx.vb'
 $repoBytes = [IO.File]::ReadAllBytes((Join-Path $root $pageFile))
-$origBytes = [IO.File]::ReadAllBytes((Join-Path $SitePath $pageFile))
 function Get-Text([byte[]]$bytes) { $o = 0; if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $o = 3 }; return $utf8.GetString($bytes, $o, $bytes.Length - $o) }
 
 $base = 'https://www.taikun.it:18843'
@@ -91,9 +90,13 @@ $fmtHead = '#Codice#|#Descrizione1#'
 $exit = 0
 $created = $false
 $siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843'); $siteHeld = $false
+try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
+if (-not $siteHeld) { Write-Host 'EXPORT_SQL FAIL: LAB_SITE_BUSY (mutex dei feed occupato)'; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }
+$files = @($pageFile)
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { try { $siteMutex.ReleaseMutex() } catch { }; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
+$origBytes = [IO.File]::ReadAllBytes((Join-Path $SitePath $pageFile))
 try {
-    try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
-    if (-not $siteHeld) { throw 'LAB_SITE_BUSY' }
     # --- Identita del LAB e righe libere ---
     $uuid = Get-Scalar 'SELECT @@server_uuid AS ksval;'
     if ($uuid -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { throw 'NOT_THE_LAB' }
