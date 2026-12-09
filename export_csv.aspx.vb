@@ -126,6 +126,7 @@ Partial Class export
         Response.AddHeader("content-disposition", "attachment; filename=export.csv")
 
         Dim Dominio As String = ""
+        Dim IconeBase As String = ""
         Dim ID As Integer = CInt(Me.Request.QueryString("id"))
         Dim Password As String = CStr(Me.Request.QueryString("pwd"))
         Dim comparatore As String = CStr(Me.Request.QueryString("comparatore"))
@@ -218,6 +219,8 @@ Partial Class export
 
             Nome = row("descrizione").ToString.Replace(" ", "")
             Dominio = row("Azienda")
+            ' FEED-DESCRIPTION-IMAGES-1A: base assoluta delle icone si/no delle descrizioni (stessa costruzione delle immagini dei prodotti).
+            IconeBase = KeepStoreFeedEngine.IconSiteBase(Dominio, VirtualPathUtility.ToAbsolute("~/"))
             Listino = row("nlistino")
             Listino2 = row("nlistino2")
             IvaTipo = row("ivatipo")
@@ -325,10 +328,10 @@ Partial Class export
                 Marca = dr.Item("MarcheDescrizione").ToString
                 Descrizione2 = String.Empty
                 If Not dr.Item("descrizione2") Is DBNull.Value Then Descrizione2 = Left(dr.Item("descrizione2"), 255).Trim.Replace(vbCrLf, "").Replace("|", "/")
-                DescrizioneLunga = dr.Item("Descrizionelunga").Trim.Replace("|", "/")
+                DescrizioneLunga = KeepStoreFeedEngine.AbsoluteIconUrls(dr.Item("Descrizionelunga").Trim.Replace("|", "/"), IconeBase)
                 DescrizioneHTML = ""
                 If IsDBNull(dr.Item("DescrizioneHTML")) = False Then
-                    DescrizioneHTML = dr.Item("DescrizioneHTML").Trim.Replace("|", "/")
+                    DescrizioneHTML = KeepStoreFeedEngine.AbsoluteIconUrls(dr.Item("DescrizioneHTML").Trim.Replace("|", "/"), IconeBase)
                 End If
                 'Codice = ArtID
                 'comparatore = dr.Item("comparatore")

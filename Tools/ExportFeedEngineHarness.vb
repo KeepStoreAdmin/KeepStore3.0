@@ -176,6 +176,50 @@ Public Module ExportFeedEngineHarness
         Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "Non Disponibile", "non disponibile")
         o.WordUnavailable = "out_of_stock"
         Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "out_of_stock", "parola scelta per la disponibilita")
+        ' FEED-DESCRIPTION-IMAGES-1A: icone si/no delle descrizioni verso l'asset del sito (solo src di img, percorso ancorato, idempotente)
+        Dim ib As String = "https://www.example.test/"
+        Dim ny As String = "https://www.example.test/Public/assets/images/icecat/yes.png"
+        Dim nn As String = "https://www.example.test/Public/assets/images/icecat/no.png"
+        Check(KeepStoreFeedEngine.IconSiteBase("www.example.test", "/") = ib, "base: host e radice")
+        Check(KeepStoreFeedEngine.IconSiteBase(" www.example.test/ ", "/shop") = "https://www.example.test/shop/", "base: sottocartella e barre")
+        Check(KeepStoreFeedEngine.IconSiteBase("", "/") = "" AndAlso KeepStoreFeedEngine.IconSiteBase("a b", "/") = "" AndAlso KeepStoreFeedEngine.IconSiteBase("h:1/x", "/") = "" AndAlso KeepStoreFeedEngine.IconSiteBase(Nothing, "/") = "", "base: host vuoto o non valido")
+        Dim iconCases As String()() = {
+            New String() {"<td><img alt="""" src=""http://www.vecchio.test/Images/icecat/yes.png""></td>", "<td><img alt="""" src=""" & ny & """></td>"},
+            New String() {"<img src=""https://1.2.3.4/IMAGES/ICECAT/NO.PNG?x=1#f"" />", "<img src=""" & nn & """ />"},
+            New String() {"<IMG class=x SRC = '//h.test/images/icecat/yes.png'>", "<IMG class=x SRC = '" & ny & "'>"},
+            New String() {"<img src=""Images/icecat/no.png""><img src=""/Images/icecat/yes.png"">", "<img src=""" & nn & """><img src=""" & ny & """>"},
+            New String() {"<img src="" http://h.test/Images/icecat/yes.png "">", "<img src=""" & ny & """>"},
+            New String() {"<img data-src=""http://h.test/Images/icecat/yes.png"">", "<img data-src=""http://h.test/Images/icecat/yes.png"">"},
+            New String() {"<img src=""http://h.test/Images/icecat/yes.png.bak"">", "<img src=""http://h.test/Images/icecat/yes.png.bak"">"},
+            New String() {"<img src=""http://h.test/x/Images/icecat/yes.png"">", "<img src=""http://h.test/x/Images/icecat/yes.png"">"},
+            New String() {"<img src=""http://h.test/Images/icecat/bk.jpg"">", "<img src=""http://h.test/Images/icecat/bk.jpg"">"},
+            New String() {"<a href=""http://h.test/Images/icecat/yes.png"">v</a> http://h.test/Images/icecat/no.png", "<a href=""http://h.test/Images/icecat/yes.png"">v</a> http://h.test/Images/icecat/no.png"},
+            New String() {"<img src=""http://h.test/Images/icecat/yes.png'>", "<img src=""http://h.test/Images/icecat/yes.png'>"},
+            New String() {"<img src=""" & ny & """>", "<img src=""" & ny & """>"}
+        }
+        For Each ic As String() In iconCases
+            Dim got As String = KeepStoreFeedEngine.AbsoluteIconUrls(ic(0), ib)
+            Check(got = ic(1), "icone: [" & ic(0) & "] -> " & got)
+            Check(KeepStoreFeedEngine.AbsoluteIconUrls(got, ib) = got, "icone idempotenti: " & ic(0))
+        Next
+        Check(KeepStoreFeedEngine.AbsoluteIconUrls("<img src=""http://h/Images/icecat/yes.png"">", "") = "<img src=""http://h/Images/icecat/yes.png"">", "icone: base vuota, testo invariato")
+        Check(KeepStoreFeedEngine.AbsoluteIconUrls(Nothing, ib) = "" AndAlso KeepStoreFeedEngine.AbsoluteIconUrls("", ib) = "", "icone: testo vuoto")
+        Check(KeepStoreFeedEngine.AbsoluteIconUrls("<img src=""http://h/Images/icecat/yes.png"">", "https://s.test/shop/") = "<img src=""https://s.test/shop/Public/assets/images/icecat/yes.png"">", "icone: base in sottocartella")
+        Dim ir As KeepStoreFeedRow = Row()
+        ir.LongText = "<td><img src=""http://h.test/Images/icecat/no.png""></td>"
+        ir.HtmlText = "<p>A<img src=""http://h.test/Images/icecat/yes.png""></p>"
+        Dim io As New KeepStoreFeedOptions()
+        io.StripHtml = False
+        Check(KeepStoreFeedEngine.TokenValue("DescrizioneLunga", ir, cx, io) = "<td><img src=""" & nn & """></td>", "token DescrizioneLunga con icona nuova")
+        Check(KeepStoreFeedEngine.TokenValue("DescrizioneHtml", ir, cx, io) = "<p>A<img src=""" & ny & """></p>", "token DescrizioneHtml senza togliere i tag")
+        Check(KeepStoreFeedEngine.TokenValue("DescrizioneLungaHtml", ir, cx, io) = "<p>A<img src=""" & ny & """></p>", "token DescrizioneLungaHtml senza togliere i tag")
+        io.StripHtml = True
+        ir.HtmlText = "&lt;img src=""http://h.test/Images/icecat/yes.png""&gt;"
+        Check(KeepStoreFeedEngine.TokenValue("DescrizioneHtml", ir, cx, io) = "<img src=""" & ny & """>", "token DescrizioneHtml togliendo i tag: icona ricostruita dalle entita riscritta")
+        Dim cxBase As KeepStoreFeedContext = Ctx()
+        cxBase.AppBasePath = "/shop/"
+        io.StripHtml = False
+        Check(KeepStoreFeedEngine.TokenValue("DescrizioneLunga", ir, cxBase, io) = "<td><img src=""https://www.example.test/shop/Public/assets/images/icecat/no.png""></td>", "token con la base dell applicazione del contesto")
         o = New KeepStoreFeedOptions()
         Check(KeepStoreFeedEngine.TokenValue("CategoriaPercorso", r, cx, o) = "Sett > Cat > Grp", "percorso categoria senza livelli vuoti")
         Check(KeepStoreFeedEngine.TokenValue("Condizione", r, cx, o) = "NUOVO", "condizione nuovo")
@@ -321,7 +365,7 @@ Public Module ExportFeedEngineHarness
         Check(KeepStoreFeedEngine.NormalizeTitle("Monitor 15.6" & qd & " " & qd & "Pro" & qd & " nero", False) = "Monitor 15.6" & qd & " " & lq & "Pro" & rq & " nero", "titolo: pollici senza primo doppio, citazione sempre rappresentabile")
         Check(KeepStoreFeedEngine.NormalizeTitle("HARD DISK " & qd & "OUT" & qd & " 2TB", True) = "Hard Disk " & lq & "Out" & rq & " 2TB", "titolo: urlato con citazione")
         Check(KeepStoreFeedEngine.NormalizeTitle(ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & " ALPHA beta", True) = ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & " Alpha beta", "titolo: le lettere senza maiuscola non contano nel rapporto")
-        Check(KeepStoreFeedEngine.EngineVersion = "E3", "versione del motore E3: i file pronti col titolo vecchio si rigenerano")
+        Check(KeepStoreFeedEngine.EngineVersion = "E4", "versione del motore E4: i file pronti con le icone vecchie si rigenerano")
         Dim idem As String() = New String() {"CAVO DI RETE (NERO) ORIGINALE", "HARD DISK 2.5" & qd & " USB-C", "Monitor 15.6" & qd & " " & qd & "Pro" & qd & " nero", "ALPHA BRAVO CHARL delta echoo", "SCHEDA S-ATA KDI/ANYCOOL"}
         Dim idemOk As Boolean = True
         For Each it As String In idem

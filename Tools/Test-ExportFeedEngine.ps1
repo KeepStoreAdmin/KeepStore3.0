@@ -114,12 +114,20 @@ $engineMutants = @(
     @('titolo-token-primo-doppio-sempre', 'Case "titolonormalizzato" : Return NormalizeTitle(row.Title1, PrimeAllowed(opts))', 'Case "titolonormalizzato" : Return NormalizeTitle(row.Title1, True)'),
     @('descrizione1-con-virgolette-sistemate', 'Dim t As String = CleanText(row.Title1, False)', 'Dim t As String = FixTitleQuotes(CleanText(row.Title1, False), True)'),
     @('descrizione-solo-testo-con-virgolette-sistemate', 'Case "descrizionesolotesto" : Return PlainText(row.LongText)', 'Case "descrizionesolotesto" : Return FixTitleQuotes(PlainText(row.LongText), True)'),
-    @('versione-motore-vecchia', 'EngineVersion As String = "E3"', 'EngineVersion As String = "E2"'),
+    @('versione-motore-vecchia', 'EngineVersion As String = "E4"', 'EngineVersion As String = "E3"'),
+    @('icone-lunga-scollegata', 'Case "descrizionelunga" : Return AbsoluteIconUrls(CleanText(row.LongText, False), IconSiteBase(ctx.Domain, ctx.AppBasePath))', 'Case "descrizionelunga" : Return CleanText(row.LongText, False)'),
+    @('icone-html-scollegata', 'Return AbsoluteIconUrls(CleanText(row.HtmlText, opts.StripHtml), IconSiteBase(ctx.Domain, ctx.AppBasePath))', 'Return CleanText(row.HtmlText, opts.StripHtml)'),
+    @('icone-ancora-tolta', '([""''])\s*(?:(?:https?:)?//', '([""''])[^""'']*?(?:(?:https?:)?//'),
+    @('icone-anche-data-src', '(<img\b[^>]*?\ssrc\s*=\s*)', '(<img\b[^>]*?\bsrc\s*=\s*)'),
+    @('icone-solo-si', '/?images/icecat/(yes|no)\.png', '/?images/icecat/(yes)\.png'),
+    @('icone-base-ignorata', 'Return "https://" & h & b', 'Return "https://" & h & "/"'),
+    @('icone-query-tenuta', '(?:[?#][^""''<>]*)?\s*\2', '\s*\2'),
+    @('icone-host-non-controllato', 'OrElse Uri.CheckHostName(h) = UriHostNameType.Unknown Then Return ""', 'Then Return ""'),
     @('token-nuovi-non-noti', "`"UrlImg4Big`",`n        `"CondizioneInglese`", `"EanValido`", `"DescrizioneSoloTesto`", `"TitoloNormalizzato`"`n    }", "`"UrlImg4Big`"`n    }"),
     @('etichetta-non-minuscola', 'Case "eanvalido" : Return ValidGtin(row.Ean)', 'Case "EanValido" : Return ValidGtin(row.Ean)'),
     @('titolo-dipende-dal-flag', 'Case "titolonormalizzato" : Return NormalizeTitle(row.Title1, PrimeAllowed(opts))', 'Case "titolonormalizzato" : Return If(opts.LowerCaseTitle, CapitalizeLower(row.Title1), NormalizeTitle(row.Title1, PrimeAllowed(opts)))'),
     @('ean-esistente-cambiato', 'Case "ean" : Return CleanText(row.Ean, False)', 'Case "ean" : Return ValidGtin(row.Ean)'),
-    @('descrizione-lunga-esistente-cambiata', 'Case "descrizionelunga" : Return CleanText(row.LongText, False)', 'Case "descrizionelunga" : Return PlainText(row.LongText)'),
+    @('descrizione-lunga-esistente-cambiata', 'Return AbsoluteIconUrls(CleanText(row.LongText, False), IconSiteBase', 'Return AbsoluteIconUrls(PlainText(row.LongText), IconSiteBase'),
     @('condizione-esistente-cambiata', 'Case "condizione" : Return If(row.Refurbished = 1, "RICONDIZIONATO", "NUOVO")', 'Case "condizione" : Return If(row.Refurbished = 1, "refurbished", "new")')
 )
 if (-not $SkipMutants -and $u.Compiled) {

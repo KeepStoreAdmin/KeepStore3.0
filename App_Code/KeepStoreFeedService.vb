@@ -636,6 +636,7 @@ Public NotInheritable Class KeepStoreFeedService
         Dim isXml As Boolean = (KeepStoreFeedEngine.NormalizeFormat(opts.Format) = "xml")
         Dim ctx As New KeepStoreFeedContext()
         ctx.Domain = cfg.Domain
+        ctx.AppBasePath = If(HttpRuntime.AppDomainAppVirtualPath, "/")
         ctx.ShippingDays = cfg.ShippingDays
         ctx.ShippingFee = KeepStoreFeedEngine.MoneyWithTax(cfg.ShippingFee, cfg.IncludeTax, cfg.CarrierVat, opts.DecimalSeparator)
         Dim enc As Encoding = KeepStoreFeedEngine.ResolveEncoding(If(isXml, "utf-8", opts.EncodingName))

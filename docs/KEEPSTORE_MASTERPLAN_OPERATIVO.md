@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## FEED-DESCRIPTION-IMAGES-1A — 09/12/2026 — SOURCE (icone si/no nei feed verso l'asset del sito)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** LAB: 586 descrizioni HTML e 35 lunghe con le icone, sempre in `<img src="http://<vecchio host>/Images/icecat/...">`; 13 dei 29 feed del motore vecchio le inviano. Tolta la vecchia cartella dai server, nei marketplace sarebbero sparite.
+**Fatto.** `KeepStoreFeedEngine.AbsoluteIconUrls` (solo il valore di `src` di un `img`, percorso ancorato, query tolta, idempotente) e `IconSiteBase` (`https://<dominio del feed><base>`, host non valido = testo invariato); chiamate in `export.aspx.vb` e `export_csv.aspx.vb` dove si leggono le due colonne (prima della codifica) e nel motore nuovo dopo `CleanText`; `EngineVersion` E4.
+**Prove.** `Test-ExportFeedEngine -OnlyUnit`: 206 casi, 78 mutanti del motore e 30 del sorgente; nuovo `Test-FeedDescriptionIcons` sul LAB: feed txt e csv su due articoli veri, URL nuovi = conteggio SQL, nessun host vecchio, 5 mutanti; `Test-ExportFeedRepair` e `Test-ExportSqlParams` senza mutanti.
+**Revisioni.** ChatGPT: riconoscimento selettivo, base attestata, test da allineare, cache (accolti); manifest di quattro file e ripiego radicato (scartati). Opus: funzione nel motore per l'harness, chiamata dove si leggono le colonne, base dell'applicazione, ordine di pubblicazione (accolti).
+**Limiti.** Sfondi `bk*.jpg` relativi negli stili: `FEED-DESCRIPTION-BACKGROUNDS-1A`. Descrizioni piu lunghe di circa 20 caratteri per icona (tagli esistenti spostati). I marketplace aggiornano l'HTML solo alla nuova lettura del feed.
+
 ## ICECAT-ASSETS-MOVE-1A — 09/12/2026 — SOURCE (icone della descrizione in Public/assets/images/icecat)
 
 **Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta del PO: spostare `Images/icecat` in `Public/assets/images`. La cartella la usava solo il filtro della PR 822.

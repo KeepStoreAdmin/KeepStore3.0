@@ -82,6 +82,8 @@ Public NotInheritable Class KeepStoreFeedContext
     Public Property Domain As String = ""
     Public Property ShippingFee As String = ""
     Public Property ShippingDays As String = ""
+    ' Base dell'applicazione ("/" o "/shop/"): le icone delle descrizioni si scrivono https://<Domain><base>Public/assets/images/icecat/.
+    Public Property AppBasePath As String = "/"
 End Class
 
 Public NotInheritable Class KeepStoreFeedEngine
@@ -101,11 +103,14 @@ Public NotInheritable Class KeepStoreFeedEngine
     Private Shared ReadOnly ScriptStyleRegex As New Regex("<(script|style)\b[^>]*>.*?</\1\s*>", RegexOptions.Compiled Or RegexOptions.Singleline Or RegexOptions.IgnoreCase)
     Private Shared ReadOnly RealTagRegex As New Regex("</?[A-Za-z][^<>]*>", RegexOptions.Compiled)
     Private Shared ReadOnly SpaceRegex As New Regex("\s+", RegexOptions.Compiled)
+    ' FEED-DESCRIPTION-IMAGES-1A: solo il valore di src di un img (mai data-src, href o testo), percorso ancorato all'inizio del valore:
+    ' facoltativi schema e host, poi images/icecat/yes.png o no.png; query e frammento tolti; stesse virgolette in apertura e chiusura.
+    Private Shared ReadOnly IconSrcRegex As New Regex("(<img\b[^>]*?\ssrc\s*=\s*)([""'])\s*(?:(?:https?:)?//[^/""'\s<>]+)?/?images/icecat/(yes|no)\.png(?:[?#][^""'<>]*)?\s*\2", RegexOptions.Compiled Or RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
     Private Shared ReadOnly XmlNameRegex As New Regex("^[A-Za-z_][A-Za-z0-9_.\-]*$", RegexOptions.Compiled)
     Private Shared ReadOnly TokenCodeRegex As New Regex("^[0-9A-F]{48}$", RegexOptions.Compiled)
 
     ' Versione del formato dei file pronti: fa parte dell'impronta (cambiandola si rigenerano tutti).
-    Public Const EngineVersion As String = "E3"
+    Public Const EngineVersion As String = "E4"
     Public Const PreviewTextLines As Integer = 20
     Public Const PreviewXmlLines As Integer = 80
     Public Const PreviewMaxBytes As Integer = 32768
@@ -482,6 +487,27 @@ Public NotInheritable Class KeepStoreFeedEngine
         Return lower.Substring(0, 1).ToUpperInvariant() & lower.Substring(1)
     End Function
 
+    ' FEED-DESCRIPTION-IMAGES-1A. Le descrizioni dei dati puntano alle icone si/no su http://<vecchio host>/Images/icecat/, cartella tolta dai
+    ' server (ICECAT-ASSETS-MOVE-1A): nei feed (motore nuovo, export.aspx, export_csv.aspx) diventano l'asset del sito, con URL assoluto perche
+    ' il marketplace mostra l'HTML sul suo dominio. Si cambia solo il valore di src; il resto del testo resta identico. Base vuota: testo invariato.
+    Public Shared Function AbsoluteIconUrls(ByVal text As String, ByVal siteBase As String) As String
+        If String.IsNullOrEmpty(text) Then Return ""
+        If String.IsNullOrEmpty(siteBase) OrElse text.IndexOf("icecat", StringComparison.OrdinalIgnoreCase) < 0 Then Return text
+        Return IconSrcRegex.Replace(text, Function(m As Match) m.Groups(1).Value & m.Groups(2).Value & siteBase & "Public/assets/images/icecat/" &
+                                                      m.Groups(3).Value.ToLowerInvariant() & ".png" & m.Groups(2).Value)
+    End Function
+
+    ' Base assoluta per le icone: https://<host del feed><base dell'applicazione>/; "" se l'host e vuoto o non e un nome valido (mai un URL radicato,
+    ' che sul marketplace punterebbe al suo dominio).
+    Public Shared Function IconSiteBase(ByVal host As String, ByVal appBasePath As String) As String
+        Dim h As String = If(host, "").Trim().TrimEnd("/"c)
+        If h.Length = 0 OrElse Uri.CheckHostName(h) = UriHostNameType.Unknown Then Return ""
+        Dim b As String = If(appBasePath, "").Trim()
+        If Not b.StartsWith("/", StringComparison.Ordinal) Then b = "/" & b
+        If Not b.EndsWith("/", StringComparison.Ordinal) Then b &= "/"
+        Return "https://" & h & b
+    End Function
+
     Public Shared Function HttpsUrl(ByVal url As String) As String
         If String.IsNullOrEmpty(url) Then Return ""
         If url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) Then Return "https://" & url.Substring(7)
@@ -562,8 +588,10 @@ Public NotInheritable Class KeepStoreFeedEngine
                 Dim t As String = CleanText(row.Title1, False)
                 Return If(opts.LowerCaseTitle, CapitalizeLower(t), t)
             Case "descrizione2" : Return CleanText(row.Title2, False)
-            Case "descrizionelunga" : Return CleanText(row.LongText, False)
-            Case "descrizionehtml", "descrizionelungahtml" : Return CleanText(row.HtmlText, opts.StripHtml)
+            Case "descrizionelunga" : Return AbsoluteIconUrls(CleanText(row.LongText, False), IconSiteBase(ctx.Domain, ctx.AppBasePath))
+            Case "descrizionehtml", "descrizionelungahtml"
+                ' Anche togliendo i tag: CleanText decodifica le entita dopo, e un &lt;img ricostruito resta un img.
+                Return AbsoluteIconUrls(CleanText(row.HtmlText, opts.StripHtml), IconSiteBase(ctx.Domain, ctx.AppBasePath))
             Case "descrizione_garanzia" : Return CleanText(row.WarrantyText, False)
             Case "disponibilita" : Return Words(row, opts)
             Case "ean" : Return CleanText(row.Ean, False)
