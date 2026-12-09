@@ -111,3 +111,21 @@ Riferimenti esterni consultati 2026-10-20:
 - La distinzione tra hashing delle password e cifratura reversibile segue [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). Scelta e parametri implementativi restano nel futuro mandato auth.
 
 Il contratto approvato non equivale a implementazione revisionata, test superati o DEPLOYED. Non dichiarare tutti i segreti del sistema bonificati.
+
+## 9. machineKey dei siti (decisione PO 2026-12-09, PERMANENTE)
+
+**Che cos'e.** La `machineKey` del `web.config` e la chiave segreta con cui ASP.NET firma e cifra cio che il sito consegna al browser e poi si riprende: il ViewState delle pagine, il cookie di accesso, i gettoni di KeepStore (conferma d'ordine `OrderConfirmationTokenService`, controllo anti-falsificazione del checkout in `carrello.aspx.vb`, ritorno dal pagamento in `PayPalPayFirst.vb`, criteri della guida acquisti, vendite multicanale). Chi conosce la chiave puo fabbricare un ViewState valido e far eseguire codice al server: e un segreto al pari delle password.
+
+**Regole.**
+- **Una chiave diversa per ogni sito, che vive soltanto sul server**, nel `web.config` di quel sito. Mai in Git, nei manuali, nei log, in chat o in un modello di `web.config` copiato fra i siti. `web.config` non e versionato; `web.config.example` non contiene una `machineKey`.
+- La chiave che compare nella storia del repository (pubblico) e **bruciata**: non deve stare su nessun server. Il 09/12/2026 il PO l'ha sostituita sui quattro siti che la usavano (taikun, webaffare, pittureshabby, ndafood) con chiavi nuove e diverse.
+- **Quando si aggiorna il `web.config` di un sito si conserva la riga `machineKey` gia presente sul server** (nel modello standard cambiano la stringa di connessione e, ora, anche questa riga). Un `web.config` copiato da un altro sito o dal PC di sviluppo riporterebbe una chiave sbagliata o pubblica. Superamento previsto: `MACHINEKEY-CONFIG-SOURCE-1A` (chiave in un file a parte per sito, cosi il `web.config` standard si copia senza toccarla).
+- Nient'altro dipende dalla chiave: database, gestionale, dati salvati e password dei clienti non cambiano. Serve una chiave uguale su piu server solo se lo stesso sito gira su piu server (oggi no).
+
+**Come si genera e si cambia (sul server, come Amministratore).** Valori casuali da generatore crittografico: `validationKey` 64 byte (128 caratteri esadecimali, `validation="HMACSHA256"`), `decryptionKey` 32 byte (64 caratteri, `decryption="AES"`). Si copia prima il `web.config`, si sostituiscono i due valori nella riga esistente e si controlla che il sito risponda. Per generare una coppia nella sola console del server:
+
+```powershell
+$r=[Security.Cryptography.RandomNumberGenerator]::Create(); $v=New-Object byte[] 64; $d=New-Object byte[] 32; $r.GetBytes($v); $r.GetBytes($d); 'validationKey="' + (($v|%{$_.ToString('X2')}) -join '') + '" decryptionKey="' + (($d|%{$_.ToString('X2')}) -join '') + '"'
+```
+
+Per confrontare due chiavi si usa l'impronta (prime 16 cifre dello SHA-256 del valore in maiuscolo), mai il valore. **Effetti del cambio:** il sito si riavvia; i clienti collegati rientrano; un pagamento PayPal in corso in quei minuti e i link di conferma ordine degli ultimi 7 giorni non valgono piu; nessun dato si perde. **Quando cambiarla:** se compare fuori dal server (repository, chat, copia condivisa), se un server e stato violato, se lascia l'azienda chi l'ha vista.
