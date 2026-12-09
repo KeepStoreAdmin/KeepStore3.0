@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SEARCH-SUGGEST-REQUEST-INDEXER-1A — 09/12/2026 — SOURCE (suggerimenti di ricerca: parametri solo dalla query)
+
+**Esito: A. Livello L (alzato da S: filtri promo e campagna), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `search_suggest.aspx.vb` `SafeRequestValue` cadeva su `Request.Form` e `Request(key)`: sul LAB un cookie `q=monitor`, senza `q` nella query, faceva cercare «monitor»; anche `st`, `mr`, `pid`, `promo`, `mode` e il link «Vedi tutti» (`BuildCatalogUrl`) seguivano i cookie.
+**Fatto.** Il lettore usa solo `Request.QueryString(key)` (la pagina e solo GET, `:112`); `ks_recent` resta letto per nome. Harness: cookie, GET con corpo di modulo (`_form` per riflessione) e `Request.Params` con precondizioni; controllo di forma del lettore senza commenti.
+**Prove.** Rosso prima (R01), 686 controlli verdi, 5 mutanti rossi (Request(key), Form, Params, Cookies, ServerVariables); LAB: cookie `q`/`st`/`pid` senza query -> query vuota e link `articoli.aspx`; `q=monitor` in query invariato.
+**Revisioni.** ChatGPT: il ramo Form non e morto (GET con corpo), livello L, oracolo incompleto (accolti); controllo su tutto il sito (rimandato). Opus: link «Vedi tutti» contaminato, `Catch` che nasconde mutanti, controllo limitato alla funzione (accolti); ServerVariables nel test (scartato).
+**Limiti.** Un alias di `Request` sfugge al controllo di forma; altre pagine: riga REQUEST-INDEXER-GATE-1A. Da pubblicare: `search_suggest.aspx.vb`.
+
 ## LAB-SITE-WRITERS-1A — 09/12/2026 — TOOLS (lucchetto comune per i test che riscrivono il sito LAB)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Su 277 `Tools/Test-*.ps1`, 46 riscrivono il sito LAB: 15 test (piu `Test-ExportFeedExamples.Site.ps1`, incluso) lo facevano senza il lucchetto comune, 4 dei feed solo col loro mutex; Repair e SqlParams ripristinavano nel `finally` anche senza mutex.

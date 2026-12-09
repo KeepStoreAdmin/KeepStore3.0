@@ -138,6 +138,13 @@ fs.writeFileSync(process.argv[3],JSON.stringify(results),'utf8');
         }
         if(-not [regex]::Match($webSource,'(?s)Private Function BuildGuided2Result\(.*?\r?\n    End Function').Value.Contains('" LIMIT 97"')){throw 'SEARCH_SUGGEST_GUIDED2_LIMIT_SHAPE'}
         Write-Output 'SEARCH_SUGGEST_SINGLE_QUERY_SHAPE=PASS'
+        # SEARCH-SUGGEST-REQUEST-INDEXER-1A: i parametri si leggono solo dalla query (niente modulo, cookie, Params, Item, variabili del server).
+        $reader=[regex]::Match($webSource,'(?s)Private Function SafeRequestValue\(.*?\r?\n    End Function').Value
+        if(-not $reader){throw 'SEARCH_SUGGEST_REQUEST_READER_MISSING'}
+        $reader=(@($reader -split '\r?\n' | Where-Object { $_ -notmatch "^\s*'" }) -join [Environment]::NewLine)   # righe di commento escluse
+        if(-not $reader.Contains('Request.QueryString(key)')){throw 'SEARCH_SUGGEST_REQUEST_READER_NOT_QUERY'}
+        if([regex]::IsMatch($reader,'(?i)Request\s*\(|\.Form\b|\.Params\b|\.Item\b|\.Cookies\b|ServerVariables')){throw 'SEARCH_SUGGEST_REQUEST_READER_OTHER_SOURCE'}
+        Write-Output 'SEARCH_SUGGEST_REQUEST_READER_SHAPE=PASS'
     }
     if($BaselineCandidate){Write-Output 'SEARCH_SUGGEST_CANDIDATE_REPRODUCTION=PASS'}else{Write-Output 'SEARCH_SUGGEST_SYNTHETIC_SUITE=PASS'}
 } finally {

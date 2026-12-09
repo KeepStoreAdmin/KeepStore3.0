@@ -1234,9 +1234,9 @@ Partial Public Class search_suggest
     Private Function SafeRequestValue(ByVal key As String) As String
         If String.IsNullOrWhiteSpace(key) OrElse Request Is Nothing Then Return String.Empty
         Try
+            ' SEARCH-SUGGEST-REQUEST-INDEXER-1A: solo la query (pagina solo GET). Request(key) cercava anche
+            ' nei cookie (anche del dominio padre) e Request.Form nel corpo di un GET: non sono parametri.
             Dim value As String = Request.QueryString(key)
-            If value Is Nothing Then value = Request.Form(key)
-            If value Is Nothing Then value = Request(key)
             Return If(value, String.Empty)
         Catch
             Return String.Empty

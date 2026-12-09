@@ -37,6 +37,7 @@ Public Module SearchSuggestCommercialContextHarness
                 Run()
                 RunRev1(False)
                 RunGuided(If(args.Length > 1, args(1), String.Empty))
+                RunRequestSource()
             End If
             Console.WriteLine("SEARCH_SUGGEST_ASSERTIONS=" & passed)
             Console.WriteLine("SQL_EXECUTED_ON_MYSQL=NO; REAL_ACCOUNT_LOGIN=NO; DATABASE_CONNECTIONS=0")
@@ -281,6 +282,51 @@ Private Sub RunGuided(ByVal payloadPath As String)
         If Not String.IsNullOrEmpty(payloadPath) Then
             File.WriteAllText(payloadPath, New System.Web.Script.Serialization.JavaScriptSerializer().Serialize(samples), New System.Text.UTF8Encoding(False))
         End If
+    End Sub
+
+    ' SEARCH-SUGGEST-REQUEST-INDEXER-1A: i parametri arrivano solo dalla query (la pagina e solo GET), mai da cookie o variabili del server.
+    Private Sub RunRequestSource()
+        Dim cookies As String()() = {New String() {"q", "monitor"}, New String() {"limit", "9"}, New String() {"recent", "120,121"},
+            New String() {"st", "7"}, New String() {"ct", "8"}, New String() {"tp", "9"}, New String() {"gr", "10"}, New String() {"sg", "11"},
+            New String() {"mr", "12"}, New String() {"pid", "13"}, New String() {"inpromo", "1"}, New String() {"promo", "1"},
+            New String() {"refurbished", "1"}, New String() {"ricondizionato", "1"}, New String() {"mode", "guided"}}
+        Dim ctx = Context(2, 7, False, "limit=3")
+        For Each pair As String() In cookies
+            ctx.Request.Cookies.Add(New HttpCookie(pair(0), pair(1)))
+        Next
+        ctx.Request.Cookies.Add(New HttpCookie("ks_recent", "120"))
+        Assert(ctx.Request("q") = "monitor" AndAlso ctx.Request("st") = "7" AndAlso ctx.Request.Params("q") = "monitor", "R00 fixture: i cookie sono visibili a Request(key) e Request.Params")
+        Dim page = Endpoint(MakeSupport(ctx))
+        For Each pair As String() In cookies
+            If pair(0) = "limit" Then Continue For
+            Assert(CStr(Invoke(page, "SafeRequestValue", pair(0))) = String.Empty, "R01 cookie " & pair(0) & " non letto come parametro")
+        Next
+        Assert(CStr(Invoke(page, "SafeRequestValue", "limit")) = "3", "R02 query limit prevale sul cookie")
+        Dim filters = Invoke(page, "ReadFilters")
+        Dim t As Type = filters.GetType()
+        For Each name As String In New String() {"SettoreId", "CategoriaId", "TipologiaId", "GruppoId", "SottoGruppoId", "MarcaId", "CampaignId"}
+            Assert(CInt(t.GetProperty(name).GetValue(filters, Nothing)) = 0, "R03 filtro " & name & " non preso dal cookie")
+        Next
+        Assert(Not CBool(t.GetProperty("SoloPromo").GetValue(filters, Nothing)) AndAlso Not CBool(t.GetProperty("SoloRicondizionati").GetValue(filters, Nothing)), "R04 promo e ricondizionati non presi dal cookie")
+        Assert(String.IsNullOrEmpty(CStr(t.GetProperty("Mode").GetValue(filters, Nothing))), "R05 modalita non presa dal cookie")
+        Assert(CStr(Invoke(page, "BuildCatalogUrl", String.Empty, filters)) = "articoli.aspx", "R08 link Vedi tutti senza parametri presi dai cookie")
+        Assert(CStr(Invoke(page, "ReadCookieValue", "ks_recent")) = "120", "R09 il cookie dei recenti resta letto per nome")
+        Dim both = Context(2, 7, False, "q=abc&st=5")
+        both.Request.Cookies.Add(New HttpCookie("q", "zzz"))
+        both.Request.Cookies.Add(New HttpCookie("st", "6"))
+        Dim page2 = Endpoint(MakeSupport(both))
+        Assert(CStr(Invoke(page2, "SafeRequestValue", "q")) = "abc", "R06 la query resta la fonte del testo")
+        Dim filters2 = Invoke(page2, "ReadFilters")
+        Assert(CInt(filters2.GetType().GetProperty("SettoreId").GetValue(filters2, Nothing)) = 5, "R07 la query resta la fonte dei filtri")
+        Dim body = Context(2, 7, False, "limit=3")
+        Dim formField As FieldInfo = GetType(HttpRequest).GetField("_form", BindingFlags.NonPublic Or BindingFlags.Instance)
+        Assert(formField IsNot Nothing, "R10 fixture: campo del modulo disponibile")
+        formField.SetValue(body.Request, HttpUtility.ParseQueryString("q=fromBody&st=9&pid=13"))
+        Assert(body.Request.HttpMethod = "GET" AndAlso body.Request.Form("q") = "fromBody" AndAlso body.Request("q") = "fromBody", "R11 fixture: GET con corpo di modulo visibile a Form e Request(key)")
+        Dim page3 = Endpoint(MakeSupport(body))
+        Assert(CStr(Invoke(page3, "SafeRequestValue", "q")) = String.Empty, "R12 corpo del modulo non letto come parametro")
+        Dim filters3 = Invoke(page3, "ReadFilters")
+        Assert(CInt(filters3.GetType().GetProperty("SettoreId").GetValue(filters3, Nothing)) = 0 AndAlso CInt(filters3.GetType().GetProperty("CampaignId").GetValue(filters3, Nothing)) = 0, "R13 filtri non presi dal corpo del modulo")
     End Sub
 
     Private Sub RunRev1(ByVal candidate As Boolean)
