@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LOGOUT-QUERY-VALIDATION-1A — 09/12/2026 — SOURCE (l'uscita funziona anche con una query sporca)
+
+**Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Misurato sul LAB: `logout.aspx?x=<script>` (o `&#`) andava a `InternalError` prima di `PreInit` e PROVA restava collegato, anche con «Resta collegato».
+**Fatto.** `logout.aspx.vb` sostituisce `ProcessRequest`: con una query (letta da `Request.Url.Query`, senza convalida) 303 a `logout.aspx` senza query, no-store, poi `SignOut` del dispositivo e chiusura della sessione; senza query `MyBase` come prima.
+**Prove.** `Test-LogoutQueryValidation` (LAB, guardia, in `Test-LabSiteGuard`): GET, HEAD e POST con query sporche e pulite, con e senza dispositivo (controllo positivo prima, rigiocato dopo), 303 senza corpo con no-store e noindex, utente uscito; 5 mutanti uccisi per la causa giusta (file della base, senza uscita, senza sessione, senza dispositivo, senza no-store).
+**Revisioni.** ChatGPT: oracolo debole (falso «uscito», mutante equivalente, precondizioni), no-store (accolti); H2 scartata. Opus: no-store CONSIGLIATO (noindex resta da `Global.asax`), mutanti che non compilano, test nella guardia (accolti); `ExpireSessionCookie` rimandato.
+**Limiti.** POST con corpo sporco senza query resta alla pagina di errore; la revoca del dispositivo resta come prima (non garantita se l'azienda non si risolve). Uscita via GET: riga `LOGOUT-POST-ONLY-1A`.
+
 ## LAB-PROVA-READERS-1A — 09/12/2026 — SOURCE (anche chi entra come PROVA usa il lucchetto comune)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Sedici test usavano l'account PROVA (login, browser, preferiti, carrello, descrizioni di vettori e pagamenti, file del sito) senza il lucchetto comune: un loro login poteva cadere mentre un altro test cambiava l'account, e `Test-WishlistGroupBy` cancellava e reinseriva le righe dei preferiti che altri test avevano appena scritto.

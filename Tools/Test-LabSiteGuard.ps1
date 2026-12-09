@@ -242,6 +242,7 @@ $accountWriters = [ordered]@{
     'Test-EmailChangeRevokesResetCodes.ps1' = @{ Args = @('-SkipMutants'); Own = '' }
     'Test-HomeDealProgress.ps1' = @{ Args = @('-SkipMutants', '-SkipBrowser'); Own = '' }
     'Test-LoginSessionRenew.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
+    'Test-LogoutQueryValidation.ps1' = @{ Args = @(); Own = 'files' }
     'Test-NewsletterRegistration.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-PasswordChangeRevokesResetCodes.ps1' = @{ Args = @('-SkipMutants'); Own = 'labOwnFiles' }
     'Test-PrivatePagesNoStore.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
