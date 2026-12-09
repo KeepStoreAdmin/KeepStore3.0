@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## REQUEST-INDEXER-GATE-1A — 09/12/2026 — TOOLS (gate CI: nessuna lettura mista dei parametri nel sito)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Resto di SEARCH-SUGGEST-REQUEST-INDEXER-1A: il controllo di forma proteggeva solo `SafeRequestValue`; nel resto del sito nulla impediva di tornare a `Request(key)` o `Request.Params` (leggono anche cookie e variabili del server). Oggi 0 usi.
+**Fatto.** `Tools/Test-RequestIndexerGate.ps1`, gate `REQUEST_INDEXER` in `Invoke-KeepStoreCiGates.ps1` prima di PRECOMPILE, con i casi in memoria (circa 3 s). Regole R1-R5 (indicizzatore, `.Params`/`.Item`, `!`, `Unvalidated`, `With`), anche per `req` e nomi tra `[ ]`; file versionati `.vb .aspx .ascx .master .ashx .asmx .asax` fuori da `Tools/`; si tolgono solo le righe di commento intere dei `.vb` senza `<%=`.
+**Prove.** 30 casi rossi/verdi attesi (11 rossi con la bozza), filtro dei file con 12 percorsi, almeno un file per estensione, albero vero verde (349 file), 6 mutazioni dell'implementazione rosse (solo `.vb`, senza R2, senza `(?i)`, taglio in coda, senza `[ ]`, senza R5).
+**Revisioni.** ChatGPT: taglio dei commenti che nasconde codice (XML literal, `"<%--"` in un handler), nomi tra `[ ]`, oracolo che salta il filtro (accolti); `Unvalidated.Params` (non esiste). Opus: parametri `req As HttpRequest`, `With Request`, minimo per estensione (accolti); Roslyn assente, nessun rischio da stringhe interpolate.
+**Limiti.** Controllo testuale: alias con altri nomi, `CallByName` e riflessione non visti; commenti in coda e stringhe con `Request(` sono falsi positivi a fail chiuso. Nessun file da pubblicare.
+
 ## SEARCH-SUGGEST-REQUEST-INDEXER-1A — 09/12/2026 — SOURCE (suggerimenti di ricerca: parametri solo dalla query)
 
 **Esito: A. Livello L (alzato da S: filtri promo e campagna), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `search_suggest.aspx.vb` `SafeRequestValue` cadeva su `Request.Form` e `Request(key)`: sul LAB un cookie `q=monitor`, senza `q` nella query, faceva cercare «monitor»; anche `st`, `mr`, `pid`, `promo`, `mode` e il link «Vedi tutti» (`BuildCatalogUrl`) seguivano i cookie.
