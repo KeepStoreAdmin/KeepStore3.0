@@ -7,6 +7,8 @@ param([switch]$SkipMutants)
 # rel senza opener e con noopener su _blank. (A) prova unitaria con la grammatica dell'uscita. (B) sorgente. (C) mutanti.
 # PDP-DESCRIPTION-CLASS-IMG-1A: class tolto; img con contratto proprio (icone si/no riconosciute sul percorso esatto, relativo stretto, base
 # dell'applicazione), ogni altra immagine tolta; link rimasto vuoto non scritto. Mutanti anche su questo contratto.
+# ICECAT-ASSETS-MOVE-1A: le icone stanno in Public/assets/images/icecat (6 file spostati con git mv, blob invariati); B5 ogni destinazione degli
+# alias e un file versionato di quella cartella, B6 Images/icecat non e piu versionata, B7 i 6 file hanno i blob originali (indice Git, mai il disco).
 # Nessuna rete, nessun database. Solo ASCII (Windows PowerShell 5.1).
 
 $ErrorActionPreference = 'Stop'
@@ -47,7 +49,20 @@ function Get-SourceFailures($s) {
     $page = (($s.page -split "`n") | Where-Object { $_ -notmatch "^\s*'" }) -join "`n"
     if ($page -match 'SanitizeHtmlAllowBasic|RemoveScriptBlocks|Function NormalizeDescriptionHtml') { $f.Add('B3 articolo.aspx.vb non ha piu un filtro proprio della descrizione') }
     if (([regex]::Matches($page, 'KeepStoreDescriptionHtml\.NormalizeDescription\(longValue\)')).Count -ne 2) { $f.Add('B4 i due chiamanti di articolo.aspx.vb usano KeepStoreDescriptionHtml.NormalizeDescription(longValue)') }
+    $dest = @([regex]::Matches($code, 'New String\(\) \{"([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
+    if ($dest.Count -ne 2) { $f.Add('B5 due destinazioni degli alias delle icone (trovate ' + $dest.Count + ')') }
+    foreach ($d in $dest) { if (-not $d.StartsWith('Public/assets/images/icecat/') -or -not $tracked.ContainsKey($d)) { $f.Add('B5 destinazione non versionata nella nuova cartella: ' + $d) } }
     return $f
+}
+
+# Indice Git (mai il disco): un residuo locale non conta, una cartella vuota non esiste per Git.
+$tracked = @{}
+foreach ($line in @(& git -C $repo ls-files -s -- 'Public/assets/images/icecat')) { $parts = ([string]$line) -split '\s+', 4; if ($parts.Count -eq 4) { $tracked[$parts[3]] = $parts[1] } }
+$oldTracked = @(& git -C $repo ls-files -- 'Images/icecat')
+$expectedBlobs = [ordered]@{
+    'Public/assets/images/icecat/bk.jpg' = '761723201f653aaf8a178e76e48d71113de03baa'; 'Public/assets/images/icecat/bk2.jpg' = '4ee56ee96f056fa28663e3b22e3d8b7bd4c41aca'
+    'Public/assets/images/icecat/bk3.jpg' = 'dd8c7084c8a222cea2fba652e6fe3143d07a324a'; 'Public/assets/images/icecat/bk4.jpg' = '2b4ebc3c1cc7382dd598ddf855289c9f364eebfd'
+    'Public/assets/images/icecat/no.png' = '4844a834d0c9e7b221dfc26d7bbf0016676a5a8b'; 'Public/assets/images/icecat/yes.png' = '050918e66969bdb94054399c21727167d721e86e'
 }
 
 try {
@@ -61,6 +76,11 @@ try {
     }
     Write-Host '(B) sorgente'
     $sf = @(Get-SourceFailures $src); foreach ($x in $sf) { Add-Failure $x }; if ($sf.Count -eq 0) { Write-Host '  ok   B controlli sul sorgente' }
+    if ($oldTracked.Count -gt 0) { Add-Failure ('B6 Images/icecat ancora versionata: ' + ($oldTracked -join ', ')) } else { Write-Host '  ok   B6 Images/icecat non versionata' }
+    $blobFail = 0
+    foreach ($k in $expectedBlobs.Keys) { if ($tracked[$k] -ne $expectedBlobs[$k]) { Add-Failure ('B7 ' + $k + ' manca o ha un contenuto diverso'); $blobFail++ } }
+    if ($tracked.Count -ne $expectedBlobs.Count) { Add-Failure ('B7 file nella nuova cartella: ' + $tracked.Count + ' invece di ' + $expectedBlobs.Count); $blobFail++ }
+    if ($blobFail -eq 0) { Write-Host '  ok   B7 sei file con i blob originali' }
 
     $mutants = @(
         @('uscita-innerhtml', 'Return output.ToString()', 'Return doc.DocumentNode.InnerHtml'),
@@ -80,6 +100,12 @@ try {
         @('alt-come-testo', 'If source Is Nothing Then Return', 'If source Is Nothing Then output.Append(HttpUtility.HtmlEncode(node.GetAttributeValue("alt", ""))) : Return'),
         @('alt-predefinito-tolto', 'defaultAlt = entry(1)', 'defaultAlt = Nothing'),
         @('secondo-src', "raw = If(attribute.Value, String.Empty)`n                Exit For", 'raw = If(attribute.Value, String.Empty)'),
+        @('destinazione-si-vecchia', '"Public/assets/images/icecat/yes.png"', '"Images/icecat/yes.png"'),
+        @('destinazione-no-vecchia', '"Public/assets/images/icecat/no.png"', '"Images/icecat/no.png"'),
+        @('destinazione-inesistente', '"Public/assets/images/icecat/yes.png"', '"Public/assets/images/icecat/yes2.png"'),
+        @('si-no-scambiati', '{"/images/icecat/yes.png", New String() {"Public/assets/images/icecat/yes.png"', '{"/images/icecat/yes.png", New String() {"Public/assets/images/icecat/no.png"'),
+        @('alias-relativo-tolto', 'If ImageAliases.TryGetValue(If(decoded.StartsWith(', 'If False AndAlso ImageAliases.TryGetValue(If(decoded.StartsWith('),
+        @('doppia-barra-come-alias', 'If(decoded.StartsWith("/", StringComparison.Ordinal), decoded, "/" & decoded)', '"/" & decoded.TrimStart("/"c)'),
         @('link-vuoto-scritto', 'If tag = "a" AndAlso inner.ToString().Trim().Length = 0 Then Return', 'If False Then Return'),
         @('noopener-tolto', 'If isBlank AndAlso isLink AndAlso Not relTokens.Contains("noopener") Then relTokens.Add("noopener")', 'If False Then relTokens.Add("noopener")'),
         @('opener-tenuto', 'relTokens.RemoveAll(Function(t) String.Equals(t, "opener", StringComparison.OrdinalIgnoreCase))', 'relTokens.RemoveAll(Function(t) False)'),

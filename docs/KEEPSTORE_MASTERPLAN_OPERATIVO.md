@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## ICECAT-ASSETS-MOVE-1A — 09/12/2026 — SOURCE (icone della descrizione in Public/assets/images/icecat)
+
+**Esito: A. Livello S, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta del PO: spostare `Images/icecat` in `Public/assets/images`. La cartella la usava solo il filtro della PR 822.
+**Fatto.** `git mv` dei 6 file (blob invariati); nel filtro cambia la destinazione dei due alias (la chiave, percorso dei dati, resta) e gli alias valgono anche per `Images/icecat/yes.png`/`no.png` relativi o radicati (`//` resta host esterno, tolta).
+**Prove.** `Test-DescriptionHtml`: 88 casi, B5 destinazioni versionate, B6 `Images/icecat` non versionata, B7 sei blob originali (indice Git), 28 mutanti uccisi; LAB: scheda 9946 con `/Public/assets/images/icecat/no.png`, i tre file 200.
+**Revisioni.** ChatGPT: tenere i 6 file (H2 scartata), ordine di pubblicazione, oracolo sui blob (accolti). Opus: la riga R del manifest di rilascio chiede di togliere la vecchia cartella, in conflitto con la copia promessa: deciso dal PO, si toglie subito; alias relativi (accolto).
+**Limiti.** Pubblicare prima la cartella nuova, poi il `.vb`, poi togliere `Images/icecat`. I feed perdono le icone si/no finche non si chiude `FEED-DESCRIPTION-IMAGES-1A`.
+
 ## PDP-DESCRIPTION-CLASS-IMG-1A — 09/12/2026 — SOURCE (descrizione: niente classi del tema, icone si/no di nuovo visibili)
 
 **Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** LAB (copia del 07/12): 17 descrizioni con classi di fornitori (nessuna con stile del sito); 599 descrizioni con 9.669 immagini `http://` esterne, 9.639 sono le icone `/Images/icecat/yes.png`/`no.png` (dentro `<td>`, `alt` vuoto) bloccate dalla CSP: il cliente vedeva celle vuote.

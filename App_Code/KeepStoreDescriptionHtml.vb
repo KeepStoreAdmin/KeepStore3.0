@@ -21,8 +21,8 @@ Imports HtmlAgilityPack
 ' PDP-DESCRIPTION-CLASS-IMG-1A:
 ' - class non piu ammesso: le classi del tema (stretched-link, position-fixed, w-100 h-100) potevano coprire la pagina;
 ' - img con un contratto proprio, deciso prima di scrivere il tag (href invariato): le icone si/no delle tabelle delle caratteristiche, riconosciute sul
-'   percorso esatto /Images/icecat/yes.png o no.png di qualunque host (la CSP blocca l'host esterno, il sito ha gli stessi file), diventano l'asset del
-'   sito con alt Si/No se vuoto; un percorso relativo e ammesso solo se stretto (lettere, cifre, - _ . ( ), nessun punto nei segmenti intermedi, ultimo
+'   percorso esatto /Images/icecat/yes.png o no.png di qualunque host (la CSP blocca l'host esterno) o relativo, diventano l'asset del sito
+'   Public/assets/images/icecat (ICECAT-ASSETS-MOVE-1A: la vecchia cartella Images/icecat non c'e piu) con alt Si/No se vuoto; un percorso relativo e ammesso solo se stretto (lettere, cifre, - _ . ( ), nessun punto nei segmenti intermedi, ultimo
 '   segmento png/jpg/jpeg/gif/webp: mai una pagina come logout.aspx). L'URL scritto parte sempre dalla base dell'applicazione (PathInfo). Ogni altra
 '   immagine si toglie per intero, senza testo; un link rimasto vuoto non si scrive.
 ' Prova: Tools\Test-DescriptionHtml.ps1.
@@ -49,8 +49,8 @@ Public NotInheritable Class KeepStoreDescriptionHtml
 
     ' Icone riconosciute: percorso esatto (minuscolo) -> asset del sito (relativo alla base dell'applicazione) e testo alternativo se manca.
     Private Shared ReadOnly ImageAliases As New Dictionary(Of String, String())(StringComparer.Ordinal) From {
-        {"/images/icecat/yes.png", New String() {"Images/icecat/yes.png", "S" & ChrW(236)}},
-        {"/images/icecat/no.png", New String() {"Images/icecat/no.png", "No"}}
+        {"/images/icecat/yes.png", New String() {"Public/assets/images/icecat/yes.png", "S" & ChrW(236)}},
+        {"/images/icecat/no.png", New String() {"Public/assets/images/icecat/no.png", "No"}}
     }
 
     Private Shared ReadOnly ImageExtensions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"png", "jpg", "jpeg", "gif", "webp"}
@@ -167,6 +167,12 @@ Public NotInheritable Class KeepStoreDescriptionHtml
             If Not ImageAliases.TryGetValue(key, entry) Then Return Nothing
             defaultAlt = entry(1)
             Return appBase & entry(0)
+        End If
+        ' Le stesse icone scritte con un percorso relativo (Images/icecat/yes.png o /Images/icecat/yes.png): la vecchia cartella non esiste piu.
+        Dim relativeEntry As String() = Nothing
+        If ImageAliases.TryGetValue(If(decoded.StartsWith("/", StringComparison.Ordinal), decoded, "/" & decoded).ToLowerInvariant(), relativeEntry) Then
+            defaultAlt = relativeEntry(1)
+            Return appBase & relativeEntry(0)
         End If
         Return SafeRelativeImage(decoded, appBase)
     End Function
