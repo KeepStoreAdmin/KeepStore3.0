@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LAB-PROVA-READERS-1A — 09/12/2026 — SOURCE (anche chi entra come PROVA usa il lucchetto comune)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Sedici test usavano l'account PROVA (login, browser, preferiti, carrello, descrizioni di vettori e pagamenti, file del sito) senza il lucchetto comune: un loro login poteva cadere mentre un altro test cambiava l'account, e `Test-WishlistGroupBy` cancellava e reinseriva le righe dei preferiti che altri test avevano appena scritto.
+**Fatto.** Guardia `Enter-LabSiteTest` prima di ogni fotografia, scrittura, richiesta o browser in `Test-CatalogDownload*` (3), `Test-LoginSessionRenew`, `Test-PrivatePagesNoStore`, `Test-SessionTimeoutPages` (prima della chiusura dei browser di prova), `Test-WishlistGroupBy` (tre file), `Test-WishlistPriceDisplay`, `Test-CartShippingNumericRead` (anche `ordine.aspx`), nei due DealProgress e nei cinque con `-Lab` (`Test-CartMethodNames`, `Test-Wishlist*`), prima di caricare l'helper (nessuna cartella temporanea lasciata).
+**Oracolo piu severo.** `Test-LabSiteGuard`: guardia solo nei rami ammessi (mai in `if ($false)`, cicli, funzioni, try), browser e chiusura dei browser e funzioni che riscrivono il sito contano come accessi al LAB, variabile dei file propri controllata; 28 test (compreso `Test-CookieValidationSite`), 226 mutanti respinti; la parte `-Lab` lancia solo i test con la guardia verde e confronta anche preferiti, carrello, vettori, pagamenti, pagine di prova e browser aperti: 27 escono con LAB_BUSY (`Test-AuthAttemptLimit` fermo prima per B8), impronta uguale.
+**Revisioni.** ChatGPT e Opus concordi: perimetro da 10 a 16 (sei test col browser entrano come PROVA attraverso l'helper), oracolo permissivo (4 falsi negativi), parte `-Lab` senza vincolo (Opus). Scartata l'esclusione di `Test-PrivatePagesNoStore` dalla prova dal vivo: con la guardia verde esce prima di toccare il sito.
+**Limiti.** Runner (BASELINE per ogni uscita non zero, test con `-Lab` resi esclusivi) e altri scrittori del sito in coda (LAB-TEST-TOOLING-1A, LAB-SITE-WRITERS-1A); l'impronta finale non vede modifiche transitorie poi ripristinate.
+
 ## COOKIE-VALIDATION-SITE-1A — 09/12/2026 — SOURCE (un cookie sporco non blocca piu il sito)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Con un cookie `ksprobe=<script>` ogni pagina con sessione andava su `InternalError` (pila: `ValidateCookieCollection <- SessionIDManager.GetSessionID`, convalida 4.0). Bastava un cookie di terzi sul dominio.

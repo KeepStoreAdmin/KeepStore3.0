@@ -189,6 +189,9 @@ function Get-CatalogCards([string]$html) {
 }
 
 if (-not $SkipLab) {
+    # LAB-PROVA-READERS-1A: lucchetto comune prima di ogni accesso al LAB, al browser o ai file del sito (anche chi entra come PROVA senza cambiarlo)
+    . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest)) { exit 1 }
     . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
     try {
         # ambito fiscale corretto, calcolato qui: l'azienda dell'host e le aziende con la stessa partita IVA valida (11 cifre, non tutta zeri, cifra di controllo)

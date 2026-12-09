@@ -68,6 +68,10 @@ $sourceFailed = ($fail.Count -gt 0)
 
 # ---------- (B) sito LAB ----------
 foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $SitePath $f))) { Write-Host ('CART_SHIPPING_NUMERIC FAIL: cartella del sito LAB non trovata: ' + $SitePath); exit 1 } }
+$labOwnFiles = $files + @('ordine.aspx')
+# LAB-PROVA-READERS-1A: lucchetto comune prima di ogni accesso al LAB, al browser o ai file del sito (anche chi entra come PROVA senza cambiarlo)
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $labOwnFiles -SiteRoot $SitePath)) { exit 1 }
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
 

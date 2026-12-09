@@ -20,6 +20,9 @@ function Get-Text([byte[]]$bytes) { $o = 0; if ($bytes.Length -ge 3 -and $bytes[
 # la cartella deve essere la copia LAB, mai la copia di lavoro
 $siteFull = [IO.Path]::GetFullPath($SitePath).TrimEnd('\')
 if ($siteFull -notmatch '(?i)\\KeepStoreRegOrderLab-[^\\]+\\site$' -or $siteFull -ieq [IO.Path]::GetFullPath($root).TrimEnd('\') -or -not (Test-Path -LiteralPath (Join-Path $siteFull 'Page.master'))) { Write-Host ('SESSION_TIMEOUT FAIL: cartella del sito LAB non valida: ' + $SitePath); exit 1 }
+# LAB-PROVA-READERS-1A: lucchetto comune prima di ogni accesso al LAB, al browser o ai file del sito (anche chi entra come PROVA senza cambiarlo)
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $base = 'https://www.taikun.it:18843'
 function Write-Site([string]$rel, [byte[]]$bytes) { $p = Join-Path $siteFull $rel; if (-not (Test-Path -LiteralPath $p) -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($p)) -ne [Convert]::ToBase64String($bytes)) { [IO.File]::WriteAllBytes($p, $bytes) } }

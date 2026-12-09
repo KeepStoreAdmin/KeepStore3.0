@@ -64,6 +64,9 @@ if ($failures.Count -eq 0) {
 
 if ($Lab) {
     $root = $repoRoot; $utf8 = New-Object Text.UTF8Encoding($false)
+    # LAB-PROVA-READERS-1A: lucchetto comune prima di ogni accesso al LAB, al browser o ai file del sito (anche chi entra come PROVA senza cambiarlo)
+    . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+    if (-not (Enter-LabSiteTest)) { exit 1 }
     . (Join-Path $repoRoot 'Tools\KeepStoreLabSiteHttp.ps1')
     . (Join-Path $repoRoot 'Tools\KeepStoreBrowserDriver.ps1')
     $uid = 5630; $loginId = 2154; $listino = 7

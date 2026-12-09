@@ -14,6 +14,10 @@ if ($SitePath -notmatch '^C:\\Temp\\KeepStoreRegOrderLab-[0-9]+\\site$') { Write
 $rel = 'wishlist.aspx.vb'
 $sitePage = Join-Path $SitePath $rel
 if (-not (Test-Path -LiteralPath $sitePage)) { Write-Host ('WISHLIST_GROUPBY FAIL: pagina non trovata nel sito LAB: ' + $sitePage); exit 1 }
+$labOwnFiles = @($rel, 'wishlist.aspx', 'App_Code\KeepStoreWishlistPriceDisplay.vb')
+# LAB-PROVA-READERS-1A: lucchetto comune prima di ogni accesso al LAB, al browser o ai file del sito (anche chi entra come PROVA senza cambiarlo)
+. (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
+if (-not (Enter-LabSiteTest -OwnFiles $labOwnFiles -SiteRoot $SitePath)) { exit 1 }
 $repoBytes = [IO.File]::ReadAllBytes((Join-Path $root $rel)); $origBytes = [IO.File]::ReadAllBytes($sitePage)
 # la pagina usa anche wishlist.aspx e App_Code\KeepStoreWishlistPriceDisplay.vb (WISHLIST-PRICE-DISPLAY-1A): vanno sul sito LAB insieme e poi si rimettono
 $extra = @('wishlist.aspx', 'App_Code\KeepStoreWishlistPriceDisplay.vb'); $extraOrig = @{}
