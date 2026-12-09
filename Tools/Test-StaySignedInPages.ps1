@@ -207,7 +207,7 @@ $mutants = @(
     @{ Id = 'M24_LOGOUT_REVOKE_BEFORE_CLEAR'; File = 'web'; Old = '            ClearCookie(context)' + "`r`n" + '            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(context)' + "`r`n" + '            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return'; New = '            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(context)' + "`r`n" + '            If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return' + "`r`n" + '            ClearCookie(context)' },
     @{ Id = 'M25_PASSWORD_NEEDS_KEY'; File = 'web'; Old = '            KeepStoreStaySignedIn.RevokeAllForLogin(ConnectionText(), loginId, "password")'; New = '            If IsEnabled() Then KeepStoreStaySignedIn.RevokeAllForLogin(ConnectionText(), loginId, "password")' },
     @{ Id = 'M26_FRESH_SIGN_IN_OFF'; File = 'web'; Old = '        Return SessionFlag(context, RestoredSessionKey)'; New = '        Return False' },
-    @{ Id = 'M27_LOGOUT_IN_LOAD'; File = 'logout'; Old = 'Handles Me.PreInit'; New = 'Handles Me.PreRender' },
+    @{ Id = 'M27_LOGOUT_NO_DEVICE'; File = 'logout'; Old = '        KeepStoreStaySignedInWeb.SignOut(context)'; New = "        ' tolto" },
     @{ Id = 'M28_PASSWORD_NO_REVOKE'; File = 'passPage'; Old = '                KeepStoreStaySignedInWeb.PasswordChanged(HttpContext.Current, loginIdValue)' + "`r`n"; New = '' },
     @{ Id = 'M29_BOX_ALWAYS_VISIBLE'; File = 'login'; Old = 'phStaySignedIn.Visible = KeepStoreStaySignedInWeb.IsActive()'; New = 'phStaySignedIn.Visible = True' },
     @{ Id = 'M30_BOX_IGNORED'; File = 'login'; Old = 'phStaySignedIn.Visible AndAlso chkStaySignedIn.Checked)'; New = 'True)' },

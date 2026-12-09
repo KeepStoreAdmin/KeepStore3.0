@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## LOGOUT-POST-ONLY-1A — 09/12/2026 — SOURCE (uscita solo con POST e gettone)
+
+**Esito: A. Livello L (autenticazione), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Ogni GET a `logout.aspx` faceva uscire (sessione e dispositivo ricordato): con il cookie di sessione SameSite=Lax bastava un link o un rinvio da un altro sito.
+**Fatto.** `Page.master`: form `ksLogoutForm` dopo `form1` col solo `csrfToken` della sessione; «Esci» della barra, riquadro «Esci» di `myaccount` e conferma di `logout.aspx` sono `<button form="ksLogoutForm">` senza `onclick`. `logout.aspx.vb`: POST con gettone valido = 303 no-store e uscita; gettone assente o errato = 303 senza uscita; GET/HEAD con query = 303 senza uscita; altri metodi 405; la pagina chiede conferma (accesso o dispositivo ricordato). CSS dei pulsanti come i link.
+**Prove.** Rosso prima; `Test-LogoutPostOnly.ps1` sul LAB 27 controlli (GET/HEAD/PUT/DELETE, POST senza gettone, errato, di un'altra sessione, valido con query e corpo sporchi, solo dispositivo, anonimo; browser: Invio in `password.aspx`, Esci dopo una convalida fallita, riquadro, conferma); mutanti m1-m5 rossi; StaySignedInPages 48 mutanti, AccountTiles, QaBrowser1B verdi.
+**Revisioni.** ChatGPT e Opus: il gettone stava fuori da `form1` e un pulsante di `form1` sarebbe diventato quello di Invio e bloccato dalla convalida (accolto il form dedicato); ordine metodo-query, due stati della pagina, CSS anche in `tenant-accent.css` (accolti); controllo Origin sul POST (rimandato).
+**Limiti.** m6 equivalente (ordine non osservabile); browser senza attributo `form` non escono; revoca come prima. Da pubblicare: `logout.aspx`, `logout.aspx.vb`, `Page.master`, `Page.master.vb`, `AccountSidebar.ascx` e `.vb`, `App_Code/KeepStoreAccountTiles.vb`, `myaccount.aspx` (versione del CSS) e i 3 CSS.
+
 ## CONNECTIONSTRINGS-CONFIG-SOURCE-1A — 10/12/2026 — TOOLS (stringhe di connessione in un file che resta sul server)
 
 **Esito: A (sorgente). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: togliere la stringa di connessione dal `web.config` (non nel file della machineKey: .NET vuole un file per sezione).

@@ -243,7 +243,7 @@ function Test-Pages([string]$aAspx, [string]$aVbText, [string]$lAspx, [string]$l
     $iFormEnd = $aAspx.IndexOf('</asp:FormView>', [StringComparison]::Ordinal)
     if ($iHero -lt 0 -or -not ($iHero -lt $iNotice -and $iNotice -lt $iTiles -and $iTiles -lt $iForm -and $iFormEnd -lt $iSoon)) { Show-Failure 'page slots outside the form view'; return $false }
     if ($aAspx -notmatch '<a id="lnkPayNotice" runat="server" class="[^"]*">Paga adesso</a>' -or $aAspx -match 'lnkPayNotice"[^>]*href') { Show-Failure 'notice link set by code'; return $false }
-    if ($aAspx -notmatch 'account-hub-ui\.css"\) %>\?v=20261118-orders-1b') { Show-Failure 'account css'; return $false }
+    if ($aAspx -notmatch 'account-hub-ui\.css"\) %>\?v=20261209-logout-1a') { Show-Failure 'account css'; return $false }
     # lista
     if ($lVb -match 'separa_tracking' -or $lAspx -match 'separa_tracking') { Show-Failure 'old tracking helper'; return $false }
     if ($lVb -notmatch 'Return KeepStoreOrderProgress\.MiniProgressHtml\(SafeInt\(isOrderObj, 0\) = 1, SafeInt\(statiIdObj, 0\)\)' -or $lVb -notmatch 'Return KeepStoreOrderProgress\.TrackingLinksHtml\(tracking, template, SafeInt\(statiIdObj, 0\)\)') { Show-Failure 'list uses the safe module'; return $false }
