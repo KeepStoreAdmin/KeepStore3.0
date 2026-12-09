@@ -18,6 +18,13 @@ Imports HtmlAgilityPack
 ' - href e src decodificati una volta, accettati solo relativi o http/https (StorefrontBannerLinkPolicy) e scritti codificati: il browser rilegge
 '   esattamente il valore controllato; un `&#` rimasto dopo la decodifica fa togliere l'attributo;
 ' - target solo _blank; rel senza opener e con noopener su un link _blank.
+' PDP-DESCRIPTION-CLASS-IMG-1A:
+' - class non piu ammesso: le classi del tema (stretched-link, position-fixed, w-100 h-100) potevano coprire la pagina;
+' - img con un contratto proprio, deciso prima di scrivere il tag (href invariato): le icone si/no delle tabelle delle caratteristiche, riconosciute sul
+'   percorso esatto /Images/icecat/yes.png o no.png di qualunque host (la CSP blocca l'host esterno, il sito ha gli stessi file), diventano l'asset del
+'   sito con alt Si/No se vuoto; un percorso relativo e ammesso solo se stretto (lettere, cifre, - _ . ( ), nessun punto nei segmenti intermedi, ultimo
+'   segmento png/jpg/jpeg/gif/webp: mai una pagina come logout.aspx). L'URL scritto parte sempre dalla base dell'applicazione (PathInfo). Ogni altra
+'   immagine si toglie per intero, senza testo; un link rimasto vuoto non si scrive.
 ' Prova: Tools\Test-DescriptionHtml.ps1.
 Public NotInheritable Class KeepStoreDescriptionHtml
 
@@ -37,25 +44,43 @@ Public NotInheritable Class KeepStoreDescriptionHtml
     Private Shared ReadOnly VoidTags As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"br", "img"}
 
     Private Shared ReadOnly AllowedAttributes As New List(Of String) From {
-        "href", "src", "alt", "title", "class", "target", "rel"
+        "href", "src", "alt", "title", "target", "rel"
     }
+
+    ' Icone riconosciute: percorso esatto (minuscolo) -> asset del sito (relativo alla base dell'applicazione) e testo alternativo se manca.
+    Private Shared ReadOnly ImageAliases As New Dictionary(Of String, String())(StringComparer.Ordinal) From {
+        {"/images/icecat/yes.png", New String() {"Images/icecat/yes.png", "S" & ChrW(236)}},
+        {"/images/icecat/no.png", New String() {"Images/icecat/no.png", "No"}}
+    }
+
+    Private Shared ReadOnly ImageExtensions As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"png", "jpg", "jpeg", "gif", "webp"}
 
     Private Sub New()
     End Sub
 
     ' Testo semplice: codificato, a capo come <br />. Testo che sembra HTML: filtrato.
     Public Shared Function NormalizeDescription(ByVal value As String) As String
+        Return NormalizeDescription(value, CurrentAppBase())
+    End Function
+
+    ' appBasePath: base dell'applicazione ("/" o "/sottocartella"), per gli URL delle immagini.
+    Public Shared Function NormalizeDescription(ByVal value As String, ByVal appBasePath As String) As String
         If String.IsNullOrEmpty(value) Then Return ""
         Dim s As String = value.Trim()
         Dim looksHtml As Boolean = (s.IndexOf("<"c) >= 0 AndAlso s.IndexOf(">"c) >= 0)
-        If looksHtml Then Return Sanitize(s)
+        If looksHtml Then Return Sanitize(s, appBasePath)
         s = HttpUtility.HtmlEncode(s)
         s = s.Replace(vbCrLf, "<br />").Replace(vbLf, "<br />")
         Return "<p>" & s & "</p>"
     End Function
 
     Public Shared Function Sanitize(ByVal html As String) As String
+        Return Sanitize(html, CurrentAppBase())
+    End Function
+
+    Public Shared Function Sanitize(ByVal html As String, ByVal appBasePath As String) As String
         If String.IsNullOrEmpty(html) Then Return ""
+        Dim appBase As String = NormalizeAppBase(appBasePath)
         Dim input As String = RemoveScriptBlocks(html)
         Try
             Dim doc As New HtmlDocument()
@@ -63,7 +88,7 @@ Public NotInheritable Class KeepStoreDescriptionHtml
             doc.LoadHtml(input)
             Dim output As New StringBuilder()
             For Each child As HtmlNode In doc.DocumentNode.ChildNodes
-                AppendNode(output, child)
+                AppendNode(output, child, appBase)
             Next
             Return output.ToString()
         Catch
@@ -73,7 +98,7 @@ Public NotInheritable Class KeepStoreDescriptionHtml
         End Try
     End Function
 
-    Private Shared Sub AppendNode(ByVal output As StringBuilder, ByVal node As HtmlNode)
+    Private Shared Sub AppendNode(ByVal output As StringBuilder, ByVal node As HtmlNode, ByVal appBase As String)
         If node.NodeType = HtmlNodeType.Comment Then Return
         If node.NodeType = HtmlNodeType.Text Then
             output.Append(CType(node, HtmlTextNode).Text.Replace("<", "&lt;"))
@@ -91,15 +116,91 @@ Public NotInheritable Class KeepStoreDescriptionHtml
             Return
         End If
 
+        If tag = "img" Then
+            Dim defaultAlt As String = Nothing
+            Dim source As String = ResolveImageSource(node, appBase, defaultAlt)
+            If source Is Nothing Then Return
+            output.Append("<img")
+            AppendAttribute(output, "src", HttpUtility.HtmlAttributeEncode(source))
+            AppendAttributes(output, node, tag, defaultAlt)
+            output.Append(">")
+            Return
+        End If
+
+        Dim inner As New StringBuilder()
+        If Not VoidTags.Contains(tag) Then
+            For Each child As HtmlNode In node.ChildNodes
+                AppendNode(inner, child, appBase)
+            Next
+        End If
+        ' Un link senza contenuto (per esempio rimasto senza la sua immagine) non si scrive: sarebbe un elemento focalizzabile senza nome.
+        If tag = "a" AndAlso inner.ToString().Trim().Length = 0 Then Return
+
         output.Append("<").Append(tag)
-        AppendAttributes(output, node, tag)
+        AppendAttributes(output, node, tag, Nothing)
         output.Append(">")
         If VoidTags.Contains(tag) Then Return
-        For Each child As HtmlNode In node.ChildNodes
-            AppendNode(output, child)
-        Next
+        output.Append(inner.ToString())
         output.Append("</").Append(tag).Append(">")
     End Sub
+
+    ' Sorgente di un'immagine: il primo src, come nel browser. Nothing = immagine da togliere.
+    Private Shared Function ResolveImageSource(ByVal node As HtmlNode, ByVal appBase As String, ByRef defaultAlt As String) As String
+        defaultAlt = Nothing
+        Dim raw As String = Nothing
+        For Each attribute As HtmlAttribute In node.Attributes
+            If String.Equals(attribute.Name, "src", StringComparison.OrdinalIgnoreCase) Then
+                raw = If(attribute.Value, String.Empty)
+                Exit For
+            End If
+        Next
+        If raw Is Nothing Then Return Nothing
+        Dim decoded As String = WebUtility.HtmlDecode(raw).Trim()
+        If decoded.Length = 0 OrElse decoded.IndexOf("&#", StringComparison.Ordinal) >= 0 Then Return Nothing
+
+        Dim absolute As Uri = Nothing
+        If decoded.IndexOf(":"c) >= 0 Then
+            If Not Uri.TryCreate(decoded, UriKind.Absolute, absolute) Then Return Nothing
+            If absolute.Scheme <> Uri.UriSchemeHttp AndAlso absolute.Scheme <> Uri.UriSchemeHttps Then Return Nothing
+            Dim key As String = absolute.AbsolutePath.ToLowerInvariant()
+            Dim entry As String() = Nothing
+            If Not ImageAliases.TryGetValue(key, entry) Then Return Nothing
+            defaultAlt = entry(1)
+            Return appBase & entry(0)
+        End If
+        Return SafeRelativeImage(decoded, appBase)
+    End Function
+
+    ' Percorso relativo stretto verso un file immagine; mai una pagina, una query, una codifica o una risalita.
+    Private Shared Function SafeRelativeImage(ByVal value As String, ByVal appBase As String) As String
+        If value.Length > 512 OrElse value.StartsWith("//", StringComparison.Ordinal) Then Return Nothing
+        For Each ch As Char In value
+            If Not (Char.IsLetterOrDigit(ch) OrElse ch = "/"c OrElse ch = "."c OrElse ch = "-"c OrElse ch = "_"c OrElse ch = "("c OrElse ch = ")"c) Then Return Nothing
+        Next
+        Dim rooted As Boolean = value.StartsWith("/", StringComparison.Ordinal)
+        Dim path As String = If(rooted, value.Substring(1), value)
+        Dim segments As String() = path.Split("/"c)
+        For i As Integer = 0 To segments.Length - 2
+            If segments(i).Length = 0 OrElse segments(i).IndexOf("."c) >= 0 Then Return Nothing
+        Next
+        Dim last As String = segments(segments.Length - 1)
+        Dim dot As Integer = last.LastIndexOf("."c)
+        If dot <= 0 OrElse Not ImageExtensions.Contains(last.Substring(dot + 1)) Then Return Nothing
+        Return If(rooted, "/" & path, appBase & path)
+    End Function
+
+    Private Shared Function CurrentAppBase() As String
+        Try
+            Return NormalizeAppBase(HttpRuntime.AppDomainAppVirtualPath)
+        Catch
+            Return "/"
+        End Try
+    End Function
+
+    Private Shared Function NormalizeAppBase(ByVal value As String) As String
+        If String.IsNullOrEmpty(value) OrElse value(0) <> "/"c Then Return "/"
+        Return If(value.EndsWith("/", StringComparison.Ordinal), value, value & "/")
+    End Function
 
     Private Shared Function IsDropped(ByVal node As HtmlNode) As Boolean
         Return node.NodeType = HtmlNodeType.Element AndAlso DroppedTags.Contains(node.Name)
@@ -117,7 +218,8 @@ Public NotInheritable Class KeepStoreDescriptionHtml
         Next
     End Sub
 
-    Private Shared Sub AppendAttributes(ByVal output As StringBuilder, ByVal node As HtmlNode, ByVal tag As String)
+    ' defaultAlt: testo alternativo di un'icona riconosciuta, usato se l'alt manca o e vuoto. Per img il src e gia scritto.
+    Private Shared Sub AppendAttributes(ByVal output As StringBuilder, ByVal node As HtmlNode, ByVal tag As String, ByVal defaultAlt As String)
         Dim seen As New HashSet(Of String)(StringComparer.Ordinal)
         Dim isBlank As Boolean = False
         Dim relTokens As List(Of String) = Nothing
@@ -130,7 +232,15 @@ Public NotInheritable Class KeepStoreDescriptionHtml
             Dim raw As String = If(attribute.Value, String.Empty)
 
             Select Case name
-                Case "href", "src"
+                Case "src"
+                    Continue For
+                Case "alt"
+                    If raw.Trim().Length = 0 AndAlso defaultAlt IsNot Nothing Then
+                        AppendAttribute(output, name, HttpUtility.HtmlAttributeEncode(defaultAlt))
+                    Else
+                        AppendAttribute(output, name, raw.Replace("""", "&quot;"))
+                    End If
+                Case "href"
                     Dim decoded As String = WebUtility.HtmlDecode(raw)
                     If decoded.IndexOf("&#", StringComparison.Ordinal) >= 0 Then Continue For
                     If Not IsAllowedUrl(decoded) Then Continue For
@@ -145,6 +255,8 @@ Public NotInheritable Class KeepStoreDescriptionHtml
                     AppendAttribute(output, name, raw.Replace("""", "&quot;"))
             End Select
         Next
+
+        If defaultAlt IsNot Nothing AndAlso Not seen.Contains("alt") Then AppendAttribute(output, "alt", HttpUtility.HtmlAttributeEncode(defaultAlt))
 
         ' rel dopo il ciclo: mai modificare la collezione degli attributi mentre la si scorre.
         If relTokens Is Nothing Then relTokens = New List(Of String)()

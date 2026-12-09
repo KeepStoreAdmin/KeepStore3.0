@@ -5,6 +5,8 @@ param([switch]$SkipMutants)
 # L'uscita si ricostruisce da zero (mai InnerHtml): tag e attributi della lista in minuscolo, valori fra virgolette doppie con " codificato, commenti mai,
 # href/src decodificati una volta, controllati con StorefrontBannerLinkPolicy (relativo o http/https) e scritti codificati; id e name non ammessi;
 # rel senza opener e con noopener su _blank. (A) prova unitaria con la grammatica dell'uscita. (B) sorgente. (C) mutanti.
+# PDP-DESCRIPTION-CLASS-IMG-1A: class tolto; img con contratto proprio (icone si/no riconosciute sul percorso esatto, relativo stretto, base
+# dell'applicazione), ogni altra immagine tolta; link rimasto vuoto non scritto. Mutanti anche su questo contratto.
 # Nessuna rete, nessun database. Solo ASCII (Windows PowerShell 5.1).
 
 $ErrorActionPreference = 'Stop'
@@ -66,7 +68,19 @@ try {
         @('schema-non-controllato', 'If Not IsAllowedUrl(decoded) Then Continue For', 'If False Then Continue For'),
         @('virgolette-grezze', 'AppendAttribute(output, name, raw.Replace("""", "&quot;"))', 'AppendAttribute(output, name, raw)'),
         @('commenti-scritti', 'If node.NodeType = HtmlNodeType.Comment Then Return', 'If node.NodeType = HtmlNodeType.Comment Then output.Append(node.OuterHtml) : Return'),
-        @('id-ammesso', '"href", "src", "alt", "title", "class", "target", "rel"', '"href", "src", "alt", "title", "class", "target", "rel", "id"'),
+        @('id-ammesso', '"href", "src", "alt", "title", "target", "rel"', '"href", "src", "alt", "title", "target", "rel", "id"'),
+        @('class-ammesso', '"href", "src", "alt", "title", "target", "rel"', '"href", "src", "alt", "title", "class", "target", "rel"'),
+        @('solo-nome-del-file', 'Dim key As String = absolute.AbsolutePath.ToLowerInvariant()', 'Dim key As String = "/images/icecat/" & IO.Path.GetFileName(absolute.AbsolutePath).ToLowerInvariant()'),
+        @('query-copiata', 'Return appBase & entry(0)', 'Return appBase & entry(0) & absolute.Query'),
+        @('base-ignorata-icone', 'Return appBase & entry(0)', 'Return "/" & entry(0)'),
+        @('base-ignorata-relativi', 'Return If(rooted, "/" & path, appBase & path)', 'Return If(rooted, "/" & path, "/" & path)'),
+        @('relativo-qualsiasi-estensione', 'If dot <= 0 OrElse Not ImageExtensions.Contains(last.Substring(dot + 1)) Then Return Nothing', 'If dot < -1 Then Return Nothing'),
+        @('segmenti-con-punti', 'If segments(i).Length = 0 OrElse segments(i).IndexOf("."c) >= 0 Then Return Nothing', 'If False Then Return Nothing'),
+        @('caratteri-liberi', 'ch = "("c OrElse ch = ")"c) Then Return Nothing', 'ch = "("c OrElse ch = ")"c OrElse True) Then Return Nothing'),
+        @('alt-come-testo', 'If source Is Nothing Then Return', 'If source Is Nothing Then output.Append(HttpUtility.HtmlEncode(node.GetAttributeValue("alt", ""))) : Return'),
+        @('alt-predefinito-tolto', 'defaultAlt = entry(1)', 'defaultAlt = Nothing'),
+        @('secondo-src', "raw = If(attribute.Value, String.Empty)`n                Exit For", 'raw = If(attribute.Value, String.Empty)'),
+        @('link-vuoto-scritto', 'If tag = "a" AndAlso inner.ToString().Trim().Length = 0 Then Return', 'If False Then Return'),
         @('noopener-tolto', 'If isBlank AndAlso isLink AndAlso Not relTokens.Contains("noopener") Then relTokens.Add("noopener")', 'If False Then relTokens.Add("noopener")'),
         @('opener-tenuto', 'relTokens.RemoveAll(Function(t) String.Equals(t, "opener", StringComparison.OrdinalIgnoreCase))', 'relTokens.RemoveAll(Function(t) False)'),
         @('primo-attributo-non-vince', 'If Not seen.Add(name) Then Continue For', 'seen.Add(name)'),

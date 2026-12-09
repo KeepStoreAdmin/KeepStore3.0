@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## PDP-DESCRIPTION-CLASS-IMG-1A — 09/12/2026 — SOURCE (descrizione: niente classi del tema, icone si/no di nuovo visibili)
+
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** LAB (copia del 07/12): 17 descrizioni con classi di fornitori (nessuna con stile del sito); 599 descrizioni con 9.669 immagini `http://` esterne, 9.639 sono le icone `/Images/icecat/yes.png`/`no.png` (dentro `<td>`, `alt` vuoto) bloccate dalla CSP: il cliente vedeva celle vuote.
+**Fatto.** `KeepStoreDescriptionHtml.vb`: `class` tolto; `img` con contratto proprio deciso prima del tag: alias sul percorso esatto di qualunque host verso gli asset del sito `Images/icecat/` (gia versionati) con `alt` «Sì»/«No» se vuoto, relativo stretto verso un file immagine, URL sempre dalla base dell'applicazione (PathInfo); ogni altra immagine tolta senza testo; link rimasto vuoto non scritto. `href` invariato, nessun host nel codice.
+**Prove.** `Test-DescriptionHtml`: 84 casi, 22 mutanti uccisi (13 nuovi). Oracolo sulle 599 descrizioni LAB: 9.639 icone su 9.639 riscritte, 0 `http`, 0 `class`, 0 link vuoti; scheda 9946 sul LAB con `/Images/icecat/no.png` 200.
+**Revisioni.** ChatGPT: alias completi invece della ricerca su disco, `data:` gia rifiutato, logout via `<img>`, harness nel manifest (accolti). Opus: URL radicato per il PathInfo, alt non come testo, link vuoti, host mai nel codice (accolti); feed in coda.
+**Limiti.** Un'immagine assoluta verso lo stesso sito si toglie (0 casi); sezione vuota e icone sotto tag non ammessi non trattate (0 casi misurati). Feed: `FEED-DESCRIPTION-IMAGES-1A`.
+
 ## LOGOUT-QUERY-VALIDATION-1A — 09/12/2026 — SOURCE (l'uscita funziona anche con una query sporca)
 
 **Esito: A. Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Misurato sul LAB: `logout.aspx?x=<script>` (o `&#`) andava a `InternalError` prima di `PreInit` e PROVA restava collegato, anche con «Resta collegato».
