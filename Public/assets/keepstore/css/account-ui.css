@@ -325,6 +325,22 @@ body.ks-page-account .ks-account-aside:not(:has(.ks-account-card)) {
   font-weight: 600;
 }
 
+/* LOGOUT-POST-ONLY-1A: Esci e un <button> del form di uscita (POST col gettone) con l'aspetto delle altre voci. I bordi in basso del
+   telefono vengono dalla regola qui sotto, che arriva dopo. */
+.ks-account-nav-button {
+  width: 100%;
+  margin: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 @media (max-width: 991.98px) {
   body.ks-page-account .ks-account-shell {
     gap: 12px;

@@ -53,10 +53,11 @@
                     </a>
                 </li>
                 <li>
-                    <a href="logout.aspx" class="ks-account-nav-link" data-ks-active="logout.aspx" runat="server" id="lnkLogout">
+                    <%-- LOGOUT-POST-ONLY-1A: un pulsante del form ksLogoutForm del master (POST col gettone), non un link GET. --%>
+                    <button type="submit" form="ksLogoutForm" class="ks-account-nav-link ks-account-nav-button">
                         <i class="icon-log-out"></i>
                         <span>Esci</span>
-                    </a>
+                    </button>
                 </li>
             </ul>
         </nav>

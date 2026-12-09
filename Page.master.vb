@@ -1114,6 +1114,8 @@ Dim IvaTipo As Integer
         litNativeCartSecurityFields.Text =
             "<input type=""hidden"" name=""csrfToken"" value=""" & HttpUtility.HtmlAttributeEncode(nativeCartToken) & """ />" &
             "<input type=""hidden"" name=""ReturnUrl"" value=""" & HttpUtility.HtmlAttributeEncode(Request.RawUrl) & """ />"
+        ' LOGOUT-POST-ONLY-1A: lo stesso gettone di sessione per il form di uscita (logout.aspx lo verifica sul POST).
+        litLogoutSecurityField.Text = "<input type=""hidden"" name=""csrfToken"" value=""" & HttpUtility.HtmlAttributeEncode(nativeCartToken) & """ />"
 
         ' Footer: email supporto configurabile (fallback safe)
         ApplySupportEmail()

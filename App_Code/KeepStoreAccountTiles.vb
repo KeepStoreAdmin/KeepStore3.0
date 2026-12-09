@@ -165,7 +165,10 @@ Public Module KeepStoreAccountTiles
             Dim hint As String = If(enabled, CountText(String.Equals(tile.IconKey, "orders", StringComparison.Ordinal), tile.Count), SoonText)
             Dim inner As String = IconSvg(tile.IconKey) & "<span class=""ks-account-tile__label"">" & WebUtility.HtmlEncode(If(tile.Label, "")) & "</span>"
             If hint.Length > 0 Then inner &= "<span class=""ks-account-tile__hint"">" & WebUtility.HtmlEncode(hint) & "</span>"
-            If tile.Enabled AndAlso Not String.IsNullOrEmpty(tile.Url) Then
+            If tile.Enabled AndAlso String.Equals(tile.Key, "logout", StringComparison.Ordinal) Then
+                ' LOGOUT-POST-ONLY-1A: l'uscita e un pulsante del form ksLogoutForm del master (POST col gettone), mai un link GET.
+                sb.Append("<li><button type=""submit"" form=""ksLogoutForm"" class=""ks-account-tile"">").Append(inner).Append("</button></li>")
+            ElseIf tile.Enabled AndAlso Not String.IsNullOrEmpty(tile.Url) Then
                 sb.Append("<li><a class=""ks-account-tile"" href=""").Append(WebUtility.HtmlEncode(tile.Url)).Append(""">").Append(inner).Append("</a></li>")
             Else
                 sb.Append("<li><span class=""ks-account-tile is-soon"">").Append(inner).Append("</span></li>")

@@ -62,7 +62,8 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($iClear -lt 0 -or $iTenant -lt 0 -or $iRev -lt 0 -or -not ($iClear -lt $iTenant -and $iTenant -lt $iRev)) { $fail.Add('S04 uscita: cookie cancellato prima di tutto, poi revoca per l''azienda dell''host') }
     $chg = Get-Block $w 'Public Shared Sub PasswordChanged(' 'End Sub'
     if ($chg -match 'IsEnabled|IsActive' -or $chg -notmatch 'KeepStoreStaySignedIn\.RevokeAllForLogin\(ConnectionText\(\), loginId, "password"\)') { $fail.Add('S04 cambio password') }
-    if ($f.logout -notmatch 'Protected Sub Page_PreInit\(ByVal sender As Object, ByVal e As System\.EventArgs\) Handles Me\.PreInit\s+KeepStoreStaySignedInWeb\.SignOut\(HttpContext\.Current\)\s+End Sub') { $fail.Add('S04 uscita in PreInit, prima del master') }
+    # LOGOUT-POST-ONLY-1A: l'uscita (dispositivo compreso) avviene solo nel POST col gettone, prima del ciclo della pagina e del master.
+    if ($f.logout -notmatch '(?s)Private Shared Sub SignOutNow\(ByVal context As HttpContext\)\s+KeepStoreStaySignedInWeb\.SignOut\(context\)' -or $f.logout -notmatch 'If valid Then SignOutNow\(context\)' -or $f.logout -match 'Handles Me\.PreInit') { $fail.Add('S04 uscita solo nel POST col gettone, prima del master') }
     if ($f.passPage -notmatch 'ShowPasswordMessage\("Password aggiornata correttamente\.", True\)\s+Session\("DataPassword"\) = DateTime\.Today\s+''[^\r\n]*\s+KeepStoreStaySignedInWeb\.PasswordChanged\(HttpContext\.Current, loginIdValue\)') { $fail.Add('S04 cambio password: revoca dopo l''aggiornamento riuscito') }
     # S05 pagina di accesso
     if ($f.loginUi -notmatch '<asp:PlaceHolder ID="phStaySignedIn" runat="server" Visible="false">\s*<div class="ks-login__stay">\s*<asp:CheckBox ID="chkStaySignedIn" runat="server" Text="Resta collegato su questo dispositivo" />') { $fail.Add('S05 casella spenta per default e non spuntata') }
@@ -439,9 +440,14 @@ try {
     Check ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM login l INNER JOIN ks_test_stay_pages_backup b ON b.id=l.id INNER JOIN utenti u ON u.id=l.UtentiId WHERE l.Email<=>b.em AND u.Email<=>b.uem;') -eq '1') 'E22 e-mail invariata'
 
     # uscita
-    $r = Invoke-Http '/logout.aspx' $jarB
+    # LOGOUT-POST-ONLY-1A: uscita col POST del form ksLogoutForm (gettone della sessione).
+    $acc = Invoke-Http '/myaccount.aspx' $jarB
+    $tok = [regex]::Match($acc.Body, '(?s)<form id="ksLogoutForm"[^>]*>.*?name="csrfToken" value="([^"]+)"').Groups[1].Value
+    $f = Join-Path $tmp ('f' + [Guid]::NewGuid().ToString('N') + '.txt')
+    [IO.File]::WriteAllText($f, ('csrfToken=' + [Uri]::EscapeDataString([Net.WebUtility]::HtmlDecode($tok))), $utf8)
+    $r = Invoke-Http '/logout.aspx' $jarB $f '/myaccount.aspx'
     $sc = Get-SetCookie $r.Headers $stayName
-    Check ($r.Status -eq 200 -and $sc.Found -and $sc.Empty -and (Test-CookieAttr $sc.Attr)) 'E23 uscita: cookie cancellato con gli stessi attributi'
+    Check ($tok -ne '' -and $r.Status -eq 303 -and $sc.Found -and $sc.Empty -and (Test-CookieAttr $sc.Attr)) 'E23 uscita: cookie cancellato con gli stessi attributi'
     Check ((Get-Scalar $active) -eq '0' -and (Get-Scalar "SELECT RevokeReason AS ksval FROM login_remembered_devices WHERE LoginId=$loginId ORDER BY id DESC LIMIT 1;") -eq 'logout') 'E24 uscita: dispositivo annullato'
     Set-JarValue $jarB $sessionName ''
     $r = Invoke-Http '/myaccount.aspx' $jarB

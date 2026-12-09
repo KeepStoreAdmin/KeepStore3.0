@@ -58,8 +58,19 @@
     overflow-wrap: anywhere;
 }
 
+/* LOGOUT-POST-ONLY-1A: il riquadro Esci e un <button> del form di uscita (POST col gettone) con l'aspetto degli altri. */
+button.ks-account-tile {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
 a.ks-account-tile:hover,
-a.ks-account-tile:focus-visible {
+a.ks-account-tile:focus-visible,
+button.ks-account-tile:hover,
+button.ks-account-tile:focus-visible {
     color: var(--primary, #D80027);
     box-shadow: 5px 6px 30px 0 rgba(0, 0, 0, .2);
 }

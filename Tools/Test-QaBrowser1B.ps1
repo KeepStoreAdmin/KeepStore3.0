@@ -97,7 +97,7 @@ $mutants = @(
     @{ Id = 'M10_OLD_NAME_HEADER'; File = 'header'; Old = '<span id="lblLogin" runat="server">La tua Dashboard</span>'; New = '<span id="lblLogin" runat="server">Il mio account</span>' },
     @{ Id = 'M11_OLD_NAME_FOOTER'; File = 'footer'; Old = 'href="myaccount.aspx">La tua Dashboard</a>'; New = 'href="myaccount.aspx">Il mio account</a>' },
     @{ Id = 'M12_LOGOUT_NO_TITLE'; File = 'logout'; Old = '<h1 class="ks-logout__title">'; New = '<h2 class="ks-logout__title">' },
-    @{ Id = 'M13_LOGOUT_NO_ABANDON'; File = 'logoutVb'; Old = 'Session.Abandon()'; New = '' },
+    @{ Id = 'M13_LOGOUT_NO_ABANDON'; File = 'logoutVb'; Old = 'session.Abandon()'; New = '' },
     @{ Id = 'M14_LOGOUT_NO_LOGIN_LINK'; File = 'logout'; Old = 'id="hlLogoutLogin"'; New = 'id="hlOther"' },    @{ Id = 'M09_OLD_BUSTER'; File = 'aspx'; Old = 'cart-ui.css") & "?v=20261120-recent-1b"'; New = 'cart-ui.css") & "?v=20261117-pay-guide-2a"' }
 )
 $bad = 0

@@ -311,6 +311,8 @@
 <form id="ksMobileSearchForm" method="get" action="<%= ResolveUrl("~/articoli.aspx") %>">
     <input type="hidden" name="ksms" value="1" />
 </form>
+<%-- LOGOUT-POST-ONLY-1A: uscita solo in POST col gettone della sessione; i pulsanti Esci sono <button form="ksLogoutForm"> dentro form1. --%>
+<form id="ksLogoutForm" method="post" action="<%= ResolveUrl("~/logout.aspx") %>"><asp:Literal ID="litLogoutSecurityField" runat="server" /></form>
 <asp:Literal ID="litGoogleSurvey" runat="server" EnableViewState="False" />
 </body>
 </html>

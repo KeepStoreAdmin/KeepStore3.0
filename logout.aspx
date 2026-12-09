@@ -5,7 +5,7 @@
     Inherits="logout" %>
 
 <asp:Content ID="TitleContent" ContentPlaceHolderID="TitleContent" runat="server">
-    Uscita effettuata
+    Uscita
 </asp:Content>
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="HeadContent" runat="server">
@@ -99,6 +99,20 @@
 
     <section class="flat-spacing">
         <div class="container">
+            <%-- LOGOUT-POST-ONLY-1A: la pagina non fa uscire. Con un accesso o un dispositivo ricordato chiede conferma: il pulsante invia il
+                 form ksLogoutForm del master (POST col gettone). Altrimenti conferma l'uscita. --%>
+            <asp:PlaceHolder ID="phConfirm" runat="server" Visible="false">
+            <div class="ks-logout">
+                <h1 class="ks-logout__title"><asp:Literal ID="litConfirmTitle" runat="server" /></h1>
+                <p class="ks-logout__lead"><asp:Literal ID="litConfirmLead" runat="server" /></p>
+                <p class="ks-logout__note">Il carrello del tuo account resta salvato: lo ritrovi al prossimo accesso.</p>
+                <div class="ks-logout__actions">
+                    <button type="submit" form="ksLogoutForm" class="tf-btn">Esci</button>
+                    <a id="hlLogoutStay" href="<%= ResolveUrl("~/myaccount.aspx") %>" class="tf-btn btn-line">Resta collegato</a>
+                </div>
+            </div>
+            </asp:PlaceHolder>
+            <asp:PlaceHolder ID="phDone" runat="server">
             <div class="ks-logout" role="status">
                 <span class="ks-logout__mark" aria-hidden="true"></span>
                 <h1 class="ks-logout__title">Hai effettuato l'uscita</h1>
@@ -109,6 +123,7 @@
                     <a id="hlLogoutLogin" href="<%= ResolveUrl("~/login.aspx") %>" class="tf-btn btn-line">Accedi di nuovo</a>
                 </div>
             </div>
+            </asp:PlaceHolder>
         </div>
     </section>
 

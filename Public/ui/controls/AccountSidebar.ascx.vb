@@ -28,7 +28,6 @@ Partial Class Public_ui_controls_AccountSidebar
         lnkOrdini.HRef = ResolveUrl("~/documenti.aspx")
         lnkWishlist.HRef = ResolveUrl("~/wishlist.aspx")
         lnkPassword.HRef = ResolveUrl("~/password.aspx")
-        lnkLogout.HRef = ResolveUrl("~/logout.aspx")
     End Sub
 
     Private Function GetCurrentPageName() As String
@@ -67,7 +66,6 @@ Partial Class Public_ui_controls_AccountSidebar
         ClearActiveState(lnkOrdini)
         ClearActiveState(lnkWishlist)
         ClearActiveState(lnkPassword)
-        ClearActiveState(lnkLogout)
 
         Select Case (currentKey & "").ToLowerInvariant()
             Case "myaccount.aspx"
@@ -82,8 +80,6 @@ Partial Class Public_ui_controls_AccountSidebar
                 SetActiveState(lnkWishlist)
             Case "password.aspx"
                 SetActiveState(lnkPassword)
-            Case "logout.aspx"
-                SetActiveState(lnkLogout)
         End Select
     End Sub
 

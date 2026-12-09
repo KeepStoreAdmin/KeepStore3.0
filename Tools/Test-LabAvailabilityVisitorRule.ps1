@@ -81,7 +81,9 @@ try {
     }
 
     # 3) logout e di nuovo ospite: la modalita deve tornare a parole nella stessa sessione del browser
+    # LOGOUT-POST-ONLY-1A: aprire logout.aspx non fa uscire; si esce col pulsante della conferma (POST del form ksLogoutForm).
     Open-KsUrl $b ($base + '/logout.aspx')
+    Invoke-KsClick $b '.ks-logout button[form=ksLogoutForm]'
     $null = Test-GuestPage $b $ProductPath 'V10_PRODUCT_AFTER_LOGOUT'
     $null = Test-GuestPage $b '/articoli.aspx' 'V11_CATALOG_AFTER_LOGOUT'
 }

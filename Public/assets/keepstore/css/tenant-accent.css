@@ -277,6 +277,8 @@ form input.tf-btn.tf-btn:not(.btn-gray):not(.btn-gray-2):not(.btn-line) {
 .ks-account-nav-link[aria-current="page"],
 a.ks-account-tile:hover,
 a.ks-account-tile:focus-visible,
+button.ks-account-tile:hover,
+button.ks-account-tile:focus-visible,
 .ks-account-tile__icon,
 .ks-doc-card__track,
 .ks-link-button,
