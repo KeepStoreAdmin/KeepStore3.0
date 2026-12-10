@@ -12,8 +12,8 @@ $script:fail = 0; $script:ok = 0
 function Check([string]$Name, [bool]$Condition) { if ($Condition) { $script:ok++; Write-Output ('  ok   ' + $Name) } else { $script:fail++; Write-Output ('  FAIL ' + $Name) } }
 $utf8Bom = New-Object Text.UTF8Encoding($true)
 $utf8 = New-Object Text.UTF8Encoding($false)
-$main = 'Server=srv-SENTINELA.invalid;Port=3317;Database=db-SENTINELB;User Id=usr-SENTINELC;Password=pw-SENTINELD;Pooling=false'
-$second = 'Server=other-SENTINELE.invalid;Database=db2-SENTINELF;User Id=u2;Password=pw-SENTINELG'
+$main = 'Server=srv-SENTINELA.invalid;Port=3317;Database=db-SENTINELB;User Id=usr-SENTINELC;Password=KS-DBCFG-FIXTURE-SENTINELD;Pooling=false'
+$second = 'Server=other-SENTINELE.invalid;Database=db2-SENTINELF;User Id=u2;Password=KS-DBCFG-FIXTURE-SENTINELG'
 $entries = '    <clear />' + "`r`n" + '    <add name="EntropicConnectionString" providerName="MySql.Data.MySqlClient" connectionString="' + $main + '" />' + "`r`n" + '    <add name="MarketplaceSalesConnectionString" connectionString="' + $second + '" />' + "`r`n"
 $section = '  <connectionStrings>' + "`r`n" + $entries + '  </connectionStrings>'
 $reference = '<connectionStrings configSource="connectionStrings.config" />'
