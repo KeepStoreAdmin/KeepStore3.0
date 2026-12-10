@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <!--Installation template: populate private configuration before serving requests. No operational endpoints, credentials or keys are included.-->
-  <connectionStrings>
-    <clear />
-    <add name="EntropicConnectionString" providerName="MySql.Data.MySqlClient" connectionString="" />
-  </connectionStrings>
+  <!--Stringhe di connessione: file connectionStrings.config accanto a web.config, solo sul server (modello: connectionStrings.config.example).-->
+  <connectionStrings configSource="connectionStrings.config" />
   <appSettings>
     <add key="KeepStore.Sitemap.Home" value="" />
     <add key="KeepStore.Sitemap.Listing" value="" />

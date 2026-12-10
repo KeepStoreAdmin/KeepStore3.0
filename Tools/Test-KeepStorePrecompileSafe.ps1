@@ -182,8 +182,20 @@ try {
     # Never open installation web.config or depend on its RSA key.
     $sourceXml = New-Object Xml.XmlDocument
     $sourceXml.Load($templateConfig)
+    # CONNECTIONSTRINGS-CONFIG-SOURCE-1A: when the template points to connectionStrings.config, the names come from its versioned example.
+    $connectionNodes = @($sourceXml.SelectNodes('/configuration/connectionStrings/add'))
+    $connectionDeclaration = $sourceXml.SelectSingleNode('/configuration/connectionStrings')
+    if ($null -ne $connectionDeclaration -and $connectionDeclaration.HasAttribute('configSource')) {
+        if ($connectionDeclaration.GetAttribute('configSource') -cne 'connectionStrings.config' -or $connectionNodes.Count -ne 0) { throw 'SAFE_PRECOMPILE_CONNECTION_SOURCE_INVALID' }
+        $connectionTemplate = Join-Path $RepositoryRoot 'connectionStrings.config.example'
+        if (-not (Test-Path -LiteralPath $connectionTemplate -PathType Leaf)) { throw 'SAFE_PRECOMPILE_CONNECTION_TEMPLATE_MISSING' }
+        $connectionXml = New-Object Xml.XmlDocument
+        $connectionXml.Load($connectionTemplate)
+        $connectionNodes = @($connectionXml.SelectNodes('/connectionStrings/add'))
+    }
+    if ($connectionNodes.Count -eq 0) { throw 'SAFE_PRECOMPILE_CONNECTION_NAMES_MISSING' }
     $forbiddenValues = New-Object 'System.Collections.Generic.List[string]'
-    foreach ($connection in @($sourceXml.SelectNodes('/configuration/connectionStrings/add'))) {
+    foreach ($connection in $connectionNodes) {
         $raw = [string]$connection.GetAttribute('connectionString')
         foreach ($match in [regex]::Matches($raw, '(?i)(?:password|pwd)\s*=\s*([^;]+)')) {
             $value = $match.Groups[1].Value.Trim()
@@ -203,7 +215,7 @@ try {
     $safeXml = New-Object Xml.XmlDocument
     $safeXml.LoadXml('<configuration/>')
     $safeConnections = $safeXml.CreateElement('connectionStrings')
-    foreach ($connection in @($sourceXml.SelectNodes('/configuration/connectionStrings/add'))) {
+    foreach ($connection in $connectionNodes) {
         $name = $connection.GetAttribute('name')
         if ($name -notmatch '^[A-Za-z0-9_.-]{1,100}$') { throw 'SAFE_PRECOMPILE_CONNECTION_NAME_INVALID' }
         $entry = $safeXml.CreateElement('add')

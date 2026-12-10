@@ -109,7 +109,44 @@ try {
     $externalPath = Join-Path (Split-Path -Parent $external) 'connections.config'
     Record-Resource 'File' $externalPath
     [IO.File]::WriteAllText($externalPath, ('<connectionStrings>' + $entry + '</connectionStrings>'))
-    Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($external) } 'EXTERNAL_ORIGIN'
+    Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($external) } 'EXTERNAL_OTHER_NAME'
+    # CONNECTIONSTRINGS-CONFIG-SOURCE-1A: only the exact sibling file connectionStrings.config, plain, is accepted.
+    function Write-External([string]$Name, [string]$Reference, [string]$RelativeFile, [string]$Body, [string]$Head = '') {
+        $config = Write-Fixture $Name ('<configuration>' + $Head + '<connectionStrings configSource="' + $Reference + '" /></configuration>')
+        if ($RelativeFile) {
+            $file = Join-Path (Split-Path -Parent $config) $RelativeFile
+            Record-Resource 'File' $file
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+            [IO.File]::WriteAllText($file, $Body)
+        }
+        return $config
+    }
+    $exact = Write-External 'external-exact' 'connectionStrings.config' 'connectionStrings.config' ('<?xml version="1.0" encoding="utf-8"?>' + "`r`n" + '<connectionStrings><clear/>' + $other + $entry + '</connectionStrings>')
+    Assert-True ([KeepStoreConfigurationReader]::ReadConnectionStringFromFile($exact) -ceq $synthetic) 'EXTERNAL_EXACT'
+    Assert-True ([KeepStoreConfigurationReader]::ReadConnectionString((Split-Path -Parent $exact)) -ceq $synthetic) 'EXTERNAL_APPLICATION_ROOT'
+    $sub = Write-External 'external-sub' 'sub\connectionStrings.config' 'sub\connectionStrings.config' ('<connectionStrings>' + $entry + '</connectionStrings>')
+    Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($sub) } 'EXTERNAL_SUBFOLDER'
+    $case = Write-External 'external-case' 'ConnectionStrings.config' 'ConnectionStrings.config' ('<connectionStrings>' + $entry + '</connectionStrings>')
+    Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($case) } 'EXTERNAL_NAME_CASE'
+    $missingExternal = Write-External 'external-missing' 'connectionStrings.config' '' ''
+    Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($missingExternal) } 'EXTERNAL_MISSING'
+    $wrongRoot = Write-External 'external-root' 'connectionStrings.config' 'connectionStrings.config' ('<configuration><connectionStrings>' + $entry + '</connectionStrings></configuration>')
+    Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($wrongRoot) } 'EXTERNAL_WRONG_ROOT'
+    $externalAbsent = 'KS-DBCFG-TEST-' + [Guid]::NewGuid().ToString('D')
+    Record-Resource 'CurrentUserRsaKey' $externalAbsent
+    $providerHead = '<configProtectedData><providers><add name="' + $providerName + '" type="System.Configuration.RsaProtectedConfigurationProvider, System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a" keyContainerName="' + $externalAbsent + '" useMachineContainer="false" useOAEP="false" /></providers></configProtectedData>'
+    $protectedExternal = Write-External 'external-protected' 'connectionStrings.config' 'connectionStrings.config' ('<connectionStrings configProtectionProvider="' + $providerName + '"><EncryptedData Type="http://www.w3.org/2001/04/xmlenc#Element" xmlns="http://www.w3.org/2001/04/xmlenc#"><CipherData><CipherValue>AAAA</CipherValue></CipherData></EncryptedData></connectionStrings>') $providerHead
+    Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($protectedExternal) } 'EXTERNAL_PROTECTED'
+    # The external file is refused before .NET opens it: the absent key container stays absent.
+    $externalCsp = New-Object Security.Cryptography.CspParameters
+    $externalCsp.KeyContainerName = $externalAbsent
+    $externalCsp.Flags = [Security.Cryptography.CspProviderFlags]::UseExistingKey
+    $externalKeyCreated = $false
+    try { $externalKey = New-Object Security.Cryptography.RSACryptoServiceProvider($externalCsp); $externalKeyCreated = $true; $externalKey.PersistKeyInCsp = $false; $externalKey.Dispose() } catch { }
+    Assert-True (-not $externalKeyCreated) 'EXTERNAL_PROTECTED_KEY_NOT_CREATED'
+    $externalProtectionRejected = $false
+    try { Invoke-KeepStoreDatabaseProtection -ConfigPath $exact -ProviderName $providerName -KeyContainerName $keyName -KeyScope CurrentUser | Out-Null } catch { $externalProtectionRejected = $_.Exception.Message -match 'DBCFG_EXTERNAL_SOURCE_REJECTED' }
+    Assert-True $externalProtectionRejected 'EXTERNAL_PROTECTION_TOOL_REJECTS'
     Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($plain, ' EntropicConnectionString') } 'INVALID_NAME'
     # A name available only through machine.config cannot be used as a target entry.
     Assert-Rejected { [KeepStoreConfigurationReader]::ReadConnectionStringFromFile($empty, 'LocalSqlServer') } 'INHERITED_ENTRY'

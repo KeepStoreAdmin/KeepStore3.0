@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Modello del file connectionStrings.config che vive solo sul server accanto a web.config (CONNECTIONSTRINGS-CONFIG-SOURCE-1A). Copiarlo col nome connectionStrings.config e riempire il valore sul server; mai copiarlo da un sito a un altro.-->
+<connectionStrings>
+  <clear />
+  <add name="EntropicConnectionString" providerName="MySql.Data.MySqlClient" connectionString="" />
+</connectionStrings>

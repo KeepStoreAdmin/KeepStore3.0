@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CONNECTIONSTRINGS-CONFIG-SOURCE-1A — 10/12/2026 — TOOLS (stringhe di connessione in un file che resta sul server)
+
+**Esito: A (sorgente). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: togliere la stringa di connessione dal `web.config` (non nel file della machineKey: .NET vuole un file per sezione).
+**Fatto.** `web.config.example` con `<connectionStrings configSource="connectionStrings.config" />`, nuovo `connectionStrings.config.example`; `.gitignore` e guardia per il nome a ogni livello; `KeepStoreConfigurationReader.vb` accetta solo il file esatto, in chiaro, con la voce che viene da li; precompilazione con i nomi dal nuovo modello; nuovo `Tools/Set-KeepStoreConnectionStringsFile.ps1` per il server; standard dei segreti sezione 10. Sito invariato (misura: `ElementInformation.Source` = file esterno).
+**Prove.** `Test-ConnectionStringsConfigSource.ps1` 53 controlli (rosso prima); `Test-DatabaseProtectedConfiguration.ps1` 51 asserzioni con 9 casi nuovi; guardia 110; precompilazione PASS. Mutazioni rosse: web.config prima del file, `clear` perso, valore in uscita, permessi non copiati, nome privato tolto, nome libero nel lettore; equivalente: senza i due controlli di cifratura il lettore rifiuta comunque e non crea la chiave.
+**Revisioni.** ChatGPT: sezione cifrata e template senza provider, permessi del file, prova isolata, ripristino su file cambiato (accolti, cifratura = STOP). Opus: stati univoci, nome privato nella guardia, precompilazione, impronta del database e divieto di copiare il file fra siti, temporaneo `.config` (accolti); appSettings per sito messi in coda.
+**Limiti.** Nessuna prova su IIS reale: il PO esegue simulazione e `-Apply`; un riavvio per sito; nessun file del sito da pubblicare.
+
 ## MACHINEKEY-CONFIG-SOURCE-1A — 09/12/2026 — TOOLS (chiave di ogni sito in un file che resta sul server)
 
 **Esito: A (sorgente). Livello L, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO dopo l'incidente del 09/12: la chiave in un piccolo file per sito, cosi il `web.config` standard torna copiabile ovunque cambiando solo la stringa di connessione.

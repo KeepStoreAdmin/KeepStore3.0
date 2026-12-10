@@ -2,6 +2,8 @@
 /[Ww]eb.[Cc]onfig
 # Chiave del sito (MACHINEKEY-CONFIG-SOURCE-1A): vive solo sul server, mai versionata, in qualunque cartella e con ogni maiuscola.
 [Mm][Aa][Cc][Hh][Ii][Nn][Ee][Kk][Ee][Yy].[Cc][Oo][Nn][Ff][Ii][Gg]
+# Stringhe di connessione del sito (CONNECTIONSTRINGS-CONFIG-SOURCE-1A): vivono solo sul server, mai versionate, in qualunque cartella e con ogni maiuscola.
+[Cc][Oo][Nn][Nn][Ee][Cc][Tt][Ii][Oo][Nn][Ss][Tt][Rr][Ii][Nn][Gg][Ss].[Cc][Oo][Nn][Ff][Ii][Gg]
 
 # Feed pronti generati dal sito (EXPORT-FEED-ENGINE-1A) e il web.config di guardia che il motore scrive nella cartella: mai versionati.
 /Public/assets/images/export/
