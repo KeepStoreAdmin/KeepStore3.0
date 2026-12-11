@@ -51,6 +51,7 @@ $UrlLine
 $ExtraLocation
 </configuration>
 "@
+    if ($TextTypeEnabled -eq 'none') { $xml = [regex]::Replace($xml, '(?s)\s*<dynamicTypes>.*?</dynamicTypes>', '') }
     $ah = Join-Path $dir 'applicationHost.config'
     [IO.File]::WriteAllBytes($ah, [byte[]](@(0xEF, 0xBB, 0xBF) + (New-Object Text.UTF8Encoding($false)).GetBytes($xml.Replace("`r`n", "`n").Replace("`n", "`r`n"))))
     return [pscustomobject]@{ Dir = $dir; AH = $ah; Backup = (Join-Path $dir 'backup'); Log = (Join-Path $dir 'install.log') }
@@ -147,6 +148,30 @@ try {
     $bk = @(Get-ChildItem -LiteralPath $c.Backup -Directory)
     $r = Run $c @('-Restore', $bk[0].FullName, '-Apply')
     Check 'ripristino: file identico byte per byte' ($r.Code -eq 0 -and (Hash $c.AH) -eq $h)
+
+    # 11 dynamicTypes absent (as on the real server, module never installed): created after the install, removed by restore
+    $c = New-Case $url 'none'
+    $r = Run $c @()
+    Check 'senza dynamicTypes: simulazione senza STOP, annuncia la creazione' ($r.Code -eq 0 -and $r.Out -match 'crea dynamicTypes')
+    $r = Run $c @('-Apply')
+    $d = Doc $c.AH
+    $tx = $d.SelectSingleNode("/configuration/system.webServer/httpCompression/dynamicTypes/add[@mimeType='text/*']")
+    Check 'senza dynamicTypes: apply crea text/* acceso e il menu' ($r.Code -eq 0 -and $null -ne $tx -and $tx.GetAttribute('enabled') -eq 'true' -and $null -ne (Loc $d 'www.shop.test/catalog-menu.ashx'))
+    Check 'senza dynamicTypes: */* resta spento' ($d.SelectSingleNode("/configuration/system.webServer/httpCompression/dynamicTypes/add[@mimeType='*/*']").GetAttribute('enabled') -eq 'false')
+    $r2 = Run $c @('-Apply')
+    Check 'senza dynamicTypes: seconda esecuzione GIA FATTO' ($r2.Code -eq 0 -and $r2.Out -match 'GIA FATTO')
+    $bk = @(Get-ChildItem -LiteralPath $c.Backup -Directory)
+    $r = Run $c @('-Restore', $bk[0].FullName, '-Apply')
+    Check 'senza dynamicTypes: il ripristino toglie dynamicTypes creato' ($r.Code -eq 0 -and $null -eq (Doc $c.AH).SelectSingleNode('/configuration/system.webServer/httpCompression/dynamicTypes'))
+
+    # 12 module installed, dynamicTypes absent: apply + restore = same bytes
+    $c = New-Case $url 'none'
+    $t = [IO.File]::ReadAllText($c.AH).Replace('compstat.dll" />', 'compstat.dll" />' + "`r`n" + '            <add name="DynamicCompressionModule" image="%windir%\System32\inetsrv\compdyn.dll" />')
+    [IO.File]::WriteAllBytes($c.AH, [byte[]](@(0xEF, 0xBB, 0xBF) + (New-Object Text.UTF8Encoding($false)).GetBytes($t))); $h = Hash $c.AH
+    $r = Run $c @('-Apply')
+    $bk = @(Get-ChildItem -LiteralPath $c.Backup -Directory)
+    $r = Run $c @('-Restore', $bk[0].FullName, '-Apply')
+    Check 'senza dynamicTypes: ripristino identico byte per byte' ($r.Code -eq 0 -and (Hash $c.AH) -eq $h)
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }

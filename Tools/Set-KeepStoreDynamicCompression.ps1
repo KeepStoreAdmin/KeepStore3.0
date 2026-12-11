@@ -8,7 +8,9 @@
 # Order of -Apply (installing the module turns compression on wherever doDynamicCompression is true, and the IIS default
 # is true): (1) server level urlCompression doDynamicCompression="false"; (2) Windows feature Web-Dyn-Compression if the
 # module is missing (no restart: if one is required, STOP); (3) <location path="<site>/catalog-menu.ashx"> with
-# doDynamicCompression="true" for each KeepStore shop (root web.config with connectionStrings.config). applicationHost.config
+# doDynamicCompression="true" for each KeepStore shop; if httpCompression has no dynamicTypes (module never installed)
+# it is created with the IIS defaults (text/*, message/*, javascript on, */* off) and removed again by -Restore;
+# for each KeepStore shop (root web.config with connectionStrings.config). applicationHost.config
 # is edited as XML, written through a temporary file only if it is still the file that was read, and verified after.
 # Nothing secret is printed: only site names, values of urlCompression and fingerprints of applicationHost.config.
 [CmdletBinding()]
@@ -108,6 +110,12 @@ function Add-MenuLocation($Doc, [string]$Path) {
     [void]$Doc.DocumentElement.AppendChild($loc)
     [void]$Doc.DocumentElement.AppendChild($Doc.CreateWhitespace("`r`n"))
 }
+$DefaultDynamicTypes = '<dynamicTypes><add mimeType="text/*" enabled="true" /><add mimeType="message/*" enabled="true" /><add mimeType="application/x-javascript" enabled="true" /><add mimeType="application/javascript" enabled="true" /><add mimeType="*/*" enabled="false" /></dynamicTypes>'
+function Get-DynamicTypes($Doc) { return $Doc.SelectSingleNode('/configuration/system.webServer/httpCompression/dynamicTypes') }
+function Add-DynamicTypes($Doc) {
+    $frag = $Doc.CreateDocumentFragment(); $frag.InnerXml = $DefaultDynamicTypes
+    [void]$Doc.SelectSingleNode('/configuration/system.webServer/httpCompression').AppendChild($frag)
+}
 function Get-Checks($Doc, $Shops) {
     # Returns the list of STOP reasons (empty = ok).
     $stops = New-Object System.Collections.Generic.List[string]
@@ -117,8 +125,11 @@ function Get-Checks($Doc, $Shops) {
     if ($null -eq $hc) { $stops.Add('httpCompression assente') }
     else {
         if ($null -eq $hc.SelectSingleNode("scheme[@name='gzip']")) { $stops.Add('schema gzip assente in httpCompression') }
-        $tx = $hc.SelectSingleNode("dynamicTypes/add[@mimeType='text/*']")
-        if ($null -eq $tx -or $tx.GetAttribute('enabled') -ne 'true') { $stops.Add('text/* assente o spento in dynamicTypes (il menu non sarebbe compresso)') }
+        # dynamicTypes absent (module never installed): created by -Apply with the IIS defaults; present without text/* on: STOP.
+        if ($null -ne $hc.SelectSingleNode('dynamicTypes')) {
+            $tx = $hc.SelectSingleNode("dynamicTypes/add[@mimeType='text/*']")
+            if ($null -eq $tx -or $tx.GetAttribute('enabled') -ne 'true') { $stops.Add('text/* assente o spento in dynamicTypes (il menu non sarebbe compresso)') }
+        }
     }
     $shopNames = @($Shops | Where-Object { $_.Shop } | ForEach-Object { $_.Name })
     if ($shopNames.Count -eq 0) { $stops.Add('nessun negozio KeepStore trovato') }
@@ -179,6 +190,13 @@ if ($Restore) {
         }
         Say ('TOGLIERE ' + $p)
     }
+    if (($m.PSObject.Properties.Name -contains 'TypesCreated') -and $m.TypesCreated) {
+        $dt = Get-DynamicTypes $cfg.Doc
+        $ref = New-Object Xml.XmlDocument; $ref.LoadXml($DefaultDynamicTypes)
+        if ($null -eq $dt) { Say 'GIA TOLTO dynamicTypes' }
+        elseif ($dt.OuterXml -cne $ref.DocumentElement.OuterXml) { Say 'STOP dynamicTypes cambiato dopo -Apply, non lo tocco'; $script:exitCode = 2 }
+        else { Say 'TOGLIERE dynamicTypes creato da -Apply'; if ($Apply) { [void]$dt.ParentNode.RemoveChild($dt) } }
+    }
     $now = Get-ServerValue $cfg.Doc
     if ($now -ne 'false') { Say ('server: doDynamicCompression=' + $now + ' (cambiato dopo -Apply), non lo tocco') }
     else {
@@ -215,8 +233,9 @@ if ($stops.Count -gt 0) { Say 'STOP: nessuna scrittura.'; exit 2 }
 
 $menuPaths = @($shops | Where-Object { $_.Shop } | ForEach-Object { $_.Name + '/' + $MenuFile })
 $missing = @($menuPaths | Where-Object { $null -eq (Get-LocationUrl $cfg.Doc $_) })
-if ($serverBefore -eq 'false' -and $module -and $missing.Count -eq 0) { Say 'GIA FATTO: compressione spenta a livello server e accesa solo per il menu di ogni negozio.'; exit 0 }
-Say ('piano: 1) server doDynamicCompression=false' + $(if ($serverBefore -eq 'false') { ' (gia)' } else { '' }) + '; 2) ' + $(if ($module) { 'modulo gia installato' } else { 'installa Web-Dyn-Compression' }) + '; 3) accende ' + $missing.Count + ' menu')
+$typesAbsent = $null -eq (Get-DynamicTypes $cfg.Doc)
+if ($serverBefore -eq 'false' -and $module -and $missing.Count -eq 0 -and -not $typesAbsent) { Say 'GIA FATTO: compressione spenta a livello server e accesa solo per il menu di ogni negozio.'; exit 0 }
+Say ('piano: 1) server doDynamicCompression=false' + $(if ($serverBefore -eq 'false') { ' (gia)' } else { '' }) + '; 2) ' + $(if ($module) { 'modulo gia installato' } else { 'installa Web-Dyn-Compression' }) + '; 3) ' + $(if ($typesAbsent) { 'crea dynamicTypes con i predefiniti di IIS (text/*), ' } else { '' }) + 'accende ' + $missing.Count + ' menu')
 foreach ($p in $missing) { Say ('   ACCENDE ' + $p) }
 if (-not $Apply) { Say 'SIMULAZIONE: nessuna scrittura. Rilancia con -Apply.'; exit 0 }
 
@@ -225,7 +244,8 @@ New-Item -ItemType Directory -Force -Path $backup | Out-Null
 if (-not $SkipAdminCheck) { & icacls.exe $backup /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'permessi della cartella di copia non impostati' } }
 Copy-Item -LiteralPath $ApplicationHostPath -Destination (Join-Path $backup 'applicationHost.config')
 $elementCreated = $null -eq (Get-ServerUrl $cfg.Doc)
-[pscustomobject]@{ ServerBefore = $serverBefore; ElementCreated = $elementCreated; Added = $missing; HashBefore = $cfg.Hash } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'manifest.json') -Encoding UTF8
+$manifest = [pscustomobject]@{ ServerBefore = $serverBefore; ElementCreated = $elementCreated; Added = $missing; HashBefore = $cfg.Hash; TypesCreated = $false }
+$manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'manifest.json') -Encoding UTF8
 Say ('copia: ' + $backup)
 
 # 1) server level off, before the module exists
@@ -247,11 +267,18 @@ if (-not $module) { Install-Module; Say 'FATTO 2: modulo installato' }
 # 3) menu locations (re-read: the feature install changed the file)
 $cfg = Read-Host-Config
 if ((Get-ServerValue $cfg.Doc) -ne 'false') { throw 'dopo il passo 1 il server non e piu false: nessuna location aggiunta' }
+$typesCreated = $false
+if ($null -eq (Get-DynamicTypes $cfg.Doc)) { Add-DynamicTypes $cfg.Doc; $typesCreated = $true }
 foreach ($p in $missing) { Add-MenuLocation $cfg.Doc $p }
-if ($missing.Count -gt 0) { Write-Host-Config $cfg }
+if ($missing.Count -gt 0 -or $typesCreated) {
+    if ($typesCreated) { $manifest.TypesCreated = $true; $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'manifest.json') -Encoding UTF8 }
+    Write-Host-Config $cfg
+    if ($typesCreated) { Say 'FATTO 3: dynamicTypes creato con i predefiniti di IIS' }
+}
 # verify
 $cfg = Read-Host-Config
-$ok = (Get-ServerValue $cfg.Doc) -eq 'false' -and (Test-Module $cfg.Doc)
+$tx = $cfg.Doc.SelectSingleNode("/configuration/system.webServer/httpCompression/dynamicTypes/add[@mimeType='text/*']")
+$ok = (Get-ServerValue $cfg.Doc) -eq 'false' -and (Test-Module $cfg.Doc) -and $null -ne $tx -and $tx.GetAttribute('enabled') -eq 'true'
 foreach ($p in $menuPaths) { $u = Get-LocationUrl $cfg.Doc $p; if ($null -eq $u -or $u.GetAttribute('doDynamicCompression') -ne 'true') { $ok = $false } }
 if (-not $ok) { Say ('STOP: verifica finale non riuscita; ripristino con -Restore ' + $backup + ' -Apply'); exit 2 }
 foreach ($p in $missing) { Say ('FATTO 3: ' + $p) }
