@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## MACHINEKEY-NEW-SITE-1A — 11/12/2026 — TOOLS (chiave del negozio nuovo con un solo comando)
+
+**Esito: A. Livello L (la chiave protegge i gettoni di checkout e pagamento), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: creare `machineKey.config` di un negozio nuovo senza togliere a mano la riga dal `web.config` standard.
+**Fatto.** `Set-KeepStoreMachineKeyFile.ps1`: riferimento esatto + file assente + `-SitePath` = `CREATA` (chiave nuova, `web.config` non scritto); con il solo `-AllIisSites` resta STOP. Ogni file creato prende la DACL del `web.config` (SDDL verificata), temporanei `ks-tmp-<guid>.config`, ripristino di `CREATA` solo con le impronte del manifest e cancellazione che non nasconde errori. Procedura nello standard dei segreti, sezione 10.
+**Prove.** `Test-MachineKeyConfigSource.ps1` 45 controlli (sezione 11 rossa prima); mutazioni rosse: `CREATA` fuori da `$todo`, `web.config` riscritto (svuotato), `CREATA` senza `-SitePath`, nessuna DACL, ripristino senza impronte. Misura: con `connectionStrings.config` assente .NET legge comunque la `machineKey`.
+**Revisioni.** ChatGPT: `CREATA` assente dagli elenchi, permessi, ripristino, livello L (accolti). Opus: `web.config` svuotato da `NewWebText` nullo (accolto, bloccante), permessi e ripristino come consigliati (accolti), `-cne` scartato, avviso di chiave uguale fra siti rimandato.
+**Limiti.** Nessuna prova su IIS reale; nessun controllo che il database del negozio nuovo sia diverso (procedura).
+
 ## LOGOUT-POST-ONLY-1A — 09/12/2026 — SOURCE (uscita solo con POST e gettone)
 
 **Esito: A. Livello L (autenticazione), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Ogni GET a `logout.aspx` faceva uscire (sessione e dispositivo ricordato): con il cookie di sessione SameSite=Lax bastava un link o un rinvio da un altro sito.

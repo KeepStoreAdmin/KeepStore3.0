@@ -4,6 +4,8 @@
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File Set-KeepStoreMachineKeyFile.ps1 -AllIisSites            (simulation)
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File Set-KeepStoreMachineKeyFile.ps1 -AllIisSites -Apply     (writes)
 #   ... -SitePath C:\inetpub\wwwroot\www.example.it -Apply      (one site; also adds a new key if the site has none)
+#   New shop with the standard web.config (reference present, machineKey.config missing): -SitePath <folder> -Apply creates
+#   the file with a new random key and leaves web.config untouched (CREATA, MACHINEKEY-NEW-SITE-1A); never with -AllIisSites alone.
 #   ... -Restore C:\KeepStoreBackup\machinekey-<date> -Apply    (puts back the copied web.config files; refuses burned keys)
 # Targets: only <physicalPath>\web.config of the root application of each IIS site, never subfolders; same folder once.
 # -AllIisSites only touches web.config files that already have a machineKey. Same keys are kept (no new key) unless the key is
@@ -125,7 +127,14 @@ function Get-Plan($Target) {
     $attrs = @($node.Attributes | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Value = $_.Value } })
     if ($node.HasAttribute('configSource')) {
         if ($node.GetAttribute('configSource') -ne $FileName -or $attrs.Count -ne 1) { $p.Action = 'STOP'; $p.Reason = 'configSource diverso da machineKey.config o con altri attributi'; return $p }
-        if (-not (Test-Path -LiteralPath $mkFile)) { $p.Action = 'STOP'; $p.Reason = 'configSource senza machineKey.config: il sito non parte'; return $p }
+        if (-not (Test-Path -LiteralPath $mkFile)) {
+            if (-not $Target.Explicit) { $p.Action = 'STOP'; $p.Reason = 'configSource senza machineKey.config: il sito non parte (per un negozio nuovo usa -SitePath)'; return $p }
+            $p.FileText = New-FileText @() $true
+            $p.NewWebText = $null
+            $p.Action = 'CREATA'
+            $p.Reason = 'chiave nuova: se il sito era gia in uso, i clienti collegati devono rientrare'
+            return $p
+        }
         try { $sec = Read-NetSection $Target.Folder } catch { $p.Action = 'STOP'; $p.Reason = 'machineKey.config non valido'; return $p }
         if (-not (Test-UsableKey $sec.ValidationKey) -or -not (Test-UsableKey $sec.DecryptionKey)) { $p.Action = 'STOP'; $p.Reason = 'machineKey.config con chiave bruciata, automatica o vuota'; return $p }
         $p.Action = 'GIA FATTO'; $p.Prints = (Get-Print $sec.ValidationKey) + ' / ' + (Get-Print $sec.DecryptionKey)
@@ -172,11 +181,25 @@ function New-ProtectedFolder([string]$Path) {
     if (-not $SkipAdminCheck) { & icacls.exe $Path /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'permessi della cartella di copia non impostati' } }
 }
 function Write-Atomic([string]$Path, [byte[]]$Bytes, [bool]$MustNotExist) {
-    $tmp = $Path + '.tmp-' + [guid]::NewGuid().ToString('N')
+    $tmp = Join-Path ([IO.Path]::GetDirectoryName($Path)) ('ks-tmp-' + [guid]::NewGuid().ToString('N') + '.config')
     [IO.File]::WriteAllBytes($tmp, $Bytes)
     try {
         if ($MustNotExist) { [IO.File]::Move($tmp, $Path) } else { [IO.File]::Replace($tmp, $Path, [NullString]::Value) }
     } catch { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw }
+}
+function Get-Sddl([string]$Path) { return [IO.File]::GetAccessControl($Path, [Security.AccessControl.AccessControlSections]::Access).GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::Access) }
+function Write-NewFile([string]$Path, [byte[]]$Bytes, [string]$AclFrom) {
+    # New file only: temporary name ends in .config (blocked by IIS) and gets the permissions of web.config before its final name.
+    $tmp = Join-Path ([IO.Path]::GetDirectoryName($Path)) ('ks-tmp-' + [guid]::NewGuid().ToString('N') + '.config')
+    try {
+        $fs = New-Object IO.FileStream($tmp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+        try { $fs.Write($Bytes, 0, $Bytes.Length) } finally { $fs.Dispose() }
+        $sec = New-Object Security.AccessControl.FileSecurity
+        $sec.SetSecurityDescriptorSddlForm((Get-Sddl $AclFrom), [Security.AccessControl.AccessControlSections]::Access)
+        [IO.File]::SetAccessControl($tmp, $sec)
+        [IO.File]::Move($tmp, $Path)
+    } catch { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw }
+    if ((Get-Sddl $Path) -cne (Get-Sddl $AclFrom)) { throw 'permessi del file diversi da quelli del web.config' }
 }
 
 if (-not $SkipAdminCheck) {
@@ -190,6 +213,19 @@ if ($Restore) {
     if (-not (Test-Path -LiteralPath $manifestPath)) { Say 'STOP: manifest.json assente nella cartella di copia'; exit 2 }
     $entries = @(Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json)
     foreach ($e in $entries) {
+        if ($e.Action -eq 'CREATA') {
+            # The web.config was never changed: remove only the file this run created, if .NET still reads the same key from it.
+            $mk = Join-Path $e.Folder $FileName
+            $now = ''
+            try { $s = Read-NetSection $e.Folder; if ($s.SectionInformation.ConfigSource -eq $FileName) { $now = (Get-Print $s.ValidationKey) + ' / ' + (Get-Print $s.DecryptionKey) } } catch { $now = '' }
+            if (-not (Test-Path -LiteralPath $mk -PathType Leaf) -or -not $e.Prints -or $now -ne $e.Prints) {
+                Say ('STOP ' + $e.Folder + ' | machineKey.config assente o diverso da quello creato: ripristino a mano'); $script:exitCode = 2; continue
+            }
+            if (-not $Apply) { Say ('SIMULAZIONE ripristino ' + $e.Folder); continue }
+            Remove-Item -LiteralPath $mk -Force -ErrorAction Stop
+            Say ('RIPRISTINATO ' + $e.Folder)
+            continue
+        }
         $copy = Join-Path $Restore $e.Copy
         $read = Read-Text $copy
         [xml]$d = $read.Text
@@ -214,14 +250,14 @@ New-ProtectedFolder $backup
 $plans = New-Object System.Collections.Generic.List[object]
 foreach ($t in $targets) {
     $p = Get-Plan $t
-    if ($p.Action -in @('SPOSTATA', 'NUOVA', 'AGGIUNTA', 'RIPRESA')) {
+    if ($p.Action -in @('SPOSTATA', 'NUOVA', 'AGGIUNTA', 'RIPRESA', 'CREATA')) {
         try { $p.Prints = Test-PlanOnCopy $p $backup } catch { $p.Action = 'STOP'; $p.Reason = 'prova su copia fallita (' + $_.Exception.GetType().Name + ')' }
     }
     $plans.Add($p)
     Say ($p.Action + ' ' + $t.Folder + $(if ($p.Prints) { ' | impronte ' + $p.Prints } else { '' }) + $(if ($p.Reason) { ' | ' + $p.Reason } else { '' }))
 }
 if (@($plans | Where-Object { $_.Action -eq 'STOP' }).Count -gt 0 -or $script:exitCode -ne 0) { Say 'STOP: nessuna scrittura. Correggi i siti segnati e riesegui.'; exit 2 }
-$todo = @($plans | Where-Object { $_.Action -in @('SPOSTATA', 'NUOVA', 'AGGIUNTA', 'RIPRESA') })
+$todo = @($plans | Where-Object { $_.Action -in @('SPOSTATA', 'NUOVA', 'AGGIUNTA', 'RIPRESA', 'CREATA') })
 if (-not $Apply) { Say ('SIMULAZIONE: ' + $todo.Count + ' siti da cambiare. Riesegui con -Apply.'); Remove-Item -LiteralPath $backup -Recurse -Force; exit 0 }
 if ($todo.Count -eq 0) { Say 'Niente da cambiare.'; Remove-Item -LiteralPath $backup -Recurse -Force; exit 0 }
 
@@ -236,9 +272,9 @@ foreach ($p in $todo) {
 [IO.File]::WriteAllText((Join-Path $backup 'manifest.json'), ($manifest | ConvertTo-Json -Depth 3), $utf8)
 foreach ($p in $todo) {
     try {
-        if ($null -ne $p.FileText) { Write-Atomic (Join-Path $p.Target.Folder $FileName) ($utf8.GetBytes($p.FileText)) $true }
+        if ($null -ne $p.FileText) { Write-NewFile (Join-Path $p.Target.Folder $FileName) ($utf8.GetBytes($p.FileText)) $p.Target.WebConfig }
         if ($TestFailAfterFile -and [IO.Path]::GetFullPath($TestFailAfterFile).TrimEnd('\') -ieq $p.Target.Folder) { throw 'interruzione di prova' }
-        Write-Atomic $p.Target.WebConfig (Get-Bytes $p.NewWebText $p.Bom) $false
+        if ($null -ne $p.NewWebText) { Write-Atomic $p.Target.WebConfig (Get-Bytes $p.NewWebText $p.Bom) $false }
         $sec = Read-NetSection $p.Target.Folder
         $now = (Get-Print $sec.ValidationKey) + ' / ' + (Get-Print $sec.DecryptionKey)
         if ($now -ne $p.Prints -or $sec.SectionInformation.ConfigSource -ne $FileName) { throw 'verifica finale diversa' }
