@@ -194,6 +194,18 @@ try {
         $connectionNodes = @($connectionXml.SelectNodes('/connectionStrings/add'))
     }
     if ($connectionNodes.Count -eq 0) { throw 'SAFE_PRECOMPILE_CONNECTION_NAMES_MISSING' }
+    # APPSETTINGS-PER-SITE-1A: when the template points to appSettings.config, the keys come from its versioned example.
+    $settingNodes = @($sourceXml.SelectNodes('/configuration/appSettings/add'))
+    $settingDeclaration = $sourceXml.SelectSingleNode('/configuration/appSettings')
+    if ($null -ne $settingDeclaration -and $settingDeclaration.HasAttribute('configSource')) {
+        if ($settingDeclaration.GetAttribute('configSource') -cne 'appSettings.config' -or $settingNodes.Count -ne 0) { throw 'SAFE_PRECOMPILE_APPSETTING_SOURCE_INVALID' }
+        $settingTemplate = Join-Path $RepositoryRoot 'appSettings.config.example'
+        if (-not (Test-Path -LiteralPath $settingTemplate -PathType Leaf)) { throw 'SAFE_PRECOMPILE_APPSETTING_TEMPLATE_MISSING' }
+        $settingXml = New-Object Xml.XmlDocument
+        $settingXml.Load($settingTemplate)
+        $settingNodes = @($settingXml.SelectNodes('/appSettings/add'))
+        if ($settingNodes.Count -eq 0) { throw 'SAFE_PRECOMPILE_APPSETTING_NAMES_MISSING' }
+    }
     $forbiddenValues = New-Object 'System.Collections.Generic.List[string]'
     foreach ($connection in $connectionNodes) {
         $raw = [string]$connection.GetAttribute('connectionString')
@@ -205,7 +217,7 @@ try {
     foreach ($attribute in @($sourceXml.SelectNodes('/configuration/system.web/machineKey/@*'))) {
         if ($attribute.Value.Length -ge 8) { $forbiddenValues.Add($attribute.Value) }
     }
-    foreach ($setting in @($sourceXml.SelectNodes('/configuration/appSettings/add'))) {
+    foreach ($setting in $settingNodes) {
         if ($setting.GetAttribute('key') -match '(?i)secret|password|token|credential|api[_-]?key') {
             $value = $setting.GetAttribute('value')
             if ($value.Length -ge 8) { $forbiddenValues.Add($value) }
@@ -227,7 +239,7 @@ try {
     }
     [void]$safeXml.DocumentElement.AppendChild($safeConnections)
     $safeAppSettings = $safeXml.CreateElement('appSettings')
-    foreach ($setting in @($sourceXml.SelectNodes('/configuration/appSettings/add'))) {
+    foreach ($setting in $settingNodes) {
         $key = $setting.GetAttribute('key')
         if ($key -notmatch '^[A-Za-z0-9_.:-]{1,150}$') { throw 'SAFE_PRECOMPILE_APPSETTING_NAME_INVALID' }
         $entry = $safeXml.CreateElement('add')

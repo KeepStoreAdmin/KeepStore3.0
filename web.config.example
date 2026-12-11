@@ -3,18 +3,8 @@
   <!--Installation template: populate private configuration before serving requests. No operational endpoints, credentials or keys are included.-->
   <!--Stringhe di connessione: file connectionStrings.config accanto a web.config, solo sul server (modello: connectionStrings.config.example).-->
   <connectionStrings configSource="connectionStrings.config" />
-  <appSettings>
-    <add key="KeepStore.Sitemap.Home" value="" />
-    <add key="KeepStore.Sitemap.Listing" value="" />
-    <add key="KeepStore.Sitemap.IncludeCatalogFacets" value="" />
-    <add key="KeepStore.Sitemap.IncludeProductDetails" value="" />
-    <add key="KeepStore.Sitemap.MaxUrlsPerPart" value="" />
-    <add key="KeepStore.HardeningModule.Enabled" value="" />
-    <add key="KeepStore.Theme.AssetsBaseUrl" value="" />
-    <add key="KeepStore.Theme.Name" value="" />
-    <add key="KeepStore.Theme.Class.body" value="" />
-    <add key="KeepStore.Site.SupportEmail" value="" />
-  </appSettings>
+  <!--Impostazioni del negozio (tema, email di assistenza, sitemap, interruttori): file appSettings.config accanto a web.config, solo sul server (modello: appSettings.config.example).-->
+  <appSettings configSource="appSettings.config" />
   <system.web>
     <compilation debug="false" strict="false" explicit="true" targetFramework="4.8">
       <assemblies>

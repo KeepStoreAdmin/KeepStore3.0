@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--Modello del file appSettings.config che vive solo sul server accanto a web.config (APPSETTINGS-PER-SITE-1A). Copiarlo col nome appSettings.config e riempire i valori del negozio; per un negozio nuovo si puo partire dal file di un negozio simile, ma KeepStore.Sitemap.Audit.Token va lasciato vuoto o rigenerato, mai copiato. Dopo ogni modifica riciclare il pool del sito.-->
+<appSettings>
+  <add key="KeepStore.Sitemap.Home" value="" />
+  <add key="KeepStore.Sitemap.Listing" value="" />
+  <add key="KeepStore.Sitemap.IncludeCatalogFacets" value="" />
+  <add key="KeepStore.Sitemap.IncludeProductDetails" value="" />
+  <add key="KeepStore.Sitemap.MaxUrlsPerPart" value="" />
+  <add key="KeepStore.HardeningModule.Enabled" value="" />
+  <add key="KeepStore.Theme.AssetsBaseUrl" value="" />
+  <add key="KeepStore.Theme.Name" value="" />
+  <add key="KeepStore.Theme.Class.body" value="" />
+  <add key="KeepStore.Site.SupportEmail" value="" />
+</appSettings>

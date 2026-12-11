@@ -227,7 +227,7 @@ function Test-PrivatePublicationPath([string]$Path, [switch]$AllowApprovedSource
         'Database Taikun/Migrations/20261113_ORDER_CHAIN_UNIVERSAL_1A_rollback.sql'
     )
     if ($AllowApprovedSourceMigration -and $normalized -cin $approvedVatMigrations) { return $false }
-    return $normalized -match '(?i)(?:^|/)(?:web(?:\.[^/]+)?\.config|machinekey\.config|connectionstrings\.config|\.env(?:\.[^/]+)?|[^/]+\.(?:pfx|p12|key|dpapi|bak|backup|sql|log))$' -or
+    return $normalized -match '(?i)(?:^|/)(?:web(?:\.[^/]+)?\.config|machinekey\.config|connectionstrings\.config|appsettings\.config|\.env(?:\.[^/]+)?|[^/]+\.(?:pfx|p12|key|dpapi|bak|backup|sql|log))$' -or
         $normalized -match '(?i)(?:^|/)(?:App_Data|backups|EmailCredentials)(?:/|$)'
 }
 
@@ -305,12 +305,13 @@ function Invoke-GuardSelfTest {
         $found=@(Find-SecretViolations $case.Text $case.Path $case.Source)
         if (($found.Count -gt 0) -ne $case.Fail) { throw 'SECRETS_GUARD_SELFTEST_FAILED' }
     }
-    $privateCases=@('web.config','folder/Web.config','machineKey.config','Public/MachineKey.Config','a/b/MACHINEKEY.CONFIG','connectionStrings.config','Public/ConnectionStrings.Config','a/b/CONNECTIONSTRINGS.CONFIG','new.pfx','App_Data/new.json','.env','.env.local','recovery.dpapi','config.bak')
+    $privateCases=@('web.config','folder/Web.config','machineKey.config','Public/MachineKey.Config','a/b/MACHINEKEY.CONFIG','connectionStrings.config','Public/ConnectionStrings.Config','a/b/CONNECTIONSTRINGS.CONFIG','appSettings.config','Public/AppSettings.Config','a/b/APPSETTINGS.CONFIG','new.pfx','App_Data/new.json','.env','.env.local','recovery.dpapi','config.bak')
     foreach($path in $privateCases) {
         if(-not (Test-PrivatePublicationPath $path)){throw 'SECRETS_GUARD_PATH_SELFTEST_FAILED'}
     }
     if(Test-PrivatePublicationPath 'web.config.example'){throw 'SECRETS_GUARD_EXAMPLE_REJECTED'}
     if(Test-PrivatePublicationPath 'connectionStrings.config.example'){throw 'SECRETS_GUARD_EXAMPLE_REJECTED'}
+    if(Test-PrivatePublicationPath 'appSettings.config.example'){throw 'SECRETS_GUARD_EXAMPLE_REJECTED'}
     $migrationChecks=0
     foreach($migrationPrefix in @('20261027_ORDER_VAT_ID_SEMANTICS_P1_1A_','20261112_ORDER_DOCUMENT_NUMBER_OUT_P0B_1A_','20261112_ORDER_ROUNDING_HALF_UP_1A_','20261112_ORDER_TOTALS_DB_SOURCE_1A_','20261113_ORDER_CHAIN_UNIVERSAL_1A_')){
         foreach($suffix in @('preflight','forward','verify','rollback')){

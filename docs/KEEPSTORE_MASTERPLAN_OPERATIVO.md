@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## APPSETTINGS-PER-SITE-1A — 11/12/2026 — TOOLS (web.config identico per tutti i negozi)
+
+**Esito: A. Livello L (interruttori di sicurezza e token di audit), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: avviare il task in coda, perche il `web.config` diventi identico e un negozio nuovo possa copiarlo.
+**Fatto.** Nuovo `Tools/Set-KeepStoreAppSettingsFile.ps1` (metodo dello script delle connessioni): `appSettings` in `appSettings.config` con `configSource`; solo negozi con il riferimento a `connectionStrings.config` (altri `IGNORATO`, con `-SitePath` STOP); `web.config` scritto solo se ha ancora l'impronta del controllo; impronta di ogni `web.config` e numero di versioni diverse; `-Restore` rifiuta `web.config` o `appSettings.config` cambiati. Modello e `appSettings.config.example`, `.gitignore`, guardia, precompilazione dal modello; procedura del negozio nuovo nello standard dei segreti, sezione 10.
+**Prove.** `Test-AppSettingsConfigSource.ps1` 61 controlli (rosso prima); mutazioni rosse: `web.config` prima del file, filtro dei negozi tolto, controllo d'impronta tolto, ripristino senza impronta del file, valore in uscita. Precompilazione PASS e rossa senza `appSettings.config.example`. Misura: `configSource` senza file = errore; `file=` senza file = solo voci in linea, in silenzio.
+**Revisioni.** ChatGPT: tre bloccanti (modifica concorrente, applicazioni non KeepStore, token copiato) accolti come controlli; motivazione «Hardening si spegne» smentita (torna True). Opus: gravita ridotte a consigliate, impronte per provare lo scopo e precompilazione a zero chiavi (accolti); controlli nello script delle connessioni gia eseguito e chiave morta `MaxUrlsPerPart` scartati.
+**Limiti.** Nessuna prova su IIS reale (ripiego dei consumatori con file mancante e rilettura senza riciclo non misurati: la procedura dice di riciclare il pool).
+
 ## MACHINEKEY-NEW-SITE-1A — 11/12/2026 — TOOLS (chiave del negozio nuovo con un solo comando)
 
 **Esito: A. Livello L (la chiave protegge i gettoni di checkout e pagamento), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: creare `machineKey.config` di un negozio nuovo senza togliere a mano la riga dal `web.config` standard.
