@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SERVER-COMPRESSION-1A — 11/12/2026 — TOOLS (compressione dinamica di IIS, prima fase: solo il menu del catalogo)
+
+**Esito: A. Livello L (configurazione del server di tutti i negozi, BREACH), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: «Sì, compressione» (HOME di taikun 464.024 B senza compressione).
+**Fatto.** Misura: statici gia gzip dalla 2a richiesta, manca solo la compressione dinamica. Nuovo `Tools/Set-KeepStoreDynamicCompression.ps1` (sul server, amministratore): simulazione; `-Apply` spegne la compressione dinamica a livello server, poi installa `Web-Dyn-Compression` se manca, poi accende solo `<sito>/catalog-menu.ashx` dei negozi KeepStore; scrittura di `applicationHost.config` solo se ancora il file letto; `-Restore` toglie solo cio che ha aggiunto.
+**Prove.** `Tools/Test-DynamicCompressionScript.ps1` 27 controlli su un `applicationHost.config` sintetico (ripristino identico byte per byte); 5 mutazioni rosse (ordine invertito, sito non KeepStore, scrittura in simulazione, ripristino senza controllo, impronta tolta).
+**Revisioni.** ChatGPT e Opus concordi: installare il modulo accende la compressione ovunque (predefinito `true`); l'HTML con sessione non si comprime finche gettone (costante, 4 copie accanto a `RawUrl`), ViewState firmato e riflessioni non sono protetti: RIMANDATO a SERVER-COMPRESSION-1B. Feed escluso (Content-Length a mano).
+**Limiti.** IIS reale non provato sul PC; guadagno piccolo (menu del computer, 142.830 B); il grosso arriva con 1B.
+
 ## APPSETTINGS-PER-SITE-1A — 11/12/2026 — TOOLS (web.config identico per tutti i negozi)
 
 **Esito: A. Livello L (interruttori di sicurezza e token di audit), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: avviare il task in coda, perche il `web.config` diventi identico e un negozio nuovo possa copiarlo.
