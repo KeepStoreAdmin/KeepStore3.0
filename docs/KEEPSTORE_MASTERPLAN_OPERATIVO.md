@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## BANCASELLA-START-CONFIG-1A — 13/12/2026 — RUNTIME (avvio del pagamento con carta)
+**Causa.** `bancasella.aspx.vb` leggeva le impostazioni Banca Sella solo per azienda e usava la prima riga (ne metodo ne `Attivo`: un negozio spento dal gestionale poteva ancora partire), leggeva la configurazione dopo aver consumato il contesto di lancio e fuori dal Try, mostrava al cliente codici della banca e testo delle eccezioni, mandava alla banca valori grezzi della querystring.
+**Risultato.** `BancaSellaCallback.SelectStartLogin` (pura): righe dell'azienda del documento con login valido; la riga del metodo decide (spenta = rifiuto), altrimenti l'unico negozio attivo dell'azienda (15 ordini del gestionale sul LAB hanno il metodo carta dell'altra azienda: restano pagabili); ambiguita = rifiuto. Scelta prima di `Consume` e della guardia; messaggio unico; host di ritorno dalla richiesta o dalla sessione validati; token vuoto rifiutato.
+**Revisioni.** ChatGPT xhigh e Opus: due bloccanti (ordine rispetto a Consume e Try; regola del login) accolti; filtro rigido sul metodo scartato sulla misura; valori grezzi verso la banca (Opus) accolti; pie di pagina rimandato.
+**Prove.** Test-BancaSellaStart (18 casi compilati, statico, 7 mutazioni rosse); correlati BancaSellaCallback, OrderRemotePayment, PayPalOrderOriginAndAttempts verdi; pagina compilata sul LAB. Limite: nessuna prova con la banca vera.
+
 ## ORDER-DETAIL-PAYMENT-HERO-1A — 12/12/2026 — RUNTIME (dettaglio ordine: intestazione dallo stato del pagamento)
 **Causa.** `documentidettaglio.aspx` mostrava sempre la spunta e, con `ndoc` o `payreturn=ok/ko` nell'indirizzo, «Ordine confermato / Grazie per il tuo ordine» anche a pagamento rifiutato; l'avviso in alto seguiva la sola querystring; l'esito del pagamento (anche il testo della banca) era stampato senza codifica e vinceva sul pagato.
 **Risultato.** `App_Code/KeepStoreOrderHeroState.vb` risolve dai dati del documento (StatiId, Pagato, StatoPagamentoWeb) icona, badge, titolo, testo, colore e avviso: annullato > pagato > non riuscito > annullato dal cliente > da confermare (1, Pagato=2) > da completare (5) > offline (0, come prima) > neutro. Testi approvati dal PO; etichette 1/5 «Da confermare»/«Da completare»; esito codificato e dopo il pagato.
