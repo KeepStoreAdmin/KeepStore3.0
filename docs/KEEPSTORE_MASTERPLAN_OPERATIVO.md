@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## ORDER-DETAIL-PAYMENT-HERO-1A — 12/12/2026 — RUNTIME (dettaglio ordine: intestazione dallo stato del pagamento)
+**Causa.** `documentidettaglio.aspx` mostrava sempre la spunta e, con `ndoc` o `payreturn=ok/ko` nell'indirizzo, «Ordine confermato / Grazie per il tuo ordine» anche a pagamento rifiutato; l'avviso in alto seguiva la sola querystring; l'esito del pagamento (anche il testo della banca) era stampato senza codifica e vinceva sul pagato.
+**Risultato.** `App_Code/KeepStoreOrderHeroState.vb` risolve dai dati del documento (StatiId, Pagato, StatoPagamentoWeb) icona, badge, titolo, testo, colore e avviso: annullato > pagato > non riuscito > annullato dal cliente > da confermare (1, Pagato=2) > da completare (5) > offline (0, come prima) > neutro. Testi approvati dal PO; etichette 1/5 «Da confermare»/«Da completare»; esito codificato e dopo il pagato.
+**Revisioni.** ChatGPT xhigh: semantica di 1/5, stato sconosciuto, seconda spunta, avviso, binding in OnPreLoad, accolti. Opus: stato 3 non «in attesa», etichette contraddittorie, esito non codificato, tabella dei testi, accolti; testi tecnici dell'esito in parole per il cliente rimandati.
+**Prove.** Test-OrderDetailPaymentHero (matrice compilata, statico, 7 mutazioni rosse); OrderProgress e OrderRemotePayment adattati al buster; correlati verdi (Test-AccountLayout fallisce gia sulla stable per i dati del LAB). Limiti: stato 0 come prima anche per un pagamento a distanza appena tornato; KeepStoreRepository2 non in locale.
+**Pubblicazione.** Quattro file (riga del registro); dettaglio `docs/decisioni/ORDER-DETAIL-PAYMENT-HERO-1A.md`.
+
 ## SITE-PERF-2C5 — 12/12/2026 — RUNTIME (ricerca del catalogo: risultati ristretti agli id gia letti per i filtri)
 **Causa.** Sul LAB `?q=cavo` (4 parole espanse, 41 LIKE e 8 uguaglianze nel WHERE) valutava il WHERE della ricerca su tutto il listino due volte: query dei risultati 0,37-0,40 s e query degli id dei filtri laterali 0,22 s.
 **Risultato.** Quando la ricerca e l'unico filtro (nessun altro predicato, nessuna campagna) la query dei risultati porta un commento che `CatalogDataSource_Selecting` sostituisce con `AND vsuperarticoli.id IN (<id gia letti per i filtri, una volta per richiesta>)`; il WHERE originale resta. Lettura fallita o oltre 5.000 id = query di prima. LAB `?q=cavo` 0,88 -> 0,71 s.
