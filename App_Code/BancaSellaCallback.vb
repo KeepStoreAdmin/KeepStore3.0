@@ -54,6 +54,13 @@ Public NotInheritable Class BancaSellaCallbackDecision
     Public ReadOnly Warnings As New List(Of String)()
 End Class
 
+Public NotInheritable Class BancaSellaStartRow
+    Public Property AziendeId As Integer
+    Public Property PagamentiTipoId As Integer
+    Public Property ShopLogin As String
+    Public Property Attivo As Integer
+End Class
+
 Public NotInheritable Class BancaSellaCallback
     Private Sub New()
     End Sub
@@ -424,4 +431,58 @@ Public NotInheritable Class BancaSellaCallback
         Catch
         End Try
     End Sub
+
+    ' ---------------------------------------------------------------- avvio della carta (BANCASELLA-START-CONFIG-1A)
+
+    ' Login utilizzabile all'avvio: stessa regola del pie di pagina (token di lettere, cifre, _ e -; mai il segnaposto GESPAY).
+    Public Shared Function IsValidStartLogin(ByVal login As String) As Boolean
+        Dim value As String = If(login, String.Empty).Trim()
+        If value.Length = 0 Then Return False
+        If String.Equals(value, "GESPAY", StringComparison.OrdinalIgnoreCase) Then Return False
+        Return System.Text.RegularExpressions.Regex.IsMatch(value, "^[A-Za-z0-9_-]+$")
+    End Function
+
+    ' Negozio da lanciare per un documento: solo righe dell'azienda del documento (la conferma della banca accetta solo quelle). Se esistono righe per il
+    ' metodo del documento decidono loro (un solo login attivo distinto, altrimenti Nothing: un negozio spento resta spento). Se nessuna riga per quel
+    ' metodo (ordini del gestionale col metodo carta di un'altra azienda), l'unico login attivo dell'azienda. Ambiguita o niente = Nothing (fail-closed).
+    Public Shared Function SelectStartLogin(ByVal rows As IEnumerable(Of BancaSellaStartRow), ByVal companyId As Integer, ByVal methodId As Integer) As String
+        If rows Is Nothing OrElse companyId <= 0 Then Return Nothing
+        Dim hasMethodRow As Boolean = False
+        Dim methodLogins As New List(Of String)()
+        Dim companyLogins As New List(Of String)()
+        For Each row As BancaSellaStartRow In rows
+            If row Is Nothing OrElse row.AziendeId <> companyId Then Continue For
+            If row.PagamentiTipoId = methodId Then hasMethodRow = True
+            If row.Attivo <> 1 Then Continue For
+            If Not IsValidStartLogin(row.ShopLogin) Then Continue For
+            Dim login As String = row.ShopLogin.Trim()
+            If row.PagamentiTipoId = methodId AndAlso Not ContainsLogin(methodLogins, login) Then methodLogins.Add(login)
+            If Not ContainsLogin(companyLogins, login) Then companyLogins.Add(login)
+        Next
+        If methodLogins.Count = 1 Then Return methodLogins(0)
+        If hasMethodRow Then Return Nothing
+        If companyLogins.Count = 1 Then Return companyLogins(0)
+        Return Nothing
+    End Function
+
+    ' Righe di configurazione della sola azienda. Gli errori escono al chiamante (che rifiuta con un messaggio generico).
+    Public Shared Function LoadStartRows(ByVal connectionString As String, ByVal companyId As Integer) As List(Of BancaSellaStartRow)
+        Dim rows As New List(Of BancaSellaStartRow)()
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            Using command As New MySqlCommand("SELECT AziendeId, COALESCE(PagamentiTipoId,0), shopLogin, CAST(COALESCE(Attivo,0) AS SIGNED) FROM bancasella_impostazioni_azienda WHERE AziendeId=?aziendaId", connection)
+                command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = companyId
+                Using reader As MySqlDataReader = command.ExecuteReader()
+                    While reader.Read()
+                        rows.Add(New BancaSellaStartRow With {
+                            .AziendeId = Convert.ToInt32(reader(0), CultureInfo.InvariantCulture),
+                            .PagamentiTipoId = Convert.ToInt32(reader(1), CultureInfo.InvariantCulture),
+                            .ShopLogin = If(reader.IsDBNull(2), Nothing, Convert.ToString(reader(2), CultureInfo.InvariantCulture)),
+                            .Attivo = Convert.ToInt32(reader(3), CultureInfo.InvariantCulture)})
+                    End While
+                End Using
+            End Using
+        End Using
+        Return rows
+    End Function
 End Class

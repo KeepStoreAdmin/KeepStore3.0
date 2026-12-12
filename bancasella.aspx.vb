@@ -10,6 +10,10 @@ Partial Class BancaSella
     ' Usato dalla pagina .aspx per mostrare messaggi di errore/esito
     Public result As String
 
+    ' BANCASELLA-START-CONFIG-1A: un solo testo per il cliente; codici e dettagli della banca restano nel registro (bancasella_log, KeepStoreLog).
+    Private Const UnavailableMessage As String = "Pagamento con carta non disponibile in questo momento. Riprova piu tardi o contatta il negozio."
+    Private Const CurrencyEuro As String = "242"
+
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.Load
 
         ' Solo il checkout WEB appena concluso oppure Paga ora per ordine INTERNO.
@@ -29,11 +33,37 @@ Partial Class BancaSella
             Exit Sub
         End If
         Dim expectedShopTransaction As String = document.DocumentNumber.ToString(CultureInfo.InvariantCulture) & "/" & document.DocumentDate.Year.ToString(CultureInfo.InvariantCulture)
-        If Not String.Equals(Convert.ToString(Request.QueryString("currency")), "242", StringComparison.Ordinal) OrElse
+        If Not String.Equals(Convert.ToString(Request.QueryString("currency")), CurrencyEuro, StringComparison.Ordinal) OrElse
            Not String.Equals(Convert.ToString(Request.QueryString("shopTransactionId")), expectedShopTransaction, StringComparison.Ordinal) Then
             result = "Pagamento non disponibile."
             Exit Sub
         End If
+        If Session("AziendaId") Is Nothing OrElse
+           Not String.Equals(Convert.ToString(Session("AziendaId")), owner.CompanyId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal) Then
+            result = UnavailableMessage
+            Exit Sub
+        End If
+
+        ' BANCASELLA-START-CONFIG-1A: negozio della banca e host di ritorno scelti PRIMA di consumare il contesto di lancio e di prendere la guardia,
+        ' cosi un rifiuto qui non brucia ne l'uno ne l'altra. Ogni errore = messaggio generico, dettaglio nel registro.
+        Dim connectionString As String = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+        Dim shopLogin As String = Nothing
+        Dim site As String = String.Empty
+        Try
+            shopLogin = BancaSellaCallback.SelectStartLogin(BancaSellaCallback.LoadStartRows(connectionString, owner.CompanyId), owner.CompanyId, document.PagamentiTipoId)
+            Dim hosts As List(Of String) = BancaSellaCallback.LoadCompanyHosts(connectionString, documentId)
+            site = BancaSellaCallback.ChooseReturnHost(Request.Url.Host, hosts)
+            If site.Length = 0 Then site = BancaSellaCallback.ChooseReturnHost(Convert.ToString(Session("AziendaUrl")), hosts)
+        Catch ex As Exception
+            KeepStoreLog.[Error]("bancasella", "configurazione avvio documentId=" & documentId.ToString(CultureInfo.InvariantCulture), ex, HttpContext.Current)
+            shopLogin = Nothing
+        End Try
+        If shopLogin Is Nothing Then
+            SafeWriteBancaSellaLog("StartConfig", documentId.ToString(CultureInfo.InvariantCulture), expectedShopTransaction, String.Empty, CurrencyEuro, "NO_SHOP", "nessun negozio attivo univoco per azienda e metodo")
+            result = UnavailableMessage
+            Exit Sub
+        End If
+
         ' ORDER-REMOTE-PAYMENT-1A: contesto di lancio valido (ordine del sito appena creato) = percorso web di sempre; altrimenti decisione completa sui fatti del documento
         ' (ordine del gestionale o metodo cambiato dal PO) e importo uguale al totale del documento.
         Dim viaLaunch As Boolean = String.Equals(document.OrigineOrdine, "WEB", StringComparison.OrdinalIgnoreCase) AndAlso
@@ -46,72 +76,16 @@ Partial Class BancaSella
             End If
         End If
 
-        '=========================================================
-        ' 1) Controllo di base: AziendaId deve esistere in sessione
-        '=========================================================
-        If Session("AziendaId") Is Nothing OrElse _
-           Not String.Equals(Convert.ToString(Session("AziendaId")), owner.CompanyId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal) Then
+        ' Valori verso la banca: solo quelli gia controllati, mai la querystring grezza (la conferma rilegge customInfo e il numero ordine).
+        Dim amount As String = requestedAmount.ToString("0.00", CultureInfo.InvariantCulture)
+        Dim customInfo As String = "iddocumento=" & documentId.ToString(CultureInfo.InvariantCulture) & "*P1*sito=" & site
+        Dim iddocumento As String = documentId.ToString(CultureInfo.InvariantCulture)
 
-            result = "Configurazione pagamento non disponibile (AziendaId mancante)."
-            Exit Sub
-        End If
-
-        '=========================================================
-        ' 2) Leggo la configurazione Banca Sella per l'azienda
-        '    (tabella: bancasella_impostazioni_azienda)
-        '=========================================================
-        Dim params As New Dictionary(Of String, String)
-        params.Add("@AziendaId", owner.CompanyId.ToString(CultureInfo.InvariantCulture))
-
-        Dim rows As List(Of Dictionary(Of String, Object)) = ExecuteQueryGetDataReader(
-            "*",
-            "bancasella_impostazioni_azienda",
-            "WHERE aziendeid = @AziendaId",
-            params
-        )
-
-        If rows Is Nothing OrElse rows.Count = 0 Then
-            result = "Configurazione Banca Sella non trovata per l'azienda corrente."
-            Exit Sub
-        End If
-
-        Dim cfg As Dictionary(Of String, Object) = rows(0)
         ' ORDER-WEB-LATER-PAYMENT-1A: presa atomica dell'avvio carta (prima di chiamare il gateway) e suo rilascio se il link di pagamento non arriva.
         Dim sellaClaimed As Boolean = False
         Dim sellaRedirected As Boolean = False
 
         Try
-            '=========================================================
-            ' 3) shopLogin dal DB
-            '=========================================================
-            Dim shopLogin As String = ""
-
-            If cfg.ContainsKey("shopLogin") AndAlso cfg("shopLogin") IsNot Nothing Then
-                shopLogin = cfg("shopLogin").ToString().Trim()
-            End If
-
-            If String.IsNullOrWhiteSpace(shopLogin) Then
-                result = "Configurazione Banca Sella non valida: shopLogin mancante."
-                Exit Sub
-            End If
-
-            '=========================================================
-            ' 4) Parametri dalla QueryString (come nella versione originale)
-            '=========================================================
-            Dim currency As String = (Request.QueryString("currency") & "").Trim()
-            Dim amount As String = (Request.QueryString("amount") & "").Trim()
-            Dim shopTransactionId As String = (Request.QueryString("shopTransactionId") & "").Trim()
-            Dim iddocumento As String = (Request.QueryString("idDocumento") & "").Trim()
-            Dim sitoWeb As String = (Request.QueryString("sitoWeb") & "").Trim()
-            Dim buyername As String = (Request.QueryString("buyerName") & "").Trim()
-            Dim buyeremail As String = (Request.QueryString("buyerEmail") & "").Trim()
-
-            ' Info personalizzate: rimango fedele alla stringa che già usavi
-            Dim customInfo As String = "iddocumento=" & iddocumento & "*P1*sito=" & sitoWeb
-
-            '=========================================================
-            ' 5) Oggetti GestPay (come in originale, solo più leggibile)
-            '=========================================================
             Dim PaymentTDetail As New PaymentTypeDetail()
             Dim ShipDetails As New ShippingDetails()
             Dim RedBilling As New RedBillingInfo()
@@ -125,27 +99,22 @@ Partial Class BancaSella
             Dim OrderDetail As New EcommGestpayPaymentDetails()
             Dim objCrypt As New WSCryptDecrypt()
 
-            '=========================================================
-            ' 6) Chiamata al WS Encrypt di GestPay
-            '    ATTENZIONE: qui Banca Sella verifica l'IP del server.
-            '    L'errore 1142 "indirizzo IP non valido" arriva da qui
-            '    se l'IP pubblico NON è autorizzato nel pannello Axerve.
-            '=========================================================
             ' ORDER-WEB-LATER-PAYMENT-1A: una sola carta per volta. La presa riesce solo se nessun avvio carta e nella guardia (60 minuti) e l'ordine non e pagato;
-            ' vale anche per il checkout appena concluso. Senza presa non si chiama il gateway.
+            ' vale anche per il checkout appena concluso. Senza presa non si chiama il gateway. False anche per un errore tecnico: il testo non promette un pagamento in corso.
             If Not KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId) Then
-                result = "Pagamento con carta gia avviato per questo ordine oppure non disponibile. Se non lo hai completato potrai riprovare tra circa un'ora."
+                result = "Il pagamento con carta per questo ordine risulta gia avviato oppure non e disponibile ora. Se non lo hai completato potrai riprovare tra circa un'ora."
                 Exit Sub
             End If
             sellaClaimed = True
 
             EnsureBancaSellaTls12()
 
+            ' La banca verifica l'IP del server (errore 1142 se non autorizzato nel pannello Axerve).
             Dim xmlOut As String = objCrypt.Encrypt(
                 shopLogin,
-                currency,
+                CurrencyEuro,
                 amount,
-                shopTransactionId,
+                expectedShopTransaction,
                 "", "", "", "", "", "", "",
                 customInfo,
                 "", "",
@@ -165,37 +134,30 @@ Partial Class BancaSella
                 OrderDetail
             ).OuterXml
 
-            '=========================================================
-            ' 7) Parsing XML di risposta
-            '=========================================================
             Dim xmlReturn As New XmlDocument()
             xmlReturn.LoadXml(xmlOut)
 
             Dim nodeError As XmlNode = xmlReturn.SelectSingleNode("/GestPayCryptDecrypt/ErrorCode")
             If nodeError Is Nothing Then
-                SafeWriteBancaSellaLog("EncryptResponse", iddocumento, shopTransactionId, amount, currency, "MISSING", "ErrorCode mancante")
-                result = "Risposta di Banca Sella non valida (ErrorCode mancante)."
+                SafeWriteBancaSellaLog("EncryptResponse", iddocumento, expectedShopTransaction, amount, CurrencyEuro, "MISSING", "ErrorCode mancante")
+                result = UnavailableMessage
                 Exit Sub
             End If
 
             Dim errorCode As String = nodeError.InnerText.Trim()
 
             If errorCode = "0" Then
-                ' -----------------------------------------------------
-                ' OK: prendo la stringa criptata e redirect a pagam.aspx
-                ' -----------------------------------------------------
                 Dim nodeCrypt As XmlNode = xmlReturn.SelectSingleNode("/GestPayCryptDecrypt/CryptDecryptString")
-                If nodeCrypt Is Nothing Then
-                    SafeWriteBancaSellaLog("EncryptResponse", iddocumento, shopTransactionId, amount, currency, "MISSING", "CryptDecryptString mancante")
-                    result = "Risposta di Banca Sella non valida (CryptDecryptString mancante)."
+                Dim encryptedData As String = If(nodeCrypt Is Nothing, String.Empty, nodeCrypt.InnerText)
+                If String.IsNullOrWhiteSpace(encryptedData) Then
+                    SafeWriteBancaSellaLog("EncryptResponse", iddocumento, expectedShopTransaction, amount, CurrencyEuro, "MISSING", "CryptDecryptString mancante o vuota")
+                    result = UnavailableMessage
                     Exit Sub
                 End If
 
-                Dim encryptedData As String = nodeCrypt.InnerText
-
                 Dim urlPagamento As String =
                     "https://ecomm.sella.it/pagam/pagam.aspx?a=" &
-                    shopLogin &
+                    HttpUtility.UrlEncode(shopLogin) &
                     "&b=" &
                     HttpUtility.UrlEncode(encryptedData)
 
@@ -204,96 +166,20 @@ Partial Class BancaSella
                 Response.Redirect(urlPagamento, False)
                 Context.ApplicationInstance.CompleteRequest()
             Else
-                ' -----------------------------------------------------
-                ' Errore restituito da GestPay
-                ' 1142 = Chiamata non accettata: indirizzo IP non valido
-                ' (da sistemare lato backoffice Axerve, IP del server)
-                ' -----------------------------------------------------
                 Dim errDescNode As XmlNode = xmlReturn.SelectSingleNode("/GestPayCryptDecrypt/ErrorDescription")
                 Dim errDesc As String = If(errDescNode IsNot Nothing, errDescNode.InnerText.Trim(), "")
-
-                
-                SafeWriteBancaSellaLog("EncryptError", iddocumento, shopTransactionId, amount, currency, errorCode, errDesc)
-result = "Errore Banca Sella. Codice: " & errorCode &
-                         If(errDesc <> "", " - " & errDesc, "")
+                SafeWriteBancaSellaLog("EncryptError", iddocumento, expectedShopTransaction, amount, CurrencyEuro, errorCode, errDesc)
+                result = UnavailableMessage
             End If
 
         Catch ex As Exception
-            SafeWriteBancaSellaLog("Exception", (Request.QueryString("idDocumento") & "").Trim(), (Request.QueryString("shopTransactionId") & "").Trim(), (Request.QueryString("amount") & "").Trim(), (Request.QueryString("currency") & "").Trim(), ex.GetType().Name, ex.Message)
-            '=========================================================
-            ' 8) Qualsiasi eccezione lato .NET
-            '=========================================================
-            result = "Errore inatteso nella gestione del pagamento. " &
-                     ex.GetType().Name & ": " & ex.Message
+            SafeWriteBancaSellaLog("Exception", iddocumento, expectedShopTransaction, amount, CurrencyEuro, ex.GetType().Name, String.Empty)
+            KeepStoreLog.[Error]("bancasella", "avvio documentId=" & iddocumento, ex, HttpContext.Current)
+            result = UnavailableMessage
         Finally
             If sellaClaimed AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaStart(documentId, owner.UtentiId, owner.CompanyId)
         End Try
     End Sub
-
-    '=================================================================
-    ' Helper DB: stessa logica di prima, ma con gestione risorse pulita
-    '=================================================================
-    Protected Function ExecuteQueryGetDataReader(ByVal fields As String,
-                                                 ByVal table As String,
-                                                 Optional ByVal wherePart As String = "",
-                                                 Optional ByVal params As Dictionary(Of String, String) = Nothing) _
-                                                 As List(Of Dictionary(Of String, Object))
-
-        Dim sqlString As String = "SELECT " & fields & " FROM " & table & " " & wherePart
-
-        Dim dr As MySqlDataReader = Nothing
-        Dim resultList As New List(Of Dictionary(Of String, Object))()
-        Dim conn As New MySqlConnection()
-
-        Try
-            Dim connectionString As String = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
-
-            If Not String.IsNullOrEmpty(connectionString) Then
-                conn.ConnectionString = connectionString
-                conn.Open()
-
-                Dim cmd As New MySqlCommand() With {
-                    .Connection = conn,
-                    .CommandType = CommandType.Text,
-                    .CommandText = sqlString
-                }
-
-                If params IsNot Nothing Then
-                    For Each paramName As String In params.Keys
-                        cmd.Parameters.AddWithValue(paramName, params(paramName))
-                    Next
-                End If
-
-                dr = cmd.ExecuteReader()
-
-                While dr.Read()
-                    Dim row As New Dictionary(Of String, Object)()
-
-                    For i As Integer = 0 To dr.FieldCount - 1
-                        Dim columnName As String = dr.GetName(i)
-                        Dim value As Object = dr.GetValue(i)
-                        row.Add(columnName, value)
-                    Next
-
-                    resultList.Add(row)
-                End While
-            End If
-
-        Finally
-            If dr IsNot Nothing Then
-                dr.Close()
-                dr.Dispose()
-            End If
-
-            If conn.State = ConnectionState.Open Then
-                conn.Close()
-                conn.Dispose()
-            End If
-        End Try
-
-        Return resultList
-    End Function
-
 
     '=========================================================
     ' Logging diagnostico minimale (NO PII) su DB: bancasella_log
