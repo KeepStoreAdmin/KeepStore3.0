@@ -50,6 +50,12 @@ Partial Class Articoli
     Private Const CatalogSearchIdsMarker As String = "/*ks-catalog-search-ids*/"
     Private catalogSearchIdsSql As String = String.Empty
     Private catalogSearchIdsCache As String = Nothing
+    ' SITE-PERF-2C5: quando la ricerca e l'unico filtro, la query dei risultati si restringe agli id gia letti per i filtri laterali
+    ' (stessa condizione, stesso listino): il WHERE della ricerca resta e gira solo su quelle righe. Commento SQL: se nessuno lo
+    ' sostituisce la query e quella di prima.
+    Private Const CatalogSearchIdFilterMarker As String = "/*ks-catalog-search-id-filter*/"
+    Private Const MaximumCatalogSearchIdFilter As Integer = 5000
+    Private catalogSearchIdsCount As Integer = 0
     ' SITE-PERF-2C3: aggiunta al carrello riuscita, la risposta e solo il redirect (vedi EndCatalogPageAfterCartRedirect).
     Private catalogCartRedirected As Boolean = False
     Private multiSelectFeedbackShown As Boolean = False
@@ -1200,7 +1206,10 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         End If
         ' --- Ricerca potenziata marketplace ---
         If userCerca <> "" Then
+            ' SITE-PERF-2C5: solo senza altri filtri e senza campagna (altrimenti un risultato vuoto costerebbe la lettura degli id).
+            Dim searchOnly As Boolean = (strWhere.Length = 0 AndAlso Not promoActive)
             strWhere &= searchWhereMain
+            If searchOnly Then strWhere &= CatalogSearchIdFilterMarker
             strWhere2 &= searchWhereFilters
             Me.lblRicerca.Visible = True
             Me.lblRisultati.Text = H(userCerca)
@@ -4782,6 +4791,14 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
                 e.Command.CommandText = e.Command.CommandText.Replace(CatalogSearchIdsMarker, ids)
             End If
         End If
+        ' SITE-PERF-2C5: solo la query dei risultati porta questo commento. Lettura non riuscita o troppi id: commento lasciato,
+        ' query di prima (mai risultati annullati); nessun id: IN (NULL), nessuna riga come la condizione di ricerca.
+        If e.Command IsNot Nothing AndAlso e.Command.CommandText IsNot Nothing AndAlso e.Command.CommandText.Contains(CatalogSearchIdFilterMarker) Then
+            Dim filterIds As String = CatalogSearchIdList(e.Command)
+            If filterIds IsNot Nothing AndAlso catalogSearchIdsCount <= MaximumCatalogSearchIdFilter Then
+                e.Command.CommandText = e.Command.CommandText.Replace(CatalogSearchIdFilterMarker, " AND vsuperarticoli.id IN (" & filterIds & ") ")
+            End If
+        End If
     End Sub
 
     ' Id (solo interi) degli articoli trovati dalla condizione dei risultati sullo stesso listino, una volta per richiesta: la query
@@ -4804,6 +4821,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
                         End Using
                     End Using
                 End Using
+                catalogSearchIdsCount = ids.Count
                 catalogSearchIdsCache = If(ids.Count = 0, "NULL", String.Join(",", ids))
             Catch ex As Exception
                 catalogSearchIdsCache = String.Empty
