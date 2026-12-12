@@ -100,7 +100,8 @@ End Class
     $pdp = Read-Src 'articolo.aspx.vb'
     $k = $pdp.IndexOf('Private Sub AddCompanionCandidates'); $body = if ($k -ge 0) { $pdp.Substring($k, $pdp.IndexOf('End Sub', $k) - $k) } else { '' }
     Check ($body -match 'PdpCompanionTextIndex|GetCompanionTextIndex') 'S01 the code/description passes use the text index'
-    Check ($body -match 'v\.id IN \(') 'S02 the final query is restricted to the candidate ids'
+    Check ($body -match 'candidateFilter = "AND v\.id IN \("' -and $body -match 'NOT \(v\.id=\?id AND v\.TCid=\?currentTcid\) " & candidateFilter & "AND \(') 'S02 the final query is restricted to the candidate ids'
+    Check ($body -match 'FindCandidateIds\(usedTokens, True, True, String\.Equals\(mode, "description"') 'S09 both passes search code and descriptions, variants only in description'
     Check ($body -match 'BuildCompanionWhere\(cmd, profile, mode' -and $body -match 'AND \(" & whereClause & "\)') 'S03 the original WHERE (LIKE) is still in the executed query'
     Check ($body -match 'ORDER BY \(ROUND\(v\.Giacenza-v\.Impegnata,5\)>=1\) DESC, v\.InOfferta DESC, v\.visite DESC, v\.id DESC') 'S04 same ORDER BY'
     Check ($pdp -notmatch 'GetOrLoad\(Of PdpCompanionTextIndex\)' -and $pdp -notmatch 'HttpRuntime\.Cache[^\r\n]*Companion') 'S05 no cache between requests'
