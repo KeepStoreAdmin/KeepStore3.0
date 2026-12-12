@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SERVER-COMPRESSION-1B — 12/12/2026 — RUNTIME (gzip dell'HTML delle pagine anonime)
+**Risultato.** L'HTML delle pagine anonime arriva compresso (HOME 458.821 -> 56.799 B, catalogo 602.385 -> 64.631 B sullo Smoke) senza toccare IIS ne il web.config: decide `App_Code/KeepStoreHtmlCompression.vb` da `Global.asax` a pagina finita (solo Page, GET, 200, text/html, buffer, gzip accettato, utente non collegato, ViewState cifrato; `Vary: Accept-Encoding`; interruttore `KeepStore.HtmlCompression.Enabled`).
+**Sicurezza (BREACH).** Gettone anti-falsificazione mascherato a ogni emissione (`CatalogAsyncCartSupport.vb`, solo forma mascherata di 86 caratteri); ViewState cifrato su ogni pagina; collegati mai compressi (dati personali accanto a `ReturnUrl` riflesso).
+**Revisioni.** ChatGPT xhigh: mascheramento CONFERMATO, compressione IIS generale BLOCCANTE (perimetro, rilascio) = accolto, scartata. Opus: stessa conclusione, ipotesi nel codice accolta con decisione a pagina finita (il login automatico avviene durante la pagina), LoginId -1 = anonimo (verificato), ViewState nel codice.
+**Prove.** Test-CsrfTokenMasking 19, Test-HtmlCompressionDecision 47, Test-StorefrontCartIsolation 28; 6 mutazioni rosse, 1 equivalente. Limite: Test-LogoutPostOnly non eseguito (pool LAB fermo dal 09/12).
+**Pubblicazione.** Copiare i tre file sul server: riavvio dell'applicazione, sessioni perse. Dettaglio: `docs/decisioni/SERVER-COMPRESSION-1B.md`, PR #841.
+
 ## SERVER-COMPRESSION-1A — 11/12/2026 — TOOLS (compressione dinamica di IIS, prima fase: solo il menu del catalogo)
 
 **Esito: A. Livello L (configurazione del server di tutti i negozi, BREACH), ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** Richiesta PO: «Sì, compressione» (HOME di taikun 464.024 B senza compressione).
