@@ -20,7 +20,7 @@ $load = Body $v 'If userCerca <> "" Then' 'Me.lblRicerca.Visible = True'
 $only = $load.IndexOf('Dim searchOnly As Boolean = (strWhere.Length = 0 AndAlso Not promoActive)')
 $app = $load.IndexOf('strWhere &= searchWhereMain')
 Check ($only -ge 0 -and $app -gt $only -and $load.Contains('If searchOnly Then strWhere &= CatalogSearchIdFilterMarker')) 'S02 marker only when the search is the only filter (no other predicate, no promo campaign), decided before the search is appended'
-Check ($v.Contains('catalogSearchIdsSql = "SELECT DISTINCT vsuperarticoli.id FROM vsuperarticoli WHERE Nlistino=?NListino " & searchWhereMain' + "`n") -and (Body $v 'Private Shared Function BuildCatalogSearchWhere(' 'End Function').IndexOf('CatalogSearchIdFilterMarker') -lt 0 -and $v.IndexOf('searchWhereFilters = " AND varticolibase.id IN (" & CatalogSearchIdsMarker & ") "') -ge 0 -and ([regex]::Matches($v, 'strWhere2[^\n]*CatalogSearchIdFilterMarker')).Count -eq 0) 'S03 ids query, search builder and facet filters without the new marker'
+Check ($v.Contains('catalogSearchIdsSql = "SELECT DISTINCT vsuperarticoli.id FROM vsuperarticoli WHERE Nlistino=?NListino " & searchWhereMain' + "`n") -and (Body $v 'Private Shared Function BuildCatalogSearchWhere(' 'End Function').IndexOf('CatalogSearchIdFilterMarker') -lt 0 -and $v.Contains('searchWhereFilters = " AND varticolibase.id IN (" & CatalogSearchIdsMarker & ") "' + "`n") -and ([regex]::Matches($v, 'CatalogSearchIdFilterMarker')).Count -eq 4 -and ([regex]::Matches($v, 'strWhere2[^\n]*CatalogSearchIdFilterMarker')).Count -eq 0) 'S03 ids query, search builder and facet filters without the new marker'
 $h = Body $v 'Private Sub CatalogDataSource_Selecting(' 'End Sub'
 $old = $h.IndexOf('e.Command.CommandText = e.Command.CommandText.Replace(CatalogSearchIdsMarker, ids)')
 $new = $h.IndexOf('e.Command.CommandText.Contains(CatalogSearchIdFilterMarker) Then')
@@ -58,6 +58,8 @@ if ($SnapshotFile -or ($Lab -and $BaselineFile)) {
         $h = [regex]::Replace($h, '(id="__(VIEWSTATE|EVENTVALIDATION|VIEWSTATEGENERATOR)"[^>]*?)value="[^"]*"', '$1')
         $h = [regex]::Replace($h, '(id="MainContent_hfCartMutationRequestId"[^>]*?)value="[^"]*"', '$1')
         $h = [regex]::Replace($h, '\b(nonce|data-ks-async-cart-token|data-ks-request-id)="[^"]*"', '')
+        $h = [regex]::Replace($h, '(name="csrfToken"[^>]*?)value="[^"]*"', '$1')
+        $h = [regex]::Replace($h, '\b(requestId|request-id)=[0-9a-f]{32}', '$1=')
         return [regex]::Replace($h, '\s+', ' ')
     }
     function Get-Summary([string]$html) {
@@ -91,7 +93,7 @@ if ($SnapshotFile -or ($Lab -and $BaselineFile)) {
         $baseSnap = Get-Content -LiteralPath $BaselineFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $withResults = 0
         foreach ($p in $paths) {
-            $before = [string]$baseSnap.$p.page; $after = [string]$snap[$p].page
+            $before = Get-Normalized ([string]$baseSnap.$p.page); $after = Get-Normalized ([string]$snap[$p].page)
             if ([string]$baseSnap.$p.summary -notmatch '(^|\s)0 prodotti|^\s*\|') { $withResults++ }
             $same = ($before -eq $after)
             if (-not $same -and $tiePaths -contains $p) {
