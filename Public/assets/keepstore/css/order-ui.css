@@ -375,6 +375,23 @@ body.ks-page-order-detail .ks-doc-section .table-responsive {
   box-shadow: 0 10px 22px rgba(31, 122, 77, .28);
 }
 
+/* ORDER-DETAIL-PAYMENT-HERO-1A: colore dell'intestazione e del disegno secondo lo stato del pagamento (KeepStoreOrderHeroState). */
+.ks-confirm-hero.is-paid .ks-confirm-kicker { color: #1f7a4d; }
+.ks-confirm-hero.is-paid .ks-confirm-kicker-icon,
+.ks-confirm-hero.is-paid .ks-confirm-package-check { background: #1f7a4d; }
+.ks-confirm-hero.is-failed .ks-confirm-kicker { color: #b42318; }
+.ks-confirm-hero.is-failed .ks-confirm-kicker-icon,
+.ks-confirm-hero.is-failed .ks-confirm-package-check { background: #b42318; box-shadow: none; }
+.ks-confirm-hero.is-pending .ks-confirm-kicker { color: #9a4a05; }
+.ks-confirm-hero.is-pending .ks-confirm-kicker-icon,
+.ks-confirm-hero.is-pending .ks-confirm-package-check { background: #9a4a05; box-shadow: none; }
+.ks-confirm-hero.is-cancelled .ks-confirm-kicker { color: #475467; }
+.ks-confirm-hero.is-cancelled .ks-confirm-kicker-icon,
+.ks-confirm-hero.is-cancelled .ks-confirm-package-check { background: #475467; box-shadow: none; }
+.ks-confirm-hero.is-neutral .ks-confirm-kicker { color: #1d4ed8; }
+.ks-confirm-hero.is-neutral .ks-confirm-kicker-icon,
+.ks-confirm-hero.is-neutral .ks-confirm-package-check { background: #1d4ed8; box-shadow: none; }
+
 .ks-confirm-route {
   position: absolute;
   left: 14px;

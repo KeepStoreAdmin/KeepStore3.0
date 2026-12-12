@@ -16,6 +16,7 @@ Partial Class documentidettaglio
     Private _authorizedDocumentTypeId As Integer
     Private _documentAuthorized As Boolean
     Private _documentBindingsComplete As Boolean
+    Private _orderHero As KeepStoreOrderHeroState
     Private _documentDenied As Boolean
 
     Private ReadOnly Property CurrentOrderIdentity As OrderStorefrontIdentity
@@ -187,19 +188,14 @@ Partial Class documentidettaglio
         pnlPayReturnMessage.Visible = False
         litPayReturnMessage.Text = ""
 
-        Dim rawPayReturn As String = Request.QueryString("payreturn")
-        If String.IsNullOrWhiteSpace(rawPayReturn) Then Return
-
-        Dim payReturn As String = rawPayReturn.Trim()
-        If String.Equals(payReturn, "ok", StringComparison.OrdinalIgnoreCase) Then
-            pnlPayReturnMessage.CssClass = "alert alert-info"
-            litPayReturnMessage.Text = "Pagamento ricevuto dal gateway. Stiamo verificando la conferma automatica: lo stato dell'ordine verra' aggiornato a breve."
-            pnlPayReturnMessage.Visible = True
-        ElseIf String.Equals(payReturn, "ko", StringComparison.OrdinalIgnoreCase) Then
-            pnlPayReturnMessage.CssClass = "alert alert-warning"
-            litPayReturnMessage.Text = "Pagamento non completato. Controlla lo stato dell'ordine; se hai bisogno di assistenza, contattaci."
-            pnlPayReturnMessage.Visible = True
-        End If
+        ' ORDER-DETAIL-PAYMENT-HERO-1A: payreturn decide solo se mostrare l'avviso; il testo segue lo stato del documento.
+        If _orderHero Is Nothing Then Return
+        Dim warning As Boolean
+        Dim notice As String = _orderHero.PayReturnNotice(Convert.ToString(Request.QueryString("payreturn")), warning)
+        If notice Is Nothing Then Return
+        pnlPayReturnMessage.CssClass = If(warning, "alert alert-warning", "alert alert-info")
+        litPayReturnMessage.Text = HttpUtility.HtmlEncode(notice)
+        pnlPayReturnMessage.Visible = True
     End Sub
 
     Private Function DocumentoAppartieneAUtente(ByVal idDocumento As Integer, ByRef tipoDocId As Integer) As Boolean
@@ -403,26 +399,12 @@ Partial Class documentidettaglio
         If anyLink Then sb.Append("<p class=""ks-muted"">Il corriere aggiorna lo stato sul proprio sito: il collegamento si apre in una nuova scheda.</p>")
         Return sb.ToString()
     End Function
-    Protected Function GetOrderHeroBadge() As String
-        If IsPostOrderContext() Then Return "Ordine confermato"
-        Return "Riepilogo ordine"
-    End Function
-
-    Protected Function GetOrderHeroTitle() As String
-        If IsPostOrderContext() Then Return "Grazie per il tuo ordine"
-        Return "Dettaglio ordine"
-    End Function
-
-    Protected Function GetOrderHeroText(ByVal pagatoObj As Object, ByVal statoObj As Object) As String
-        If IsPaymentConfirmed(pagatoObj, statoObj) Then
-            Return "Abbiamo ricevuto il pagamento. Trovi qui riepilogo, indirizzi, stato e tracking."
-        End If
-
-        If IsPostOrderContext() Then
-            Return "Il tuo ordine e stato registrato. Ti invieremo aggiornamenti appena disponibili."
-        End If
-
-        Return "Consulta i dettagli del documento, lo stato pagamento e le informazioni di spedizione."
+    ' ORDER-DETAIL-PAYMENT-HERO-1A: intestazione dai dati del documento (Pagato, StatoPagamentoWeb, StatiId), risolta nel binding di
+    ' OnPreLoad; la querystring decide solo il saluto dopo l'ordine. Lo stato risolto serve poi all'avviso di ConfigurePayReturnMessage.
+    Protected Function GetOrderHero(ByVal pagatoObj As Object, ByVal statoObj As Object, ByVal statiIdObj As Object) As KeepStoreOrderHeroState
+        Dim hero As KeepStoreOrderHeroState = KeepStoreOrderHeroState.Resolve(pagatoObj, statoObj, statiIdObj, IsPostOrderContext())
+        _orderHero = hero
+        Return hero
     End Function
 
     Private Function IsPostOrderContext() As Boolean
@@ -478,10 +460,6 @@ Partial Class documentidettaglio
         Return "Indirizzo non disponibile"
     End Function
 
-    Private Function IsPaymentConfirmed(ByVal pagatoObj As Object, ByVal statoObj As Object) As Boolean
-        Return SafeInt(pagatoObj, 0) = 1 OrElse SafeInt(statoObj, 0) = 2
-    End Function
-
     Protected Function GetPaymentStatusLabel(ByVal pagatoObj As Object, ByVal statoObj As Object) As String
         Dim pagato As Integer = SafeInt(pagatoObj, 0)
         Dim stato As Integer = SafeInt(statoObj, -1)
@@ -490,13 +468,13 @@ Partial Class documentidettaglio
 
         Select Case stato
             Case 1
-                Return "In verifica PayPal"
+                Return "Da confermare"
             Case 3
                 Return "Non completato"
             Case 4
                 Return "Annullato dall'utente"
             Case 5
-                Return "In verifica"
+                Return "Da completare"
             Case 0
                 Return "Non avviato"
             Case Else
@@ -528,11 +506,10 @@ Partial Class documentidettaglio
         Dim stato As Integer = SafeInt(statoObj, -1)
         If pagato <> 1 AndAlso (stato < 0 OrElse stato > 5) Then Return "Stato del pagamento non verificabile."
 
+        ' ORDER-DETAIL-PAYMENT-HERO-1A: il pagato vince su un esito registrato prima (incasso a mano dopo un rifiuto).
+        If pagato = 1 OrElse stato = 2 Then Return "Pagamento confermato."
         Dim esito As String = SafeStatusText(esitoObj)
         If esito <> "" Then Return esito
-
-
-        If pagato = 1 OrElse stato = 2 Then Return "Pagamento confermato."
 
         Select Case stato
             Case 1
@@ -542,7 +519,7 @@ Partial Class documentidettaglio
             Case 4
                 Return "Pagamento annullato dall'utente."
             Case 5
-                Return "Pagamento in verifica."
+                Return "Pagamento da completare."
             Case Else
                 Return "Pagamento non ancora avviato."
         End Select

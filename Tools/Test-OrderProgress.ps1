@@ -33,7 +33,8 @@ function Show-Failure([string]$id) { if ($env:KS_PROGRESS_TEST_VERBOSE) { Write-
 
 $module = Read-Repo 'App_Code/KeepStoreOrderProgress.vb'
 $aspx = Read-Repo 'documentidettaglio.aspx'
-$vb = Read-Repo 'documentidettaglio.aspx.vb'
+# ORDER-DETAIL-PAYMENT-HERO-1A: the hero texts live in App_Code/KeepStoreOrderHeroState.vb, read with the code-behind.
+$vb = (Read-Repo 'documentidettaglio.aspx.vb') + "`n" + (Read-Repo 'App_Code/KeepStoreOrderHeroState.vb')
 $css = Read-Repo 'Public/assets/keepstore/css/order-ui.css'
 
 # --- Oracolo 1: il modulo compilato -------------------------------------------------------------------------------------------------------------------
@@ -155,8 +156,8 @@ function Test-Page([string]$aspxText, [string]$vbText, [string]$cssText) {
     if ($tracking -notmatch 'Dove si trova il tuo ordine' -or $tracking -match 'DataTrasporto|Spedito il') { Show-Failure 'tracking card'; return $false }
     if ($tracking -notmatch 'TrackingHtml\(Eval\("Tracking"\), Eval\("Link_Tracking"\), Eval\("StatiId"\)\)' -or $tracking -notmatch 'HtmlText\(Eval\("VettoriDescrizione"\)\)') { Show-Failure 'tracking via helper and encoded carrier'; return $false }
     if ([regex]::Matches($a, 'Eval\("Tracking"\)').Count -ne 2 -or $a -notmatch 'ShowTrackingCard\(Eval\("DettaglioOrdineWeb"\), Eval\("Tracking"\)\)') { Show-Failure 'raw tracking'; return $false }
-    if ($a -notmatch 'order-ui\.css"\) %>\?v=20261117-pay-now-1a' -and $a -notmatch 'order-ui\.css"\) %>\?v=20261117-progress-1a') { Show-Failure 'buster'; return $false }
-    if ($a -notmatch 'order-ui\.css"\) %>\?v=20261117-progress-1a') { Show-Failure 'buster changed'; return $false }
+    # ORDER-DETAIL-PAYMENT-HERO-1A: buster renewed with the hero state rules in order-ui.css
+    if ($a -notmatch 'order-ui\.css"\) %>\?v=20261212-payment-hero-1a') { Show-Failure 'buster changed'; return $false }
     # code-behind
     if ($v -notmatch 'KeepStoreOrderProgress\.Resolve\(' -or $v -notmatch 'KeepStoreOrderProgress\.ParseTracking\(' -or $v -notmatch 'KeepStoreOrderProgress\.BuildTrackingUrl\(') { Show-Failure 'uses module'; return $false }
     if ($v -notmatch 'Protected Function IsOrderDocument\(') { Show-Failure 'IsOrderDocument'; return $false }

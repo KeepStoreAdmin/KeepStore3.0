@@ -5,7 +5,7 @@
 </asp:Content>
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/order-ui.css") %>?v=20261117-progress-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/order-ui.css") %>?v=20261212-payment-hero-1a" />
     <script src="https://ecomm.sella.it/pagam/JavaScript/js_GestPay.js" type="text/javascript"></script>
 </asp:Content>
 
@@ -69,14 +69,14 @@
                             </div>
                         </div>
                         <section class="ks-order-confirmation" data-order-number='<%# HtmlAttr(Eval("NDocumento")) %>'>
-                            <div class="ks-confirm-hero">
+                            <div class="ks-confirm-hero <%# GetOrderHero(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("StatiId")).CssClass %>">
                                 <div class="ks-confirm-hero-main">
                                     <div class="ks-confirm-kicker">
-                                        <span class="ks-confirm-kicker-icon">✓</span>
-                                        <span><%# GetOrderHeroBadge() %></span>
+                                        <span class="ks-confirm-kicker-icon" aria-hidden="true"><%# GetOrderHero(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("StatiId")).IconHtml %></span>
+                                        <span><%# GetOrderHero(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("StatiId")).BadgeHtml %></span>
                                     </div>
-                                    <h1><%# GetOrderHeroTitle() %></h1>
-                                    <p class="ks-confirm-lead"><%# GetOrderHeroText(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb")) %></p>
+                                    <h1><%# GetOrderHero(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("StatiId")).TitleHtml %></h1>
+                                    <p class="ks-confirm-lead"><%# GetOrderHero(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("StatiId")).TextHtml %></p>
                                     <div class="ks-confirm-actions" aria-label="Azioni ordine">
                                         <button type="button" class="tf-btn ks-print-order" data-action="print-order">Stampa ordine</button>
                                         <button type="button" class="tf-btn btn-gray ks-copy-order" data-action="copy-order" data-order-number='<%# HtmlAttr(Eval("NDocumento")) %>'>Copia numero ordine</button>
@@ -87,7 +87,7 @@
                                 </div>
                                 <div class="ks-confirm-visual" aria-hidden="true">
                                     <div class="ks-confirm-package">
-                                        <span class="ks-confirm-package-check">✓</span>
+                                        <span class="ks-confirm-package-check"><%# GetOrderHero(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("StatiId")).IconHtml %></span>
                                     </div>
                                     <span class="ks-confirm-route"></span>
                                     <span class="ks-confirm-dot"></span>
@@ -130,7 +130,7 @@
                                     <div class="billing-info">
                                         <p><span class="fw-semibold">Metodo:</span> <%# Eval("PagamentiTipoDescrizione") %></p>
                                         <p><%# HtmlText(Eval("PagamentiTipoInformazioni")) %></p>
-                                        <p class="ks-muted"><%# GetPaymentStatusDescription(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("DettaglioUltimoEsitoPagamentoWeb")) %></p>
+                                        <p class="ks-muted"><%# HttpUtility.HtmlEncode(GetPaymentStatusDescription(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("DettaglioUltimoEsitoPagamentoWeb"))) %></p>
                                         <p class="ks-muted" runat="server" visible='<%# HasPaymentStateDate(Eval("DettaglioDataStatoPagamentoWeb")) %>'>Aggiornato: <%# FormatPaymentStateDate(Eval("DettaglioDataStatoPagamentoWeb")) %></p>
                                     </div>
                                 </article>
