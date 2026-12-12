@@ -73,23 +73,58 @@ Public NotInheritable Class PdpCompanionTextIndex
         Return New List(Of Integer)(found)
     End Function
 
-    ' Ogni campo in forma A-Z0-9, campi separati da un carattere che nessuna parola contiene.
+    ' Ogni campo in forma A-Z0-9, campi separati da un carattere che nessuna parola contiene. Un campo con caratteri oltre
+    ' 0x7F e scomposto (NFKD: lettere accentate, forme larghe, apici, legature compatibili diventano ASCII); segni combinanti,
+    ' caratteri di formato o controllo, punteggiatura, simboli e spazi si tolgono (togliere aggiunge corrispondenze); una lettera
+    ' o cifra che resta non ASCII (per esempio ß, æ, ı, altri alfabeti) puo valere una lettera ASCII per la collazione: riga
+    ' sempre candidata per quel gruppo di campi.
     Private Shared Function Fold(ByRef flags As Byte, ByVal nonAsciiFlag As Byte, ByVal ParamArray values As Object()) As String
         Dim sb As New StringBuilder()
         For Each value As Object In values
             sb.Append(Separator)
             If value Is Nothing OrElse Convert.IsDBNull(value) Then Continue For
-            For Each ch As Char In Convert.ToString(value)
-                If Convert.ToInt32(ch) > &H7F Then
+            Dim text As String = Convert.ToString(value)
+            Dim hasNonAscii As Boolean = False
+            For Each ch As Char In text
+                If Convert.ToInt32(ch) > &H7F Then hasNonAscii = True : Exit For
+            Next
+            If hasNonAscii Then
+                Try
+                    text = text.Normalize(NormalizationForm.FormKD)
+                Catch ex As ArgumentException
                     flags = flags Or nonAsciiFlag
-                ElseIf ch >= "A"c AndAlso ch <= "Z"c OrElse ch >= "0"c AndAlso ch <= "9"c Then
+                    Continue For
+                End Try
+            End If
+            For Each ch As Char In text
+                If ch >= "A"c AndAlso ch <= "Z"c OrElse ch >= "0"c AndAlso ch <= "9"c Then
                     sb.Append(ch)
                 ElseIf ch >= "a"c AndAlso ch <= "z"c Then
                     sb.Append(Char.ToUpperInvariant(ch))
+                ElseIf Convert.ToInt32(ch) > &H7F AndAlso MayEqualAsciiLetterOrDigit(ch) Then
+                    flags = flags Or nonAsciiFlag
                 End If
             Next
         Next
         sb.Append(Separator)
         Return sb.ToString()
+    End Function
+
+    Private Shared Function MayEqualAsciiLetterOrDigit(ByVal ch As Char) As Boolean
+        Select Case Char.GetUnicodeCategory(ch)
+            Case Globalization.UnicodeCategory.NonSpacingMark, Globalization.UnicodeCategory.SpacingCombiningMark,
+                 Globalization.UnicodeCategory.EnclosingMark, Globalization.UnicodeCategory.Format,
+                 Globalization.UnicodeCategory.Control, Globalization.UnicodeCategory.SpaceSeparator,
+                 Globalization.UnicodeCategory.LineSeparator, Globalization.UnicodeCategory.ParagraphSeparator,
+                 Globalization.UnicodeCategory.ConnectorPunctuation, Globalization.UnicodeCategory.DashPunctuation,
+                 Globalization.UnicodeCategory.OpenPunctuation, Globalization.UnicodeCategory.ClosePunctuation,
+                 Globalization.UnicodeCategory.InitialQuotePunctuation, Globalization.UnicodeCategory.FinalQuotePunctuation,
+                 Globalization.UnicodeCategory.OtherPunctuation, Globalization.UnicodeCategory.MathSymbol,
+                 Globalization.UnicodeCategory.CurrencySymbol, Globalization.UnicodeCategory.ModifierSymbol,
+                 Globalization.UnicodeCategory.OtherSymbol
+                Return False
+            Case Else
+                Return True
+        End Select
     End Function
 End Class

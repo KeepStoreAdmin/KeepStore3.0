@@ -43,12 +43,13 @@ Public Class IndexRunner
         Row(t, 4, -1, "X3", "Cavo", "per stampante", Nothing, Nothing, Nothing)
         Row(t, 5, 51, "X4", "Maglia", "", "Rosso", "XL", "ab-9911")
         Row(t, 6, -1, "X5", "Caff" & ChrW(233) & " 100", "", Nothing, Nothing, Nothing)
-        Row(t, 7, -1, "X6", "ZZZ", "", "N" & ChrW(201) & "RO", Nothing, Nothing)
+        Row(t, 7, -1, "X6", "ZZZ", "", "N" & ChrW(201) & "RO", Nothing, "k" & ChrW(223))
         Row(t, 8, -1, "MN150", "dup", "", Nothing, Nothing, Nothing)
         Row(t, 8, 81, "MN150", "dup", "", Nothing, Nothing, Nothing)
         Row(t, 9, -1, "AB", "C123", "", Nothing, Nothing, Nothing)
         Row(t, 10, -1, "Z9", "Sigla K" & ChrW(9) & "Q-77 <b>x</b>", "", Nothing, Nothing, Nothing)
         Row(t, 11, -1, "Z9", "ok", "f" & ChrW(305) & "le", Nothing, Nothing, Nothing)
+        Row(t, 12, -1, "Z12", "EUR" & ChrW(8364) & ChrW(65297) & ChrW(65298) & ChrW(176), "", Nothing, Nothing, Nothing)
         Return New PdpCompanionTextIndex(t)
     End Function
     Public Shared Function Find(ix As PdpCompanionTextIndex, toks As String, code As Boolean, descr As Boolean, var As Boolean) As String
@@ -79,15 +80,17 @@ End Class
             Check ((F 'AB9911' $true $true $false) -notmatch '(^|,)5(,|$)') 'U08 variant fields not searched in the code pass'
             Check ((F 'ROSSO' $true $true $true) -match '(^|,)5(,|$)') 'U08b colour searched in the description pass'
             Check ((F 'XLMAGLIA' $true $true $true) -notmatch '(^|,)5(,|$)') 'U08c no match across size and description'
-            Check ((F 'CAFF100' $false $true $false) -match '(^|,)6(,|$)') 'U09 non-ASCII text is always a candidate (description)'
-            Check ((F 'QQQ999' $true $true $true) -match '(^|,)7(,|$)') 'U10 non-ASCII variant text is a candidate in the description pass'
-            Check ((F 'QQQ999' $true $true $false) -notmatch '(^|,)7(,|$)') 'U11 non-ASCII variant text ignored in the code pass'
-            Check ((F 'QQQ999' $true $true $false) -match '(^|,)6(,|$)') 'U11b non-ASCII description is a candidate in the code pass'
+            Check ((F 'CAFFE100' $true $true $false) -eq '6,11') 'U09 accented letter folded to ASCII (Caffe 100)'
+            Check ((F 'NERO' $true $true $true) -eq '7,11') 'U10 accented variant colour folded (NERO) in the description pass'
+            Check ((F 'QQQ999' $true $true $true) -match '(^|,)7(,|$)') 'U11 sharp s (no ASCII form) in the barcode = candidate in the description pass'
+            Check ((F 'QQQ999' $true $true $false) -notmatch '(^|,)(6|7)(,|$)') 'U11b accents fold, variant sharp s ignored in the code pass'
             Check ((F 'QQQ999' $true $false $false) -eq '') 'U12 code only, no match, ASCII code: empty'
             Check ((F 'ABC123' $true $true $false) -notmatch '(^|,)9(,|$)') 'U13 no match across two fields (separator)'
             Check ((F 'C123' $true $true $false) -match '(^|,)9(,|$)') 'U14 match inside one field'
             Check ((F '' $true $true $true) -eq '') 'U15 no tokens: no candidates'
             Check ((F 'KQ77' $true $true $false) -match '(^|,)10(,|$)') 'U16 tab, dash and HTML inside a field never hide a match'
+            Check ((F 'EUR12' $true $true $false) -match '(^|,)12(,|$)') 'U18 symbols and fullwidth digits: euro sign dropped, fullwidth 12 folded'
+            Check ((F 'QQQ999' $true $true $false) -notmatch '(^|,)12(,|$)') 'U19 symbols alone never make a row a candidate'
             Check ((F 'QQQ999' $true $true $false) -match '(^|,)11(,|$)') 'U17 dotless i (upper = ASCII I) checked on the original text'
         }
     }
