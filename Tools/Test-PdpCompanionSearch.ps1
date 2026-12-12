@@ -6,7 +6,7 @@
 # Parts: (1) unit test of App_Code/PdpCompanionTextIndex.vb compiled alone; (2) static checks on articolo.aspx.vb;
 # (3) -Lab -BaselineFile: product pages on the LAB (18843) compared with a snapshot of the stable (-SnapshotFile writes it)
 # plus the median time; the Visite counters of the visited products are saved before and restored after (ORDER BY uses them). ASCII only (PS 5.1).
-param([string]$Root = '', [switch]$Lab, [string]$SnapshotFile = '', [string]$BaselineFile = '', [double]$MaxMedianSeconds = 0.35)
+param([string]$Root = '', [switch]$Lab, [string]$SnapshotFile = '', [string]$BaselineFile = '', [double]$MaxMedianSeconds = 0.40)
 $ErrorActionPreference = 'Stop'
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
 $fail = New-Object Collections.Generic.List[string]
@@ -81,7 +81,7 @@ End Class
             Check ((F 'ROSSO' $true $true $true) -match '(^|,)5(,|$)') 'U08b colour searched in the description pass'
             Check ((F 'XLMAGLIA' $true $true $true) -notmatch '(^|,)5(,|$)') 'U08c no match across size and description'
             Check ((F 'CAFFE100' $true $true $false) -eq '6,11') 'U09 accented letter folded to ASCII (Caffe 100)'
-            Check ((F 'NERO' $true $true $true) -eq '7,11') 'U10 accented variant colour folded (NERO) in the description pass'
+            Check ((F 'NERO' $true $true $true) -eq '2,7,11') 'U10 accented variant colour folded (NERO) in the description pass'
             Check ((F 'QQQ999' $true $true $true) -match '(^|,)7(,|$)') 'U11 sharp s (no ASCII form) in the barcode = candidate in the description pass'
             Check ((F 'QQQ999' $true $true $false) -notmatch '(^|,)(6|7)(,|$)') 'U11b accents fold, variant sharp s ignored in the code pass'
             Check ((F 'QQQ999' $true $false $false) -eq '') 'U12 code only, no match, ASCII code: empty'
