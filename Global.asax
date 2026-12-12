@@ -63,6 +63,15 @@ Sub Application_BeginRequest(ByVal sender As Object, ByVal e As EventArgs)
     End Try
 End Sub
 
+' SERVER-COMPRESSION-1B: ViewState cifrato su ogni pagina (prima di PreInit) e gzip dell'HTML delle sole pagine anonime, a pagina finita.
+Sub Application_PreRequestHandlerExecute(ByVal sender As Object, ByVal e As EventArgs)
+    KeepStoreHtmlCompression.ApplyViewStateEncryption(Context)
+End Sub
+
+Sub Application_PostRequestHandlerExecute(ByVal sender As Object, ByVal e As EventArgs)
+    KeepStoreHtmlCompression.Apply(Context)
+End Sub
+
 Sub Application_Error(ByVal sender As Object, ByVal e As EventArgs)
     Try
         If Context Is Nothing OrElse Request Is Nothing OrElse Response Is Nothing Then Exit Sub
