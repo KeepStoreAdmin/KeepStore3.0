@@ -21,18 +21,9 @@ Public Module KeepStoreRemotePaymentStore
         "FROM documenti d LEFT JOIN pagamentitipo p ON p.id=d.PagamentiTipoId LEFT JOIN tipodocumenti td ON td.id=d.TipoDocumentiId " &
         "LEFT JOIN documentipie pie ON pie.DocumentiId=d.id WHERE d.id=@id AND d.UtentiId=@uid AND d.AziendeId=@azienda LIMIT 1"
 
-    ' Avvio Banca Sella: nessuna tabella dei tentativi, quindi si scrivono la data e l'ultimo esito "Pagamento con carta avviato" (lo stato di pagamento NON cambia: le etichette restano vere
-    ' per ogni gateway). ORDER-WEB-LATER-PAYMENT-1A: e una PRESA ATOMICA: riesce (1 riga) solo su un documento non pagato, in uno stato ammesso dalla regola (0, 1, 3, 4, 5) e senza
-    ' un avvio carta ancora nella guardia (stesso esito e data recente o ignota). Due avvii insieme: uno solo prende. Senza presa la carta non si lancia.
-    Public Const SellaStartSql As String =
-        "UPDATE documenti SET DataStatoPagamentoWeb=CURRENT_TIMESTAMP,UltimoEsitoPagamentoWeb=@outcome WHERE id=@id AND UtentiId=@uid AND AziendeId=@azienda " &
-        "AND COALESCE(Pagato,0)=0 AND COALESCE(StatoPagamentoWeb,0) IN (0,1,3,4,5) " &
-        "AND NOT (COALESCE(UltimoEsitoPagamentoWeb,'')=@outcome AND (DataStatoPagamentoWeb IS NULL OR DataStatoPagamentoWeb > DATE_SUB(NOW(), INTERVAL @minutes MINUTE)))"
-
-    ' Rilascio della presa quando il gateway non ha dato il link di pagamento (nessun pagamento puo essere partito): l'esito cambia, la guardia non vale piu.
-    Public Const SellaReleaseSql As String =
-        "UPDATE documenti SET UltimoEsitoPagamentoWeb=@released WHERE id=@id AND UtentiId=@uid AND AziendeId=@azienda " &
-        "AND COALESCE(Pagato,0)=0 AND COALESCE(UltimoEsitoPagamentoWeb,'')=@outcome"
+    ' BANCASELLA-ATTEMPTS-1A: tentativi carta aperti nella guardia. Query separata (come il pagamento anticipato): tabella assente = nessun tentativo.
+    Public Const SellaOpenAttemptSql As String =
+        "SELECT COUNT(*) FROM bancasella_tentativi WHERE DocumentiId=@id AND Stato='AVVIATO' AND DataAvvio > DATE_SUB(NOW(), INTERVAL @minutes MINUTE)"
 
     ' ORDER-WEB-LATER-PAYMENT-1A: tentativi di pagamento anticipato legati al documento (il legame nasce nella stessa transazione del documento).
     Public Const PayFirstSql As String =
@@ -96,6 +87,9 @@ Public Module KeepStoreRemotePaymentStore
                     If payFirst < 0 Then Return Nothing
                     facts.PayFirst = payFirst > 0
                 End If
+                Dim openAttempt As Integer = LoadSellaOpenAttempt(conn, documentId)
+                If openAttempt < 0 Then Return Nothing
+                facts.SellaOpenAttempt = openAttempt > 0
                 Return facts
             End Using
         Catch ex As Exception
@@ -136,44 +130,39 @@ Public Module KeepStoreRemotePaymentStore
         End Try
     End Function
 
-    ' Presa atomica dell'avvio carta (vedi SellaStartSql): True solo se questa richiesta ha preso l'avvio. Ogni errore = False (la carta non si lancia).
-    Public Function MarkSellaStarted(ByVal documentId As Integer, ByVal utentiId As Long, ByVal aziendaId As Integer) As Boolean
-        If documentId <= 0 OrElse utentiId <= 0 OrElse aziendaId <= 0 Then Return False
+    ' Tentativi carta aperti del documento: 0 anche quando la tabella non esiste; -1 per ogni altro errore (il chiamante chiude).
+    Private Function LoadSellaOpenAttempt(ByVal conn As MySqlConnection, ByVal documentId As Integer) As Integer
         Try
-            Using conn As New MySqlConnection(ConnectionText())
-                conn.Open()
-                Using cmd As New MySqlCommand(SellaStartSql, conn)
-                    cmd.Parameters.Add("@outcome", MySqlDbType.VarChar, 255).Value = KeepStoreRemotePayment.SellaStartedOutcome
-                    cmd.Parameters.Add("@minutes", MySqlDbType.Int32).Value = KeepStoreRemotePayment.SellaStartGuardMinutes
-                    cmd.Parameters.Add("@id", MySqlDbType.Int32).Value = documentId
-                    cmd.Parameters.Add("@uid", MySqlDbType.Int64).Value = utentiId
-                    cmd.Parameters.Add("@azienda", MySqlDbType.Int32).Value = aziendaId
-                    Return cmd.ExecuteNonQuery() = 1
-                End Using
+            Using cmd As New MySqlCommand(SellaOpenAttemptSql, conn)
+                cmd.Parameters.Add("@id", MySqlDbType.Int32).Value = documentId
+                cmd.Parameters.Add("@minutes", MySqlDbType.Int32).Value = KeepStoreRemotePayment.SellaStartGuardMinutes
+                Return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture)
             End Using
+        Catch ex As MySqlException When ex.Number = 1146
+            Return 0
         Catch ex As Exception
-            KeepStoreLog.Error("remote-payment", "MarkSellaStarted documentId=" & documentId.ToString(CultureInfo.InvariantCulture), ex, HttpContext.Current)
-            Return False
+            KeepStoreLog.Error("remote-payment", "LoadSellaOpenAttempt documentId=" & documentId.ToString(CultureInfo.InvariantCulture), ex, HttpContext.Current)
+            Return -1
         End Try
     End Function
 
-    ' Il gateway non ha dato il link: la presa si rilascia (solo se l'ultimo esito e ancora l'avvio). Un errore qui lascia la guardia: e il lato sicuro.
-    Public Sub ReleaseSellaStart(ByVal documentId As Integer, ByVal utentiId As Long, ByVal aziendaId As Integer)
-        If documentId <= 0 OrElse utentiId <= 0 OrElse aziendaId <= 0 Then Return
+    ' BANCASELLA-ATTEMPTS-1A: avvio della carta con il suo tentativo (vedi BancaSellaCallback.StartAttempt). Id del tentativo, 0 se non ammesso o per
+    ' ogni errore, anche la tabella dei tentativi assente: la carta non si lancia.
+    Public Function StartSellaAttempt(ByVal documentId As Integer, ByVal utentiId As Long, ByVal aziendaId As Integer, ByVal shopLogin As String, ByVal amount As Decimal, ByVal currency As String) As Long
         Try
-            Using conn As New MySqlConnection(ConnectionText())
-                conn.Open()
-                Using cmd As New MySqlCommand(SellaReleaseSql, conn)
-                    cmd.Parameters.Add("@released", MySqlDbType.VarChar, 255).Value = KeepStoreRemotePayment.SellaReleasedOutcome
-                    cmd.Parameters.Add("@outcome", MySqlDbType.VarChar, 255).Value = KeepStoreRemotePayment.SellaStartedOutcome
-                    cmd.Parameters.Add("@id", MySqlDbType.Int32).Value = documentId
-                    cmd.Parameters.Add("@uid", MySqlDbType.Int64).Value = utentiId
-                    cmd.Parameters.Add("@azienda", MySqlDbType.Int32).Value = aziendaId
-                    cmd.ExecuteNonQuery()
-                End Using
-            End Using
+            Return BancaSellaCallback.StartAttempt(ConnectionText(), documentId, utentiId, aziendaId, shopLogin, amount, currency)
         Catch ex As Exception
-            KeepStoreLog.Error("remote-payment", "ReleaseSellaStart documentId=" & documentId.ToString(CultureInfo.InvariantCulture), ex, HttpContext.Current)
+            KeepStoreLog.Error("remote-payment", "StartSellaAttempt documentId=" & documentId.ToString(CultureInfo.InvariantCulture), ex, HttpContext.Current)
+            Return 0L
+        End Try
+    End Function
+
+    ' La banca non ha dato il link: si rilascia questo tentativo. Un errore qui lascia la guardia: e il lato sicuro.
+    Public Sub ReleaseSellaAttempt(ByVal attemptId As Long, ByVal documentId As Integer, ByVal utentiId As Long, ByVal aziendaId As Integer)
+        Try
+            BancaSellaCallback.ReleaseAttempt(ConnectionText(), attemptId, documentId, utentiId, aziendaId)
+        Catch ex As Exception
+            KeepStoreLog.Error("remote-payment", "ReleaseSellaAttempt documentId=" & documentId.ToString(CultureInfo.InvariantCulture), ex, HttpContext.Current)
         End Try
     End Sub
 End Module

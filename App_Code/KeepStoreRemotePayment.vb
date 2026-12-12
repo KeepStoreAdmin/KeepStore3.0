@@ -36,6 +36,9 @@ Public NotInheritable Class RemotePaymentFacts
     Public Property Marketplace As Boolean
     ' ORDER-WEB-LATER-PAYMENT-1A: l'ordine e nato da un pagamento anticipato (riga in paypal_checkout_tentativi legata al documento). Caricato solo per gli ordini del sito.
     Public Property PayFirst As Boolean
+    ' BANCASELLA-ATTEMPTS-1A: un tentativo carta AVVIATO dentro la guardia (tabella bancasella_tentativi). Vale anche quando il testo sul documento
+    ' e stato riscritto (PayPal, salvataggio del gestionale).
+    Public Property SellaOpenAttempt As Boolean
 End Class
 
 Public Module KeepStoreRemotePayment
@@ -77,6 +80,7 @@ Public Module KeepStoreRemotePayment
     ' e anche se esiste un PayPal storico: ogni esito successivo (KO della carta, PayPal creato o annullato) sovrascrive l'avvio, quindi il blocco dura al massimo la guardia.
     Public Function SellaMayBeInFlight(ByVal facts As RemotePaymentFacts) As Boolean
         If facts Is Nothing Then Return True
+        If facts.SellaOpenAttempt Then Return True
         If Not String.Equals(If(facts.LastOutcome, String.Empty).Trim(), SellaStartedOutcome, StringComparison.Ordinal) Then Return False
         If facts.PaymentStateDate = DateTime.MinValue OrElse facts.DbNow = DateTime.MinValue Then Return True
         Dim minutes As Double = (facts.DbNow - facts.PaymentStateDate).TotalMinutes

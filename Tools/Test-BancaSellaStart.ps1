@@ -1,6 +1,6 @@
 # BANCASELLA-START-CONFIG-1A: card launch (bancasella.aspx) picks the right shop of the document's company and never shows technical details.
 # (A) BancaSellaCallback.SelectStartLogin compiled from the real module and run on the rule table; (B) page source: selection before Consume and
-# MarkSellaStarted inside its own Try, no querystring value sent to the bank, generic messages; (C) mutations on in-memory copies. ASCII only.
+# StartSellaAttempt (BANCASELLA-ATTEMPTS-1A) inside its own Try, no querystring value sent to the bank, generic messages; (C) mutations on in-memory copies. ASCII only.
 param([switch]$SkipMutations)
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'WINDOWS_POWERSHELL_5_1_REQUIRED_FOR_CODEDOM' }
@@ -51,7 +51,7 @@ function Test-All([string]$module, [string]$page) {
     $p.GenerateInMemory = $true
     foreach ($ref in 'System.dll', 'System.Data.dll', 'System.Xml.dll', 'System.Core.dll') { [void]$p.ReferencedAssemblies.Add($ref) }
     [void]$p.ReferencedAssemblies.Add((Join-Path $root 'Bin\MySql.Data.dll'))
-    $res = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($module, $probe))
+    $res = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($module, (Read-Repo 'App_Code/KeepStoreRemotePayment.vb'), $probe))
     if ($res.Errors.HasErrors) { $fail.Add('A00 does not compile: ' + (($res.Errors | Where-Object { -not $_.IsWarning } | Select-Object -First 2 | ForEach-Object { $_.ErrorText }) -join '; ')) }
     else {
         $out = [string]$res.CompiledAssembly.GetType('StartProbe').GetMethod('Run').Invoke($null, @())
@@ -60,15 +60,19 @@ function Test-All([string]$module, [string]$page) {
     # (B) page
     $iSel = $page.IndexOf('BancaSellaCallback.SelectStartLogin(BancaSellaCallback.LoadStartRows(connectionString, owner.CompanyId), owner.CompanyId, document.PagamentiTipoId)')
     $iCon = $page.IndexOf('PayPalWebLaunchContext.Consume(')
-    $iMark = $page.IndexOf('KeepStoreRemotePaymentStore.MarkSellaStarted(')
-    if (-not ($iSel -gt 0 -and $iCon -gt $iSel -and $iMark -gt $iCon)) { $fail.Add('B01 order: selection < Consume < MarkSellaStarted') }
+    $iMark = $page.IndexOf('KeepStoreRemotePaymentStore.StartSellaAttempt(')
+    if (-not ($iSel -gt 0 -and $iCon -gt $iSel -and $iMark -gt $iCon)) { $fail.Add('B01 order: selection < Consume < StartSellaAttempt') }
     $sel = if ($iSel -gt 0 -and $iCon -gt $iSel) { $page.Substring(0, $iCon) } else { '' }
     $tryAt = $sel.LastIndexOf('        Try'); if ($tryAt -lt 0 -or $tryAt -gt $iSel -or $sel.Substring($iSel) -notmatch 'Catch ex As Exception\s+KeepStoreLog\.\[Error\]\("bancasella"') { $fail.Add('B02 selection inside its own Try with log') }
     if ($page -match 'bancasella_impostazioni_azienda|ExecuteQueryGetDataReader|rows\(0\)') { $fail.Add('B03 old company-only configuration read still present') }
     $enc = $page.Substring([Math]::Max(0, $page.IndexOf('objCrypt.Encrypt(')))
     $enc = $enc.Substring(0, [Math]::Max(0, $enc.IndexOf('.OuterXml')))
     if ($enc -notmatch '^objCrypt\.Encrypt\(\s+shopLogin,\s+CurrencyEuro,\s+amount,\s+expectedShopTransaction,') { $fail.Add('B04 Encrypt uses checked values') }
-    if ($page -notmatch 'Dim amount As String = requestedAmount\.ToString\("0\.00", CultureInfo\.InvariantCulture\)' -or $page -notmatch 'Dim customInfo As String = "iddocumento=" & documentId\.ToString\(CultureInfo\.InvariantCulture\) & "\*P1\*sito=" & site') { $fail.Add('B05 amount and customInfo from checked values') }
+    if ($page -notmatch 'Dim sentAmount As Decimal = Math\.Round\(requestedAmount, 2, MidpointRounding\.AwayFromZero\)' -or $page -notmatch 'Dim amount As String = sentAmount\.ToString\("0\.00", CultureInfo\.InvariantCulture\)' -or $page -notmatch 'Dim customInfo As String = "iddocumento=" & iddocumento & "\*P1\*sito=" & site & "\*P1\*tentativo=" & attemptId\.ToString\(CultureInfo\.InvariantCulture\)') { $fail.Add('B05 amount and customInfo from checked values and the attempt') }
+    # B10 (BANCASELLA-ATTEMPTS-1A): the attempt stores exactly what is sent, the gateway is called only with an attempt, the release is by attempt id
+    if ($page -notmatch 'attemptId = KeepStoreRemotePaymentStore\.StartSellaAttempt\(documentId, owner\.UtentiId, owner\.CompanyId, shopLogin, sentAmount, CurrencyEuro\)\s+If attemptId <= 0 Then\s+result = "[^"\r\n]+"\s+Exit Sub\s+End If\s+Dim customInfo') { $fail.Add('B10 no launch without an attempt, attempt = sent values') }
+    if ($page -notmatch 'If attemptId > 0 AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore\.ReleaseSellaAttempt\(attemptId, documentId, owner\.UtentiId, owner\.CompanyId\)') { $fail.Add('B10 release by attempt id') }
+    if ($page -match 'MarkSellaStarted|ReleaseSellaStart') { $fail.Add('B10 old text-only claim still used') }
     if ($page -match 'QueryString\("(sitoWeb|buyerName|buyerEmail)"\)' -or $page -match '\(Request\.QueryString\("(amount|currency|shopTransactionId|idDocumento)"\) & ""\)') { $fail.Add('B06 raw querystring values reused') }
     if ($page -notmatch 'BancaSellaCallback\.ChooseReturnHost\(Request\.Url\.Host, hosts\)' -or $page -notmatch 'BancaSellaCallback\.ChooseReturnHost\(Convert\.ToString\(Session\("AziendaUrl"\)\), hosts\)') { $fail.Add('B07 site from request host or session, validated') }
     $allowed = @('"Pagamento non disponibile."', 'UnavailableMessage', '"Il pagamento con carta per questo ordine risulta gia avviato oppure non e disponibile ora. Se non lo hai completato potrai riprovare tra circa un''ora."')
@@ -97,6 +101,10 @@ if (-not $SkipMutations) {
     Invoke-Mutation 'M5 placeholder accepted' 'module' 'If String.Equals(value, "GESPAY", StringComparison.OrdinalIgnoreCase) Then Return False' 'If value Is Nothing Then Return False'
     Invoke-Mutation 'M6 site from the querystring' 'page' 'BancaSellaCallback.ChooseReturnHost(Request.Url.Host, hosts)' 'BancaSellaCallback.ChooseReturnHost(Convert.ToString(Request.QueryString("sitoWeb")), hosts)'
     Invoke-Mutation 'M7 exception text shown' 'page' 'result = UnavailableMessage' 'result = UnavailableMessage & ex.Message'
+    Invoke-Mutation 'M8 attempt not sent to the bank' 'page' ' & "*P1*tentativo=" & attemptId.ToString(CultureInfo.InvariantCulture)' ''
+    Invoke-Mutation 'M9 attempt stores another amount' 'page' 'shopLogin, sentAmount, CurrencyEuro)' 'shopLogin, requestedAmount, CurrencyEuro)'
+    Invoke-Mutation 'M10 launch without an attempt' 'page' 'If attemptId <= 0 Then' 'If attemptId < -1 Then'
+    Invoke-Mutation 'M11 attempt never released' 'page' 'If attemptId > 0 AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaAttempt(attemptId, documentId, owner.UtentiId, owner.CompanyId)' ''
 }
 Write-Host 'RESULT=PASS'
 exit 0

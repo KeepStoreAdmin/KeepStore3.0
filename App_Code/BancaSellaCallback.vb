@@ -13,7 +13,11 @@ Imports MySql.Data.MySqlClient
 ' - Un pagamento riuscito segna "pagato" una volta sola; un esito negativo non torna mai indietro su un documento pagato; un esito non definitivo non scrive.
 ' - Ogni incasso autentico lascia la sua riga (documento, codice di autorizzazione), anche su un documento gia pagato: serve per un eventuale rimborso.
 ' - Importo, valuta, numero dell'ordine e metodo diversi dall'atteso sono solo AVVISI: un falso rifiuto lascerebbe non pagato un ordine pagato davvero
-'   (l'importo inviato non e conservato e il gestionale modifica i documenti dopo il pagamento). La correlazione dei tentativi e un task successivo.
+'   (il gestionale modifica i documenti dopo il pagamento).
+' - BANCASELLA-ATTEMPTS-1A: ogni avvio e una riga di bancasella_tentativi e la banca riceve il suo numero (terza parte di customInfo). Con il tentativo:
+'   un OK con importo e valuta del tentativo segna pagato, altrimenti l'incasso si registra e il documento resta da verificare (mai pagato); un KO vale
+'   solo da AVVIATO e solo per il tentativo piu recente senza altri avvii aperti; OK e finale. Gli avvii precedenti ai tentativi seguono la regola di prima,
+'   ma un loro KO non tocca il documento se c'e un tentativo aperto. Ordine dei blocchi: documenti, bancasella_tentativi, bancasella_ordini_pagati.
 ' Il modulo non usa sessione, contesto web ne configurazione: la stringa di connessione arriva da chi chiama. Nessun dato del cliente nel registro.
 
 Public NotInheritable Class BancaSellaDecrypted
@@ -37,6 +41,18 @@ Public NotInheritable Class BancaSellaDocumentFacts
     Public Property DocumentNumber As Long
     Public Property DocumentYear As Integer
     Public Property TotalDocument As Decimal
+    ' BANCASELLA-ATTEMPTS-1A: riferimento ricevuto (0 = avvio precedente ai tentativi, -1 = presente ma non valido, >0 = id) e fatti del tentativo riletti nella transazione.
+    Public Property AttemptRef As Long
+    Public Property AttemptFound As Boolean
+    Public Property AttemptState As String = String.Empty
+    Public Property AttemptShopMatches As Boolean
+    Public Property AttemptAmount As Decimal
+    Public Property AttemptCurrency As String = String.Empty
+    Public Property AttemptIsLatest As Boolean
+    ' Un altro tentativo AVVIATO del documento dentro la guardia.
+    Public Property OtherOpenAttempt As Boolean
+    ' Il documento ha gia un incasso registrato (bancasella_ordini_pagati con codice).
+    Public Property PaymentRecorded As Boolean
 End Class
 
 Public Enum BancaSellaCallbackAction
@@ -45,6 +61,10 @@ Public Enum BancaSellaCallbackAction
     RecordOnlyAlreadyPaid = 2
     MarkFailed = 3
     NoChange = 4
+    ' Incasso autentico che non corrisponde al tentativo (o tentativo non riconosciuto): riga dell'incasso, documento da verificare, mai pagato.
+    RecordForReview = 5
+    ' KO di un tentativo non piu attuale: cambia solo il tentativo.
+    AttemptOnly = 6
 End Enum
 
 Public NotInheritable Class BancaSellaCallbackDecision
@@ -68,6 +88,8 @@ Public NotInheritable Class BancaSellaCallback
     Public Const CardOnlineValue As Integer = 3
     Public Const CurrencyEuro As String = "242"
     Public Const PaidOutcome As String = "BancaSella pagamento autorizzato"
+    Public Const ReviewOutcome As String = "BancaSella incasso da verificare"
+    Public Const AttemptStarted As String = "AVVIATO"
     Private Const PartSeparator As String = "*P1*"
 
     ' ---------------------------------------------------------------- funzioni pure
@@ -100,12 +122,20 @@ Public NotInheritable Class BancaSellaCallback
     ' CustomInfo = "iddocumento=<id>*P1*sito=<host>" (chiavi senza distinzione fra maiuscole e minuscole). L'id e fatto di sole cifre, senza zeri iniziali;
     ' "coupon-<cifre>" e il vecchio flusso dei coupon (isCoupon). Ogni altra forma = False.
     Public Shared Function TryParseCustomInfo(ByVal customInfo As String, ByRef documentId As Integer, ByRef site As String, ByRef isCoupon As Boolean) As Boolean
+        Dim attemptId As Long
+        Return TryParseCustomInfo(customInfo, documentId, site, isCoupon, attemptId)
+    End Function
+
+    ' BANCASELLA-ATTEMPTS-1A: terza parte facoltativa "tentativo=<id>". attemptId = 0 senza terza parte, -1 se la terza parte non e un id valido
+    ' (cifre, senza zeri iniziali, al massimo 18), altrimenti l'id. Quattro parti o piu = False.
+    Public Shared Function TryParseCustomInfo(ByVal customInfo As String, ByRef documentId As Integer, ByRef site As String, ByRef isCoupon As Boolean, ByRef attemptId As Long) As Boolean
         documentId = 0
         site = String.Empty
         isCoupon = False
+        attemptId = 0
         If String.IsNullOrEmpty(customInfo) Then Return False
         Dim parts As String() = customInfo.Split(New String() {PartSeparator}, StringSplitOptions.None)
-        If parts.Length < 1 OrElse parts.Length > 2 Then Return False
+        If parts.Length < 1 OrElse parts.Length > 3 Then Return False
         Dim idValue As String = Nothing
         If Not TryReadPair(parts(0), "iddocumento", idValue) Then Return False
         If idValue.StartsWith("coupon-", StringComparison.OrdinalIgnoreCase) Then
@@ -117,11 +147,30 @@ Public NotInheritable Class BancaSellaCallback
             If ch < "0"c OrElse ch > "9"c Then Return False
         Next
         documentId = Integer.Parse(idValue, NumberStyles.None, CultureInfo.InvariantCulture)
-        If parts.Length = 2 Then
+        If parts.Length >= 2 Then
             Dim siteValue As String = Nothing
             If TryReadPair(parts(1), "sito", siteValue) Then site = siteValue
         End If
+        If parts.Length = 3 Then attemptId = ParseAttemptId(parts(2))
         Return documentId > 0
+    End Function
+
+    Private Shared Function ParseAttemptId(ByVal text As String) As Long
+        Dim value As String = Nothing
+        If Not TryReadPair(text, "tentativo", value) Then Return -1L
+        If value.Length = 0 OrElse value.Length > 18 OrElse value.Chars(0) = "0"c Then Return -1L
+        For Each ch As Char In value
+            If ch < "0"c OrElse ch > "9"c Then Return -1L
+        Next
+        Return Long.Parse(value, NumberStyles.None, CultureInfo.InvariantCulture)
+    End Function
+
+    ' L'incasso corrisponde al tentativo: tentativo trovato, stesso negozio, importo e valuta restituiti uguali a quelli inviati.
+    Private Shared Function AttemptMatches(ByVal fields As BancaSellaDecrypted, ByVal facts As BancaSellaDocumentFacts) As Boolean
+        If Not facts.AttemptFound OrElse Not facts.AttemptShopMatches Then Return False
+        Dim amount As Decimal
+        If Not Decimal.TryParse(If(fields.Amount, String.Empty).Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, amount) Then Return False
+        Return amount = facts.AttemptAmount AndAlso String.Equals(If(fields.Currency, String.Empty).Trim(), facts.AttemptCurrency, StringComparison.Ordinal)
     End Function
 
     Private Shared Function TryReadPair(ByVal text As String, ByVal key As String, ByRef value As String) As Boolean
@@ -174,14 +223,40 @@ Public NotInheritable Class BancaSellaCallback
                     decision.Action = BancaSellaCallbackAction.NoChange
                     decision.Reason = "esito OK senza codice di autorizzazione"
                 ElseIf facts.Pagato = 0 Then
-                    decision.Action = BancaSellaCallbackAction.MarkPaid
+                    If facts.AttemptRef = 0 OrElse AttemptMatches(fields, facts) Then
+                        decision.Action = BancaSellaCallbackAction.MarkPaid
+                    Else
+                        decision.Action = BancaSellaCallbackAction.RecordForReview
+                        decision.Reason = "incasso diverso dal tentativo o tentativo non riconosciuto"
+                    End If
                 Else
                     decision.Action = BancaSellaCallbackAction.RecordOnlyAlreadyPaid
                     decision.Warnings.Add("incasso su documento gia pagato")
                 End If
             Case "KO"
                 If facts.Pagato = 0 Then
-                    decision.Action = BancaSellaCallbackAction.MarkFailed
+                    If facts.PaymentRecorded Then
+                        decision.Action = BancaSellaCallbackAction.NoChange
+                        decision.Reason = "incasso gia registrato"
+                    ElseIf facts.AttemptRef = 0 Then
+                        If facts.OtherOpenAttempt Then
+                            decision.Action = BancaSellaCallbackAction.NoChange
+                            decision.Reason = "avvio precedente ai tentativi con un tentativo aperto"
+                        Else
+                            decision.Action = BancaSellaCallbackAction.MarkFailed
+                        End If
+                    ElseIf Not facts.AttemptFound OrElse Not facts.AttemptShopMatches Then
+                        decision.Action = BancaSellaCallbackAction.NoChange
+                        decision.Reason = "tentativo non riconosciuto"
+                    ElseIf Not String.Equals(facts.AttemptState, AttemptStarted, StringComparison.Ordinal) Then
+                        decision.Action = BancaSellaCallbackAction.NoChange
+                        decision.Reason = "tentativo gia concluso"
+                    ElseIf facts.AttemptIsLatest AndAlso Not facts.OtherOpenAttempt Then
+                        decision.Action = BancaSellaCallbackAction.MarkFailed
+                    Else
+                        decision.Action = BancaSellaCallbackAction.AttemptOnly
+                        decision.Reason = "tentativo non piu attuale"
+                    End If
                 Else
                     decision.Action = BancaSellaCallbackAction.NoChange
                     decision.Reason = "esito negativo su documento non in attesa"
@@ -305,7 +380,8 @@ Public NotInheritable Class BancaSellaCallback
         Dim documentId As Integer = 0
         Dim site As String = String.Empty
         Dim isCoupon As Boolean = False
-        If fields Is Nothing OrElse Not TryParseCustomInfo(fields.CustomInfo, documentId, site, isCoupon) OrElse isCoupon Then
+        Dim attemptRef As Long = 0
+        If fields Is Nothing OrElse Not TryParseCustomInfo(fields.CustomInfo, documentId, site, isCoupon, attemptRef) OrElse isCoupon Then
             Return New BancaSellaCallbackDecision() With {.Reason = "riferimento del documento non valido"}
         End If
         Using connection As New MySqlConnection(connectionString)
@@ -315,6 +391,8 @@ Public NotInheritable Class BancaSellaCallback
                 Dim facts As BancaSellaDocumentFacts = LoadFactsForUpdate(connection, transaction, documentId)
                 Dim known As Boolean = ContainsLogin(LoadLogins(connection, transaction, 0), receivedLogin)
                 Dim ofCompany As Boolean = facts.Exists AndAlso ContainsLogin(LoadLogins(connection, transaction, facts.AziendeId), receivedLogin)
+                facts.AttemptRef = attemptRef
+                If facts.Exists Then LoadAttemptFacts(connection, transaction, facts, receivedLogin)
                 Dim decision As BancaSellaCallbackDecision = Decide(known, ofCompany, fields, facts)
                 decision.DocumentId = documentId
                 Select Case decision.Action
@@ -323,10 +401,19 @@ Public NotInheritable Class BancaSellaCallback
                         If UpdateDocument(connection, transaction, facts, "pagato=1, StatoPagamentoWeb=2", PaidOutcome) <> 1 Then
                             Throw New DataException("Banca Sella: il documento non e stato aggiornato.")
                         End If
+                        CloseAttempt(connection, transaction, facts, True, fields.AuthorizationCode)
                     Case BancaSellaCallbackAction.RecordOnlyAlreadyPaid
                         RecordPayment(connection, transaction, documentId, fields)
+                        CloseAttempt(connection, transaction, facts, True, fields.AuthorizationCode)
+                    Case BancaSellaCallbackAction.RecordForReview
+                        RecordPayment(connection, transaction, documentId, fields)
+                        UpdateDocument(connection, transaction, facts, "StatoPagamentoWeb=1", ReviewOutcome)
+                        CloseAttempt(connection, transaction, facts, True, fields.AuthorizationCode)
                     Case BancaSellaCallbackAction.MarkFailed
                         UpdateDocument(connection, transaction, facts, "StatoPagamentoWeb=3", BuildFailedOutcome(fields.ErrorCode, fields.ErrorDescription))
+                        CloseAttempt(connection, transaction, facts, False, String.Empty)
+                    Case BancaSellaCallbackAction.AttemptOnly
+                        CloseAttempt(connection, transaction, facts, False, String.Empty)
                 End Select
                 transaction.Commit()
                 Return decision
@@ -372,6 +459,180 @@ Public NotInheritable Class BancaSellaCallback
             Return update.ExecuteNonQuery()
         End Using
     End Function
+
+    ' Fatti del tentativo, riletti con il documento gia bloccato. Tabella assente (1146): nessun tentativo, valgono le regole degli avvii precedenti.
+    Private Shared Sub LoadAttemptFacts(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal facts As BancaSellaDocumentFacts, ByVal receivedLogin As String)
+        Try
+            Using command As New MySqlCommand("SELECT COUNT(*) FROM bancasella_tentativi WHERE DocumentiId=?id AND Stato='AVVIATO' AND id<>?tentativo AND DataAvvio > DATE_SUB(NOW(), INTERVAL ?minuti MINUTE) FOR UPDATE", connection, transaction)
+                command.Parameters.Add("?id", MySqlDbType.Int32).Value = facts.DocumentId
+                command.Parameters.Add("?tentativo", MySqlDbType.Int64).Value = facts.AttemptRef
+                command.Parameters.Add("?minuti", MySqlDbType.Int32).Value = KeepStoreRemotePayment.SellaStartGuardMinutes
+                facts.OtherOpenAttempt = Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L
+            End Using
+            If facts.AttemptRef > 0L Then
+                Using command As New MySqlCommand("SELECT t.Stato, t.ShopLogin, t.Importo, t.Valuta, (SELECT COUNT(*) FROM bancasella_tentativi n WHERE n.DocumentiId=t.DocumentiId AND n.id>t.id) " &
+                                                  "FROM bancasella_tentativi t WHERE t.id=?tentativo AND t.DocumentiId=?id AND t.AziendeId=?aziendaId FOR UPDATE", connection, transaction)
+                    command.Parameters.Add("?tentativo", MySqlDbType.Int64).Value = facts.AttemptRef
+                    command.Parameters.Add("?id", MySqlDbType.Int32).Value = facts.DocumentId
+                    command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = facts.AziendeId
+                    Using reader As MySqlDataReader = command.ExecuteReader()
+                        If reader.Read() Then
+                            facts.AttemptFound = True
+                            facts.AttemptState = Convert.ToString(reader(0), CultureInfo.InvariantCulture)
+                            facts.AttemptShopMatches = SameLogin(Convert.ToString(reader(1), CultureInfo.InvariantCulture), receivedLogin)
+                            facts.AttemptAmount = Convert.ToDecimal(reader(2), CultureInfo.InvariantCulture)
+                            facts.AttemptCurrency = Convert.ToString(reader(3), CultureInfo.InvariantCulture)
+                            facts.AttemptIsLatest = Convert.ToInt64(reader(4), CultureInfo.InvariantCulture) = 0L
+                        End If
+                    End Using
+                End Using
+            End If
+        Catch ex As MySqlException When ex.Number = 1146
+            facts.AttemptFound = False
+            facts.OtherOpenAttempt = False
+        End Try
+        Using command As New MySqlCommand("SELECT COUNT(*) FROM bancasella_ordini_pagati WHERE DocumentiId=?id AND COALESCE(codiceAutorizzazione,'')<>''", connection, transaction)
+            command.Parameters.Add("?id", MySqlDbType.Int32).Value = facts.DocumentId
+            facts.PaymentRecorded = Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L
+        End Using
+    End Sub
+
+    ' Esito sul tentativo: OK da AVVIATO, KO o RILASCIATO (finale); KO solo da AVVIATO.
+    Private Shared Sub CloseAttempt(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal facts As BancaSellaDocumentFacts, ByVal ok As Boolean, ByVal code As String)
+        If Not facts.AttemptFound Then Return
+        Dim sql As String
+        If ok Then
+            sql = "UPDATE bancasella_tentativi SET Stato='OK', DataEsito=NOW(), CodiceAutorizzazione=?codice WHERE id=?tentativo AND DocumentiId=?id AND Stato IN ('AVVIATO','KO','RILASCIATO')"
+        Else
+            sql = "UPDATE bancasella_tentativi SET Stato='KO', DataEsito=NOW() WHERE id=?tentativo AND DocumentiId=?id AND Stato='AVVIATO'"
+        End If
+        Dim value As String = If(code, String.Empty).Trim()
+        If value.Length > 50 Then value = value.Substring(0, 50)
+        Using command As New MySqlCommand(sql, connection, transaction)
+            command.Parameters.Add("?codice", MySqlDbType.VarChar, 50).Value = value
+            command.Parameters.Add("?tentativo", MySqlDbType.Int64).Value = facts.AttemptRef
+            command.Parameters.Add("?id", MySqlDbType.Int32).Value = facts.DocumentId
+            command.ExecuteNonQuery()
+        End Using
+    End Sub
+
+    ' BANCASELLA-ATTEMPTS-1A: avvio della carta in una transazione. Restituisce l'id del tentativo, 0 se l'avvio non e ammesso (documento non del cliente
+    ' o dell'azienda, pagato, stato non ammesso, avvio precedente ancora nella guardia, tentativo aperto, incasso gia registrato). Le eccezioni, anche la
+    ' tabella dei tentativi assente, escono a chi chiama: la carta non si lancia.
+    Public Shared Function StartAttempt(ByVal connectionString As String, ByVal documentId As Integer, ByVal utentiId As Long, ByVal aziendaId As Integer,
+                                        ByVal shopLogin As String, ByVal amount As Decimal, ByVal currency As String) As Long
+        If documentId <= 0 OrElse utentiId <= 0 OrElse aziendaId <= 0 OrElse Not IsValidStartLogin(shopLogin) OrElse amount <= 0D OrElse String.IsNullOrEmpty(currency) Then Return 0L
+        Dim minutes As Integer = KeepStoreRemotePayment.SellaStartGuardMinutes
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            Dim transaction As MySqlTransaction = connection.BeginTransaction()
+            Try
+                Dim admitted As Boolean
+                Using command As New MySqlCommand("SELECT CASE WHEN COALESCE(Pagato,0)=0 AND COALESCE(StatoPagamentoWeb,0) IN (0,1,3,4,5) AND NOT (COALESCE(UltimoEsitoPagamentoWeb,'')=?avviato " &
+                                                  "AND (DataStatoPagamentoWeb IS NULL OR DataStatoPagamentoWeb > DATE_SUB(NOW(), INTERVAL ?minuti MINUTE))) THEN 1 ELSE 0 END " &
+                                                  "FROM documenti WHERE id=?id AND UtentiId=?utente AND AziendeId=?aziendaId FOR UPDATE", connection, transaction)
+                    command.Parameters.Add("?avviato", MySqlDbType.VarChar, 255).Value = KeepStoreRemotePayment.SellaStartedOutcome
+                    command.Parameters.Add("?minuti", MySqlDbType.Int32).Value = minutes
+                    command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                    command.Parameters.Add("?utente", MySqlDbType.Int64).Value = utentiId
+                    command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = aziendaId
+                    Dim value As Object = command.ExecuteScalar()
+                    admitted = value IsNot Nothing AndAlso Not Convert.IsDBNull(value) AndAlso Convert.ToInt32(value, CultureInfo.InvariantCulture) = 1
+                End Using
+                If admitted Then
+                    Using command As New MySqlCommand("SELECT COUNT(*) FROM bancasella_tentativi WHERE DocumentiId=?id AND Stato='AVVIATO' AND DataAvvio > DATE_SUB(NOW(), INTERVAL ?minuti MINUTE) FOR UPDATE", connection, transaction)
+                        command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                        command.Parameters.Add("?minuti", MySqlDbType.Int32).Value = minutes
+                        admitted = Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) = 0L
+                    End Using
+                End If
+                If admitted Then
+                    Using command As New MySqlCommand("SELECT COUNT(*) FROM bancasella_ordini_pagati WHERE DocumentiId=?id AND COALESCE(codiceAutorizzazione,'')<>''", connection, transaction)
+                        command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                        admitted = Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) = 0L
+                    End Using
+                End If
+                Dim attemptId As Long = 0L
+                If admitted Then
+                    Using command As New MySqlCommand("INSERT INTO bancasella_tentativi (DocumentiId,AziendeId,UtentiId,ShopLogin,Importo,Valuta,Stato) VALUES (?id,?aziendaId,?utente,?negozio,?importo,?valuta,'AVVIATO')", connection, transaction)
+                        command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                        command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = aziendaId
+                        command.Parameters.Add("?utente", MySqlDbType.Int64).Value = utentiId
+                        command.Parameters.Add("?negozio", MySqlDbType.VarChar, 20).Value = shopLogin.Trim()
+                        command.Parameters.Add("?importo", MySqlDbType.Decimal).Value = amount
+                        command.Parameters.Add("?valuta", MySqlDbType.VarChar, 3).Value = currency
+                        command.ExecuteNonQuery()
+                        attemptId = command.LastInsertedId
+                    End Using
+                    Using command As New MySqlCommand("UPDATE documenti SET DataStatoPagamentoWeb=CURRENT_TIMESTAMP, UltimoEsitoPagamentoWeb=?avviato WHERE id=?id", connection, transaction)
+                        command.Parameters.Add("?avviato", MySqlDbType.VarChar, 255).Value = KeepStoreRemotePayment.SellaStartedOutcome
+                        command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                        command.ExecuteNonQuery()
+                    End Using
+                End If
+                transaction.Commit()
+                Return attemptId
+            Catch
+                Try
+                    transaction.Rollback()
+                Catch
+                End Try
+                Throw
+            Finally
+                transaction.Dispose()
+            End Try
+        End Using
+    End Function
+
+    ' La banca non ha dato il link: si rilascia SOLO questo tentativo e solo se ancora AVVIATO; il testo di avvio sul documento si toglie solo se non resta
+    ' nessun altro tentativo aperto. Le eccezioni escono a chi chiama.
+    Public Shared Sub ReleaseAttempt(ByVal connectionString As String, ByVal attemptId As Long, ByVal documentId As Integer, ByVal utentiId As Long, ByVal aziendaId As Integer)
+        If attemptId <= 0L OrElse documentId <= 0 OrElse utentiId <= 0 OrElse aziendaId <= 0 Then Return
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            Dim transaction As MySqlTransaction = connection.BeginTransaction()
+            Try
+                Dim released As Integer = 0
+                Using command As New MySqlCommand("SELECT COUNT(*) FROM documenti WHERE id=?id AND UtentiId=?utente AND AziendeId=?aziendaId FOR UPDATE", connection, transaction)
+                    command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                    command.Parameters.Add("?utente", MySqlDbType.Int64).Value = utentiId
+                    command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = aziendaId
+                    If Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) = 1L Then
+                        Using release As New MySqlCommand("UPDATE bancasella_tentativi SET Stato='RILASCIATO', DataEsito=NOW() WHERE id=?tentativo AND DocumentiId=?id AND Stato='AVVIATO'", connection, transaction)
+                            release.Parameters.Add("?tentativo", MySqlDbType.Int64).Value = attemptId
+                            release.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                            released = release.ExecuteNonQuery()
+                        End Using
+                    End If
+                End Using
+                If released = 1 Then
+                    Dim open As Long
+                    Using command As New MySqlCommand("SELECT COUNT(*) FROM bancasella_tentativi WHERE DocumentiId=?id AND Stato='AVVIATO' AND DataAvvio > DATE_SUB(NOW(), INTERVAL ?minuti MINUTE)", connection, transaction)
+                        command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                        command.Parameters.Add("?minuti", MySqlDbType.Int32).Value = KeepStoreRemotePayment.SellaStartGuardMinutes
+                        open = Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture)
+                    End Using
+                    If open = 0L Then
+                        Using command As New MySqlCommand("UPDATE documenti SET UltimoEsitoPagamentoWeb=?rilasciato WHERE id=?id AND COALESCE(Pagato,0)=0 AND COALESCE(UltimoEsitoPagamentoWeb,'')=?avviato", connection, transaction)
+                            command.Parameters.Add("?rilasciato", MySqlDbType.VarChar, 255).Value = KeepStoreRemotePayment.SellaReleasedOutcome
+                            command.Parameters.Add("?avviato", MySqlDbType.VarChar, 255).Value = KeepStoreRemotePayment.SellaStartedOutcome
+                            command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+                            command.ExecuteNonQuery()
+                        End Using
+                    End If
+                End If
+                transaction.Commit()
+            Catch
+                Try
+                    transaction.Rollback()
+                Catch
+                End Try
+                Throw
+            Finally
+                transaction.Dispose()
+            End Try
+        End Using
+    End Sub
 
     ' Host dell'azienda del documento (canonico e alias). Ogni errore = lista vuota (ritorno relativo).
     Public Shared Function LoadCompanyHosts(ByVal connectionString As String, ByVal documentId As Integer) As List(Of String)

@@ -17,6 +17,8 @@ $files = @{
     s2s    = Read-Repo 'BancaSella/comunication.aspx.vb'
     client = Read-Repo 'BancaSella/responseClient.aspx.vb'
 }
+# BANCASELLA-ATTEMPTS-1A: il modulo usa le costanti pure della guardia (testo dell'avvio, minuti): si compila insieme.
+$remoteText = Read-Repo 'App_Code/KeepStoreRemotePayment.vb'
 
 function Test-Source([hashtable]$f, [switch]$Quiet) {
     $fail = New-Object Collections.Generic.List[string]
@@ -43,8 +45,20 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($m -notmatch 'FROM documenti WHERE id=\?id FOR UPDATE"') { $fail.Add('B4 documento non bloccato') }
     if ($m -notmatch '"WHERE id=\?id AND AziendeId=\?aziendaId AND COALESCE\(Pagato,0\)=0"') { $fail.Add('B4 aggiornamento senza azienda o senza Pagato = 0') }
     if ($m -notmatch 'FROM bancasella_ordini_pagati WHERE DocumentiId=\?id AND codiceAutorizzazione=\?codice"') { $fail.Add('B4 riga non per coppia documento-codice') }
-    if (([regex]::Matches($m, 'UPDATE documenti')).Count -ne 1) { $fail.Add('B4 piu di un aggiornamento del documento') }
-    if (([regex]::Matches($m, 'BeginTransaction\(\)')).Count -ne 1 -or ([regex]::Matches($m, 'transaction\.Commit\(\)')).Count -ne 1) { $fail.Add('B4 transazione unica') }
+    # tre scritture del documento e tre transazioni: conferma (UpdateDocument), avvio e rilascio del tentativo (BANCASELLA-ATTEMPTS-1A)
+    if (([regex]::Matches($m, 'UPDATE documenti')).Count -ne 3) { $fail.Add('B4 aggiornamenti del documento diversi da tre') }
+    if (([regex]::Matches($m, 'BeginTransaction\(\)')).Count -ne 3 -or ([regex]::Matches($m, 'transaction\.Commit\(\)')).Count -ne 3) { $fail.Add('B4 transazioni diverse da tre') }
+    # B5 tentativi: lock nell'ordine documenti -> tentativi -> incassi; rilascio e KO solo dallo stato AVVIATO e per id; OK finale
+    $iStart = $m.IndexOf('Public Shared Function StartAttempt('); $iRel = $m.IndexOf('Public Shared Sub ReleaseAttempt(')
+    if ($iStart -lt 0 -or $iRel -lt 0) { $fail.Add('B5 avvio o rilascio del tentativo assente') }
+    else {
+        $st = $m.Substring($iStart, $iRel - $iStart)
+        $a1 = $st.IndexOf('FOR UPDATE'); $a2 = $st.IndexOf('FROM bancasella_tentativi'); $a3 = $st.IndexOf('FROM bancasella_ordini_pagati'); $a4 = $st.IndexOf('INSERT INTO bancasella_tentativi')
+        if (-not ($a1 -gt 0 -and $a2 -gt $a1 -and $a3 -gt $a2 -and $a4 -gt $a3)) { $fail.Add('B5 ordine dei blocchi dell''avvio') }
+    }
+    if ($m -notmatch "UPDATE bancasella_tentativi SET Stato='RILASCIATO', DataEsito=NOW\(\) WHERE id=\?tentativo AND DocumentiId=\?id AND Stato='AVVIATO'") { $fail.Add('B5 rilascio non per id e stato') }
+    if ($m -notmatch "UPDATE bancasella_tentativi SET Stato='KO', DataEsito=NOW\(\) WHERE id=\?tentativo AND DocumentiId=\?id AND Stato='AVVIATO'") { $fail.Add('B5 KO non solo da AVVIATO') }
+    if ($m -notmatch "WHERE id=\?tentativo AND DocumentiId=\?id AND Stato IN \('AVVIATO','KO','RILASCIATO'\)") { $fail.Add('B5 OK non finale') }
     $iLock = $m.IndexOf('LoadFactsForUpdate(connection, transaction, documentId)'); $iDecide = $m.IndexOf('Decide(known, ofCompany, fields, facts)'); $iCommit = $m.IndexOf('transaction.Commit()')
     if (-not ($iLock -gt 0 -and $iDecide -gt $iLock -and $iCommit -gt $iDecide)) { $fail.Add('B4 decisione fuori dal blocco') }
     if ($m -match 'HttpContext|Session\(|ConfigurationManager') { $fail.Add('B4 modulo non autonomo') }
@@ -81,6 +95,20 @@ Public Module BancaSellaProbe
         If ok <> expectedOk Then Return False
         If Not ok Then Return id = 0
         Return id = expectedId AndAlso site = expectedSite AndAlso coupon = expectedCoupon
+    End Function
+    Private Function DA(ByVal pagato As Integer, ByVal attemptRef As Long, ByVal found As Boolean, ByVal state As String, Optional ByVal shopOk As Boolean = True,
+                        Optional ByVal latest As Boolean = True, Optional ByVal otherOpen As Boolean = False, Optional ByVal recorded As Boolean = False) As BancaSellaDocumentFacts
+        Dim f As BancaSellaDocumentFacts = D(pagato)
+        f.AttemptRef = attemptRef : f.AttemptFound = found : f.AttemptState = state : f.AttemptShopMatches = shopOk
+        f.AttemptAmount = 57.9D : f.AttemptCurrency = "242" : f.AttemptIsLatest = latest : f.OtherOpenAttempt = otherOpen : f.PaymentRecorded = recorded
+        Return f
+    End Function
+    Private Function PA(ByVal text As String, ByVal expectedId As Integer, ByVal expectedAttempt As Long, ByVal expectedOk As Boolean) As Boolean
+        Dim id As Integer, site As String = Nothing, coupon As Boolean, attempt As Long
+        Dim ok As Boolean = BancaSellaCallback.TryParseCustomInfo(text, id, site, coupon, attempt)
+        If ok <> expectedOk Then Return False
+        If Not ok Then Return id = 0 AndAlso attempt = 0
+        Return id = expectedId AndAlso attempt = expectedAttempt
     End Function
     Public Function Run() As String
         ' Decisione: chi parla
@@ -120,7 +148,34 @@ Public Module BancaSellaProbe
         T("P09_zero", P("iddocumento=0*P1*sito=x", 0, "", False, False) AndAlso P("iddocumento=007*P1*sito=x", 0, "", False, False))
         T("P10_troppo_lungo", P("iddocumento=12345678901*P1*sito=x", 0, "", False, False))
         T("P11_chiave_sbagliata", P("documento=5*P1*sito=x", 0, "", False, False))
-        T("P12_tre_parti", P("iddocumento=5*P1*sito=x*P1*iddocumento=9", 0, "", False, False))
+        T("P12_tre_parti_terza_non_tentativo", PA("iddocumento=5*P1*sito=x*P1*iddocumento=9", 5, -1, True))
+        T("P14_tentativo", PA("iddocumento=5*P1*sito=x*P1*tentativo=42", 5, 42, True) AndAlso PA("iddocumento=5*P1*sito=x*P1*TENTATIVO=42", 5, 42, True))
+        T("P15_tentativo_malformato", PA("iddocumento=5*P1*sito=x*P1*tentativo=042", 5, -1, True) AndAlso PA("iddocumento=5*P1*sito=x*P1*tentativo=", 5, -1, True) AndAlso PA("iddocumento=5*P1*sito=x*P1*tentativo=4a", 5, -1, True) AndAlso PA("iddocumento=5*P1*sito=x*P1*tentativo=1234567890123456789", 5, -1, True) AndAlso PA("iddocumento=5*P1*sito=x*P1*tentativo=-4", 5, -1, True))
+        T("P16_quattro_parti", PA("iddocumento=5*P1*sito=x*P1*tentativo=4*P1*x=1", 0, 0, False))
+        T("P17_due_parti_senza_tentativo", PA("iddocumento=5*P1*sito=x", 5, 0, True) AndAlso PA("iddocumento=5", 5, 0, True))
+        T("P18_firma_vecchia_accetta_tre_parti", P("iddocumento=5*P1*sito=x*P1*tentativo=4", 5, "x", False, True))
+        T("P19_tentativo_nel_coupon", PA("iddocumento=coupon-5*P1*sito=x*P1*tentativo=4", 5, 4, True))
+        ' Tentativi (BANCASELLA-ATTEMPTS-1A)
+        Dim ok57 As BancaSellaDecrypted = F("OK", "c")
+        T("T01_OK_tentativo_uguale_paga", A(True, True, ok57, DA(0, 9, True, "AVVIATO")) = BancaSellaCallbackAction.MarkPaid)
+        T("T02_OK_importo_diverso_verifica", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), DA(0, 9, True, "AVVIATO")) = BancaSellaCallbackAction.RecordForReview)
+        T("T03_OK_valuta_diversa_verifica", A(True, True, F("OK", "c", "339/2026", "1"), DA(0, 9, True, "AVVIATO")) = BancaSellaCallbackAction.RecordForReview)
+        T("T04_OK_importo_assente_verifica", A(True, True, F("OK", "c", "339/2026", "", ""), DA(0, 9, True, "AVVIATO")) = BancaSellaCallbackAction.RecordForReview)
+        T("T05_OK_tentativo_non_trovato_verifica", A(True, True, ok57, DA(0, 9, False, "")) = BancaSellaCallbackAction.RecordForReview)
+        T("T06_OK_tentativo_malformato_verifica", A(True, True, ok57, DA(0, -1, False, "")) = BancaSellaCallbackAction.RecordForReview)
+        T("T07_OK_negozio_del_tentativo_diverso_verifica", A(True, True, ok57, DA(0, 9, True, "AVVIATO", False)) = BancaSellaCallbackAction.RecordForReview)
+        T("T08_OK_dopo_KO_stesso_tentativo_paga", A(True, True, ok57, DA(0, 9, True, "KO")) = BancaSellaCallbackAction.MarkPaid AndAlso A(True, True, ok57, DA(0, 9, True, "RILASCIATO")) = BancaSellaCallbackAction.MarkPaid)
+        T("T09_OK_documento_pagato_registra", A(True, True, ok57, DA(1, 9, True, "OK")) = BancaSellaCallbackAction.RecordOnlyAlreadyPaid)
+        T("T10_OK_senza_codice", A(True, True, F("OK", " "), DA(0, 9, True, "AVVIATO")) = BancaSellaCallbackAction.NoChange)
+        Dim ko As BancaSellaDecrypted = F("KO", "")
+        T("T11_KO_tentativo_ultimo_fallisce", A(True, True, ko, DA(0, 9, True, "AVVIATO")) = BancaSellaCallbackAction.MarkFailed)
+        T("T12_KO_tentativo_vecchio_solo_tentativo", A(True, True, ko, DA(0, 9, True, "AVVIATO", True, False)) = BancaSellaCallbackAction.AttemptOnly AndAlso A(True, True, ko, DA(0, 9, True, "AVVIATO", True, True, True)) = BancaSellaCallbackAction.AttemptOnly)
+        T("T13_KO_dopo_esito_nessuna_scrittura", A(True, True, ko, DA(0, 9, True, "OK")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, 9, True, "KO")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, 9, True, "RILASCIATO")) = BancaSellaCallbackAction.NoChange)
+        T("T14_KO_con_incasso_registrato", A(True, True, ko, DA(0, 9, True, "AVVIATO", True, True, False, True)) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, 0, False, "", True, True, False, True)) = BancaSellaCallbackAction.NoChange)
+        T("T15_KO_tentativo_sconosciuto", A(True, True, ko, DA(0, 9, False, "")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, -1, False, "")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, 9, True, "AVVIATO", False)) = BancaSellaCallbackAction.NoChange)
+        T("T16_KO_vecchio_avvio_con_tentativo_aperto", A(True, True, ko, DA(0, 0, False, "", True, True, True)) = BancaSellaCallbackAction.NoChange)
+        T("T17_KO_vecchio_avvio_senza_tentativi", A(True, True, ko, DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkFailed)
+        T("T18_OK_vecchio_avvio_regola_di_oggi", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkPaid)
         T("P13_secondo_id_nel_sito_ignorato", P("iddocumento=5*P1*iddocumento=9", 5, "", False, True))
         ' Negozi
         T("L01_stesso_negozio", BancaSellaCallback.SameLogin(" GESPAY1 ", "gespay1") AndAlso Not BancaSellaCallback.SameLogin("GESPAY1", "GESPAY2") AndAlso Not BancaSellaCallback.SameLogin("", "") AndAlso Not BancaSellaCallback.SameLogin(Nothing, Nothing))
@@ -159,7 +214,7 @@ function Test-Behaviour([string]$moduleText, [switch]$Quiet) {
     foreach ($ref in 'System.dll', 'System.Data.dll', 'System.Xml.dll', 'System.Core.dll') { [void]$p.ReferencedAssemblies.Add($ref) }
     [void]$p.ReferencedAssemblies.Add((Join-Path $root 'Bin\MySql.Data.dll'))
     [void][Reflection.Assembly]::LoadFrom((Join-Path $root 'Bin\MySql.Data.dll'))
-    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($moduleText, $probe))
+    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($moduleText, $remoteText, $probe))
     if ($c.Errors.HasErrors) { if (-not $Quiet) { foreach ($e in $c.Errors) { Write-Host ('  COMPILE ' + $e.ErrorText) } }; return $false }
     try { $out = [string]$c.CompiledAssembly.GetType('BancaSellaProbe').GetMethod('Run').Invoke($null, @()) } catch { if (-not $Quiet) { Write-Host ('  FAIL A eccezione: ' + $_.Exception.InnerException.Message) }; return $false }
     $ok = $true
@@ -189,10 +244,12 @@ function Invoke-Lab([string]$moduleText) {
             '</assemblyBinding></runtime></configuration>'
         $exe = Join-Path $work 'BancaSellaCallbackLabHarness.exe'
         $modFile = Join-Path $work 'BancaSellaCallback.vb'
+        $remFile = Join-Path $work 'KeepStoreRemotePayment.vb'
+        [IO.File]::WriteAllText($remFile, $remoteText, $utf8)
         [IO.File]::WriteAllText($exe + '.config', $cfg, $utf8)
         [IO.File]::WriteAllText($modFile, $moduleText, $utf8)
         $ref = '/reference:' + (Join-Path $bin 'MySql.Data.dll')
-        $build = & $vbc /nologo /target:exe /optionstrict+ /optionexplicit+ /out:$exe $ref /reference:System.dll /reference:System.Data.dll /reference:System.Core.dll /reference:System.Xml.dll (Join-Path $root 'Tools\BancaSellaCallbackLabHarness.vb') $modFile 2>&1
+        $build = & $vbc /nologo /target:exe /optionstrict+ /optionexplicit+ /out:$exe $ref /reference:System.dll /reference:System.Data.dll /reference:System.Core.dll /reference:System.Xml.dll (Join-Path $root 'Tools\BancaSellaCallbackLabHarness.vb') $modFile $remFile 2>&1
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { return ('COMPILE_ERROR ' + (($build | Select-Object -First 3) -join ' | ')) }
         try { $held = $labMutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $held = $true }
         if (-not $held) { return 'LAB_BUSY' }
@@ -253,7 +310,7 @@ $behaviourMutants = @(
     @{ Id = 'N13_ID_NOT_DIGITS_ONLY'; Old = 'If ch < "0"c OrElse ch > "9"c Then Return False'; New = 'If ch = "x"c Then Return False' },
     @{ Id = 'N14_ID_LEADING_ZERO'; Old = ' OrElse idValue.Chars(0) = "0"c Then Return False'; New = ' Then Return False' },
     @{ Id = 'N15_ID_KEY_NOT_CHECKED'; Old = 'If Not String.Equals(text.Substring(0, index).Trim(), key, StringComparison.OrdinalIgnoreCase) Then Return False'; New = '' },
-    @{ Id = 'N16_EXTRA_PARTS_ACCEPTED'; Old = 'If parts.Length < 1 OrElse parts.Length > 2 Then Return False'; New = 'If parts.Length < 1 Then Return False' },
+    @{ Id = 'N16_EXTRA_PARTS_ACCEPTED'; Old = 'If parts.Length < 1 OrElse parts.Length > 3 Then Return False'; New = 'If parts.Length < 1 Then Return False' },
     @{ Id = 'N17_COUPON_NOT_FLAGGED'; Old = 'isCoupon = True' + $nl + '            idValue = idValue.Substring(7)'; New = 'idValue = idValue.Substring(7)' },
     @{ Id = 'N18_COUPON_WRITES'; Old = ' OrElse isCoupon Then' + $nl + '            Return New BancaSellaCallbackDecision() With {.Reason = "riferimento del documento non valido"}'; New = ' Then' + $nl + '            Return New BancaSellaCallbackDecision() With {.Reason = "riferimento del documento non valido"}' },
     @{ Id = 'N19_EMPTY_LOGIN_MATCHES'; Old = 'Return a.Length > 0 AndAlso String.Equals(a, b, StringComparison.OrdinalIgnoreCase)'; New = 'Return String.Equals(a, b, StringComparison.OrdinalIgnoreCase)' },
@@ -265,6 +322,15 @@ $behaviourMutants = @(
     @{ Id = 'N25_LOG_WITH_CODE_VALUE'; Old = 'If(If(fields.AuthorizationCode, String.Empty).Trim().Length > 0, "presente", "assente")'; New = 'fields.AuthorizationCode & " "' },
     @{ Id = 'N26_OUTCOME_NOT_TRUNCATED'; Old = 'If sanitized.Length > 255 Then sanitized = sanitized.Substring(0, 255)'; New = '' },
     @{ Id = 'N27_KNOWN_LOGIN_ON_ERROR_TRUE'; Old = "        Catch$nl            Return False$nl        End Try$nl    End Function$nl$nl    ' Blocca la riga"; New = "        Catch$nl            Return True$nl        End Try$nl    End Function$nl$nl    ' Blocca la riga" }
+    @{ Id = 'N28_ATTEMPT_AMOUNT_NOT_COMPARED'; Old = 'Return amount = facts.AttemptAmount AndAlso String.Equals('; New = 'Return String.Equals(' },
+    @{ Id = 'N29_ATTEMPT_CURRENCY_NOT_COMPARED'; Old = ' AndAlso String.Equals(If(fields.Currency, String.Empty).Trim(), facts.AttemptCurrency, StringComparison.Ordinal)'; New = '' },
+    @{ Id = 'N30_UNKNOWN_ATTEMPT_PAYS'; Old = 'If Not facts.AttemptFound OrElse Not facts.AttemptShopMatches Then Return False'; New = 'If False Then Return False' },
+    @{ Id = 'N31_KO_FROM_ANY_STATE'; Old = 'ElseIf Not String.Equals(facts.AttemptState, AttemptStarted, StringComparison.Ordinal) Then'; New = 'ElseIf False Then' },
+    @{ Id = 'N32_KO_OF_OLD_ATTEMPT_FAILS_DOCUMENT'; Old = 'ElseIf facts.AttemptIsLatest AndAlso Not facts.OtherOpenAttempt Then'; New = 'ElseIf True Then' },
+    @{ Id = 'N33_LEGACY_KO_IGNORES_OPEN_ATTEMPT'; Old = 'If facts.OtherOpenAttempt Then'; New = 'If False Then' },
+    @{ Id = 'N34_KO_OVER_RECORDED_PAYMENT'; Old = 'If facts.PaymentRecorded Then'; New = 'If False Then' },
+    @{ Id = 'N35_MALFORMED_ATTEMPT_AS_LEGACY'; Old = 'If Not TryReadPair(text, "tentativo", value) Then Return -1L'; New = 'If Not TryReadPair(text, "tentativo", value) Then Return 0L' },
+    @{ Id = 'N36_FOUR_PARTS_ACCEPTED'; Old = 'If parts.Length < 1 OrElse parts.Length > 3 Then Return False'; New = 'If parts.Length < 1 OrElse parts.Length > 4 Then Return False' }
 )
 # Mutazioni del livello dati provate sul percorso reale del LAB (il test statico non basta a dimostrarle)
 $labMutants = @(
@@ -273,7 +339,11 @@ $labMutants = @(
     @{ Id = 'D03_ROW_BY_CODE_ONLY'; Old = 'FROM bancasella_ordini_pagati WHERE DocumentiId=?id AND codiceAutorizzazione=?codice"'; New = 'FROM bancasella_ordini_pagati WHERE ?id>0 AND codiceAutorizzazione=?codice"' },
     @{ Id = 'D04_NO_ROW_LOCK_CONCURRENT'; Old = 'FROM documenti WHERE id=?id FOR UPDATE"'; New = 'FROM documenti WHERE id=?id"' },
     @{ Id = 'D05_FAILED_STATE_NOT_WRITTEN'; Old = 'UpdateDocument(connection, transaction, facts, "StatoPagamentoWeb=3", BuildFailedOutcome(fields.ErrorCode, fields.ErrorDescription))'; New = 'Dim unusedMut As Integer = 0' },
-    @{ Id = 'D06_NO_COMMIT'; Old = '                transaction.Commit()'; New = '                transaction.Rollback()' }
+    @{ Id = 'D06_NO_COMMIT'; Old = '                transaction.Commit()'; New = '                transaction.Rollback()' },
+    @{ Id = 'D07_RELEASE_NOT_BY_ID'; Old = "SET Stato='RILASCIATO', DataEsito=NOW() WHERE id=?tentativo AND"; New = "SET Stato='RILASCIATO', DataEsito=NOW() WHERE ?tentativo>0 AND" },
+    @{ Id = 'D08_START_IGNORES_OPEN_ATTEMPT'; Old = "Stato='AVVIATO' AND DataAvvio > DATE_SUB(NOW(), INTERVAL ?minuti MINUTE) FOR UPDATE`", connection"; New = "Stato='NESSUNO' AND DataAvvio > DATE_SUB(NOW(), INTERVAL ?minuti MINUTE) FOR UPDATE`", connection" },
+    @{ Id = 'D09_START_IGNORES_RECORDED_PAYMENT'; Old = "= 0L$nl                    End Using$nl                End If$nl                Dim attemptId"; New = ">= 0L$nl                    End Using$nl                End If$nl                Dim attemptId" },
+    @{ Id = 'D10_OK_NOT_AFTER_KO'; Old = "Stato IN ('AVVIATO','KO','RILASCIATO')"; New = "Stato IN ('AVVIATO')" }
 )
 $minMutants = 40
 if (($mutants.Count + $behaviourMutants.Count + $labMutants.Count) -lt $minMutants) { Write-Host 'BANCASELLA_CALLBACK FAIL (pochi mutanti)'; exit 1 }

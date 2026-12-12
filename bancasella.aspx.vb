@@ -76,13 +76,13 @@ Partial Class BancaSella
             End If
         End If
 
-        ' Valori verso la banca: solo quelli gia controllati, mai la querystring grezza (la conferma rilegge customInfo e il numero ordine).
-        Dim amount As String = requestedAmount.ToString("0.00", CultureInfo.InvariantCulture)
-        Dim customInfo As String = "iddocumento=" & documentId.ToString(CultureInfo.InvariantCulture) & "*P1*sito=" & site
+        ' Valori verso la banca: solo quelli gia controllati, mai la querystring grezza. Importo e valuta inviati sono quelli salvati nel tentativo.
+        Dim sentAmount As Decimal = Math.Round(requestedAmount, 2, MidpointRounding.AwayFromZero)
+        Dim amount As String = sentAmount.ToString("0.00", CultureInfo.InvariantCulture)
         Dim iddocumento As String = documentId.ToString(CultureInfo.InvariantCulture)
 
-        ' ORDER-WEB-LATER-PAYMENT-1A: presa atomica dell'avvio carta (prima di chiamare il gateway) e suo rilascio se il link di pagamento non arriva.
-        Dim sellaClaimed As Boolean = False
+        ' BANCASELLA-ATTEMPTS-1A: il tentativo si crea prima di chiamare il gateway (una transazione: una sola carta per volta) e si rilascia per id se il link non arriva.
+        Dim attemptId As Long = 0
         Dim sellaRedirected As Boolean = False
 
         Try
@@ -99,13 +99,14 @@ Partial Class BancaSella
             Dim OrderDetail As New EcommGestpayPaymentDetails()
             Dim objCrypt As New WSCryptDecrypt()
 
-            ' ORDER-WEB-LATER-PAYMENT-1A: una sola carta per volta. La presa riesce solo se nessun avvio carta e nella guardia (60 minuti) e l'ordine non e pagato;
-            ' vale anche per il checkout appena concluso. Senza presa non si chiama il gateway. False anche per un errore tecnico: il testo non promette un pagamento in corso.
-            If Not KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId) Then
+            ' Una sola carta per volta: il tentativo nasce solo se nessun tentativo o avvio carta e nella guardia (60 minuti), l'ordine non e pagato e non ha
+            ' incassi; vale anche per il checkout appena concluso. Senza tentativo non si chiama il gateway (anche per un errore tecnico o la tabella assente).
+            attemptId = KeepStoreRemotePaymentStore.StartSellaAttempt(documentId, owner.UtentiId, owner.CompanyId, shopLogin, sentAmount, CurrencyEuro)
+            If attemptId <= 0 Then
                 result = "Il pagamento con carta per questo ordine risulta gia avviato oppure non e disponibile ora. Se non lo hai completato potrai riprovare tra circa un'ora."
                 Exit Sub
             End If
-            sellaClaimed = True
+            Dim customInfo As String = "iddocumento=" & iddocumento & "*P1*sito=" & site & "*P1*tentativo=" & attemptId.ToString(CultureInfo.InvariantCulture)
 
             EnsureBancaSellaTls12()
 
@@ -177,7 +178,7 @@ Partial Class BancaSella
             KeepStoreLog.[Error]("bancasella", "avvio documentId=" & iddocumento, ex, HttpContext.Current)
             result = UnavailableMessage
         Finally
-            If sellaClaimed AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaStart(documentId, owner.UtentiId, owner.CompanyId)
+            If attemptId > 0 AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaAttempt(attemptId, documentId, owner.UtentiId, owner.CompanyId)
         End Try
     End Sub
 

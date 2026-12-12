@@ -81,6 +81,14 @@ Public Class RemoteProbe
         Return InternalOrderRemotePaymentPolicy.CanPayNow(f, owner, tenant)
     End Function
 
+    Public Function InFlightByAttempt(ByVal open As Boolean) As Boolean
+        Dim f As New RemotePaymentFacts()
+        f.DbNow = New DateTime(2026, 11, 17, 12, 0, 0)
+        f.LastOutcome = "salvato dal gestionale"
+        f.SellaOpenAttempt = open
+        Return KeepStoreRemotePayment.SellaMayBeInFlight(f)
+    End Function
+
     Public Function DecideNothing() As Boolean
         Return InternalOrderRemotePaymentPolicy.CanPayNow(CType(Nothing, RemotePaymentFacts), True, True)
     End Function
@@ -183,6 +191,7 @@ function Test-DecisionMatrix([string]$modText, [string]$polText) {
         if ($got -ne $c[3]) { Show-Failure $c[0]; $ok = $false }
     }
     if ($probe.DecideNothing()) { Show-Failure 'nothing'; $ok = $false }
+    if (-not $probe.InFlightByAttempt($true) -or $probe.InFlightByAttempt($false)) { Show-Failure 'sella open attempt guard'; $ok = $false }
     return $ok
 }
 Assert-Source (Test-DecisionMatrix $moduleText $policyText) 'R01_THE_REAL_DECISION_MATCHES_EVERY_SCENARIO_AND_EVERY_SINGLE_CONDITION_FLIP'
@@ -337,49 +346,12 @@ if (-not $SkipLab) {
 }
 
 # --- Oracolo 2b: presa atomica dell'avvio carta e rilascio (query VERE sul LAB) e numero d'errore vero di una tabella assente ----------------------------------
-function Test-LabSellaClaim([string]$claimSql, [string]$releaseSql) {
-    if (-not $claimSql -or -not $releaseSql) { Show-Failure 'claim sql missing'; return $false }
-    $u = 5630; $a = 1; $lo = 990131; $hi = 990139
-    $clean = "DELETE FROM documentipie WHERE DocumentiId BETWEEN $lo AND $hi;`nDELETE FROM documenti WHERE id BETWEEN $lo AND $hi;`n"
-    $sb = New-Object Text.StringBuilder
-    [void]$sb.Append($clean)
-    # id, stato pagamento, pagato, esito, minuti dall'esito (null = NULL)
-    $docs = @(@(990131, 5, 0, 'NULL', $null), @(990132, 1, 0, "'In attesa pagamento online'", 600), @(990133, 3, 1, 'NULL', $null), @(990134, 2, 0, 'NULL', $null),
-        @(990135, 5, 0, "'Pagamento con carta avviato'", 120), @(990136, 5, 0, "'Pagamento con carta avviato'", 30), @(990137, 5, 0, "'Pagamento con carta avviato'", $null), @(990138, 5, 0, 'NULL', $null))
-    foreach ($d in $docs) {
-        $st = if ($null -eq $d[4]) { 'NULL' } else { 'DATE_SUB(NOW(), INTERVAL ' + $d[4] + ' MINUTE)' }
-        [void]$sb.AppendLine("INSERT INTO documenti (Id,AziendeId,UtentiId,PagamentiTipoId,TipoDocumentiId,StatiId,Pagato,StatoPagamentoWeb,DataStatoPagamentoWeb,UltimoEsitoPagamentoWeb,OrigineOrdine,Ordine_Web,DataDocumento) VALUES ($($d[0]),$a,$u,46,4,1,$($d[2]),$($d[1]),$st,$($d[3]),'WEB',1,CURDATE());")
-    }
-    [void]$sb.AppendLine("SET @uid=$u, @azienda=$a, @outcome='Pagamento con carta avviato', @released='Pagamento con carta non avviato', @minutes=60;")
-    # passi: [etichetta, documento, 'claim' o 'release', utente (0 = quello giusto)]
-    $steps = @(@('A1', 990131, 'claim', 0), @('A2', 990131, 'claim', 0), @('A3', 990131, 'release', 0), @('A4', 990131, 'claim', 0), @('B1', 990132, 'claim', 0), @('C1', 990133, 'claim', 0), @('D1', 990134, 'claim', 0),
-        @('E1', 990135, 'claim', 0), @('F1', 990136, 'claim', 0), @('G1', 990137, 'claim', 0), @('H1', 990138, 'claim', 999999), @('I1', 990133, 'release', 0), @('J1', 990132, 'release', 999999), @('K1', 990138, 'release', 0))
-    foreach ($s in $steps) {
-        $uid = if ($s[3] -eq 0) { $u } else { $s[3] }
-        [void]$sb.AppendLine("SET @id=$($s[1]), @uid=$uid;")
-        [void]$sb.AppendLine($(if ($s[2] -eq 'claim') { $claimSql } else { $releaseSql }) + ';')
-        [void]$sb.AppendLine("SELECT CONCAT('STEP=$($s[0])=', ROW_COUNT()) AS step;")
-    }
-    [void]$sb.AppendLine("SELECT CONCAT('FINAL=', id, '=', COALESCE(StatoPagamentoWeb,0), '=', COALESCE(UltimoEsitoPagamentoWeb,'')) AS final FROM documenti WHERE id BETWEEN $lo AND $hi ORDER BY id;")
-    [void]$sb.Append($clean)
-    $out = (Invoke-LabSql $sb.ToString() $true) -join "`n"
-    if ($out -notmatch 'client exit=0' -or $out -match 'ERROR \d+') { $null = Invoke-LabSql $clean $true; Show-Failure ('claim lab ' + $out.Substring(0, [Math]::Min(300, $out.Length))); return $false }
-    # atteso: prima presa 1, seconda 0, rilascio 1, di nuovo 1; stato 1 ammesso; pagato 0; stato 2 no; esito vecchio di 120 minuti 1; di 30 minuti 0; senza data 0; altro utente 0; rilascio senza presa 0
-    $expected = @{ A1 = 1; A2 = 0; A3 = 1; A4 = 1; B1 = 1; C1 = 0; D1 = 0; E1 = 1; F1 = 0; G1 = 0; H1 = 0; I1 = 0; J1 = 0; K1 = 0 }
-    $ok = $true
-    foreach ($k in $expected.Keys) { if ($out -notmatch ('STEP=' + $k + '=' + $expected[$k] + '(\D|$)')) { Show-Failure ('claim step ' + $k); $ok = $false } }
-    # lo stato di pagamento non cambia mai; l'esito finale e quello atteso
-    foreach ($f in @('FINAL=990131=5=Pagamento con carta avviato', 'FINAL=990132=1=Pagamento con carta avviato', 'FINAL=990133=3=', 'FINAL=990134=2=', 'FINAL=990136=5=Pagamento con carta avviato', 'FINAL=990138=5=')) { if ($out -notmatch ([regex]::Escape($f) + '(\r|\n|$)')) { Show-Failure ('claim ' + $f); $ok = $false } }
-    return $ok
-}
 function Test-LabMissingTableNumber() {
     $out = (Invoke-LabSql 'SELECT COUNT(*) FROM ks_tabella_che_non_esiste_990199 WHERE DocumentiId=-1;' $false) -join "`n"
     return ($out -match 'ERROR 1146')
 }
-$claimSql = Get-FactsSql $storeText 'SellaStartSql'
-$releaseSql = Get-FactsSql $storeText 'SellaReleaseSql'
+# R05 (presa atomica sul LAB): dal task BANCASELLA-ATTEMPTS-1A l'avvio e il tentativo di BancaSellaCallback.StartAttempt, provato sul LAB da Test-BancaSellaCallback.
 if (-not $SkipLab) {
-    Assert-Source (Test-LabSellaClaim $claimSql $releaseSql) 'R05_THE_REAL_CARD_START_CLAIM_IS_ATOMIC_ON_THE_LAB_KEEPS_THE_PAYMENT_STATE_AND_CAN_BE_RELEASED'
     Assert-Source (Test-LabMissingTableNumber) 'R06_A_MISSING_TABLE_REALLY_GIVES_MYSQL_ERROR_1146'
 }
 
@@ -389,11 +361,14 @@ function Test-Surfaces([string]$store, [string]$lVb, [string]$lAspx, [string]$dV
     if ($sc -notmatch 'd\.id=@id AND d\.UtentiId=@uid AND d\.AziendeId=@azienda LIMIT 1') { Show-Failure 'facts owner filter'; return $false }
     if ($sc -notmatch "ro\.Stato NOT IN \('CANCELED','FAILED','DENIED','DECLINED','VOIDED','SUPERSEDED'\)" -or $sc -notmatch 'ro\.PagamentiTipoId<>d\.PagamentiTipoId OR COALESCE\(p\.OnLine,0\)<>2') { Show-Failure 'facts paypal other'; return $false }
     if ($sc -notmatch 'COALESCE\(d\.Ordine_Web,0\) RpOrdineWeb' -or $sc -notmatch 'CURDATE\(\) RpToday' -or $sc -notmatch 'NOW\(\) RpNow') { Show-Failure 'facts columns'; return $false }
-    if ($sc -notmatch 'AND COALESCE\(Pagato,0\)=0 AND COALESCE\(StatoPagamentoWeb,0\) IN \(0,1,3,4,5\)' -or $sc -notmatch 'UPDATE documenti SET DataStatoPagamentoWeb=CURRENT_TIMESTAMP,UltimoEsitoPagamentoWeb=@outcome WHERE' -or $sc -match 'UPDATE documenti SET StatoPagamentoWeb') { Show-Failure 'sella start sql'; return $false }
-    if ($sc -notmatch 'cmd\.Parameters\.Add\("@minutes", MySqlDbType\.Int32\)\.Value = KeepStoreRemotePayment\.SellaStartGuardMinutes' -or $sc -notmatch 'Return cmd\.ExecuteNonQuery\(\) = 1') { Show-Failure 'sella claim result'; return $false }
-    if ($sc -notmatch 'Public Function MarkSellaStarted\(ByVal documentId As Integer, ByVal utentiId As Long, ByVal aziendaId As Integer\) As Boolean') { Show-Failure 'sella claim signature'; return $false }
-    $claimFn = [regex]::Match($sc, '(?s)Public Function MarkSellaStarted\(.*?End Function').Value
-    if ($claimFn -notmatch '(?s)Catch ex As Exception.*?Return False') { Show-Failure 'sella claim fails closed'; return $false }
+    # BANCASELLA-ATTEMPTS-1A: tentativi carta aperti letti a parte (tabella assente = 0, altro errore = fatti assenti); avvio con tentativo, errore = nessun avvio
+    if ($sc -notmatch "SELECT COUNT\(\*\) FROM bancasella_tentativi WHERE DocumentiId=@id AND Stato='AVVIATO' AND DataAvvio > DATE_SUB\(NOW\(\), INTERVAL @minutes MINUTE\)") { Show-Failure 'sella open attempt sql'; return $false }
+    $oaFn = [regex]::Match($sc, '(?s)Private Function LoadSellaOpenAttempt\(.*?End Function').Value
+    if ($oaFn -eq '' -or $oaFn -notmatch 'Catch ex As MySqlException When ex\.Number = 1146\s*\n\s*Return 0' -or $oaFn -notmatch '(?s)Catch ex As Exception\s*\n.*?Return -1' -or $oaFn -notmatch 'KeepStoreRemotePayment\.SellaStartGuardMinutes') { Show-Failure 'sella open attempt load'; return $false }
+    if ($sc -notmatch 'If openAttempt < 0 Then Return Nothing' -or $sc -notmatch 'facts\.SellaOpenAttempt = openAttempt > 0') { Show-Failure 'sella open attempt use'; return $false }
+    $startFn = [regex]::Match($sc, '(?s)Public Function StartSellaAttempt\(.*?End Function').Value
+    if ($startFn -notmatch 'Return BancaSellaCallback\.StartAttempt\(ConnectionText\(\), documentId, utentiId, aziendaId, shopLogin, amount, currency\)' -or $startFn -notmatch '(?s)Catch ex As Exception.*?Return 0L') { Show-Failure 'sella start attempt fails closed'; return $false }
+    if ($sc -match 'MarkSellaStarted|ReleaseSellaStart|SellaStartSql|SellaReleaseSql') { Show-Failure 'old text-only claim'; return $false }
     # pagamento anticipato: Try locale, tabella assente = 0, ogni altro errore = -1 e fatti assenti; solo per gli ordini del sito
     $pfFn = [regex]::Match($sc, '(?s)Private Function LoadPayFirst\(.*?End Function').Value
     if ($pfFn -eq '' -or $pfFn -notmatch 'Catch ex As MySqlException When ex\.Number = 1146\s*\n\s*Return 0' -or $pfFn -notmatch '(?s)Catch ex As Exception\s*\n.*?Return -1') { Show-Failure 'pay-first load errors'; return $false }
@@ -415,16 +390,16 @@ function Test-Surfaces([string]$store, [string]$lVb, [string]$lAspx, [string]$dV
     $s = Strip-VbComments $sVb
     if ($s -notmatch 'Dim viaLaunch As Boolean = String\.Equals\(document\.OrigineOrdine, "WEB", StringComparison\.OrdinalIgnoreCase\) AndAlso\s*\n\s*PayPalWebLaunchContext\.Consume\(HttpContext\.Current, documentId, owner, "SELLA", requestedAmount\)') { Show-Failure 'sella viaLaunch'; return $false }
     if ($s -notmatch 'requestedAmount <> Math\.Round\(document\.TotalDocument, 2, MidpointRounding\.AwayFromZero\)') { Show-Failure 'sella amount'; return $false }
-    # la presa atomica sta PRIMA della chiamata al gateway, una sola volta; senza presa non si lancia; se il link non arriva la presa si rilascia
-    $iMark = $s.IndexOf('If Not KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId) Then', [StringComparison]::Ordinal)
+    # il tentativo nasce PRIMA della chiamata al gateway, una sola volta; senza tentativo non si lancia; se il link non arriva si rilascia per id
+    $iMark = $s.IndexOf('attemptId = KeepStoreRemotePaymentStore.StartSellaAttempt(documentId, owner.UtentiId, owner.CompanyId, shopLogin, sentAmount, CurrencyEuro)', [StringComparison]::Ordinal)
     $iEncrypt = $s.IndexOf('objCrypt.Encrypt(', [StringComparison]::Ordinal)
     $iRedirect = $s.IndexOf('Response.Redirect(urlPagamento, False)', [StringComparison]::Ordinal)
     if ($iMark -lt 0 -or $iEncrypt -lt 0 -or $iRedirect -lt 0 -or -not ($iMark -lt $iEncrypt -and $iEncrypt -lt $iRedirect)) { Show-Failure 'sella claim before the gateway'; return $false }
-    if ([regex]::Matches($s, 'KeepStoreRemotePaymentStore\.MarkSellaStarted\(').Count -ne 1) { Show-Failure 'sella one claim'; return $false }
+    if ([regex]::Matches($s, 'KeepStoreRemotePaymentStore\.StartSellaAttempt\(').Count -ne 1) { Show-Failure 'sella one claim'; return $false }
     $afterMark = $s.Substring($iMark, $iEncrypt - $iMark)
-    if ($afterMark -notmatch '(?s)^If Not KeepStoreRemotePaymentStore\.MarkSellaStarted\([^\n]*\n\s*result = "[^"\n]+"\s*\n\s*Exit Sub\s*\n\s*End If\s*\n\s*sellaClaimed = True') { Show-Failure 'sella no launch without the claim'; return $false }
+    if ($afterMark -notmatch '(?s)^attemptId = KeepStoreRemotePaymentStore\.StartSellaAttempt\([^\n]*\n\s*If attemptId <= 0 Then\s*\n\s*result = "[^"\n]+"\s*\n\s*Exit Sub\s*\n\s*End If') { Show-Failure 'sella no launch without the claim'; return $false }
     if ($s -notmatch 'sellaRedirected = True\s*\n\s*Response\.Redirect\(urlPagamento, False\)') { Show-Failure 'sella redirected flag'; return $false }
-    if ($s -notmatch '(?s)Finally\s*\n\s*If sellaClaimed AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore\.ReleaseSellaStart\(documentId, owner\.UtentiId, owner\.CompanyId\)\s*\n\s*End Try') { Show-Failure 'sella release'; return $false }
+    if ($s -notmatch '(?s)Finally\s*\n\s*If attemptId > 0 AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore\.ReleaseSellaAttempt\(attemptId, documentId, owner\.UtentiId, owner\.CompanyId\)\s*\n\s*End Try') { Show-Failure 'sella release'; return $false }
     $r = Strip-VbComments $rVb
     if ($r -notmatch 'Not \(doc\.RemoteManaged OrElse String\.Equals\(doc\.OrigineOrdine, "INTERNO"' -or $r -notmatch 'MaySupersede\(If\(doc\.RemoteManaged, "INTERNO", doc\.OrigineOrdine\)') { Show-Failure 'next attempt'; return $false }
     if ((Strip-VbComments $stVb) -notmatch 'Public Property RemoteManaged As Boolean') { Show-Failure 'remote managed property'; return $false }
@@ -475,6 +450,7 @@ $mutants = @(
     '' Un pagamento Banca Sella' },
     @{ Id = 'D11_SELLA_GUARD_MINUTES_30'; Target = 'module'; Old = 'Public Const SellaStartGuardMinutes As Integer = 60'; New = 'Public Const SellaStartGuardMinutes As Integer = 30' },
     @{ Id = 'D12_SELLA_UNKNOWN_DATE_ALLOWED'; Target = 'module'; Old = 'If facts.PaymentStateDate = DateTime.MinValue OrElse facts.DbNow = DateTime.MinValue Then Return True'; New = 'If facts.PaymentStateDate = DateTime.MinValue OrElse facts.DbNow = DateTime.MinValue Then Return False' },
+    @{ Id = 'D21_SELLA_OPEN_ATTEMPT_IGNORED'; Target = 'module'; Old = 'If facts.SellaOpenAttempt Then Return True'; New = '' },
     @{ Id = 'D13_SELLA_IN_FLIGHT_IGNORED'; Target = 'policy'; Old = 'If KeepStoreRemotePayment.SellaMayBeInFlight(facts) Then Return False'; New = '' },
     @{ Id = 'D14_PAYPAL_OTHER_IGNORED'; Target = 'policy'; Old = 'If facts.PayPalOpenOther Then Return False'; New = '' },
     @{ Id = 'D15_BASE_GATES_SKIPPED'; Target = 'policy'; Old = 'facts.PaymentState, facts.OnlineMethod, facts.AllowLater, facts.SellaAuthorized, facts.Total) Then Return False'; New = 'facts.PaymentState, facts.OnlineMethod, facts.AllowLater, facts.SellaAuthorized, facts.Total) AndAlso False Then Return False' },
@@ -482,11 +458,15 @@ $mutants = @(
         Dim originClass'; New = 'If facts Is Nothing Then Return True
         Dim originClass' },
     @{ Id = 'D17_SELLA_GUARD_SKIPPED_WITH_PAYPAL_HISTORY'; Target = 'module'; Old = '        If facts Is Nothing Then Return True
+        If facts.SellaOpenAttempt Then Return True
         If Not String.Equals(If(facts.LastOutcome'; New = '        If facts Is Nothing Then Return True
+        If facts.SellaOpenAttempt Then Return True
         If facts.PayPalAny Then Return False
         If Not String.Equals(If(facts.LastOutcome' },
     @{ Id = 'D20_SELLA_GUARD_ONLY_FOR_PAYPAL'; Target = 'module'; Old = '        If facts Is Nothing Then Return True
+        If facts.SellaOpenAttempt Then Return True
         If Not String.Equals(If(facts.LastOutcome'; New = '        If facts Is Nothing Then Return True
+        If facts.SellaOpenAttempt Then Return True
         If facts.OnlineMethod <> 2 Then Return False
         If Not String.Equals(If(facts.LastOutcome' },
     @{ Id = 'D19_SELLA_GUARD_WITHOUT_THE_MARKER'; Target = 'module'; Old = 'If Not String.Equals(If(facts.LastOutcome, String.Empty).Trim(), SellaStartedOutcome, StringComparison.Ordinal) Then Return False'; New = '' },
@@ -495,29 +475,24 @@ $mutants = @(
     @{ Id = 'S02_PAYPAL_OTHER_WITHOUT_METHOD_COMPARISON'; Target = 'store'; Old = 'AND (ro.PagamentiTipoId<>d.PagamentiTipoId OR COALESCE(p.OnLine,0)<>2)'; New = 'AND (COALESCE(p.OnLine,0)<>2)' },
     @{ Id = 'S03_ORDINE_WEB_NOT_READ'; Target = 'store'; Old = 'COALESCE(d.Ordine_Web,0) RpOrdineWeb'; New = '0 RpOrdineWeb' },
     @{ Id = 'S04_NO_OWNER_FILTER'; Target = 'store'; Old = 'WHERE d.id=@id AND d.UtentiId=@uid AND d.AziendeId=@azienda LIMIT 1'; New = 'WHERE d.id=@id AND d.AziendeId=@azienda LIMIT 1' },
-    @{ Id = 'S06_SELLA_START_CHANGES_THE_PAYMENT_STATE'; Target = 'store'; Old = 'UPDATE documenti SET DataStatoPagamentoWeb=CURRENT_TIMESTAMP,UltimoEsitoPagamentoWeb=@outcome'; New = 'UPDATE documenti SET StatoPagamentoWeb=1,DataStatoPagamentoWeb=CURRENT_TIMESTAMP,UltimoEsitoPagamentoWeb=@outcome' },
     @{ Id = 'S05_SELLA_AUTHORIZATION_IGNORED'; Target = 'store'; Old = "AND COALESCE(rb.codiceAutorizzazione,'')<>''"; New = '' },
-    @{ Id = 'S07_CLAIM_EXCLUDES_STATE_1'; Target = 'store'; Kind = 'claim'; Old = 'COALESCE(StatoPagamentoWeb,0) IN (0,1,3,4,5)'; New = 'COALESCE(StatoPagamentoWeb,0) IN (0,3,4,5)' },
-    @{ Id = 'S08_CLAIM_WITHOUT_THE_60_MINUTE_CONDITION'; Target = 'store'; Kind = 'claim'; Old = "AND NOT (COALESCE(UltimoEsitoPagamentoWeb,'')=@outcome AND (DataStatoPagamentoWeb IS NULL OR DataStatoPagamentoWeb > DATE_SUB(NOW(), INTERVAL @minutes MINUTE)))"; New = '' },
-    # (nessun mutante sulla data ignota della presa: in SQL il confronto con NULL e gia falso, togliere IS NULL non cambia il risultato: mutante equivalente)
-    @{ Id = 'S10_CLAIM_FOR_ANY_USER'; Target = 'store'; Kind = 'claim'; Old = 'UltimoEsitoPagamentoWeb=@outcome WHERE id=@id AND UtentiId=@uid AND AziendeId=@azienda " &'; New = 'UltimoEsitoPagamentoWeb=@outcome WHERE id=@id AND AziendeId=@azienda " &' },
-    @{ Id = 'S11_CLAIM_ON_A_PAID_ORDER'; Target = 'store'; Kind = 'claim'; Old = '"AND COALESCE(Pagato,0)=0 AND COALESCE(StatoPagamentoWeb,0) IN (0,1,3,4,5) " &'; New = '"AND COALESCE(StatoPagamentoWeb,0) IN (0,1,3,4,5) " &' },
-    @{ Id = 'S12_RELEASE_WITHOUT_THE_MARKER'; Target = 'store'; Kind = 'claim'; Old = "AND COALESCE(Pagato,0)=0 AND COALESCE(UltimoEsitoPagamentoWeb,'')=@outcome"; New = 'AND COALESCE(Pagato,0)=0' },
+    @{ Id = 'S18_OPEN_ATTEMPT_ERROR_NOT_CLOSING'; Target = 'store'; Old = 'If openAttempt < 0 Then Return Nothing'; New = 'If openAttempt < -5 Then Return Nothing' },
+    @{ Id = 'S19_OPEN_ATTEMPT_IGNORED'; Target = 'store'; Old = 'facts.SellaOpenAttempt = openAttempt > 0'; New = 'facts.SellaOpenAttempt = False' },
+    @{ Id = 'S20_START_ERROR_LAUNCHES'; Target = 'store'; Old = '            Return 0L'; New = '            Return 1L' },
     @{ Id = 'S13_PAY_FIRST_COUNT_OF_ANY_DOCUMENT'; Target = 'store'; Kind = 'payfirst'; Old = 'FROM paypal_checkout_tentativi WHERE DocumentiId=@id"'; New = 'FROM paypal_checkout_tentativi WHERE DocumentiId IS NULL"' },
     @{ Id = 'S14_MISSING_TABLE_TREATED_AS_AN_ERROR'; Target = 'store'; Old = 'Catch ex As MySqlException When ex.Number = 1146'; New = 'Catch ex As MySqlException When ex.Number = 0' },
     @{ Id = 'S15_ANY_PAY_FIRST_ERROR_MEANS_NOT_PAY_FIRST'; Target = 'store'; Old = '            Return -1'; New = '            Return 0' },
     @{ Id = 'S16_PAY_FIRST_ERROR_NOT_CLOSING'; Target = 'store'; Old = 'If payFirst < 0 Then Return Nothing'; New = 'If payFirst < -5 Then Return Nothing' },
-    @{ Id = 'S17_CLAIM_RESULT_IGNORED'; Target = 'store'; Old = 'Return cmd.ExecuteNonQuery() = 1'; New = 'Return cmd.ExecuteNonQuery() >= 0' },
-    @{ Id = 'P08_SELLA_CLAIM_AFTER_THE_GATEWAY'; Target = 'sellavb'; Old = 'If Not KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId) Then'; New = 'Dim early As Object = objCrypt.Encrypt() : If Not KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId) Then' },
-    @{ Id = 'P09_SELLA_LAUNCH_WITHOUT_THE_CLAIM'; Target = 'sellavb'; Old = 'If Not KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId) Then'; New = 'If Not KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId) AndAlso False Then' },
-    @{ Id = 'P10_SELLA_CLAIM_NEVER_RELEASED'; Target = 'sellavb'; Old = 'If sellaClaimed AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaStart(documentId, owner.UtentiId, owner.CompanyId)'; New = '' },
+    @{ Id = 'P08_SELLA_CLAIM_AFTER_THE_GATEWAY'; Target = 'sellavb'; Old = 'attemptId = KeepStoreRemotePaymentStore.StartSellaAttempt('; New = 'Dim early As Object = objCrypt.Encrypt() : attemptId = KeepStoreRemotePaymentStore.StartSellaAttempt(' },
+    @{ Id = 'P09_SELLA_LAUNCH_WITHOUT_THE_CLAIM'; Target = 'sellavb'; Old = 'If attemptId <= 0 Then'; New = 'If attemptId < -1 Then' },
+    @{ Id = 'P10_SELLA_CLAIM_NEVER_RELEASED'; Target = 'sellavb'; Old = 'If attemptId > 0 AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaAttempt(attemptId, documentId, owner.UtentiId, owner.CompanyId)'; New = '' },
     @{ Id = 'P11_SELLA_RELEASE_AFTER_A_REAL_REDIRECT'; Target = 'sellavb'; Old = '                sellaRedirected = True
 '; New = '' },
     @{ Id = 'P01_LIST_BACK_TO_ORIGIN_ONLY'; Target = 'listvb'; Old = 'KeepStoreRemotePaymentStore.LoadFacts(documentId, CurrentOrderIdentity.UtentiId, CurrentOrderIdentity.CompanyId)'; New = 'Nothing' },
     @{ Id = 'P02_PAYPAL_WEB_NO_LAUNCH_SEPARATION'; Target = 'ppvb'; Old = 'Dim viaLaunch As Boolean = isWeb AndAlso PayPalWebLaunchContext.BeginPayPal(HttpContext.Current, documentId, owner)'; New = 'Dim viaLaunch As Boolean = isWeb' },
     @{ Id = 'P03_PAYPAL_NO_REMOTE_MANAGED'; Target = 'ppvb'; Old = 'doc.RemoteManaged = True'; New = 'Dim unused As Boolean = True' },
     @{ Id = 'P04_PAYPAL_BIND_ON_ORIGIN'; Target = 'ppvb'; Old = 'If viaLaunch AndAlso Not PayPalWebLaunchContext.BindPayPalAttempt'; New = 'If isWeb AndAlso Not PayPalWebLaunchContext.BindPayPalAttempt' },
-    @{ Id = 'P05_SELLA_NO_MARKER'; Target = 'sellavb'; Old = 'KeepStoreRemotePaymentStore.MarkSellaStarted(documentId, owner.UtentiId, owner.CompanyId)'; New = "Dim unused As Integer = 0" },
+    @{ Id = 'P05_SELLA_NO_MARKER'; Target = 'sellavb'; Old = 'KeepStoreRemotePaymentStore.StartSellaAttempt(documentId, owner.UtentiId, owner.CompanyId, shopLogin, sentAmount, CurrencyEuro)'; New = '1L' },
     @{ Id = 'P06_SELLA_AMOUNT_NOT_CHECKED'; Target = 'sellavb'; Old = 'requestedAmount <> Math.Round(document.TotalDocument, 2, MidpointRounding.AwayFromZero) Then'; New = 'False Then' },
     @{ Id = 'P07_REPO_NEXT_ATTEMPT_INTERNO_ONLY'; Target = 'repovb'; Old = 'Not (doc.RemoteManaged OrElse String.Equals(doc.OrigineOrdine, "INTERNO", StringComparison.OrdinalIgnoreCase))'; New = 'Not (String.Equals(doc.OrigineOrdine, "INTERNO", StringComparison.OrdinalIgnoreCase))' },
     @{ Id = 'U01_LIST_BUTTON_ALWAYS_VISIBLE'; Target = 'listaspx'; Old = "Visible='<%# ListPayNowVisible(Eval(""id"")) %>' Text=""Paga adesso"""; New = 'Text="Paga adesso"' },
@@ -560,8 +535,7 @@ foreach ($mu in $mutants) {
         $still = (Test-Surfaces $ms $listVb $listAspx $detailVb $detailAspx $ppVb $sellaVb $repoVb $stateVb $css)
         $kind = if ($mu.ContainsKey('Kind')) { [string]$mu.Kind } else { 'facts' }
         if ($still -and -not $SkipLab) {
-            if ($kind -eq 'claim') { $still = Test-LabSellaClaim (Get-FactsSql $ms 'SellaStartSql') (Get-FactsSql $ms 'SellaReleaseSql') }
-            elseif ($kind -eq 'payfirst') { $script:payFirstSqlForLab = Get-FactsSql $ms 'PayFirstSql'; $still = Test-LabScenarios $factsSql $labLog $moduleText $policyText; $script:payFirstSqlForLab = Get-FactsSql $storeText 'PayFirstSql' }
+            if ($kind -eq 'payfirst') { $script:payFirstSqlForLab = Get-FactsSql $ms 'PayFirstSql'; $still = Test-LabScenarios $factsSql $labLog $moduleText $policyText; $script:payFirstSqlForLab = Get-FactsSql $storeText 'PayFirstSql' }
             else { $mutSql = Get-FactsSql $ms 'FactsSql'; $still = Test-LabScenarios $mutSql $labLog $moduleText $policyText }
             $labMutantsDone++
         }
