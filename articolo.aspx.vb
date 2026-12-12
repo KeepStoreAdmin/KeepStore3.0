@@ -29,6 +29,10 @@ Partial Class articolo
     ' Prezzo pubblico (anonimo, listino predefinito, un pezzo) risolto UNA volta per richiesta: lo usano il JSON-LD e il deposito per il pixel (META-PIXEL-1B).
     Private _publicPromotion As ProductPromotionEligibilityResult
     Private _publicPromotionResolved As Boolean
+    ' SITE-PERF-2C4: testo del listino letto al piu una volta per richiesta (mai fra richieste); Nothing = lettura fallita.
+    Private Const MaximumCompanionCandidates As Integer = 1000
+    Private _companionTextIndex As PdpCompanionTextIndex
+    Private _companionTextIndexLoaded As Boolean
     Private Shared ReadOnly ItCulture As CultureInfo = CultureInfo.GetCultureInfo("it-IT")
 
     Private Class ImgItem
@@ -942,11 +946,33 @@ Partial Class articolo
 
         Using cmd As New MySqlCommand()
             cmd.Connection = conn
-            Dim whereClause As String = BuildCompanionWhere(cmd, profile, mode)
+            Dim usedTokens As New List(Of String)()
+            Dim whereClause As String = BuildCompanionWhere(cmd, profile, mode, usedTokens)
             If String.IsNullOrWhiteSpace(whereClause) Then Exit Sub
 
+            ' SITE-PERF-2C4: per le passate a parole la stessa query gira solo sugli id che il testo del listino rende possibili
+            ' (sovrainsieme del LIKE, PdpCompanionTextIndex); il WHERE con i LIKE resta. Nessun candidato = nessuna riga anche
+            ' per la query; lettura fallita o troppi candidati = la query di prima su tutto il listino.
+            Dim candidateFilter As String = String.Empty
+            If usedTokens.Count > 0 Then
+                Dim index As PdpCompanionTextIndex = GetCompanionTextIndex(conn)
+                If index IsNot Nothing Then
+                    Dim candidates As List(Of Integer) = index.FindCandidateIds(usedTokens, True, True, String.Equals(mode, "description", StringComparison.OrdinalIgnoreCase))
+                    If candidates.Count = 0 Then Exit Sub
+                    If candidates.Count <= MaximumCompanionCandidates Then
+                        Dim names As New List(Of String)()
+                        For i As Integer = 0 To candidates.Count - 1
+                            Dim name As String = "?cand" & i.ToString(CultureInfo.InvariantCulture)
+                            names.Add(name)
+                            cmd.Parameters.AddWithValue(name, candidates(i))
+                        Next
+                        candidateFilter = "AND v.id IN (" & String.Join(",", names.ToArray()) & ") "
+                    End If
+                End If
+            End If
+
             cmd.CommandText = RelatedSelectSql("vsuperarticoli v",
-                                               "WHERE v.NListino=?n AND NOT (v.id=?id AND v.TCid=?currentTcid) AND (" & whereClause & ") " &
+                                               "WHERE v.NListino=?n AND NOT (v.id=?id AND v.TCid=?currentTcid) " & candidateFilter & "AND (" & whereClause & ") " &
                                                "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
                                                "LIMIT " & SafeLimit(candidateLimit))
             cmd.Parameters.AddWithValue("?n", _listino)
@@ -956,12 +982,41 @@ Partial Class articolo
         End Using
     End Sub
 
-    Private Function BuildCompanionWhere(cmd As MySqlCommand, profile As AffinityProfile, mode As String) As String
+    ' SITE-PERF-2C4: id, codice, descrizioni e testo della variante delle righe del listino, con gli stessi JOIN della query.
+    Private Function GetCompanionTextIndex(conn As MySqlConnection) As PdpCompanionTextIndex
+        If _companionTextIndexLoaded Then Return _companionTextIndex
+        _companionTextIndexLoaded = True
+        _companionTextIndex = Nothing
+        Try
+            Dim table As New DataTable()
+            Using cmd As New MySqlCommand(
+                "SELECT v.id, v.Codice, v.Descrizione1, v.Descrizione2, cl.Descrizione AS ColoreDescrizione, " &
+                "tg.Descrizione AS TagliaDescrizione, atc.Barcode " &
+                "FROM vsuperarticoli v " &
+                "LEFT JOIN articoli_tagliecolori atc ON atc.id=v.TCid " &
+                "LEFT JOIN taglie tg ON tg.id=atc.TagliaId " &
+                "LEFT JOIN colori cl ON cl.id=atc.ColoreId " &
+                "WHERE v.NListino=?n", conn)
+                cmd.Parameters.AddWithValue("?n", _listino)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    table.Load(reader)
+                End Using
+            End Using
+            _companionTextIndex = New PdpCompanionTextIndex(table)
+        Catch ex As Exception
+            _companionTextIndex = Nothing
+            KeepStoreLog.Error("articolo.aspx", "Errore GetCompanionTextIndex (id=" & _id.ToString() & ")", ex, HttpContext.Current)
+        End Try
+        Return _companionTextIndex
+    End Function
+
+    Private Function BuildCompanionWhere(cmd As MySqlCommand, profile As AffinityProfile, mode As String,
+                                         usedTokens As List(Of String)) As String
         Select Case (If(mode, String.Empty).ToLowerInvariant())
             Case "code"
-                Return BuildTokenWhere(cmd, profile.CodeTokens, "cd", True, True, False)
+                Return BuildTokenWhere(cmd, profile.CodeTokens, "cd", True, True, False, usedTokens)
             Case "description"
-                Return BuildTokenWhere(cmd, profile.DescriptionTokens, "ds", True, True, True)
+                Return BuildTokenWhere(cmd, profile.DescriptionTokens, "ds", True, True, True, usedTokens)
             Case "brand"
                 ' PDP-BUNDLE-SIMILAR-1A: senza lo stesso tipo (stessa tipologia, o stessa categoria se la tipologia manca).
                 If profile.BrandId <= 0 Then Return ""
@@ -998,7 +1053,8 @@ Partial Class articolo
                                      prefix As String,
                                      includeCode As Boolean,
                                      includeDescription As Boolean,
-                                     includeVariant As Boolean) As String
+                                     includeVariant As Boolean,
+                                     Optional usedTokens As List(Of String) = Nothing) As String
         If cmd Is Nothing OrElse tokens Is Nothing OrElse tokens.Count = 0 Then Return ""
 
         Dim filters As New List(Of String)()
@@ -1032,6 +1088,7 @@ Partial Class articolo
             If clauses.Count > 0 Then
                 filters.Add("(" & String.Join(" OR ", clauses.ToArray()) & ")")
                 cmd.Parameters.AddWithValue(paramName, "%" & token & "%")
+                If usedTokens IsNot Nothing Then usedTokens.Add(token)
                 idx += 1
             End If
         Next
