@@ -76,6 +76,43 @@ function Get-ServerValue($Doc) {
     return $n.GetAttribute('doDynamicCompression')
 }
 function Test-Module($Doc) { return $null -ne $Doc.SelectSingleNode("/configuration/system.webServer/globalModules/add[@name='$ModuleName']") }
+# The rule that every KeepStore web.config carries (same text as web.config.example): a new shop copied from a standard
+# web.config gets menu compression without running this script again (server level off and module are once per server).
+$WebConfigBlock = @('  <location path="catalog-menu.ashx">', '    <system.webServer>', '      <urlCompression doDynamicCompression="true" />', '    </system.webServer>', '  </location>')
+function Get-WebConfigState([string]$Text) {
+    # 'block' = only the exact menu rule; 'none' = no urlCompression at all; 'bad' = anything else (STOP); 'xml' = not XML.
+    $d = New-Object Xml.XmlDocument
+    try { $d.LoadXml($Text.TrimStart([char]0xFEFF)) } catch { return 'xml' }
+    $all = @($d.SelectNodes('//urlCompression'))
+    if ($all.Count -eq 0) { return 'none' }
+    if ($all.Count -gt 1) { return 'bad' }
+    $u = $all[0]
+    $ok = $u.Attributes.Count -eq 1 -and $u.GetAttribute('doDynamicCompression') -eq 'true' -and -not $u.HasChildNodes -and
+        $u.ParentNode.Name -eq 'system.webServer' -and $u.ParentNode.ParentNode.Name -eq 'location' -and
+        $u.ParentNode.ParentNode.GetAttribute('path') -eq $MenuFile -and $u.ParentNode.ParentNode.ParentNode -eq $d.DocumentElement
+    if ($ok) { return 'block' }
+    return 'bad'
+}
+function Add-WebConfigBlock([string]$Path, [string]$ExpectedHash) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ((Get-Sha $bytes) -ne $ExpectedHash) { throw ($Path + ': web.config cambiato dopo il controllo: nessuna scrittura') }
+    $bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+    $start = if ($bom) { 3 } else { 0 }
+    $text = $utf8.GetString($bytes, $start, $bytes.Length - $start)
+    $m = [regex]::Matches($text, '</configuration>')
+    if ($m.Count -ne 1 -or $text.Substring($m[0].Index + $m[0].Length).Trim().Length -ne 0) { throw ($Path + ': </configuration> non unico o non in fondo') }
+    $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $before = $text.Substring(0, $m[0].Index)
+    if (-not $before.EndsWith("`n")) { $before += $nl }
+    $new = $before + ($WebConfigBlock -join $nl) + $nl + $text.Substring($m[0].Index)
+    if ((Get-WebConfigState $new) -ne 'block') { throw ($Path + ': verifica del blocco non riuscita') }
+    $out = $utf8.GetBytes($new)
+    if ($bom) { $out = [byte[]](@(0xEF, 0xBB, 0xBF) + $out) }
+    $tmp = Join-Path ([IO.Path]::GetDirectoryName($Path)) ('ks-tmp-' + [guid]::NewGuid().ToString('N') + '.config')
+    [IO.File]::WriteAllBytes($tmp, $out)
+    try { [IO.File]::Replace($tmp, $Path, [NullString]::Value) } catch { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw }
+    return (Get-Sha $out)
+}
 function Get-Shops($Doc) {
     $list = New-Object System.Collections.Generic.List[object]
     foreach ($site in @($Doc.SelectNodes('/configuration/system.applicationHost/sites/site'))) {
@@ -83,13 +120,13 @@ function Get-Shops($Doc) {
         if ($null -eq $vd) { continue }
         $folder = [Environment]::ExpandEnvironmentVariables($vd.GetAttribute('physicalPath'))
         $wc = Join-Path $folder 'web.config'
-        $isShop = $false; $hasUrl = $false
+        $isShop = $false; $state = 'none'; $hash = ''
         if (Test-Path -LiteralPath $wc -PathType Leaf) {
             $text = [IO.File]::ReadAllText($wc)
             $isShop = $text.Contains('configSource="' + $ShopMarker + '"')
-            $hasUrl = $text.Contains('urlCompression')
+            if ($isShop) { $state = Get-WebConfigState $text; $hash = Get-Sha ([IO.File]::ReadAllBytes($wc)) }
         }
-        $list.Add([pscustomobject]@{ Name = $site.GetAttribute('name'); Shop = $isShop; WebConfigUrl = $hasUrl })
+        $list.Add([pscustomobject]@{ Name = $site.GetAttribute('name'); Shop = $isShop; WebConfig = $wc; State = $state; Hash = $hash })
     }
     return $list
 }
@@ -133,7 +170,8 @@ function Get-Checks($Doc, $Shops) {
     }
     $shopNames = @($Shops | Where-Object { $_.Shop } | ForEach-Object { $_.Name })
     if ($shopNames.Count -eq 0) { $stops.Add('nessun negozio KeepStore trovato') }
-    foreach ($s in @($Shops | Where-Object { $_.Shop -and $_.WebConfigUrl })) { $stops.Add($s.Name + ': il web.config contiene urlCompression') }
+    foreach ($s in @($Shops | Where-Object { $_.Shop -and $_.State -eq 'bad' })) { $stops.Add($s.Name + ': il web.config contiene urlCompression diverso dalla regola del menu') }
+    foreach ($s in @($Shops | Where-Object { $_.Shop -and $_.State -eq 'xml' })) { $stops.Add($s.Name + ': il web.config non e XML valido') }
     foreach ($loc in @($Doc.SelectNodes('/configuration/location'))) {
         $u = $loc.SelectSingleNode('system.webServer/urlCompression')
         if ($null -eq $u -or -not $u.HasAttribute('doDynamicCompression')) { continue }
@@ -197,6 +235,16 @@ if ($Restore) {
         elseif ($dt.OuterXml -cne $ref.DocumentElement.OuterXml) { Say 'STOP dynamicTypes cambiato dopo -Apply, non lo tocco'; $script:exitCode = 2 }
         else { Say 'TOGLIERE dynamicTypes creato da -Apply'; if ($Apply) { [void]$dt.ParentNode.RemoveChild($dt) } }
     }
+    $wcTodo = New-Object System.Collections.Generic.List[object]
+    if ($m.PSObject.Properties.Name -contains 'WebConfigs') {
+        foreach ($w in @($m.WebConfigs)) {
+            if (-not (Test-Path -LiteralPath $w.Path -PathType Leaf)) { Say ('STOP ' + $w.Site + ': web.config assente'); $script:exitCode = 2; continue }
+            $h = Get-Sha ([IO.File]::ReadAllBytes($w.Path))
+            if ($h -eq $w.HashBefore) { Say ('GIA RIPRISTINATO web.config ' + $w.Site); continue }
+            if ($h -ne $w.HashAfter -or (Get-Sha ([IO.File]::ReadAllBytes($w.Copy))) -ne $w.HashBefore) { Say ('STOP ' + $w.Site + ': web.config cambiato dopo -Apply, non lo tocco'); $script:exitCode = 2; continue }
+            Say ('RIMETTERE web.config ' + $w.Site); $wcTodo.Add($w)
+        }
+    }
     $now = Get-ServerValue $cfg.Doc
     if ($now -ne 'false') { Say ('server: doDynamicCompression=' + $now + ' (cambiato dopo -Apply), non lo tocco') }
     else {
@@ -214,6 +262,11 @@ if ($Restore) {
     if (-not $Apply) { Say 'SIMULAZIONE: nessuna scrittura. Rilancia con -Apply.'; exit $script:exitCode }
     if ($script:exitCode -ne 0) { Say 'STOP: nessuna scrittura.'; exit $script:exitCode }
     Write-Host-Config $cfg
+    foreach ($w in $wcTodo) {
+        $tmp = Join-Path ([IO.Path]::GetDirectoryName($w.Path)) ('ks-tmp-' + [guid]::NewGuid().ToString('N') + '.config')
+        [IO.File]::WriteAllBytes($tmp, [IO.File]::ReadAllBytes($w.Copy))
+        try { [IO.File]::Replace($tmp, $w.Path, [NullString]::Value) } catch { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw }
+    }
     Say 'RIPRISTINATO (il modulo di compressione resta installato, spento a livello server come prima di -Apply se era spento).'
     Say ('impronta applicationHost.config: ' + (Get-Sha ([IO.File]::ReadAllBytes($ApplicationHostPath))).Substring(0, 16))
     exit 0
@@ -234,9 +287,12 @@ if ($stops.Count -gt 0) { Say 'STOP: nessuna scrittura.'; exit 2 }
 $menuPaths = @($shops | Where-Object { $_.Shop } | ForEach-Object { $_.Name + '/' + $MenuFile })
 $missing = @($menuPaths | Where-Object { $null -eq (Get-LocationUrl $cfg.Doc $_) })
 $typesAbsent = $null -eq (Get-DynamicTypes $cfg.Doc)
-if ($serverBefore -eq 'false' -and $module -and $missing.Count -eq 0 -and -not $typesAbsent) { Say 'GIA FATTO: compressione spenta a livello server e accesa solo per il menu di ogni negozio.'; exit 0 }
+$noBlock = @($shops | Where-Object { $_.Shop -and $_.State -eq 'none' })
+if ($serverBefore -eq 'false' -and $module -and $missing.Count -eq 0 -and -not $typesAbsent -and $noBlock.Count -eq 0) { Say 'GIA FATTO: compressione spenta a livello server e accesa solo per il menu di ogni negozio.'; exit 0 }
 Say ('piano: 1) server doDynamicCompression=false' + $(if ($serverBefore -eq 'false') { ' (gia)' } else { '' }) + '; 2) ' + $(if ($module) { 'modulo gia installato' } else { 'installa Web-Dyn-Compression' }) + '; 3) ' + $(if ($typesAbsent) { 'crea dynamicTypes con i predefiniti di IIS (text/*), ' } else { '' }) + 'accende ' + $missing.Count + ' menu')
 foreach ($p in $missing) { Say ('   ACCENDE ' + $p) }
+Say ('4) regola del menu nel web.config di ' + $noBlock.Count + ' negozi (riavvio della sola applicazione del negozio, sessioni perse)')
+foreach ($s in $noBlock) { Say ('   WEB.CONFIG ' + $s.Name) }
 if (-not $Apply) { Say 'SIMULAZIONE: nessuna scrittura. Rilancia con -Apply.'; exit 0 }
 
 $backup = Join-Path $BackupRoot ('compression-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
@@ -244,7 +300,7 @@ New-Item -ItemType Directory -Force -Path $backup | Out-Null
 if (-not $SkipAdminCheck) { & icacls.exe $backup /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'permessi della cartella di copia non impostati' } }
 Copy-Item -LiteralPath $ApplicationHostPath -Destination (Join-Path $backup 'applicationHost.config')
 $elementCreated = $null -eq (Get-ServerUrl $cfg.Doc)
-$manifest = [pscustomobject]@{ ServerBefore = $serverBefore; ElementCreated = $elementCreated; Added = $missing; HashBefore = $cfg.Hash; TypesCreated = $false }
+$manifest = [pscustomobject]@{ ServerBefore = $serverBefore; ElementCreated = $elementCreated; Added = $missing; HashBefore = $cfg.Hash; TypesCreated = $false; WebConfigs = @() }
 $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'manifest.json') -Encoding UTF8
 Say ('copia: ' + $backup)
 
@@ -275,6 +331,20 @@ if ($missing.Count -gt 0 -or $typesCreated) {
     Write-Host-Config $cfg
     if ($typesCreated) { Say 'FATTO 3: dynamicTypes creato con i predefiniti di IIS' }
 }
+# 4) web.config of each shop without the rule (copy first; manifest keeps the fingerprint after the write)
+$done = New-Object System.Collections.Generic.List[object]
+$i = 0
+foreach ($s in $noBlock) {
+    $i++
+    $copy = Join-Path $backup ('web-' + $i + '.config')
+    Copy-Item -LiteralPath $s.WebConfig -Destination $copy
+    $after = Add-WebConfigBlock $s.WebConfig $s.Hash
+    $done.Add([pscustomobject]@{ Site = $s.Name; Path = $s.WebConfig; Copy = $copy; HashBefore = $s.Hash; HashAfter = $after })
+    $manifest.WebConfigs = [object[]]$done.ToArray()
+    $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $backup 'manifest.json') -Encoding UTF8
+    Say ('FATTO 4: web.config ' + $s.Name)
+}
+foreach ($s in @(Get-Shops (Read-Host-Config).Doc | Where-Object { $_.Shop })) { if ($s.State -ne 'block') { Say ('STOP: ' + $s.Name + ' senza la regola nel web.config dopo la scrittura'); exit 2 } }
 # verify
 $cfg = Read-Host-Config
 $tx = $cfg.Doc.SelectSingleNode("/configuration/system.webServer/httpCompression/dynamicTypes/add[@mimeType='text/*']")

@@ -10,11 +10,12 @@ $script:fail = 0; $script:count = 0
 function Check([string]$Name, [bool]$Ok) { $script:count++; if ($Ok) { Write-Output ('PASS ' + $Name) } else { Write-Output ('FAIL ' + $Name); $script:fail++ } }
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ('ks-comp-' + [guid]::NewGuid().ToString('N'))
-function New-Case([string]$UrlLine, [string]$TextTypeEnabled = 'true', [string]$ExtraLocation = '') {
+function New-Case([string]$UrlLine, [string]$TextTypeEnabled = 'true', [string]$ExtraLocation = '', [string]$ShopWebConfig = '') {
     $dir = Join-Path $root ([guid]::NewGuid().ToString('N'))
     $shop = Join-Path $dir 'shop'; $other = Join-Path $dir 'other'
     New-Item -ItemType Directory -Force -Path $shop, $other, (Join-Path $dir 'backup') | Out-Null
-    [IO.File]::WriteAllText((Join-Path $shop 'web.config'), '<configuration><connectionStrings configSource="connectionStrings.config" /></configuration>')
+    if (-not $ShopWebConfig) { $ShopWebConfig = "<?xml version=`"1.0`"?>`r`n<configuration>`r`n  <connectionStrings configSource=`"connectionStrings.config`" />`r`n</configuration>" }
+    [IO.File]::WriteAllBytes((Join-Path $shop 'web.config'), [byte[]](@(0xEF, 0xBB, 0xBF) + (New-Object Text.UTF8Encoding($false)).GetBytes($ShopWebConfig)))
     [IO.File]::WriteAllText((Join-Path $other 'web.config'), '<configuration><appSettings /></configuration>')
     $xml = @"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -54,7 +55,7 @@ $ExtraLocation
     if ($TextTypeEnabled -eq 'none') { $xml = [regex]::Replace($xml, '(?s)\s*<dynamicTypes>.*?</dynamicTypes>', '') }
     $ah = Join-Path $dir 'applicationHost.config'
     [IO.File]::WriteAllBytes($ah, [byte[]](@(0xEF, 0xBB, 0xBF) + (New-Object Text.UTF8Encoding($false)).GetBytes($xml.Replace("`r`n", "`n").Replace("`n", "`r`n"))))
-    return [pscustomobject]@{ Dir = $dir; AH = $ah; Backup = (Join-Path $dir 'backup'); Log = (Join-Path $dir 'install.log') }
+    return [pscustomobject]@{ Dir = $dir; AH = $ah; Backup = (Join-Path $dir 'backup'); Log = (Join-Path $dir 'install.log'); WC = (Join-Path $shop 'web.config'); OtherWC = (Join-Path $other 'web.config') }
 }
 function Run($Case, [string[]]$Extra) {
     $args2 = @('-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', $Script, '-SkipAdminCheck', '-ApplicationHostPath', $Case.AH, '-BackupRoot', $Case.Backup, '-TestInstallLog', $Case.Log) + $Extra
@@ -65,13 +66,21 @@ function Run($Case, [string[]]$Extra) {
 function Hash([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
 function Doc([string]$Path) { $d = New-Object Xml.XmlDocument; $d.Load($Path); return $d }
 function ServerVal($d) { $n = $d.SelectSingleNode('/configuration/system.webServer/urlCompression'); if ($null -eq $n) { return 'NOELEMENT' }; if (-not $n.HasAttribute('doDynamicCompression')) { return 'assente' }; return $n.GetAttribute('doDynamicCompression') }
+function WcState([string]$Path) {
+    $d = New-Object Xml.XmlDocument; $d.Load($Path)
+    $u = @($d.SelectNodes('//urlCompression'))
+    if ($u.Count -eq 0) { return 'none' }
+    if ($u.Count -eq 1 -and $u[0].ParentNode.ParentNode.Name -eq 'location' -and $u[0].ParentNode.ParentNode.GetAttribute('path') -eq 'catalog-menu.ashx' -and $u[0].GetAttribute('doDynamicCompression') -eq 'true') { return 'block' }
+    return 'other'
+}
 function Loc($d, [string]$p) { return $d.SelectSingleNode("/configuration/location[@path='$p']/system.webServer/urlCompression") }
 
 try {
     $url = '        <urlCompression />'
     # 1 simulation: no write, no backup folder
-    $c = New-Case $url; $h = Hash $c.AH
+    $c = New-Case $url; $h = Hash $c.AH; $hw = Hash $c.WC; $ho = Hash $c.OtherWC
     $r = Run $c @()
+    Check 'simulazione: web.config invariato e annunciato' ((Hash $c.WC) -eq $hw -and $r.Out -match 'WEB\.CONFIG www\.shop\.test')
     Check 'simulazione esce 0' ($r.Code -eq 0)
     Check 'simulazione: file invariato' ((Hash $c.AH) -eq $h)
     Check 'simulazione: nessuna copia' (@(Get-ChildItem -LiteralPath $c.Backup).Count -eq 0)
@@ -91,6 +100,10 @@ try {
     $bk = @(Get-ChildItem -LiteralPath $c.Backup -Directory)
     Check 'apply: una copia con manifest e applicationHost' ($bk.Count -eq 1 -and (Test-Path (Join-Path $bk[0].FullName 'manifest.json')) -and (Hash (Join-Path $bk[0].FullName 'applicationHost.config')) -eq $h)
     Check 'apply: BOM conservato' (([IO.File]::ReadAllBytes($c.AH))[0] -eq 0xEF)
+    Check 'apply: regola nel web.config del negozio' ((WcState $c.WC) -eq 'block' -and ([IO.File]::ReadAllBytes($c.WC))[0] -eq 0xEF -and ([IO.File]::ReadAllText($c.WC)).Contains("`r`n  <location path=`"catalog-menu.ashx`">`r`n"))
+    Check 'apply: web.config del sito non KeepStore invariato' ((Hash $c.OtherWC) -eq $ho)
+    $ex = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $Script) '..\web.config.example'))
+    Check 'blocco uguale a web.config.example' ($ex.Contains(([regex]::Match([IO.File]::ReadAllText($c.WC), '(?s)  <location path="catalog-menu\.ashx">.*?</location>')).Value))
 
     # 3 second run
     $h2 = Hash $c.AH
@@ -105,6 +118,7 @@ try {
     Check 'ripristino esce 0' ($r.Code -eq 0)
     Check 'ripristino: server di nuovo assente, elemento conservato' ((ServerVal $d) -eq 'assente')
     Check 'ripristino: location tolta' ($null -eq (Loc $d 'www.shop.test/catalog-menu.ashx'))
+    Check 'ripristino: web.config identico byte per byte' ((Hash $c.WC) -eq $hw)
 
     # 5 element absent before: created and removed again
     $c = New-Case ''
@@ -172,6 +186,45 @@ try {
     $bk = @(Get-ChildItem -LiteralPath $c.Backup -Directory)
     $r = Run $c @('-Restore', $bk[0].FullName, '-Apply')
     Check 'senza dynamicTypes: ripristino identico byte per byte' ($r.Code -eq 0 -and (Hash $c.AH) -eq $h)
+
+    # 13 applicationHost already done (as on the real server) but web.config without the rule: not GIA FATTO, rule inserted
+    $c = New-Case $url
+    $hw = Hash $c.WC
+    $r = Run $c @('-Apply')
+    $bk1 = @(Get-ChildItem -LiteralPath $c.Backup -Directory)
+    Copy-Item -LiteralPath (Join-Path $bk1[0].FullName 'web-1.config') -Destination $c.WC -Force
+    $r = Run $c @('-Apply')
+    Check 'applicationHost fatto, web.config senza regola: inserita' ($r.Code -eq 0 -and $r.Out -notmatch 'GIA FATTO' -and (WcState $c.WC) -eq 'block')
+    $r = Run $c @('-Apply')
+    Check 'poi GIA FATTO' ($r.Code -eq 0 -and $r.Out -match 'GIA FATTO')
+
+    # 14 new shop copied from a standard web.config (rule already there): nothing to write in web.config
+    $std = "<configuration>`r`n  <connectionStrings configSource=`"connectionStrings.config`" />`r`n  <location path=`"catalog-menu.ashx`">`r`n    <system.webServer>`r`n      <urlCompression doDynamicCompression=`"true`" />`r`n    </system.webServer>`r`n  </location>`r`n</configuration>"
+    $c = New-Case $url 'true' '' $std
+    $hw = Hash $c.WC
+    $r = Run $c @('-Apply')
+    Check 'web.config standard con la regola: non riscritto' ($r.Code -eq 0 -and (Hash $c.WC) -eq $hw -and $r.Out -cnotmatch '   WEB\.CONFIG ')
+
+    # 15 urlCompression at root of web.config: STOP, nothing written
+    $bad = "<configuration>`r`n  <connectionStrings configSource=`"connectionStrings.config`" />`r`n  <system.webServer><urlCompression doDynamicCompression=`"true`" /></system.webServer>`r`n</configuration>"
+    $c = New-Case $url 'true' '' $bad
+    $h = Hash $c.AH; $hw = Hash $c.WC
+    $r = Run $c @('-Apply')
+    Check 'urlCompression alla radice del web.config: STOP senza scritture' ($r.Code -eq 2 -and (Hash $c.AH) -eq $h -and (Hash $c.WC) -eq $hw)
+
+    # 16 rule with an extra attribute: STOP
+    $bad2 = $std.Replace('doDynamicCompression="true" />', 'doDynamicCompression="true" doStaticCompression="false" />')
+    $c = New-Case $url 'true' '' $bad2
+    $r = Run $c @()
+    Check 'regola con un attributo in piu: STOP' ($r.Code -eq 2)
+
+    # 17 web.config changed after apply: restore refuses it
+    $c = New-Case $url
+    $r = Run $c @('-Apply')
+    $bk = @(Get-ChildItem -LiteralPath $c.Backup -Directory)
+    [IO.File]::AppendAllText($c.WC, '<!-- x -->'); $hw = Hash $c.WC; $h = Hash $c.AH
+    $r = Run $c @('-Restore', $bk[0].FullName, '-Apply')
+    Check 'ripristino con web.config cambiato: STOP senza scritture' ($r.Code -eq 2 -and (Hash $c.WC) -eq $hw -and (Hash $c.AH) -eq $h)
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }

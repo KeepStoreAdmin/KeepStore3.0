@@ -138,4 +138,9 @@
       </dependentAssembly>
     </assemblyBinding>
   </runtime>
+  <location path="catalog-menu.ashx">
+    <system.webServer>
+      <urlCompression doDynamicCompression="true" />
+    </system.webServer>
+  </location>
 </configuration>
