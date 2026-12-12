@@ -1,3 +1,4 @@
+Imports System.Collections.Generic
 Imports System.Web
 
 ' SITE-PERF-2B: pannelli del menu Catalogo del computer (vedi CatalogMegaMenuRenderer). Nessuna sessione (solo IHttpHandler),
@@ -28,9 +29,22 @@ Public NotInheritable Class CatalogMenuFragmentHandler
             Return
         End If
 
+        ' SITE-PERF-2B3: m=1 = albero del menu del telefono (versione propria); ogni altro valore di m e rifiutato.
+        Dim modes As String() = context.Request.QueryString.GetValues("m")
+        Dim mobile As Boolean = False
+        If modes IsNot Nothing Then
+            If modes.Length <> 1 OrElse Not String.Equals(modes(0), "1", StringComparison.Ordinal) Then
+                SetNoStore(response)
+                response.StatusCode = 404
+                Return
+            End If
+            mobile = True
+        End If
+
         Dim panels As CatalogMegaMenuRenderer.RenderedPanels
         Try
-            panels = CatalogMegaMenuRenderer.GetPanels(CatalogMenuProvider.LoadCatalogMenuCached())
+            Dim sectors As List(Of CatalogMenuSector) = CatalogMenuProvider.LoadCatalogMenuCached()
+            panels = If(mobile, CatalogMegaMenuRenderer.GetMobileTree(sectors), CatalogMegaMenuRenderer.GetPanels(sectors))
         Catch
             SetNoStore(response)
             response.StatusCode = 500

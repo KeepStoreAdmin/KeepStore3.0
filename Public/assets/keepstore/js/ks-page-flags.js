@@ -940,11 +940,91 @@
     if (document.readyState === 'complete') schedule();
     else window.addEventListener('load', schedule);
   }
+  // SITE-PERF-2B3: below 1200 px the whole phone catalog tree comes from catalog-menu.ashx?m=1 (cacheable, own version),
+  // when idle or when the drawer opens. It replaces the sector links in one step, only if it is a valid tree; the current
+  // path is marked with the same rule as the server (MobilePathState); then the panels are bound. On failure the links stay.
+  function bindMobileMenuLoader() {
+    var drawer = document.getElementById('mobileMenu');
+    var root = drawer && q(drawer, '#ks-mobile-catalog-root');
+    var list = root && q(root, ':scope > ul[data-ks-menu-src]');
+    if (!list || root.__ksMenuLoaderBound || !window.fetch || !window.matchMedia) return;
+    var src = list.getAttribute('data-ks-menu-src');
+    if (!src) return;
+    root.__ksMenuLoaderBound = true;
+    var narrow = window.matchMedia('(max-width: 1199px)');
+    var state = 0, waiting = null;
+    var scope = { s: list.getAttribute('data-ks-scope-sector'), c: list.getAttribute('data-ks-scope-category'),
+      t: list.getAttribute('data-ks-scope-tipology') };
+    function num(v) { return /^\d+$/.test(v || '') ? v : null; }
+    function pathState(key) {
+      var p = String(key || '').split(':'), s = num(scope.s), c = num(scope.c), t = num(scope.t);
+      if (p.length !== 4 || !s) return '';
+      var onPath = false, atEnd = false;
+      if (p[0] === 's') { onPath = p[1] === s; atEnd = !c; }
+      else if (p[0] === 'c') { onPath = !!c && p[1] === c && p[2] === s; atEnd = !t; }
+      else if (p[0] === 't') { onPath = !!c && !!t && p[1] === t && p[2] === c; atEnd = true; }
+      if (!onPath) return '';
+      if (p[3] === 'branch') return 'ancestor';
+      return atEnd ? 'current' : '';
+    }
+    function markPath(tree) {
+      all(tree, '[data-ks-path]').forEach(function (node) {
+        var st = pathState(node.getAttribute('data-ks-path'));
+        if (!st) return;
+        node.setAttribute('data-ks-current-path', st);
+        if (st === 'current') node.setAttribute('aria-current', 'location');
+      });
+    }
+    function apply(tree) {
+      if (drawer.classList.contains('show') && root.contains(document.activeElement)) {
+        if (waiting) return;
+        waiting = function () { drawer.removeEventListener('hidden.bs.offcanvas', waiting); waiting = null; apply(tree); };
+        drawer.addEventListener('hidden.bs.offcanvas', waiting);
+        return;
+      }
+      if (!list.parentNode) return;
+      markPath(tree);
+      list.parentNode.replaceChild(tree, list);
+      root.setAttribute('data-ks-menu-loaded', '1');
+      state = 2;
+      bindMobileCatalogPanels();
+    }
+    function load() {
+      if (state !== 0 || !narrow.matches) return;
+      state = 1;
+      window.fetch(src, { credentials: 'same-origin' }).then(function (response) {
+        if (!response.ok) throw new Error('menu ' + response.status);
+        return response.text();
+      }).then(function (html) {
+        try {
+          var tpl = document.createElement('template');
+          tpl.innerHTML = html;
+          var tree = tpl.content.firstElementChild;
+          if (!tree || tree.nextElementSibling || !tree.matches('ul.ks-mobile-catalog-list[data-ks-mobile-tree]') ||
+              !q(tree, ':scope > li.ks-mobile-sector-item')) { state = 0; return; }
+          apply(tree);
+        } catch (err) { state = 0; }
+      }, function () { state = 0; });
+    }
+    function schedule() {
+      if (!narrow.matches) return;
+      if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 3000 });
+      else window.setTimeout(load, 1200);
+    }
+    drawer.addEventListener('show.bs.offcanvas', load);
+    if (narrow.addEventListener) narrow.addEventListener('change', schedule);
+    else if (narrow.addListener) narrow.addListener(schedule);
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule);
+  }
   function bindMobileCatalogPanels() {
     var drawer = document.getElementById('mobileMenu');
     if (!drawer || drawer.__ksPanelsBound || !window.bootstrap || !bootstrap.Collapse) return;
     if (!window.matchMedia || !window.matchMedia('(max-width: 1199px)').matches) return;
     var root = q(drawer, '#ks-mobile-catalog-root'), body = q(drawer, '.mb-body');
+    // SITE-PERF-2B3: the page carries only the sector links; the panels are bound once, after the whole tree has arrived.
+    var lazyList = root && q(root, ':scope > ul[data-ks-menu-src]');
+    if (lazyList && root.getAttribute('data-ks-menu-loaded') !== '1') return;
     var toolbar = q(drawer, '.ks-mobile-catalog-toolbar');
     var back = q(toolbar, '.ks-mobile-catalog-back'), title = q(toolbar, '.ks-mobile-catalog-title');
     if (!root || !body || !toolbar || !back || !title) return;
@@ -1093,6 +1173,7 @@
     bindGlobalSubmitGuard();
     bindCatalogNavigation();
     bindDesktopMegaMenuLoader();
+    bindMobileMenuLoader();
     bindMobileCatalogPanels();
     applyRankingOnCatalog();
     initHomeMarketplace();
@@ -1101,7 +1182,7 @@
   window.KSRecent = { read: readMergedRecent, push: updateRecent };
   window.KSMarketplaceSearch = { endpoint: SEARCH_ENDPOINT, refresh: function () { bindHeaderSearch(); initHomeMarketplace(); } };
   onReady(boot);
-  window.setTimeout(function () { try { bindHeaderSearch(); bindCatalogNavigation(); bindDesktopMegaMenuLoader(); bindMobileCatalogPanels(); initHomeMarketplace(); } catch (err) {} }, 700);
+  window.setTimeout(function () { try { bindHeaderSearch(); bindCatalogNavigation(); bindDesktopMegaMenuLoader(); bindMobileMenuLoader(); bindMobileCatalogPanels(); initHomeMarketplace(); } catch (err) {} }, 700);
   if (window.matchMedia) {
     var mobileCatalogViewport = window.matchMedia('(max-width: 1199px)');
     if (mobileCatalogViewport.addEventListener) mobileCatalogViewport.addEventListener('change', bindMobileCatalogPanels);

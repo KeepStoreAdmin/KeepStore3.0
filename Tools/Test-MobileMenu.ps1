@@ -13,7 +13,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
-$files = @('Page.master', 'Public\ui\controls\SiteHeader.ascx', 'Public\ui\controls\SiteHeader.ascx.vb', 'Public\assets\keepstore\css\mobile-menu.css')
+$files = @('Page.master', 'Public\ui\controls\SiteHeader.ascx', 'Public\ui\controls\SiteHeader.ascx.vb', 'Public\assets\keepstore\css\mobile-menu.css',
+    'App_Code\CatalogMegaMenuRenderer.vb', 'App_Code\CatalogMenuFragmentHandler.vb', 'Public\assets\keepstore\js\ks-page-flags.js')
 foreach ($f in $files) { if (-not (Test-Path -LiteralPath (Join-Path $root $f))) { Write-Host ('MOBILE_MENU FAIL: file mancante ' + $f); exit 1 } }
 $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $root $f)) }
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
@@ -66,6 +67,8 @@ function Open-Home($browser) {
 function Open-Menu($browser) {
     Invoke-KsClick $browser 'button.mobile-button' -NoWait
     for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 250; if ([bool](Invoke-KsJs $browser "document.getElementById('mobileMenu').classList.contains('show')&&!document.getElementById('mobileMenu').classList.contains('showing')")) { break } }
+    # SITE-PERF-2B3: the whole catalog tree arrives from catalog-menu.ashx?m=1 (idle or on opening); wait for it.
+    for ($i = 0; $i -lt 40; $i++) { if ([string](Invoke-KsJs $browser "document.getElementById('ks-mobile-catalog-root').getAttribute('data-ks-menu-loaded')||''") -eq '1') { break }; Start-Sleep -Milliseconds 250 }
     Start-Sleep -Milliseconds 500
 }
 # Tocca la prima riga-pulsante visibile del livello corrente e attende che il titolo cambi.
@@ -333,6 +336,7 @@ try {
 
     if (-not $SkipMutants -and $exit -eq 0) {
         $css = 'Public\assets\keepstore\css\mobile-menu.css'; $ascx = 'Public\ui\controls\SiteHeader.ascx'; $vb = 'Public\ui\controls\SiteHeader.ascx.vb'
+        $rnd = 'App_Code\CatalogMegaMenuRenderer.vb'; $js = 'Public\assets\keepstore\js\ks-page-flags.js'
         $mutants = @(
             @{ Id = 'M01_SHEET_NOT_LINKED'; File = 'Page.master'; W = 390; Expect = '390 pannello largo'; Old = 'css/mobile-menu.css'; New = 'css/mobile-menu-off.css' },
             @{ Id = 'M02_DRAWER_FULL_WIDTH'; File = $css; W = 390; Expect = '390 pannello largo'; Old = '    width: min(86vw, 360px);'; New = '    width: 100vw;' },
@@ -341,16 +345,16 @@ try {
             @{ Id = 'M05_ROW_TOO_SHORT'; File = $css; W = 390; Expect = '390 settori riga'; Old = "  #mobileMenu .ks-mobile-primary-nav .sub-nav-link {`n    min-height: 48px;"; New = "  #mobileMenu .ks-mobile-primary-nav .sub-nav-link {`n    min-height: 0 !important; height: 30px !important; padding: 0 !important; overflow: hidden;" },
             @{ Id = 'M06_ARROW_RULE_REMOVED'; File = $css; W = 390; Expect = '390 settori riga'; Old = '.sub-nav-link > .btn-open-sub::before {'; New = '.sub-nav-link > .btn-open-sub-off::before {' },
             @{ Id = 'M07_NO_BREAKPOINT'; File = $css; W = 1280; Expect = '1280 le regole'; Old = '@media (max-width: 1199.98px) {'; New = '@media (min-width: 1px) {' },
-            @{ Id = 'M08_VIEW_ALL_WITHOUT_NAME'; File = $ascx; W = 390; Expect = '390 livello: prima voce'; Old = "'>Tutto in <%# Server.HtmlEncode(Convert.ToString(Eval(""Descrizione""))) %></a></li><asp:Repeater ID=""rptNavCategorieMobile"""; New = "'>Vedi tutto il settore</a></li><asp:Repeater ID=""rptNavCategorieMobile""" },
+            @{ Id = 'M08_VIEW_ALL_WITHOUT_NAME'; File = $rnd; W = 390; Expect = '390 livello: prima voce'; Old = ".Append(""'>Tutto in "").Append(Html(sector.Descrizione))"; New = ".Append(""'>Vedi tutto il settore"")" },
             @{ Id = 'M09_EMPTY_IMAGE_SLOT_KEPT'; File = $css; W = 390; Expect = '390 settori riga'; Old = '  #mobileMenu .ks-mobile-nav-media.is-empty {'; New = '  #mobileMenu .ks-mobile-nav-media.is-empty-off {' },
-            @{ Id = 'M10_EMPTY_BRANCH_AS_BUTTON'; File = $vb; W = 0; Expect = 'catalogo: '; Old = 'If category IsNot Nothing Then Return category.Children IsNot Nothing AndAlso category.Children.Count > 0'; New = 'If category IsNot Nothing Then Return True' },
-            @{ Id = 'M11_DIRECT_CATEGORY_URL_WRONG'; File = $ascx; W = 0; Expect = 'catalogo: voci diverse'; Old = "href='<%# Eval(""DefaultUrl"") %>'><span><%# Server.HtmlEncode"; New = "href='articoli.aspx'><span><%# Server.HtmlEncode" },
-            @{ Id = 'M12_DIRECT_SECTOR_URL_WRONG'; File = $ascx; W = 0; Expect = 'catalogo: voci diverse'; Old = "href='<%# Eval(""DefaultUrl"") %>'><span class=""ks-mobile-nav-entry"">"; New = "href='articoli.aspx'><span class=""ks-mobile-nav-entry"">" },
-            @{ Id = 'M13_DIRECT_CATEGORY_OMITTED'; File = $ascx; W = 0; Expect = 'catalogo: voci senza pulsante'; Old = "Visible='<%# Not MobileHasChildren(Container.DataItem) %>'><a class=""sub-nav-link ks-mobile-direct-link""<%# MobilePathAttributes(Container.DataItem, ""leaf"") %> href='<%# Eval(""DefaultUrl"") %>'><span><%#"; New = "Visible=""false""><a class=""sub-nav-link ks-mobile-direct-link""<%# MobilePathAttributes(Container.DataItem, ""leaf"") %> href='<%# Eval(""DefaultUrl"") %>'><span><%#" },
-            @{ Id = 'M14_ANCESTOR_NOT_WRITTEN'; File = $vb; W = 0; Expect = 'categoria diretta segni'; Old = 'If String.Equals(role, "branch", StringComparison.Ordinal) Then Return "ancestor"'; New = 'If String.Equals(role, "branch", StringComparison.Ordinal) Then Return String.Empty' },
-            @{ Id = 'M15_CURRENT_ON_BUTTON'; File = $vb; W = 0; Expect = 'categoria diretta segni'; Old = 'If String.Equals(role, "branch", StringComparison.Ordinal) Then Return "ancestor"'; New = 'If String.Equals(role, "branch", StringComparison.Ordinal) Then Return "current"' },
-            @{ Id = 'M16_VIEW_ALL_CURRENT_BELOW'; File = $vb; W = 0; Expect = 'categoria diretta segni'; Old = 'atEnd = Not scope.HasCategory'; New = 'atEnd = True' },
-            @{ Id = 'M17_TIPOLOGY_NOT_MARKED'; File = $vb; W = 0; Expect = 'pagina della tipologia segni'; Old = 'onPath = scope.HasCategory AndAlso scope.HasTipology AndAlso node.Id = scope.TipologyId AndAlso node.ParentId = scope.CategoryId'; New = 'onPath = False' },
+            @{ Id = 'M10_EMPTY_BRANCH_AS_BUTTON'; File = $rnd; W = 0; Expect = 'catalogo: '; Old = "If category.Children IsNot Nothing AndAlso category.Children.Count > 0 Then`n            sb.Append(""<button"; New = "If category.Children IsNot Nothing Then`n            sb.Append(""<button" },
+            @{ Id = 'M11_DIRECT_CATEGORY_URL_WRONG'; File = $rnd; W = 0; Expect = 'catalogo: voci diverse'; Old = ".Append(Attr(category.DefaultUrl)).Append(""'><span>"")"; New = ".Append(""articoli.aspx'><span>"")" },
+            @{ Id = 'M12_DIRECT_SECTOR_URL_WRONG'; File = $rnd; W = 0; Expect = 'catalogo: voci diverse'; Old = ".Append(Attr(sector.DefaultUrl)).Append(""'>"")`n        AppendMobileSectorEntry"; New = ".Append(""articoli.aspx'>"")`n        AppendMobileSectorEntry" },
+            @{ Id = 'M13_DIRECT_CATEGORY_OMITTED'; File = $rnd; W = 0; Expect = 'catalogo: voci senza pulsante'; Old = 'sb.Append("<a class=""sub-nav-link ks-mobile-direct-link""").Append(PathKey("c", category.Id, category.SettoriId, "leaf"))'; New = 'Return' },
+            @{ Id = 'M14_ANCESTOR_NOT_WRITTEN'; File = $js; W = 0; Expect = 'categoria diretta segni'; Old = "if (p[3] === 'branch') return 'ancestor';"; New = "if (p[3] === 'branch') return '';" },
+            @{ Id = 'M15_CURRENT_ON_BUTTON'; File = $js; W = 0; Expect = 'categoria diretta segni'; Old = "if (p[3] === 'branch') return 'ancestor';"; New = "if (p[3] === 'branch') return 'current';" },
+            @{ Id = 'M16_VIEW_ALL_CURRENT_BELOW'; File = $js; W = 0; Expect = 'categoria diretta segni'; Old = 'atEnd = !c; }'; New = 'atEnd = true; }' },
+            @{ Id = 'M17_TIPOLOGY_NOT_MARKED'; File = $js; W = 0; Expect = 'pagina della tipologia segni'; Old = "onPath = !!c && !!t && p[1] === t && p[2] === c;"; New = 'onPath = false;' },
             @{ Id = 'M18_SIGN_RULE_REMOVED'; File = $css; W = 0; Expect = 'segno: barra'; Old = "  #mobileMenu .ks-mobile-primary-nav .sub-nav-link[data-ks-current-path] {`n    margin-left: -11px;"; New = "  #mobileMenu .ks-mobile-primary-nav .sub-nav-link-off[data-ks-current-path] {`n    margin-left: -11px;" },
             @{ Id = 'M19_SIGN_LOSES_THE_CASCADE'; File = $css; W = 0; Expect = 'segno: la pagina corrente'; Old = '  #mobileMenu .ks-mobile-primary-nav .sub-nav-link[data-ks-current-path="current"] {'; New = '  #mobileMenu [data-ks-current-path="current"] {' },
             @{ Id = 'M20_SIGN_INDENTS_THE_TEXT'; File = $css; W = 0; Expect = 'segno: testo'; Old = '    margin-left: -11px;'; New = '    margin-left: 0;' },

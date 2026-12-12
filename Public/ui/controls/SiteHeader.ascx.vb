@@ -211,13 +211,17 @@ Partial Class SiteHeader
         Return resolved
     End Function
 
+    ' SITE-PERF-2B3: nella pagina solo i settori come link (anche senza JavaScript); l'albero completo arriva da catalog-menu.ashx?m=1.
     Private Sub BindMobileCatalog(ByVal sectors As List(Of CatalogMenuSector))
-        If rptNavSettoriMobile Is Nothing Then
+        If litMobileCatalog Is Nothing Then
             Return
         End If
 
-        rptNavSettoriMobile.DataSource = sectors
-        rptNavSettoriMobile.DataBind()
+        Dim src As String = String.Empty
+        If sectors IsNot Nothing AndAlso sectors.Count > 0 Then
+            src = ResolveUrl("~/catalog-menu.ashx") & "?m=1&v=" & CatalogMegaMenuRenderer.GetMobileTree(sectors).Version
+        End If
+        litMobileCatalog.Text = CatalogMegaMenuRenderer.RenderMobileSectorLinks(sectors, _headerCurrentScope, src)
     End Sub
 
     Private Sub BindDesktopCatalog(ByVal sectors As List(Of CatalogMenuSector))
@@ -320,94 +324,12 @@ Partial Class SiteHeader
     End Function
     ' HOME-MOBILE-MENU-1B: nel menu del telefono una voce senza sottolivelli e un collegamento diretto (come «Vedi la categoria» del menu grande),
     ' e il ramo della pagina corrente e segnato con gli stessi attributi del menu grande, dallo stesso scopo (_headerCurrentScope).
-    Protected Function MobileHasChildren(ByVal item As Object) As Boolean
-        Dim sector As CatalogMenuSector = TryCast(item, CatalogMenuSector)
-        If sector IsNot Nothing Then Return sector.Categories IsNot Nothing AndAlso sector.Categories.Count > 0
-        Dim category As CatalogMenuCategory = TryCast(item, CatalogMenuCategory)
-        If category IsNot Nothing Then Return category.Children IsNot Nothing AndAlso category.Children.Count > 0
-        Return False
-    End Function
-
     ' Ruoli: "branch" = pulsante che apre il livello (solo «ancestor»); "all" = «Tutto in <nome>» (pagina corrente se lo scopo si ferma li);
     ' "leaf" = collegamento diretto o tipologia. Restituisce "", "ancestor" oppure "current": al piu un «current» per menu.
     Friend Shared Function ResolveMobilePathState(ByVal scope As CatalogTaxonomyContext, ByVal item As Object, ByVal role As String) As String
-        If scope Is Nothing OrElse Not scope.HasSector OrElse item Is Nothing Then Return String.Empty
-        Dim onPath As Boolean = False
-        Dim atEnd As Boolean = False
-        Dim sector As CatalogMenuSector = TryCast(item, CatalogMenuSector)
-        Dim category As CatalogMenuCategory = TryCast(item, CatalogMenuCategory)
-        Dim node As CatalogMenuNode = TryCast(item, CatalogMenuNode)
-        If sector IsNot Nothing Then
-            onPath = sector.Id = scope.SectorId
-            atEnd = Not scope.HasCategory
-        ElseIf category IsNot Nothing Then
-            onPath = scope.HasCategory AndAlso category.Id = scope.CategoryId AndAlso category.SettoriId = scope.SectorId
-            atEnd = Not scope.HasTipology
-        ElseIf node IsNot Nothing Then
-            onPath = scope.HasCategory AndAlso scope.HasTipology AndAlso node.Id = scope.TipologyId AndAlso node.ParentId = scope.CategoryId
-            atEnd = True
-        End If
-        If Not onPath Then Return String.Empty
-        If String.Equals(role, "branch", StringComparison.Ordinal) Then Return "ancestor"
-        Return If(atEnd, "current", String.Empty)
+        Return CatalogMegaMenuRenderer.MobilePathState(scope, item, role)
     End Function
 
-    Protected Function MobilePathAttributes(ByVal item As Object, ByVal role As String) As String
-        Dim state As String = ResolveMobilePathState(_headerCurrentScope, item, role)
-        If state.Length = 0 Then Return String.Empty
-        Dim sb As New StringBuilder()
-        AppendDesktopCatalogPathAttributes(sb, True, String.Equals(state, "current", StringComparison.Ordinal))
-        Return sb.ToString()
-    End Function
-
-    Protected Function MobileSectorMediaClass(ByVal imgUrl As Object) As String
-        Dim value As String = Convert.ToString(imgUrl)
-        If String.IsNullOrWhiteSpace(value) Then
-            Return "ks-mobile-nav-media is-empty"
-        End If
-
-        Return "ks-mobile-nav-media"
-    End Function
-
-    Protected Function RenderMobileSectorImage(ByVal imgUrl As Object, ByVal descrizione As Object) As String
-        Dim src As String = Convert.ToString(imgUrl).Trim()
-        If String.IsNullOrWhiteSpace(src) Then
-            Return String.Empty
-        End If
-
-        Dim altText As String = HttpUtility.HtmlAttributeEncode(Convert.ToString(descrizione))
-        Return "<img src='" & HttpUtility.HtmlAttributeEncode(src) & "' alt='" & altText & "' onerror=""this.style.display='none';this.parentNode.classList.add('is-empty');"" />"
-    End Function
-
-    Protected Sub rptNavSettoriMobile_ItemDataBound(ByVal sender As Object, ByVal e As RepeaterItemEventArgs)
-        If e.Item Is Nothing OrElse (e.Item.ItemType <> ListItemType.Item AndAlso e.Item.ItemType <> ListItemType.AlternatingItem) Then
-            Return
-        End If
-
-        Dim sector As CatalogMenuSector = TryCast(e.Item.DataItem, CatalogMenuSector)
-        Dim rpt As Repeater = TryCast(e.Item.FindControl("rptNavCategorieMobile"), Repeater)
-        If sector Is Nothing OrElse rpt Is Nothing Then
-            Return
-        End If
-
-        rpt.DataSource = sector.Categories
-        rpt.DataBind()
-    End Sub
-
-    Protected Sub rptNavCategorieMobile_ItemDataBound(ByVal sender As Object, ByVal e As RepeaterItemEventArgs)
-        If e.Item Is Nothing OrElse (e.Item.ItemType <> ListItemType.Item AndAlso e.Item.ItemType <> ListItemType.AlternatingItem) Then
-            Return
-        End If
-
-        Dim category As CatalogMenuCategory = TryCast(e.Item.DataItem, CatalogMenuCategory)
-        Dim rpt As Repeater = TryCast(e.Item.FindControl("rptNavTipologieMobile"), Repeater)
-        If category Is Nothing OrElse rpt Is Nothing Then
-            Return
-        End If
-
-        rpt.DataSource = category.Children
-        rpt.DataBind()
-    End Sub
 
     Private Sub BindCompanyContacts()
         Dim phone As String = DefaultPhoneText

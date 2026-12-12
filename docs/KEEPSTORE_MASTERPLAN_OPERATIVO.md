@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PERF-2B3 — 12/12/2026 — RUNTIME (menu del telefono fuori dall'HTML di ogni pagina)
+**Risultato.** Il menu del telefono non sta piu nell'HTML: la pagina porta solo i settori come link (`CatalogMegaMenuRenderer.RenderMobileSectorLinks`, funzionano anche senza JavaScript) e l'albero completo, con lo stesso markup di prima, arriva da `catalog-menu.ashx?m=1&v=<versione del telefono>` (memorizzabile un anno, cache e versione proprie, `m` diverso da 1 = 404). HOME sullo Smoke 57.274 -> 44.115 B gzip; albero 176.699 B, ~15,5 KB gzip, scaricato una volta.
+**Script.** `bindMobileMenuLoader` sotto 1200 px in quiete o all'apertura del cassetto: accetta solo un albero valido, segna il percorso con la stessa regola del server (`MobilePathState`, anche col solo settore), sostituisce l'elenco in un colpo, poi lega i pannelli (`bindMobileCatalogPanels` aspetta l'albero); col focus nel cassetto aperto aspetta la chiusura; errore = restano i link e si riprova.
+**Revisioni.** ChatGPT xhigh: 4 BLOCCANTI (legame prematuro, percorso di solo settore, dati pubblici, cassetto aperto); dati pubblici SCARTATO (il provider dipende solo dalla connessione). Opus: variante a sostituzione atomica, versione separata e frammento non valido BLOCCANTI, accolti.
+**Prove.** Test-MobileMenuFragment 36 controlli, 7 mutazioni rosse; test adattati (SitePerf2B, HomeDeadCodeC, HomePerfCaches, MobileMenu, cache-buster di ks-page-flags.js); Smoke a 390 px: albero caricato, Informatica e categorie segnate come prima; a 1280 px nessuna richiesta `?m=1`. Limite: Test-MobileMenu (LAB) non eseguito, pool del LAB fermo dal 09/12.
+**Pubblicazione.** Sei file (riga del registro); dettaglio `docs/decisioni/SITE-PERF-2B3.md`.
+
 ## SERVER-COMPRESSION-1B — 12/12/2026 — RUNTIME (gzip dell'HTML delle pagine anonime)
 **Risultato.** L'HTML delle pagine anonime arriva compresso (HOME 458.821 -> 56.799 B, catalogo 602.385 -> 64.631 B sullo Smoke) senza toccare IIS ne il web.config: decide `App_Code/KeepStoreHtmlCompression.vb` da `Global.asax` a pagina finita (solo Page, GET, 200, text/html, buffer, gzip accettato, utente non collegato, ViewState cifrato; `Vary: Accept-Encoding`; interruttore `KeepStore.HtmlCompression.Enabled`).
 **Sicurezza (BREACH).** Gettone anti-falsificazione mascherato a ogni emissione (`CatalogAsyncCartSupport.vb`, solo forma mascherata di 86 caratteri); ViewState cifrato su ogni pagina; collegati mai compressi (dati personali accanto a `ReturnUrl` riflesso).

@@ -84,7 +84,8 @@ function Test-MarkupAndMembers([string]$m, [string]$hAscx, [string]$hVb, [string
               $m.Contains('Private Function HeaderHasMeta(') -and $m.Contains('Public Function SafeText('))) { return $false }
     if ($hAscx -match 'data-ks-i18n') { return $false }
     if ($hVb -match 'rptNavTipologieMobile_ItemDataBound') { return $false }
-    if ($hAscx -notmatch 'rptNavTipologieMobile' -or $hVb -notmatch 'rptNavSettoriMobile_ItemDataBound' -or $hVb -notmatch 'rptNavCategorieMobile_ItemDataBound') { return $false }
+    # SITE-PERF-2B3: il menu del telefono non usa piu i Repeater (settori dal renderer, albero da catalog-menu.ashx?m=1)
+    if ($hAscx -match 'rptNav\w*Mobile' -or $hVb -match 'rptNav\w*Mobile' -or $hAscx -notmatch 'ID="litMobileCatalog"' -or $hVb -notmatch 'CatalogMegaMenuRenderer\.RenderMobileSectorLinks\(') { return $false }
     if ($policy -match '"search\.aspx"') { return $false }
     # nessun membro della master dichiarato e mai usato (ne altrove)
     $others = @(& git -C $repoRoot ls-files -- '*.aspx' '*.ascx' '*.vb' '*.master' '*.js') | Where-Object { $_ -ne 'Page.master.vb' -and $_ -notmatch '^(docs|Tools)/' }

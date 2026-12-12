@@ -254,13 +254,12 @@ function Test-CommercialNotCached([string]$v) {
     return $true
 }
 function Test-HeaderMobileViewState([string]$ascx, [string]$h) {
-    foreach ($id in @('rptNavSettoriMobile', 'rptNavCategorieMobile', 'rptNavTipologieMobile')) {
-        $tag = [regex]::Match($ascx, '<asp:Repeater ID="' + $id + '"[^>]*>').Value
-        if (-not $tag -or $tag -notmatch 'EnableViewState="false"') { return $false }
-    }
+    # SITE-PERF-2B3: one Literal (sector links) instead of the three Repeaters, still without ViewState.
+    $tag = [regex]::Match($ascx, '<asp:Literal ID="litMobileCatalog"[^>]*>').Value
+    if (-not $tag -or $tag -notmatch 'EnableViewState="false"' -or $ascx -match 'rptNav\w*Mobile') { return $false }
     $pre = Get-Method $h 'Page_PreRender'
     return ($pre.Contains('If IsPostBack Then') -and $pre.Contains('BindDesktopCatalog(catalogMenu)') -and $pre.Contains('BindMobileCatalog(catalogMenu)') -and
-            $pre.IndexOf('If IsPostBack Then') -lt $pre.IndexOf('BindMobileCatalog(catalogMenu)') -and $h.Contains('rptNavSettoriMobile.DataBind()'))
+            $pre.IndexOf('If IsPostBack Then') -lt $pre.IndexOf('BindMobileCatalog(catalogMenu)') -and $h.Contains('litMobileCatalog.Text = CatalogMegaMenuRenderer.RenderMobileSectorLinks('))
 }
 function Test-ImageHints([string]$a, [string]$v) {
     $hero = [regex]::Match($a, '<img width="800" height="794"[^>]*>').Value
@@ -342,8 +341,8 @@ $poolMutated = Mutate-Text $vb 'Private Function GetBestSellerPool(ByVal limit A
         Dim cached = StorefrontTenantScopedCache.GetOrLoad(Of StorefrontCachedTable)("x", "y", 1, "z", 60, Nothing)
 ' 'S18'
 Assert-Detected (Test-CommercialNotCached $poolMutated) 'S18_PRICE_BEARING_POOL_GETS_CACHED'
-Assert-Detected (Test-HeaderMobileViewState (Mutate-Text $headerAscx '<asp:Repeater ID="rptNavSettoriMobile" runat="server" EnableViewState="false"' '<asp:Repeater ID="rptNavSettoriMobile" runat="server"' 'S19') $header) 'S19_MOBILE_MENU_SAVES_VIEWSTATE_AGAIN'
-Assert-Detected (Test-HeaderMobileViewState (Mutate-Text $headerAscx '<asp:Repeater ID="rptNavTipologieMobile" runat="server" EnableViewState="false">' '<asp:Repeater ID="rptNavTipologieMobile" runat="server">' 'S20') $header) 'S20_NESTED_MOBILE_REPEATER_SAVES_VIEWSTATE_AGAIN'
+Assert-Detected (Test-HeaderMobileViewState (Mutate-Text $headerAscx '<asp:Literal ID="litMobileCatalog" runat="server" EnableViewState="false" />' '<asp:Literal ID="litMobileCatalog" runat="server" />' 'S19') $header) 'S19_MOBILE_MENU_SAVES_VIEWSTATE_AGAIN'
+Assert-Detected (Test-HeaderMobileViewState ($headerAscx + '<asp:Repeater ID="rptNavTipologieMobile" runat="server" EnableViewState="false">') $header) 'S20_MOBILE_REPEATERS_COME_BACK'
 Assert-Detected (Test-HeaderMobileViewState $headerAscx (Mutate-Text $header '            BindMobileCatalog(catalogMenu)
         End If
     End Sub' '        End If
