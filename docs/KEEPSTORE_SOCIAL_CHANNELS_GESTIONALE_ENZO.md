@@ -648,11 +648,14 @@ I vecchi codici `viber`, `snapchat`, `line`, `vkontakte` restano nelle tabelle m
 1. Germano esegue lo script forward su `taikun` (preflight, forward, verify) e lancia l'allineamento.
 2. Enzo aggiunge le quattro stored (con le righe di `sysparametristored`) e la maschera `frmCanaliSocial`.
 3. Il sito pubblicato continua a funzionare in ogni momento: legge solo colonne che esistono sia prima sia dopo.
-4. Il sito usera i campi nuovi (piu canali nel pulsante, profili nel piede, scelta del canale nella scheda articolo, orari e messaggio iniziale) con il task `SOCIAL-CHANNELS-2A`, **NON AVVIATO**: fino ad allora i campi nuovi si possono compilare ma non cambiano il sito.
+4. Il sito usa i profili nel piede dal task `SOCIAL-CHANNELS-2A` (13/12/2026, sezione 6); piu canali nel pulsante, scelta del canale nella scheda articolo, orari e messaggio iniziale arriveranno con `SOCIAL-CHANNELS-2B`, **NON AVVIATO**: fino ad allora quei campi si possono compilare ma non cambiano il sito.
 
-## 6. Che cosa fara il sito con i campi nuovi (task `SOCIAL-CHANNELS-2A`, NON AVVIATO)
+## 6. Che cosa fa il sito con i campi nuovi
+
+**Piede: fatto (`SOCIAL-CHANNELS-2A`, 13/12/2026).** Il piede mostra i profili delle righe con **Abilitato** e **Piede** spuntati, nell'ordine della colonna ordine, solo per questi canali: Facebook, Instagram, TikTok, YouTube, LinkedIn, X, Threads, Pinterest, Telegram (WhatsApp, telefono, SMS, e-mail e collegamento libero non vanno nel piede). Il **Valore** puo essere il nome utente o l'indirizzo completo del profilo (per esempio `https://www.instagram.com/nomeazienda/`): il sito ne prende il nome e ricostruisce l'indirizzo; un valore non valido o di un altro sito non compare. Per Facebook il piede apre `https://www.facebook.com/<valore>`, mentre il pulsante **Prova** della maschera apre la chat `m.me`: per provare il piede usare l'indirizzo della pagina. Il vecchio campo `aziende.facebookLink` e il popup «Seguici su Facebook» non sono piu usati dal sito.
+
+Il resto e il task `SOCIAL-CHANNELS-2B` (NON AVVIATO):
 
 - **Pulsante di contatto**: con un solo canale resta il pulsante di oggi; con piu canali `show_widget` diventa un piccolo menu (WhatsApp, Telegram, Messenger, telefonata, e-mail) con testo di invito, orari di risposta e messaggio iniziale dell'azienda; rispetto di «Mostra su telefono / computer».
-- **Piede del sito**: riga «Seguici» con i profili `show_footer`.
 - **Scheda articolo**: «Richiedi informazioni» sui canali `show_product` (oggi solo WhatsApp).
 - Sempre: azienda dall'indirizzo del sito, mai script di terzi, numeri e nomi validati prima di diventare un collegamento, nessun pulsante nelle pagine di ordine e pagamento.

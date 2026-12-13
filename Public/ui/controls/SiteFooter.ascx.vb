@@ -8,7 +8,7 @@ Imports System.Web
 Imports System.Web.Hosting
 
 ' Piede del sito. I dati dell'azienda (nome, logo, telefono, e-mail, dati societari) arrivano SOLO dall'identita dell'host gia in cache
-' (StorefrontSeoTenantContext): nessuna connessione al database e nessun ripiego sull'azienda della sessione. Senza identita valida
+' (StorefrontSeoTenantContext), i profili social da KeepStoreFooterSocial (App_Code, stessa azienda dell'host): qui nessuna connessione al database e nessun ripiego sull'azienda della sessione. Senza identita valida
 ' (host sconosciuto, o sessione di un'altra azienda) il piede mostra solo il logo neutro, i link fissi e "Scrivici". Cio che manca si omette:
 ' mai un valore inventato. I dati societari si mostrano solo se il profilo porta lo stesso CompanyId dell'host.
 Partial Class SiteFooter
@@ -41,10 +41,10 @@ Partial Class SiteFooter
             payments = tenant.PaymentMethods
         End If
 
-        ' Il link di Facebook vive nella sessione, scritta con l'azienda dell'host nella stessa lettura: BuildFooterData lo usa solo se coincidono.
-        Dim facebookRaw As String = If(Session Is Nothing, String.Empty, Convert.ToString(Session("facebookLink")))
+        ' Profili social: righe di social_buttons dell'azienda dell'host (lettura in App_Code, in cache per database e azienda); BuildFooterData li mostra solo se l'azienda e ammessa.
+        Dim socialLinks As IList(Of KeepStoreFooterSocialLink) = ResolveFooterSocialLinks(hostCompanyId)
         Dim payPalLive As Boolean = ResolvePayPalLive(hostCompanyId, payments)
-        Dim data As FooterData = BuildFooterData(hostCompanyId, SessionCompanyId(), companyName, logoFileName, phone, email, facebookRaw, legalProfile, payments, payPalLive, DateTime.Now.Year)
+        Dim data As FooterData = BuildFooterData(hostCompanyId, SessionCompanyId(), companyName, logoFileName, phone, email, socialLinks, legalProfile, payments, payPalLive, DateTime.Now.Year)
 
         BindFooterLogo(data)
         BindFooterColumns()
@@ -63,6 +63,15 @@ Partial Class SiteFooter
             Return PayPalCheckoutSafetyPolicy.CanUseLiveCheckoutForCompany(HttpContext.Current, hostCompanyId)
         Catch
             Return False
+        End Try
+    End Function
+
+    Private Function ResolveFooterSocialLinks(ByVal hostCompanyId As Integer) As IList(Of KeepStoreFooterSocialLink)
+        If hostCompanyId <= 0 Then Return Nothing
+        Try
+            Return KeepStoreFooterSocial.ForCompany(hostCompanyId)
+        Catch
+            Return Nothing
         End Try
     End Function
 
@@ -121,15 +130,12 @@ Partial Class SiteFooter
         If ulFooterColumns IsNot Nothing Then ulFooterColumns.Attributes("class") = FooterGridClass(If(html.Length > 0, 4, 3))
     End Sub
 
+    ' Profili social: la lista c'e solo se ha almeno un profilo; vuota = nessuna lista nella pagina.
     Private Sub BindFooterSocial(ByVal data As FooterData)
-        If liFooterFacebook Is Nothing OrElse lnkFooterFacebook Is Nothing Then Return
-        Dim show As Boolean = data.FacebookUrl.Length > 0
-        liFooterFacebook.Visible = show
-        If ulFooterSocial IsNot Nothing Then ulFooterSocial.Visible = show
-        If Not show Then Return
-
-        lnkFooterFacebook.HRef = data.FacebookUrl
-        lnkFooterFacebook.Attributes("aria-label") = "Facebook"
+        If ulFooterSocial Is Nothing OrElse litFooterSocial Is Nothing Then Return
+        Dim show As Boolean = data.SocialHtml.Length > 0
+        ulFooterSocial.Visible = show
+        litFooterSocial.Text = data.SocialHtml
     End Sub
 
     ' Metodi di pagamento: il blocco (etichetta compresa) c'e solo se resta almeno un metodo; vuoto = nessun paragrafo nella pagina.
@@ -165,7 +171,7 @@ Partial Class SiteFooter
         Public CompanyName As String = String.Empty
         Public ContactsHtml As String = String.Empty
         Public CopyrightHtml As String = String.Empty
-        Public FacebookUrl As String = String.Empty
+        Public SocialHtml As String = String.Empty
         Public LegalHtml As String = String.Empty
         Public PaymentsHtml As String = String.Empty
         Public PaymentBrands As Integer = 0
@@ -179,17 +185,17 @@ Partial Class SiteFooter
     End Function
 
     ' Tutto cio che il piede mostra dell'azienda, in un solo punto: senza azienda dell'host valida (o con la sessione di un'altra azienda)
-    ' resta solo il neutro. Il link di Facebook richiede in piu che la sessione appartenga all'azienda dell'host.
+    ' resta solo il neutro. I profili social arrivano gia letti per l'azienda dell'host e passano dalla stessa regola.
     Friend Shared Function BuildFooterData(ByVal hostCompanyId As Integer, ByVal sessionCompanyId As Integer, ByVal companyName As String,
                                            ByVal logoFileName As String, ByVal phone As String, ByVal email As String,
-                                           ByVal facebookRaw As String, ByVal legal As StorefrontCompanyLegalProfile,
+                                           ByVal socialLinks As IList(Of KeepStoreFooterSocialLink), ByVal legal As StorefrontCompanyLegalProfile,
                                            ByVal payments As IList(Of StorefrontPaymentMethod), ByVal payPalLive As Boolean, ByVal year As Integer) As FooterData
         Dim data As New FooterData()
         If IsFooterTenantAllowed(hostCompanyId, sessionCompanyId) Then
             data.CompanyName = If(companyName, String.Empty).Trim()
             data.LogoFileName = If(logoFileName, String.Empty).Trim()
             data.ContactsHtml = BuildFooterContactsHtml(data.CompanyName, phone, email)
-            data.FacebookUrl = ResolveFooterFacebookUrl(hostCompanyId, sessionCompanyId, facebookRaw)
+            data.SocialHtml = KeepStoreFooterSocialPolicy.BuildListHtml(socialLinks)
             ' i dati societari si mostrano solo se il profilo e della stessa azienda dell'host
             If legal IsNot Nothing AndAlso legal.CompanyId = hostCompanyId Then data.LegalHtml = BuildFooterLegalHtml(legal)
             data.PaymentsHtml = BuildFooterPaymentsHtml(payments, hostCompanyId, payPalLive)
@@ -199,23 +205,6 @@ Partial Class SiteFooter
         End If
         data.CopyrightHtml = BuildCopyrightHtml(year, data.CompanyName)
         Return data
-    End Function
-
-    ' Il link di Facebook: https, uno dei soli host facebook.com, www., m. o fb.com (mai un sottodominio qualsiasi: l.facebook.com e un redirector), e solo se la sessione appartiene all'azienda dell'host.
-    Friend Shared Function ResolveFooterFacebookUrl(ByVal tenantCompanyId As Integer, ByVal sessionCompanyId As Integer, ByVal raw As String) As String
-        If tenantCompanyId <= 0 OrElse sessionCompanyId <> tenantCompanyId Then Return String.Empty
-        Dim value As String = If(raw, String.Empty).Trim()
-        If value.Length = 0 OrElse value.Length > 300 Then Return String.Empty
-        For Each c As Char In value
-            If c <= " "c OrElse c = """"c OrElse c = "<"c OrElse c = ">"c OrElse c = "'"c OrElse c = "\"c OrElse c > "~"c Then Return String.Empty
-        Next
-        Dim target As Uri = Nothing
-        If Not Uri.TryCreate(value, UriKind.Absolute, target) OrElse target Is Nothing Then Return String.Empty
-        If Not String.Equals(target.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) Then Return String.Empty
-        If target.UserInfo.Length > 0 OrElse Not target.IsDefaultPort Then Return String.Empty
-        Dim host As String = target.Host.ToLowerInvariant()
-        If host = "facebook.com" OrElse host = "www.facebook.com" OrElse host = "m.facebook.com" OrElse host = "fb.com" OrElse host = "www.fb.com" Then Return value
-        Return String.Empty
     End Function
 
     Friend Shared Function BuildCopyrightHtml(ByVal year As Integer, ByVal companyName As String) As String

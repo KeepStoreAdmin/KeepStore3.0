@@ -35,7 +35,7 @@ Tre dimensioni SEPARATE (non un solo stato): **Avanzamento** NON AVVIATO · IN C
 | KS-C01-CART-CHECKOUT-REMAINING-GATES-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | SECURITY-DB-CREDENTIALS-HARDENING-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | PAYMENT-GUIDE-ONSUS-STYLE-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
-| SOCIAL-CHANNELS-2A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
+| SOCIAL-CHANNELS-2B | sito: piu canali nel pulsante fisso (show_widget, orari, messaggio iniziale) e «Richiedi informazioni» nella scheda (show_product); il piede e chiuso da SOCIAL-CHANNELS-2A | IN CODA (da confermare) | docs/KEEPSTORE_SOCIAL_CHANNELS_GESTIONALE_ENZO.md |
 | I18N-ENGLISH-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | PDP-STOCK-ALERT-AUTO-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 
@@ -47,6 +47,7 @@ Verifica del codice sul server (11/12/2026, `SERVER-CODE-CHECK-1A`, sola lettura
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| SOCIAL-CHANNELS-2A | 13/12/2026 | RUNTIME | A |  |  | NON PUBBLICATO: da copiare sui negozi Page.master, Page.master.vb, Public/ui/controls/SiteFooter.ascx(.vb), App_Code/KeepStoreFooterSocial.vb, App_Code/KeepStoreFooterSocialPolicy.vb, App_Code/KeepStoreCookieCatalog.vb, Public/assets/keepstore/css/ks-footer-social.css e la cartella Public/assets/images/social/ (15 icone; riavvio dell'applicazione, sessioni perse; il piede si aggiorna entro 10 minuti) | Piede: profili social da «Canali social» (Abilitato + Piede), popup «Seguici su Facebook» e aziende.facebookLink tolti |
 | BANCASELLA-FOOTER-RULE-1A | 13/12/2026 | RUNTIME | A | #855 | cd9bca72 | NON PUBBLICATO: da copiare sui negozi App_Code/StorefrontSeoTenantContext.vb (riavvio dell'applicazione, sessioni perse; il piede si aggiorna entro 10 minuti) | Pie di pagina: la carta compare con una riga attiva valida per azienda e metodo, come sceglie l'avvio, anche se l'azienda ha altre righe |
 | BANCASELLA-ATTEMPTS-1A | 13/12/2026 | RUNTIME + DB | A | #853 | 9b728a44 | NON PUBBLICATO: prima gli script di docs/BANCASELLA_TENTATIVI_DB_SCRIPTS.md su taikun come ks_taikun (preflight, forward, verify), poi App_Code/BancaSellaCallback.vb, App_Code/KeepStoreRemotePayment.vb, App_Code/KeepStoreRemotePaymentStore.vb, bancasella.aspx.vb (riavvio dell'applicazione, sessioni perse); altri database: tabella dal programma di Enzo, prima la carta non si avvia | Tentativi della carta in una tabella: avvio transazionale con importo e valuta, id del tentativo verso la banca, rilascio per id, KO vecchio che non tocca un tentativo nuovo, incasso con importo diverso a verifica, guardia PayPal sulla tabella |
 | BANCASELLA-START-CONFIG-1A | 13/12/2026 | RUNTIME | A | #851 | 5bf15d63 | PUBBLICATO dal PO il 13/12/2026 (verificato da fuori) | Avvio della carta: negozio attivo dell'azienda del documento (riga del metodo, altrimenti l'unico attivo), scelto prima del contesto di lancio; nessun dettaglio tecnico al cliente; valori controllati verso la banca |

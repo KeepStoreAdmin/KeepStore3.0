@@ -73,7 +73,6 @@ function Get-SourceFailures($s) {
                      'If pixelScript.Length > 0 Then flags = flags Or KeepStoreContentSecurityPolicy.FlagMetaPixel',
                      'If scopes.Length > 0 AndAlso Not KeepStoreConsent.IsBannerExcludedPage(path) AndAlso KeepStoreSecurity.HasContentSecurityPolicy(Response) Then',
                      'Dim visible As Boolean = (KeepStoreConsent.ReadState(Request, scopes) = KeepStoreConsent.ConsentState.None)',
-                     'If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False',
                      'PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()',
                      'KeepStoreConsent.SafeReturnPath(Request.RawUrl)', 'Response.Cache.SetCacheability(HttpCacheability.Private)')) {
         if (-not $third.Contains($g)) { $f.Add('M1 PrepareThirdPartyScripts deve contenere: ' + $g) }
@@ -361,7 +360,6 @@ try {
         @('sondaggio-segnaposto-nella-testa', 'mas', ('<asp:Literal ID="litGoogleSurvey" runat="server" EnableViewState="False" />'+[char]10+'</body>'), ('</body>')),
         @('sondaggio-con-viewstate', 'mas', '<asp:Literal ID="litGoogleSurvey" runat="server" EnableViewState="False" />', '<asp:Literal ID="litGoogleSurvey" runat="server" />'),
         @('pagina-allarga-la-csp-da-sola', 'sec', '    Public Function HasContentSecurityPolicy(resp As HttpResponse) As Boolean', ('    Public Sub AllowGoogleCustomerReviews(resp As HttpResponse)'+[char]10+'    End Sub'+[char]10+'    Public Function HasContentSecurityPolicy(resp As HttpResponse) As Boolean')),
-        @('popup-facebook-sotto-il-banner', 'mvb', 'If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False', ''),
         @('banner-senza-classe-del-corpo', 'mvb', 'PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()', ''),
         @('ritorno-non-validato', 'mvb', 'KeepStoreConsent.SafeReturnPath(Request.RawUrl)', 'Request.RawUrl'),
         @('pixel-senza-interruttore', 'mvb', 'If Not KeepStoreMetaPixel.IsEnabled() Then Return String.Empty', ''),

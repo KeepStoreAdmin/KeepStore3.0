@@ -43,6 +43,7 @@
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/type-scale.css") & "?v=20261122-heading-levels-1b" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/mobile-menu.css") & "?v=20261122-mobile-menu-1b" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/tenant-accent.css") & "?v=20261209-logout-1a" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-footer-social.css") & "?v=20261213-social-2a" %>" />
     <noscript><style>#preload{display:none!important}</style></noscript>
 </head>
 
@@ -63,24 +64,6 @@
                 <div class="spinner ks-preload__spinner"></div>
             </div>
         </div>
-
-        <asp:Panel ID="PopUpfacebook" runat="server" Visible="False">
-            <div class="modal fade show" style="display:block; background: rgba(0,0,0,.55);" role="dialog" aria-modal="true">
-                <div class="modal-dialog modal-dialog-centered" role="document">
-                    <div class="modal-content">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Seguici su Facebook</h5>
-                        </div>
-                        <div class="modal-body">
-                            <p class="mb-0">Metti Mi piace alla nostra pagina per restare aggiornato su offerte e novita.</p>
-                        </div>
-                        <div class="modal-footer">
-                            <asp:LinkButton ID="LB_CancelFacebook" runat="server" CssClass="btn btn-primary" Text="Chiudi" CausesValidation="False" />
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </asp:Panel>
 
         <div id="wrapper">
             <asp:ContentPlaceHolder ID="HeaderContent" runat="server">

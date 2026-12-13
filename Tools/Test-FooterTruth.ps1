@@ -4,7 +4,7 @@ param()
 # KS-B02A-FOOTER-TRUTH-1A - il piede del sito dice solo cio che e vero per l'azienda e rimanda solo a pagine che esistono.
 # Oracolo 1 (markup reale di SiteFooter.ascx): nessun testo del template o inventato (telefono finto, promozione, newsletter in inglese, social generici, pagamenti fissi, "#"),
 # ogni link interno punta a un file .aspx che esiste (e l'ancora esiste nel file di destinazione), nessuna etichetta fissa da elettronica.
-# Oracolo 2 (codice reale di SiteFooter.ascx.vb, regione FooterPure, compilato in memoria): telefono, e-mail, Facebook, copyright e contatti con casi limite e iniezioni;
+# Oracolo 2 (codice reale di SiteFooter.ascx.vb, regione FooterPure, compilato in memoria): telefono, e-mail, profili social, copyright e contatti con casi limite e iniezioni;
 # due aziende sintetiche e sessione di un'altra azienda senza dati incrociati. Oracolo 3: il collegamento del codice (nessun database, nessun ripiego sulla sessione).
 # Limite noto: l'ancora #diritto-recesso e uno span vuoto sopra il testo letto dal database (condizioni-vendita.aspx): il test prova che esiste, non che il testo parli di recesso.
 # KS-B02B-FOOTER-LEGAL-1A - i dati societari (ragione sociale, P.IVA, sede legale e operativa) vengono SOLO dal profilo legale dell'azienda dell'host.
@@ -37,6 +37,7 @@ function Assert-Detected([bool]$stillPasses, [string]$code) {
 $ascx = Read-Repo 'Public/ui/controls/SiteFooter.ascx'
 $vb = Read-Repo 'Public/ui/controls/SiteFooter.ascx.vb'
 $policy = Read-Repo 'App_Code/StorefrontCanonicalHostPolicy.vb'
+$social = Read-Repo 'App_Code/KeepStoreFooterSocialPolicy.vb'
 $links = Read-Repo 'App_Code/KeepStoreContactLinks.vb'
 $ctx = Read-Repo 'App_Code/StorefrontSeoTenantContext.vb'
 
@@ -89,15 +90,17 @@ function Test-RequiredLinks([string]$text) {
     return $true
 }
 function Test-DynamicHooks([string]$text) {
-    foreach ($id in @('ulFooterColumns', 'phFooterCategories', 'litFooterCategories', 'litFooterContacts', 'litFooterCopyright', 'ulFooterSocial', 'liFooterFacebook', 'lnkFooterFacebook', 'imgFooterLogo', 'phFooterLegal', 'litFooterLegal')) {
+    foreach ($id in @('ulFooterColumns', 'phFooterCategories', 'litFooterCategories', 'litFooterContacts', 'litFooterCopyright', 'ulFooterSocial', 'litFooterSocial', 'imgFooterLogo', 'phFooterLegal', 'litFooterLegal')) {
         if ($text -notmatch ('\bID="' + $id + '"') -and $text -notmatch ('\bid="' + $id + '"')) { return $false }
     }
     # il blocco e il piede stampabile nascosto da ordine.aspx; la griglia e un controllo del server (3 o 4 colonne decise dal codice)
     if ($text -notmatch '<footer class="tf-footer">') { return $false }
-    foreach ($lit in @('litFooterCategories', 'litFooterContacts', 'litFooterCopyright', 'litFooterLegal')) {
+    foreach ($lit in @('litFooterCategories', 'litFooterContacts', 'litFooterCopyright', 'litFooterLegal', 'litFooterSocial')) {
         if ($text -notmatch ('<asp:Literal ID="' + $lit + '" runat="server" EnableViewState="False" />')) { return $false }
     }
-    if ($text -notmatch '<i class="icon-facebook" aria-hidden="true"></i>') { return $false }
+    # SOCIAL-CHANNELS-2A: la lista dei profili e un controllo del server nascosto finche il codice non la riempie, senza profili fissi nel markup
+    if ($text -notmatch '<ul id="ulFooterSocial" runat="server" class="social-list ks-footer-social" visible="false"><asp:Literal ID="litFooterSocial" runat="server" EnableViewState="False" /></ul>') { return $false }
+    if ($text -match '(?i)icon-facebook|facebook\.com|instagram\.com') { return $false }
     return ($text -match '<ul id="ulFooterColumns" runat="server" class="ft-link-wrap w-100 tf-grid-layout md-col-2')
 }
 
@@ -119,7 +122,7 @@ function Get-PureRegion([string]$vbText) {
     $m = [regex]::Match($vbText, '(?ms)^[ \t]*#Region "FooterPure"\n(.*?)\n[ \t]*#End Region')
     if ($m.Success) { return $m.Groups[1].Value } else { return $null }
 }
-function Compile-Footer([string]$region, [string]$policyText, [string]$linksText) {
+function Compile-Footer([string]$region, [string]$policyText, [string]$linksText, [string]$socialText) {
     $code = @"
 Imports System
 Imports System.Collections.Generic
@@ -129,9 +132,6 @@ Imports System.Text.RegularExpressions
 Imports System.Web
 Public Class FooterProbe
 $region
-    Public Function Fb(ByVal tenantId As Integer, ByVal sessionId As Integer, ByVal raw As String) As String
-        Return ResolveFooterFacebookUrl(tenantId, sessionId, raw)
-    End Function
     Public Function Tel(ByVal p As String) As String
         Return KeepStoreContactLinks.BuildTelHref(p)
     End Function
@@ -147,9 +147,11 @@ $region
     Public Function Contacts(ByVal n As String, ByVal p As String, ByVal e As String) As String
         Return BuildFooterContactsHtml(n, p, e)
     End Function
-    Public Function Data(ByVal host As Integer, ByVal sess As Integer, ByVal name As String, ByVal logo As String, ByVal phone As String, ByVal email As String, ByVal fb As String, ByVal year As Integer) As String()
-        Dim d As FooterData = BuildFooterData(host, sess, name, logo, phone, email, fb, Nothing, Nothing, False, year)
-        Return New String() {d.LogoFileName, d.CompanyName, d.FacebookUrl, d.ContactsHtml, d.CopyrightHtml}
+    Public Function Data(ByVal host As Integer, ByVal sess As Integer, ByVal name As String, ByVal logo As String, ByVal phone As String, ByVal email As String, ByVal instagram As String, ByVal year As Integer) As String()
+        Dim links As New List(Of KeepStoreFooterSocialLink)()
+        If Not String.IsNullOrEmpty(instagram) Then links.Add(New KeepStoreFooterSocialLink("instagram", "Instagram", instagram))
+        Dim d As FooterData = BuildFooterData(host, sess, name, logo, phone, email, links, Nothing, Nothing, False, year)
+        Return New String() {d.LogoFileName, d.CompanyName, d.SocialHtml, d.ContactsHtml, d.CopyrightHtml}
     End Function
     Private Shared Function Prof(ByVal id As Integer, ByVal f As String()) As StorefrontCompanyLegalProfile
         Return New StorefrontCompanyLegalProfile(id, f(0), f(1), f(2), f(3), f(4), f(5), f(6), f(7), f(8), f(9))
@@ -166,7 +168,7 @@ $region
     Public Function DataL(ByVal host As Integer, ByVal sess As Integer, ByVal name As String, ByVal profileId As Integer, ByVal f As String()) As String()
         Dim p As StorefrontCompanyLegalProfile = Nothing
         If f IsNot Nothing Then p = Prof(profileId, f)
-        Dim d As FooterData = BuildFooterData(host, sess, name, "", "", "", "", p, Nothing, False, 2026)
+        Dim d As FooterData = BuildFooterData(host, sess, name, "", "", "", Nothing, p, Nothing, False, 2026)
         Return New String() {d.LegalHtml, d.ContactsHtml, d.CopyrightHtml}
     End Function
     Public Function Cats(ByVal spec As String, ByVal max As Integer) As String
@@ -188,22 +190,14 @@ End Class
     $p.GenerateInMemory = $true
     $p.CompilerOptions = '/optionInfer+ /optionExplicit+ /optionStrict- /imports:Microsoft.VisualBasic'
     @('System.dll', 'System.Core.dll', 'System.Web.dll') | ForEach-Object { [void]$p.ReferencedAssemblies.Add($_) }
-    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($policyText, $linksText, $code))
+    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($policyText, $linksText, $socialText, $code))
     if ($c.Errors.HasErrors) { throw ('FOOTER_COMPILE ' + (($c.Errors | Where-Object { -not $_.IsWarning } | Select-Object -First 3 | ForEach-Object { 'line ' + $_.Line + ': ' + $_.ErrorText }) -join ' | ')) }
     return [Activator]::CreateInstance($c.CompiledAssembly.GetType('FooterProbe', $true))
 }
 function Test-Behaviour([string]$vbText, [string]$policyText, [string]$linksText) {
     $region = Get-PureRegion $vbText
     if ($null -eq $region) { throw 'FOOTER_PURE_REGION_NOT_FOUND' }
-    $p = Compile-Footer $region $policyText $linksText
-    # Facebook: solo se la sessione appartiene all'azienda dell'host (la stessa riga che ha scritto il link) e l'indirizzo e https su un host facebook
-    $fbUrl = 'https://www.facebook.com/alfa.srl'
-    if ($p.Fb(1, 1, $fbUrl) -ne $fbUrl -or $p.Fb(1, 1, (' ' + $fbUrl + ' ')) -ne $fbUrl) { return $false }
-    if ($p.Fb(1, 2, $fbUrl) -ne '' -or $p.Fb(1, 0, $fbUrl) -ne '' -or $p.Fb(0, 0, $fbUrl) -ne '' -or $p.Fb(0, 1, $fbUrl) -ne '' -or $p.Fb(1, -1, $fbUrl) -ne '') { return $false }
-    foreach ($f in @('http://www.facebook.com/x', 'https://evil.example/facebook.com', 'https://facebook.com.evil.example/x', 'https://www.facebook.com@evil.example/x', 'javascript:alert(1)', '//www.facebook.com/x', 'https://notfacebook.com/x', 'https://l.facebook.com/l.php?u=http://evil.example', 'https://evil.facebook.com/x', 'https://sub.fb.com/x', '', '   ', ('https://www.facebook.com/' + [char]10 + 'x'), 'https://www.facebook.com/x"onclick="1')) { if ($p.Fb(1, 1, $f) -ne '') { return $false } }
-    if ($p.Fb(1, 1, ('https://www.facebook.com/x' + [char]13 + [char]10)) -ne 'https://www.facebook.com/x') { return $false }
-    if ($p.Fb(1, 1, $null) -ne '') { return $false }
-    foreach ($f in @('https://facebook.com/x', 'https://m.facebook.com/x', 'https://www.facebook.com/pages/a-b/123?ref=ts', 'https://fb.com/x')) { if ($p.Fb(1, 1, $f) -ne $f) { return $false } }
+    $p = Compile-Footer $region $policyText $linksText $social
     # telefono: solo numeri plausibili, mai un attributo iniettato, mai un numero inventato dalle cifre di un testo
     $telCases = @(@('+39 02 1234567', 'tel:+39021234567'), @('02.1234-567', 'tel:021234567'), @('(02) 12 34 567', 'tel:021234567'), @('0039 02 1234567', 'tel:0039021234567'), @('123456', 'tel:123456'),
                   @('+44 (0)20 7946 0958', ''), @('+39 (0)2 1234567', ''), @('', ''), @('   ', ''), @('123', ''), @('12345', ''), @('0', ''), @('000000', ''), @('+000000', ''), @('javascript:alert(1)', ''), @('02 1234567 int. 3', ''), @('"><script>1</script>', ''), @('+39 02 12+34567', ''),
@@ -241,14 +235,16 @@ function Test-Behaviour([string]$vbText, [string]$policyText, [string]$linksText
     if ([regex]::Matches($ext, '<a ').Count -ne 1 -or -not $ext.Contains('02 1234567 int. 3') -or -not $ext.Contains('non-un-indirizzo')) { return $false }
     # due aziende sintetiche e una sessione di un'altra azienda: ognuna mostra solo i propri dati, mai quelli dell'altra
     $sep = [string][char]1
-    $alfa = @('alfa.png', 'Alfa Srl', '+39 02 1234567', 'info@alfa.example.it', 'https://www.facebook.com/alfa.srl')
+    $alfa = @('alfa.png', 'Alfa Srl', '+39 02 1234567', 'info@alfa.example.it', 'https://www.instagram.com/alfa.srl')
+    $alfaSocial = '<li><a href="https://www.instagram.com/alfa.srl" rel="noopener noreferrer" aria-label="Instagram"><span class="ks-social-icon ks-social-icon--instagram" aria-hidden="true"></span></a></li>'
     $beta = @('beta.png', 'Beta SpA', '', '', '')
     $d = $p.Data(1, 1, $alfa[1], $alfa[0], $alfa[2], $alfa[3], $alfa[4], 2026)
-    if ($d[0] -ne 'alfa.png' -or $d[1] -ne 'Alfa Srl' -or $d[2] -ne 'https://www.facebook.com/alfa.srl' -or -not $d[3].Contains('href="tel:+39021234567"') -or $d[4] -ne '&copy; 2026 Alfa Srl') { return $false }
+    if ($d[0] -ne 'alfa.png' -or $d[1] -ne 'Alfa Srl' -or $d[2] -cne $alfaSocial -or -not $d[3].Contains('href="tel:+39021234567"') -or $d[4] -ne '&copy; 2026 Alfa Srl') { return $false }
     $d = $p.Data(2, 2, $beta[1], $beta[0], $beta[2], $beta[3], $beta[4], 2026)
     if ($d[0] -ne 'beta.png' -or $d[1] -ne 'Beta SpA' -or $d[2] -ne '' -or ($d[3] + $d[4]) -match 'Alfa|alfa|tel:|mailto:|1234567' -or $d[4] -ne '&copy; 2026 Beta SpA') { return $false }
-    $d = $p.Data(2, 0, $beta[1], $beta[0], $beta[2], $beta[3], $alfa[4], 2026)
-    if ($d[1] -ne 'Beta SpA' -or $d[2] -ne '') { return $false }
+    # profili gia letti per l'azienda dell'host: compaiono anche senza azienda nella sessione, mai con la sessione di un'altra azienda
+    $d = $p.Data(2, 0, $beta[1], $beta[0], $beta[2], $beta[3], 'https://www.instagram.com/beta.spa', 2026)
+    if ($d[1] -ne 'Beta SpA' -or -not $d[2].Contains('href="https://www.instagram.com/beta.spa"') -or $d[2] -match 'alfa') { return $false }
     foreach ($case in @(@(1, 2), @(2, 1), @(0, 0), @(0, 1), @(-1, 0))) {
         $d = $p.Data($case[0], $case[1], $alfa[1], $alfa[0], $alfa[2], $alfa[3], $alfa[4], 2026)
         if ($d[0] -ne '' -or $d[1] -ne '' -or $d[2] -ne '' -or $d[4] -ne '&copy; 2026' -or ($d[3] -match 'Alfa|alfa|tel:|mailto:|1234567') -or -not $d[3].Contains('href="Contattaci.aspx"')) { return $false }
@@ -362,13 +358,13 @@ function Test-Glue([string]$vbText) {
     if ($vbText -match '(?i)\b(Visa|Mastercard|Maestro|Discover)\b|Pagamenti accettati|\+39 0|Notebook|Subscribe|10% Off') { return $false }
     # nessun marchio di pagamento nel TESTO mostrato: dal task KS-B02F il codice puo nominare PayPal come identificatore o commento (il carrello e la sua politica), mai dentro una stringa
     if ($vbText -match '(?i)"[^"\r\n]*\bPayPal\b[^"\r\n]*"') { return $false }
-    # sessione: si leggono soltanto l'azienda (per il confronto con l'host) e il link di Facebook scritto con essa
+    # sessione: si legge soltanto l'azienda (per il confronto con l'host); i profili social vengono dall'azienda dell'host (SOCIAL-CHANNELS-2A)
     $sessionNames = @([regex]::Matches($vbText, 'Session\("([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-    if (($sessionNames -join '|') -ne 'AziendaID|facebookLink') { return $false }
+    if (($sessionNames -join '|') -ne 'AziendaID') { return $false }
     # la lista dei settori e quella in cache, condivisa tra le aziende del database: qui si legge soltanto (nessun metodo che modifica, su qualunque variabile)
     if ($vbText -match '\.(Remove|RemoveAll|RemoveAt|RemoveRange|Sort|Clear|Insert|InsertRange|AddRange|Reverse)\(') { return $false }
     # la colonna del catalogo e il blocco social non restano vuoti, la griglia segue il numero di colonne
-    foreach ($line in @('phFooterCategories.Visible = html.Length > 0', 'ulFooterColumns.Attributes("class") = FooterGridClass(If(html.Length > 0, 4, 3))', 'liFooterFacebook.Visible = show', 'ulFooterSocial.Visible = show', 'Dim show As Boolean = data.FacebookUrl.Length > 0')) {
+    foreach ($line in @('phFooterCategories.Visible = html.Length > 0', 'ulFooterColumns.Attributes("class") = FooterGridClass(If(html.Length > 0, 4, 3))', 'ulFooterSocial.Visible = show', 'Dim show As Boolean = data.SocialHtml.Length > 0', 'litFooterSocial.Text = data.SocialHtml')) {
         if ($vbText.IndexOf($line, [StringComparison]::Ordinal) -lt 0) { return $false }
     }
     if ($vbText -notmatch 'CatalogMenuProvider\.LoadCatalogMenuCached\(\)') { return $false }
@@ -379,14 +375,17 @@ function Test-Glue([string]$vbText) {
     foreach ($line in @('hostCompanyId = tenant.CompanyId', 'companyName = tenant.CompanyName', 'logoFileName = tenant.LogoFileName', 'phone = tenant.SupportPhone', 'email = tenant.SupportEmail', 'legalProfile = tenant.LegalProfile')) {
         if ($vbText.IndexOf($line, [StringComparison]::Ordinal) -lt 0) { return $false }
     }
-    if ($vbText -notmatch 'Dim data As FooterData = BuildFooterData\(hostCompanyId, SessionCompanyId\(\), companyName, logoFileName, phone, email, facebookRaw, legalProfile, payments, payPalLive, DateTime\.Now\.Year\)') { return $false }
+    if ($vbText -notmatch 'Dim data As FooterData = BuildFooterData\(hostCompanyId, SessionCompanyId\(\), companyName, logoFileName, phone, email, socialLinks, legalProfile, payments, payPalLive, DateTime\.Now\.Year\)') { return $false }
+    # i profili social sono quelli dell'azienda dell'host (mai della sola sessione), letti fuori dal piede
+    if ($vbText -notmatch 'Dim socialLinks As IList\(Of KeepStoreFooterSocialLink\) = ResolveFooterSocialLinks\(hostCompanyId\)') { return $false }
+    if ($vbText -notmatch '(?s)Private Function ResolveFooterSocialLinks\(ByVal hostCompanyId As Integer\) As IList\(Of KeepStoreFooterSocialLink\)\s+If hostCompanyId <= 0 Then Return Nothing\s+Try\s+Return KeepStoreFooterSocial\.ForCompany\(hostCompanyId\)') { return $false }
     # tutto cio che il piede mostra dell'azienda viene da BuildFooterData
-    foreach ($line in @('litFooterContacts.Text = data.ContactsHtml', 'litFooterCopyright.Text = data.CopyrightHtml', 'BindFooterLogo(data)', 'BindFooterSocial(data)', 'BuildLogoAssetUrlFromFileName(data.LogoFileName)', 'lnkFooterFacebook.HRef = data.FacebookUrl',
+    foreach ($line in @('litFooterContacts.Text = data.ContactsHtml', 'litFooterCopyright.Text = data.CopyrightHtml', 'BindFooterLogo(data)', 'BindFooterSocial(data)', 'BuildLogoAssetUrlFromFileName(data.LogoFileName)', 'data.SocialHtml = KeepStoreFooterSocialPolicy.BuildListHtml(socialLinks)',
                   'BindFooterLegal(data)', 'phFooterLegal.Visible = data.LegalHtml.Length > 0', 'litFooterLegal.Text = data.LegalHtml')) {
         if ($vbText.IndexOf($line, [StringComparison]::Ordinal) -lt 0) { return $false }
     }
-    # il collegamento Facebook ha un nome accessibile (icona senza testo)
-    return ($vbText -match 'lnkFooterFacebook\.Attributes\("aria-label"\) = "Facebook"')
+    # nessun residuo del vecchio collegamento Facebook dalla sessione
+    return ($vbText -notmatch '(?i)facebook')
 }
 Assert-Source (Test-Glue $vb) 'F06_THE_FOOTER_READS_ONLY_THE_VERIFIED_HOST_IDENTITY_NO_DATABASE_NO_SESSION_FALLBACK'
 Assert-Source ($ascx -notmatch '(?i)onsus' -and $vb -notmatch '(?i)onsus') 'F07_NO_TEMPLATE_NAME_IN_THE_FOOTER_SOURCES'
@@ -553,7 +552,7 @@ $m = Mutate-Text $ascx 'href="condizioni-vendita.aspx">Condizioni di vendita' 'h
 Assert-Detected (Test-AllMarkup $m) 'M04_TERMS_LINK_POINTS_TO_THE_CONTACT_PAGE_AGAIN'
 $m = Mutate-Text $ascx 'href="privacy.aspx">Privacy' 'href="#">Privacy' 'M05'
 Assert-Detected (Test-AllMarkup $m) 'M05_PLACEHOLDER_HASH_LINK'
-$m = Mutate-Text $ascx '<ul id="ulFooterSocial" runat="server" class="social-list">' '<ul id="ulFooterSocial" runat="server" class="social-list"><li><a href="https://x.com/"><i class="icon-x"></i></a></li>' 'M06'
+$m = Mutate-Text $ascx '<asp:Literal ID="litFooterSocial" runat="server" EnableViewState="False" /></ul>' '<asp:Literal ID="litFooterSocial" runat="server" EnableViewState="False" /><li><a href="https://x.com/"><i class="icon-x"></i></a></li></ul>' 'M06'
 Assert-Detected (Test-AllMarkup $m) 'M06_GENERIC_SOCIAL_LINK_COMES_BACK'
 $m = Mutate-Text $ascx '<li class="footer-col-block type-sp-2">' '<li><a class="link" href="articoli.aspx">Notebook e computer</a></li><li class="footer-col-block type-sp-2">' 'M07'
 Assert-Detected (Test-AllMarkup $m) 'M07_HARDCODED_ELECTRONICS_CATEGORY_COMES_BACK'
@@ -581,10 +580,13 @@ $m = Mutate-Text $vb '        If sessionCompanyId > 0 AndAlso sessionCompanyId <
 Assert-Detected (Test-AllCode $m) 'M21_SESSION_OF_ANOTHER_COMPANY_IS_ACCEPTED'
 $m = Mutate-Text $vb '        If IsFooterTenantAllowed(hostCompanyId, sessionCompanyId) Then' '        If hostCompanyId > 0 Then' 'M22'
 Assert-Detected (Test-AllCode $m) 'M22_FOOTER_DATA_IGNORES_THE_SESSION_COMPANY'
-$m = Mutate-Text $vb 'If tenantCompanyId <= 0 OrElse sessionCompanyId <> tenantCompanyId Then Return String.Empty' 'If tenantCompanyId <= 0 Then Return String.Empty' 'M23'
-Assert-Detected (Test-AllCode $m) 'M23_FACEBOOK_LINK_OF_ANOTHER_COMPANY_IS_SHOWN'
-$m = Mutate-Text $vb 'If host = "facebook.com" OrElse' 'If True OrElse host = "facebook.com" OrElse' 'M24'
-Assert-Detected (Test-AllCode $m) 'M24_ANY_HTTPS_HOST_IS_ACCEPTED_AS_FACEBOOK'
+$m = Mutate-Text $vb 'ResolveFooterSocialLinks(hostCompanyId)' 'ResolveFooterSocialLinks(SessionCompanyId())' 'M23'
+Assert-Detected (Test-AllCode $m) 'M23_SOCIAL_LINKS_OF_THE_SESSION_COMPANY_ARE_READ'
+$m = Mutate-Text $vb '        Dim data As New FooterData()
+        If IsFooterTenantAllowed(hostCompanyId, sessionCompanyId) Then' '        Dim data As New FooterData()
+        data.SocialHtml = KeepStoreFooterSocialPolicy.BuildListHtml(socialLinks)
+        If IsFooterTenantAllowed(hostCompanyId, sessionCompanyId) Then' 'M24'
+Assert-Detected (Test-AllCode $m) 'M24_SOCIAL_LINKS_ARE_SHOWN_WITH_THE_SESSION_OF_ANOTHER_COMPANY'
 # Le mutazioni M25-M32 e M54 (regole del validatore di telefono ed e-mail) sono passate in Tools/Test-ContactLinks.ps1 (V*), insieme al validatore condiviso.
 $m = Mutate-Text $vb 'sb.Append("<li><span class=""product-title"">").Append(HttpUtility.HtmlEncode(name)).Append("</span></li>")' 'sb.Append("<li><span class=""product-title"">").Append(name).Append("</span></li>")' 'M33'
 Assert-Detected (Test-AllCode $m) 'M33_COMPANY_NAME_IS_NOT_ENCODED'
@@ -611,8 +613,8 @@ $m = Mutate-Text $vb '        Dim html As String = String.Empty
 Assert-Detected (Test-AllCode $m) 'M41_THE_FOOTER_READS_THE_DATABASE_AGAIN'
 $m = Mutate-Text $vb 'BuildFooterData(hostCompanyId, SessionCompanyId(), companyName' 'BuildFooterData(hostCompanyId, hostCompanyId, companyName' 'M42'
 Assert-Detected (Test-AllCode $m) 'M42_THE_SESSION_COMPANY_IS_REPLACED_BY_THE_HOST_COMPANY'
-$m = Mutate-Text $vb 'lnkFooterFacebook.Attributes("aria-label") = "Facebook"' 'lnkFooterFacebook.Attributes("title") = "Facebook"' 'M43'
-Assert-Detected (Test-AllCode $m) 'M43_ICON_LINK_HAS_NO_ACCESSIBLE_NAME'
+$m = Mutate-Text $vb 'litFooterSocial.Text = data.SocialHtml' 'litFooterSocial.Text = String.Empty' 'M43'
+Assert-Detected (Test-AllCode $m) 'M43_SOCIAL_LIST_IS_NOT_WRITTEN'
 $m = Mutate-Text $vb '        Me.EnableViewState = False' '        Me.EnableViewState = True' 'M44'
 Assert-Detected (Test-AllCode $m) 'M44_THE_FOOTER_KEEPS_ITS_VIEWSTATE'
 $m = Mutate-Text $vb '                For Each sector As CatalogMenuSector In sectors' '                sectors.Sort()
@@ -623,10 +625,9 @@ $m = Mutate-Text $vb '        Dim html As String = String.Empty
         Try' 'M46'
 Assert-Detected (Test-AllCode $m) 'M46_INVENTED_INFO_ADDRESS_FROM_THE_HOST_COMES_BACK'
 
-$m = Mutate-Text $vb '        liFooterFacebook.Visible = show
-' '' 'M47'
-Assert-Detected (Test-AllCode $m) 'M47_FACEBOOK_ITEM_VISIBILITY_IS_NOT_SET'
-$m = Mutate-Text $vb '        If ulFooterSocial IsNot Nothing Then ulFooterSocial.Visible = show
+$m = Mutate-Text $vb 'Dim show As Boolean = data.SocialHtml.Length > 0' 'Dim show As Boolean = True' 'M47'
+Assert-Detected (Test-AllCode $m) 'M47_EMPTY_SOCIAL_LIST_IS_SHOWN'
+$m = Mutate-Text $vb '        ulFooterSocial.Visible = show
 ' '' 'M48'
 Assert-Detected (Test-AllCode $m) 'M48_EMPTY_SOCIAL_LIST_STAYS_IN_THE_PAGE'
 $m = Mutate-Text $vb '            phFooterCategories.Visible = html.Length > 0
@@ -641,8 +642,9 @@ $m = Mutate-Text $vb '        Dim html As String = String.Empty
 Assert-Detected (Test-AllCode $m) 'M51_AN_UNLISTED_SESSION_VALUE_IS_READ'
 $m = Mutate-Text $ascx '<li><a class="link" href="privacy.aspx">Privacy</a></li>' '<li><a class="link" href="privacy.aspx">Privacy</a></li><li><a class="link" href="about.aspx">Chi siamo</a></li>' 'M52'
 Assert-Detected (Test-AllMarkup $m) 'M52_AN_UNREVIEWED_PAGE_IS_LINKED'
-$m = Mutate-Text $vb 'OrElse host = "fb.com" OrElse' 'OrElse host.EndsWith(".facebook.com", StringComparison.Ordinal) OrElse host = "fb.com" OrElse' 'M53'
-Assert-Detected (Test-AllCode $m) 'M53_FACEBOOK_REDIRECTOR_SUBDOMAIN_IS_ACCEPTED'
+$m = Mutate-Text $vb '        Dim socialLinks As IList' '        Dim oldLink As String = Convert.ToString(Session("facebookLink"))
+        Dim socialLinks As IList' 'M53'
+Assert-Detected (Test-AllCode $m) 'M53_THE_OLD_FACEBOOK_LINK_FROM_THE_SESSION_COMES_BACK'
 $m = Mutate-Text $vb '        Dim html As String = String.Empty
         Try' '        Dim html As String = String.Empty
         Visa.ToString()

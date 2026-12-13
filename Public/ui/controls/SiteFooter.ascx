@@ -57,9 +57,7 @@
         <div class="ft-body-bottom">
             <div class="container">
                 <div class="ft-bottom">
-                    <ul id="ulFooterSocial" runat="server" class="social-list">
-                        <li id="liFooterFacebook" runat="server" visible="false"><a id="lnkFooterFacebook" runat="server" rel="noopener noreferrer"><i class="icon-facebook" aria-hidden="true"></i></a></li>
-                    </ul>
+                    <ul id="ulFooterSocial" runat="server" class="social-list ks-footer-social" visible="false"><asp:Literal ID="litFooterSocial" runat="server" EnableViewState="False" /></ul>
                     <ul class="ft-menu-list-2 body-text-3">
                         <li><a class="title-sidebar link fw-bold" href="articoli.aspx?inpromo=1">Offerte</a></li>
                         <li><a class="title-sidebar link fw-bold" href="Contattaci.aspx">Contatti</a></li>

@@ -242,7 +242,6 @@ Partial Class PageMaster
                 Context.Items(KeepStoreConsent.ManageHrefItemKey) = KeepStoreConsent.ManageHref(ResolveUrl("~/consent.aspx"), returnPath)
                 If visible Then
                     PageBody.Attributes("class") = (Convert.ToString(PageBody.Attributes("class")) & " " & KeepStoreConsent.BodyClass).Trim()
-                    If PopUpfacebook IsNot Nothing Then PopUpfacebook.Visible = False
                 End If
                 Response.Cache.SetCacheability(HttpCacheability.Private)
             End If
@@ -1048,18 +1047,6 @@ Dim IvaTipo As Integer
         Integer.TryParse(Convert.ToString(Me.Session("AziendaID")), aziendaId)
         Dim dr As MySqlDataReader
 
-        'MiPiace di Facebook
-        Dim facebookLink As String = ""
-        If Session("facebookLink") IsNot Nothing Then
-            facebookLink = Session("facebookLink").ToString().Trim()
-        End If
-
-        If (Request.Cookies("FacebookLike") Is Nothing) AndAlso (facebookLink.Length > 0) Then
-            PopUpfacebook.Visible = True
-        Else
-            PopUpfacebook.Visible = False
-        End If
-
         'Popup 
         Dim DataOdierna As String = Date.Today.Year.ToString & "-" & Date.Today.Month.ToString & "-" & Date.Today.Day.ToString
         If (Me.Session.Item("Popup") = 1) AndAlso aziendaId > 0 Then
@@ -1642,7 +1629,7 @@ End Function
                                    "VetrinaPromoScadenza, VetrinaPromoInizio, VetrinaDispoMinima, css, copyright, " &
                                    "descrizione_servizio_coupon, logo_verific_site1, logo_verific_site2, logo_verific_site3, " &
                                    "logo_verific_site4, link_logo_verific_site1, link_logo_verific_site2, link_logo_verific_site3, " &
-                                   "link_logo_verific_site4, logo_footer, statistiche_visite, facebookLink, Icona_web, " &
+                                   "link_logo_verific_site4, logo_footer, statistiche_visite, Icona_web, " &
                                    "AbilitaBuoniScontiCarrello, TC, AccountIwBank " &
                                    "FROM aziende " &
                                    "WHERE Id=@companyId " &
@@ -1754,7 +1741,6 @@ End Function
                 Me.Session("LinkAziendaLogoVerificSite4") = dr.Item("link_logo_verific_site4")
                 Me.Session("AziendaLogoFooter") = "Images/Coupon/loghi/" & dr.Item("logo_footer")
                 Me.Session("Script_Visite_Azienda") = dr.Item("statistiche_visite")
-                Me.Session("facebookLink") = dr.Item("facebookLink")
                 Me.Session("IconaWeb") = dr.Item("Icona_web")
                 Me.Session("AbilitaBuoniScontiCarrello") = dr.Item("AbilitaBuoniScontiCarrello")
                 Me.Session("TC") = dr.Item("TC")
@@ -2478,32 +2464,6 @@ End Sub
 
 
 
-
-    '==========================================================
-    ' FACEBOOK POPUP COOKIE
-    '==========================================================
-    Protected Sub LB_CancelFacebook_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles LB_CancelFacebook.Click
-        Session("MiPiaceFacebook") = 1
-
-        'Creo un Cookie per nascondere il mi piace per una settimana
-        CreateCookiesLikeFacebook()
-
-        Response.Redirect(Request.UrlReferrer.AbsoluteUri)
-    End Sub
-
-    Private Sub CreateCookiesLikeFacebook()
-        If Request.Cookies("FacebookLike") Is Nothing Then
-            Dim aCookie As New HttpCookie("FacebookLike")
-            aCookie.Values("Nascondi") = 1
-            aCookie.Expires = DateTime.Now.AddDays(7)
-            Response.Cookies.Add(aCookie)
-        Else
-            Dim cookie As HttpCookie = HttpContext.Current.Request.Cookies("FacebookLike")
-            cookie.Values("Nascondi") = 1
-            cookie.Expires = DateTime.Now.AddDays(-30)
-            Response.Cookies.Add(cookie)
-        End If
-    End Sub
 
 
 

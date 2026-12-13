@@ -1,0 +1,61 @@
+/* SOCIAL-CHANNELS-2A - profili social del piede (righe di social_buttons dell'azienda, vedi App_Code/KeepStoreFooterSocialPolicy.vb).
+ * Icone: file SVG di Public/assets/images/social/ (Simple Icons, CC0; LinkedIn dall'icona del tema) usati come maschera, cosi prendono il colore del testo
+ * del collegamento (anche al passaggio del mouse). Sotto 1200 px i cerchi sono di 44 px (bersaglio del tocco) e la riga va a capo: niente scorrimento a 320 px. */
+.ks-footer-social {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+.ks-social-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+@media (max-width: 1199.98px) {
+  .ks-footer-social a {
+    width: 44px;
+    height: 44px;
+  }
+}
+.ks-social-icon--facebook {
+  -webkit-mask-image: url("../../images/social/facebook.svg");
+  mask-image: url("../../images/social/facebook.svg");
+}
+.ks-social-icon--instagram {
+  -webkit-mask-image: url("../../images/social/instagram.svg");
+  mask-image: url("../../images/social/instagram.svg");
+}
+.ks-social-icon--tiktok {
+  -webkit-mask-image: url("../../images/social/tiktok.svg");
+  mask-image: url("../../images/social/tiktok.svg");
+}
+.ks-social-icon--youtube {
+  -webkit-mask-image: url("../../images/social/youtube.svg");
+  mask-image: url("../../images/social/youtube.svg");
+}
+.ks-social-icon--linkedin {
+  -webkit-mask-image: url("../../images/social/linkedin.svg");
+  mask-image: url("../../images/social/linkedin.svg");
+}
+.ks-social-icon--x {
+  -webkit-mask-image: url("../../images/social/x.svg");
+  mask-image: url("../../images/social/x.svg");
+}
+.ks-social-icon--threads {
+  -webkit-mask-image: url("../../images/social/threads.svg");
+  mask-image: url("../../images/social/threads.svg");
+}
+.ks-social-icon--pinterest {
+  -webkit-mask-image: url("../../images/social/pinterest.svg");
+  mask-image: url("../../images/social/pinterest.svg");
+}
+.ks-social-icon--telegram {
+  -webkit-mask-image: url("../../images/social/telegram.svg");
+  mask-image: url("../../images/social/telegram.svg");
+}

@@ -61,14 +61,14 @@ Public Module CookieCatalogHarness
         For Each e As KeepStoreCookieEntry In all
             names.Add(e.Name)
         Next
-        For Each required As String In New String() {"ASP.NET_SessionId", "__AntiXsrfToken", "__Host-KeepStoreCart", "__Host-KeepStoreStay", "__Host-KeepStoreStayHop", "__Host-KeepStoreSignIn", "__Host-KeepStoreConsent", "ks_dl_done", "ks_recent", "FacebookLike", "ks_compare_products", "ks_recently_viewed_products", "ks_recent_items", "ks_search_rank_*", "KeepStore:CatalogLayout"}
+        For Each required As String In New String() {"ASP.NET_SessionId", "__AntiXsrfToken", "__Host-KeepStoreCart", "__Host-KeepStoreStay", "__Host-KeepStoreStayHop", "__Host-KeepStoreSignIn", "__Host-KeepStoreConsent", "ks_dl_done", "ks_recent", "ks_compare_products", "ks_recently_viewed_products", "ks_recent_items", "ks_search_rank_*", "KeepStore:CatalogLayout"}
             Check(names.Contains(required), "voce presente: " & required)
         Next
         Dim byName As New Dictionary(Of String, KeepStoreCookieEntry)()
         For Each e As KeepStoreCookieEntry In all
             If Not byName.ContainsKey(e.Kind & "|" & e.Name) Then byName.Add(e.Kind & "|" & e.Name, e)
         Next
-        Check(byName("Cookie|__Host-KeepStoreConsent").Duration.Contains("183") AndAlso byName("Cookie|__Host-KeepStoreCart").Duration.Contains("30 giorni") AndAlso byName("Cookie|FacebookLike").Duration.Contains("7 giorni") AndAlso byName("Cookie|__Host-KeepStoreSignIn").Duration.Contains("1 minuto"), "durate: consenso 183 giorni, carrello 30, Facebook 7, passaggi di 1 minuto")
+        Check(byName("Cookie|__Host-KeepStoreConsent").Duration.Contains("183") AndAlso byName("Cookie|__Host-KeepStoreCart").Duration.Contains("30 giorni") AndAlso byName("Cookie|__Host-KeepStoreSignIn").Duration.Contains("1 minuto"), "durate: consenso 183 giorni, carrello 30, Facebook 7, passaggi di 1 minuto")
         Dim userEntry As KeepStoreCookieEntry = Nothing
         For Each e As KeepStoreCookieEntry In all
             If e.Purpose.Contains("nome utente") AndAlso e.Kind = "Cookie" Then userEntry = e

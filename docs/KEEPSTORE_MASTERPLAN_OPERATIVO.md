@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SOCIAL-CHANNELS-2A — 13/12/2026 — RUNTIME (piede: profili social da «Canali social», via il popup Facebook)
+**Causa.** Su ndafood il piede mostrava Facebook verso il segnaposto `facebook.com/xxx.it` di `aziende.facebookLink`, e lo stesso campo apriva alla prima visita il popup bloccante «Seguici su Facebook», senza alcun collegamento; la maschera «Canali social» di Enzo (`social_buttons.show_footer`) era ignorata dal sito.
+**Risultato.** Popup, cookie `FacebookLike` e lettura di `aziende.facebookLink` tolti (il campo resta nel database). Il piede legge `social_buttons` dell'azienda dell'host (`KeepStoreFooterSocial`, cache per database e azienda): solo righe Abilitato + Piede, ordine `button_order`/id, elenco chiuso (Facebook, Instagram, TikTok, YouTube, LinkedIn, X, Threads, Pinterest, Telegram); valore = nome utente o indirizzo del profilo, l'indirizzo si ricostruisce sempre. Tabella o colonne assenti = nessun profilo. Icone SVG in `Public/assets/images/social/` (Simple Icons CC0; LinkedIn dal tema), a capo e 44 px sotto 1200.
+**Revisioni.** ChatGPT xhigh: doppio flag, elenco chiuso, overflow a 320 px, test dei cookie, 1054 distinto, accolti; tipo tinyint di company_id smentito dalla misura. Opus: rimozione in quattro punti, solo nomi utente (adattato: il gestionale non valida e il dato reale e un URL completo), valori `..`, spareggio, 1054 memorizzato, accolti; uguaglianza sessione/host non piu necessaria.
+**Prove.** Test-FooterSocialLinks (21 mutanti; LAB su tabella temporanea: 9 controlli, schema vecchio 1054), Test-FooterTruth, Test-CookieCatalog, Test-MetaPixelConsent. Limiti: Facebook usa l'id della riga Messenger come pagina (da verificare dal PO); dopo la pubblicazione il piede e vuoto finche non si spuntano Abilitato + Piede.
+**Pubblicazione.** File nella riga del registro; dettaglio `docs/decisioni/SOCIAL-CHANNELS-2A.md`.
+
 ## BANCASELLA-FOOTER-RULE-1A — 13/12/2026 — RUNTIME (pie di pagina: carta con la regola dell'avvio)
 **Causa.** Il piede nominava la carta solo con UNA riga di impostazioni Banca Sella per tutta l'azienda, perche l'avvio prendeva la prima riga; dalla PR #851 l'avvio sceglie il login della riga del metodo, quindi la regola era piu severa del necessario e il commento falso.
 **Risultato.** Tolta la condizione sul conteggio per azienda in `PaymentMethodsSql` (`StorefrontSeoTenantContext.vb`): la carta compare con una sola riga attiva valida per azienda e metodo, anche se l'azienda ha altre righe. Commento corretto.
