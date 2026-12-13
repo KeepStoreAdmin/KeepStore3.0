@@ -37,6 +37,7 @@ Public NotInheritable Class OrderStorefrontIdentity
     Public Property CompanyId As Integer
     Public Property UtentiId As Integer
     Public Property LoginId As Integer
+    Public Property DatabaseScopeKey As String = "KS_WEBHOOK_LAB"
     Public ReadOnly Property IsComplete As Boolean
         Get
             Return CompanyId > 0 AndAlso UtentiId > 0
@@ -61,6 +62,23 @@ Public NotInheritable Class PayPalWebLaunchContext
     Public Shared Sub FinishPayPal(ByVal context As HttpContext, ByVal documentId As Integer,
                                    ByVal owner As OrderStorefrontIdentity)
         ' Launch-token cleanup is unrelated to webhook/return capture arbitration.
+    End Sub
+End Class
+
+' Bordi del pay-first compilati insieme ai sorgenti veri: il test del webhook non li esercita.
+Public NotInheritable Class PayPalPayFirstService
+    Public Const MsgNotStarted As String = ""
+    Public Shared Function VoidAuthorized(ByVal attempt As PayPalAttemptRecord, ByVal cfg As PayPalCheckoutConfig,
+                                          ByVal client As PayPalOrdersV2Client) As Boolean
+        Return False
+    End Function
+End Class
+
+Public NotInheritable Class PayPalPayFirstGlue
+    Public Shared Sub RunReturn(ByVal context As HttpContext, ByVal attemptKey As String,
+                                ByVal actionName As String, ByVal orderId As String)
+        ' Il ritorno pay-first (parametro k) non fa parte di questo test.
+        Throw New InvalidOperationException("PAY_FIRST_RETURN_NOT_EXPECTED")
     End Sub
 End Class
 
@@ -434,17 +452,19 @@ Public Class WebhookFlowHost
     Private Sub CreateSchemaAndFixtures()
         Using connection As New MySqlConnection(_connection)
             connection.Open()
-            Sql(connection, "CREATE TABLE aziende (Id int PRIMARY KEY, Nome varchar(100), Descrizione varchar(100), url1 varchar(255), url2 varchar(255), LogoWeb varchar(255), ListinoDefault int) ENGINE=InnoDB")
+            Sql(connection, "CREATE TABLE aziende (Id int PRIMARY KEY, Nome varchar(100), Descrizione varchar(100), url1 varchar(255), url2 varchar(255), LogoWeb varchar(255), ListinoDefault int, telefono varchar(50), email varchar(100)) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE pagamentitipo (Id int PRIMARY KEY, OnLine int, PermettiPagamentoSuccessivo int) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE tipodocumenti (Id int PRIMARY KEY, Web int, Abilitato int, ImpegnaQnt int) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE bancasella_ordini_pagati (DocumentiId int, codiceAutorizzazione varchar(100)) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE documenti (Id int PRIMARY KEY, UtentiId int, AziendeId int, PagamentiTipoId int, TipoDocumentiId int, OrigineOrdine varchar(16), StatiId int, NDocumento int, DataDocumento datetime, Pagato int, StatoPagamentoWeb int, IdTransazione varchar(150), DataStatoPagamentoWeb datetime, UltimoEsitoPagamentoWeb varchar(255)) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE documentipie (DocumentiId int PRIMARY KEY, TotaleDocumento decimal(15,2)) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE paypal_checkout_account (Id int PRIMARY KEY, NomeProfilo varchar(100), CredentialKey varchar(64), MerchantId varchar(128), ClientId varchar(255) NULL, ClientSecret varchar(512) NULL, WebhookId varchar(128) NULL, Attivo int) ENGINE=InnoDB")
-            Sql(connection, "CREATE TABLE paypal_checkout_azienda (Id int PRIMARY KEY, AziendeId int, PagamentiTipoId int, PayPalAccountId int, PayeeEmail varchar(254), BrandName varchar(127), CurrencyCode char(3), Attivo int) ENGINE=InnoDB")
+            Sql(connection, "CREATE TABLE paypal_checkout_azienda (Id int PRIMARY KEY, AziendeId int, PagamentiTipoId int, PayPalAccountId int, PayeeEmail varchar(254), BrandName varchar(127), CurrencyCode char(3), Attivo int, UNIQUE KEY UX_company_method(AziendeId,PagamentiTipoId)) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE paypal_checkout_transazioni (Id bigint PRIMARY KEY, DocumentiId int, TentativoNo int, CurrentSlot int NULL, AziendeId int, PagamentiTipoId int, PayPalAccountId int, PayPalOrderId varchar(100), PayPalCaptureId varchar(100), Stato varchar(40), Importo decimal(15,2), Valuta char(3), PayeeEmail varchar(254), MerchantId varchar(128), CreateRequestId varchar(80), CaptureRequestId varchar(80), UltimoEsito varchar(255), UpdatedAt timestamp DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY UX_tx_attempt(DocumentiId,TentativoNo), UNIQUE KEY UX_tx_current(DocumentiId,CurrentSlot), UNIQUE KEY UX_tx_order(PayPalOrderId), UNIQUE KEY UX_tx_capture(PayPalCaptureId), UNIQUE KEY UX_tx_create_request(CreateRequestId), UNIQUE KEY UX_tx_capture_request(CaptureRequestId)) ENGINE=InnoDB")
             Sql(connection, "CREATE TABLE paypal_checkout_eventi (Id bigint AUTO_INCREMENT PRIMARY KEY, EventId varchar(100) NOT NULL UNIQUE, TransazioniId bigint, EventType varchar(80), CaptureId varchar(100), Stato varchar(40)) ENGINE=InnoDB")
-            Sql(connection, "INSERT INTO aziende VALUES (1,'Lab A','','https://store-a.invalid','','',1),(2,'Lab B','','https://store-b.invalid','','',1)")
+            ' Tabella dei tentativi: stessa DDL consegnata dalla pagina del database (blocco forward), estratta dal test.
+            Sql(connection, File.ReadAllText(Path.Combine(HttpRuntime.AppDomainAppPath, "tentativi.sql")))
+            Sql(connection, "INSERT INTO aziende VALUES (1,'Lab A','','https://store-a.invalid','','',1,'',''),(2,'Lab B','','https://store-b.invalid','','',1,'','')")
             Sql(connection, "INSERT INTO pagamentitipo VALUES (19,2,1)")
             Sql(connection, "INSERT INTO tipodocumenti VALUES (4,1,1,1)")
             Sql(connection, "INSERT INTO paypal_checkout_account VALUES (1,'Lab A','PAYPAL_LAB_A','MERCHANT_A','LAB_A_CLIENT','LAB_A_SYNTHETIC','LAB-WEBHOOK-A',1),(2,'Lab B','PAYPAL_LAB_B','MERCHANT_B','LAB_B_CLIENT','LAB_B_SYNTHETIC','LAB-WEBHOOK-B',1)")

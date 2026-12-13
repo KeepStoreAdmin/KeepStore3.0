@@ -17,7 +17,6 @@ Test-CatalogMenuCacheConsumers # confronta SiteHeader.ascx.vb con la baseline st
 Test-AddressOwnerTenantBarrier # pin "UNCHANGED_FILE_Page.master.vb; UNCHANGED_FILE_StorefrontSeoTenantContext.vb" contro una baseline storica (verificato su 0af867d2, stessa lista di fallimenti prima e dopo il task)
 Test-TrackOrderTenantScope # pin "UNCHANGED_StorefrontSeoTenantContext.vb" contro una baseline storica (verificato su 0af867d2)
 Test-CatalogVariantFacetAlternatives # fallisce in 3 s anche su un worktree pulito della stable (esce con 1, senza node.exe nel PATH di questa macchina; il runner lo abbina per errore a main.js dal nome main.json); verificato su eaf66184
-Test-PayPalWebhookFlow # caso WEBHOOK_CASE_FAILED_complete_fixture_handler_HTTP_403_LOG__ nel flusso di prova (la compilazione del contesto passa; stesso errore prima e dopo il task, verificato su 0af867d2)
 Test-HomeAdaptiveExperience # pin "tutto il VB esistente, query, renderer commerciali e #413 invariati" contro una baseline storica (verificato su b223e959)
 Test-HomeBestSellerClaim # pin "intero VB identico senza commenti" contro la baseline storica 3566479c (verificato su b223e959)
 Test-HomeCommercialMerchandising # cerca il metodo GetPureTopSellingPool, che non esiste piu in Default.aspx.vb (task superato, verificato su b223e959)

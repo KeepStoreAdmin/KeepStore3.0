@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## PAYPAL-WEBHOOK-FLOW-TEST-1A — 13/12/2026 — TEST (riparato il test del webhook PayPal)
+
+**Esito: A. Livello L (stessa catena di PAYPAL-WEBHOOK-CAPTURE-EVENT-1A).** Solo il test: nessun file del sito cambiato.
+**Causa.** `Test-PayPalWebhookFlow` era rosso dalla stable per difetti suoi: sorgenti del pay-first mancanti, `aziende` senza `telefono`/`email` (ingresso 403), tabella dei tentativi assente, motore MySQL 8.0.46 con datadir fisso.
+**Ora.** 57 casi su 57 su MySQL 8.4 con un'istanza usa e getta; tabella dei tentativi creata dalla DDL di `docs/PAYPAL_PAY_FIRST_ATTEMPTS_TABLE.md`. Tolto da `known-baseline-failures.txt`.
+**Limiti.** Il PayPal finto copre solo l'intent CAPTURE; il pay-first non e esercitato. Niente da pubblicare.
+
 ## SOCIAL-CHANNELS-2B — 13/12/2026 — RUNTIME (pulsante di contatto con piu canali, canale della scheda)
 **Causa.** Il pulsante fisso e la scheda articolo leggevano solo WhatsApp; i campi della maschera «Canali social» (Pulsante, Scheda, orari, messaggio iniziale, colore, telefono/computer) non cambiavano il sito.
 **Risultato.** Nuovo lettore `KeepStoreContactWidget` (cache per database e azienda) e regole pure `KeepStoreContactWidgetPolicy`: pulsante = regola Attivo + righe Abilitato e Pulsante, solo WhatsApp, Telegram, Messenger, telefonata, e-mail, validati per canale; un solo WhatsApp senza orari = collegamento di oggi, altrimenti pannello details/summary (Esc e clic fuori chiudono). Scheda = primo canale Scheda fra WhatsApp ed e-mail, indipendente dal pulsante. Codice doppio escluso; colore solo con contrasto 3:1; 1054 = lettura di oggi.

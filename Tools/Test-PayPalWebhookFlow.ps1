@@ -7,8 +7,10 @@ $RepositoryRoot = [IO.Path]::GetFullPath($RepositoryRoot)
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\vbc.exe' }
 $library = Join-Path $RepositoryRoot 'Bin\MySql.Data.dll'
-$labRoot = 'C:\Temp\ks-paypal-rev2-mysql-lab'
-$engine = Join-Path $labRoot 'engine\mysql-8.0.46-winx64\bin'
+# Istanza usa e getta: motore MySQL 8.4 del LAB (solo i programmi), datadir nuovo in TEMP, named pipe, niente rete; si cancella alla fine.
+$engineRoot = 'C:\Temp\KeepStoreRegOrderLab-20261025\mysql\engine'
+$engine = Join-Path $engineRoot 'bin'
+$labRoot = Join-Path ([IO.Path]::GetFullPath([IO.Path]::GetTempPath())) ('ks-paypal-webhook-data-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
 $mysql = Join-Path $engine 'mysql.exe'
 $mysqld = Join-Path $engine 'mysqld.exe'
 $mysqladmin = Join-Path $engine 'mysqladmin.exe'
@@ -33,13 +35,18 @@ Assert-LabFile $library
 Assert-LabFile $mysql
 Assert-LabFile $mysqld
 Assert-LabFile $mysqladmin
-if (-not (Test-Path -LiteralPath $dataDirectory -PathType Container)) { throw 'WEBHOOK_ISOLATED_DATA_DIRECTORY_MISSING' }
 if (-not $tempDirectory.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'WEBHOOK_UNSAFE_TEMP_PATH' }
 New-Item -ItemType Directory -Path $binDirectory -Force | Out-Null
 try {
+    New-Item -ItemType Directory -Path $labRoot -Force | Out-Null
+    $ErrorActionPreference = 'Continue'
+    & $mysqld --no-defaults --initialize-insecure ('--basedir=' + $engineRoot) ('--datadir=' + $dataDirectory) ('--log-error=' + (Join-Path $labRoot 'init.err'))
+    $initExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($initExit -ne 0) { throw 'WEBHOOK_ISOLATED_MYSQL_INIT_FAILED' }
     $serverProcess = Start-Process -FilePath $mysqld -PassThru -WindowStyle Hidden -ArgumentList @(
         '--no-defaults',
-        ('--basedir=' + (Join-Path $labRoot 'engine\mysql-8.0.46-winx64')),
+        ('--basedir=' + $engineRoot),
         ('--datadir=' + $dataDirectory),
         '--skip-networking', '--enable-named-pipe', ('--socket=' + $pipeName), '--mysqlx=OFF',
         ('--log-error=' + (Join-Path $tempDirectory 'mysql-lab.err')))
@@ -136,6 +143,11 @@ End Class
 '@
     [IO.File]::WriteAllText((Join-Path $appDirectory 'seed.aspx.vb'), $seedSource, [Text.Encoding]::UTF8)
 
+    $attemptsPage = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'docs\PAYPAL_PAY_FIRST_ATTEMPTS_TABLE.md'))
+    $forward = [regex]::Match($attemptsPage, '(?s)```sql forward\r?\n(.*?)```')
+    if (-not $forward.Success) { throw 'WEBHOOK_ATTEMPTS_DDL_NOT_FOUND' }
+    [IO.File]::WriteAllText((Join-Path $appDirectory 'tentativi.sql'), $forward.Groups[1].Value)
+
     $assemblyPath = Join-Path $binDirectory 'PayPalWebhookFlowHarness.dll'
     $sources = @(
         'Tools\PayPalWebhookFlowHarness.vb',
@@ -146,7 +158,11 @@ End Class
         'App_Code\PayPalCheckoutSafetyPolicy.vb',
         'App_Code\StorefrontCanonicalHostPolicy.vb',
         'App_Code\StorefrontSeoTenantContext.vb',
-        'App_Code\PayPalAttemptPolicy.vb') | ForEach-Object { Join-Path $RepositoryRoot $_ }
+        'App_Code\PayPalAttemptPolicy.vb',
+        'App_Code\PayPalPaymentAttemptStates.vb',
+        'App_Code\PayPalPaymentAttempts.vb',
+        'App_Code\PayPalPayFirstFinish.vb',
+        'App_Code\PayPalPayFirstRecovery.vb') | ForEach-Object { Join-Path $RepositoryRoot $_ }
     & $compiler /nologo /target:library /define:PAYPAL_WEBHOOK_HARNESS=True /out:$assemblyPath `
         /r:System.dll /r:System.Core.dll /r:System.Data.dll /r:System.Configuration.dll `
         /r:System.Web.dll /r:System.Web.Extensions.dll /r:$library $sources
@@ -175,5 +191,9 @@ End Class
             (Split-Path -Leaf $resolvedTemp) -like 'ks-paypal-webhook-*') {
             Remove-Item -LiteralPath $resolvedTemp -Recurse -Force -ErrorAction SilentlyContinue
         }
+    }
+    if ((Test-Path -LiteralPath $labRoot -PathType Container) -and $labRoot.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -and
+        (Split-Path -Leaf $labRoot) -like 'ks-paypal-webhook-data-*') {
+        Remove-Item -LiteralPath $labRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
