@@ -38,7 +38,6 @@ Tre dimensioni SEPARATE (non un solo stato): **Avanzamento** NON AVVIATO · IN C
 | SOCIAL-CHANNELS-2A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | I18N-ENGLISH-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
 | PDP-STOCK-ALERT-AUTO-1A | citato come NON AVVIATO in START_HERE o Roadmap | IN CODA (da confermare) | Roadmap |
-| BANCASELLA-FOOTER-RULE-1A | resto di BANCASELLA-START-CONFIG-1A: il pie di pagina mostra la carta solo con una riga di impostazioni per tutta l'azienda e il suo commento dice ancora che l'avvio prende la prima riga (falso dopo il task); oggi piu severo, quindi sicuro | PROPOSTA (OPZIONALE) | docs/decisioni/BANCASELLA-START-CONFIG-1A.md |
 
 Priorita del PO (03/12/2026): prima le righe «priorita PO 03/12/2026» nell'ordine indicato, poi le altre. Le righe «da confermare» vengono dalle frasi «NON AVVIATO» di START_HERE e Roadmap e non hanno una voce di chiusura nel Masterplan: alla prima ripresa di ciascuna si verifica prima se e gia superata (regola anti-rifacimento).
 
@@ -48,6 +47,7 @@ Verifica del codice sul server (11/12/2026, `SERVER-CODE-CHECK-1A`, sola lettura
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| BANCASELLA-FOOTER-RULE-1A | 13/12/2026 | RUNTIME | A | #PR | SHA | NON PUBBLICATO: da copiare sui negozi App_Code/StorefrontSeoTenantContext.vb (riavvio dell'applicazione, sessioni perse; il piede si aggiorna entro 10 minuti) | Pie di pagina: la carta compare con una riga attiva valida per azienda e metodo, come sceglie l'avvio, anche se l'azienda ha altre righe |
 | BANCASELLA-ATTEMPTS-1A | 13/12/2026 | RUNTIME + DB | A | #853 | 9b728a44 | NON PUBBLICATO: prima gli script di docs/BANCASELLA_TENTATIVI_DB_SCRIPTS.md su taikun come ks_taikun (preflight, forward, verify), poi App_Code/BancaSellaCallback.vb, App_Code/KeepStoreRemotePayment.vb, App_Code/KeepStoreRemotePaymentStore.vb, bancasella.aspx.vb (riavvio dell'applicazione, sessioni perse); altri database: tabella dal programma di Enzo, prima la carta non si avvia | Tentativi della carta in una tabella: avvio transazionale con importo e valuta, id del tentativo verso la banca, rilascio per id, KO vecchio che non tocca un tentativo nuovo, incasso con importo diverso a verifica, guardia PayPal sulla tabella |
 | BANCASELLA-START-CONFIG-1A | 13/12/2026 | RUNTIME | A | #851 | 5bf15d63 | PUBBLICATO dal PO il 13/12/2026 (verificato da fuori) | Avvio della carta: negozio attivo dell'azienda del documento (riga del metodo, altrimenti l'unico attivo), scelto prima del contesto di lancio; nessun dettaglio tecnico al cliente; valori controllati verso la banca |
 | ORDER-DETAIL-PAYMENT-HERO-1A | 12/12/2026 | RUNTIME | A | #849 | 87c48424 | PUBBLICATO dal PO il 12/12/2026 su taikun e webaffare (verificato da fuori: home 200, order-ui.css nuovo servito, dettaglio anonimo 302 al login) | Dettaglio ordine: intestazione dallo stato del pagamento nel database (niente piu «Ordine confermato» a pagamento non riuscito), testi approvati dal PO, esito del pagamento codificato |

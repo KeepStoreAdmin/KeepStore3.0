@@ -40,6 +40,8 @@ Public Module StartProbe
         c("A16 nothing configured", S(1, 46), "<none>")
         c("A17 bad ids", S(0, 46, R(0, 46, "SHOP1", 1)), "<none>")
         c("A18 fallback ignores inactive rows of other methods", S(2, 46, R(2, 47, "SHOP2", 1), R(2, 48, "OLD", 0)), "SHOP2")
+        c("A19 footer K09 twin: method row wins over an inactive row of another method", S(1, 46, R(1, 46, "LOGIN1", 1), R(1, 47, "", 0)), "LOGIN1")
+        c("A20 footer K17 twin: method row wins over an active login of another method", S(1, 46, R(1, 46, "LOGIN1", 1), R(1, 47, "LOGIN2", 1)), "LOGIN1")
         Return String.Join("|", f)
     End Function
 End Module

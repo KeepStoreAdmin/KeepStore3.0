@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## BANCASELLA-FOOTER-RULE-1A — 13/12/2026 — RUNTIME (pie di pagina: carta con la regola dell'avvio)
+**Causa.** Il piede nominava la carta solo con UNA riga di impostazioni Banca Sella per tutta l'azienda, perche l'avvio prendeva la prima riga; dalla PR #851 l'avvio sceglie il login della riga del metodo, quindi la regola era piu severa del necessario e il commento falso.
+**Risultato.** Tolta la condizione sul conteggio per azienda in `PaymentMethodsSql` (`StorefrontSeoTenantContext.vb`): la carta compare con una sola riga attiva valida per azienda e metodo, anche se l'azienda ha altre righe. Commento corretto.
+**Revisioni.** ChatGPT xhigh: conteggio delle SELECT nel test (bloccante), fixture legate al selettore, caso con altro metodo attivo, accolti. Opus: mutazioni L13 da togliere, scenario K17 e mutazione inversa, gemelli sul selettore, vista da misurare (filtra solo Attivo=1), accolti; Roadmap storica e Unicode preesistente scartati/rimandati.
+**Prove.** Test-FooterPayments (K08, K09, K17 ora mostrati; L13R rossa; differenziale LAB), Test-BancaSellaStart A19/A20. Limiti: il piede garantisce la scelta del negozio, non l'esito del pagamento; cache 10 minuti.
+
 ## BANCASELLA-ATTEMPTS-1A — 13/12/2026 — RUNTIME + DB (tentativi della carta)
 **Causa.** L'avvio della carta era solo un testo sul documento (`UltimoEsitoPagamentoWeb`), che il gestionale riscrive al salvataggio (`frmDocumento2`): importo e valuta non legati all'avvio, un KO di un avvio vecchio poteva far fallire il documento durante un avvio nuovo, il rilascio non era legato all'avvio.
 **Risultato.** Tabella `bancasella_tentativi` (script per taikun/ks_taikun in `docs/BANCASELLA_TENTATIVI_DB_SCRIPTS.md`). Avvio in una transazione (documento, tentativi aperti, incassi), id nel `customInfo` (`*P1*tentativo=`), rilascio per id. Conferma: OK finale, KO solo da AVVIATO, KO vecchio con un tentativo nuovo aperto non tocca il documento; OK con importo/valuta diversi o tentativo ignoto = incasso registrato e documento «da verificare», mai pagato. PayPal e «Paga adesso» leggono anche la tabella. Tabella assente = carta non avviata.

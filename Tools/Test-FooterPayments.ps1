@@ -344,12 +344,12 @@ function Test-Context([string]$c) {
     # ogni predicato della regola, una volta sola, e le sole colonne lette
     foreach ($frag in @('FROM pagamentitipo p', 'p.Abilitato=1', 'p.Web=1', 'p.CostoMassimo>0', 'COALESCE(p.Contrassegno,0)=0', 'p.CostoPercentuale IS NOT NULL', 'p.CostoFisso IS NOT NULL',
                         'LEFT JOIN (SELECT d.AziendeId, d.PagamentiTipoId, COUNT(*) AS ConfigCount, MAX(NULLIF(TRIM(d.shopLogin),'''') IS NOT NULL AND TRIM(d.shopLogin) REGEXP ''^[A-Za-z0-9_-]+$'' AND UPPER(TRIM(d.shopLogin)) <> ''GESPAY'') AS HasLogin FROM (SELECT DISTINCT AziendeId, PagamentiTipoId, URL1, URL2, Nome, shopLogin FROM vbancasella_azienda WHERE Attivo=1) d GROUP BY d.AziendeId, d.PagamentiTipoId) c ON c.AziendeId=p.AziendeID AND c.PagamentiTipoId=p.id',
-                        'AND ((p.OnLine IN (0,2) AND c.ConfigCount IS NULL) OR (p.OnLine=3 AND c.ConfigCount=1 AND c.HasLogin=1 AND (SELECT COUNT(*) FROM bancasella_impostazioni_azienda s WHERE s.AziendeId=p.AziendeID)=1))', 'ORDER BY p.AziendeID, p.Ordinamento, p.Descrizione, p.id')) {
+                        'AND ((p.OnLine IN (0,2) AND c.ConfigCount IS NULL) OR (p.OnLine=3 AND c.ConfigCount=1 AND c.HasLogin=1))', 'ORDER BY p.AziendeID, p.Ordinamento, p.Descrizione, p.id')) {
         if (([regex]::Matches($sql, [regex]::Escape($frag))).Count -ne 1) { return ('FRAGMENT_' + $frag) }
     }
     if ($sql -notmatch '^SELECT p\.AziendeID, p\.id, p\.Descrizione, p\.Ordinamento, p\.OnLine FROM ') { return 'COLUMNS' }
     if ($sql -match '(?i)Informazioni|\bimg\b|\bSELECT \*|p\.\*') { return 'SENSITIVE_OR_STAR' }
-    if (([regex]::Matches($c, 'SELECT ')).Count -ne 7) { return 'SELECT_COUNT' }
+    if (([regex]::Matches($c, 'SELECT ')).Count -ne 6) { return 'SELECT_COUNT' }
     # dopo i dati societari, prima della cache, dentro la stessa connessione e con il primo reader gia chiuso
     if ($c -cnotmatch '(?s)End While\s+End Using\s+End Using\s+AttachLegalProfiles\(connection, result\)\s+AttachPaymentMethods\(connection, result\)\s+End Using\s+HttpRuntime\.Cache\.Insert') { return 'ORDER' }
     $a = [regex]::Match($c, '(?ms)^    Private Shared Sub AttachPaymentMethods\(.*?^    End Sub')
@@ -621,8 +621,9 @@ function Invoke-Lab([string]$sql, [bool]$write) {
     } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
 }
 # metodi offline nelle aziende 1 e 2 (esistenti nel LAB): ogni esclusione ha la sua riga; cart/foot sono le attese per un cliente anonimo (nessuna riga utentirapporto, totale 0,01)
-# comp = azienda del metodo; la carta e provata in aziende sintetiche (una per scenario, cloni di `aziende` dentro la transazione annullata) perche il gateway legge
-# bancasella_impostazioni_azienda per AZIENDA senza filtro su metodo ne Attivo e prende la prima riga: la carta si nomina solo con UNA riga per azienda.
+# comp = azienda del metodo; la carta e provata in aziende sintetiche (una per scenario, cloni di `aziende` dentro la transazione annullata). BANCASELLA-FOOTER-RULE-1A:
+# l'avvio sceglie il login attivo della riga del metodo (BancaSellaCallback.SelectStartLogin), quindi il piede nomina la carta con UNA riga attiva valida per azienda e metodo,
+# anche se l'azienda ha altre righe (K08, K09, K17); i gemelli di questi casi sul selettore vero sono in Test-BancaSellaStart.
 $fx = @(
     @{ id = 9001; comp = 1; d = 'Contanti';                       ab = 1; web = 1; ord = 1;  cp = '0';    cf = '0';    cm = '999';    co = 0; ol = 0; cart = $true;  foot = $true  },
     @{ id = 9002; comp = 1; d = '-Bonifico Bancario';             ab = 1; web = 1; ord = 2;  cp = '0';    cf = '0';    cm = '999999'; co = 0; ol = 0; cart = $true;  foot = $true  },
@@ -659,15 +660,16 @@ $scen = @(
     @{ k = 'K05'; n = 5;  comps = @(@(105, 'one'));                     ol = 3; co = 0; settings = @(@(105, 'M', "'GESPAY'", 1));                               cart = $true;  foot = $false },
     @{ k = 'K06'; n = 6;  comps = @(@(106, 'one'));                     ol = 3; co = 0; settings = @(@(106, 'M', 'CHAR(9)', 1));                                 cart = $true;  foot = $false },
     @{ k = 'K07'; n = 7;  comps = @(@(107, 'one'));                     ol = 3; co = 0; settings = @(@(107, 'M', "'A'", 1), @(107, 'M', "'B'", 1));              cart = $false; foot = $false },
-    @{ k = 'K08'; n = 8;  comps = @(@(108, 'one'));                     ol = 3; co = 0; settings = @(@(108, 'M', "'LOGIN1'", 1), @(108, 'M', "'LOGIN1'", 1));    cart = $true;  foot = $false },
-    @{ k = 'K09'; n = 9;  comps = @(@(109, 'one'));                     ol = 3; co = 0; settings = @(@(109, 'M', "'LOGIN1'", 1), @(109, 'O', "''", 0));          cart = $true;  foot = $false },
+    @{ k = 'K08'; n = 8;  comps = @(@(108, 'one'));                     ol = 3; co = 0; settings = @(@(108, 'M', "'LOGIN1'", 1), @(108, 'M', "'LOGIN1'", 1));    cart = $true;  foot = $true  },
+    @{ k = 'K09'; n = 9;  comps = @(@(109, 'one'));                     ol = 3; co = 0; settings = @(@(109, 'M', "'LOGIN1'", 1), @(109, 'O', "''", 0));          cart = $true;  foot = $true  },
     @{ k = 'K10'; n = 10; comps = @(@(110, 'one'));                     ol = 3; co = 0; settings = @();                                                           cart = $true;  foot = $false },
     @{ k = 'K11'; n = 11; comps = @(@(111, 'one'), @(112, 'one'));      ol = 3; co = 0; settings = @(@(111, 'O', "'X'", 0), @(112, 'M', "'LOGIN1'", 1));          cart = $true;  foot = $false },
     @{ k = 'K12'; n = 12; comps = @(@(121, 'same'));                    ol = 3; co = 0; settings = @(@(121, 'M', "'LOGIN1'", 1));                                cart = $true;  foot = $true  },
     @{ k = 'K13'; n = 13; comps = @(@(131, 'diff'));                    ol = 3; co = 0; settings = @(@(131, 'M', "'LOGIN1'", 1));                                cart = $false; foot = $false },
     @{ k = 'K14'; n = 14; comps = @(@(141, 'one'));                     ol = 0; co = 0; settings = @(@(141, 'M', "'LOGIN1'", 1));                                cart = $true;  foot = $false },
     @{ k = 'K15'; n = 15; comps = @(@(151, 'one'));                     ol = 3; co = 1; settings = @(@(151, 'M', "'LOGIN1'", 1));                                cart = $true;  foot = $false },
-    @{ k = 'K16'; n = 16; comps = @(@(161, 'one'));                     ol = 3; co = 0; settings = @(@(161, 'O', "'LOGIN1'", 1));                                cart = $true;  foot = $false }
+    @{ k = 'K16'; n = 16; comps = @(@(161, 'one'));                     ol = 3; co = 0; settings = @(@(161, 'O', "'LOGIN1'", 1));                                cart = $true;  foot = $false },
+    @{ k = 'K17'; n = 17; comps = @(@(171, 'one'));                     ol = 3; co = 0; settings = @(@(171, 'M', "'LOGIN1'", 1), @(171, 'O', "'LOGIN2'", 1));    cart = $true;  foot = $true  }
 )
 foreach ($s in $scen) {
     # PowerShell appiattisce @(@(a,b)) in @(a,b): si rimettono in forma di lista di liste
@@ -799,9 +801,7 @@ if ($SkipLab) {
             @('L10_COMPANY_COLUMN_FORGED', 'SELECT p.AziendeID, p.id,', 'SELECT 1 AS AziendeID, p.id,'),
             @('L11_NO_DISTINCT', 'SELECT DISTINCT AziendeId, PagamentiTipoId, URL1, URL2, Nome, shopLogin', 'SELECT AziendeId, PagamentiTipoId, URL1, URL2, Nome, shopLogin'),
             @('L12_DISTINCT_ONLY_ON_THE_LOGIN', 'SELECT DISTINCT AziendeId, PagamentiTipoId, URL1, URL2, Nome, shopLogin', 'SELECT DISTINCT AziendeId, PagamentiTipoId, shopLogin'),
-            @('L13_COMPANY_ROW_COUNT_RULE_DROPPED', ' AND (SELECT COUNT(*) FROM bancasella_impostazioni_azienda s WHERE s.AziendeId=p.AziendeID)=1', ''),
-            @('L13b_COMPANY_ROW_COUNT_AT_LEAST_ONE', 'WHERE s.AziendeId=p.AziendeID)=1', 'WHERE s.AziendeId=p.AziendeID)>=1'),
-            @('L13c_COMPANY_ROW_COUNT_NOT_CORRELATED', 's.AziendeId=p.AziendeID', 's.AziendeId=s.AziendeId'),
+            @('L13R_COMPANY_ROW_COUNT_REINTRODUCED', 'c.HasLogin=1))', 'c.HasLogin=1 AND (SELECT COUNT(*) FROM bancasella_impostazioni_azienda s WHERE s.AziendeId=p.AziendeID)=1))'),
             @('L14_DEFAULT_PLACEHOLDER_LOGIN_ACCEPTED', ' AND UPPER(TRIM(d.shopLogin)) <> ''GESPAY''', ''),
             @('L15_NON_TOKEN_LOGIN_ACCEPTED', ' AND TRIM(d.shopLogin) REGEXP ''^[A-Za-z0-9_-]+$''', '')
         )
