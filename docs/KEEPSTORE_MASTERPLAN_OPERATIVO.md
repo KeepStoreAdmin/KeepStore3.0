@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-1A — 13/12/2026 — GESTIONALE (maschera Canali social: guida, Prova e controlli)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1).** Su autorizzazione del PO (13/12/2026) per la sola maschera `frmCanaliSocial`: guida «Come si usa questa schermata» con legenda, pulsante Aiuto, nota sull'azienda, Prova e controllo del numero WhatsApp con le stesse regole del sito, avviso del colore troppo chiaro, suggerimenti di campi e colonne. Nessuna query, tabella o altra maschera cambiate.
+
+**Revisioni.** ChatGPT xhigh: eseguita — accolto: Prova per codice prima del passaggio generico, parita completa con NormalizeWhatsAppNumber (`0039`), Aiuto in tutte le modalita. Claude Opus: eseguita — accolto: guida visibile e riattivata con profilo in sola lettura, ordine di aggancio dei controlli, tooltip sulle etichette, blocco solo su righe nuove o modificate (le vecchie solo avvisate). Gate di certezza: PASS.
+
+**Prove.** Compilazione Release x86 (MSBuild 17.14) e banco di prova in esecuzione sul LAB (scrivania nascosta, tabelle ripristinate identiche): master 23 errori su 46, branch 94 su 94, anche dal solo commit; 6 mutazioni tutte intercettate.
+
+**Limiti.** Non aperta nel Designer di Visual Studio (assente sul PC); efficace solo dopo merge di Enzo e release del gestionale. Il gestionale imposta `sslmode=Disabled` in `ApriConnessione` (fuori perimetro, segnalato). Dettaglio in `.ai-review` locale.
+
 ## PAYPAL-WEBHOOK-FLOW-TEST-1A — 13/12/2026 — TEST (riparato il test del webhook PayPal)
 
 **Esito: A. Livello L (stessa catena di PAYPAL-WEBHOOK-CAPTURE-EVENT-1A).** Solo il test: nessun file del sito cambiato.

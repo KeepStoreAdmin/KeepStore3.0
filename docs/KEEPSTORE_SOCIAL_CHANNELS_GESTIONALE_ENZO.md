@@ -499,7 +499,7 @@ Public Class frmCanaliSocial
             Case "youtube" : Return "https://www.youtube.com/@" & valore
             Case "linkedin" : Return "https://www.linkedin.com/company/" & valore
             Case "x" : Return "https://x.com/" & valore
-            Case "threads" : Return "https://www.threads.net/@" & valore
+            Case "threads" : Return "https://www.threads.com/@" & valore
             Case "pinterest" : Return "https://www.pinterest.com/" & valore
             Case "call" : Return "tel:" & valore
             Case "sms" : Return "sms:+" & valore
@@ -638,7 +638,7 @@ Punti da adattare alla versione reale del gestionale (gli unici che non ho potut
 | `youtube` | YouTube | nome del canale | `nomeazienda` | `https://www.youtube.com/@nomeazienda` |
 | `linkedin` | LinkedIn | nome della pagina aziendale | `nome-azienda` | `https://www.linkedin.com/company/nome-azienda` |
 | `x` | X | nome utente | `nomeazienda` | `https://x.com/nomeazienda` |
-| `threads` | Threads | nome utente | `nomeazienda` | `https://www.threads.net/@nomeazienda` |
+| `threads` | Threads | nome utente | `nomeazienda` | `https://www.threads.com/@nomeazienda` |
 | `pinterest` | Pinterest | nome utente | `nomeazienda` | `https://www.pinterest.com/nomeazienda` |
 
 I vecchi codici `viber`, `snapchat`, `line`, `vkontakte` restano nelle tabelle ma il sito non li usa: si possono lasciare spenti o eliminare.
@@ -676,9 +676,9 @@ SET @ks_s = NULL;
 
 Ritorno indietro: non serve (la spunta si toglie dalla maschera, riga per riga).
 
-### 5.9 Migliorie consigliate alla maschera (proposte per Enzo, facoltative)
+### 5.9 Migliorie consigliate alla maschera (realizzate il 13/12/2026)
 
-Lette sul codice della maschera (`frmCanaliSocial.vb`, sola lettura): nulla di questo blocca il sito, sono ritocchi per chi compila i dati.
+**Fatte** nella PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1) (solo `frmCanaliSocial.vb` e `.Designer.vb`, su autorizzazione del PO), insieme alla guida «Come si usa questa schermata» a destra della griglia e al pulsante Aiuto: per renderle effettive Enzo fa il merge in `master` e la normale release del gestionale, nessuno script sul database. Il sito ricostruisce Threads con `https://www.threads.com/@`. Testo originale delle proposte:
 
 1. **Prova per la telefonata**: il sito usa il codice `call`, ma `CostruisciLink` riconosce solo `phone`, `tel`, `telefono`, quindi Prova risponde «Non so costruire il collegamento». Basta aggiungere `call` allo stesso `Case`; nello stesso punto mancano `sms` (`sms:+` e le cifre), `threads` (`https://www.threads.net/@`) e `link` (il valore com'e).
 2. **Controllo del numero WhatsApp al salvataggio**: oggi `ValidaRegole` non guarda il valore; il sito scarta un numero che non ha da 11 a 15 cifre (per esempio `333 1234567` senza prefisso). Un messaggio in maschera evita un pulsante che non compare senza spiegazione.
