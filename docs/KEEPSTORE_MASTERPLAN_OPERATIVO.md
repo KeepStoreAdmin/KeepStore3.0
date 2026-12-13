@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-STYLE-1A — 13/12/2026 — GESTIONALE (maschera Canali social in stile moderno, con anteprima del sito)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `2068f6d`.** Richiesta del PO: rendere la schermata «2027, non vintage», modello per le altre. Intestazione, schede bianche, campi piatti, griglia senza gialli, pannello a destra con Anteprima del pulsante (telefono disegnato con le regole del sito, dal vivo) e Guida. Solo i 2 file della maschera; nessuna query o tabella cambiata.
+**Revisioni.** ChatGPT xhigh: eseguita — accolto: ordine del sito per l'anteprima, valori in modifica senza scrivere, niente gialli, permessi nei nuovi contenitori. Claude Opus: eseguita — accolto: elenco esplicito dei campi in ImpostaModalita, catena dei contenitori in sola lettura, condizione di formato creata una volta, controllo creato nel costruttore senza effetti, correzione del testo sull'invito. Rimandato: piu righe di regole per azienda, ribbon comune. Gate: PASS.
+**Prove.** Compilazione Release x86 e banco di prova sul LAB (tabelle ripristinate identiche): 161 controlli su 161 (rossi prima: layout, griglia, anteprima); 6 mutazioni intercettate.
+**Limiti.** Efficace solo dopo merge di Enzo e release; DPI diversi da 100% non provati. Risposta al PO sull'SSL del gestionale: proposta di task a parte per `MSqlConnection.vb`.
+
 ## PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A — 13/12/2026 — RUNTIME (webhook PayPal: eventi di capture degli ordini pay-first)
 
 **Esito: A (SOURCE). Livello L, area pagamenti.** Anche gli ordini pay-first si riconciliano rileggendo l'ordine su PayPal (validatore AUTHORIZE); tentativo allineato solo a documento pagato; e-mail di conferma presa una volta sola al ritorno del cliente. [Decisione](decisioni/PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A.md).

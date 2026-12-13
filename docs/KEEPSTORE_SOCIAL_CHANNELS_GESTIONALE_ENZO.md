@@ -18,7 +18,7 @@ Percorso proposto nel gestionale: **Utility → Canali social** (accanto a Banne
 1. **Scegli l'azienda** in alto. Tutto cio che vedi sotto riguarda solo quella azienda.
 2. **Riquadro «Pulsante di contatto sul sito»** (una sola riga di impostazioni per azienda):
    - **Attivo**: accende o spegne il pulsante fisso sul sito.
-   - **Testo di invito**: la frase che descrive il pulsante (esempio: `Inviaci un messaggio`).
+   - **Testo di invito**: il titolo del pannello che si apre toccando il pulsante (esempio: `Inviaci un messaggio`); con un solo WhatsApp e senza orari il cerchio apre subito WhatsApp e il testo diventa il suggerimento «… su WhatsApp». Vuoto = «Scrivici».
    - **Messaggio iniziale**: il testo gia scritto quando il cliente apre la conversazione (esempio: `Buongiorno, vi scrivo dal sito`). Vuoto = lo scrive il sito.
    - **Orari di risposta**: testo libero mostrato al cliente (esempio: `Lun-Ven 9-13 e 15-19`). Vuoto = non si mostra.
    - **Posizione**: Destra o Sinistra.
@@ -685,6 +685,17 @@ Ritorno indietro: non serve (la spunta si toglie dalla maschera, riga per riga).
 3. **Avviso sul colore**: il sito tiene il verde se il bianco dell'icona non si legge (contrasto sotto 3:1, per esempio `#FF6550`); un'etichetta accanto all'anteprima del colore («troppo chiaro per il pulsante») lo renderebbe evidente.
 4. **Nuova riga**: `show_widget` parte spuntato (valore predefinito 1, come nel database); per un canale da mostrare solo nel piede bisogna ricordarsi di toglierlo. Va bene cosi, ma conviene dirlo nel suggerimento della colonna.
 5. **Suggerimenti delle colonne** (tooltip) con il formato del Valore per canale, presi dalla tabella del punto 5.6.
+
+### 5.10 Stile moderno della maschera (`GESTIONALE-CANALI-SOCIAL-STYLE-1A`, 13/12/2026)
+
+**Fatto** nella stessa PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1) (commit `2068f6d`), sempre solo `frmCanaliSocial.vb` e `.Designer.vb`, su richiesta del PO di rendere la schermata moderna: e il modello per stilizzare poi le altre maschere. Per renderlo effettivo: merge in `master` e normale release del gestionale, nessuno script sul database.
+
+- **Disposizione:** intestazione bianca con titolo, sottotitolo e scelta dell'azienda a destra; fondo grigio chiaro; tre schede bianche con angoli arrotondati (pulsante, canali, pannello a destra). Ribbon e barra del titolo restano quelli comuni a tutte le maschere.
+- **Pulsante di contatto:** etichette sopra i campi, due colonne che si allargano con la finestra, campi piatti con bordo chiaro, pillola di stato (verde «Visibile sul sito», gialla «Nessun canale nel pulsante», grigia «Pulsante spento»). In consultazione e in modifica si abilitano solo i nove campi del pulsante, per nome.
+- **Griglia:** piatta, senza gialli, selezione azzurra, righe alte 30, canali non abilitati in grigio (una sola condizione di formato). Vale solo in questa maschera e non si salva per gli altri utenti (`SalvaLayout` non ha chiamanti).
+- **Anteprima sul sito:** il pannello a destra ha due schede, Anteprima (all'apertura) e Guida; Aiuto passa dall'una all'altra e in sola lettura restano utilizzabili. L'anteprima disegna un telefono con il pulsante come lo vede il cliente, con le stesse regole del sito (`KeepStoreContactWidgetPolicy.Build`): solo righe abilitate, doppioni esclusi tutti, ordine per Ordine e poi id, valore che il sito puo usare, spunta Pulsante fisso, un solo WhatsApp senza orari = cerchio che apre subito la chat, colore troppo chiaro = verde. Si aggiorna mentre si scrive, anche prima di Salva (cella in modifica compresa), e sotto il telefono dice se il pulsante compare su telefono e computer e quale canale usa la scheda articolo.
+- **Testi:** corretto il significato del testo di invito (titolo del pannello, non una frase accanto al pulsante); la guida spiega l'anteprima e che il pulsante non compare nel carrello e nella cassa.
+- **Da sapere:** se un'azienda ha piu righe in `social_buttons_rules` il sito spegne il pulsante, mentre la maschera mostra la prima (da sistemare in un task a parte). Prove: banco di prova sul LAB 161 controlli su 161, 6 mutazioni intercettate.
 
 ## 6. Che cosa fa il sito con i campi nuovi
 
