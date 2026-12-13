@@ -18,7 +18,7 @@ $relAscx = 'Public\ui\controls\SiteFooter.ascx'; $relVb = 'Public\ui\controls\Si
 $imgDir = 'Public\assets\images\pagamenti'
 foreach ($f in @($relAscx, $relVb, $relBrands)) { if (-not (Test-Path -LiteralPath (Join-Path $root $f))) { Write-Host ('PAYMENT_LOGOS FAIL: file mancante ' + $f); exit 1 } }
 $ascx = Read-Repo $relAscx; $vb = Read-Repo $relVb; $brands = Read-Repo $relBrands
-$policy = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'; $links = Read-Repo 'App_Code\KeepStoreContactLinks.vb'
+$policy = Read-Repo 'App_Code\StorefrontCanonicalHostPolicy.vb'; $links = Read-Repo 'App_Code\KeepStoreContactLinks.vb'; $social = Read-Repo 'App_Code\KeepStoreFooterSocialPolicy.vb'
 
 function Get-PureRegion([string]$vbText) { $m = [regex]::Match($vbText, '(?ms)^[ \t]*#Region "FooterPure"\n(.*?)\n[ \t]*#End Region'); if ($m.Success) { return $m.Groups[1].Value } else { return $null } }
 
@@ -45,10 +45,10 @@ $region
         Return list
     End Function
     Public Function Flags(ByVal host As Integer, ByVal sess As Integer, ByVal c As Integer(), ByVal n As String(), ByVal ol As Integer(), ByVal ready As Boolean(), ByVal live As Boolean) As Integer
-        Return BuildFooterData(host, sess, "Alfa", "", "", "", "", Nothing, Build(c, n, ol, ready), live, 2026).PaymentBrands
+        Return BuildFooterData(host, sess, "Alfa", "", "", "", Nothing, Nothing, Build(c, n, ol, ready), live, 2026).PaymentBrands
     End Function
     Public Function Text(ByVal host As Integer, ByVal sess As Integer, ByVal c As Integer(), ByVal n As String(), ByVal ol As Integer(), ByVal ready As Boolean(), ByVal live As Boolean) As String
-        Return BuildFooterData(host, sess, "Alfa", "", "", "", "", Nothing, Build(c, n, ol, ready), live, 2026).PaymentsHtml
+        Return BuildFooterData(host, sess, "Alfa", "", "", "", Nothing, Nothing, Build(c, n, ol, ready), live, 2026).PaymentsHtml
     End Function
     Public Function CardsFlag() As Integer
         Return BrandCards
@@ -65,7 +65,7 @@ End Class
     $p.GenerateInMemory = $true
     $p.CompilerOptions = '/optionInfer+ /optionExplicit+ /optionStrict- /imports:Microsoft.VisualBasic'
     @('System.dll', 'System.Core.dll', 'System.Web.dll') | ForEach-Object { [void]$p.ReferencedAssemblies.Add($_) }
-    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($policy, $links, $brandsText, $code))
+    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource($p, [string[]]@($policy, $links, $social, $brandsText, $code))
     if ($c.Errors.HasErrors) { return ('COMPILAZIONE ' + (($c.Errors | Where-Object { -not $_.IsWarning } | Select-Object -First 3 | ForEach-Object { 'riga ' + $_.Line + ': ' + $_.ErrorText }) -join ' | ')) }
     return [Activator]::CreateInstance($c.CompiledAssembly.GetType('LogoProbe', $true))
 }

@@ -43,6 +43,7 @@ $vb = Read-Repo 'Public/ui/controls/SiteFooter.ascx.vb'
 $policy = Read-Repo 'App_Code/StorefrontCanonicalHostPolicy.vb'
 $ctx = Read-Repo 'App_Code/StorefrontSeoTenantContext.vb'
 $links = Read-Repo 'App_Code/KeepStoreContactLinks.vb'
+$socialText = Read-Repo 'App_Code/KeepStoreFooterSocialPolicy.vb'
 $cartAspx = Read-Repo 'carrello.aspx'
 $paypalState = Read-Repo 'App_Code/PayPalPaymentState.vb'
 
@@ -102,17 +103,17 @@ $region
         Return HasReadyPayPal(Nothing, host)
     End Function
     Public Function Gate(ByVal host As Integer, ByVal sess As Integer, ByVal c As Integer(), ByVal i As Integer(), ByVal o As Integer(), ByVal n As String()) As String
-        Return BuildFooterData(host, sess, "Alfa", "", "", "", "", Nothing, Build(c, i, o, n), False, 2026).PaymentsHtml
+        Return BuildFooterData(host, sess, "Alfa", "", "", "", Nothing, Nothing, Build(c, i, o, n), False, 2026).PaymentsHtml
     End Function
     Public Function GateGw(ByVal host As Integer, ByVal sess As Integer, ByVal c As Integer(), ByVal i As Integer(), ByVal n As String(), ByVal ol As Integer(), ByVal ready As Boolean(), ByVal live As Boolean) As String
-        Return BuildFooterData(host, sess, "Alfa", "", "", "", "", Nothing, BuildGw(c, i, n, ol, ready), live, 2026).PaymentsHtml
+        Return BuildFooterData(host, sess, "Alfa", "", "", "", Nothing, Nothing, BuildGw(c, i, n, ol, ready), live, 2026).PaymentsHtml
     End Function
     Public Function GateNothing(ByVal host As Integer, ByVal sess As Integer) As String
-        Return BuildFooterData(host, sess, "Alfa", "", "", "", "", Nothing, Nothing, True, 2026).PaymentsHtml
+        Return BuildFooterData(host, sess, "Alfa", "", "", "", Nothing, Nothing, Nothing, True, 2026).PaymentsHtml
     End Function
 End Class
 "@
-    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource((New-Params), [string[]]@($policyText, $linksText, $code))
+    $c = (New-Object Microsoft.VisualBasic.VBCodeProvider).CompileAssemblyFromSource((New-Params), [string[]]@($policyText, $linksText, $socialText, $code))
     if ($c.Errors.HasErrors) { return ('COMPILE ' + (($c.Errors | Where-Object { -not $_.IsWarning } | Select-Object -First 3 | ForEach-Object { 'line ' + $_.Line + ': ' + $_.ErrorText }) -join ' | ')) }
     return [Activator]::CreateInstance($c.CompiledAssembly.GetType('PayProbe', $true))
 }
@@ -406,7 +407,7 @@ function Test-Glue([string]$v) {
     }
     if ($v -notmatch 'Dim payPalLive As Boolean = ResolvePayPalLive\(hostCompanyId, payments\)') { return 'LIVE_NOT_RESOLVED_ONCE_BEFORE_THE_CALL' }
     if ([regex]::Matches($v, 'ResolvePayPalLive\(').Count -ne 2) { return 'LIVE_RESOLVED_ELSEWHERE' }
-    if ($v -notmatch 'Dim data As FooterData = BuildFooterData\(hostCompanyId, SessionCompanyId\(\), companyName, logoFileName, phone, email, facebookRaw, legalProfile, payments, payPalLive, DateTime\.Now\.Year\)') { return 'CALL' }
+    if ($v -notmatch 'Dim data As FooterData = BuildFooterData\(hostCompanyId, SessionCompanyId\(\), companyName, logoFileName, phone, email, socialLinks, legalProfile, payments, payPalLive, DateTime\.Now\.Year\)') { return 'CALL' }
     # i metodi si costruiscono SOLO nel ramo consentito (host valido e sessione non di un'altra azienda)
     $m = [regex]::Match($v, '(?s)If IsFooterTenantAllowed\(hostCompanyId, sessionCompanyId\) Then(.*?)Else')
     if (-not $m.Success -or $m.Groups[1].Value.IndexOf('data.PaymentsHtml = BuildFooterPaymentsHtml(payments, hostCompanyId, payPalLive)', [StringComparison]::Ordinal) -lt 0) { return 'NOT_INSIDE_GATE' }
@@ -512,7 +513,7 @@ if (-not $SkipMutations) {
     Dm 'G5_REQUEST_CHECKED_WITHOUT_A_READY_PAYPAL' (Safe { (Test-Glue $x) -ceq 'OK' })
     $x = Mutate-Text $vb 'Return PayPalCheckoutSafetyPolicy.CanUseLiveCheckoutForCompany(HttpContext.Current, hostCompanyId)' 'Return True' 'G6'
     Dm 'G6_REQUEST_NEVER_CHECKED' (Safe { (Test-Glue $x) -ceq 'OK' })
-    $x = Mutate-Text $vb "        Catch`n            Return False`n        End Try`n    End Function`n`n    Private Function ResolveFooterTenant" "        Catch`n            Return True`n        End Try`n    End Function`n`n    Private Function ResolveFooterTenant" 'G7'
+    $x = Mutate-Text $vb "        Catch`n            Return False`n        End Try`n    End Function`n`n    Private Function ResolveFooterSocialLinks" "        Catch`n            Return True`n        End Try`n    End Function`n`n    Private Function ResolveFooterSocialLinks" 'G7'
     Dm 'G7_A_FAILURE_OF_THE_REQUEST_CHECK_NAMES_PAYPAL' (Safe { (Test-Glue $x) -ceq 'OK' })
     $x = Mutate-Text $vb 'Dim payPalLive As Boolean = ResolvePayPalLive(hostCompanyId, payments)' 'Dim payPalLive As Boolean = True' 'G8'
     Dm 'G8_LIVE_ALWAYS_TRUE' (Safe { (Test-Glue $x) -ceq 'OK' })

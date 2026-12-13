@@ -64,6 +64,8 @@ function Render-Footer([string]$source) {
     $t = [regex]::Replace($t, '<asp:Literal ID="litFooterContacts"[^>]*/>', $contacts)
     $t = [regex]::Replace($t, '<asp:Literal ID="litFooterLegal"[^>]*/>', 'Ragione sociale di prova - P.IVA 00000000000'); $t = [regex]::Replace($t, '<asp:Literal ID="litFooterPayments"[^>]*/>', 'Contanti, Bonifico Bancario'); $t = [regex]::Replace($t, '<asp:Literal ID="litFooterPaymentLogos"[^>]*/>', ('<ul class="ks-payment-logos d-flex flex-wrap justify-content-center align-items-center gap-3 mb-0" aria-label="Marchi di prova"><li><img src="' + $pixel + '" alt="Marchio di prova" width="33" height="24" /></li></ul>'))
     $t = [regex]::Replace($t, '<asp:Literal ID="litFooterCopyright"[^>]*/>', 'Copyright di prova')
+    $social = (@('facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'threads', 'pinterest', 'telegram') | ForEach-Object { '<li><a href="https://example.invalid/' + $_ + '" rel="noopener noreferrer" aria-label="' + $_ + '"><span class="ks-social-icon ks-social-icon--' + $_ + '" aria-hidden="true"></span></a></li>' }) -join ''
+    $t = [regex]::Replace($t, '<asp:Literal ID="litFooterSocial"[^>]*/>', $social)
     if ($t.Contains('<asp:') -or $t.Contains('<%')) { throw 'FOOTER_RENDER_LEFT_SERVER_MARKUP' }
     return $t
 }
