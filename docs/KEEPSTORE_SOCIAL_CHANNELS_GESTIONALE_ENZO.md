@@ -648,14 +648,44 @@ I vecchi codici `viber`, `snapchat`, `line`, `vkontakte` restano nelle tabelle m
 1. Germano esegue lo script forward su `taikun` (preflight, forward, verify) e lancia l'allineamento.
 2. Enzo aggiunge le quattro stored (con le righe di `sysparametristored`) e la maschera `frmCanaliSocial`.
 3. Il sito pubblicato continua a funzionare in ogni momento: legge solo colonne che esistono sia prima sia dopo.
-4. Il sito usa i profili nel piede dal task `SOCIAL-CHANNELS-2A` (13/12/2026, sezione 6); piu canali nel pulsante, scelta del canale nella scheda articolo, orari e messaggio iniziale arriveranno con `SOCIAL-CHANNELS-2B`, **NON AVVIATO**: fino ad allora quei campi si possono compilare ma non cambiano il sito.
+4. Il sito usa i profili nel piede dal task `SOCIAL-CHANNELS-2A` e il pulsante di contatto con piu canali e il canale della scheda articolo dal task `SOCIAL-CHANNELS-2B` (13/12/2026, sezione 6).
+5. **Prima di pubblicare `SOCIAL-CHANNELS-2B` su un negozio diverso da `taikun`**: Enzo esegue su quel database, una sola volta, lo script `dati` della sezione 5.8 (il programma di allineamento porta le colonne ma non i dati: senza lo script la spunta Scheda di WhatsApp resta spenta e «Richiedi informazioni» manderebbe alla pagina Contattaci invece che a WhatsApp). Su `taikun` non serve: lo ha gia fatto lo script forward.
+
+### 5.8 Script `dati`: spunta Scheda su WhatsApp (`SOCIAL-CHANNELS-2B`)
+
+Una sola volta per database, subito dopo l'allineamento e prima di pubblicare il sito. Accende **Scheda** (`show_product`) sulle righe WhatsApp abilitate che non ce l'hanno; non tocca nient'altro. Esito atteso: `SOCIAL_CHANNELS_2B_DATI_OK`.
+
+```sql
+-- SOCIAL-CHANNELS-2B (dati). Un solo testo per ogni database, nessuna istruzione USE. Su un database diverso da taikun Enzo cambia SOLO le due righe
+-- dei parametri (nome del database e suo account); lo script si ferma se database o account non sono quelli scritti o se la colonna show_product manca.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_ck_column = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'social_buttons' AND COLUMN_NAME = 'show_product') = 1, 1, 0);
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_ck_column = 1, 'UPDATE social_buttons SET show_product = 1 WHERE `key` = ''whatsapp'' AND enabled = 1 AND show_product = 0', 'SELECT * FROM information_schema.KEEPSTORE_STOP_SOCIAL_BUTTONS_SHOW_PRODUCT_MISSING'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SELECT IF((SELECT COUNT(*) FROM social_buttons WHERE `key` = 'whatsapp' AND enabled = 1 AND show_product = 0) = 0, 'SOCIAL_CHANNELS_2B_DATI_OK', 'STOP: WhatsApp abilitato senza Scheda') AS Esito,
+       (SELECT COUNT(*) FROM social_buttons WHERE `key` = 'whatsapp' AND enabled = 1 AND show_product = 1) AS WhatsAppConScheda;
+SET @ks_s = NULL;
+```
+
+Ritorno indietro: non serve (la spunta si toglie dalla maschera, riga per riga).
 
 ## 6. Che cosa fa il sito con i campi nuovi
 
 **Piede: fatto (`SOCIAL-CHANNELS-2A`, 13/12/2026).** Il piede mostra i profili delle righe con **Abilitato** e **Piede** spuntati, nell'ordine della colonna ordine, solo per questi canali: Facebook, Instagram, TikTok, YouTube, LinkedIn, X, Threads, Pinterest, Telegram (WhatsApp, telefono, SMS, e-mail e collegamento libero non vanno nel piede). Il **Valore** puo essere il nome utente o l'indirizzo completo del profilo (per esempio `https://www.instagram.com/nomeazienda/`): il sito ne prende il nome e ricostruisce l'indirizzo; un valore non valido o di un altro sito non compare. Per Facebook il piede apre `https://www.facebook.com/<valore>`, mentre il pulsante **Prova** della maschera apre la chat `m.me`: per provare il piede usare l'indirizzo della pagina. Il vecchio campo `aziende.facebookLink` e il popup «Seguici su Facebook» non sono piu usati dal sito.
 
-Il resto e il task `SOCIAL-CHANNELS-2B` (NON AVVIATO):
+**Pulsante di contatto e scheda articolo: fatto (`SOCIAL-CHANNELS-2B`, 13/12/2026).**
 
-- **Pulsante di contatto**: con un solo canale resta il pulsante di oggi; con piu canali `show_widget` diventa un piccolo menu (WhatsApp, Telegram, Messenger, telefonata, e-mail) con testo di invito, orari di risposta e messaggio iniziale dell'azienda; rispetto di «Mostra su telefono / computer».
-- **Scheda articolo**: «Richiedi informazioni» sui canali `show_product` (oggi solo WhatsApp).
-- Sempre: azienda dall'indirizzo del sito, mai script di terzi, numeri e nomi validati prima di diventare un collegamento, nessun pulsante nelle pagine di ordine e pagamento.
+- **Pulsante di contatto** (in basso, a destra o a sinistra secondo **Posizione**): compare solo con la regola **Attivo** e almeno una fra **Mostra su telefono** e **Mostra su computer**; mostra le righe con **Abilitato** e **Pulsante** spuntati, nell'ordine della colonna ordine, solo per WhatsApp, Telegram, Messenger (codice `facebook`, apre la chat `m.me`), telefonata (`call`) ed e-mail. Instagram, SMS e gli altri codici non vanno nel pulsante.
+- Con **un solo canale WhatsApp e senza orari** resta il pulsante verde di oggi, che apre subito la chat. In ogni altro caso il pulsante mostra un'icona di messaggio e, toccato, apre un piccolo pannello con il **Testo di invito** come titolo, gli **Orari di risposta** sotto e un rigo per canale (con il **Testo** della riga, se scritto, altrimenti il nome del canale). Il pannello si chiude toccando di nuovo il pulsante, fuori dal pannello o con Esc.
+- **Messaggio iniziale**: il testo che WhatsApp propone al cliente; vuoto = «Buongiorno, vi scrivo dal sito <indirizzo del sito>».
+- **Colore**: colora il cerchio solo se l'icona bianca resta leggibile (contrasto almeno 3:1); un colore troppo chiaro (per esempio `#FF6550`) lascia il verde di oggi. Il pannello resta sempre bianco con testo scuro.
+- **Scheda articolo**: «Richiedi informazioni» e «Chiedi di essere avvisato» usano la **prima** riga con **Abilitato** e **Scheda** spuntati fra WhatsApp ed e-mail (gli unici canali che portano il testo dell'articolo). Senza: «Richiedi informazioni» apre la pagina Contattaci e l'avviso usa l'e-mail dell'azienda, come oggi. La scheda non dipende dalla regola del pulsante.
+- Un codice scritto **due volte** fra le righe abilitate della stessa azienda viene escluso (il sito non sceglie a caso fra due numeri).
+- Sempre: azienda dall'indirizzo del sito, nessuno script esterno, numeri, indirizzi e nomi validati prima di diventare un collegamento, nessun pulsante nelle pagine di ordine e pagamento. Su un database non ancora allineato il sito continua a mostrare il solo pulsante WhatsApp di prima.

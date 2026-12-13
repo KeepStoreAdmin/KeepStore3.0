@@ -15,6 +15,9 @@ Partial Class PageMaster
     Inherits System.Web.UI.MasterPage
     Implements ISeoMaster
 
+    ' SOCIAL-CHANNELS-2B: lato del pulsante di contatto (collegamento o pannello), per spostare il widget di Google dall'altra parte.
+    Private _contactWidgetOnLeft As Boolean
+
     Private Const GenericLoginFailureMessage As String = "Accesso non riuscito. Verifica le credenziali o contatta il supporto."
     Private Const LoginPostRejectionKey As String = "KeepStore.Login.PostOriginRejected"
     Private Const LoginPostErrorHandlerKey As String = "KeepStore.Login.RejectionErrorHandler"
@@ -104,7 +107,7 @@ Partial Class PageMaster
             Dim merchantId As String = KeepStoreGoogleStoreWidgetData.MerchantIdForCompany(tenant.CompanyId)
             If merchantId.Length = 0 Then Return String.Empty
 
-            Dim whatsAppOnLeft As Boolean = lnkWhatsAppContact IsNot Nothing AndAlso lnkWhatsAppContact.Visible AndAlso lnkWhatsAppContact.CssClass.Contains("ks-wa-contact--left")
+            Dim whatsAppOnLeft As Boolean = _contactWidgetOnLeft
             Return KeepStoreGoogleStoreWidget.BuildScript(merchantId, KeepStoreGoogleStoreWidget.PositionFor(whatsAppOnLeft))
         Catch
             Return String.Empty
@@ -340,26 +343,40 @@ Partial Class PageMaster
                path.EndsWith("/password.aspx")
     End Function
 
-    ' PDP-TOOLS-1A: contatto WhatsApp fisso del sito. Si mostra solo se l'azienda dell'host ha un numero valido E la regola del pulsante
-    ' attiva nei dati dell'azienda; mai nelle pagine di ordine e pagamento. Ogni errore lascia il pulsante nascosto.
+    ' PDP-TOOLS-1A + SOCIAL-CHANNELS-2B: pulsante di contatto fisso del sito, dai canali della maschera "Canali social" dell'azienda dell'host
+    ' (regola attiva, canali con la spunta Pulsante, telefono/computer). Un solo canale WhatsApp senza orari = il collegamento diretto di oggi;
+    ' ogni altro caso = pannello con i canali (details/summary, funziona anche senza script). Mai nelle pagine di ordine e pagamento.
+    ' Ogni errore lascia il pulsante nascosto.
     Private Sub BindWhatsAppContact()
         Try
-            If lnkWhatsAppContact Is Nothing Then Return
+            If lnkWhatsAppContact Is Nothing OrElse litContactMenu Is Nothing Then Return
+            litContactMenu.Text = String.Empty
             If IsCheckoutFlowPath(CurrentScriptPathLower()) Then Return
             Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
             If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return
-            Dim channel As ContactChannel = KeepStoreContactChannels.ForCompany(tenant.CompanyId)
-            If channel Is Nothing OrElse Not channel.WidgetEnabled OrElse channel.WhatsAppNumber = "" Then Return
-            Dim href As String = KeepStoreShareLinks.WhatsAppChatUrl(channel.WhatsAppNumber, KeepStoreShareLinks.SiteContactMessage(tenant.CanonicalHost))
-            If href = "" Then Return
-            Dim label As String = If(channel.CallToAction <> "", channel.CallToAction, "Scrivici") & " su WhatsApp"
-            lnkWhatsAppContact.NavigateUrl = href
-            lnkWhatsAppContact.Attributes("aria-label") = label
-            lnkWhatsAppContact.ToolTip = label
-            lnkWhatsAppContact.CssClass = "ks-wa-contact" & If(channel.Position = "left", " ks-wa-contact--left", "")
-            lnkWhatsAppContact.Visible = True
+            Dim model As KeepStoreContactModel = KeepStoreContactWidget.ForCompany(tenant.CompanyId)
+            If model Is Nothing OrElse model.WidgetItems.Count = 0 Then Return
+            If model.IsSingleWhatsApp Then
+                Dim href As String = KeepStoreContactWidgetPolicy.WidgetHref(model.WidgetItems(0), model.WelcomeMessage, tenant.CanonicalHost)
+                If href = "" Then Return
+                Dim label As String = If(model.CallToAction <> "", model.CallToAction, "Scrivici") & " su WhatsApp"
+                lnkWhatsAppContact.NavigateUrl = href
+                lnkWhatsAppContact.Attributes("aria-label") = label
+                lnkWhatsAppContact.ToolTip = label
+                lnkWhatsAppContact.CssClass = "ks-wa-contact" & KeepStoreContactWidgetPolicy.ExtraClasses(model)
+                Dim style As String = KeepStoreContactWidgetPolicy.ColorStyle(model)
+                If style <> "" Then lnkWhatsAppContact.Attributes("style") = style
+                lnkWhatsAppContact.Visible = True
+            Else
+                Dim menu As String = KeepStoreContactWidgetPolicy.MenuHtml(model, tenant.CanonicalHost)
+                If menu = "" Then Return
+                litContactMenu.Text = menu & KeepStoreContactWidgetPolicy.MenuScript
+            End If
+            _contactWidgetOnLeft = (model.Position = "left")
         Catch
             If lnkWhatsAppContact IsNot Nothing Then lnkWhatsAppContact.Visible = False
+            If litContactMenu IsNot Nothing Then litContactMenu.Text = String.Empty
+            _contactWidgetOnLeft = False
         End Try
     End Sub
 

@@ -120,13 +120,20 @@ Public NotInheritable Class KeepStoreFooterSocialPolicy
 
     ' Indirizzo del profilo, ricostruito; stringa vuota se il canale non e ammesso o il valore non e un profilo valido.
     Public Shared Function BuildProfileUrl(ByVal key As String, ByVal value As String) As String
+        Dim name As String = ProfileName(key, value)
+        If name.Length = 0 Then Return String.Empty
+        Return Channels(If(key, String.Empty).Trim().ToLowerInvariant()).UrlStart & name
+    End Function
+
+    ' Nome del profilo validato (dal nome utente o dall'indirizzo del canale); stringa vuota se non valido. Usato anche dal pulsante di contatto (Telegram, Messenger).
+    Public Shared Function ProfileName(ByVal key As String, ByVal value As String) As String
         Dim normalizedKey As String = If(key, String.Empty).Trim().ToLowerInvariant()
         If Not Channels.ContainsKey(normalizedKey) Then Return String.Empty
         Dim channel As Channel = Channels(normalizedKey)
         Dim name As String = ExtractName(channel, If(value, String.Empty).Trim())
         If name.Length = 0 Then Return String.Empty
         If Not channel.NamePattern.IsMatch(name) OrElse Not HasAlphanumeric.IsMatch(name) OrElse name.Contains("..") Then Return String.Empty
-        Return channel.UrlStart & name
+        Return name
     End Function
 
     Private Shared Function ExtractName(ByVal channel As Channel, ByVal value As String) As String

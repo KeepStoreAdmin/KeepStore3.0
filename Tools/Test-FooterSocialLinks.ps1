@@ -185,8 +185,8 @@ $behaviourMutants = @(
     @{ Id = 'M8 nessun ordinamento'; Old = '        sorted.Sort('; New = '        If False Then sorted.Sort(' },
     @{ Id = 'M9 doppioni'; Old = 'OrElse seen.Contains(key) Then Continue For'; New = 'Then Continue For' },
     @{ Id = 'M10 indirizzo non codificato'; Old = 'sb.Append("<li><a href=""").Append(HttpUtility.HtmlAttributeEncode(link.Url))'; New = 'sb.Append("<li><a href=""").Append(link.Url)' },
-    @{ Id = 'M11 valore originale usato'; Old = '        Return channel.UrlStart & name'; New = '        If value.StartsWith("http", StringComparison.OrdinalIgnoreCase) Then Return value.Trim()
-        Return channel.UrlStart & name' }
+    @{ Id = 'M11 valore originale usato'; Old = '        Return Channels(If(key, String.Empty).Trim().ToLowerInvariant()).UrlStart & name'; New = '        If If(value, String.Empty).StartsWith("http", StringComparison.OrdinalIgnoreCase) Then Return value.Trim()
+        Return Channels(If(key, String.Empty).Trim().ToLowerInvariant()).UrlStart & name' }
 )
 $sourceMutants = @(
     @{ Id = 'S1 filtro azienda tolto'; File = 'loader'; Old = 'WHERE company_id=@companyId ORDER BY'; New = 'ORDER BY' },

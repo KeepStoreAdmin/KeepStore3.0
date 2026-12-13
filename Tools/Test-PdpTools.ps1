@@ -67,7 +67,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($bt -notmatch 'StorefrontSeoTenantContext\.Resolve\(HttpContext\.Current\)') { $fail.Add('A5 azienda non risolta dall''host') }
     if ($bt -match 'Session\(|Request\.QueryString|Request\.Form|Request\.Url|MakeAbsoluteUrl') { $fail.Add('A5 strumenti che leggono sessione o richiesta') }
     if ($bt -notmatch 'StorefrontCanonicalHostPolicy\.BuildCanonicalUrl\(tenant, ') { $fail.Add('A5 URL condiviso non canonico') }
-    if ($bt -notmatch 'KeepStoreContactChannels\.ForCompany\(tenant\.CompanyId\)') { $fail.Add('A5 canale non chiesto per l''azienda dell''host') }
+    if ($bt -notmatch 'KeepStoreContactWidget\.ForCompany\(tenant\.CompanyId\)\.ProductChannel') { $fail.Add('A5 canale non chiesto per l''azienda dell''host') }
     if ($bt -notmatch 'phToolShare\.Visible = \(shareUrl <> ""\)') { $fail.Add('A5 condividi visibile senza URL') }
     # A6 link esterni: nuova scheda senza opener
     foreach ($id in 'lnkToolInfo', 'lnkToolNotify') {
@@ -101,7 +101,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($m -notmatch '<asp:HyperLink ID="lnkWhatsAppContact" runat="server" Visible="false" EnableViewState="false" CssClass="ks-wa-contact" Target="_blank" rel="noopener noreferrer"') { $fail.Add('A9 link fisso nel master') }
     $bw = Get-Between $f.mastervb 'Private Sub BindWhatsAppContact' 'End Sub'
     if ($bw -eq '') { $fail.Add('A9 BindWhatsAppContact assente') }
-    if ($bw -notmatch 'If channel Is Nothing OrElse Not channel\.WidgetEnabled OrElse channel\.WhatsAppNumber = "" Then Return') { $fail.Add('A9 pulsante senza controllo della regola') }
+    if ($bw -notmatch 'If model Is Nothing OrElse model\.WidgetItems\.Count = 0 Then Return') { $fail.Add('A9 pulsante senza controllo della regola (la regola e nei canali del pulsante, Test-ContactWidget A4)') }
     if ($bw -notmatch 'StorefrontSeoTenantContext\.Resolve\(HttpContext\.Current\)' -or $bw -match 'Session\(') { $fail.Add('A9 azienda del pulsante non dall''host') }
     if ($bw -notmatch 'If IsCheckoutFlowPath\(CurrentScriptPathLower\(\)\) Then Return') { $fail.Add('A9 pulsante presente nel checkout') }
     $cf = Get-Between $f.mastervb 'Private Shared Function IsCheckoutFlowPath' 'End Function'
@@ -245,14 +245,14 @@ $mutants = @(
     @{ Id = 'M06_NOTIFY_ALWAYS'; File = 'vb'; Old = 'phToolNotify.Visible = unavailable AndAlso notifyHref <> ""'; New = 'phToolNotify.Visible = notifyHref <> ""' },
     @{ Id = 'M07_NOTIFY_STATIC_VISIBLE'; File = 'aspx'; Old = '<asp:PlaceHolder ID="phToolNotify" runat="server" Visible="false">'; New = '<asp:PlaceHolder ID="phToolNotify" runat="server">' },
     @{ Id = 'M08_PROMISE_LABEL'; File = 'aspx'; Old = '<span class="ks-pdp-tool__label">Chiedi di essere avvisato</span>'; New = '<span class="ks-pdp-tool__label">Avvisami</span>' },
-    @{ Id = 'M09_COMPANY_FROM_SESSION'; File = 'vb'; Old = 'KeepStoreContactChannels.ForCompany(tenant.CompanyId)'; New = 'KeepStoreContactChannels.ForCompany(Convert.ToInt32(Session("AziendaID")))' },
+    @{ Id = 'M09_COMPANY_FROM_SESSION'; File = 'vb'; Old = 'KeepStoreContactWidget.ForCompany(tenant.CompanyId)'; New = 'KeepStoreContactWidget.ForCompany(Convert.ToInt32(Session("AziendaID")))' },
     @{ Id = 'M10_REQUEST_HOST_URL'; File = 'vb'; Old = 'StorefrontCanonicalHostPolicy.BuildCanonicalUrl(tenant, '; New = 'MakeAbsoluteUrl(' },
     @{ Id = 'M11_SHARE_WITHOUT_URL'; File = 'vb'; Old = 'phToolShare.Visible = (shareUrl <> "")'; New = 'phToolShare.Visible = True' },
     @{ Id = 'M12_NO_NOOPENER'; File = 'vb'; Old = 'link.Attributes("rel") = "noopener noreferrer"'; New = 'link.Attributes("rel") = "nofollow"' },
     @{ Id = 'M13_MANUFACTURER_UNVALIDATED'; File = 'vb'; Old = 'KeepStoreShareLinks.ExternalUrl(GetRowString(row, "LinkProduttore"))'; New = 'GetRowString(row, "LinkProduttore")' },
     @{ Id = 'M14_MANUFACTURER_ROW_ALWAYS'; File = 'vb'; Old = 'phManufacturerLink.Visible = (manufacturerUrl <> "")'; New = 'phManufacturerLink.Visible = True' },
     @{ Id = 'M15_TOOLS_BEFORE_AVAILABILITY'; File = 'vb'; Old = "BindPdpCartState(_id, currentTcid, True)`r`n        BindProductTools("; New = "BindPdpCartState(_id, currentTcid, True)`r`n        ' BindProductTools(" },
-    @{ Id = 'M16_WIDGET_WITHOUT_RULE'; File = 'mastervb'; Old = 'If channel Is Nothing OrElse Not channel.WidgetEnabled OrElse channel.WhatsAppNumber = "" Then Return'; New = 'If channel Is Nothing OrElse channel.WhatsAppNumber = "" Then Return' },
+    @{ Id = 'M16_WIDGET_WITHOUT_RULE'; File = 'mastervb'; Old = 'If model Is Nothing OrElse model.WidgetItems.Count = 0 Then Return'; New = 'If model Is Nothing Then Return' },
     @{ Id = 'M17_WIDGET_IN_CHECKOUT'; File = 'mastervb'; Old = 'If IsCheckoutFlowPath(CurrentScriptPathLower()) Then Return'; New = '' },
     @{ Id = 'M18_WIDGET_VISIBLE_BY_DEFAULT'; File = 'master'; Old = 'ID="lnkWhatsAppContact" runat="server" Visible="false"'; New = 'ID="lnkWhatsAppContact" runat="server" Visible="true"' },
     @{ Id = 'M19_SUBMIT_BUTTON'; File = 'aspx'; Old = '<button type="button" class="ks-pdp-tool" data-ks-pdp-print>'; New = '<button class="ks-pdp-tool" data-ks-pdp-print>' },

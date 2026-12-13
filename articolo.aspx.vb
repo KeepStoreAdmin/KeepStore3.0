@@ -1894,8 +1894,8 @@ Partial Class articolo
         End Get
     End Property
 
-    ' PDP-TOOLS-1A: strumenti del riquadro d'acquisto. Azienda, indirizzo canonico e contatti vengono dall'identita dell'host; il numero
-    ' WhatsApp dal canale di quella azienda. Nessun valore arriva dall'utente. Senza indirizzo canonico (host non riconosciuto) restano
+    ' PDP-TOOLS-1A: strumenti del riquadro d'acquisto. Azienda, indirizzo canonico e contatti vengono dall'identita dell'host; il canale
+    ' (WhatsApp o e-mail) e il primo con la spunta Scheda della maschera "Canali social" (SOCIAL-CHANNELS-2B). Nessun valore arriva dall'utente. Senza indirizzo canonico (host non riconosciuto) restano
     ' la stampa e il rimando all'assistenza. La richiesta di avviso e un messaggio al negozio, non un'iscrizione: lo dice anche il testo.
     Private Sub BindProductTools(ByVal productName As String, ByVal productCode As String, ByVal priceText As String)
         Dim tenant As StorefrontSeoTenantIdentity = Nothing
@@ -1907,13 +1907,13 @@ Partial Class articolo
 
         Dim shareUrl As String = String.Empty
         Dim supportEmail As String = String.Empty
-        Dim channel As ContactChannel = ContactChannel.None
+        Dim channel As KeepStoreContactItem = Nothing
         If tenant IsNot Nothing Then
             Dim relativePath As String = ResolveUrl("~/articolo.aspx?id=" & _id.ToString(CultureInfo.InvariantCulture) &
                                                     If(_tcidPresent, "&TCid=" & _tcid.ToString(CultureInfo.InvariantCulture), String.Empty))
             shareUrl = KeepStoreShareLinks.ExternalUrl(StorefrontCanonicalHostPolicy.BuildCanonicalUrl(tenant, relativePath))
             supportEmail = If(tenant.SupportEmail, String.Empty)
-            channel = KeepStoreContactChannels.ForCompany(tenant.CompanyId)
+            channel = KeepStoreContactWidget.ForCompany(tenant.CompanyId).ProductChannel
             litPrintCompany.Text = If(tenant.CompanyName, String.Empty)
         End If
         litPrintUrl.Text = shareUrl
@@ -1925,28 +1925,28 @@ Partial Class articolo
         phToolShare.Visible = (shareUrl <> "")
         litShareLinks.Text = KeepStoreShareLinks.ShareLinksHtml(shareUrl, productName)
 
-        ' Richiedi informazioni: WhatsApp con l'articolo nel messaggio, altrimenti la pagina dei contatti.
+        ' Richiedi informazioni: canale della scheda (WhatsApp o e-mail) con l'articolo nel messaggio, altrimenti la pagina dei contatti.
         Dim priceLabel As String = String.Empty
         If _priceDisplayContext IsNot Nothing Then priceLabel = If(_priceDisplayContext.IsVatIncluded, "IVA inclusa", If(_priceDisplayContext.IsVatExcluded, "IVA esclusa", String.Empty))
         Dim infoMessage As String = KeepStoreShareLinks.ProductInfoMessage(productName, productCode, priceText, priceLabel, shareUrl)
-        Dim infoHref As String = If(infoMessage <> "", KeepStoreShareLinks.WhatsAppChatUrl(channel.WhatsAppNumber, infoMessage), String.Empty)
+        Dim infoHref As String = If(infoMessage <> "", ProductChannelHref(channel, "Richiesta informazioni: " & productName, infoMessage), String.Empty)
         If infoHref <> "" Then
             SetExternalToolLink(lnkToolInfo, infoHref)
-            litToolInfoHint.Text = "su WhatsApp"
+            litToolInfoHint.Text = ProductChannelHint(channel)
         Else
             lnkToolInfo.NavigateUrl = ResolveUrl("~/Contattaci.aspx")
             litToolInfoHint.Text = "scrivi all'assistenza"
         End If
 
-        ' Richiesta di avviso: solo se l'articolo non e disponibile; WhatsApp, altrimenti e-mail dell'azienda; senza recapiti non si mostra.
+        ' Richiesta di avviso: solo se l'articolo non e disponibile; canale della scheda, altrimenti e-mail dell'azienda; senza recapiti non si mostra.
         Dim unavailable As Boolean = (_pdpStructuredAvailability IsNot Nothing AndAlso Not _pdpStructuredAvailability.IsAvailable)
         Dim incoming As Boolean = (unavailable AndAlso _pdpStructuredAvailability.IncomingQty > 0D)
         Dim notifyHref As String = String.Empty
         Dim notifyChannel As String = String.Empty
         Dim notifyMessage As String = KeepStoreShareLinks.ProductAvailabilityMessage(productName, productCode, shareUrl, incoming)
         If unavailable AndAlso notifyMessage <> "" Then
-            notifyHref = KeepStoreShareLinks.WhatsAppChatUrl(channel.WhatsAppNumber, notifyMessage)
-            notifyChannel = "su WhatsApp"
+            notifyHref = ProductChannelHref(channel, "Richiesta di avviso: " & productName, notifyMessage)
+            notifyChannel = ProductChannelHint(channel)
             If notifyHref = "" AndAlso supportEmail.Trim() <> "" Then
                 notifyHref = KeepStoreShareLinks.MailShareHref(supportEmail, "Richiesta di avviso: " & productName, notifyMessage)
                 notifyChannel = "per e-mail"
@@ -1959,6 +1959,19 @@ Partial Class articolo
             lnkToolNotify.ToolTip = "La richiesta arriva al negozio: non è un avviso automatico."
         End If
     End Sub
+
+    ' SOCIAL-CHANNELS-2B: indirizzo del canale della scheda con il testo dell'articolo (WhatsApp: messaggio; e-mail: oggetto e testo). Nessun canale = "".
+    Private Shared Function ProductChannelHref(ByVal channel As KeepStoreContactItem, ByVal subject As String, ByVal message As String) As String
+        If channel Is Nothing Then Return String.Empty
+        If channel.Key = "whatsapp" Then Return KeepStoreShareLinks.WhatsAppChatUrl(channel.Target, message)
+        If channel.Key = "email" Then Return KeepStoreShareLinks.MailShareHref(channel.Target, subject, message)
+        Return String.Empty
+    End Function
+
+    Private Shared Function ProductChannelHint(ByVal channel As KeepStoreContactItem) As String
+        If channel IsNot Nothing AndAlso channel.Key = "email" Then Return "per e-mail"
+        Return "su WhatsApp"
+    End Function
 
     ' Collegamento verso un altro sito: nuova scheda senza accesso alla pagina di partenza. Un mailto: resta nella scheda corrente.
     Private Shared Sub SetExternalToolLink(ByVal link As HyperLink, ByVal href As String)

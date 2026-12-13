@@ -1,0 +1,126 @@
+/* SOCIAL-CHANNELS-2B - pulsante di contatto fisso con piu canali (vedi App_Code/KeepStoreContactWidgetPolicy.vb).
+ * Il contenitore porta la classe .ks-wa-contact: posizione, angolo, livello, stampa, banner dei cookie e barra d'acquisto restano quelli di ks-ui.css,
+ * ks-consent.css e product-ui.css. Qui solo il colore dell'azienda, la visibilita telefono/computer, le icone e il pannello che si apre sopra il cerchio. */
+.ks-wa-contact.ks-contact--colored {
+  background: var(--ks-contact-color, #128C7E);
+}
+.ks-wa-contact.ks-contact--colored:hover {
+  background: var(--ks-contact-color, #128C7E);
+  filter: brightness(0.88);
+}
+@media (max-width: 991.98px) {
+  .ks-wa-contact.ks-contact--hide-mobile { display: none !important; }
+}
+@media (min-width: 992px) {
+  .ks-wa-contact.ks-contact--hide-desktop { display: none !important; }
+}
+
+.ks-contact-icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.ks-contact-icon--chat { -webkit-mask-image: url("../../images/social/chat.svg"); mask-image: url("../../images/social/chat.svg"); }
+.ks-contact-icon--whatsapp { -webkit-mask-image: url("../../images/social/whatsapp.svg"); mask-image: url("../../images/social/whatsapp.svg"); }
+.ks-contact-icon--telegram { -webkit-mask-image: url("../../images/social/telegram.svg"); mask-image: url("../../images/social/telegram.svg"); }
+.ks-contact-icon--messenger { -webkit-mask-image: url("../../images/social/messenger.svg"); mask-image: url("../../images/social/messenger.svg"); }
+.ks-contact-icon--phone { -webkit-mask-image: url("../../images/social/phone.svg"); mask-image: url("../../images/social/phone.svg"); }
+.ks-contact-icon--email { -webkit-mask-image: url("../../images/social/email.svg"); mask-image: url("../../images/social/email.svg"); }
+
+/* Il cerchio e il summary: tutto il cerchio e cliccabile, nessun triangolino. */
+.ks-contact-menu > .ks-contact-menu__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+.ks-contact-menu > .ks-contact-menu__toggle::-webkit-details-marker { display: none; }
+.ks-contact-menu > .ks-contact-menu__toggle::marker { content: ""; }
+.ks-contact-menu > .ks-contact-menu__toggle:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #111;
+}
+/* Nel pannello il passaggio del mouse scurisce solo il cerchio (il filtro sul contenitore scurirebbe anche il pannello). */
+.ks-wa-contact.ks-contact-menu:hover { filter: none; }
+.ks-contact-menu[open]:hover { transform: none; }
+.ks-contact-menu > .ks-contact-menu__toggle:hover { background: rgba(0, 0, 0, 0.14); }
+
+/* Pannello: sopra il cerchio, mai oltre lo schermo (altezza massima e scorrimento), testo scuro su bianco (il colore dell'azienda non va sul testo). */
+.ks-contact-menu__panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(280px, calc(100vw - 26px));
+  max-height: min(60vh, 360px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 12px;
+  background: #fff;
+  color: #1a1a1a;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  text-align: left;
+}
+.ks-wa-contact--left .ks-contact-menu__panel {
+  right: auto;
+  left: 0;
+}
+.ks-contact-menu__title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ks-contact-menu__hours {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #4a4a4a;
+  overflow-wrap: anywhere;
+}
+.ks-contact-menu__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ks-contact-menu__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: #1a1a1a;
+  font-size: 15px;
+  line-height: 1.25;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ks-contact-menu__link:hover,
+.ks-contact-menu__link:focus-visible {
+  background: #f1f1f1;
+  color: #1a1a1a;
+}
+.ks-contact-menu__link:focus-visible {
+  outline: 2px solid #1a1a1a;
+  outline-offset: 0;
+}
+.ks-contact-menu__link .ks-contact-icon {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+}
