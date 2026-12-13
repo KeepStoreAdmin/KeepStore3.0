@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## PAYPAL-WEBHOOK-CAPTURE-EVENT-1A — 13/12/2026 — RUNTIME (webhook PayPal: eventi di capture senza payee)
+
+**Esito: A (SOURCE). Livello L, area pagamenti.** Il webhook ora riconcilia gli eventi `PAYMENT.CAPTURE.*` degli ordini con documento e senza tentativo pay-first: rilegge l'ordine su PayPal, lo valida in modo stretto e applica lo stato letto, non quello dell'evento.
+**Causa.** PayPal non mette il `payee` nella risorsa della capture: il confronto col tentativo dava sempre `409 EVENT_MISMATCH`.
+**Revisioni.** ChatGPT (`xhigh`) e Claude Opus eseguite. Accolti: GET indietro o capture non visibile = 503 senza consumare l'evento; `payee` presente ma errato = 409. Scartati per questo task: ramo pay-first (mandato), corsa dell'ordine non ancora salvato. Gate: PASS.
+**Prove.** `Test-PayPalWebhookFlow` 75/75 (13 rossi prima), 5 mutazioni tutte uccise, suite PayPal correlate, gate sorgente e CI.
+**Limiti e residuo (NON AVVIATO).** Forma reale di evento e ordine non provabile senza un pagamento vero (in caso di differenze non scrive nulla). Pay-first invariato (PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A). Nessuna e-mail se un ordine pay-first e completato dal ricontrollo; 500 ripetuto su doppio incasso; rimborsi non gestiti. **Da pubblicare:** `paypalwebhook.aspx.vb`. CONSEGNA SERVER SOSPESA.
+
 ## GESTIONALE-CANALI-SOCIAL-1A — 13/12/2026 — GESTIONALE (maschera Canali social: guida, Prova e controlli)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1).** Su autorizzazione del PO (13/12/2026) per la sola maschera `frmCanaliSocial`: guida «Come si usa questa schermata» con legenda, pulsante Aiuto, nota sull'azienda, Prova e controllo del numero WhatsApp con le stesse regole del sito, avviso del colore troppo chiaro, suggerimenti di campi e colonne. Nessuna query, tabella o altra maschera cambiate.

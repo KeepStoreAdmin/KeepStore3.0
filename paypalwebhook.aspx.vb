@@ -87,6 +87,13 @@ Partial Class paypalwebhook
             Return
         End If
 
+        ' Ordine con documento e senza tentativo (intent CAPTURE): PayPal non mette il payee nella risorsa della capture, quindi l'evento non e la prova.
+        If payFirstAttempt Is Nothing Then
+            ReconcileCaptureEvent(tx, cfg, eventId, orderId, BuildSnapshot(resource, orderId, captureId, eventType), resource)
+            raw = String.Empty
+            Return
+        End If
+
         Dim snapshot As PayPalOrderSnapshot = BuildSnapshot(resource, orderId, captureId, eventType)
         Dim captureDoc As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForPayment(tx.DocumentiId)
         If Not MatchesTransaction(tx, cfg, captureDoc, snapshot) Then Finish(409, "EVENT_MISMATCH") : Return
@@ -128,6 +135,41 @@ Partial Class paypalwebhook
         If Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, authoritative, eventId) Then Finish(500, "STATE_UPDATE_FAILED") : Return
         Finish(200, "OK")
     End Sub
+
+    ' L'evento (firmato) dice solo quale ordine e quale capture guardare: lo stato si applica dall'ordine riletto su PayPal e validato come per ORDER.APPROVED.
+    ' Ogni risposta diversa da 200 non scrive nulla e non consuma l'evento: PayPal lo rimanda.
+    Private Sub ReconcileCaptureEvent(ByVal tx As PayPalCheckoutTransactionInfo,
+                                      ByVal cfg As PayPalCheckoutConfig,
+                                      ByVal eventId As String,
+                                      ByVal orderId As String,
+                                      ByVal announced As PayPalOrderSnapshot,
+                                      ByVal resource As IDictionary(Of String, Object))
+        Dim doc As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForPayment(tx.DocumentiId)
+        If Not MatchesIdentity(tx, cfg, doc) OrElse orderId <> tx.PayPalOrderId OrElse
+           Not PayPalOrdersV2Client.HasMatchingCapture(announced, tx.Importo, tx.Valuta) OrElse ContradictsPayee(tx, resource) Then Finish(409, "EVENT_MISMATCH") : Return
+        Dim client As New PayPalOrdersV2Client(cfg)
+        Dim details As PayPalOrdersV2Result = client.GetOrder(tx.PayPalOrderId)
+        If details Is Nothing OrElse Not details.Success OrElse details.Snapshot Is Nothing Then Finish(503, "ORDER_UNAVAILABLE") : Return
+        Dim authoritative As PayPalOrderSnapshot = details.Snapshot
+        Dim reason As String = PayPalOrdersV2Client.CheckOrderAgainstAttempt(doc, cfg, tx.PayPalOrderId, authoritative, tx.Importo, tx.Valuta)
+        ' "CAPTURE" con zero capture e una lettura ancora incompleta (ordine COMPLETED senza capture visibile), non un ordine sbagliato.
+        If reason.Length > 0 AndAlso Not (reason = "CAPTURE" AndAlso authoritative.CaptureCount = 0) Then Finish(409, "ORDER_MISMATCH_" & reason) : Return
+        If authoritative.CaptureCount = 0 Then Finish(503, "CAPTURE_NOT_VISIBLE") : Return
+        If Not String.Equals(authoritative.CaptureId, announced.CaptureId, StringComparison.Ordinal) Then Finish(409, "CAPTURE_ID_MISMATCH") : Return
+        ' PayPal ancora indietro rispetto all'evento (esito annunciato, ordine ancora in attesa): si riprova piu tardi.
+        If String.Equals(authoritative.CaptureStatus, "PENDING", StringComparison.OrdinalIgnoreCase) AndAlso announced.CaptureStatus <> "PENDING" Then Finish(503, "CAPTURE_STILL_PENDING") : Return
+        If Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, authoritative, eventId) Then Finish(500, "STATE_UPDATE_FAILED") : Return
+        Finish(200, "OK")
+    End Sub
+
+    ' Nell'evento il payee di norma manca (ammesso); se c'e, anche vuoto o non leggibile, deve coincidere con quello del tentativo.
+    Private Shared Function ContradictsPayee(ByVal tx As PayPalCheckoutTransactionInfo, ByVal resource As IDictionary(Of String, Object)) As Boolean
+        If Not resource.ContainsKey("payee") Then Return False
+        Dim payee As IDictionary(Of String, Object) = ReadDictionary(resource, "payee")
+        If payee Is Nothing Then Return True
+        Return (payee.ContainsKey("email_address") AndAlso Not String.Equals(ReadString(payee, "email_address"), tx.PayeeEmail, StringComparison.OrdinalIgnoreCase)) OrElse
+               (payee.ContainsKey("merchant_id") AndAlso Not String.Equals(ReadString(payee, "merchant_id"), tx.MerchantId, StringComparison.Ordinal))
+    End Function
 
     Private Shared Function IsSupportedEvent(ByVal eventType As String) As Boolean
         Return eventType = "CHECKOUT.ORDER.APPROVED" OrElse eventType = "CHECKOUT.PAYMENT-APPROVAL.REVERSED" OrElse
@@ -176,19 +218,25 @@ Partial Class paypalwebhook
             .PayeeEmail = ReadString(payee, "email_address"), .MerchantId = ReadString(payee, "merchant_id")}
     End Function
 
-    Private Shared Function MatchesTransaction(ByVal tx As PayPalCheckoutTransactionInfo, ByVal cfg As PayPalCheckoutConfig,
-                                               ByVal doc As PayPalPaymentDocumentInfo, ByVal snapshot As PayPalOrderSnapshot) As Boolean
+    ' Documento, azienda, metodo, totale e configurazione coerenti con il tentativo.
+    Private Shared Function MatchesIdentity(ByVal tx As PayPalCheckoutTransactionInfo, ByVal cfg As PayPalCheckoutConfig,
+                                            ByVal doc As PayPalPaymentDocumentInfo) As Boolean
         Return tx IsNot Nothing AndAlso cfg IsNot Nothing AndAlso doc IsNot Nothing AndAlso doc.Exists AndAlso
             doc.DocumentId = tx.DocumentiId AndAlso doc.AziendeId = tx.AziendeId AndAlso
             doc.PagamentiTipoId = tx.PagamentiTipoId AndAlso
             Math.Round(doc.TotalDocument, 2, MidpointRounding.AwayFromZero) = tx.Importo AndAlso
-            snapshot IsNot Nothing AndAlso snapshot.OrderId = tx.PayPalOrderId AndAlso
-            PayPalOrdersV2Client.HasMatchingCapture(snapshot, tx.Importo, tx.Valuta) AndAlso
-            String.Equals(snapshot.PayeeEmail, tx.PayeeEmail, StringComparison.OrdinalIgnoreCase) AndAlso
-            String.Equals(snapshot.MerchantId, tx.MerchantId, StringComparison.Ordinal) AndAlso
             cfg.AziendeId = tx.AziendeId AndAlso cfg.PagamentiTipoId = tx.PagamentiTipoId AndAlso
             String.Equals(cfg.PayeeEmail, tx.PayeeEmail, StringComparison.OrdinalIgnoreCase) AndAlso
             String.Equals(cfg.MerchantId, tx.MerchantId, StringComparison.Ordinal)
+    End Function
+
+    Private Shared Function MatchesTransaction(ByVal tx As PayPalCheckoutTransactionInfo, ByVal cfg As PayPalCheckoutConfig,
+                                               ByVal doc As PayPalPaymentDocumentInfo, ByVal snapshot As PayPalOrderSnapshot) As Boolean
+        Return MatchesIdentity(tx, cfg, doc) AndAlso
+            snapshot IsNot Nothing AndAlso snapshot.OrderId = tx.PayPalOrderId AndAlso
+            PayPalOrdersV2Client.HasMatchingCapture(snapshot, tx.Importo, tx.Valuta) AndAlso
+            String.Equals(snapshot.PayeeEmail, tx.PayeeEmail, StringComparison.OrdinalIgnoreCase) AndAlso
+            String.Equals(snapshot.MerchantId, tx.MerchantId, StringComparison.Ordinal)
     End Function
 
     Private Shared Function ReadDictionary(ByVal data As IDictionary(Of String, Object), ByVal key As String) As IDictionary(Of String, Object)

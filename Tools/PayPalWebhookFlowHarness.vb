@@ -191,7 +191,7 @@ Public Class WebhookFlowHost
                   State(1006).Paid = 1 AndAlso State(1006).Events = 2, laterCompleted)
             Dim lateDenied As WebhookReply = Post(CaptureEvent("EVENT-LAB-LATE-DENIED", 1006, "DENIED"))
             Check("late_denied_monotonic", lateDenied.Status = 200 AndAlso State(1006).TransactionState = "COMPLETED" AndAlso
-                  State(1006).Paid = 1 AndAlso State(1006).Events = 2, lateDenied)
+                  State(1006).Paid = 1 AndAlso State(1006).Events = 3, lateDenied)
             Dim paidBeforeReversal As WebhookLabState = State(1006)
             Dim captureBeforeReversal As String = PayPalCheckoutRepository.LoadTransactionForDocument(1006).PayPalCaptureId
             priorCaptures = WebhookFakeTransport.CaptureCalls
@@ -204,13 +204,13 @@ Public Class WebhookFlowHost
                   paidAfterReversal.Paid = paidBeforeReversal.Paid AndAlso
                   paidAfterReversal.PaymentState = paidBeforeReversal.PaymentState AndAlso
                   paidAfterReversal.DocumentMarker = paidBeforeReversal.DocumentMarker AndAlso
-                  paidAfterReversal.TransactionState = "COMPLETED" AndAlso paidAfterReversal.Events = 2 AndAlso
+                  paidAfterReversal.TransactionState = "COMPLETED" AndAlso paidAfterReversal.Events = 3 AndAlso
                   PayPalCheckoutRepository.LoadTransactionForDocument(1006).PayPalCaptureId = captureBeforeReversal AndAlso
                   WebhookFakeTransport.CaptureCalls = priorCaptures, lateReversed)
 
             InsertFixture(1007, 1)
             Dim denied As WebhookReply = Post(CaptureEvent("EVENT-LAB-DENIED", 1007, "DENIED"))
-            Check("capture_denied", denied.Status = 200 AndAlso State(1007).TransactionState = "DENIED" AndAlso
+            Check("capture_denied", denied.Status = 200 AndAlso State(1007).TransactionState = "DECLINED" AndAlso
                   State(1007).Paid = 0 AndAlso State(1007).Events = 1, denied)
             InsertFixture(1008, 1)
             priorCaptures = WebhookFakeTransport.CaptureCalls
@@ -404,6 +404,7 @@ Public Class WebhookFlowHost
             Dim applyRecovered As WebhookReply = Post(applyRetryEvent)
             Check("transient_apply_same_event_recovered", applyRecovered.Status = 200 AndAlso State(1022).Paid = 1 AndAlso
                   State(1022).Events = 1 AndAlso State(1022).TransactionState = "COMPLETED", applyRecovered)
+            VerifyCaptureEventsAgainstOrder()
             Return String.Join(Environment.NewLine, _lines.ToArray()) & Environment.NewLine &
                 "WEBHOOK_FLOW_TOTAL=" & _lines.Count.ToString(CultureInfo.InvariantCulture) & Environment.NewLine &
                 "WEBHOOK_FLOW_FAILED_COUNT=" & _failures.ToString(CultureInfo.InvariantCulture) & Environment.NewLine &
@@ -413,6 +414,114 @@ Public Class WebhookFlowHost
             PayPalOrdersV2Client.WebhookHarnessTransportFactory = Nothing
             DropLabDatabase()
         End Try
+    End Function
+
+    ' PAYPAL-WEBHOOK-CAPTURE-EVENT-1A: l'evento senza payee si riconcilia solo rileggendo l'ordine su PayPal.
+    Private Sub VerifyCaptureEventsAgainstOrder()
+        InsertFixture(1030, 1)
+        Dim reads As Integer = WebhookFakeTransport.GetCalls
+        Dim captures As Integer = WebhookFakeTransport.CaptureCalls
+        Dim official As WebhookReply = Post(OfficialEvent("EVENT-W-OFFICIAL", 1030, "COMPLETED"))
+        Observe("official_event_without_payee_reconciles", official.Status = 200 AndAlso State(1030).Paid = 1 AndAlso
+                State(1030).TransactionState = "COMPLETED" AndAlso State(1030).Events = 1 AndAlso
+                State(1030).DocumentMarker = PayPalPaymentState.BuildCaptureMarker("CAPTURE-LAB-1030") AndAlso
+                WebhookFakeTransport.GetCalls = reads + 1 AndAlso WebhookFakeTransport.CaptureCalls = captures, official)
+
+        InsertFixture(1031, 1)
+        reads = WebhookFakeTransport.GetCalls
+        Dim amount As WebhookReply = Post(OfficialEvent("EVENT-W-AMOUNT", 1031, "COMPLETED", "99.99"))
+        Observe("official_event_wrong_amount_refused", amount.Status = 409 AndAlso NothingApplied(1031) AndAlso
+                WebhookFakeTransport.GetCalls = reads, amount)
+
+        InsertFixture(1032, 1)
+        Remote(1032).CaptureId = "CAPTURE-OTHER-1032"
+        Dim otherCapture As WebhookReply = Post(OfficialEvent("EVENT-W-CAPTURE-ID", 1032, "COMPLETED"))
+        Observe("order_with_other_capture_refused", otherCapture.Status = 409 AndAlso NothingApplied(1032), otherCapture)
+
+        InsertFixture(1033, 1)
+        Remote(1033).Payee = "wrong@example.invalid"
+        Dim otherPayee As WebhookReply = Post(OfficialEvent("EVENT-W-PAYEE", 1033, "COMPLETED"))
+        Observe("order_with_other_payee_refused", otherPayee.Status = 409 AndAlso NothingApplied(1033), otherPayee)
+
+        InsertFixture(1034, 1)
+        Remote(1034).Merchant = "MERCHANT_B"
+        Dim otherMerchant As WebhookReply = Post(OfficialEvent("EVENT-W-MERCHANT", 1034, "COMPLETED"))
+        Observe("order_with_other_merchant_refused", otherMerchant.Status = 409 AndAlso NothingApplied(1034), otherMerchant)
+
+        InsertFixture(1035, 1)
+        Remote(1035).CustomId = "KS-DOC-2-1035"
+        Dim otherTenant As WebhookReply = Post(OfficialEvent("EVENT-W-TENANT", 1035, "COMPLETED"))
+        Observe("order_of_other_company_refused", otherTenant.Status = 409 AndAlso NothingApplied(1035), otherTenant)
+
+        InsertFixture(1036, 1)
+        Dim readRetry As String = OfficialEvent("EVENT-W-GET-RETRY", 1036, "COMPLETED")
+        WebhookFakeTransport.GetFailure = True
+        Dim unread As WebhookReply = Post(readRetry)
+        WebhookFakeTransport.GetFailure = False
+        Observe("order_unreadable_is_retried", unread.Status = 503 AndAlso NothingApplied(1036), unread)
+        Dim read As WebhookReply = Post(readRetry)
+        Observe("order_unreadable_then_reconciled", read.Status = 200 AndAlso State(1036).Paid = 1 AndAlso State(1036).Events = 1, read)
+
+        InsertFixture(1037, 1)
+        Remote(1037).CaptureStatus = "PENDING"
+        Dim early As String = OfficialEvent("EVENT-W-BEHIND", 1037, "COMPLETED")
+        Dim behind As WebhookReply = Post(early)
+        Observe("completed_event_with_pending_order_is_retried", behind.Status = 503 AndAlso NothingApplied(1037), behind)
+        Remote(1037)
+        Dim caughtUp As WebhookReply = Post(early)
+        Observe("completed_event_applied_when_order_catches_up", caughtUp.Status = 200 AndAlso State(1037).Paid = 1 AndAlso
+                State(1037).Events = 1, caughtUp)
+
+        InsertFixture(1038, 1)
+        Remote(1038).CaptureStatus = "PENDING"
+        Dim deniedEarly As WebhookReply = Post(OfficialEvent("EVENT-W-DENIED-BEHIND", 1038, "DENIED"))
+        Observe("denied_event_with_pending_order_is_retried", deniedEarly.Status = 503 AndAlso NothingApplied(1038), deniedEarly)
+
+        InsertFixture(1039, 1)
+        Remote(1039)
+        Dim late As WebhookReply = Post(OfficialEvent("EVENT-W-LATE-PENDING", 1039, "PENDING"))
+        Observe("pending_event_takes_completed_order", late.Status = 200 AndAlso State(1039).Paid = 1 AndAlso
+                State(1039).TransactionState = "COMPLETED", late)
+
+        InsertFixture(1040, 1)
+        Dim declined As WebhookReply = Post(OfficialEvent("EVENT-W-DECLINED", 1040, "DENIED"))
+        Observe("denied_event_takes_declined_order", declined.Status = 200 AndAlso State(1040).Paid = 0 AndAlso
+                State(1040).PaymentState = 3 AndAlso State(1040).TransactionState = "DECLINED", declined)
+
+        InsertFixture(1041, 1)
+        Remote(1041).CaptureStatus = Nothing
+        Dim invisible As WebhookReply = Post(OfficialEvent("EVENT-W-NO-CAPTURE", 1041, "COMPLETED"))
+        Observe("completed_order_without_capture_is_retried", invisible.Status = 503 AndAlso NothingApplied(1041), invisible)
+
+        InsertFixture(1042, 1)
+        Dim approvedOnly As WebhookRemoteOrder = Remote(1042)
+        approvedOnly.CaptureStatus = Nothing
+        approvedOnly.OrderStatus = "APPROVED"
+        Dim notYet As WebhookReply = Post(OfficialEvent("EVENT-W-APPROVED-ONLY", 1042, "COMPLETED"))
+        Observe("approved_order_without_capture_is_retried", notYet.Status = 503 AndAlso NothingApplied(1042), notYet)
+
+        InsertFixture(1043, 1)
+        Remote(1043).CaptureStatus = "REFUNDED"
+        Dim refunded As WebhookReply = Post(OfficialEvent("EVENT-W-REFUNDED", 1043, "COMPLETED"))
+        Observe("refunded_capture_is_not_applied", refunded.Status = 409 AndAlso NothingApplied(1043), refunded)
+
+        InsertFixture(1044, 1)
+        Remote(1044).Intent = "AUTHORIZE"
+        Dim authorizeOrder As WebhookReply = Post(OfficialEvent("EVENT-W-INTENT", 1044, "COMPLETED"))
+        Observe("authorize_order_without_attempt_refused", authorizeOrder.Status = 409 AndAlso NothingApplied(1044), authorizeOrder)
+
+        ' Ordine con tentativo pay-first: il ramo resta quello di prima (evento senza payee rifiutato, nessuna rilettura).
+        InsertFixture(1045, 1)
+        Execute("INSERT INTO paypal_checkout_tentativi (AttemptKey,AziendeId,LoginId,UtentiId,PagamentiTipoId,PayPalAccountId,DatabaseScopeKey,DraftRequestId,PayloadFingerprint,DraftExpiresAt,TentativoNo,CurrentSlot,Stato,Importo,Valuta,PayeeEmail,MerchantId,CreateRequestId,AuthorizeRequestId,CaptureRequestId,VoidRequestId,PayPalOrderId,PayPalAuthorizationId,DocumentiId) VALUES ('00000000000000000000000000001045',1,501,101,19,1,'KS_WEBHOOK_LAB','00000000000000000000000000001045','LAB',CURRENT_TIMESTAMP,1,1,'CAPTURING',12.34,'EUR','a@example.invalid','MERCHANT_A','PF-CREATE-1045','PF-AUTH-1045','PF-CAPTURE-1045','PF-VOID-1045','ORDER-LAB-1045','AUTH-LAB-1045',1045)")
+        reads = WebhookFakeTransport.GetCalls
+        Dim payFirst As WebhookReply = Post(OfficialEvent("EVENT-W-PAY-FIRST", 1045, "COMPLETED"))
+        Observe("pay_first_order_keeps_previous_rule", payFirst.Status = 409 AndAlso NothingApplied(1045) AndAlso
+                WebhookFakeTransport.GetCalls = reads, payFirst)
+    End Sub
+
+    Private Function NothingApplied(ByVal docId As Integer) As Boolean
+        Dim current As WebhookLabState = State(docId)
+        Return current.Paid = 0 AndAlso current.Events = 0 AndAlso current.TransactionState = "CREATED"
     End Function
 
     Private Sub VerifyIsolatedDatabase()
@@ -614,7 +723,35 @@ Public Class WebhookFlowHost
         Dim payload As New Dictionary(Of String, Object) From {
             {"id", eventId}, {"event_type", "PAYMENT.CAPTURE." & state}, {"resource", resource}
         }
+        SyncLock WebhookFakeTransport.RemoteOrders
+            Dim known As WebhookRemoteOrder = Nothing
+            If Not WebhookFakeTransport.RemoteOrders.TryGetValue(docId, known) OrElse
+               (Not known.Explicit AndAlso known.CaptureStatus <> "COMPLETED") Then
+                Dim seen As WebhookRemoteOrder = WebhookFakeTransport.DefaultRemote(docId)
+                seen.CaptureStatus = If(state = "DENIED", "DECLINED", state)
+                WebhookFakeTransport.RemoteOrders(docId) = seen
+            End If
+        End SyncLock
         Return _serializer.Serialize(payload)
+    End Function
+
+    ' Forma documentata dell'evento di capture: nessun payee (PayPal non lo mette nella risorsa della capture).
+    Private Function OfficialEvent(ByVal eventId As String, ByVal docId As Integer, ByVal state As String,
+                                   Optional ByVal amount As String = "12.34") As String
+        Dim payload As IDictionary(Of String, Object) =
+            CType(_serializer.DeserializeObject(CaptureEvent(eventId, docId, state, amount)), IDictionary(Of String, Object))
+        CType(payload("resource"), IDictionary(Of String, Object)).Remove("payee")
+        Return _serializer.Serialize(payload)
+    End Function
+
+    ' Dice che cosa risponde PayPal al GET, qualunque cosa porti l'evento.
+    Private Function Remote(ByVal docId As Integer) As WebhookRemoteOrder
+        Dim order As WebhookRemoteOrder = WebhookFakeTransport.DefaultRemote(docId)
+        order.Explicit = True
+        SyncLock WebhookFakeTransport.RemoteOrders
+            WebhookFakeTransport.RemoteOrders(docId) = order
+        End SyncLock
+        Return order
     End Function
 
     Private Function ApprovedEvent(ByVal eventId As String, ByVal docId As Integer) As String
@@ -800,8 +937,30 @@ Public Class WebhookWorkerRequest
     End Sub
 End Class
 
+' Ordine come lo vede PayPal quando lo si rilegge: e separato dall'evento. L'evento non e la prova, il GET si.
+Public Class WebhookRemoteOrder
+    Public Property Explicit As Boolean
+    Public Property OrderStatus As String = "COMPLETED"
+    Public Property Intent As String = "CAPTURE"
+    Public Property CaptureStatus As String
+    Public Property CaptureId As String
+    Public Property Payee As String
+    Public Property Merchant As String
+    Public Property CustomId As String
+End Class
+
 Public Class WebhookFakeTransport
     Implements IPayPalHttpTransport
+
+    Public Shared ReadOnly RemoteOrders As New Dictionary(Of Integer, WebhookRemoteOrder)()
+
+    Public Shared Function DefaultRemote(ByVal docId As Integer) As WebhookRemoteOrder
+        Dim company As String = If(docId < 2000, "A", "B")
+        Return New WebhookRemoteOrder With {
+            .CaptureStatus = "COMPLETED", .CaptureId = "CAPTURE-LAB-" & docId,
+            .Payee = If(company = "A", "a@example.invalid", "b@example.invalid"), .Merchant = "MERCHANT_" & company,
+            .CustomId = "KS-DOC-" & If(company = "A", 1, 2) & "-" & docId}
+    End Function
 
     Public Shared TotalCalls As Integer
     Public Shared VerifyCalls As Integer
@@ -895,6 +1054,11 @@ Public Class WebhookFakeTransport
         Dim company As String = If(docId < 2000, "A", "B")
         Dim companyId As Integer = If(company = "A", 1, 2)
         Dim orderId As String = "ORDER-LAB-" & docId.ToString(CultureInfo.InvariantCulture)
+        Dim remote As WebhookRemoteOrder = Nothing
+        SyncLock RemoteOrders
+            RemoteOrders.TryGetValue(docId, remote)
+        End SyncLock
+        If remote IsNot Nothing Then Return RemoteRepresentation(docId, remote)
         Dim unit As New Dictionary(Of String, Object) From {
             {"reference_id", "KS-" & companyId & "-" & docId},
             {"custom_id", "KS-DOC-" & companyId & "-" & docId},
@@ -914,6 +1078,29 @@ Public Class WebhookFakeTransport
         Dim root As New Dictionary(Of String, Object) From {
             {"id", orderId}, {"status", If(captured, "COMPLETED", "APPROVED")},
             {"intent", "CAPTURE"}, {"purchase_units", New Object() {unit}}
+        }
+        Return New JavaScriptSerializer().Serialize(root)
+    End Function
+
+    Private Shared Function RemoteRepresentation(ByVal docId As Integer, ByVal remote As WebhookRemoteOrder) As String
+        Dim companyId As Integer = If(docId < 2000, 1, 2)
+        Dim unit As New Dictionary(Of String, Object) From {
+            {"reference_id", "KS-" & companyId & "-" & docId},
+            {"custom_id", remote.CustomId},
+            {"invoice_id", "KS-INV-" & companyId & "-" & docId},
+            {"amount", New Dictionary(Of String, Object) From {{"value", "12.34"}, {"currency_code", "EUR"}}},
+            {"payee", New Dictionary(Of String, Object) From {{"email_address", remote.Payee}, {"merchant_id", remote.Merchant}}}
+        }
+        If remote.CaptureStatus IsNot Nothing Then
+            unit("payments") = New Dictionary(Of String, Object) From {
+                {"captures", New Object() {New Dictionary(Of String, Object) From {
+                    {"id", remote.CaptureId}, {"status", remote.CaptureStatus},
+                    {"amount", New Dictionary(Of String, Object) From {{"value", "12.34"}, {"currency_code", "EUR"}}}}}}
+            }
+        End If
+        Dim root As New Dictionary(Of String, Object) From {
+            {"id", "ORDER-LAB-" & docId}, {"status", remote.OrderStatus},
+            {"intent", remote.Intent}, {"purchase_units", New Object() {unit}}
         }
         Return New JavaScriptSerializer().Serialize(root)
     End Function
