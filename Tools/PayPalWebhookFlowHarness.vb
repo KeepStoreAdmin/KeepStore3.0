@@ -510,14 +510,244 @@ Public Class WebhookFlowHost
         Dim authorizeOrder As WebhookReply = Post(OfficialEvent("EVENT-W-INTENT", 1044, "COMPLETED"))
         Observe("authorize_order_without_attempt_refused", authorizeOrder.Status = 409 AndAlso NothingApplied(1044), authorizeOrder)
 
-        ' Ordine con tentativo pay-first: il ramo resta quello di prima (evento senza payee rifiutato, nessuna rilettura).
-        InsertFixture(1045, 1)
-        Execute("INSERT INTO paypal_checkout_tentativi (AttemptKey,AziendeId,LoginId,UtentiId,PagamentiTipoId,PayPalAccountId,DatabaseScopeKey,DraftRequestId,PayloadFingerprint,DraftExpiresAt,TentativoNo,CurrentSlot,Stato,Importo,Valuta,PayeeEmail,MerchantId,CreateRequestId,AuthorizeRequestId,CaptureRequestId,VoidRequestId,PayPalOrderId,PayPalAuthorizationId,DocumentiId) VALUES ('00000000000000000000000000001045',1,501,101,19,1,'KS_WEBHOOK_LAB','00000000000000000000000000001045','LAB',CURRENT_TIMESTAMP,1,1,'CAPTURING',12.34,'EUR','a@example.invalid','MERCHANT_A','PF-CREATE-1045','PF-AUTH-1045','PF-CAPTURE-1045','PF-VOID-1045','ORDER-LAB-1045','AUTH-LAB-1045',1045)")
-        reads = WebhookFakeTransport.GetCalls
-        Dim payFirst As WebhookReply = Post(OfficialEvent("EVENT-W-PAY-FIRST", 1045, "COMPLETED"))
-        Observe("pay_first_order_keeps_previous_rule", payFirst.Status = 409 AndAlso NothingApplied(1045) AndAlso
-                WebhookFakeTransport.GetCalls = reads, payFirst)
+        VerifyPayFirstCaptureEvents()
     End Sub
+
+    ' PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A: ordine con tentativo (intent AUTHORIZE). Stessa rilettura, validatore AUTHORIZE, documento prima del tentativo, e-mail non persa.
+    Private Sub VerifyPayFirstCaptureEvents()
+        InsertPayFirst(1045, "CAPTURING")
+        PayFirstRemote(1045)
+        Dim reads As Integer = WebhookFakeTransport.GetCalls
+        Dim captures As Integer = WebhookFakeTransport.CaptureCalls
+        Dim authCaptures As Integer = WebhookFakeTransport.AuthorizationCaptureCalls
+        Dim voids As Integer = WebhookFakeTransport.VoidCalls
+        Dim payFirstEvent As String = OfficialEvent("EVENT-PF-OFFICIAL", 1045, "COMPLETED")
+        Dim official As WebhookReply = Post(payFirstEvent)
+        Observe("pay_first_official_event_reconciles", official.Status = 200 AndAlso State(1045).Paid = 1 AndAlso
+                State(1045).TransactionState = "COMPLETED" AndAlso State(1045).Events = 1 AndAlso
+                State(1045).DocumentMarker = PayPalPaymentState.BuildCaptureMarker("CAPTURE-LAB-1045") AndAlso
+                AttemptText(1045, "Stato") = "COMPLETED" AndAlso AttemptText(1045, "PayPalCaptureId") = "CAPTURE-LAB-1045" AndAlso
+                WebhookFakeTransport.GetCalls = reads + 1 AndAlso WebhookFakeTransport.CaptureCalls = captures AndAlso
+                WebhookFakeTransport.AuthorizationCaptureCalls = authCaptures AndAlso WebhookFakeTransport.VoidCalls = voids, official)
+        Dim replay As WebhookReply = Post(payFirstEvent)
+        Observe("pay_first_event_replay_idempotent", replay.Status = 200 AndAlso State(1045).Events = 1 AndAlso
+                State(1045).Paid = 1 AndAlso AttemptText(1045, "Stato") = "COMPLETED", replay)
+        Observe("pay_first_email_claimed_once_after_webhook", ClaimEmail(1045, 1) AndAlso Not ClaimEmail(1045, 1), replay)
+
+        ' Rifiuti: nulla si scrive, ne sul documento ne sul tentativo.
+        InsertPayFirst(1046, "CAPTURING")
+        reads = WebhookFakeTransport.GetCalls
+        Dim eventAmount As WebhookReply = Post(OfficialEvent("EVENT-PF-EVENT-AMOUNT", 1046, "COMPLETED", "99.99"))
+        Observe("pay_first_event_wrong_amount_refused", eventAmount.Status = 409 AndAlso Untouched(1046) AndAlso WebhookFakeTransport.GetCalls = reads, eventAmount)
+        RefusedOrder("amount", 1047, Sub(o) o.OrderAmount = "99.99")
+        RefusedOrder("payee", 1048, Sub(o) o.Payee = "wrong@example.invalid")
+        RefusedOrder("merchant", 1049, Sub(o) o.Merchant = "MERCHANT_B")
+        RefusedOrder("company", 1050, Sub(o) o.CustomId = "KS-ATT-2-" & AttemptId(1050))
+        RefusedOrder("invoice", 1051, Sub(o) o.InvoiceId = "KS-AINV-1-9999")
+        RefusedOrder("authorization_id", 1052, Sub(o) o.AuthorizationId = "AUTH-OTHER-1052")
+        RefusedOrder("capture_id", 1053, Sub(o) o.CaptureId = "CAPTURE-OTHER-1053")
+        RefusedOrder("intent", 1054, Sub(o) o.Intent = "CAPTURE")
+        RefusedOrder("refunded", 1055, Sub(o) o.CaptureStatus = "REFUNDED")
+        InsertPayFirst(1056, "CAPTURING")
+        PayFirstRemote(1056)
+        Execute("UPDATE paypal_checkout_tentativi SET PayPalAccountId=2 WHERE Id=" & AttemptId(1056))
+        Dim rowMismatch As WebhookReply = Post(OfficialEvent("EVENT-PF-ROW", 1056, "COMPLETED"))
+        Observe("pay_first_attempt_not_matching_row_refused", rowMismatch.Status = 409 AndAlso Untouched(1056), rowMismatch)
+
+        InsertPayFirst(1057, "CAPTURING")
+        Dim unreadEvent As String = OfficialEvent("EVENT-PF-GET", 1057, "COMPLETED")
+        WebhookFakeTransport.GetFailure = True
+        Dim unread As WebhookReply = Post(unreadEvent)
+        WebhookFakeTransport.GetFailure = False
+        Observe("pay_first_order_unreadable_is_retried", unread.Status = 503 AndAlso Untouched(1057), unread)
+
+        InsertPayFirst(1058, "CAPTURING")
+        PayFirstRemote(1058).CaptureStatus = "PENDING"
+        Dim behind As WebhookReply = Post(OfficialEvent("EVENT-PF-BEHIND", 1058, "COMPLETED"))
+        Observe("pay_first_order_behind_is_retried", behind.Status = 503 AndAlso Untouched(1058), behind)
+        PayFirstRemote(1058).CaptureStatus = Nothing
+        Dim invisible As WebhookReply = Post(OfficialEvent("EVENT-PF-NO-CAPTURE", 1058, "COMPLETED"))
+        Observe("pay_first_capture_not_visible_is_retried", invisible.Status = 503 AndAlso Untouched(1058), invisible)
+
+        InsertPayFirst(1059, "CAPTURING")
+        PayFirstRemote(1059).CaptureStatus = "PENDING"
+        Dim pending As WebhookReply = Post(OfficialEvent("EVENT-PF-PENDING", 1059, "PENDING"))
+        Observe("pay_first_pending_keeps_attempt_open", pending.Status = 200 AndAlso State(1059).Paid = 0 AndAlso
+                State(1059).TransactionState = "PENDING" AndAlso AttemptText(1059, "Stato") = "CAPTURING" AndAlso Not ClaimEmail(1059, 1), pending)
+        PayFirstRemote(1059)
+        Dim later As WebhookReply = Post(OfficialEvent("EVENT-PF-PENDING-DONE", 1059, "COMPLETED"))
+        Observe("pay_first_pending_then_completed", later.Status = 200 AndAlso State(1059).Paid = 1 AndAlso AttemptText(1059, "Stato") = "COMPLETED", later)
+
+        InsertPayFirst(1060, "CAPTURING")
+        PayFirstRemote(1060).CaptureStatus = "DECLINED"
+        voids = WebhookFakeTransport.VoidCalls
+        Dim denied As WebhookReply = Post(OfficialEvent("EVENT-PF-DENIED", 1060, "DENIED"))
+        Observe("pay_first_denied_marks_refused", denied.Status = 200 AndAlso State(1060).Paid = 0 AndAlso State(1060).PaymentState = 3 AndAlso
+                State(1060).TransactionState = "DECLINED" AndAlso AttemptText(1060, "Stato") = "CAPTURE_REFUSED" AndAlso
+                WebhookFakeTransport.VoidCalls = voids, denied)
+
+        ' Il tentativo si allinea solo dopo il documento pagato.
+        InsertPayFirst(1061, "CAPTURING")
+        PayFirstRemote(1061)
+        Dim applyEvent As String = OfficialEvent("EVENT-PF-APPLY", 1061, "COMPLETED")
+        Execute("RENAME TABLE paypal_checkout_eventi TO paypal_checkout_eventi_hold")
+        Dim notApplied As WebhookReply
+        Try
+            notApplied = Post(applyEvent)
+        Finally
+            Execute("RENAME TABLE paypal_checkout_eventi_hold TO paypal_checkout_eventi")
+        End Try
+        Observe("pay_first_attempt_waits_for_document", notApplied.Status = 500 AndAlso State(1061).Paid = 0 AndAlso
+                AttemptText(1061, "Stato") = "CAPTURING", notApplied)
+
+        InsertPayFirst(1062, "CAPTURING")
+        PayFirstRemote(1062)
+        Execute("INSERT INTO paypal_checkout_eventi (EventId,TransazioniId,EventType,Stato) VALUES ('EVENT-PF-SEEN',1,'WEBHOOK','PENDING')")
+        Dim seen As WebhookReply = Post(OfficialEvent("EVENT-PF-SEEN", 1062, "COMPLETED"))
+        Observe("pay_first_unpaid_document_never_aligns", seen.Status = 500 AndAlso State(1062).Paid = 0 AndAlso
+                AttemptText(1062, "Stato") = "CAPTURING", seen)
+
+        InsertPayFirst(1063, "CAPTURING")
+        PayFirstRemote(1063)
+        Dim alignEvent As String = OfficialEvent("EVENT-PF-ALIGN", 1063, "COMPLETED")
+        Execute("CREATE TRIGGER lab_block_attempt BEFORE UPDATE ON paypal_checkout_tentativi FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='LAB'")
+        Dim unaligned As WebhookReply
+        Try
+            unaligned = Post(alignEvent)
+        Finally
+            Execute("DROP TRIGGER lab_block_attempt")
+        End Try
+        Observe("pay_first_alignment_failure_is_retried", unaligned.Status = 500 AndAlso State(1063).Paid = 1 AndAlso
+                AttemptText(1063, "Stato") = "CAPTURING", unaligned)
+        Dim aligned As WebhookReply = Post(alignEvent)
+        Observe("pay_first_alignment_done_on_redelivery", aligned.Status = 200 AndAlso AttemptText(1063, "Stato") = "COMPLETED" AndAlso ClaimEmail(1063, 1), aligned)
+
+        ' Il webhook arriva mentre la conclusione sta incassando: la conclusione non fa la transizione ma prende la e-mail.
+        InsertPayFirst(1064, "DOC_COMMITTED")
+        PayFirstRemote(1064)
+        authCaptures = WebhookFakeTransport.AuthorizationCaptureCalls
+        voids = WebhookFakeTransport.VoidCalls
+        Dim during As WebhookReply = Nothing
+        WebhookFakeTransport.DuringAuthorizationCapture =
+            Sub()
+                Dim body As String = OfficialEvent("EVENT-PF-DURING", 1064, "COMPLETED")
+                Dim posted As Task(Of WebhookReply) = Task.Factory.StartNew(Function() Post(body))
+                posted.Wait()
+                during = posted.Result
+            End Sub
+        Dim early As PayFirstFinishResult = RunFinish(1064)
+        WebhookFakeTransport.DuringAuthorizationCapture = Nothing
+        Observe("webhook_before_conclusion_keeps_the_email", during IsNot Nothing AndAlso during.Status = 200 AndAlso
+                early.Outcome = PayFirstFinishOutcome.Completed AndAlso Not early.FirstCompletion AndAlso State(1064).Paid = 1 AndAlso
+                AttemptText(1064, "Stato") = "COMPLETED" AndAlso WebhookFakeTransport.AuthorizationCaptureCalls = authCaptures + 1 AndAlso
+                WebhookFakeTransport.VoidCalls = voids AndAlso ClaimEmail(1064, 1) AndAlso Not ClaimEmail(1064, 1), If(during, New WebhookReply()))
+
+        InsertPayFirst(1065, "DOC_COMMITTED")
+        PayFirstRemote(1065)
+        Dim first As PayFirstFinishResult = RunFinish(1065)
+        Dim afterwards As WebhookReply = Post(OfficialEvent("EVENT-PF-AFTER", 1065, "COMPLETED"))
+        Observe("conclusion_before_webhook_sends_once", first.Outcome = PayFirstFinishOutcome.Completed AndAlso first.FirstCompletion AndAlso
+                afterwards.Status = 200 AndAlso State(1065).Paid = 1 AndAlso AttemptText(1065, "Stato") = "COMPLETED" AndAlso Not ClaimEmail(1065, 1), afterwards)
+
+        ' Un'altra azienda non puo prendere la e-mail.
+        InsertPayFirst(1066, "CAPTURING")
+        PayFirstRemote(1066)
+        Dim other As WebhookReply = Post(OfficialEvent("EVENT-PF-OTHER-CLAIM", 1066, "COMPLETED"))
+        Observe("email_claim_is_scoped_to_company", other.Status = 200 AndAlso Not ClaimEmail(1066, 2) AndAlso ClaimEmail(1066, 1), other)
+
+        ' Gara: la riga PayPal non era ancora leggibile ma il documento del tentativo c'e gia. Non si conclude senza pagarlo.
+        InsertPayFirst(1067, "DOC_COMMITTED")
+        Execute("DELETE FROM paypal_checkout_transazioni WHERE DocumentiId=1067")
+        Dim raced As WebhookReply = Post(OfficialEvent("EVENT-PF-RACE", 1067, "COMPLETED"))
+        Observe("orderless_event_never_closes_a_document_attempt", raced.Status = 500 AndAlso State(1067).Paid = 0 AndAlso
+                AttemptText(1067, "Stato") = "DOC_COMMITTED", raced)
+
+        ' Senza documento resta l'incasso orfano di prima.
+        InsertPayFirst(1068, "AUTHORIZED")
+        Execute("DELETE FROM paypal_checkout_transazioni WHERE DocumentiId=1068")
+        Execute("UPDATE paypal_checkout_tentativi SET DocumentiId=NULL WHERE Id=" & AttemptId(1068))
+        Dim orphan As WebhookReply = Post(OfficialEvent("EVENT-PF-ORPHAN", 1068, "COMPLETED"))
+        Observe("orderless_event_without_document_records_orphan", orphan.Status = 200 AndAlso AttemptText(1068, "Stato") = "CAPTURED_ORPHAN", orphan)
+
+        ' Evento in ritardo "PENDING" ma l'ordine riletto e gia incassato: conta cio che si legge.
+        InsertPayFirst(1069, "CAPTURING")
+        PayFirstRemote(1069)
+        Dim stale As WebhookReply = Post(OfficialEvent("EVENT-PF-STALE", 1069, "PENDING"))
+        Observe("pay_first_stale_pending_event_uses_read_state", stale.Status = 200 AndAlso State(1069).Paid = 1 AndAlso
+                AttemptText(1069, "Stato") = "COMPLETED", stale)
+
+        ' La presa della e-mail vuole il documento pagato con QUEL capture.
+        InsertPayFirst(1070, "COMPLETED")
+        Execute("UPDATE paypal_checkout_tentativi SET UltimoEsito='WEBHOOK',PayPalCaptureId='CAPTURE-LAB-1070' WHERE Id=" & AttemptId(1070))
+        Dim unpaid As Boolean = ClaimEmail(1070, 1)
+        Execute("UPDATE documenti SET Pagato=1,IdTransazione='" & PayPalPaymentState.BuildCaptureMarker("CAPTURE-OTHER") & "' WHERE Id=1070")
+        Dim otherCapture As Boolean = ClaimEmail(1070, 1)
+        Execute("UPDATE documenti SET IdTransazione='" & PayPalPaymentState.BuildCaptureMarker("CAPTURE-LAB-1070") & "' WHERE Id=1070")
+        Observe("email_claim_requires_the_paid_document", Not unpaid AndAlso Not otherCapture AndAlso ClaimEmail(1070, 1), New WebhookReply())
+    End Sub
+
+    ' Id del tentativo diverso dall'Id del documento: uno scambio fra i due non passa inosservato.
+    Private Shared Function AttemptId(ByVal docId As Integer) As Integer
+        Return docId + 7000
+    End Function
+
+    Private Sub RefusedOrder(ByVal name As String, ByVal docId As Integer, ByVal change As Action(Of WebhookRemoteOrder))
+        InsertPayFirst(docId, "CAPTURING")
+        change(PayFirstRemote(docId))
+        Dim reply As WebhookReply = Post(OfficialEvent("EVENT-PF-R-" & docId, docId, "COMPLETED"))
+        Observe("pay_first_order_" & name & "_refused", reply.Status = 409 AndAlso Untouched(docId), reply)
+    End Sub
+
+    Private Function Untouched(ByVal docId As Integer) As Boolean
+        Return NothingAppliedPayFirst(docId) AndAlso AttemptText(docId, "Stato") = "CAPTURING"
+    End Function
+
+    Private Function NothingAppliedPayFirst(ByVal docId As Integer) As Boolean
+        Dim current As WebhookLabState = State(docId)
+        Return current.Paid = 0 AndAlso current.Events = 0 AndAlso current.TransactionState = "APPROVED"
+    End Function
+
+    ' Documento e riga PayPal come li lascia ordine.aspx nel pay-first, piu il tentativo (Id = documento, per leggere i riferimenti nel finto PayPal).
+    Private Sub InsertPayFirst(ByVal docId As Integer, ByVal state As String)
+        InsertFixture(docId, 1)
+        Execute("UPDATE paypal_checkout_transazioni SET Stato='APPROVED' WHERE DocumentiId=" & docId)
+        Dim key As String = docId.ToString("00000000000000000000000000000000", CultureInfo.InvariantCulture)
+        Execute("INSERT INTO paypal_checkout_tentativi (Id,AttemptKey,AziendeId,LoginId,UtentiId,PagamentiTipoId,PayPalAccountId,DatabaseScopeKey,DraftRequestId,PayloadFingerprint,DraftExpiresAt,TentativoNo,CurrentSlot,Stato,Importo,Valuta,PayeeEmail,MerchantId,CreateRequestId,AuthorizeRequestId,CaptureRequestId,VoidRequestId,PayPalOrderId,PayPalAuthorizationId,DocumentiId) VALUES (" &
+                AttemptId(docId) & ",'" & key & "',1,501,101,19,1,'KS_WEBHOOK_LAB','" & key & "','LAB',CURRENT_TIMESTAMP,1,1,'" & state & "',12.34,'EUR','a@example.invalid','MERCHANT_A','PF-CREATE-" & docId & "','PF-AUTH-" & docId & "','PF-CAPTURE-" & docId & "','PF-VOID-" & docId & "','ORDER-LAB-" & docId & "','AUTH-LAB-" & docId & "'," & docId & ")")
+    End Sub
+
+    Private Function PayFirstRemote(ByVal docId As Integer) As WebhookRemoteOrder
+        Dim order As WebhookRemoteOrder = Remote(docId)
+        order.Intent = "AUTHORIZE"
+        order.CustomId = "KS-ATT-1-" & AttemptId(docId)
+        order.InvoiceId = "KS-AINV-1-" & AttemptId(docId)
+        order.ReferenceId = "KS-A-1-" & AttemptId(docId)
+        order.AuthorizationId = "AUTH-LAB-" & docId
+        Return order
+    End Function
+
+    Private Function AttemptText(ByVal docId As Integer, ByVal column As String) As String
+        Using connection As New MySqlConnection(_connection)
+            connection.Open()
+            Using command As New MySqlCommand("SELECT COALESCE(" & column & ",'') FROM paypal_checkout_tentativi WHERE Id=@id", connection)
+                command.Parameters.Add("@id", MySqlDbType.Int32).Value = AttemptId(docId)
+                Return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture)
+            End Using
+        End Using
+    End Function
+
+    Private Function RunFinish(ByVal docId As Integer) As PayFirstFinishResult
+        Dim cfg As PayPalCheckoutConfig = PayPalCheckoutRepository.LoadConfigForCompanyPayment(1, 19)
+        Dim attempt As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForOwner(docId.ToString("00000000000000000000000000000000", CultureInfo.InvariantCulture), 1, 501)
+        Return PayPalPayFirstFinishService.Run(attempt, cfg, New PayPalOrdersV2Client(cfg))
+    End Function
+
+    ' Per nome: il test resta compilabile (e rosso nei casi giusti) anche sui sorgenti senza la presa della e-mail.
+    Private Shared Function ClaimEmail(ByVal docId As Integer, ByVal company As Integer) As Boolean
+        Dim method As System.Reflection.MethodInfo = GetType(PayPalPaymentAttempts).GetMethod("ClaimWebhookOrderEmail")
+        If method Is Nothing Then Return False
+        Return CBool(method.Invoke(Nothing, New Object() {CLng(AttemptId(docId)), company}))
+    End Function
 
     Private Function NothingApplied(ByVal docId As Integer) As Boolean
         Dim current As WebhookLabState = State(docId)
@@ -947,6 +1177,10 @@ Public Class WebhookRemoteOrder
     Public Property Payee As String
     Public Property Merchant As String
     Public Property CustomId As String
+    Public Property ReferenceId As String
+    Public Property InvoiceId As String
+    Public Property AuthorizationId As String
+    Public Property OrderAmount As String = "12.34"
 End Class
 
 Public Class WebhookFakeTransport
@@ -966,6 +1200,9 @@ Public Class WebhookFakeTransport
     Public Shared VerifyCalls As Integer
     Public Shared GetCalls As Integer
     Public Shared CaptureCalls As Integer
+    Public Shared AuthorizationCaptureCalls As Integer
+    Public Shared VoidCalls As Integer
+    Public Shared DuringAuthorizationCapture As Action
     Public Shared LastCaptureRequestId As String = String.Empty
     Public Shared OAuthFailure As Boolean
     Public Shared VerifyTransportFailure As Boolean
@@ -999,6 +1236,17 @@ Public Class WebhookFakeTransport
                 Value(data, "webhook_id") = "LAB-WEBHOOK-" & _account AndAlso
                 TypeOf data("webhook_event") Is IDictionary(Of String, Object)
             Return New PayPalHttpResponseData With {.StatusCode = 200, .Body = If(valid, "{""verification_status"":""SUCCESS""}", "{""verification_status"":""FAILURE""}")}
+        End If
+        Dim payment As Match = Regex.Match(request.Url, "/v2/payments/authorizations/AUTH-LAB-(\d+)/(capture|void)$", RegexOptions.CultureInvariant)
+        If payment.Success Then
+            If payment.Groups(2).Value = "void" Then
+                VoidCalls += 1
+                Return New PayPalHttpResponseData With {.StatusCode = 204, .Body = String.Empty}
+            End If
+            Dim paidDoc As Integer = Integer.Parse(payment.Groups(1).Value, CultureInfo.InvariantCulture)
+            AuthorizationCaptureCalls += 1
+            If DuringAuthorizationCapture IsNot Nothing Then DuringAuthorizationCapture.Invoke()
+            Return New PayPalHttpResponseData With {.StatusCode = 201, .Body = "{""id"":""CAPTURE-LAB-" & paidDoc & """,""status"":""COMPLETED"",""final_capture"":true,""amount"":{""value"":""12.34"",""currency_code"":""EUR""}}"}
         End If
         Dim orderMatch As Match = Regex.Match(request.Url, "/v2/checkout/orders/(ORDER-LAB-(\d+))(/capture)?$", RegexOptions.CultureInvariant)
         If orderMatch.Success Then
@@ -1085,19 +1333,24 @@ Public Class WebhookFakeTransport
     Private Shared Function RemoteRepresentation(ByVal docId As Integer, ByVal remote As WebhookRemoteOrder) As String
         Dim companyId As Integer = If(docId < 2000, 1, 2)
         Dim unit As New Dictionary(Of String, Object) From {
-            {"reference_id", "KS-" & companyId & "-" & docId},
+            {"reference_id", If(remote.ReferenceId, "KS-" & companyId & "-" & docId)},
             {"custom_id", remote.CustomId},
-            {"invoice_id", "KS-INV-" & companyId & "-" & docId},
-            {"amount", New Dictionary(Of String, Object) From {{"value", "12.34"}, {"currency_code", "EUR"}}},
+            {"invoice_id", If(remote.InvoiceId, "KS-INV-" & companyId & "-" & docId)},
+            {"amount", New Dictionary(Of String, Object) From {{"value", remote.OrderAmount}, {"currency_code", "EUR"}}},
             {"payee", New Dictionary(Of String, Object) From {{"email_address", remote.Payee}, {"merchant_id", remote.Merchant}}}
         }
-        If remote.CaptureStatus IsNot Nothing Then
-            unit("payments") = New Dictionary(Of String, Object) From {
-                {"captures", New Object() {New Dictionary(Of String, Object) From {
-                    {"id", remote.CaptureId}, {"status", remote.CaptureStatus},
-                    {"amount", New Dictionary(Of String, Object) From {{"value", "12.34"}, {"currency_code", "EUR"}}}}}}
-            }
+        Dim payments As New Dictionary(Of String, Object)()
+        If remote.AuthorizationId IsNot Nothing Then
+            payments("authorizations") = New Object() {New Dictionary(Of String, Object) From {
+                {"id", remote.AuthorizationId}, {"status", If(remote.CaptureStatus Is Nothing, "CREATED", "CAPTURED")},
+                {"amount", New Dictionary(Of String, Object) From {{"value", "12.34"}, {"currency_code", "EUR"}}}}}
         End If
+        If remote.CaptureStatus IsNot Nothing Then
+            payments("captures") = New Object() {New Dictionary(Of String, Object) From {
+                {"id", remote.CaptureId}, {"status", remote.CaptureStatus},
+                {"amount", New Dictionary(Of String, Object) From {{"value", "12.34"}, {"currency_code", "EUR"}}}}}
+        End If
+        If payments.Count > 0 Then unit("payments") = payments
         Dim root As New Dictionary(Of String, Object) From {
             {"id", "ORDER-LAB-" & docId}, {"status", remote.OrderStatus},
             {"intent", remote.Intent}, {"purchase_units", New Object() {unit}}

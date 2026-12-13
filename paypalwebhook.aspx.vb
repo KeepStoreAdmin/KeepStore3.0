@@ -63,8 +63,9 @@ Partial Class paypalwebhook
         ' Ordine senza documento (pay-first prima dell'ordine): un incasso si registra sul tentativo (anche orfano), il resto non richiede nulla.
         If Not hasTransaction Then
             If eventType = "PAYMENT.CAPTURE.COMPLETED" OrElse eventType = "PAYMENT.CAPTURE.PENDING" OrElse eventType = "PAYMENT.CAPTURE.DENIED" OrElse eventType = "PAYMENT.CAPTURE.DECLINED" Then
-                Dim orderlessOutcome As String = PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, captureId, BuildSnapshot(resource, orderId, captureId, eventType).CaptureStatus)
-                If orderlessOutcome = "NOT_RECORDED" OrElse orderlessOutcome = "UNKNOWN_NOT_RESOLVED" Then Finish(500, "STATE_UPDATE_FAILED") : Return
+                ' La riga PayPal e letta prima della firma: se nel frattempo l'ordine e nato, non si conclude il tentativo senza pagare il documento (si ripete).
+                Dim orderlessOutcome As String = PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, captureId, BuildSnapshot(resource, orderId, captureId, eventType).CaptureStatus, True)
+                If orderlessOutcome = "NOT_RECORDED" OrElse orderlessOutcome = "UNKNOWN_NOT_RESOLVED" OrElse orderlessOutcome = "HAS_DOCUMENT" Then Finish(500, "STATE_UPDATE_FAILED") : Return
             End If
             raw = String.Empty
             Finish(200, "OK")
@@ -87,24 +88,11 @@ Partial Class paypalwebhook
             Return
         End If
 
-        ' Ordine con documento e senza tentativo (intent CAPTURE): PayPal non mette il payee nella risorsa della capture, quindi l'evento non e la prova.
-        If payFirstAttempt Is Nothing Then
-            ReconcileCaptureEvent(tx, cfg, eventId, orderId, BuildSnapshot(resource, orderId, captureId, eventType), resource)
-            raw = String.Empty
-            Return
-        End If
-
+        ' Ordine con documento: PayPal non mette il payee nella risorsa della capture, quindi l'evento non e la prova. Si rilegge l'ordine; con un
+        ' tentativo pay-first (intent AUTHORIZE) cambia il validatore e, dopo il documento, si allinea il tentativo.
         Dim snapshot As PayPalOrderSnapshot = BuildSnapshot(resource, orderId, captureId, eventType)
-        Dim captureDoc As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForPayment(tx.DocumentiId)
-        If Not MatchesTransaction(tx, cfg, captureDoc, snapshot) Then Finish(409, "EVENT_MISMATCH") : Return
-        If Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, snapshot, eventId) Then Finish(500, "STATE_UPDATE_FAILED") : Return
-        ' Ordine pay-first: il tentativo si allinea (COMPLETED, rifiutato). Un fallimento qui si ripete alla prossima consegna dell'evento.
-        If payFirstAttempt IsNot Nothing Then
-            Dim syncOutcome As String = PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, snapshot.CaptureId, snapshot.CaptureStatus)
-            If syncOutcome = "NOT_RECORDED" OrElse syncOutcome = "UNKNOWN_NOT_RESOLVED" Then Finish(500, "STATE_UPDATE_FAILED") : Return
-        End If
+        ReconcileCaptureEvent(tx, cfg, payFirstAttempt, eventId, orderId, snapshot, resource)
         raw = String.Empty
-        Finish(200, "OK")
     End Sub
     Private Sub ProcessApprovedOrder(ByVal tx As PayPalCheckoutTransactionInfo,
                                      ByVal cfg As PayPalCheckoutConfig,
@@ -136,10 +124,12 @@ Partial Class paypalwebhook
         Finish(200, "OK")
     End Sub
 
-    ' L'evento (firmato) dice solo quale ordine e quale capture guardare: lo stato si applica dall'ordine riletto su PayPal e validato come per ORDER.APPROVED.
-    ' Ogni risposta diversa da 200 non scrive nulla e non consuma l'evento: PayPal lo rimanda.
+    ' L'evento (firmato) dice solo quale ordine e quale capture guardare: lo stato si applica dall'ordine riletto su PayPal e validato come per ORDER.APPROVED
+    ' (senza tentativo) o come alla conclusione del pay-first (con tentativo). Un rifiuto o una lettura incompleta non scrive nulla: PayPal rimanda l'evento.
+    ' Il solo 500 dopo l'aggiornamento del documento riguarda l'allineamento del tentativo, che si ripete alla consegna successiva.
     Private Sub ReconcileCaptureEvent(ByVal tx As PayPalCheckoutTransactionInfo,
                                       ByVal cfg As PayPalCheckoutConfig,
+                                      ByVal attempt As PayPalAttemptRecord,
                                       ByVal eventId As String,
                                       ByVal orderId As String,
                                       ByVal announced As PayPalOrderSnapshot,
@@ -147,11 +137,14 @@ Partial Class paypalwebhook
         Dim doc As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForPayment(tx.DocumentiId)
         If Not MatchesIdentity(tx, cfg, doc) OrElse orderId <> tx.PayPalOrderId OrElse
            Not PayPalOrdersV2Client.HasMatchingCapture(announced, tx.Importo, tx.Valuta) OrElse ContradictsPayee(tx, resource) Then Finish(409, "EVENT_MISMATCH") : Return
+        If attempt IsNot Nothing AndAlso Not MatchesAttempt(tx, attempt) Then Finish(409, "ATTEMPT_MISMATCH") : Return
         Dim client As New PayPalOrdersV2Client(cfg)
         Dim details As PayPalOrdersV2Result = client.GetOrder(tx.PayPalOrderId)
         If details Is Nothing OrElse Not details.Success OrElse details.Snapshot Is Nothing Then Finish(503, "ORDER_UNAVAILABLE") : Return
         Dim authoritative As PayPalOrderSnapshot = details.Snapshot
-        Dim reason As String = PayPalOrdersV2Client.CheckOrderAgainstAttempt(doc, cfg, tx.PayPalOrderId, authoritative, tx.Importo, tx.Valuta)
+        Dim reason As String = If(attempt Is Nothing,
+                                  PayPalOrdersV2Client.CheckOrderAgainstAttempt(doc, cfg, tx.PayPalOrderId, authoritative, tx.Importo, tx.Valuta),
+                                  CheckPayFirstOrder(attempt, cfg, tx, authoritative))
         ' "CAPTURE" con zero capture e una lettura ancora incompleta (ordine COMPLETED senza capture visibile), non un ordine sbagliato.
         If reason.Length > 0 AndAlso Not (reason = "CAPTURE" AndAlso authoritative.CaptureCount = 0) Then Finish(409, "ORDER_MISMATCH_" & reason) : Return
         If authoritative.CaptureCount = 0 Then Finish(503, "CAPTURE_NOT_VISIBLE") : Return
@@ -159,8 +152,47 @@ Partial Class paypalwebhook
         ' PayPal ancora indietro rispetto all'evento (esito annunciato, ordine ancora in attesa): si riprova piu tardi.
         If String.Equals(authoritative.CaptureStatus, "PENDING", StringComparison.OrdinalIgnoreCase) AndAlso announced.CaptureStatus <> "PENDING" Then Finish(503, "CAPTURE_STILL_PENDING") : Return
         If Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, authoritative, eventId) Then Finish(500, "STATE_UPDATE_FAILED") : Return
+        If attempt IsNot Nothing Then
+            Dim failure As String = AlignPayFirstAttempt(tx, orderId, authoritative)
+            If failure.Length > 0 Then Finish(500, failure) : Return
+        End If
         Finish(200, "OK")
     End Sub
+
+    ' Riga PayPal del documento e tentativo da cui e nata devono essere la stessa operazione.
+    Private Shared Function MatchesAttempt(ByVal tx As PayPalCheckoutTransactionInfo, ByVal attempt As PayPalAttemptRecord) As Boolean
+        Return attempt.AziendeId = tx.AziendeId AndAlso attempt.DocumentiId = tx.DocumentiId AndAlso attempt.PagamentiTipoId = tx.PagamentiTipoId AndAlso
+            attempt.PayPalAccountId = tx.PayPalAccountId AndAlso String.Equals(attempt.PayPalOrderId, tx.PayPalOrderId, StringComparison.Ordinal) AndAlso
+            attempt.Importo = tx.Importo AndAlso String.Equals(attempt.Valuta, tx.Valuta, StringComparison.OrdinalIgnoreCase) AndAlso
+            String.Equals(attempt.PayeeEmail, tx.PayeeEmail, StringComparison.OrdinalIgnoreCase) AndAlso
+            String.Equals(attempt.MerchantId, tx.MerchantId, StringComparison.Ordinal)
+    End Function
+
+    ' Ordine AUTHORIZE riletto: azienda, riferimenti, importo e payee con il validatore della conclusione; in piu l'autorizzazione deve essere quella
+    ' registrata e l'incasso, se c'e, deve avere importo e valuta del documento. Vuoto = valido.
+    Private Shared Function CheckPayFirstOrder(ByVal attempt As PayPalAttemptRecord, ByVal cfg As PayPalCheckoutConfig,
+                                               ByVal tx As PayPalCheckoutTransactionInfo, ByVal order As PayPalOrderSnapshot) As String
+        Dim info As New PayPalAttemptInfo With {.AziendeId = attempt.AziendeId, .PagamentiTipoId = attempt.PagamentiTipoId, .AttemptId = attempt.Id, .Amount = attempt.Importo}
+        Dim reason As String = PayPalOrdersV2Client.CheckApprovedAuthorizeOrder(info, cfg, tx.PayPalOrderId, order)
+        If reason.Length > 0 Then Return reason
+        If order.AuthorizationCount <> 0 AndAlso (order.Authorization Is Nothing OrElse Not String.Equals(order.Authorization.Id, attempt.PayPalAuthorizationId, StringComparison.Ordinal)) Then Return "AUTHORIZATION_ID"
+        If order.CaptureCount <> 0 AndAlso Not PayPalOrdersV2Client.HasMatchingCapture(order, tx.Importo, tx.Valuta) Then Return "CAPTURE"
+        Return String.Empty
+    End Function
+
+    ' Il tentativo si allinea dopo il documento. Un incasso COMPLETED lo conclude solo se il documento risulta pagato proprio con quella capture
+    ' (ApplyAuthoritativeState risponde True anche per un evento gia visto, senza scrivere). Vuoto = fatto; altrimenti PayPal ripete l'evento.
+    Private Shared Function AlignPayFirstAttempt(ByVal tx As PayPalCheckoutTransactionInfo, ByVal orderId As String, ByVal authoritative As PayPalOrderSnapshot) As String
+        Dim doc As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForPayment(tx.DocumentiId)
+        If doc Is Nothing OrElse Not doc.Exists Then Return "STATE_UPDATE_FAILED"
+        Dim completed As Boolean = String.Equals(authoritative.CaptureStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase)
+        If completed AndAlso (doc.Pagato <> 1 OrElse Not String.Equals(doc.TransactionId, PayPalPaymentState.BuildCaptureMarker(authoritative.CaptureId), StringComparison.Ordinal)) Then Return "DOCUMENT_NOT_PAID"
+        ' Un documento gia pagato non riporta indietro il tentativo per un esito in attesa o rifiutato letto in ritardo.
+        If Not completed AndAlso doc.Pagato = 1 Then Return String.Empty
+        Dim syncOutcome As String = PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, authoritative.CaptureId, authoritative.CaptureStatus)
+        If syncOutcome = "NOT_RECORDED" OrElse syncOutcome = "UNKNOWN_NOT_RESOLVED" OrElse syncOutcome = "NO_ATTEMPT" OrElse syncOutcome = "NO_CAPTURE_ID" Then Return "STATE_UPDATE_FAILED"
+        Return String.Empty
+    End Function
 
     ' Nell'evento il payee di norma manca (ammesso); se c'e, anche vuoto o non leggibile, deve coincidere con quello del tentativo.
     Private Shared Function ContradictsPayee(ByVal tx As PayPalCheckoutTransactionInfo, ByVal resource As IDictionary(Of String, Object)) As Boolean
@@ -228,15 +260,6 @@ Partial Class paypalwebhook
             cfg.AziendeId = tx.AziendeId AndAlso cfg.PagamentiTipoId = tx.PagamentiTipoId AndAlso
             String.Equals(cfg.PayeeEmail, tx.PayeeEmail, StringComparison.OrdinalIgnoreCase) AndAlso
             String.Equals(cfg.MerchantId, tx.MerchantId, StringComparison.Ordinal)
-    End Function
-
-    Private Shared Function MatchesTransaction(ByVal tx As PayPalCheckoutTransactionInfo, ByVal cfg As PayPalCheckoutConfig,
-                                               ByVal doc As PayPalPaymentDocumentInfo, ByVal snapshot As PayPalOrderSnapshot) As Boolean
-        Return MatchesIdentity(tx, cfg, doc) AndAlso
-            snapshot IsNot Nothing AndAlso snapshot.OrderId = tx.PayPalOrderId AndAlso
-            PayPalOrdersV2Client.HasMatchingCapture(snapshot, tx.Importo, tx.Valuta) AndAlso
-            String.Equals(snapshot.PayeeEmail, tx.PayeeEmail, StringComparison.OrdinalIgnoreCase) AndAlso
-            String.Equals(snapshot.MerchantId, tx.MerchantId, StringComparison.Ordinal)
     End Function
 
     Private Shared Function ReadDictionary(ByVal data As IDictionary(Of String, Object), ByVal key As String) As IDictionary(Of String, Object)

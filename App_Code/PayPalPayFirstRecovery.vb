@@ -26,9 +26,11 @@ Public NotInheritable Class PayPalPayFirstRecovery
 
     ' ----- webhook: eventi di capture (dopo il percorso esistente, che aggiorna documento e riga PayPal) -----
     ' Restituisce un codice per il registro. Nessuna chiamata a PayPal: l'evento e gia firmato e verificato dal chiamante.
-    Public Shared Function SyncAfterCaptureEvent(ByVal orderId As String, ByVal captureId As String, ByVal captureStatus As String) As String
+    ' orderlessOnly: il chiamante non ha trovato la riga PayPal del documento; se il tentativo ha gia un documento non si tocca nulla (HAS_DOCUMENT).
+    Public Shared Function SyncAfterCaptureEvent(ByVal orderId As String, ByVal captureId As String, ByVal captureStatus As String, Optional ByVal orderlessOnly As Boolean = False) As String
         Dim attempt As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForSystemByOrderId(orderId)
         If attempt Is Nothing Then Return "NO_ATTEMPT"
+        If orderlessOnly AndAlso attempt.DocumentiId > 0 Then Return "HAS_DOCUMENT"
         Dim status As String = Convert.ToString(captureStatus).Trim().ToUpperInvariant()
         Select Case status
             Case "COMPLETED"

@@ -505,6 +505,35 @@ Public NotInheritable Class PayPalPaymentAttempts
         Return Transition(attemptId, aziendeId, 0, PayPalPaymentAttemptStates.CaptureRefused, New String() {PayPalPaymentAttemptStates.Capturing}, reason, String.Empty, Nothing, "RecordCaptureResult")
     End Function
 
+    ' E-mail di un ordine concluso dal webhook: la prende una sola volta la pagina al ritorno del cliente, e solo se il documento dell'azienda del
+    ' tentativo risulta pagato con la capture registrata (WEBHOOK -> EMAIL_AFTER_WEBHOOK).
+    Public Shared Function ClaimWebhookOrderEmail(ByVal attemptId As Long, ByVal aziendeId As Integer) As Boolean
+        If attemptId <= 0 OrElse aziendeId <= 0 Then Return False
+        Const Pending As String = " WHERE Id=@id AND AziendeId=@az AND Stato='COMPLETED' AND UltimoEsito='WEBHOOK'"
+        Try
+            Using conn As New MySqlConnection(ConnectionString())
+                conn.Open()
+                Dim captureId As String = String.Empty
+                Using cmd As New MySqlCommand("SELECT PayPalCaptureId FROM paypal_checkout_tentativi" & Pending, conn)
+                    cmd.Parameters.Add("@id", MySqlDbType.Int64).Value = attemptId
+                    cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
+                    captureId = Text(cmd.ExecuteScalar())
+                End Using
+                If captureId.Length = 0 Then Return False
+                Using cmd As New MySqlCommand("UPDATE paypal_checkout_tentativi SET UltimoEsito='EMAIL_AFTER_WEBHOOK'" & Pending &
+                                              " AND EXISTS(SELECT 1 FROM documenti d WHERE d.Id=paypal_checkout_tentativi.DocumentiId AND d.AziendeId=paypal_checkout_tentativi.AziendeId AND d.Pagato=1 AND d.IdTransazione=@marker)", conn)
+                    cmd.Parameters.Add("@id", MySqlDbType.Int64).Value = attemptId
+                    cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
+                    cmd.Parameters.Add("@marker", MySqlDbType.String).Value = PayPalPaymentState.BuildCaptureMarker(captureId)
+                    Return cmd.ExecuteNonQuery() = 1
+                End Using
+            End Using
+        Catch ex As Exception
+            LogFailure("ClaimWebhookOrderEmail", ex)
+            Return False
+        End Try
+    End Function
+
     ' ----- annullo, fallimento, incasso orfano, stato incerto -----
 
     Public Shared Function RecordVoiding(ByVal attemptId As Long, ByVal aziendeId As Integer, ByVal reason As String) As Boolean

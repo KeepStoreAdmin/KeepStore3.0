@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A — 13/12/2026 — RUNTIME (webhook PayPal: eventi di capture degli ordini pay-first)
+
+**Esito: A (SOURCE). Livello L, area pagamenti.** Anche gli ordini pay-first si riconciliano rileggendo l'ordine su PayPal (validatore AUTHORIZE); tentativo allineato solo a documento pagato; e-mail di conferma presa una volta sola al ritorno del cliente. [Decisione](decisioni/PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A.md).
+**Causa.** Il percorso pay-first pretendeva `resource.payee`, che PayPal non mette nella capture: sempre `409 EVENT_MISMATCH`.
+**Revisioni.** ChatGPT (`xhigh`) e Claude Opus eseguite. Accolti: gara fra lettura della riga e firma (tentativo concluso senza pagare il documento), prova di `Pagato` e marcatore prima di allineare e di prendere l'e-mail, stato letto e non annunciato. Scartata ora la guardia sul falso orfano in annullo (serve un incasso manuale; nessun denaro perso). Gate: PASS.
+**Prove.** `Test-PayPalWebhookFlow` 105/105 (19 rossi prima), 5 mutazioni tutte uccise, contratti G34/G35, suite PayPal correlate, precompile e CI.
+**Limiti e residuo (NON AVVIATO).** Nessuna e-mail se il cliente non torna dopo una chiusura del webhook o del ricontrollo; forma reale non provabile senza pagamento vero; rimborsi non gestiti. **Da pubblicare:** `paypalwebhook.aspx.vb`, `ordine.aspx.vb`, `App_Code/PayPalPayFirstRecovery.vb`, `App_Code/PayPalPaymentAttempts.vb`. CONSEGNA SERVER SOSPESA.
+
 ## PAYPAL-WEBHOOK-CAPTURE-EVENT-1A — 13/12/2026 — RUNTIME (webhook PayPal: eventi di capture senza payee)
 
 **Esito: A (SOURCE). Livello L, area pagamenti.** Il webhook ora riconcilia gli eventi `PAYMENT.CAPTURE.*` degli ordini con documento e senza tentativo pay-first: rilegge l'ordine su PayPal, lo valida in modo stretto e applica lo stato letto, non quello dell'evento.

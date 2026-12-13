@@ -361,6 +361,8 @@ Private Sub HandlePayFirstFinishGet(ByVal identity As OrderStorefrontIdentity)
         End If
         documentId = attempt.DocumentiId
         If PayPalPayFirstPolicy.RouteFor(attempt) = PayFirstRoute.Confirmation Then
+            ' Concluso dal webhook mentre il cliente non c'era: l'e-mail parte ora, una volta sola.
+            If PayPalPaymentAttempts.ClaimWebhookOrderEmail(attempt.Id, attempt.AziendeId) Then SendPayFirstOrderEmail(identity, attempt.DocumentiId, attempt.DraftRequestId)
             RedirectToOrderConfirmation(attempt.DraftRequestId, identity)
             Return
         End If
@@ -371,9 +373,12 @@ Private Sub HandlePayFirstFinishGet(ByVal identity As OrderStorefrontIdentity)
             Return
         End If
         Dim outcome As PayFirstFinishResult = PayPalPayFirstFinishService.Run(attempt, cfg, New PayPalOrdersV2Client(cfg))
-        If outcome.Outcome = PayFirstFinishOutcome.Completed Then
-            ' Una sola e-mail: la invia soltanto chi ha fatto la transizione a COMPLETED (al massimo una volta, come per ogni ordine).
+        ' Il webhook puo aver concluso il tentativo mentre il servizio lavorava: allora la transizione non e di questa richiesta, l'e-mail si.
+        Dim closedByWebhook As Boolean = PayPalPaymentAttempts.ClaimWebhookOrderEmail(attempt.Id, attempt.AziendeId)
+        If closedByWebhook OrElse outcome.Outcome = PayFirstFinishOutcome.Completed Then
+            ' Una sola e-mail: la invia chi ha fatto la transizione a COMPLETED oppure, se l'ha fatta il webhook, chi la prende per primo.
             If outcome.FirstCompletion Then SendPayFirstOrderEmail(identity, outcome.DocumentId, attempt.DraftRequestId)
+            If closedByWebhook Then SendPayFirstOrderEmail(identity, attempt.DocumentiId, attempt.DraftRequestId)
             RedirectToOrderConfirmation(attempt.DraftRequestId, identity)
         Else
             PayPalPaymentState.LogCheckoutFailure("paypal-payfirst", outcome.DocumentId, "Incasso non completato", outcome.Reason)

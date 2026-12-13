@@ -106,8 +106,8 @@ function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord,
     $iGuard = $wh.IndexOf('If PayPalPaymentAttempts.LoadForSystemByOrderId(tx.PayPalOrderId) IsNot Nothing Then Finish(200, "OK") : Return', [StringComparison]::Ordinal)
     $iCap = $wh.IndexOf('client.CaptureOrderVerified(', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G24 webhook: un ordine PayPal con tentativo non passa mai dalla capture dell''ordine'; Ok = (($iGuard -gt 0) -and ($iCap -gt $iGuard)) })
-    $iApply = $wh.LastIndexOf('PayPalCheckoutRepository.ApplyAuthoritativeState(tx, snapshot, eventId)', [StringComparison]::Ordinal)
-    $iSync = $wh.IndexOf('PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, snapshot.CaptureId, snapshot.CaptureStatus)', [StringComparison]::Ordinal)
+    $iApply = $wh.LastIndexOf('PayPalCheckoutRepository.ApplyAuthoritativeState(tx, authoritative, eventId)', [StringComparison]::Ordinal)
+    $iSync = $wh.IndexOf('PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, authoritative.CaptureId, authoritative.CaptureStatus)', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G25 webhook: dopo l''aggiornamento del documento il tentativo si allinea'; Ok = (($iApply -gt 0) -and ($iSync -gt $iApply)) })
     [void]$list.Add(@{ Name = 'G26 webhook: eventi supportati anche AUTHORIZATION.VOIDED, AUTHORIZATION.CREATED e CAPTURE.DECLINED'; Ok = ($wh.Contains('eventType = "PAYMENT.AUTHORIZATION.VOIDED"') -and $wh.Contains('eventType = "PAYMENT.AUTHORIZATION.CREATED"') -and $wh.Contains('eventType = "PAYMENT.CAPTURE.DECLINED"')) })
     $iRecheck = $st.IndexOf('PayPalPayFirstRecovery.RecheckDocument(', [StringComparison]::Ordinal)
@@ -139,6 +139,16 @@ function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord,
     $iRetired = $ord.IndexOf('If CheckoutFailureRecoveryService.IsRetiredRequest(HttpContext.Current, checkoutRequestId) Then', [StringComparison]::Ordinal)
     $iRoute = $ord.IndexOf('If Not RoutePayFirst(orderIdentity', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G33 una richiesta ritirata non apre un nuovo pagamento PayPal (il controllo precede l''instradamento)'; Ok = (($iRetired -gt 0) -and ($iRoute -gt $iRetired)) })
+    # PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A: la e-mail di un ordine concluso dal webhook si prende e si invia prima del rinvio alla conferma, nei due punti.
+    $routeAt = $finishRegion.IndexOf('If PayPalPayFirstPolicy.RouteFor(attempt) = PayFirstRoute.Confirmation Then', [StringComparison]::Ordinal)
+    $runAt = $finishRegion.IndexOf('PayPalPayFirstFinishService.Run(', [StringComparison]::Ordinal)
+    $backClaim = $finishRegion.IndexOf('If PayPalPaymentAttempts.ClaimWebhookOrderEmail(attempt.Id, attempt.AziendeId) Then SendPayFirstOrderEmail(identity, attempt.DocumentiId, attempt.DraftRequestId)', [StringComparison]::Ordinal)
+    $backRedirect = $finishRegion.IndexOf('RedirectToOrderConfirmation(attempt.DraftRequestId, identity)', [StringComparison]::Ordinal)
+    $lateClaim = $finishRegion.IndexOf('Dim closedByWebhook As Boolean = PayPalPaymentAttempts.ClaimWebhookOrderEmail(attempt.Id, attempt.AziendeId)', [StringComparison]::Ordinal)
+    $lateSend = $finishRegion.IndexOf('If closedByWebhook Then SendPayFirstOrderEmail(identity, attempt.DocumentiId, attempt.DraftRequestId)', [StringComparison]::Ordinal)
+    $lateRedirect = $finishRegion.LastIndexOf('RedirectToOrderConfirmation(attempt.DraftRequestId, identity)', [StringComparison]::Ordinal)
+    [void]$list.Add(@{ Name = 'G34 ritorno gia concluso: presa della e-mail e invio prima del rinvio alla conferma'; Ok = (($routeAt -gt 0) -and ($backClaim -gt $routeAt) -and ($backRedirect -gt $backClaim) -and ($backRedirect -lt $runAt)) })
+    [void]$list.Add(@{ Name = 'G35 webhook durante la conclusione: presa dopo il servizio, invio prima del rinvio'; Ok = (($runAt -gt 0) -and ($lateClaim -gt $runAt) -and ($lateSend -gt $lateClaim) -and ($lateRedirect -gt $lateSend) -and $finishRegion.Contains('If closedByWebhook OrElse outcome.Outcome = PayFirstFinishOutcome.Completed Then')) })
     return $list}
 
 $pf = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\PayPalPayFirst.vb'))
