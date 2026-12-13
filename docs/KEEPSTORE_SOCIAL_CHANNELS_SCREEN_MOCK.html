@@ -5,83 +5,147 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canali social - disegno della schermata del gestionale</title>
 <style>
-  body { margin: 0; padding: 16px; background: #d9d9d9; font-family: Tahoma, "Segoe UI", Arial, sans-serif; font-size: 13px; color: #111; }
-  .note { max-width: 1180px; margin: 0 auto 10px; color: #333; }
-  .win { max-width: 1180px; margin: 0 auto; background: #fff; border: 1px solid #4a4a4a; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
-  .title { display: flex; align-items: center; justify-content: space-between; background: #8a8a8a; color: #fff; padding: 6px 10px; font-size: 17px; font-weight: bold; }
-  .title span.ctl { font-weight: normal; letter-spacing: 14px; }
-  .group { margin: 8px; border: 1px solid #b5b5b5; padding: 14px 10px 8px; position: relative; background: #f4f4f4; }
-  .group > .cap { position: absolute; top: -9px; left: 8px; background: #f4f4f4; padding: 0 4px; font-size: 12px; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 6px; }
-  .row label { display: inline-flex; align-items: center; gap: 6px; }
-  input[type=text], select { height: 22px; border: 1px solid #7f9db9; padding: 0 4px; font: inherit; background: #fff; }
-  .w1 { width: 240px; } .w2 { width: 330px; } .w3 { width: 90px; } .w4 { width: 110px; }
-  .swatch { display: inline-block; width: 22px; height: 22px; border: 1px solid #555; background: #128C7E; vertical-align: middle; }
-  .btn-mini { height: 22px; border: 1px solid #7f7f7f; background: #e6e6e6; padding: 0 6px; }
-  table.grid { border-collapse: collapse; width: calc(100% - 16px); margin: 0 8px; }
-  table.grid th { background: linear-gradient(#fdfdfd, #e3e3e3); border: 1px solid #b5b5b5; padding: 4px 6px; font-weight: normal; text-align: center; white-space: nowrap; }
-  table.grid td { border: 1px solid #e1e1e1; padding: 4px 6px; white-space: nowrap; }
-  table.grid td.c { text-align: center; } table.grid td.n { text-align: right; }
-  tr.filter td { background: #f7f3d9; color: #999; }
-  tr.sel td { background: #ffff00; color: #0000c8; }
-  .chk { display: inline-block; width: 12px; height: 12px; border: 1px solid #6b6b6b; background: #fff; line-height: 11px; font-size: 11px; text-align: center; color: #0a3fa8; }
-  .nav { margin: 6px 8px; color: #333; }
-  .ribbon { display: flex; gap: 2px; background: #3c3c3c; padding: 4px; margin-top: 6px; }
-  .ribbon span { color: #fff; padding: 7px 14px; border: 1px solid #5a5a5a; background: #4a4a4a; font-weight: bold; }
-  .ribbon span.off { color: #9a9a9a; font-weight: normal; }
-  .legend { max-width: 1180px; margin: 12px auto 0; background: #fff; border: 1px solid #b5b5b5; padding: 10px 14px; line-height: 1.5; }
-  .legend b { color: #0a3fa8; }
+  body { margin: 0; padding: 16px; background: #d9d9d9; font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 13px; color: #111; }
+  .note { max-width: 1240px; margin: 0 auto 10px; color: #333; line-height: 1.45; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: flex-start; }
+  /* Finestra Windows: area client 856 x 581 come frmCanaliSocial.Designer.vb */
+  .win { width: 858px; background: #fff; border: 1px solid #4a4a4a; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .titlebar { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 0 0 10px; background: #fff; border-bottom: 1px solid #ccc; }
+  .titlebar b { font-weight: normal; font-size: 13px; }
+  .titlebar .ctl span { display: inline-block; width: 44px; text-align: center; color: #333; }
+  .client { position: relative; width: 856px; height: 581px; background: #f0f0f0; overflow: hidden; }
+  .abs { position: absolute; box-sizing: border-box; }
+  .lbl { line-height: 18px; white-space: nowrap; }
+  /* Janus EditBox / UIComboBox con stile VisualStyleManager (Office 2010) */
+  .edit { background: #fff; border: 1px solid #abadb3; padding: 3px 5px; height: 26px; line-height: 18px; white-space: nowrap; overflow: hidden; }
+  .combo { background: #fff; border: 1px solid #abadb3; padding: 3px 24px 3px 5px; height: 26px; line-height: 18px; white-space: nowrap; overflow: hidden; }
+  .combo::after { content: "\25BE"; position: absolute; right: 0; top: 0; width: 20px; height: 24px; line-height: 24px; text-align: center; border-left: 1px solid #dcdcdc; background: linear-gradient(#fbfbfb, #e8e8e8); color: #444; }
+  .chk { display: flex; align-items: center; gap: 6px; height: 22px; white-space: nowrap; }
+  .box { display: inline-block; box-sizing: border-box; vertical-align: middle; width: 13px; height: 13px; border: 1px solid #8e8f8f; background: linear-gradient(#f4f4f4, #fff); font-size: 11px; line-height: 12px; text-align: center; color: #1a4f9c; font-weight: bold; }
+  .uibtn { border: 1px solid #a5a5a5; background: linear-gradient(#fdfdfd, #e4e4e4); text-align: center; line-height: 20px; border-radius: 2px; }
+  .grp { border: 1px solid #c5c5c5; border-radius: 3px; }
+  .grp-cap { position: absolute; left: 9px; top: -9px; background: #f0f0f0; padding: 0 4px; color: #1e3f73; }
+  /* Janus GridEX VisualStyle VS2010 */
+  .grid { background: #fff; border-top: 1px solid #c5c5c5; font-size: 12.5px; }
+  .grid table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+  .grid th { height: 24px; background: linear-gradient(#fff, #e9edf3); border-right: 1px solid #d5dae3; border-bottom: 1px solid #c3cad6; font-weight: normal; color: #1e2a3d; text-align: left; padding: 0 5px; white-space: nowrap; overflow: hidden; }
+  .grid td { height: 22px; border-right: 1px solid #edf0f4; border-bottom: 1px solid #edf0f4; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid td.c { text-align: center; } .grid td.n { text-align: right; }
+  .grid tr.filter td { background: #fffbe6; color: #9a9a9a; font-style: italic; }
+  .grid tr.sel td { background: #cce4f7; }
+  .grid tr.off td { color: #8a8a8a; }
+  /* Ribbon in basso (myRibbon 0,536 856x40) */
+  .ribbon { background: linear-gradient(#f7f9fc, #dfe6f0); border-top: 1px solid #b7c3d4; display: flex; align-items: center; gap: 2px; padding: 0 6px; }
+  .rb { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid transparent; border-radius: 3px; color: #1e2a3d; }
+  .rb i { display: inline-block; width: 16px; height: 16px; border-radius: 3px; }
+  .rb.on:hover { border-color: #e3c060; background: #fdeeb3; }
+  .rb.hidden { display: none; }
+  .sep { width: 1px; height: 26px; background: #c4cbd6; margin: 0 4px; }
+  /* Anteprima del sito */
+  .site { width: 340px; }
+  .phone { position: relative; width: 320px; height: 560px; border-radius: 26px; border: 8px solid #1d1d1f; background: #fafafa; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .phone .bar { height: 46px; background: #fff; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; padding: 0 14px; font-weight: 600; color: #222; }
+  .phone .ph { margin: 12px; height: 120px; border-radius: 8px; background: #ececec; }
+  .phone .ph.s { height: 54px; }
+  .panel { position: absolute; right: 14px; bottom: 88px; width: 270px; background: #fff; color: #1a1a1a; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.25); padding: 12px 12px 6px; }
+  .panel b { display: block; font-size: 15px; }
+  .panel small { display: block; color: #555; margin: 2px 0 8px; }
+  .panel a { display: flex; align-items: center; gap: 10px; min-height: 44px; color: #1a1a1a; text-decoration: none; border-top: 1px solid #f0f0f0; }
+  .ico { width: 24px; height: 24px; border-radius: 50%; display: inline-block; }
+  .fab { position: absolute; right: 14px; bottom: 22px; width: 56px; height: 56px; border-radius: 50%; background: #E74339; box-shadow: 0 4px 14px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; }
+  .fab svg { width: 28px; height: 28px; }
+  .legend { max-width: 1240px; margin: 14px auto 0; background: #fff; border: 1px solid #b5b5b5; padding: 10px 14px; line-height: 1.55; }
+  .legend b { color: #1e3f73; }
+  .tag { display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 9px; background: #1e3f73; color: #fff; font-size: 11px; text-align: center; margin-right: 4px; }
 </style>
 </head>
 <body>
-<p class="note">Disegno indicativo della schermata <b>Canali social</b> del gestionale (stile delle griglie Janus gia in uso). I valori sono esempi inventati. Spiegazioni e codice: <a href="KEEPSTORE_SOCIAL_CHANNELS_GESTIONALE_ENZO.md">KEEPSTORE_SOCIAL_CHANNELS_GESTIONALE_ENZO.md</a>.</p>
+<p class="note">Disegno della schermata <b>Canali social</b> (<code>frmCanaliSocial</code>) del gestionale, con le <b>misure reali</b> del form di Enzo (area 856 x 581, componenti Janus: <code>UIComboBox</code>, <code>EditBox</code>, <code>UICheckBox</code>, <code>UIButton</code>, <code>GridEX</code> stile VS2010, <code>Ribbon</code> in basso). A destra cio che il sito mostra al cliente con questi dati (<code>SOCIAL-CHANNELS-2B</code>). I valori sono esempi inventati. Spiegazioni: <a href="KEEPSTORE_SOCIAL_CHANNELS_GESTIONALE_ENZO.md">KEEPSTORE_SOCIAL_CHANNELS_GESTIONALE_ENZO.md</a>, sezioni 2 e 6.</p>
+<div class="wrap">
 <div class="win">
-  <div class="title"><span>Canali social</span><span class="ctl">_ &#9633; &#10005;</span></div>
+  <div class="titlebar"><b>Canali social</b><span class="ctl"><span>&#8212;</span><span>&#9633;</span><span>&#10005;</span></span></div>
+  <div class="client">
+    <!-- pnlAzienda (Dock Top, 856x40) -->
+    <div class="abs lbl" style="left:12px;top:13px;width:63px">Azienda:</div>
+    <div class="abs combo" style="left:75px;top:9px;width:320px">AZIENDA UNO S.R.L.</div>
+    <div class="abs lbl" style="left:405px;top:13px;color:#777">tutto cio che vedi sotto riguarda solo questa azienda</div>
 
-  <div class="group"><span class="cap">Azienda</span>
-    <div class="row"><select class="w2"><option>AZIENDA UNO S.R.L.</option><option>Azienda Due</option></select>
-      <span style="color:#555">Tutto cio che vedi sotto riguarda solo l'azienda scelta.</span></div>
+    <!-- grpPulsante (Dock Top, 0,40 856x143) -->
+    <div class="abs grp" style="left:4px;top:48px;width:848px;height:131px"><span class="grp-cap">Pulsante di contatto sul sito</span></div>
+    <div class="abs chk" style="left:12px;top:64px;width:70px"><span class="box">&#10003;</span>Attivo</div>
+    <div class="abs lbl" style="left:87px;top:66px">Testo di invito:</div>
+    <div class="abs edit" style="left:196px;top:62px;width:270px">Scrivici, ti rispondiamo subito</div>
+    <div class="abs lbl" style="left:471px;top:66px">Posizione:</div>
+    <div class="abs combo" style="left:547px;top:62px;width:95px">Destra</div>
+    <div class="abs lbl" style="left:647px;top:66px">Colore:</div>
+    <div class="abs edit" style="left:705px;top:62px;width:75px">#E74339</div>
+    <div class="abs" style="left:785px;top:64px;width:22px;height:22px;background:#E74339;border:1px solid #555"></div>
+    <div class="abs uibtn" style="left:812px;top:64px;width:30px;height:22px">...</div>
+    <div class="abs lbl" style="left:12px;top:107px">Messaggio iniziale:</div>
+    <div class="abs edit" style="left:137px;top:103px;width:330px">Buongiorno, vi scrivo dal sito</div>
+    <div class="abs lbl" style="left:467px;top:107px">Orari di risposta:</div>
+    <div class="abs edit" style="left:581px;top:103px;width:255px">Lun-Ven 9-13 e 15-19</div>
+    <div class="abs chk" style="left:12px;top:146px;width:168px"><span class="box">&#10003;</span>Mostra su telefono</div>
+    <div class="abs chk" style="left:196px;top:146px;width:169px"><span class="box">&#10003;</span>Mostra su computer</div>
+
+    <!-- jDati GridEX (Dock Fill, da y 183 fino al ribbon) -->
+    <div class="abs grid" style="left:0;top:183px;width:856px;height:353px">
+      <table>
+        <colgroup><col style="width:96px"><col style="width:76px"><col style="width:128px"><col style="width:70px"><col style="width:54px"><col style="width:96px"><col style="width:50px"><col style="width:56px"><col></colgroup>
+        <tr><th>Canale</th><th>Codice</th><th>Valore</th><th>Abilitato</th><th>Ordine</th><th>Pulsante fisso</th><th>Piede</th><th>Scheda</th><th>Etichetta</th></tr>
+        <tr class="filter"><td colspan="9">USA QUESTA RIGA PER FILTRARE I TUOI DATI</td></tr>
+        <tr class="sel"><td>WhatsApp</td><td>whatsapp</td><td>393331234567</td><td class="c"><span class="box">&#10003;</span></td><td class="n">1</td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td class="c"><span class="box">&#10003;</span></td><td>Assistenza vendite</td></tr>
+        <tr><td>Messenger</td><td>facebook</td><td>nomepagina</td><td class="c"><span class="box">&#10003;</span></td><td class="n">2</td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr><td>Telegram</td><td>telegram</td><td>nomeazienda</td><td class="c"><span class="box">&#10003;</span></td><td class="n">3</td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr><td>Telefonata</td><td>call</td><td>+39081123456</td><td class="c"><span class="box">&#10003;</span></td><td class="n">4</td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td class="c"><span class="box"></span></td><td>Chiamaci</td></tr>
+        <tr><td>E-mail</td><td>email</td><td>info@esempio.it</td><td class="c"><span class="box">&#10003;</span></td><td class="n">5</td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr><td>Instagram</td><td>instagram</td><td>nomeazienda</td><td class="c"><span class="box">&#10003;</span></td><td class="n">11</td><td class="c"><span class="box"></span></td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr class="off"><td>SMS</td><td>sms</td><td></td><td class="c"><span class="box"></span></td><td class="n">6</td><td class="c"><span class="box"></span></td><td class="c"><span class="box"></span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr class="off"><td>TikTok</td><td>tiktok</td><td></td><td class="c"><span class="box"></span></td><td class="n">20</td><td class="c"><span class="box"></span></td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr class="off"><td>YouTube</td><td>youtube</td><td></td><td class="c"><span class="box"></span></td><td class="n">21</td><td class="c"><span class="box"></span></td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr class="off"><td>LinkedIn</td><td>linkedin</td><td></td><td class="c"><span class="box"></span></td><td class="n">22</td><td class="c"><span class="box"></span></td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td></td></tr>
+        <tr class="off"><td>X</td><td>x</td><td></td><td class="c"><span class="box"></span></td><td class="n">23</td><td class="c"><span class="box"></span></td><td class="c"><span class="box">&#10003;</span></td><td class="c"><span class="box"></span></td><td></td></tr>
+      </table>
+    </div>
+
+    <!-- myRibbon (0,536 856x40): pulsanti visibili in consultazione "11100000010100" -->
+    <div class="abs ribbon" style="left:0;top:536px;width:856px;height:45px">
+      <span class="rb on"><i style="background:#3d8b3d"></i>Nuovo</span>
+      <span class="rb on"><i style="background:#2f6db5"></i>Modifica</span>
+      <span class="rb on"><i style="background:#c0392b"></i>Elimina</span>
+      <span class="sep"></span>
+      <span class="rb on"><i style="background:#1f7a4d"></i>Esporta</span>
+      <span class="rb on"><i style="background:#e0a100"></i>Prova</span>
+      <span class="sep"></span>
+      <span class="rb" style="color:#8a94a3">in modifica restano solo: Salva, Annulla</span>
+    </div>
   </div>
+</div>
 
-  <div class="group"><span class="cap">Pulsante di contatto sul sito</span>
-    <div class="row">
-      <label><span class="chk">&#10003;</span> Attivo</label>
-      <label>Testo di invito <input type="text" class="w1" value="Inviaci un messaggio"></label>
-      <label>Posizione <select class="w4"><option>Destra</option><option>Sinistra</option></select></label>
-      <label>Colore <input type="text" class="w3" value="#128C7E"> <span class="swatch"></span> <span class="btn-mini">...</span></label>
+<div class="site">
+  <div class="phone">
+    <div class="bar">Negozio di esempio</div>
+    <div class="ph"></div><div class="ph s"></div><div class="ph s"></div><div class="ph s"></div>
+    <div class="panel">
+      <b>Scrivici, ti rispondiamo subito</b>
+      <small>Lun-Ven 9-13 e 15-19</small>
+      <a><span class="ico" style="background:#25D366"></span>Assistenza vendite</a>
+      <a><span class="ico" style="background:#0866FF"></span>Messenger</a>
+      <a><span class="ico" style="background:#26A5E4"></span>Telegram</a>
+      <a><span class="ico" style="background:#555"></span>Chiamaci</a>
+      <a><span class="ico" style="background:#888"></span>E-mail</a>
     </div>
-    <div class="row">
-      <label>Messaggio iniziale <input type="text" class="w2" value="Buongiorno, vi scrivo dal sito"></label>
-      <label>Orari di risposta <input type="text" class="w1" value="Lun-Ven 9-13 e 15-19"></label>
-    </div>
-    <div class="row">
-      <label><span class="chk">&#10003;</span> Mostra su telefono</label>
-      <label><span class="chk">&#10003;</span> Mostra su computer</label>
-    </div>
+    <div class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></div>
   </div>
-
-  <table class="grid">
-    <tr><th></th><th>Canale</th><th>Codice</th><th>Valore</th><th>Abilitato</th><th>Ordine</th><th>Pulsante fisso</th><th>Piede</th><th>Scheda articolo</th><th>Etichetta</th></tr>
-    <tr class="filter"><td></td><td colspan="9">USA QUESTA RIGA PER FILTRARE I TUOI DATI</td></tr>
-    <tr class="sel"><td class="c"><span class="chk"></span></td><td>WhatsApp</td><td>whatsapp</td><td>393331234567</td><td class="c"><span class="chk">&#10003;</span></td><td class="n">1</td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk">&#10003;</span></td><td>Assistenza vendite</td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>Messenger</td><td>facebook</td><td>nomepagina</td><td class="c"><span class="chk">&#10003;</span></td><td class="n">2</td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td></td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>Telegram</td><td>telegram</td><td></td><td class="c"><span class="chk"></span></td><td class="n">3</td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk"></span></td><td></td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>Telefonata</td><td>call</td><td>+39081123456</td><td class="c"><span class="chk">&#10003;</span></td><td class="n">4</td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk"></span></td><td>Chiama il negozio</td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>E-mail</td><td>email</td><td>info@esempio.it</td><td class="c"><span class="chk">&#10003;</span></td><td class="n">5</td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk">&#10003;</span></td><td></td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>Instagram</td><td>instagram</td><td>nomeazienda</td><td class="c"><span class="chk">&#10003;</span></td><td class="n">11</td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td></td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>TikTok</td><td>tiktok</td><td></td><td class="c"><span class="chk"></span></td><td class="n">20</td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td></td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>YouTube</td><td>youtube</td><td></td><td class="c"><span class="chk"></span></td><td class="n">21</td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td></td></tr>
-    <tr><td class="c"><span class="chk"></span></td><td>LinkedIn</td><td>linkedin</td><td></td><td class="c"><span class="chk"></span></td><td class="n">22</td><td class="c"><span class="chk"></span></td><td class="c"><span class="chk">&#10003;</span></td><td class="c"><span class="chk"></span></td><td></td></tr>
-  </table>
-  <div class="nav">Elemento: &#124;&#9664; &#9664; <input type="text" style="width:40px" value="1"> di 18 &#9654; &#9654;&#124;</div>
-  <div class="ribbon"><span>Nuovo</span><span>Modifica</span><span>Elimina</span><span>Esporta</span><span>Prova</span><span class="off">Salva</span><span class="off">Annulla</span></div>
+  <p style="margin:8px 4px;color:#333;line-height:1.45">Sul sito: cerchio del colore scelto, toccato apre il pannello con invito, orari e i canali con <b>Abilitato + Pulsante fisso</b> nell'ordine della colonna. Instagram e SMS non vanno nel pulsante. Nella scheda articolo «Richiedi informazioni» apre WhatsApp (riga con <b>Scheda</b>).</p>
+</div>
 </div>
 
 <div class="legend">
-  <b>Azienda</b>: scegli l'azienda da gestire. &nbsp; <b>Pulsante di contatto</b>: acceso o spento, frase di invito, messaggio gia scritto, orari, lato dello schermo, colore.<br>
-  <b>Griglia</b>: una riga per canale. <b>Valore</b> = solo numero o nome utente (WhatsApp: prefisso internazionale senza +, esempio 393331234567).<br>
-  <b>Pulsante fisso</b> = compare nel pulsante in basso sul sito. <b>Piede</b> = compare fra i profili in fondo al sito. <b>Scheda articolo</b> = offerto in «Richiedi informazioni».<br>
-  <b>Prova</b> apre il collegamento del canale selezionato. <b>Salva</b> e <b>Annulla</b> si accendono dopo Nuovo o Modifica; il sito mostra le modifiche entro 10 minuti.
+  <span class="tag">1</span><b>Azienda</b>: scegli l'azienda; tutto quello che segue vale solo per lei. Bloccata durante la modifica.<br>
+  <span class="tag">2</span><b>Pulsante di contatto sul sito</b> (una sola riga di <code>social_buttons_rules</code> per azienda): <b>Attivo</b> accende il pulsante; <b>Testo di invito</b> e il titolo del pannello; <b>Posizione</b> Destra/Sinistra; <b>Colore</b> #RRGGBB (con «...» si sceglie dalla tavolozza; se il bianco dell'icona non si legge il sito tiene il verde); <b>Messaggio iniziale</b> e il testo che WhatsApp propone; <b>Orari di risposta</b> sotto il titolo; <b>Mostra su telefono / computer</b> (sotto 992 pixel di larghezza = telefono).<br>
+  <span class="tag">3</span><b>Griglia</b> (<code>social_buttons</code>): una riga per canale. <b>Valore</b> = numero o nome utente (WhatsApp: prefisso internazionale senza +, esempio 393331234567). <b>Pulsante fisso</b> = nel pulsante del sito; <b>Piede</b> = fra i profili in fondo al sito; <b>Scheda</b> = «Richiedi informazioni» nella scheda articolo (vale la prima fra WhatsApp ed e-mail). <b>Etichetta</b> = testo mostrato al posto del nome del canale.<br>
+  <span class="tag">4</span><b>Ribbon</b>: Nuovo, Modifica, Elimina, Esporta, Prova (apre il collegamento della riga selezionata). Dopo Nuovo o Modifica restano Salva e Annulla. Il sito mostra le modifiche entro 10 minuti.
 </div>
 </body>
 </html>

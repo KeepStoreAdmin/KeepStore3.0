@@ -1,6 +1,6 @@
 # Canali social e di contatto — schermata del gestionale e adeguamento del database (per Germano e per Enzo)
 
-Stato: **PROGETTO PRONTO, NON INSTALLATO** (richiesta del PO del 2026-11-18). Nessuna modifica e stata applicata a database reali: gli script qui sotto sono stati provati soltanto sul LAB locale, su copie ombra delle due tabelle. Disegno della schermata: [KEEPSTORE_SOCIAL_CHANNELS_SCREEN_MOCK.html](KEEPSTORE_SOCIAL_CHANNELS_SCREEN_MOCK.html) (si apre con un doppio clic).
+Stato (13/12/2026): la maschera **`frmCanaliSocial` esiste nel gestionale** (realizzata da Enzo il 24/11/2026, componenti Janus, 856 x 581); il sito usa i campi dal piede (`SOCIAL-CHANNELS-2A`) e dal pulsante di contatto e dalla scheda articolo (`SOCIAL-CHANNELS-2B`), integrati nel sorgente e **non ancora pubblicati**. Gli script qui sotto sono stati provati soltanto sul LAB locale. Disegno della schermata con le misure reali e anteprima del sito: [KEEPSTORE_SOCIAL_CHANNELS_SCREEN_MOCK.html](KEEPSTORE_SOCIAL_CHANNELS_SCREEN_MOCK.html) (si apre con un doppio clic).
 
 ## 1. A che cosa serve
 
@@ -675,6 +675,16 @@ SET @ks_s = NULL;
 ```
 
 Ritorno indietro: non serve (la spunta si toglie dalla maschera, riga per riga).
+
+### 5.9 Migliorie consigliate alla maschera (proposte per Enzo, facoltative)
+
+Lette sul codice della maschera (`frmCanaliSocial.vb`, sola lettura): nulla di questo blocca il sito, sono ritocchi per chi compila i dati.
+
+1. **Prova per la telefonata**: il sito usa il codice `call`, ma `CostruisciLink` riconosce solo `phone`, `tel`, `telefono`, quindi Prova risponde «Non so costruire il collegamento». Basta aggiungere `call` allo stesso `Case`; nello stesso punto mancano `sms` (`sms:+` e le cifre), `threads` (`https://www.threads.net/@`) e `link` (il valore com'e).
+2. **Controllo del numero WhatsApp al salvataggio**: oggi `ValidaRegole` non guarda il valore; il sito scarta un numero che non ha da 11 a 15 cifre (per esempio `333 1234567` senza prefisso). Un messaggio in maschera evita un pulsante che non compare senza spiegazione.
+3. **Avviso sul colore**: il sito tiene il verde se il bianco dell'icona non si legge (contrasto sotto 3:1, per esempio `#FF6550`); un'etichetta accanto all'anteprima del colore («troppo chiaro per il pulsante») lo renderebbe evidente.
+4. **Nuova riga**: `show_widget` parte spuntato (valore predefinito 1, come nel database); per un canale da mostrare solo nel piede bisogna ricordarsi di toglierlo. Va bene cosi, ma conviene dirlo nel suggerimento della colonna.
+5. **Suggerimenti delle colonne** (tooltip) con il formato del Valore per canale, presi dalla tabella del punto 5.6.
 
 ## 6. Che cosa fa il sito con i campi nuovi
 
