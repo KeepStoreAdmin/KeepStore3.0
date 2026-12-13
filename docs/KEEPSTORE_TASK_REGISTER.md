@@ -197,7 +197,7 @@ Verifica del codice sul server (11/12/2026, `SERVER-CODE-CHECK-1A`, sola lettura
 | EXPORT-SQL-PARAMS-1A | 25/11/2026 | SOURCE | A | [#684](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/684) | b3745654 | SCONOSCIUTO | iniezione SQL in export.aspx |
 | AUTH-ATTEMPT-LIMIT-1A | 24/11/2026 | SOURCE | A | [#683](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/683) | 189be7a3 | SCONOSCIUTO (tabella `login_attempt_limits` creata dal PO su `taikun` il 07/12/2026) | limite ai tentativi sulla password |
 | PAYPAL-EXPIRED-ORDER-RETRY-1A | 24/11/2026 | SOURCE | A | [#679](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/679) | 35c0dde3 | SCONOSCIUTO | ordine PayPal abbandonato sostituibile |
-| DB-MYSQL-8-4-UPGRADE-1A | 24/11/2026 | NON AVVIATO |  |  |  | SCONOSCIUTO | documentato |
+| DB-MYSQL-8-4-UPGRADE-1A | 13/12/2026 | LAB + DOCS | A | #PR | SHA | Produzione portata a 8.4 dal PO il 13/12/2026; LAB 8.4.13 (stessa identita, 8.0.46 ferma di ripiego) | LAB su MySQL 8.4.13, account del LAB convertito, manuali aggiornati |
 | CATALOG-DOWNLOAD-1D | 24/11/2026 | SOURCE | A | [#673](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/673) | c4e7c743 | SCONOSCIUTO | Excel rifinito, descrizione azienda in prima pagina |
 | CATALOG-DOWNLOAD-1C | 24/11/2026 | SOURCE | A | [#671](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/671) | 8baaef41 | SCONOSCIUTO | Excel: prezzi corretti, filtri; data del nome |
 | CATALOG-DOWNLOAD-FILENAME-1A | 24/11/2026 | SOURCE | A | [#669](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/669) | 46d11455 | SCONOSCIUTO | nome del file del listino |

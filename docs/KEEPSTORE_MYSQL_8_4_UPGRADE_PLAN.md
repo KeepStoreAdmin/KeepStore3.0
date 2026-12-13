@@ -1,6 +1,8 @@
 # KeepStore - passaggio del database a MySQL 8.4 LTS: fatti, rischi e piano (DB-MYSQL-8-4-UPGRADE-1A)
 
-Stato: **NON AVVIATO** (solo documentato il 24/11/2026). Richiesta del PO (24/11/2026): valutare con Enzo il passaggio da MySQL 8.0 a **MySQL 8.4 LTS** (ultima patch, oggi 8.4.13), con .NET Framework 4.8, e capire se il sito funziona lo stesso o servono modifiche. Il PO ha deciso di **documentare tutto adesso** e di procedere in seguito ai punti 2, 3 e 4. Nessun codice, database, server o configurazione e stato toccato.
+**Stato 13/12/2026:** produzione portata a MySQL 8.4 dal PO (porta e indirizzo nel solo `web.config`, mai nei documenti). LAB portato a **8.4.13** lo stesso giorno, aggiornamento sul posto di una copia a freddo con la stessa identita (procedura nel [registro del LAB](KEEPSTORE_LAB_DB_OPERATING_RECORD.md), sesto ciclo); unico account da convertire nel LAB: `ks_claude_lab` (`mysql_native_password`). Da qui si lavora su 8.4: script e test si provano sul LAB 8.4. Restano da verificare con il PO: `sql_mode` del server nuovo e account ancora `mysql_native_password` (in 8.4 non entrano senza il ponte).
+
+Stato storico (24/11/2026): **NON AVVIATO** (solo documentato il 24/11/2026). Richiesta del PO (24/11/2026): valutare con Enzo il passaggio da MySQL 8.0 a **MySQL 8.4 LTS** (ultima patch, oggi 8.4.13), con .NET Framework 4.8, e capire se il sito funziona lo stesso o servono modifiche. Il PO ha deciso di **documentare tutto adesso** e di procedere in seguito ai punti 2, 3 e 4. Nessun codice, database, server o configurazione e stato toccato.
 
 ## 1. Autorizzazioni
 
