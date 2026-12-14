@@ -128,7 +128,11 @@ Public Module PayPalPaymentState
         Dim result As New PayPalPendingRecheckResult With {.DocumentId = documentId}
         Dim doc As PayPalPaymentDocumentInfo = LoadDocumentForUser(documentId, utentiId)
         If doc Is Nothing OrElse Not doc.Exists Then result.Message = "PayPal Checkout: documento non trovato" : Return result
-        If doc.Pagato = 1 Then result.Success = True : result.Outcome = "ALREADY_COMPLETED" : result.PayReturn = "ok" : Return result
+        If doc.Pagato = 1 Then
+            ' Pay-first pagato con conferma ancora dovuta (arresto prima dell'invio): parte ora. Per ogni altro ordine non fa nulla.
+            PayPalPayFirstOrderEmail.TrySend(documentId)
+            result.Success = True : result.Outcome = "ALREADY_COMPLETED" : result.PayReturn = "ok" : Return result
+        End If
         If doc.PaymentOnline <> PAYPAL_ONLINE_VALUE Then result.Message = "PayPal Checkout: metodo non coerente" : Return result
         ' PAYPAL-PAY-FIRST-RECOVERY-1A (P3b): un ordine creato dal pay-first si riprende dal tentativo (incasso fermo), non dal percorso CAPTURE di sempre.
         Dim payFirstAttempt As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForSystemByDocumentId(documentId)

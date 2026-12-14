@@ -24,16 +24,16 @@ foreach ($required in @($compiler, $servicePath, $harnessPath)) {
     if (-not (Test-Path -LiteralPath $required)) { throw ('REQUIRED_FILE_MISSING=' + $required) }
 }
 
-$order = Read-RepoFile 'ordine.aspx.vb'
+$order = (Read-RepoFile 'ordine.aspx.vb') + "`n" + (Read-RepoFile 'App_Code\OrderConfirmationEmail.vb')
 $service = Read-RepoFile 'App_Code\OrderEmailDeliveryService.vb'
 $facade = Read-RepoFile 'App_Code\TenantEmailDeliveryService.vb'
 $transport = Read-RepoFile 'App_Code\MailKitEmailTransport.vb'
 
 Assert-Source ($order -match 'Function SendEmail\([\s\S]*?\) As Boolean') 'ORDER_EMAIL_RETURNS_DELIVERY_RESULT'
 Assert-Source ($order -match 'If\(orderEmailSent, "completed", "failed"\)') 'ORDER_EMAIL_TRACE_REFLECTS_FAILURE'
-Assert-Source ($order -match 'LoadOrderEmailBrandData\(conn, receiptAziendaId, False\)') 'ORDER_EMAIL_TENANT_FROM_PERSISTED_DOCUMENT'
+Assert-Source ($order -match 'LoadOrderEmailBrandData\(conn, receiptAziendaId\)') 'ORDER_EMAIL_TENANT_FROM_PERSISTED_DOCUMENT'
 Assert-Source ($order -match 'New TenantEmailDeliveryService\(\)\.Deliver\(emailRequest\)') 'ORDER_EMAIL_CENTRAL_FACADE'
-Assert-Source ($order -match 'BuildResultLog\(receiptAziendaId, id, deliveryResult\)') 'ORDER_EMAIL_RESULT_DIAGNOSTICS_SANITIZED'
+Assert-Source ($order -match 'BuildResultLog\(emailRequest\.AziendaId, id, deliveryResult\)') 'ORDER_EMAIL_RESULT_DIAGNOSTICS_SANITIZED'
 Assert-Source ($order -notmatch '(?i)\bSmtpClient\b|Password_smtp|User_smtp|emailBrand\.SmtpHost') 'ORDER_EMAIL_NO_LEGACY_SMTP'
 Assert-Source ($order -notmatch 'emailRequest\.BccRecipients\.Add' -and
                $facade -match 'TenantEmailMessageClassifications\.OrderConfirmation\s+Return True' -and

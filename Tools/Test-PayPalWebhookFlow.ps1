@@ -101,7 +101,7 @@ try {
 
     $dependencies = @('MySql.Data.dll','Google.Protobuf.dll','BouncyCastle.Cryptography.dll',
         'System.Buffers.dll','System.Memory.dll','System.Runtime.CompilerServices.Unsafe.dll',
-        'System.Threading.Tasks.Extensions.dll','System.Numerics.Vectors.dll','System.Formats.Asn1.dll')
+        'System.Threading.Tasks.Extensions.dll','System.Numerics.Vectors.dll','System.Formats.Asn1.dll','MimeKit.dll')
     foreach ($dependency in $dependencies) {
         $source = Join-Path (Join-Path $RepositoryRoot 'Bin') $dependency
         Assert-LabFile $source
@@ -119,7 +119,7 @@ try {
     $connection = 'Server=localhost;Database=' + $labName + ';Uid=root;Protocol=pipe;Pipe Name=' + $pipeName + ';Pooling=false;'
     $config = '<configuration><connectionStrings><add name="EntropicConnectionString" connectionString="' +
         (Escape-Xml $connection) + '" /></connectionStrings><system.web><compilation debug="false" targetFramework="4.8" />' +
-        '<customErrors mode="Off" /></system.web><runtime><assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">' +
+        '<customErrors mode="Off" /><globalization culture="it-IT" uiCulture="it-IT" /></system.web><runtime><assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">' +
         ($redirects -join '') + '</assemblyBinding></runtime></configuration>'
     [IO.File]::WriteAllText((Join-Path $appDirectory 'web.config'), $config, [Text.Encoding]::UTF8)
     Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'paypalwebhook.aspx') -Destination (Join-Path $appDirectory 'paypalwebhook.aspx')
@@ -162,10 +162,24 @@ End Class
         'App_Code\PayPalPaymentAttemptStates.vb',
         'App_Code\PayPalPaymentAttempts.vb',
         'App_Code\PayPalPayFirstFinish.vb',
-        'App_Code\PayPalPayFirstRecovery.vb') | ForEach-Object { Join-Path $RepositoryRoot $_ }
+        'App_Code\PayPalPayFirstRecovery.vb',
+        'App_Code\TenantEmailTransportContracts.vb',
+        'App_Code\OrderEmailDeliveryService.vb',
+        'App_Code\KeepStoreEmailTemplate.vb',
+        'App_Code\KeepStoreDates.vb',
+        'App_Code\ThemeManager.vb',
+        'App_Code\StorefrontPriceDisplayContextProvider.vb',
+        'App_Code\StorefrontPriceDisplayContext.vb',
+        'App_Code\StorefrontCommercialIsolationPolicy.vb') | ForEach-Object { Join-Path $RepositoryRoot $_ }
+    # PAYPAL-PAYFIRST-EMAIL-SERVER-1A: composizione e invio dal server (assenti sui sorgenti precedenti: il test li vede rossi nei casi e-mail).
+    $sources += @('App_Code\OrderConfirmationEmail.vb','App_Code\PayPalPayFirstOrderEmail.vb') |
+        ForEach-Object { Join-Path $RepositoryRoot $_ } | Where-Object { Test-Path -LiteralPath $_ }
+    $imageDirectory = Join-Path $appDirectory 'Public\assets\images\articoli'
+    [void](New-Item -ItemType Directory -Path $imageDirectory -Force)
+    [IO.File]::WriteAllText((Join-Path $imageDirectory 'ks-lab.jpg'), 'lab')
     & $compiler /nologo /target:library /define:PAYPAL_WEBHOOK_HARNESS=True /out:$assemblyPath `
         /r:System.dll /r:System.Core.dll /r:System.Data.dll /r:System.Configuration.dll `
-        /r:System.Web.dll /r:System.Web.Extensions.dll /r:$library $sources
+        /r:System.Web.dll /r:System.Web.Extensions.dll /r:$library /r:$(Join-Path $binDirectory 'MimeKit.dll') $sources
     if ($LASTEXITCODE -ne 0) { throw 'WEBHOOK_FLOW_COMPILE_FAILED' }
 
     $runnerPath = Join-Path $binDirectory 'PayPalWebhookFlowRunner.exe'

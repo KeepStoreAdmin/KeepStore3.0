@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## PAYPAL-PAYFIRST-EMAIL-SERVER-1A — 14/12/2026 — RUNTIME (conferma d'ordine pay-first inviata dal server)
+
+**Esito: A (SOURCE). Livello L, area pagamenti.** Il cliente riceve la conferma anche se non torna sul sito dopo il pagamento; una sola volta, con azienda, indirizzo e note salvati sul documento. L'e-mail dell'ordine normale e identica a prima. [Decisione](decisioni/PAYPAL-PAYFIRST-EMAIL-SERVER-1A.md).
+**Causa.** Inviava solo `ordine.aspx`, con i dati della sessione: webhook e ricontrollo concludevano il pagamento senza e-mail.
+**Revisioni.** ChatGPT xhigh: accolto presa solo a messaggio pronto, invio anche dal ricontrollo di un ordine gia pagato. Claude Opus: accolto confronto vecchio/nuovo, immagini sul sito dell'azienda, test fissati. Scartati: pagina ordine richiamata dal webhook. Gate: PASS con i limiti sotto.
+**Prove.** `Test-PayPalWebhookFlow` rosso (20 casi) e poi verde; 5 mutazioni uccise (due dopo aver reso piu severo il test); confronto e-mail normale identica byte per byte in 4 casi; `Test-PayPalPayFirst` verde (127 mutanti, 0 sopravvissuti). Caso intermittente `approved_webhook_return_concurrent` (gara webhook/ritorno non pay-first, non esegue righe cambiate): 3 volte su circa 27 sul ramo, 0 su 20 sulla stable, 0 su 80 sotto sforzo in entrambi; causa non accertata.
+**Limiti e residuo (NON AVVIATO).** Un solo tentativo d'invio (SMTP fallito = persa, resta nel registro); nessuna e-mail per account non piu valido o incasso a mano (`CAPTURED_ORPHAN`); il webhook attende l'SMTP. **Da pubblicare insieme:** vedi registro. CONSEGNA SERVER SOSPESA.
+
 ## KS-GOV-GESTIONALE-MASCHERE-METODO-1A — 14/12/2026 — DOCS (metodo per modificare le maschere del gestionale)
 
 **Esito: A (solo documenti).** Richiesta del PO: come lavorare con le maschere senza danni al progetto principale e senza passaggi a mano a Enzo. Scritto il metodo nella sezione 6 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md) e un rimando in AGENTS.md: si del PO per maschera, un ramo e una PR da `master`, solo i file della maschera, merge di Enzo, prove su copia e LAB.

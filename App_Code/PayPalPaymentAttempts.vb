@@ -505,11 +505,18 @@ Public NotInheritable Class PayPalPaymentAttempts
         Return Transition(attemptId, aziendeId, 0, PayPalPaymentAttemptStates.CaptureRefused, New String() {PayPalPaymentAttemptStates.Capturing}, reason, String.Empty, Nothing, "RecordCaptureResult")
     End Function
 
-    ' E-mail di un ordine concluso dal webhook: la prende una sola volta la pagina al ritorno del cliente, e solo se il documento dell'azienda del
-    ' tentativo risulta pagato con la capture registrata (WEBHOOK -> EMAIL_AFTER_WEBHOOK).
-    Public Shared Function ClaimWebhookOrderEmail(ByVal attemptId As Long, ByVal aziendeId As Integer) As Boolean
+    ' Conferma d'ordine ancora da inviare: conclusa dal percorso del sito (EMAIL_DUE) o dal webhook (WEBHOOK). I conclusi prima (vuoto o
+    ' EMAIL_AFTER_WEBHOOK) non ricevono nulla a posteriori.
+    Public Shared Function IsOrderEmailDue(ByVal attempt As PayPalAttemptRecord) As Boolean
+        Return attempt IsNot Nothing AndAlso attempt.Stato = PayPalPaymentAttemptStates.Completed AndAlso
+            (attempt.UltimoEsito = "EMAIL_DUE" OrElse attempt.UltimoEsito = "WEBHOOK")
+    End Function
+
+    ' La prende una sola volta chi invia, a messaggio pronto, e solo se il documento dell'azienda del tentativo risulta pagato con la capture
+    ' registrata (EMAIL_DUE|WEBHOOK -> EMAIL_CLAIMED).
+    Public Shared Function ClaimOrderEmail(ByVal attemptId As Long, ByVal aziendeId As Integer) As Boolean
         If attemptId <= 0 OrElse aziendeId <= 0 Then Return False
-        Const Pending As String = " WHERE Id=@id AND AziendeId=@az AND Stato='COMPLETED' AND UltimoEsito='WEBHOOK'"
+        Const Pending As String = " WHERE Id=@id AND AziendeId=@az AND Stato='COMPLETED' AND UltimoEsito IN ('EMAIL_DUE','WEBHOOK')"
         Try
             Using conn As New MySqlConnection(ConnectionString())
                 conn.Open()
@@ -520,7 +527,7 @@ Public NotInheritable Class PayPalPaymentAttempts
                     captureId = Text(cmd.ExecuteScalar())
                 End Using
                 If captureId.Length = 0 Then Return False
-                Using cmd As New MySqlCommand("UPDATE paypal_checkout_tentativi SET UltimoEsito='EMAIL_AFTER_WEBHOOK'" & Pending &
+                Using cmd As New MySqlCommand("UPDATE paypal_checkout_tentativi SET UltimoEsito='EMAIL_CLAIMED'" & Pending &
                                               " AND EXISTS(SELECT 1 FROM documenti d WHERE d.Id=paypal_checkout_tentativi.DocumentiId AND d.AziendeId=paypal_checkout_tentativi.AziendeId AND d.Pagato=1 AND d.IdTransazione=@marker)", conn)
                     cmd.Parameters.Add("@id", MySqlDbType.Int64).Value = attemptId
                     cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
@@ -529,7 +536,7 @@ Public NotInheritable Class PayPalPaymentAttempts
                 End Using
             End Using
         Catch ex As Exception
-            LogFailure("ClaimWebhookOrderEmail", ex)
+            LogFailure("ClaimOrderEmail", ex)
             Return False
         End Try
     End Function

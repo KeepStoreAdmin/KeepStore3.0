@@ -155,6 +155,8 @@ Partial Class paypalwebhook
         If attempt IsNot Nothing Then
             Dim failure As String = AlignPayFirstAttempt(tx, orderId, authoritative)
             If failure.Length > 0 Then Finish(500, failure) : Return
+            ' Il cliente puo non tornare: la conferma parte da qui, se il pagamento e concluso (non cambia la risposta a PayPal).
+            PayPalPayFirstOrderEmail.TrySend(tx.DocumentiId)
         End If
         Finish(200, "OK")
     End Sub

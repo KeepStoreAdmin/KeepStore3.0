@@ -93,6 +93,7 @@ Public NotInheritable Class PayPalPayFirstRecovery
         Dim run As PayFirstFinishResult = PayPalPayFirstFinishService.Run(attempt, cfg, client)
         Select Case run.Outcome
             Case PayFirstFinishOutcome.Completed
+                PayPalPayFirstOrderEmail.TrySend(attempt.DocumentiId)
                 result.Success = True
                 result.Outcome = "COMPLETED"
                 result.PayReturn = "ok"

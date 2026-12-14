@@ -35,8 +35,9 @@ Imports MySql.Data.MySqlClient
 
 Public NotInheritable Class OrderStorefrontIdentity
     Public Property CompanyId As Integer
-    Public Property UtentiId As Integer
-    Public Property LoginId As Integer
+    Public Property UtentiId As Long
+    Public Property LoginId As Long
+    Public Property PriceListId As Integer
     Public Property DatabaseScopeKey As String = "KS_WEBHOOK_LAB"
     Public ReadOnly Property IsComplete As Boolean
         Get
@@ -46,7 +47,11 @@ Public NotInheritable Class OrderStorefrontIdentity
 End Class
 
 Public NotInheritable Class OrderStorefrontContext
+    ' Dettaglio ordine chiamato dal test fuori da una richiesta: identita di sessione fissata dal caso.
+    Friend Shared DetailPageIdentity As OrderStorefrontIdentity
+
     Public Shared Function Resolve(ByVal context As HttpContext) As OrderStorefrontIdentity
+        If DetailPageIdentity IsNot Nothing Then Return DetailPageIdentity
         ' Isolated session fixture for the actual paypalreturn.aspx.vb path.
         If context Is Nothing OrElse context.Session Is Nothing Then Return Nothing
         Dim userId As Integer = PayPalPaymentState.GetSessionInt("UtentiId")
@@ -55,6 +60,50 @@ Public NotInheritable Class OrderStorefrontContext
         Return New OrderStorefrontIdentity With {
             .CompanyId = If(context.Request.Url.Host = "store-b.invalid", 2, 1),
             .UtentiId = userId, .LoginId = loginId}
+    End Function
+
+    ' PAYPAL-PAYFIRST-EMAIL-SERVER-1A: stessa regola del sorgente vero (riga vlogin dell'azienda), sulla tabella di prova.
+    Public Shared Function VerifyAccount(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction,
+                                         ByVal identity As OrderStorefrontIdentity) As Boolean
+        Using command As New MySqlCommand("SELECT utentiid, listino FROM vlogin WHERE id=?loginId AND AziendeID=?aziendaId", connection, transaction)
+            command.Parameters.AddWithValue("?loginId", identity.LoginId)
+            command.Parameters.AddWithValue("?aziendaId", identity.CompanyId)
+            Using reader As MySqlDataReader = command.ExecuteReader()
+                If Not reader.Read() Then Return False
+                If identity.UtentiId <> Convert.ToInt64(reader("utentiid"), CultureInfo.InvariantCulture) Then Return False
+                identity.PriceListId = Convert.ToInt32(reader("listino"), CultureInfo.InvariantCulture)
+                Return identity.IsComplete
+            End Using
+        End Using
+    End Function
+End Class
+
+' Trasporto e-mail finto: registra le richieste, non invia nulla.
+Public NotInheritable Class TenantEmailRecipient
+    Public Property Address As String
+    Public Property DisplayName As String
+End Class
+
+Public NotInheritable Class TenantEmailDeliveryRequest
+    Public Property AziendaId As Integer
+    Public Property CorrelationId As String
+    Public Property Classification As String
+    Public Property Subject As String
+    Public Property HtmlBody As String
+    Public Property PlainTextBody As String
+    Public ReadOnly ToRecipients As New List(Of TenantEmailRecipient)()
+End Class
+
+Public NotInheritable Class TenantEmailDeliveryService
+    Friend Shared ReadOnly Sent As New List(Of TenantEmailDeliveryRequest)()
+    Friend Shared Fail As Boolean
+
+    Public Function Deliver(ByVal request As TenantEmailDeliveryRequest) As EmailDeliveryResult
+        SyncLock Sent
+            Sent.Add(request)
+        End SyncLock
+        If Fail Then Throw New InvalidOperationException("LAB_TRANSPORT_FAILURE")
+        Return New EmailDeliveryResult() With {.Status = EmailTransportOperationStatus.Succeeded, .Phase = "transport-send", .Code = "LAB_SENT", .CorrelationId = request.CorrelationId}
     End Function
 End Class
 
@@ -532,7 +581,7 @@ Public Class WebhookFlowHost
         Dim replay As WebhookReply = Post(payFirstEvent)
         Observe("pay_first_event_replay_idempotent", replay.Status = 200 AndAlso State(1045).Events = 1 AndAlso
                 State(1045).Paid = 1 AndAlso AttemptText(1045, "Stato") = "COMPLETED", replay)
-        Observe("pay_first_email_claimed_once_after_webhook", ClaimEmail(1045, 1) AndAlso Not ClaimEmail(1045, 1), replay)
+        Observe("pay_first_email_sent_once_by_webhook", Mails(1045) = 1 AndAlso Not ClaimEmail(1045, 1), replay)
 
         ' Rifiuti: nulla si scrive, ne sul documento ne sul tentativo.
         InsertPayFirst(1046, "CAPTURING")
@@ -573,10 +622,10 @@ Public Class WebhookFlowHost
         PayFirstRemote(1059).CaptureStatus = "PENDING"
         Dim pending As WebhookReply = Post(OfficialEvent("EVENT-PF-PENDING", 1059, "PENDING"))
         Observe("pay_first_pending_keeps_attempt_open", pending.Status = 200 AndAlso State(1059).Paid = 0 AndAlso
-                State(1059).TransactionState = "PENDING" AndAlso AttemptText(1059, "Stato") = "CAPTURING" AndAlso Not ClaimEmail(1059, 1), pending)
+                State(1059).TransactionState = "PENDING" AndAlso AttemptText(1059, "Stato") = "CAPTURING" AndAlso Mails(1059) = 0 AndAlso Not ClaimEmail(1059, 1), pending)
         PayFirstRemote(1059)
         Dim later As WebhookReply = Post(OfficialEvent("EVENT-PF-PENDING-DONE", 1059, "COMPLETED"))
-        Observe("pay_first_pending_then_completed", later.Status = 200 AndAlso State(1059).Paid = 1 AndAlso AttemptText(1059, "Stato") = "COMPLETED", later)
+        Observe("pay_first_pending_then_completed", later.Status = 200 AndAlso State(1059).Paid = 1 AndAlso AttemptText(1059, "Stato") = "COMPLETED" AndAlso Mails(1059) = 1, later)
 
         InsertPayFirst(1060, "CAPTURING")
         PayFirstRemote(1060).CaptureStatus = "DECLINED"
@@ -620,7 +669,7 @@ Public Class WebhookFlowHost
         Observe("pay_first_alignment_failure_is_retried", unaligned.Status = 500 AndAlso State(1063).Paid = 1 AndAlso
                 AttemptText(1063, "Stato") = "CAPTURING", unaligned)
         Dim aligned As WebhookReply = Post(alignEvent)
-        Observe("pay_first_alignment_done_on_redelivery", aligned.Status = 200 AndAlso AttemptText(1063, "Stato") = "COMPLETED" AndAlso ClaimEmail(1063, 1), aligned)
+        Observe("pay_first_alignment_done_on_redelivery", aligned.Status = 200 AndAlso AttemptText(1063, "Stato") = "COMPLETED" AndAlso Mails(1063) = 1, aligned)
 
         ' Il webhook arriva mentre la conclusione sta incassando: la conclusione non fa la transizione ma prende la e-mail.
         InsertPayFirst(1064, "DOC_COMMITTED")
@@ -640,20 +689,19 @@ Public Class WebhookFlowHost
         Observe("webhook_before_conclusion_keeps_the_email", during IsNot Nothing AndAlso during.Status = 200 AndAlso
                 early.Outcome = PayFirstFinishOutcome.Completed AndAlso Not early.FirstCompletion AndAlso State(1064).Paid = 1 AndAlso
                 AttemptText(1064, "Stato") = "COMPLETED" AndAlso WebhookFakeTransport.AuthorizationCaptureCalls = authCaptures + 1 AndAlso
-                WebhookFakeTransport.VoidCalls = voids AndAlso ClaimEmail(1064, 1) AndAlso Not ClaimEmail(1064, 1), If(during, New WebhookReply()))
+                WebhookFakeTransport.VoidCalls = voids AndAlso Mails(1064) = 1 AndAlso Not ClaimEmail(1064, 1), If(during, New WebhookReply()))
 
         InsertPayFirst(1065, "DOC_COMMITTED")
         PayFirstRemote(1065)
         Dim first As PayFirstFinishResult = RunFinish(1065)
         Dim afterwards As WebhookReply = Post(OfficialEvent("EVENT-PF-AFTER", 1065, "COMPLETED"))
         Observe("conclusion_before_webhook_sends_once", first.Outcome = PayFirstFinishOutcome.Completed AndAlso first.FirstCompletion AndAlso
-                afterwards.Status = 200 AndAlso State(1065).Paid = 1 AndAlso AttemptText(1065, "Stato") = "COMPLETED" AndAlso Not ClaimEmail(1065, 1), afterwards)
+                afterwards.Status = 200 AndAlso State(1065).Paid = 1 AndAlso AttemptText(1065, "Stato") = "COMPLETED" AndAlso Mails(1065) = 1 AndAlso Not ClaimEmail(1065, 1), afterwards)
 
         ' Un'altra azienda non puo prendere la e-mail.
-        InsertPayFirst(1066, "CAPTURING")
-        PayFirstRemote(1066)
-        Dim other As WebhookReply = Post(OfficialEvent("EVENT-PF-OTHER-CLAIM", 1066, "COMPLETED"))
-        Observe("email_claim_is_scoped_to_company", other.Status = 200 AndAlso Not ClaimEmail(1066, 2) AndAlso ClaimEmail(1066, 1), other)
+        InsertPayFirst(1066, "COMPLETED")
+        PaidByAttempt(1066, "'EMAIL_DUE'")
+        Observe("email_claim_is_scoped_to_company", Not ClaimEmail(1066, 2) AndAlso ClaimEmail(1066, 1), New WebhookReply())
 
         ' Gara: la riga PayPal non era ancora leggibile ma il documento del tentativo c'e gia. Non si conclude senza pagarlo.
         InsertPayFirst(1067, "DOC_COMMITTED")
@@ -684,7 +732,144 @@ Public Class WebhookFlowHost
         Dim otherCapture As Boolean = ClaimEmail(1070, 1)
         Execute("UPDATE documenti SET IdTransazione='" & PayPalPaymentState.BuildCaptureMarker("CAPTURE-LAB-1070") & "' WHERE Id=1070")
         Observe("email_claim_requires_the_paid_document", Not unpaid AndAlso Not otherCapture AndAlso ClaimEmail(1070, 1), New WebhookReply())
+
+        VerifyPayFirstServerEmail()
     End Sub
+
+    ' PAYPAL-PAYFIRST-EMAIL-SERVER-1A: l'e-mail parte dal server anche se il cliente non torna, una volta sola, con i dati del documento.
+    Private Sub VerifyPayFirstServerEmail()
+        InsertEmailOrder(1080, "CAPTURING")
+        PayFirstRemote(1080).CaptureStatus = "PENDING"
+        Dim waiting As WebhookReply = Post(OfficialEvent("EVENT-EM-PENDING", 1080, "PENDING"))
+        Observe("email_not_sent_while_pending", waiting.Status = 200 AndAlso Mails(1080) = 0, waiting)
+        PayFirstRemote(1080)
+        Dim doneEvent As String = OfficialEvent("EVENT-EM-DONE", 1080, "COMPLETED")
+        Dim done As WebhookReply = Post(doneEvent, "store-b.invalid")
+        Observe("email_sent_without_customer_return", done.Status = 200 AndAlso Mails(1080) = 1, done)
+        Dim mail As TenantEmailDeliveryRequest = LastMail(1080)
+        Dim html As String = If(mail Is Nothing, String.Empty, mail.HtmlBody)
+        Observe("email_company_from_document", mail IsNot Nothing AndAlso mail.AziendaId = 1 AndAlso mail.Classification = "ORDER_CONFIRMATION" AndAlso
+                mail.Subject.Contains("Azienda Lab A") AndAlso mail.ToRecipients.Count = 1 AndAlso mail.ToRecipients(0).Address = "cliente@example.invalid", done)
+        Observe("email_shipping_address_from_document", html.Contains("Via Salvata 33") AndAlso Not html.Contains("Via Scelta 22") AndAlso Not html.Contains("Via Predefinita 1"), done)
+        Observe("email_note_from_document_encoded", html.Contains("Citofono &lt;B&gt;") AndAlso Not html.Contains("Citofono <B>"), done)
+        Observe("email_links_use_company_site", html.Contains("https://store-a.invalid/login.aspx") AndAlso
+                html.Contains("https://store-a.invalid/Public/assets/images/articoli/ks-lab.jpg") AndAlso Not html.Contains("store-b.invalid"), done)
+        Observe("email_states_payment_received", html.Contains("Pagamento online ricevuto."), done)
+        Dim again As WebhookReply = Post(doneEvent)
+        Observe("email_not_repeated_on_redelivery", again.Status = 200 AndAlso Mails(1080) = 1, again)
+
+        ' Ricontrollo che conclude il pagamento.
+        InsertEmailOrder(1081, "DOC_COMMITTED")
+        PayFirstRemote(1081)
+        Dim cfg As PayPalCheckoutConfig = PayPalCheckoutRepository.LoadConfigForCompanyPayment(1, 19)
+        Dim attempt As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForSystemByDocumentId(1081)
+        Dim rechecked As PayPalPendingRecheckResult = PayPalPayFirstRecovery.RecheckDocument(attempt, cfg, New PayPalOrdersV2Client(cfg))
+        Observe("email_sent_by_recheck", rechecked.Success AndAlso rechecked.Outcome = "COMPLETED" AndAlso Mails(1081) = 1, New WebhookReply())
+
+        ' Conclusione senza invio (arresto prima dell'e-mail): il ricontrollo di un ordine gia pagato la recupera.
+        InsertEmailOrder(1082, "DOC_COMMITTED")
+        PayFirstRemote(1082)
+        RunFinish(1082)
+        Dim before As Integer = Mails(1082)
+        OrderStorefrontContext.DetailPageIdentity = New OrderStorefrontIdentity With {.CompanyId = 1, .UtentiId = 101, .LoginId = 501}
+        Dim paid As PayPalPendingRecheckResult = PayPalPaymentState.RecheckPendingPayment(1082, 101)
+        PayPalPaymentState.RecheckPendingPayment(1082, 101)
+        Observe("email_due_sent_by_recheck_of_paid_order", before = 0 AndAlso paid.Outcome = "ALREADY_COMPLETED" AndAlso Mails(1082) = 1, New WebhookReply())
+
+        ' I tentativi conclusi prima di questo task non ricevono nulla a posteriori.
+        InsertEmailOrder(1083, "COMPLETED")
+        PaidByAttempt(1083, "NULL")
+        Dim oldChecked As PayPalPendingRecheckResult = PayPalPaymentState.RecheckPendingPayment(1083, 101)
+        InsertEmailOrder(1084, "COMPLETED")
+        PaidByAttempt(1084, "'EMAIL_AFTER_WEBHOOK'")
+        PayPalPaymentState.RecheckPendingPayment(1084, 101)
+        OrderStorefrontContext.DetailPageIdentity = Nothing
+        Observe("email_never_resent_for_old_attempts", oldChecked.Outcome = "ALREADY_COMPLETED" AndAlso Mails(1083) = 0 AndAlso Mails(1084) = 0, New WebhookReply())
+
+        ' Account non piu valido: nessuna e-mail e la presa resta libera; alla consegna successiva, con l'account di nuovo valido, parte.
+        InsertEmailOrder(1085, "CAPTURING")
+        PayFirstRemote(1085)
+        Dim goneEvent As String = OfficialEvent("EVENT-EM-ACCOUNT", 1085, "COMPLETED")
+        Execute("UPDATE vlogin SET AziendeID=99 WHERE id=501")
+        Dim gone As WebhookReply
+        Try
+            gone = Post(goneEvent)
+        Finally
+            Execute("UPDATE vlogin SET AziendeID=1 WHERE id=501")
+        End Try
+        Dim heldFree As Boolean = gone.Status = 200 AndAlso Mails(1085) = 0 AndAlso AttemptText(1085, "UltimoEsito") = "WEBHOOK"
+        Dim back As WebhookReply = Post(goneEvent)
+        Observe("email_claim_taken_only_when_message_is_ready", heldFree AndAlso back.Status = 200 AndAlso Mails(1085) = 1, back)
+
+        ' L'errore del trasporto non cambia la risposta a PayPal e non provoca un secondo invio.
+        InsertEmailOrder(1086, "CAPTURING")
+        PayFirstRemote(1086)
+        Dim failingEvent As String = OfficialEvent("EVENT-EM-FAIL", 1086, "COMPLETED")
+        TenantEmailDeliveryService.Fail = True
+        Dim failed As WebhookReply = Post(failingEvent)
+        TenantEmailDeliveryService.Fail = False
+        Dim retried As WebhookReply = Post(failingEvent)
+        Observe("email_transport_failure_keeps_webhook_ok", failed.Status = 200 AndAlso retried.Status = 200 AndAlso State(1086).Paid = 1 AndAlso Mails(1086) = 1, failed)
+
+        ' Indirizzo vuoto sul documento (FaxA nullo nella procedura): si usa l'indirizzo scelto con l'ordine, poi il predefinito.
+        InsertEmailOrder(1087, "CAPTURING")
+        Execute("UPDATE documenti SET DestinazioneMerci=NULL WHERE Id=1087")
+        PayFirstRemote(1087)
+        Post(OfficialEvent("EVENT-EM-ADDR-ID", 1087, "COMPLETED"))
+        InsertEmailOrder(1088, "CAPTURING")
+        Execute("UPDATE documenti SET DestinazioneMerci=NULL,UtentiIndirizziId=0 WHERE Id=1088")
+        PayFirstRemote(1088)
+        Dim fallback As WebhookReply = Post(OfficialEvent("EVENT-EM-ADDR-DEF", 1088, "COMPLETED"))
+        Observe("email_address_fallback_follows_the_document", LastHtml(1087).Contains("Via Scelta 22") AndAlso Not LastHtml(1087).Contains("Via Predefinita 1") AndAlso
+                LastHtml(1088).Contains("Via Predefinita 1"), fallback)
+
+        ' Il modo IVA e quello dell'account (IvaTipo 1 = prezzi senza IVA).
+        InsertEmailOrder(1089, "CAPTURING")
+        PayFirstRemote(1089)
+        Execute("UPDATE vlogin SET IvaTipo=1 WHERE id=501")
+        Dim excluded As WebhookReply
+        Try
+            excluded = Post(OfficialEvent("EVENT-EM-VAT", 1089, "COMPLETED"))
+        Finally
+            Execute("UPDATE vlogin SET IvaTipo=2 WHERE id=501")
+        End Try
+        Observe("email_prices_follow_account_vat_mode", LastHtml(1089).Contains("7,07") AndAlso Not LastHtml(1080).Contains("7,07"), excluded)
+    End Sub
+
+    Private Sub InsertEmailOrder(ByVal docId As Integer, ByVal state As String)
+        InsertPayFirst(docId, state)
+        Execute("UPDATE documenti SET NDocumento=" & docId & ",DestinazioneMerci=CONCAT('Magazzino Scelto Anna',CHAR(13),CHAR(10),'Via Salvata 33',CHAR(13),CHAR(10),'20100 Milano MI')," &
+                "NoteEsterne='Citofono <B> & piano 2',UtentiIndirizziId=902 WHERE Id=" & docId)
+    End Sub
+
+    ' Tentativo concluso e documento pagato con quella capture.
+    Private Sub PaidByAttempt(ByVal docId As Integer, ByVal outcomeSql As String)
+        Dim capture As String = "CAPTURE-LAB-" & docId
+        Execute("UPDATE paypal_checkout_tentativi SET UltimoEsito=" & outcomeSql & ",PayPalCaptureId='" & capture & "' WHERE Id=" & AttemptId(docId))
+        Execute("UPDATE documenti SET Pagato=1,IdTransazione='" & PayPalPaymentState.BuildCaptureMarker(capture) & "' WHERE Id=" & docId)
+    End Sub
+
+    Private Shared Function MailsOf(ByVal docId As Integer) As List(Of TenantEmailDeliveryRequest)
+        SyncLock TenantEmailDeliveryService.Sent
+            Return TenantEmailDeliveryService.Sent.FindAll(Function(m) m.CorrelationId.StartsWith("order-" & docId.ToString(CultureInfo.InvariantCulture) & "-", StringComparison.Ordinal))
+        End SyncLock
+    End Function
+
+    Private Shared Function Mails(ByVal docId As Integer) As Integer
+        Return MailsOf(docId).Count
+    End Function
+
+    Private Shared Function LastMail(ByVal docId As Integer) As TenantEmailDeliveryRequest
+        Dim found As List(Of TenantEmailDeliveryRequest) = MailsOf(docId)
+        If found.Count = 0 Then Return Nothing
+        Return found(found.Count - 1)
+    End Function
+
+    Private Shared Function LastHtml(ByVal docId As Integer) As String
+        Dim mail As TenantEmailDeliveryRequest = LastMail(docId)
+        If mail Is Nothing Then Return String.Empty
+        Return mail.HtmlBody
+    End Function
 
     ' Id del tentativo diverso dall'Id del documento: uno scambio fra i due non passa inosservato.
     Private Shared Function AttemptId(ByVal docId As Integer) As Integer
@@ -744,7 +929,7 @@ Public Class WebhookFlowHost
 
     ' Per nome: il test resta compilabile (e rosso nei casi giusti) anche sui sorgenti senza la presa della e-mail.
     Private Shared Function ClaimEmail(ByVal docId As Integer, ByVal company As Integer) As Boolean
-        Dim method As System.Reflection.MethodInfo = GetType(PayPalPaymentAttempts).GetMethod("ClaimWebhookOrderEmail")
+        Dim method As System.Reflection.MethodInfo = GetType(PayPalPaymentAttempts).GetMethod("ClaimOrderEmail")
         If method Is Nothing Then Return False
         Return CBool(method.Invoke(Nothing, New Object() {CLng(AttemptId(docId)), company}))
     End Function
@@ -808,9 +993,32 @@ Public Class WebhookFlowHost
             Sql(connection, "INSERT INTO tipodocumenti VALUES (4,1,1,1)")
             Sql(connection, "INSERT INTO paypal_checkout_account VALUES (1,'Lab A','PAYPAL_LAB_A','MERCHANT_A','LAB_A_CLIENT','LAB_A_SYNTHETIC','LAB-WEBHOOK-A',1),(2,'Lab B','PAYPAL_LAB_B','MERCHANT_B','LAB_B_CLIENT','LAB_B_SYNTHETIC','LAB-WEBHOOK-B',1)")
             Sql(connection, "INSERT INTO paypal_checkout_azienda VALUES (1,1,19,1,'a@example.invalid','Lab A','EUR',1),(2,2,19,2,'b@example.invalid','Lab B','EUR',1)")
+            CreateOrderEmailSchema(connection)
         End Using
         InsertFixture(1001, 1)
         InsertFixture(2001, 2)
+    End Sub
+
+    ' Sole colonne lette dalla composizione dell'e-mail, con i nomi del database vero (verificati sul LAB).
+    Private Shared Sub CreateOrderEmailSchema(ByVal connection As MySqlConnection)
+        Sql(connection, "ALTER TABLE aziende ADD RagioneSociale varchar(100), ADD Indirizzo varchar(100), ADD Cap varchar(10), ADD Citta varchar(60), ADD Provincia varchar(10), ADD Piva varchar(20), ADD CodiceFiscale varchar(20), ADD email_pec varchar(100), ADD codice_sdi varchar(20), ADD Iban varchar(40), ADD SwiftCode varchar(20), ADD NomeBanca varchar(60), ADD IvaTipo int")
+        Sql(connection, "UPDATE aziende SET RagioneSociale=CONCAT('Azienda ', Nome), IvaTipo=2")
+        Sql(connection, "ALTER TABLE documenti ADD DestinazioneMerci varchar(255), ADD NoteEsterne text, ADD UtentiIndirizziId int")
+        Sql(connection, "CREATE TABLE vlogin (id int, AziendeID int, listino int, utentiid int, IvaTipo int) ENGINE=InnoDB")
+        Sql(connection, "INSERT INTO vlogin VALUES (501,1,1,101,2)")
+        Sql(connection, "CREATE TABLE utentiindirizzi (id int PRIMARY KEY, UtenteId int, RagioneSocialeA varchar(100), NomeA varchar(100), IndirizzoA varchar(100), CittaA varchar(60), CapA varchar(10), ProvinciaA varchar(10), Predefinito int) ENGINE=InnoDB")
+        Sql(connection, "INSERT INTO utentiindirizzi VALUES (901,101,'Predefinito Spa','Mario','Via Predefinita 1','Roma','00100','RM',1),(902,101,'Magazzino Scelto','Anna','Via Scelta 22','Milano','20100','MI',0)")
+        Sql(connection, "CREATE VIEW vdocumenticompleta AS SELECT d.Id AS id, d.AziendeId, d.UtentiId, d.TipoDocumentiId, d.NDocumento, d.DataDocumento, d.DestinazioneMerci, d.NoteEsterne, " &
+            "'Cliente Lab' AS CognomeNome, 'Cliente Srl' AS RagioneSociale, 'cliente@example.invalid' AS Email, 'Via Fatturazione 5' AS Indirizzo, 'Napoli' AS Citta, '80100' AS Cap, 'NA' AS Provincia, " &
+            "'C001' AS Codice, '' AS Piva, '' AS CodiceFiscale, '' AS Telefono, '' AS Fax, '' AS Cellulare, 'Ricevuto' AS StatiDescrizione1, '' AS StatiDescrizione2, " &
+            "'Corriere' AS VettoriDescrizione, '' AS VettoriInformazioni, 'PayPal' AS PagamentiTipoDescrizione, 'Pagamento online' AS PagamentiTipoInformazioni, " &
+            "10.11 AS TotImponibile, 0.00 AS CostoSpedizione, 0.00 AS CostoAssicurazione, 0.00 AS CostoPagamento, 2.23 AS TotIva, 12.34 AS TotaleDocumento FROM documenti d")
+        Sql(connection, "CREATE VIEW vdocumentirighe AS SELECT d.Id AS DocumentiId, 1 AS ArticoliId, 0 AS TCId, 'COD-LAB' AS Codice, '' AS Ean, 'Prodotto di prova' AS Descrizione1, 1 AS Qnt, " &
+            "7.07 AS Prezzo, 7.07 AS Importo, 12.34 AS PrezzoIvato, 12.34 AS ImportoIvato, 'Marca' AS MarcheDescrizione, 22 AS ValoreIva, 'IVA 22' AS DescrizioneIva, 'ks-lab.jpg' AS Img1 FROM documenti d")
+        Sql(connection, "CREATE TABLE articoli (id int PRIMARY KEY, Img1 varchar(100), Img2 varchar(100), Img3 varchar(100), Img4 varchar(100), Img5 varchar(100), Img6 varchar(100)) ENGINE=InnoDB")
+        Sql(connection, "INSERT INTO articoli (id,Img1) VALUES (1,'ks-lab.jpg')")
+        Sql(connection, "CREATE TABLE articoli_tagliecolori (id int PRIMARY KEY, immaginiId int) ENGINE=InnoDB")
+        Sql(connection, "CREATE TABLE immagini (id int PRIMARY KEY, Immagine1 varchar(100), Immagine2 varchar(100), Immagine3 varchar(100), Immagine4 varchar(100), Immagine5 varchar(100), Immagine6 varchar(100)) ENGINE=InnoDB")
     End Sub
 
     Private Sub VerifyDbDrivenConfiguration()

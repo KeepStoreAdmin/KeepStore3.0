@@ -51,7 +51,7 @@ if ($cells[2] -ne '1') { Write-Output 'SKIP: manca la tabella paypal_checkout_te
 $overall = 0
 function Test-Source([string]$Name, [bool]$Ok) { if ($Ok) { Write-Output ('PASS ' + $Name) } else { Write-Output ('FAIL ' + $Name); $script:overall = 1 } }
 
-function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord, [string]$wh = '', [string]$st = '', [string]$hostPolicy = '', [string]$returnPolicy = '') {
+function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord, [string]$wh = '', [string]$st = '', [string]$hostPolicy = '', [string]$returnPolicy = '', [string]$snd = '') {
     $list = New-Object System.Collections.ArrayList
     $lockStart = $ord.IndexOf('SyncLock Semaforo', [StringComparison]::Ordinal)
     $lockEnd = $ord.LastIndexOf('End SyncLock', [StringComparison]::Ordinal)
@@ -79,8 +79,8 @@ function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord,
     $iIns = $ord.IndexOf('PayPalCheckoutRepository.InsertAuthorizedTransaction(conn, trns, id, payAttempt)', [StringComparison]::Ordinal)
     $iCommit = if ($iIns -ge 0) { $ord.IndexOf('trns.Commit()', $iIns, [StringComparison]::Ordinal) } else { -1 }
     [void]$list.Add(@{ Name = 'G11 stato, legame con il tentativo e riga PayPal nella transazione, dopo il documento e prima del commit'; Ok = (($iDoc -gt 0) -and ($iSet -gt $iDoc) -and ($iBind -gt $iSet) -and ($iIns -gt $iBind) -and ($iCommit -gt $iIns)) })
-    $emailOk = ($ord -match "(?s)If payFirst Then\s*'[^\r\n]*\r?\n\s*CheckoutFailureRecoveryService\.TracePhase\([^)]*deferred-until-paid[^)]*\)\s*ElseIf") -and ($ord.Contains('If outcome.FirstCompletion Then SendPayFirstOrderEmail('))
-    [void]$list.Add(@{ Name = 'G12 l''e-mail dell''ordine parte solo dopo l''incasso COMPLETED e solo per chi lo chiude'; Ok = $emailOk })
+    $emailOk = ($ord -match "(?s)If payFirst Then\s*'[^\r\n]*\r?\n\s*CheckoutFailureRecoveryService\.TracePhase\([^)]*deferred-until-paid[^)]*\)\s*ElseIf") -and ($ord -notmatch 'SendPayFirstOrderEmail|ClaimOrderEmail') -and $snd.Contains('OrElse doc.Pagato <> 1 Then Return False') -and $snd.Contains('Not PayPalPaymentAttempts.IsOrderEmailDue(attempt) Then Return False')
+    [void]$list.Add(@{ Name = 'G12 l''e-mail dell''ordine parte solo dopo l''incasso COMPLETED e la invia il server'; Ok = $emailOk })
     $iFinishFn = $ord.IndexOf('Private Sub HandlePayFirstFinishGet', [StringComparison]::Ordinal)
     $finishRegion = ''
     if ($iFinishFn -ge 0) { $iNext = $ord.IndexOf('Private Sub RedirectToPayFirstDocument', $iFinishFn, [StringComparison]::Ordinal); if ($iNext -gt $iFinishFn) { $finishRegion = $ord.Substring($iFinishFn, $iNext - $iFinishFn) } }
@@ -139,16 +139,21 @@ function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord,
     $iRetired = $ord.IndexOf('If CheckoutFailureRecoveryService.IsRetiredRequest(HttpContext.Current, checkoutRequestId) Then', [StringComparison]::Ordinal)
     $iRoute = $ord.IndexOf('If Not RoutePayFirst(orderIdentity', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G33 una richiesta ritirata non apre un nuovo pagamento PayPal (il controllo precede l''instradamento)'; Ok = (($iRetired -gt 0) -and ($iRoute -gt $iRetired)) })
-    # PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A: la e-mail di un ordine concluso dal webhook si prende e si invia prima del rinvio alla conferma, nei due punti.
+    # PAYPAL-PAYFIRST-EMAIL-SERVER-1A: la e-mail la invia il server; la pagina chiede solo l'invio, prima del rinvio alla conferma, nei due punti.
+    $send = 'PayPalPayFirstOrderEmail.TrySend(attempt.DocumentiId)'
     $routeAt = $finishRegion.IndexOf('If PayPalPayFirstPolicy.RouteFor(attempt) = PayFirstRoute.Confirmation Then', [StringComparison]::Ordinal)
     $runAt = $finishRegion.IndexOf('PayPalPayFirstFinishService.Run(', [StringComparison]::Ordinal)
-    $backClaim = $finishRegion.IndexOf('If PayPalPaymentAttempts.ClaimWebhookOrderEmail(attempt.Id, attempt.AziendeId) Then SendPayFirstOrderEmail(identity, attempt.DocumentiId, attempt.DraftRequestId)', [StringComparison]::Ordinal)
+    $backSend = $finishRegion.IndexOf($send, [StringComparison]::Ordinal)
     $backRedirect = $finishRegion.IndexOf('RedirectToOrderConfirmation(attempt.DraftRequestId, identity)', [StringComparison]::Ordinal)
-    $lateClaim = $finishRegion.IndexOf('Dim closedByWebhook As Boolean = PayPalPaymentAttempts.ClaimWebhookOrderEmail(attempt.Id, attempt.AziendeId)', [StringComparison]::Ordinal)
-    $lateSend = $finishRegion.IndexOf('If closedByWebhook Then SendPayFirstOrderEmail(identity, attempt.DocumentiId, attempt.DraftRequestId)', [StringComparison]::Ordinal)
+    $lateTest = $finishRegion.IndexOf('PayPalPayFirstPolicy.RouteFor(PayPalPaymentAttempts.LoadForOwner(attemptKey, identity.CompanyId, identity.LoginId)) = PayFirstRoute.Confirmation Then', [StringComparison]::Ordinal)
+    $lateSend = $finishRegion.LastIndexOf($send, [StringComparison]::Ordinal)
     $lateRedirect = $finishRegion.LastIndexOf('RedirectToOrderConfirmation(attempt.DraftRequestId, identity)', [StringComparison]::Ordinal)
-    [void]$list.Add(@{ Name = 'G34 ritorno gia concluso: presa della e-mail e invio prima del rinvio alla conferma'; Ok = (($routeAt -gt 0) -and ($backClaim -gt $routeAt) -and ($backRedirect -gt $backClaim) -and ($backRedirect -lt $runAt)) })
-    [void]$list.Add(@{ Name = 'G35 webhook durante la conclusione: presa dopo il servizio, invio prima del rinvio'; Ok = (($runAt -gt 0) -and ($lateClaim -gt $runAt) -and ($lateSend -gt $lateClaim) -and ($lateRedirect -gt $lateSend) -and $finishRegion.Contains('If closedByWebhook OrElse outcome.Outcome = PayFirstFinishOutcome.Completed Then')) })
+    [void]$list.Add(@{ Name = 'G34 ritorno gia concluso: richiesta di invio prima del rinvio alla conferma'; Ok = (($routeAt -gt 0) -and ($backSend -gt $routeAt) -and ($backRedirect -gt $backSend) -and ($backRedirect -lt $runAt)) })
+    [void]$list.Add(@{ Name = 'G35 webhook durante la conclusione: esito riletto, richiesta di invio prima del rinvio'; Ok = (($runAt -gt 0) -and ($lateTest -gt $runAt) -and ($lateSend -gt $lateTest) -and ($lateRedirect -gt $lateSend) -and $finishRegion.Contains('If outcome.Outcome = PayFirstFinishOutcome.Completed OrElse')) })
+    $iBuild = $snd.IndexOf('OrderConfirmationEmail.Build(', [StringComparison]::Ordinal)
+    $iClaim = $snd.IndexOf('If Not PayPalPaymentAttempts.ClaimOrderEmail(attempt.Id, attempt.AziendeId) Then Return False', [StringComparison]::Ordinal)
+    $iDeliver = $snd.IndexOf('New TenantEmailDeliveryService().Deliver(request)', [StringComparison]::Ordinal)
+    [void]$list.Add(@{ Name = 'G36 la presa sta fra il messaggio pronto e il trasporto'; Ok = (($iBuild -gt 0) -and ($iClaim -gt $iBuild) -and ($iDeliver -gt $iClaim)) })
     return $list}
 
 $pf = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\PayPalPayFirst.vb'))
@@ -157,9 +162,10 @@ $pay = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'paypalpay.aspx.vb'))
 $ord = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'ordine.aspx.vb'))
 $wh = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'paypalwebhook.aspx.vb'))
 $st = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\PayPalPaymentState.vb'))
+$snd = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\PayPalPayFirstOrderEmail.vb'))
 $hostPolicy = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\StorefrontCanonicalHostPolicy.vb'))
 $returnPolicy = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\StorefrontReturnUrlPolicy.vb'))
-foreach ($c in @(Get-SourceChecks $pf $ret $pay $ord $wh $st $hostPolicy $returnPolicy)) { Test-Source $c.Name $c.Ok }
+foreach ($c in @(Get-SourceChecks $pf $ret $pay $ord $wh $st $hostPolicy $returnPolicy $snd)) { Test-Source $c.Name $c.Ok }
 # --- compilazione ---
 $work = Join-Path ([IO.Path]::GetTempPath()) ('ks-paypal-payfirst-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
@@ -257,9 +263,9 @@ try {
                     for ($n = 1; $n -le $srcOcc; $n++) { $srcIdx = $srcText.IndexOf($m.Find, $srcFrom, [StringComparison]::Ordinal); if ($srcIdx -lt 0) { break }; $srcFrom = $srcIdx + $m.Find.Length }
                     if ($srcIdx -lt 0) { Write-Output ('  MUTANT ' + $m.Name + ': ANCORA NON TROVATA (test non valido)'); $survivors++; continue }
                     $srcMut = $srcText.Substring(0, $srcIdx) + $m.Replace + $srcText.Substring($srcIdx + $m.Find.Length)
-                    $mpf = $pf; $mret = $ret; $mpay = $pay; $mord = $ord; $mwh = $wh; $mst = $st; $mhost = $hostPolicy; $mretpol = $returnPolicy
-                    switch ($m.File) { 'App_Code\PayPalPayFirst.vb' { $mpf = $srcMut } 'paypalreturn.aspx.vb' { $mret = $srcMut } 'paypalpay.aspx.vb' { $mpay = $srcMut } 'ordine.aspx.vb' { $mord = $srcMut } 'paypalwebhook.aspx.vb' { $mwh = $srcMut } 'App_Code\PayPalPaymentState.vb' { $mst = $srcMut } 'App_Code\StorefrontCanonicalHostPolicy.vb' { $mhost = $srcMut } 'App_Code\StorefrontReturnUrlPolicy.vb' { $mretpol = $srcMut } }
-                    $firstFail = @(Get-SourceChecks $mpf $mret $mpay $mord $mwh $mst $mhost $mretpol | Where-Object { -not $_.Ok } | Select-Object -First 1)
+                    $mpf = $pf; $mret = $ret; $mpay = $pay; $mord = $ord; $mwh = $wh; $mst = $st; $mhost = $hostPolicy; $mretpol = $returnPolicy; $msnd = $snd
+                    switch ($m.File) { 'App_Code\PayPalPayFirst.vb' { $mpf = $srcMut } 'paypalreturn.aspx.vb' { $mret = $srcMut } 'paypalpay.aspx.vb' { $mpay = $srcMut } 'ordine.aspx.vb' { $mord = $srcMut } 'paypalwebhook.aspx.vb' { $mwh = $srcMut } 'App_Code\PayPalPaymentState.vb' { $mst = $srcMut } 'App_Code\StorefrontCanonicalHostPolicy.vb' { $mhost = $srcMut } 'App_Code\StorefrontReturnUrlPolicy.vb' { $mretpol = $srcMut } 'App_Code\PayPalPayFirstOrderEmail.vb' { $msnd = $srcMut } }
+                    $firstFail = @(Get-SourceChecks $mpf $mret $mpay $mord $mwh $mst $mhost $mretpol $msnd | Where-Object { -not $_.Ok } | Select-Object -First 1)
                     if ($firstFail.Count -eq 0) { Write-Output ('  SURVIVED ' + $m.Name); $survivors++; continue }
                     $matchedSrc = $false
                     foreach ($prefix in @($m.ExpectedKill)) { if ($firstFail[0].Name.StartsWith($prefix, [StringComparison]::Ordinal)) { $matchedSrc = $true } }

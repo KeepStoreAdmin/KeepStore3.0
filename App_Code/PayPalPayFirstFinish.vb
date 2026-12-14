@@ -176,8 +176,8 @@ Public NotInheritable Class PayPalPayFirstFinishService
         Dim tx As PayPalCheckoutTransactionInfo = PayPalCheckoutRepository.LoadTransactionForDocument(attempt.DocumentiId)
         If tx Is Nothing OrElse Not tx.Exists OrElse Not String.Equals(tx.PayPalOrderId, attempt.PayPalOrderId, StringComparison.Ordinal) Then Return Done(PayFirstFinishOutcome.Manual, "TRANSACTION_ROW_MISSING", attempt.DocumentiId)
         If Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, snapshot, String.Empty) Then Return Done(PayFirstFinishOutcome.InVerification, "APPLY_NOT_RECORDED", attempt.DocumentiId)
-        ' True solo per chi fa la transizione vera: e l'unico che invia l'e-mail. Un arresto tra il pagamento e la transizione si chiude al rinfresco (marker identico accettato).
-        Dim first As Boolean = PayPalPaymentAttempts.RecordCaptureResult(attempt.Id, attempt.AziendeId, PayPalPaymentState.SanitizeExternalId(snapshot.CaptureId), True, "")
+        ' True solo per chi fa la transizione vera. EMAIL_DUE: conferma ancora da inviare (la invia PayPalPayFirstOrderEmail). Un arresto tra il pagamento e la transizione si chiude al rinfresco (marker identico accettato).
+        Dim first As Boolean = PayPalPaymentAttempts.RecordCaptureResult(attempt.Id, attempt.AziendeId, PayPalPaymentState.SanitizeExternalId(snapshot.CaptureId), True, "EMAIL_DUE")
         Return Done(PayFirstFinishOutcome.Completed, If(first, "COMPLETED", "COMPLETED_REPLAY"), attempt.DocumentiId, first)
     End Function
 

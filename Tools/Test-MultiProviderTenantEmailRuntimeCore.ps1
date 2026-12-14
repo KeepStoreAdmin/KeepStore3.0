@@ -56,11 +56,11 @@ try {
     $arguments += Join-Path $repo 'App_Code\KeepStoreTestIsolation.vb'
     $arguments += Join-Path $repo 'App_Code\KeepStoreEmailTemplate.vb'
     # Compile the actual pure order guards/footer, not a second implementation of their rules.
-    $orderSource = Get-Content -LiteralPath (Join-Path $repo 'ordine.aspx.vb') -Raw
+    $orderSource = Get-Content -LiteralPath (Join-Path $repo 'App_Code\OrderConfirmationEmail.vb') -Raw
     $orderMethods = foreach ($name in @('ValidateOrderEmailContext', 'BuildOptionalOrderSupportLink')) {
-        $match = [regex]::Match($orderSource, ('(?s)    Private Shared Function ' + $name + '\(.*?\n    End Function'))
+        $match = [regex]::Match($orderSource, ('(?s)    Public Shared Function ' + $name + '\(.*?\n    End Function'))
         if (-not $match.Success) { throw ('ORDER_CONTRACT_METHOD_MISSING=' + $name) }
-        $match.Value.Replace('Private Shared Function', 'Public Shared Function')
+        $match.Value
     }
     $orderFixture = Join-Path $tempRoot 'OrderCallerContractFixture.vb'
     [IO.File]::WriteAllText($orderFixture, ("Imports System`r`nImports System.Web`r`nPublic Class OrderCallerContractFixture`r`n" + ($orderMethods -join "`r`n") + "`r`nEnd Class"), [Text.Encoding]::UTF8)

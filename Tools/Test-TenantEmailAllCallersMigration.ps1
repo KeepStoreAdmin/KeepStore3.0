@@ -23,7 +23,8 @@ function Has-OrderedText([string]$Text, [string]$First, [string]$Second) {
     return $Text.IndexOf($Second, $firstIndex, [StringComparison]::Ordinal) -gt $firstIndex
 }
 
-$order = Read-Repo 'ordine.aspx.vb'
+$composer = Read-Repo 'App_Code\OrderConfirmationEmail.vb'
+$order = (Read-Repo 'ordine.aspx.vb') + "`n" + $composer
 $registration = Read-Repo 'registrazione.aspx.vb'
 $passwordReset = Read-Repo 'App_Code\PasswordResetTokenService.vb'
 $modernContact = Read-Repo 'Contattaci.aspx.vb'
@@ -44,7 +45,8 @@ Assert-Check ($order -notmatch 'emailRequest\.BccRecipients\.Add|emailRequest\.R
               $order -match 'TenantEmailMessageClassifications\.OrderConfirmation' -and
               $transport -match 'ApplyAdministrativeCopy\(message, profile\)') '02_ORDER_ADMIN_BCC_CENTRAL_PROFILE'
 Assert-Check (Has-OrderedText $order 'trns.Commit()' 'SendEmail(') '03_ORDER_EMAIL_AFTER_COMMIT'
-$orderSender = [regex]::Match($order, '(?s)Public Function SendEmail\(.*?\n\s*End Function').Value
+$orderSender = [regex]::Match($order, '(?s)Public Function SendEmail\(.*?\n\s*End Function').Value + "`n" +
+    [regex]::Match($composer, '(?s)Public Shared Function Build\(.*?\n    End Function').Value
 Assert-Check (([regex]::Matches($orderSender, 'TenantEmailDeliveryService\(\)\.Deliver')).Count -eq 1) '04_ORDER_SINGLE_SEND_NO_RETRY'
 
 Assert-Check ($registration -match 'New TenantEmailDeliveryService\(\)\.Deliver\(request\)') '05_REGISTRATION_CENTRAL_FACADE'
@@ -63,7 +65,7 @@ Assert-Check ($registration -match 'AccountProfileUpdated' -and $registration -m
 
 Assert-Check ($documents -match 'INSERT INTO INVIADOCUMENTI') '17_DOCUMENT_QUEUE_PRESERVED'
 Assert-Check ($coupons -match 'INVIADOCUMENTI' -and $coupons -notmatch '(?i)\bSmtpClient\b|System\.Net\.Mail|TenantEmailDeliveryService') '18_EXTERNAL_DOCUMENT_SENDER_BOUNDARY'
-Assert-Check ($order -match 'LoadOrderEmailBrandData\(conn, receiptAziendaId, False\)' -and $order -match '\.AziendaId\s*=\s*receiptAziendaId') '19_ORDER_TENANT_FROM_PERSISTED_DOCUMENT'
+Assert-Check ($order -match 'LoadOrderEmailBrandData\(conn, receiptAziendaId\)' -and $order -match '\.AziendaId\s*=\s*receiptAziendaId') '19_ORDER_TENANT_FROM_PERSISTED_DOCUMENT'
 Assert-Check ($modernContact -match 'StorefrontSeoTenantContext\.Resolve\(HttpContext\.Current\)') '20_CONTACT_MODERN_SERVER_TENANT'
 Assert-Check ($legacyContact -match 'StorefrontSeoTenantContext\.Resolve\(HttpContext\.Current\)') '21_CONTACT_LEGACY_SERVER_TENANT'
 Assert-Check ($registration -match 'StorefrontSeoTenantContext\.Resolve\(HttpContext\.Current\)') '22_REGISTRATION_SERVER_TENANT'

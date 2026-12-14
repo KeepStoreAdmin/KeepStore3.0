@@ -27,7 +27,7 @@ $context = Read-RepoFile 'App_Code\OrderStorefrontContext.vb'
 $durable = Read-RepoFile 'App_Code\OrderDurableIdempotencyService.vb'
 $confirmation = Read-RepoFile 'App_Code\OrderConfirmationTokenService.vb'
 $cart = Read-RepoFile 'carrello.aspx.vb'
-$order = Read-RepoFile 'ordine.aspx.vb'
+$order = (Read-RepoFile 'ordine.aspx.vb') + "`n" + (Read-RepoFile 'App_Code\OrderConfirmationEmail.vb')
 $facade = Read-RepoFile 'App_Code\TenantEmailDeliveryService.vb'
 $transport = Read-RepoFile 'App_Code\MailKitEmailTransport.vb'
 $documents = Read-RepoFile 'documenti.aspx.vb'
@@ -56,7 +56,7 @@ Assert-Source ($numberingSlice -notmatch 'AziendeId') 'DOCUMENT_NUMBER_NOT_PARTI
 Assert-Source ($canonicalProcedure -match 'AziendeId=Azienda') 'DOCUMENT_PROVENANCE_PERSISTED'
 Assert-Source ($order -notmatch 'Session\.Item\("AziendaId"\)\s*=\s*2') 'ORDER_EMAIL_HARDCODED_COMPANY_REMOVED'
 Assert-Source ($order -notmatch '(?i)taikun|webaffare') 'ORDER_SHARED_CODE_NO_CLIENT_NAME'
-Assert-Source ($order -match 'LoadOrderEmailBrandData\(conn, receiptAziendaId, False\)') 'ORDER_EMAIL_BRAND_FROM_PERSISTED_COMPANY'
+Assert-Source ($order -match 'LoadOrderEmailBrandData\(conn, receiptAziendaId\)') 'ORDER_EMAIL_BRAND_FROM_PERSISTED_COMPANY'
 Assert-Source ($order -match '\.AziendaId\s*=\s*receiptAziendaId') 'ORDER_EMAIL_TRANSPORT_FROM_PERSISTED_COMPANY'
 Assert-Source ($order -notmatch 'emailRequest\.BccRecipients\.Add' -and
                $order -match '\.AziendaId\s*=\s*receiptAziendaId' -and
@@ -68,7 +68,7 @@ Assert-Source ($order -notmatch 'emailRequest\.ReplyToRecipients\.Add' -and
                $transport -match 'message\.ReplyTo\.Count = 0' -and
                $transport -match 'message\.ReplyTo\.Add\(New MailboxAddress\(String\.Empty, profile\.ReplyToAddress\)\)') 'ORDER_EMAIL_REPLY_TO_TENANT_PROFILE'
 Assert-Source ($order.IndexOf('trns.Commit()', [StringComparison]::Ordinal) -lt $order.IndexOf('SendEmail(', $order.IndexOf('trns.Commit()', [StringComparison]::Ordinal), [StringComparison]::Ordinal)) 'ORDER_EMAIL_AFTER_COMMIT'
-Assert-Source ($order -match 'OrderEmailDeliveryDiagnostics\.BuildResultLog\(receiptAziendaId, id, deliveryResult\)') 'ORDER_EMAIL_FAILURE_SANITIZED'
+Assert-Source ($order -match 'OrderEmailDeliveryDiagnostics\.BuildResultLog\(emailRequest\.AziendaId, id, deliveryResult\)') 'ORDER_EMAIL_FAILURE_SANITIZED'
 Assert-Source ($order -match 'If\(orderEmailSent, "completed", "failed"\)') 'ORDER_EMAIL_FAILURE_NOT_RECORDED_COMPLETED'
 Assert-Source ($order -notmatch '(?i)Password_smtp|User_smtp|emailBrand\.SmtpHost|\bSmtpClient\b') 'ORDER_EMAIL_ZERO_LEGACY_FALLBACK'
 
