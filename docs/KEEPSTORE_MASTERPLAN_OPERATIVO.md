@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-DB-POOLING-1B — 14/12/2026 — RUNTIME (stato di sessione MySQL fuori dal pool)
+
+**Esito: A (SOURCE). Livello L.** Le tre connessioni che fanno `SET SESSION innodb_lock_wait_timeout` (carrello `CartTransactionRetryPolicy`, conferma newsletter, emissione del codice di reset) nascono sempre senza pool (`WithoutPooling` locale e privato), qualunque sia la stringa configurata. Il pool **non e attivato**: `pooling=true` resta una scelta del PO con prerequisiti.
+
+**Revisioni.** ChatGPT (xhigh): STOP B su oracolo e attivazione — accolto: controllo legato all'apertura precisa (il ripristino riuscito maschera la contaminazione), perdite di ebay/amazon/coupon come prerequisiti, budget e attivazione progressiva. Claude Opus: accolto falso FAIL su `PasswordResetTokenIssuance`, regola SET allargata (anche senza SESSION), secondo pool di `CartTotalsService` nel budget (Max 20), perdite che con il pool restano fino al riciclo; smentito con misura il livello di isolamento (T01c: resta REPEATABLE-READ). Gate di certezza: PASS con limiti.
+
+**Prove.** `Tools/Test-PoolingSessionState.ps1` (in CI con `-SkipLab`): rosso prima sui tre punti, verde dopo; 9 mutazioni dei sorgenti rosse. LAB (`PoolingSessionLabHarness.vb`): prima il carrello lasciava 5 s nella connessione riprestata (50 iniziale), dopo 50; mutazione LAB rossa; apertura 9 ms senza pool contro 0,5 ms con pool (LAB locale). Precompilazione PASS.
+
+**Limiti e residuo.** Per attivare il pool servono: PR 869 e questo task pubblicati; ebay/amazon ritirate o corrette (PO); coupon e buoni sconto del carrello corretti o accettati dal PO (STANDBY); budget misurato sul server; prima solo taikun. **Alla consegna futura:** i 3 file `.vb`. CONSEGNA SERVER SOSPESA.
+
 ## SITE-DB-CONN-LEAK-1A — 14/12/2026 — RUNTIME (connessioni al database chiuse anche su errore)
 
 **Esito: A (SOURCE). Livello L.** In registrazione, Page.master, articoli, carrello e wishlist ogni connessione aperta si chiude in un `Finally`: 18 aperture che restavano aperte su un errore o un'uscita anticipata (in `CaricaDati` sempre: la locale nasceva nel `Try` e il `Finally` chiudeva il campo). Query, parametri, `Catch`, redirect e transazioni invariati; sui campi di Page.master lo stesso verbo di prima (popup solo `Close`: `Login` riapre il campo).

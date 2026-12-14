@@ -90,6 +90,14 @@ Public NotInheritable Class CartTransactionRetryPolicy
     Private Sub New()
     End Sub
 
+    ' SITE-DB-POOLING-1B: this connection gets SET SESSION innodb_lock_wait_timeout and is never restored, so it must not come from
+    ' (or go back to) the connection pool, whatever the configured connection string says.
+    Private Shared Function WithoutPooling(ByVal connectionString As String) As String
+        Dim builder As New MySqlConnectionStringBuilder(connectionString)
+        builder.Pooling = False
+        Return builder.ConnectionString
+    End Function
+
     Public Shared Function Execute(Of TResult)(
         ByVal connectionString As String,
         ByVal isolationLevel As IsolationLevel,
@@ -125,7 +133,7 @@ Public NotInheritable Class CartTransactionRetryPolicy
                 Dim conn As MySqlConnection = Nothing
                 Dim transaction As MySqlTransaction = Nothing
                 Try
-                    conn = New MySqlConnection(connectionString)
+                    conn = New MySqlConnection(WithoutPooling(connectionString))
                     conn.Open()
                     Using sessionCommand As New MySqlCommand(LockWaitSessionCommand, conn)
                         sessionCommand.CommandType = CommandType.Text

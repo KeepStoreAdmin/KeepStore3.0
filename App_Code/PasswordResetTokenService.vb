@@ -42,7 +42,8 @@ Public Module PasswordResetTokenService
         If cleanEmail = "" OrElse cleanFiscalCodeOrVat = "" OrElse page Is Nothing Then Return
 
         Try
-            Using conn As New MySqlConnection(GetConnectionString())
+            ' SITE-DB-POOLING-1B: PasswordResetTokenIssuance.TryIssue changes innodb_lock_wait_timeout on this connection.
+            Using conn As New MySqlConnection(WithoutPooling(GetConnectionString()))
                 conn.Open()
 
                 Dim loginId As Integer = 0
@@ -535,6 +536,12 @@ Public Module PasswordResetTokenService
         Catch
             Return ""
         End Try
+    End Function
+
+    Private Function WithoutPooling(ByVal connectionString As String) As String
+        Dim builder As New MySqlConnectionStringBuilder(connectionString)
+        builder.Pooling = False
+        Return builder.ConnectionString
     End Function
 
     Private Function GetConnectionString() As String

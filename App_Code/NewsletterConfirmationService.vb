@@ -115,7 +115,7 @@ Public NotInheritable Class NewsletterConfirmationService
         If companyId <= 0 OrElse Not IsWellFormedToken(token) Then Return -1
         Dim tokenHash As String = Sha256Hex(token)
         Try
-            Using conn As New MySqlConnection(connectionString)
+            Using conn As New MySqlConnection(WithoutPooling(connectionString))
                 conn.Open()
                 ' attesa del blocco breve (5 s), poi rimessa com'era: con il pool la connessione torna ad altri (come PasswordResetTokenIssuance)
                 Dim previousWait As Integer = 0
@@ -140,6 +140,14 @@ Public NotInheritable Class NewsletterConfirmationService
             Log(ResultFailed, FailureCode(ex))
             Return ConfirmTechnicalError
         End Try
+    End Function
+
+    ' SITE-DB-POOLING-1B: Confirm changes innodb_lock_wait_timeout on its connection; it never comes from the pool, so the
+    ' session change cannot reach other requests even if the restore fails.
+    Private Shared Function WithoutPooling(ByVal connectionString As String) As String
+        Dim builder As New MySqlConnectionStringBuilder(connectionString)
+        builder.Pooling = False
+        Return builder.ConnectionString
     End Function
 
     Private Shared Function ConfirmInTransaction(ByVal conn As MySqlConnection, ByVal companyId As Integer, ByVal tokenHash As String) As Integer

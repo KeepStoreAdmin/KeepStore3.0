@@ -225,6 +225,30 @@ $resetTransforms = @(
                     ' AUTH-ATTEMPT-LIMIT-1A: il titolare ha ricevuto il codice per e-mail: il blocco dell'accesso si toglie (fuori dalla transazione, mai un errore verso la pagina).
                     KeepStoreAuthAttemptLimitWeb.ClearLogin(HttpContext.Current, loginId)
                     userMessage = "Password aggiornata correttamente. Ora puoi accedere con la nuova password."
+'@ + "`n") },
+    # SITE-DB-POOLING-1B: la connessione passata a TryIssue (SET SESSION) nasce senza pool.
+    @{ Old = (@'
+            Using conn As New MySqlConnection(GetConnectionString())
+                conn.Open()
+
+                Dim loginId As Integer = 0
+'@ + "`n"); New = (@'
+            ' SITE-DB-POOLING-1B: PasswordResetTokenIssuance.TryIssue changes innodb_lock_wait_timeout on this connection.
+            Using conn As New MySqlConnection(WithoutPooling(GetConnectionString()))
+                conn.Open()
+
+                Dim loginId As Integer = 0
+'@ + "`n") },
+    @{ Old = (@'
+    Private Function GetConnectionString() As String
+'@ + "`n"); New = (@'
+    Private Function WithoutPooling(ByVal connectionString As String) As String
+        Dim builder As New MySqlConnectionStringBuilder(connectionString)
+        builder.Pooling = False
+        Return builder.ConnectionString
+    End Function
+
+    Private Function GetConnectionString() As String
 '@ + "`n") }
 )
 $expectedReset = $baselineReset
