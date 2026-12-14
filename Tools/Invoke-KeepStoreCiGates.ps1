@@ -76,5 +76,7 @@ Invoke-CiGate 'REQUEST_INDEXER' 'Test-RequestIndexerGate.ps1' @()
 Invoke-CiGate 'SITE_CONNECTION_CLOSE' 'Test-SiteConnectionClose.ps1' @('-RepositoryRoot',$RepositoryRoot)
 # SITE-DB-POOLING-1B: stato di sessione MySQL solo su connessioni senza pool (sorgenti, circa 5 s; la prova LAB resta locale).
 Invoke-CiGate 'POOLING_SESSION_STATE' 'Test-PoolingSessionState.ps1' @('-RepositoryRoot',$RepositoryRoot,'-SkipLab')
+# SITE-CATALOG-BRAND-FACET-1A: conteggio delle Marche con join diretta sul listino solo nei casi ammessi (instradamento e mutazioni, senza LAB).
+Invoke-CiGate 'CATALOG_BRAND_FACET' 'Test-CatalogBrandFacet.ps1' @('-SkipLab')
 Invoke-CiGate 'PRECOMPILE' 'Test-KeepStorePrecompileSafe.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Write-Output 'KEEPSTORE_SOURCE_GATES_PASS'

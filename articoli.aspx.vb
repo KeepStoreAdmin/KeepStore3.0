@@ -1268,15 +1268,12 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
         Me.sdsArticoli.SelectCommand = BuildCatalogListingSql(strSelect, strWhere, sortSql)
 
+        ' SITE-CATALOG-BRAND-FACET-1A: the brand counts read the price list from articoli_listini when the other filters allow it.
+        Dim brandFacetWhere2 As String = strWhere2
         strWhere2 = " LEFT JOIN vsuperarticoli ON vsuperarticoli.Id = varticolibase.id " &
                     promotionFacetJoin & quantityOneFacetJoin & strWhere2 & " AND Nlistino=?NListino"
 
-        Me.sdsMarche.SelectCommand =
-            "select `varticolibase`.`MarcheId` AS `MarcheId`,`Marche`.`Descrizione` AS `Descrizione`," &
-            "`Marche`.`Ordinamento` AS `Ordinamento`,count(DISTINCT `varticolibase`.`id`) AS `Numero`" &
-            " from `varticolibase` join `Marche` on(`varticolibase`.`MarcheId` = `Marche`.`id`) " &
-            Regex.Replace(strWhere2, " AND varticolibase.MarcheId in \(([^\)])+\) ", String.Empty, RegexOptions.IgnoreCase) &
-            " group by `varticolibase`.`MarcheId`, `Marche`.`Descrizione`, `Marche`.`Ordinamento` order by `Marche`.`Ordinamento`, `Marche`.`Descrizione`"
+        Me.sdsMarche.SelectCommand = CatalogBrandFacetSql.BuildSelectCommand(brandFacetWhere2, promotionFacetJoin, quantityOneFacetJoin)
 
         Me.sdsTipologie.SelectCommand =
             "select `varticolibase`.`TipologieId` AS `TipologieId`,`tipologie`.`Descrizione` AS `Descrizione`," &

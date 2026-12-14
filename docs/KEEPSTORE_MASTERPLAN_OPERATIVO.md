@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CATALOG-BRAND-FACET-1A — 14/12/2026 — RUNTIME (conteggio delle Marche nei filtri del catalogo)
+
+**Esito: A (SOURCE). Livello L.** In produzione (8.4, digest del PO) la query Marche era il 76% del tempo del database: 101.513 esecuzioni in ~1 h 40, 390 ms e 90.362 righe ciascuna; gli scraper aprono quasi solo `articoli.aspx?mr=X` e il filtro Marche, togliendo la marca, rilegge tutto il catalogo del listino attraverso `vsuperarticoli`. Ora `App_Code/CatalogBrandFacetSql.vb`: se gli altri filtri sono solo categoria, tipologie, gruppi, sottogruppi (lista di ammissione che consuma tutto il residuo, nessun join di promozioni o prezzi) il listino si legge da `articoli_listini` (UNIQUE ArticoliId, NListino; stesso WHERE delle due viste); altrimenti la SQL di prima, byte per byte. LAB: query 110 -> 61 ms; pagina `mr=156` 0,28 -> 0,20 s, righe 80.117 -> 58.685, stesse 222 marche. Nessuna cache.
+
+**Revisioni.** ChatGPT (xhigh): accolti consumo completo del residuo, oracolo sul percorso scelto e sul listino; scartata la cache (chiave senza azienda); bloccante su viste e permessi superato con il DDL e le letture dirette gia esistenti. Claude Opus: equivalenza dal DDL, listino solo nella ON, prova con listini mancanti. Gate di certezza: PASS con limiti.
+
+**Prove.** `Tools/Test-CatalogBrandFacet.ps1`: sorgente, 21 casi di instradamento con il modulo compilato, 6 mutazioni rosse; LAB: 77 confronti (11 listini x 7 filtri) identici in una transazione annullata che toglie il listino 3 a una marca intera e a un articolo e mette una riga NULL. Gate CI `CATALOG_BRAND_FACET`. Precompilazione PASS.
+
+**Limiti e residuo.** Guadagno ~1,8x sulla query (resta il costo di `varticolibase`); pagine con settore dedotto, ricerca, disponibilita, offerte invariate; viste di produzione non lette (LAB = taikun del 07/12). In coda, NON AVVIATI: settore dedotto nel percorso veloce, `pid`/`OfferteId` che fa gia fallire i filtri (errore 1054), causa della regressione 8.4, SHOW COLLATION a ogni connessione. CONSEGNA SERVER SOSPESA.
+
 ## SITE-HOME-COST-1A — 14/12/2026 — RUNTIME (giacenza dei gruppi della HOME con join diretta)
 
 **Esito: A (SOURCE). Livello L.** I 4 gruppi della HOME (offerte, novita, in arrivo, piu scelti) e scoperta/recenti ricostruivano a ogni query la giacenza di tutto il magazzino 1 (`GROUP BY ... HAVING COUNT(*)=1`, ~17.500 righe). Ora `LEFT/INNER JOIN articoli_giacenze` sull'indice UNIQUE `idxTC` (MagazziniId, ArticoliId, TCid): stessa riga, stessa identita esatta. HOME del LAB: 0,51 -> 0,35 s, righe lette 192.211 -> 119.793. Nessuna cache commerciale.
