@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## PAYPAL-WEBHOOK-RETURN-RACE-1A — 15/12/2026 — RUNTIME (webhook e ritorno PayPal insieme)
+
+**Esito: A (SOURCE). Livello L.** Il caso intermittente `approved_webhook_return_concurrent` aveva due cause: nel test, il MySQL su named pipe senza pool rifiuta connessioni sotto concorrenza (9 errori su 1000 gare, 0 su 400 con pool); nel sito, riprodotto forzando l'ordine delle richieste, chi arrivava secondo dava `payreturn=ko` o 409 per un incasso riuscito. Ora ritorno e checkout rileggono il documento (ok solo se pagato) e il webhook rilegge e valida l'ordine su PayPal prima di rispondere 200. La causa, detta «non accertata» nelle voci precedenti, e questa.
+
+**Revisioni.** ChatGPT (xhigh): accolti rilettura dell'utente, nessun 200 sul solo documento pagato, oracolo con asserzioni, checkout provato; scartato nulla di bloccante. Claude Opus: stessa rilettura sulla seconda capture rifiutata, negativo con rilettura fallita; scartata la modifica di `TryBeginCapture`. Gate di certezza: PASS con limiti.
+
+**Prove e limiti.** `Tools/Test-PayPalWebhookFlow.ps1`: 14 casi di gara (6 rossi prima), 5 mutazioni rosse, 3 giri verdi; PayPal finto, nessuna prova su IIS. In coda (NON AVVIATO): un errore di database in `LoadForSystemByOrderId` puo far rispondere 202 a un evento pay-first, che PayPal non rimanda. CONSEGNA SERVER SOSPESA.
+
 ## SITE-COUPON-PAGES-HALT-1A — 15/12/2026 — RUNTIME (pagine coupon ferme, buoni sconto senza perdite)
 
 **Esito: A (SOURCE). Livello L.** Decisione del PO (14-15/12: «non li utilizziamo più come pagine. Puoi tenerle ferme», «Sì, ferma i coupon»), ultimi prerequisiti del pool delle connessioni. Le 10 pagine coupon/groupon sovrascrivono `ProcessRequest` come ebay/amazon (503 «Pagina temporaneamente ferma», no-store, senza MyBase: niente code-behind ne SqlDataSource). `aggiungi.aspx.vb`: un POST `?id=Coupon` svuotava il carrello prima di ogni controllo; ora Coupon e Groupon rispondono 503 prima di ogni lettura o scrittura (GestisciCoupon resta come codice per lo standby). `carrello.aspx.vb`: i due lettori dei buoni sconto chiudono il reader in un Finally (prima un'eccezione fra Read e Close perdeva la connessione).

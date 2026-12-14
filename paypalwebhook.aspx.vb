@@ -111,18 +111,36 @@ Partial Class paypalwebhook
         If Not String.Equals(authoritative.CaptureStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase) AndAlso
            Not String.Equals(authoritative.CaptureStatus, "PENDING", StringComparison.OrdinalIgnoreCase) Then
             If Not String.Equals(authoritative.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) Then Finish(409, "ORDER_NOT_APPROVED") : Return
-            If Not PayPalCheckoutRepository.TryBeginCapture(tx) Then Finish(409, "CAPTURE_NOT_CURRENT") : Return
-            Dim capture As PayPalOrdersV2Result = client.CaptureOrderVerified(doc, tx.PayPalOrderId, tx.CaptureRequestId, tx.Importo, tx.Valuta)
-            If capture Is Nothing OrElse Not capture.Success OrElse Not PayPalOrdersV2Client.ValidateSnapshotAgainstAttempt(doc, cfg, tx.PayPalOrderId, capture.Snapshot, tx.Importo, tx.Valuta) Then
-                ' Il motivo resta nel registro (codice sicuro, nessun corpo); la risposta HTTP a PayPal non cambia.
-                PayPalPaymentState.LogCheckoutFailure("paypal-webhook", tx.DocumentiId, "Capture PayPal non verificata", PayPalOrdersV2Client.DescribeFailure(capture))
-                Finish(409, "CAPTURE_MISMATCH") : Return
+            ' PAYPAL-WEBHOOK-RETURN-RACE-1A: la pagina del cliente puo concludere lo stesso incasso nel frattempo (prenotazione rifiutata o capture respinta).
+            ' Il documento pagato non basta per rispondere 200: si registra solo cio che PayPal conferma ora sull'ordine riletto e validato.
+            If Not PayPalCheckoutRepository.TryBeginCapture(tx) Then
+                authoritative = ReadCapturedOrder(client, doc, cfg, tx)
+                If authoritative Is Nothing Then Finish(409, "CAPTURE_NOT_CURRENT") : Return
+            Else
+                Dim capture As PayPalOrdersV2Result = client.CaptureOrderVerified(doc, tx.PayPalOrderId, tx.CaptureRequestId, tx.Importo, tx.Valuta)
+                If capture Is Nothing OrElse Not capture.Success OrElse Not PayPalOrdersV2Client.ValidateSnapshotAgainstAttempt(doc, cfg, tx.PayPalOrderId, capture.Snapshot, tx.Importo, tx.Valuta) Then
+                    ' Il motivo resta nel registro (codice sicuro, nessun corpo).
+                    PayPalPaymentState.LogCheckoutFailure("paypal-webhook", tx.DocumentiId, "Capture PayPal non verificata", PayPalOrdersV2Client.DescribeFailure(capture))
+                    authoritative = ReadCapturedOrder(client, doc, cfg, tx)
+                    If authoritative Is Nothing Then Finish(409, "CAPTURE_MISMATCH") : Return
+                Else
+                    authoritative = capture.Snapshot
+                End If
             End If
-            authoritative = capture.Snapshot
         End If
         If Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, authoritative, eventId) Then Finish(500, "STATE_UPDATE_FAILED") : Return
         Finish(200, "OK")
     End Sub
+
+    ' Ordine riletto su PayPal e validato con un incasso gia presente (COMPLETED o PENDING); Nothing in ogni altro caso, lettura non riuscita compresa.
+    Private Shared Function ReadCapturedOrder(ByVal client As PayPalOrdersV2Client, ByVal doc As PayPalPaymentDocumentInfo,
+                                              ByVal cfg As PayPalCheckoutConfig, ByVal tx As PayPalCheckoutTransactionInfo) As PayPalOrderSnapshot
+        Dim latest As PayPalOrdersV2Result = client.GetOrder(tx.PayPalOrderId)
+        If latest Is Nothing OrElse Not latest.Success OrElse Not PayPalOrdersV2Client.ValidateSnapshotAgainstAttempt(doc, cfg, tx.PayPalOrderId, latest.Snapshot, tx.Importo, tx.Valuta) Then Return Nothing
+        If Not String.Equals(latest.Snapshot.CaptureStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase) AndAlso
+           Not String.Equals(latest.Snapshot.CaptureStatus, "PENDING", StringComparison.OrdinalIgnoreCase) Then Return Nothing
+        Return latest.Snapshot
+    End Function
 
     ' L'evento (firmato) dice solo quale ordine e quale capture guardare: lo stato si applica dall'ordine riletto su PayPal e validato come per ORDER.APPROVED
     ' (senza tentativo) o come alla conclusione del pay-first (con tentativo). Un rifiuto o una lettura incompleta non scrive nulla: PayPal rimanda l'evento.

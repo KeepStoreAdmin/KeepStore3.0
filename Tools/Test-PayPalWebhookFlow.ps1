@@ -116,7 +116,7 @@ try {
                 $assembly.Version + '" /></dependentAssembly>'
         }
     }
-    $connection = 'Server=localhost;Database=' + $labName + ';Uid=root;Protocol=pipe;Pipe Name=' + $pipeName + ';Pooling=false;'
+    $connection = 'Server=localhost;Database=' + $labName + ';Uid=root;Protocol=pipe;Pipe Name=' + $pipeName + ';Pooling=true;Minimum Pool Size=12;'
     $config = '<configuration><connectionStrings><add name="EntropicConnectionString" connectionString="' +
         (Escape-Xml $connection) + '" /></connectionStrings><system.web><compilation debug="false" targetFramework="4.8" />' +
         '<customErrors mode="Off" /><globalization culture="it-IT" uiCulture="it-IT" /></system.web><runtime><assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">' +
@@ -127,6 +127,11 @@ try {
     Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'paypalreturn.aspx.vb') -Destination (Join-Path $appDirectory 'paypalreturn.aspx.vb')
     [IO.File]::WriteAllText((Join-Path $appDirectory 'paypalreturn.aspx'),
         '<%@ Page Language="VB" AutoEventWireup="false" CodeFile="paypalreturn.aspx.vb" Inherits="paypalreturn" EnableViewState="false" ValidateRequest="true" %>',
+        [Text.Encoding]::UTF8)
+    # PAYPAL-WEBHOOK-RETURN-RACE-1A: anche la pagina di avvio del pagamento, senza master page.
+    Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'paypalcheckout.aspx.vb') -Destination (Join-Path $appDirectory 'paypalcheckout.aspx.vb')
+    [IO.File]::WriteAllText((Join-Path $appDirectory 'paypalcheckout.aspx'),
+        '<%@ Page Language="VB" AutoEventWireup="false" CodeFile="paypalcheckout.aspx.vb" Inherits="paypalcheckout" EnableViewState="false" ValidateRequest="true" %>',
         [Text.Encoding]::UTF8)
     [IO.File]::WriteAllText((Join-Path $appDirectory 'seed.aspx'),
         '<%@ Page Language="VB" AutoEventWireup="false" CodeFile="seed.aspx.vb" Inherits="seed" %>',

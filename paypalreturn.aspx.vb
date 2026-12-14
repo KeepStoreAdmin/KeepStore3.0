@@ -58,13 +58,29 @@ Partial Class paypalreturn
         End If
         If Not tx.IsCurrent Then RedirectResult(documentId, "ko") : Return
         If Not String.Equals(details.Snapshot.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) Then Fail(documentId, "Ordine PayPal non approvato") : Return
-        If Not PayPalCheckoutRepository.TryBeginCapture(tx) Then RedirectResult(documentId, "ko") : Return
+        ' PAYPAL-WEBHOOK-RETURN-RACE-1A: il webhook puo concludere lo stesso incasso mentre questa pagina lo sta facendo (prenotazione rifiutata o capture
+        ' respinta da PayPal). Chi perde non dice che il pagamento e fallito: ok solo se il documento, riletto, risulta pagato.
+        If Not PayPalCheckoutRepository.TryBeginCapture(tx) Then
+            If Not RedirectIfPaidMeanwhile(documentId, utentiId) Then RedirectResult(documentId, "ko")
+            Return
+        End If
         Dim capture As PayPalOrdersV2Result = client.CaptureOrderVerified(doc, tx.PayPalOrderId, tx.CaptureRequestId, tx.Importo, tx.Valuta)
-        If capture Is Nothing OrElse Not capture.Success OrElse Not PayPalOrdersV2Client.ValidateSnapshotAgainstAttempt(doc, cfg, tx.PayPalOrderId, capture.Snapshot, tx.Importo, tx.Valuta) Then Fail(documentId, "Capture PayPal non verificata", PayPalOrdersV2Client.DescribeFailure(capture)) : Return
+        If capture Is Nothing OrElse Not capture.Success OrElse Not PayPalOrdersV2Client.ValidateSnapshotAgainstAttempt(doc, cfg, tx.PayPalOrderId, capture.Snapshot, tx.Importo, tx.Valuta) Then
+            If Not RedirectIfPaidMeanwhile(documentId, utentiId) Then Fail(documentId, "Capture PayPal non verificata", PayPalOrdersV2Client.DescribeFailure(capture))
+            Return
+        End If
         If Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, capture.Snapshot, String.Empty) Then Fail(documentId, "Aggiornamento pagamento non riuscito") : Return
         CloseWebLaunch(doc)
         If String.Equals(capture.Snapshot.CaptureStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase) Then RedirectResult(documentId, "ok") Else RedirectResult(documentId, "ko")
     End Sub
+
+    Private Function RedirectIfPaidMeanwhile(ByVal documentId As Integer, ByVal utentiId As Integer) As Boolean
+        Dim latest As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForUser(documentId, utentiId)
+        If latest Is Nothing OrElse Not latest.Exists OrElse latest.Pagato <> 1 Then Return False
+        CloseWebLaunch(latest)
+        RedirectResult(documentId, "ok")
+        Return True
+    End Function
 
     Private Sub CloseWebLaunch(ByVal doc As PayPalPaymentDocumentInfo)
         If doc Is Nothing OrElse Not String.Equals(doc.OrigineOrdine, "WEB", StringComparison.OrdinalIgnoreCase) Then Return

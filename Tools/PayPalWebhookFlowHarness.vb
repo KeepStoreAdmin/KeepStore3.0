@@ -107,11 +107,41 @@ Public NotInheritable Class TenantEmailDeliveryService
     End Function
 End Class
 
+' Percorso "Paga adesso" del gestionale: il checkout di prova passa sempre dal lancio web e non lo raggiunge.
+Public Module KeepStoreRemotePaymentStore
+    Public Function LoadFacts(ByVal documentId As Integer, ByVal utentiId As Integer, ByVal companyId As Integer) As Object
+        Return Nothing
+    End Function
+End Module
+
+Public Module InternalOrderRemotePaymentPolicy
+    Public Function CanPayNow(ByVal facts As Object, ByVal online As Boolean, ByVal sameCompany As Boolean) As Boolean
+        Return False
+    End Function
+End Module
+
 Public NotInheritable Class PayPalWebLaunchContext
+    ' Documenti il cui lancio web e stato chiuso: la gara persa deve chiuderlo come il percorso vinto.
+    Friend Shared ReadOnly Finished As New List(Of Integer)()
+
     Public Shared Sub FinishPayPal(ByVal context As HttpContext, ByVal documentId As Integer,
                                    ByVal owner As OrderStorefrontIdentity)
-        ' Launch-token cleanup is unrelated to webhook/return capture arbitration.
+        SyncLock Finished
+            Finished.Add(documentId)
+        End SyncLock
     End Sub
+
+    ' Il checkout di prova segue sempre il percorso web (lancio valido).
+    Public Shared Function BeginPayPal(ByVal context As HttpContext, ByVal documentId As Integer,
+                                       ByVal owner As OrderStorefrontIdentity) As Boolean
+        Return True
+    End Function
+
+    Public Shared Function BindPayPalAttempt(ByVal context As HttpContext, ByVal documentId As Integer,
+                                             ByVal owner As OrderStorefrontIdentity, ByVal attemptNo As Integer,
+                                             ByVal createRequestId As String, ByVal payload As String) As Boolean
+        Return True
+    End Function
 End Class
 
 ' Bordi del pay-first compilati insieme ai sorgenti veri: il test del webhook non li esercita.
@@ -428,6 +458,10 @@ Public Class WebhookFlowHost
                         _concurrentRawCaptureCalls >= 1 AndAlso _concurrentRawCaptureCalls <= 2 AndAlso
                         WebhookFakeTransport.LogicalCaptureCount() - logicalBefore = 1,
                         competingWebhook.Result)
+            End If
+
+            If seeded.Status = 200 AndAlso Not String.IsNullOrWhiteSpace(seeded.SetCookie) Then
+                VerifyCaptureRace(seeded.SetCookie.Split(";"c)(0))
             End If
 
             InsertFixture(1021, 1)
@@ -1230,6 +1264,124 @@ Public Class WebhookFlowHost
                                       .SetCookie = worker.ResponseCookie, .Location = worker.ResponseLocation}
     End Function
 
+    ' PAYPAL-WEBHOOK-RETURN-RACE-1A: webhook ORDER.APPROVED e pagina del cliente sullo stesso ordine, con l'ordine delle operazioni forzato.
+    ' Chi perde la gara non deve dire che il pagamento e fallito; senza un incasso concluso nessuno deve rispondere che e riuscito.
+    Private Sub VerifyCaptureRace(ByVal cookie As String)
+        ' Il ritorno conclude mentre il webhook ha gia letto l'ordine APPROVED.
+        Dim inner As WebhookReply = Nothing
+        InsertFixture(1095, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() inner = OnOtherThread(Function() ReturnPage(1095, cookie))
+        Dim outer As WebhookReply = Post(ApprovedEvent("EVENT-RACE-1095", 1095))
+        Observe("race_return_wins_webhook", Done(outer) AndAlso Concluded(1095, 1), outer)
+        Observe("race_return_wins_return", Outcome(inner, "ok"), inner)
+
+        ' Il webhook conclude mentre il ritorno ha gia letto l'ordine APPROVED.
+        inner = Nothing
+        InsertFixture(1096, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() inner = OnOtherThread(Function() Post(ApprovedEvent("EVENT-RACE-1096", 1096)))
+        outer = ReturnPage(1096, cookie)
+        Observe("race_webhook_wins_return", Outcome(outer, "ok") AndAlso Concluded(1096, 1) AndAlso LaunchClosed(1096), outer)
+        Observe("race_webhook_wins_webhook", Done(inner), inner)
+
+        ' La stessa gara sulla pagina di avvio del pagamento (ordine PayPal gia approvato).
+        inner = Nothing
+        InsertFixture(1097, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() inner = OnOtherThread(Function() Post(ApprovedEvent("EVENT-RACE-1097", 1097)))
+        outer = GetPage("paypalcheckout.aspx", "id=1097", cookie)
+        Observe("race_webhook_wins_checkout", Outcome(outer, "ok") AndAlso Concluded(1097, 1) AndAlso LaunchClosed(1097), outer)
+
+        ' La seconda capture e rifiutata da PayPal dopo che l'altro percorso ha concluso.
+        inner = Nothing
+        InsertFixture(1098, 1)
+        WebhookFakeTransport.DuringOrderCapture = Sub() inner = OnOtherThread(Function() Post(ApprovedEvent("EVENT-RACE-1098", 1098)))
+        outer = ReturnPage(1098, cookie)
+        Observe("race_refused_capture_return", Outcome(outer, "ok") AndAlso Concluded(1098, 1) AndAlso LaunchClosed(1098), outer)
+
+        inner = Nothing
+        InsertFixture(1099, 1)
+        WebhookFakeTransport.DuringOrderCapture = Sub() inner = OnOtherThread(Function() ReturnPage(1099, cookie))
+        outer = Post(ApprovedEvent("EVENT-RACE-1099", 1099))
+        Observe("race_refused_capture_webhook", Done(outer) AndAlso Concluded(1099, 1), outer)
+
+        inner = Nothing
+        InsertFixture(1100, 1)
+        WebhookFakeTransport.DuringOrderCapture = Sub() inner = OnOtherThread(Function() Post(ApprovedEvent("EVENT-RACE-1100", 1100)))
+        outer = GetPage("paypalcheckout.aspx", "id=1100", cookie)
+        Observe("race_refused_capture_checkout", Outcome(outer, "ok") AndAlso Concluded(1100, 1) AndAlso LaunchClosed(1100), outer)
+
+        ' Negativo: il tentativo non e incassabile e nessuno ha pagato.
+        InsertFixture(1101, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() Execute("UPDATE paypal_checkout_transazioni SET Stato='PENDING' WHERE DocumentiId=1101")
+        outer = ReturnPage(1101, cookie)
+        Observe("race_unpaid_return_stays_ko", Outcome(outer, "ko") AndAlso State(1101).Paid = 0 AndAlso Not LaunchClosed(1101), outer)
+        InsertFixture(1102, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() Execute("UPDATE paypal_checkout_transazioni SET Stato='PENDING' WHERE DocumentiId=1102")
+        outer = Post(ApprovedEvent("EVENT-RACE-1102", 1102))
+        Observe("race_unpaid_webhook_stays_409", outer.Status = 409 AndAlso State(1102).Paid = 0 AndAlso State(1102).Events = 0, outer)
+        InsertFixture(1103, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() Execute("UPDATE paypal_checkout_transazioni SET Stato='PENDING' WHERE DocumentiId=1103")
+        outer = GetPage("paypalcheckout.aspx", "id=1103", cookie)
+        Observe("race_unpaid_checkout_stays_ko", Outcome(outer, "ko") AndAlso State(1103).Paid = 0 AndAlso Not LaunchClosed(1103), outer)
+
+        ' Negativo: documento saldato da un altro incasso; il webhook non conferma una capture che PayPal non ha.
+        InsertFixture(1104, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() Execute("UPDATE documenti SET Pagato=1,IdTransazione='ALTRO-INCASSO' WHERE Id=1104")
+        outer = Post(ApprovedEvent("EVENT-RACE-1104", 1104))
+        Observe("race_paid_elsewhere_webhook_stays_409", outer.Status = 409 AndAlso State(1104).Events = 0 AndAlso
+                State(1104).DocumentMarker = "ALTRO-INCASSO" AndAlso State(1104).TransactionState <> "COMPLETED", outer)
+        ' Negativo: nemmeno la rilettura riesce (documento per la pagina, ordine PayPal per il webhook).
+        InsertFixture(1105, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub() Execute("RENAME TABLE documenti TO documenti_hold")
+        Try
+            outer = ReturnPage(1105, cookie)
+        Finally
+            Execute("RENAME TABLE documenti_hold TO documenti")
+        End Try
+        Observe("race_unreadable_return_stays_ko", Outcome(outer, "ko") AndAlso State(1105).Paid = 0 AndAlso Not LaunchClosed(1105), outer)
+        InsertFixture(1106, 1)
+        WebhookFakeTransport.DuringOrderGet = Sub()
+                                                  Execute("UPDATE paypal_checkout_transazioni SET Stato='PENDING' WHERE DocumentiId=1106")
+                                                  WebhookFakeTransport.GetFailure = True
+                                              End Sub
+        Try
+            outer = Post(ApprovedEvent("EVENT-RACE-1106", 1106))
+        Finally
+            WebhookFakeTransport.GetFailure = False
+        End Try
+        Observe("race_unreadable_webhook_stays_409", outer.Status = 409 AndAlso State(1106).Paid = 0 AndAlso State(1106).Events = 0, outer)
+        WebhookFakeTransport.DuringOrderGet = Nothing
+        WebhookFakeTransport.DuringOrderCapture = Nothing
+    End Sub
+
+    Private Shared Function OnOtherThread(ByVal work As Func(Of WebhookReply)) As WebhookReply
+        Dim running As Task(Of WebhookReply) = Task.Factory.StartNew(work)
+        If Not running.Wait(60000) Then Throw New InvalidOperationException("RACE_INNER_TIMEOUT")
+        Return running.Result
+    End Function
+
+    Private Function ReturnPage(ByVal docId As Integer, ByVal cookie As String) As WebhookReply
+        Return GetPage("paypalreturn.aspx", "id=" & docId & "&action=return&token=ORDER-LAB-" & docId, cookie)
+    End Function
+
+    Private Shared Function Done(ByVal reply As WebhookReply) As Boolean
+        Return reply IsNot Nothing AndAlso reply.Status = 200
+    End Function
+
+    Private Shared Function Outcome(ByVal reply As WebhookReply, ByVal expected As String) As Boolean
+        Return reply IsNot Nothing AndAlso reply.Status = 302 AndAlso reply.Location.EndsWith("payreturn=" & expected, StringComparison.Ordinal)
+    End Function
+
+    Private Function Concluded(ByVal docId As Integer, ByVal events As Integer) As Boolean
+        Dim current As WebhookLabState = State(docId)
+        Return current.Paid = 1 AndAlso current.TransactionState = "COMPLETED" AndAlso current.Events = events
+    End Function
+
+    Private Shared Function LaunchClosed(ByVal docId As Integer) As Boolean
+        SyncLock PayPalWebLaunchContext.Finished
+            Return PayPalWebLaunchContext.Finished.Contains(docId)
+        End SyncLock
+    End Function
+
     Private Sub Check(ByVal name As String, ByVal passed As Boolean, ByVal reply As WebhookReply)
         If Not passed Then Throw New InvalidOperationException("WEBHOOK_CASE_FAILED_" & name & "_HTTP_" & reply.Status.ToString(CultureInfo.InvariantCulture) &
                                                            "_LOG_" & LastLogCategory & "_" & LastLogException)
@@ -1411,6 +1563,10 @@ Public Class WebhookFakeTransport
     Public Shared AuthorizationCaptureCalls As Integer
     Public Shared VoidCalls As Integer
     Public Shared DuringAuthorizationCapture As Action
+    ' PAYPAL-WEBHOOK-RETURN-RACE-1A: ganci eseguiti una volta sola per forzare l'ordine delle due richieste.
+    ' GET: lo stato dell'ordine e gia stato letto, l'altro percorso gira prima della risposta. Capture: l'altro percorso gira e questa capture e rifiutata.
+    Public Shared DuringOrderGet As Action
+    Public Shared DuringOrderCapture As Action
     Public Shared LastCaptureRequestId As String = String.Empty
     Public Shared OAuthFailure As Boolean
     Public Shared VerifyTransportFailure As Boolean
@@ -1466,6 +1622,12 @@ Public Class WebhookFakeTransport
             Dim capture As Boolean = orderMatch.Groups(3).Success
             If capture Then
                 Interlocked.Increment(CaptureCalls)
+                Dim captureHook As Action = DuringOrderCapture
+                If captureHook IsNot Nothing Then
+                    DuringOrderCapture = Nothing
+                    captureHook.Invoke()
+                    Return New PayPalHttpResponseData With {.StatusCode = 422, .Body = "{""name"":""UNPROCESSABLE_ENTITY"",""details"":[{""issue"":""PREVIOUS_REQUEST_IN_PROGRESS""}]}"}
+                End If
                 SyncLock CapturedOrders
                     Dim priorRequest As String = Nothing
                     If CaptureRequestByDocument.TryGetValue(docId, priorRequest) Then
@@ -1490,7 +1652,13 @@ Public Class WebhookFakeTransport
             SyncLock CapturedOrders
                 previouslyCaptured = CapturedOrders.Contains(docId)
             End SyncLock
-            Return New PayPalHttpResponseData With {.StatusCode = 200, .Body = OrderRepresentation(docId, previouslyCaptured)}
+            Dim orderBody As String = OrderRepresentation(docId, previouslyCaptured)
+            Dim getHook As Action = DuringOrderGet
+            If getHook IsNot Nothing Then
+                DuringOrderGet = Nothing
+                getHook.Invoke()
+            End If
+            Return New PayPalHttpResponseData With {.StatusCode = 200, .Body = orderBody}
         End If
         Return New PayPalHttpResponseData With {.StatusCode = 503, .Body = "{}"}
     End Function

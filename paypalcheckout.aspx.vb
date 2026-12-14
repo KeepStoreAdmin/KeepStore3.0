@@ -69,12 +69,17 @@ Partial Class paypalcheckout
                 RedirectResult(documentId, "ko") : Return
             End If
             If String.Equals(details.Snapshot.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) Then
-                If Not PayPalCheckoutRepository.TryBeginCapture(tx) Then Fail(documentId, "Capture PayPal non disponibile") : Return
+                ' PAYPAL-WEBHOOK-RETURN-RACE-1A: stessa gara della pagina di ritorno con il webhook: ok solo se il documento, riletto, risulta pagato.
+                If Not PayPalCheckoutRepository.TryBeginCapture(tx) Then
+                    If Not RedirectIfPaidMeanwhile(documentId, owner, viaLaunch) Then Fail(documentId, "Capture PayPal non disponibile")
+                    Return
+                End If
                 Dim captured As PayPalOrdersV2Result = client.CaptureOrderVerified(doc, tx.PayPalOrderId, tx.CaptureRequestId, tx.Importo, tx.Valuta)
                 If captured Is Nothing OrElse Not captured.Success OrElse
                    Not PayPalOrdersV2Client.ValidateSnapshotAgainstAttempt(doc, cfg, tx.PayPalOrderId, captured.Snapshot, tx.Importo, tx.Valuta) OrElse
                    Not PayPalCheckoutRepository.ApplyAuthoritativeState(tx, captured.Snapshot, String.Empty) Then
-                    Fail(documentId, "Verifica capture PayPal non riuscita", PayPalOrdersV2Client.DescribeFailure(captured)) : Return
+                    If Not RedirectIfPaidMeanwhile(documentId, owner, viaLaunch) Then Fail(documentId, "Verifica capture PayPal non riuscita", PayPalOrdersV2Client.DescribeFailure(captured))
+                    Return
                 End If
                 If viaLaunch Then PayPalWebLaunchContext.FinishPayPal(HttpContext.Current, documentId, owner)
                 RedirectResult(documentId, If(String.Equals(captured.Snapshot.CaptureStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase), "ok", "ko")) : Return
@@ -115,6 +120,14 @@ Partial Class paypalcheckout
         If Not PayPalCheckoutRepository.RecordOrderCreated(tx, response.Snapshot) Then Fail(documentId, "Persistenza pagamento PayPal non riuscita") : Return
         RedirectTerminal(response.Snapshot.ApprovalUrl)
     End Sub
+
+    Private Function RedirectIfPaidMeanwhile(ByVal documentId As Integer, ByVal owner As OrderStorefrontIdentity, ByVal viaLaunch As Boolean) As Boolean
+        Dim latest As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForUser(documentId, CInt(owner.UtentiId))
+        If latest Is Nothing OrElse Not latest.Exists OrElse latest.Pagato <> 1 Then Return False
+        If viaLaunch Then PayPalWebLaunchContext.FinishPayPal(HttpContext.Current, documentId, owner)
+        RedirectResult(documentId, "ok")
+        Return True
+    End Function
 
     Private Sub Fail(ByVal documentId As Integer, ByVal message As String, Optional ByVal detail As String = "")
         ' Un errore di trasporto puo avere un esito remoto ambiguo: non dichiararlo
