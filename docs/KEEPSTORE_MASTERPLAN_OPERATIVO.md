@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-HOME-COST-1A — 14/12/2026 — RUNTIME (giacenza dei gruppi della HOME con join diretta)
+
+**Esito: A (SOURCE). Livello L.** I 4 gruppi della HOME (offerte, novita, in arrivo, piu scelti) e scoperta/recenti ricostruivano a ogni query la giacenza di tutto il magazzino 1 (`GROUP BY ... HAVING COUNT(*)=1`, ~17.500 righe). Ora `LEFT/INNER JOIN articoli_giacenze` sull'indice UNIQUE `idxTC` (MagazziniId, ArticoliId, TCid): stessa riga, stessa identita esatta. HOME del LAB: 0,51 -> 0,35 s, righe lette 192.211 -> 119.793. Nessuna cache commerciale.
+
+**Revisioni.** ChatGPT (xhigh): STOP B sulla cache dei pool, accolto (decisione di non memorizzare dati commerciali, chiave senza modo IVA). Claude Opus: equivalenza in tutti i rami; la prima forma (LATERAL) approvata in revisione portava la HOME reale a 8 s e 16,7 milioni di righe: scartata con misura, passaggio 4 ripetuto sulla join diretta (SICURO). Superato il punto 5 di COMPARE-HOME-FRACTION-BUY-2A. Gate di certezza: PASS con limiti.
+
+**Prove.** `Tools/Test-HomeStockJoin.ps1` (LAB): indice unico presente, 32 confronti vecchia/nuova SQL (8 rami, listini 1 e 2, prezzo netto e lordo) con contenuto identico, ordine diverso solo fra righe ripetute dalla vista per offerta (prezzo mostrato da `GetHomePromotionModel`); dati di prova ripristinati. `Test-HomeCanonicalStock.ps1`: 9 mutazioni rosse. Precompilazione PASS.
+
+**Limiti e residuo.** Confronto pagina per pagina impossibile (rotazione per sessione); nessun controllo automatico del costo; nessuna variante reale nel LAB (coperta con riga di prova). In coda (NON AVVIATI): vista `vsuperarticoli` (48 ms), stessa derivata in `carrello.aspx.vb:2334`, vendite 12 mesi lette due volte nella HOME. **Alla consegna futura:** prima, come `ks_taikun` su `taikun`, `SELECT NON_UNIQUE, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='articoli_giacenze' AND INDEX_NAME='idxTC' GROUP BY NON_UNIQUE;` deve dare `0 | MagazziniId,ArticoliId,TCid`; poi `Default.aspx.vb`. CONSEGNA SERVER SOSPESA.
+
 ## SITE-DB-POOLING-1B — 14/12/2026 — RUNTIME (stato di sessione MySQL fuori dal pool)
 
 **Esito: A (SOURCE). Livello L.** Le tre connessioni che fanno `SET SESSION innodb_lock_wait_timeout` (carrello `CartTransactionRetryPolicy`, conferma newsletter, emissione del codice di reset) nascono sempre senza pool (`WithoutPooling` locale e privato), qualunque sia la stringa configurata. Il pool **non e attivato**: `pooling=true` resta una scelta del PO con prerequisiti.

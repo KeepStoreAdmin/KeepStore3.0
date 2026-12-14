@@ -1474,14 +1474,13 @@ Partial Public Class _Default
         sql.Append("FROM vsuperarticoli v ")
         sql.Append("INNER JOIN articoli aBase ON aBase.id = v.id ")
         ' Web warehouse 1 and exact TCId match the existing inventory service (OrderInventoryAvailabilityService) in EVERY group.
-        ' Missing or ambiguous stock identities fail closed; never borrow another variant/warehouse. COMPARE-HOME-FRACTION-BUY-2A:
+        ' A missing stock row gives 0 (ambiguity is excluded by the unique index idxTC); never borrow another variant/warehouse. COMPARE-HOME-FRACTION-BUY-2A:
         ' the other groups summed every warehouse and variant, so stock only in warehouse 2 showed "Acquista" that the cart refused.
-        ' SITE-HOME-COST-1A: the stock row is read only for each candidate (index idxTC), not rebuilt for the whole warehouse at every
-        ' query; same answer: exact TCId, warehouse 1, a missing or ambiguous identity (COUNT <> 1) gives no row (LEFT: 0, INNER: excluded).
-        sql.Append(If(catalogDiscovery, "INNER JOIN LATERAL (", "LEFT JOIN LATERAL ("))
-        sql.Append("SELECT MAX(COALESCE(g.Giacenza,0)) AS Giacenza, MAX(COALESCE(g.Impegnata,0)) AS Impegnata ")
-        sql.Append("FROM articoli_giacenze g WHERE g.MagazziniId=1 AND g.ArticoliId=v.id AND g.TCId=COALESCE(v.TCid,-1) HAVING COUNT(*)=1")
-        sql.Append(") stk ON TRUE ")
+        ' SITE-HOME-COST-1A: direct join on the UNIQUE index idxTC (MagazziniId, ArticoliId, TCid) instead of rebuilding the stock of the
+        ' whole warehouse at every query: at most one row per identity, so the answer is the same (missing row: LEFT gives 0, INNER
+        ' excludes; NULL TCid never matches). Tools/Test-HomeStockJoin.ps1 checks the unique index and the same answer on the LAB.
+        sql.Append(If(catalogDiscovery, "INNER JOIN ", "LEFT JOIN "))
+        sql.Append("articoli_giacenze stk ON stk.MagazziniId=1 AND stk.ArticoliId=v.id AND stk.TCid=COALESCE(v.TCid,-1) ")
         If commercialRanking Then
             sql.Append("INNER JOIN (").Append(BuildHomeCommercialActivitySql()).Append(") ca ON ca.ArticoliId=v.id ")
         End If

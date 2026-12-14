@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param()
-# SITE-HOME-COST-1A - la giacenza dei gruppi della HOME si legge solo per gli articoli candidati (LATERAL sull'indice idxTC)
+# SITE-HOME-COST-1A - la giacenza dei gruppi della HOME si legge con una join diretta sull'indice UNIQUE idxTC
 # invece di ricostruire a ogni query la giacenza di tutto il magazzino 1. Il test confronta sul database LAB, ramo per ramo,
 # la SQL con la sottoquery di prima e con quella scritta in Default.aspx.vb (letta dal file): righe complete, ordine e LIMIT.
 # Rami: normale (LEFT, netto>=1), in arrivo (LEFT, netto>=1 OR InOrdine>0), offerte (senza LIMIT), scoperta (INNER, disponibile>=1),
@@ -24,7 +24,7 @@ function Get-CodeJoins([string]$vb) {
     $i = $vb.IndexOf('Private Function TryLoadProducts(')
     if ($i -lt 0) { throw 'TryLoadProducts non trovato' }
     $s = $vb.IndexOf('sql.Append(If(catalogDiscovery, "INNER JOIN', $i)
-    $e = $vb.IndexOf(') stk ON', $s)
+    $e = $vb.IndexOf(' stk ON', $s)
     if ($s -lt 0 -or $e -lt 0) { throw 'join della giacenza non trovata' }
     $e = $vb.IndexOf("`n", $e)
     $lines = $vb.Substring($s, $e - $s).Split("`n") | Where-Object { $_.Trim().StartsWith('sql.Append(') }
@@ -43,7 +43,7 @@ $code = [IO.File]::ReadAllText((Join-Path $root 'Default.aspx.vb'))
 $joins = Get-CodeJoins $code
 $newLeft = $joins[0]; $newInner = $joins[1]
 Write-Host '(A) sorgente'
-Note ($newLeft.Contains('LATERAL') -and $newLeft.Contains('HAVING COUNT(*)=1') -and -not $newLeft.Contains('GROUP BY')) 'A01 la HOME legge la giacenza solo per i candidati (LATERAL, HAVING COUNT(*)=1, nessun GROUP BY del magazzino)'
+Note ($newLeft -ceq 'LEFT JOIN articoli_giacenze stk ON stk.MagazziniId=1 AND stk.ArticoliId=v.id AND stk.TCid=COALESCE(v.TCid,-1) ') 'A01 la HOME legge la riga di giacenza del candidato con la join diretta sull''indice unico (nessun GROUP BY del magazzino)'
 Note ($newLeft.StartsWith('LEFT JOIN') -and $newInner.StartsWith('INNER JOIN')) 'A02 LEFT per i gruppi, INNER solo per la scoperta'
 
 Write-Host '(B) LAB: stessa risposta della sottoquery di prima'
@@ -52,7 +52,7 @@ Write-Host '(B) LAB: stessa risposta della sottoquery di prima'
 if (-not (Lock-LabSiteTests)) { Write-Host 'LAB_BUSY: un altro test usa il LAB'; exit 1 }
 . (Join-Path $root 'Tools\KeepStoreLabStockFixture.ps1')
 
-$cols = "v.id, COALESCE(v.TCid,-1) AS tc, stk.Giacenza AS g, stk.Impegnata AS i, COALESCE(v.Prezzo,0) AS p, COALESCE(v.InOrdine,0) AS io, v.DataCreazione AS dc, COALESCE(v.Visite,0) AS vi"
+$cols = "v.id, COALESCE(v.TCid,-1) AS tc, COALESCE(stk.Giacenza,0) AS g, COALESCE(stk.Impegnata,0) AS i, COALESCE(v.Prezzo,0) AS p, COALESCE(v.InOrdine,0) AS io, v.DataCreazione AS dc, COALESCE(v.Visite,0) AS vi"
 $net = '(COALESCE(stk.Giacenza,0)-COALESCE(stk.Impegnata,0))'
 function Get-BranchSql([string]$join, [string]$listino, [string]$price, [string]$where, [string]$order, [int]$limit, [switch]$OnePerArticle) {
     $inner = "SELECT $cols" + $(if ($OnePerArticle) { ', ROW_NUMBER() OVER (PARTITION BY v.id ORDER BY COALESCE(v.TCid,-1) ASC) AS o' } else { '' }) +
@@ -66,6 +66,9 @@ function Get-BranchSql([string]$join, [string]$listino, [string]$price, [string]
 $fx = Start-LabFixture
 $restored = $false
 try {
+    # La join diretta e equivalente solo con l'indice UNIQUE (MagazziniId, ArticoliId, TCid): se manca, la HOME potrebbe raddoppiare righe.
+    $idx = Get-SqlCheckedScalar "SELECT CONCAT(MIN(NON_UNIQUE), '|', GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)) AS ksval FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'articoli_giacenze' AND INDEX_NAME = 'idxTC';"
+    Note ($idx -eq '0|MagazziniId,ArticoliId,TCid') ('B03 indice unico idxTC (MagazziniId, ArticoliId, TCid) presente (' + $idx + ')')
     # Articoli della vetrina del listino 1 con la riga canonica (magazzino 1, TCId -1) e netto >= 1.
     $ids = @((Get-SqlCheckedScalar "SELECT GROUP_CONCAT(id ORDER BY id) AS ksval FROM (SELECT DISTINCT v.id FROM vsuperarticoli v INNER JOIN articoli_giacenze g ON g.ArticoliId=v.id AND g.MagazziniId=1 AND g.TCid=-1 WHERE v.NListino=1 AND COALESCE(v.Vetrina,0)=1 AND COALESCE(v.TCid,-1)=-1 AND COALESCE(v.Prezzo,0)>0 AND COALESCE(g.Giacenza,0)-COALESCE(g.Impegnata,0)>=2 ORDER BY v.id LIMIT 4) a;").Split(',') | ForEach-Object { [int]$_ })
     if ($ids.Count -ne 4) { throw 'LAB: servono 4 articoli di prova' }
@@ -123,6 +126,6 @@ try {
     $restored = Restore-LabFixture $fx
 }
 Note $restored 'B02 dati di prova ripristinati'
-if ($fail.Count -gt 0) { Write-Host ('HOME_STOCK_LATERAL FAIL ' + $fail.Count); exit 1 }
-Write-Host 'HOME_STOCK_LATERAL PASS'
+if ($fail.Count -gt 0) { Write-Host ('HOME_STOCK_JOIN FAIL ' + $fail.Count); exit 1 }
+Write-Host 'HOME_STOCK_JOIN PASS'
 exit 0
