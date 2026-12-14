@@ -112,8 +112,8 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | export.aspx | vecchio export comparatori (707 righe) | DUPLICATO | sostituito da feed.aspx; docs EXPORT_FEED_ENGINE.md:39 "restano fino a decisione PO" | 2026-02-26 | tenere finche il gestionale (`frmSettaggiExportGest.vb:474-486`) e i comparatori non passano a `feed.aspx`: il ritiro e una parte del passaggio ai nuovi feed |
 | export_csv.aspx | vecchio export CSV (761 righe) | DUPLICATO | idem; 0 link | 2026-02-26 | tenere finche il gestionale (`frmSettaggiExportGest.vb:474-486`) e i comparatori non passano a `feed.aspx`: il ritiro e una parte del passaggio ai nuovi feed |
 | export_amazon.aspx | export Amazon chiuso, risponde 410 | PONTE | export_amazon.aspx.vb:9-12 | 2026-02-26 | tenere (410) |
-| amazon.aspx | generatore feed Amazon (683 righe, SQL storico) | LEGACY | 0 link; Amazon fuori programma (PO 2026-11-25) | 2026-02-26 | eliminare con ponte (410), chiedere al PO |
-| ebay.aspx | generatore feed eBay (1082 righe) | LEGACY | 0 link | 2026-02-26 | chiedere al PO |
+| amazon.aspx | generatore feed Amazon (683 righe, SQL storico) | LEGACY, FERMA 503 (SITE-MARKETPLACE-PAGES-HALT-1A, 14/12/2026) | 0 link; Amazon fuori programma (PO 2026-11-25) | 2026-02-26 | per riattivarla si toglie l'override ProcessRequest; eliminare con ponte (410), chiedere al PO |
+| ebay.aspx | generatore feed eBay (1082 righe) | LEGACY, FERMA 503 (SITE-MARKETPLACE-PAGES-HALT-1A, 14/12/2026) | 0 link | 2026-02-26 | per riattivarla si toglie l'override ProcessRequest; chiedere al PO |
 | robots.aspx | robots.txt per host | ATTIVA | Global.asax, StorefrontSeoEndpointHandler.vb | 2026-09-18 | tenere |
 | sitemap.aspx | sitemap per host | ATTIVA | Global.asax, StorefrontSeoEndpointHandler.vb; 301 a sitemap.aspx.vb:112 | 2026-02-26 | tenere |
 

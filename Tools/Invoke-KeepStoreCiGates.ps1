@@ -78,5 +78,7 @@ Invoke-CiGate 'SITE_CONNECTION_CLOSE' 'Test-SiteConnectionClose.ps1' @('-Reposit
 Invoke-CiGate 'POOLING_SESSION_STATE' 'Test-PoolingSessionState.ps1' @('-RepositoryRoot',$RepositoryRoot,'-SkipLab')
 # SITE-CATALOG-BRAND-FACET-1A: conteggio delle Marche con join diretta sul listino solo nei casi ammessi (instradamento e mutazioni, senza LAB).
 Invoke-CiGate 'CATALOG_BRAND_FACET' 'Test-CatalogBrandFacet.ps1' @('-SkipLab')
+# SITE-MARKETPLACE-PAGES-HALT-1A: ebay.aspx e amazon.aspx ferme (503 fisso, il code-behind non apre connessioni), elenco chiuso e mutazioni.
+Invoke-CiGate 'MARKETPLACE_PAGES_HALTED' 'Test-MarketplacePagesHalted.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Invoke-CiGate 'PRECOMPILE' 'Test-KeepStorePrecompileSafe.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Write-Output 'KEEPSTORE_SOURCE_GATES_PASS'

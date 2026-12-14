@@ -6,6 +6,22 @@ Imports AmazonUtilities.ServiceSoapClient
 Partial Class amazon
     Inherits System.Web.UI.Page
 
+    ' SITE-MARKETPLACE-PAGES-HALT-1A (richiesta del PO 14/12/2026): pagina FERMA. Sempre 503 con testo fisso; MyBase NON si chiama:
+    ' niente Page_Load ne ciclo della pagina, il code-behind non apre connessioni. Per riattivarla si toglie questo metodo.
+    ' Tools\Test-MarketplacePagesHalted.ps1 fissa l'elenco chiuso delle righe.
+    Public Overrides Sub ProcessRequest(ByVal context As System.Web.HttpContext)
+        Dim r As System.Web.HttpResponse = context.Response
+        r.Clear()
+        r.StatusCode = 503
+        r.StatusDescription = "Service Unavailable"
+        r.TrySkipIisCustomErrors = True
+        r.Cache.SetCacheability(System.Web.HttpCacheability.NoCache)
+        r.Cache.SetNoStore()
+        r.ContentType = "text/plain"
+        r.Charset = "utf-8"
+        r.Write("Pagina temporaneamente ferma")
+    End Sub
+
     Dim amazonUtilities As New AmazonUtilities.ServiceSoapClient
 
 	Const PENDING_STATE_ID As String = "6"
@@ -115,13 +131,14 @@ Partial Class amazon
 
         Dim action As String = Request.QueryString("action")
         Select Case action
+            ' SITE-MARKETPLACE-PAGES-HALT-1A (PO 14/12/2026): pagina ferma, chiamate commentate; vedi ProcessRequest in testa alla classe.
             Case "import_orders"
-                importOrders()
-				Response.Write("True")
-				Response.End()
+                'importOrders()
+				'Response.Write("True")
+				'Response.End()
             Case "export_feeds"
-                exportFeeds()
-				Response.End()
+                'exportFeeds()
+				'Response.End()
         End Select
 
     End Sub

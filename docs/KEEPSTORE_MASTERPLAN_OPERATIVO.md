@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-MARKETPLACE-PAGES-HALT-1A — 14/12/2026 — RUNTIME (ebay.aspx e amazon.aspx ferme)
+
+**Esito: A (SOURCE). Livello L** (alzato da S: le due pagine scrivono ordini in `documenti`). Richiesta del PO: «mettila in sicurezza, commenta le righe ... e fermala». `ebay.aspx.vb` `getAllData` apriva una connessione e non la chiudeva mai, prima del controllo del secret: con `Pooling=true` un GET qualunque consumava il pool. Ora i due code-behind sovrascrivono `ProcessRequest` (stesso modello di `export_amazon.aspx.vb`): sempre 503 «Pagina temporaneamente ferma», no-store, MyBase non si chiama, quindi niente `Page_Load` e nessuna connessione del code-behind; in `Page_Load` le chiamate sono commentate, le funzioni restano intatte per l'altra chat. Per riattivare si toglie il metodo.
+
+**Revisioni.** ChatGPT (xhigh): accolti oracolo a elenco chiuso e contratto ristretto al code-behind; scartati client SOAP pigri (solo configurazione, codice dell'altra chat). Claude Opus: la risoluzione del tenant in Global.asax chiude la sua connessione (non e una perdita); firma `Public Overrides` con nomi qualificati; scartato `Retry-After`. Gate di certezza: PASS con limiti.
+
+**Prove e limiti.** `Tools/Test-MarketplacePagesHalted.ps1` (gate CI `MARKETPLACE_PAGES_HALTED`): elenco chiuso delle 11 righe, Page_Load senza chiamate attive, .aspx a una direttiva, 14 mutazioni rosse. Precompilazione PASS. Nessuna sonda HTTP sul LAB (meccanismo gia provato con export_amazon): la prova e la verifica da fuori dopo la pubblicazione. Segnalato al PO: un token eBay sandbox in chiaro nel file (preesistente). CONSEGNA SERVER SOSPESA.
+
 ## SITE-CATALOG-BRAND-FACET-1A — 14/12/2026 — RUNTIME (conteggio delle Marche nei filtri del catalogo)
 
 **Esito: A (SOURCE). Livello L.** In produzione (8.4, digest del PO) la query Marche era il 76% del tempo del database: 101.513 esecuzioni in ~1 h 40, 390 ms e 90.362 righe ciascuna; gli scraper aprono quasi solo `articoli.aspx?mr=X` e il filtro Marche, togliendo la marca, rilegge tutto il catalogo del listino attraverso `vsuperarticoli`. Ora `App_Code/CatalogBrandFacetSql.vb`: se gli altri filtri sono solo categoria, tipologie, gruppi, sottogruppi (lista di ammissione che consuma tutto il residuo, nessun join di promozioni o prezzi) il listino si legge da `articoli_listini` (UNIQUE ArticoliId, NListino; stesso WHERE delle due viste); altrimenti la SQL di prima, byte per byte. LAB: query 110 -> 61 ms; pagina `mr=156` 0,28 -> 0,20 s, righe 80.117 -> 58.685, stesse 222 marche. Nessuna cache.
