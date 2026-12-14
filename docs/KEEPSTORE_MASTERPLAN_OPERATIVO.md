@@ -67,6 +67,11 @@
 **Prove.** `Test-PayPalWebhookFlow` rosso (20 casi) e poi verde; 5 mutazioni uccise (due dopo aver reso piu severo il test); confronto e-mail normale identica byte per byte in 4 casi; `Test-PayPalPayFirst` verde (127 mutanti, 0 sopravvissuti). Caso intermittente `approved_webhook_return_concurrent` (gara webhook/ritorno non pay-first, non esegue righe cambiate): 3 volte su circa 27 sul ramo, 0 su 20 sulla stable, 0 su 80 sotto sforzo in entrambi; causa non accertata.
 **Limiti e residuo (NON AVVIATO).** Un solo tentativo d'invio (SMTP fallito = persa, resta nel registro); nessuna e-mail per account non piu valido o incasso a mano (`CAPTURED_ORPHAN`); il webhook attende l'SMTP. **Da pubblicare insieme:** vedi registro. CONSEGNA SERVER SOSPESA.
 
+## KS-GOV-GESTIONALE-STILE-1B — 15/12/2026 — DOCS (navigazione e intuitivita delle maschere del gestionale)
+
+**Esito: A (solo documenti).** Richiesta del PO: rendere le schermate ancora piu professionali, intuitive, navigabili ed esclusive. Disegnate Lista articoli e Modifica documento migliorate; il PO ha approvato tutte le migliorie («Sì, tutte»). Scritte nel punto 8 della sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md).
+**Revisioni.** Non richieste (lavoro solo documentale). **Residuo (NON AVVIATO):** le parti che sono funzioni nuove (vai a, viste salvate, pannello con le giacenze, stato del documento) si costruiscono maschera per maschera, con il si del PO e con Enzo per i dati.
+
 ## KS-GOV-GESTIONALE-STILE-1A — 14/12/2026 — DOCS (stile KeepStore delle maschere del gestionale)
 
 **Esito: A (solo documenti).** Richiesta del PO: uno stile originale e riconoscibile come KeepStore, non copiato da Windows 11, comodo per occhi di utenti oltre i 40 anni, e uno standard unico di carattere, grandezze e spazi per tutte le maschere. Sei proposte disegnate sulla maschera Canali social; scelto C+ «Argento KeepStore»; misure riviste due volte (troppo grandi, poi equilibrate); aggiunta su richiesta del PO la maniglia visibile fra le colonne. Scritto nella sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md) con un rimando in AGENTS.md.
