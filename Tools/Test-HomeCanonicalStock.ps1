@@ -46,10 +46,11 @@ function Get-SourceFailures([string]$vb) {
     if ($load -eq '') { $f.Add('S00 TryLoadProducts non trovato'); return $f.ToArray() }
     # S01 nessuna somma di magazzini o varianti: una sola sottoquery, magazzino 1 e TCId esatto, per tutti i gruppi.
     if ($load -match 'SUM\(COALESCE\((Giacenza|Impegnata|Disponibilita)' -or $load.Contains('GROUP BY ArticoliId")')) { $f.Add('S01 la HOME somma ancora le giacenze') }
-    $join = 'sql.Append(If(catalogDiscovery, "INNER JOIN (", "LEFT JOIN ("))' + "`n" +
-        '        sql.Append("SELECT ArticoliId, TCId, MAX(COALESCE(Giacenza,0)) AS Giacenza, MAX(COALESCE(Impegnata,0)) AS Impegnata ")' + "`n" +
-        '        sql.Append("FROM articoli_giacenze WHERE MagazziniId=1 GROUP BY ArticoliId, TCId HAVING COUNT(*)=1")' + "`n" +
-        '        sql.Append(") stk ON stk.ArticoliId=v.id AND stk.TCId=COALESCE(v.TCid,-1) ")'
+    # SITE-HOME-COST-1A: la riga canonica si legge per ogni candidato (LATERAL), con la stessa identita esatta e lo stesso fail-closed.
+    $join = 'sql.Append(If(catalogDiscovery, "INNER JOIN LATERAL (", "LEFT JOIN LATERAL ("))' + "`n" +
+        '        sql.Append("SELECT MAX(COALESCE(g.Giacenza,0)) AS Giacenza, MAX(COALESCE(g.Impegnata,0)) AS Impegnata ")' + "`n" +
+        '        sql.Append("FROM articoli_giacenze g WHERE g.MagazziniId=1 AND g.ArticoliId=v.id AND g.TCId=COALESCE(v.TCid,-1) HAVING COUNT(*)=1")' + "`n" +
+        '        sql.Append(") stk ON TRUE ")'
     if (-not $load.Contains($join) -or ([regex]::Matches($load, 'articoli_giacenze').Count -ne 1)) { $f.Add('S02 join non canonica (magazzino 1, TCId esatto, una sola sottoquery)') }
     # S03 nessun ripiego sulla vista: riga canonica assente = 0, come la scoperta e il carrello.
     $clauses = (Get-Block $vb 'Private Function StockWhereClause(' 'End Function') + (Get-Block $vb 'Private Function AvailabilityWhereClause(' 'End Function') + (Get-Block $vb 'Private Function ReservedWhereClause(' 'End Function')
@@ -64,11 +65,15 @@ function Get-SourceFailures([string]$vb) {
 
 $srcFail = @(Get-SourceFailures $homeSrc)
 Check ($srcFail.Count -eq 0) ('S01-S04 sorgente: ' + ($srcFail -join '; '))
-$joinLeft = 'sql.Append(If(catalogDiscovery, "INNER JOIN (", "LEFT JOIN ("))'
+$joinLeft = 'sql.Append(If(catalogDiscovery, "INNER JOIN LATERAL (", "LEFT JOIN LATERAL ("))'
 $mutants = @(
-    @('M1 somma di tutti i magazzini e varianti', 'FROM articoli_giacenze WHERE MagazziniId=1 GROUP BY ArticoliId, TCId HAVING COUNT(*)=1', 'FROM articoli_giacenze GROUP BY ArticoliId'),
-    @('M2 senza magazzino 1', 'FROM articoli_giacenze WHERE MagazziniId=1 GROUP BY', 'FROM articoli_giacenze WHERE 1=1 GROUP BY'),
-    @('M3 join senza TCId', ') stk ON stk.ArticoliId=v.id AND stk.TCId=COALESCE(v.TCid,-1) ', ') stk ON stk.ArticoliId=v.id '),
+    @('M1 somma di tutti i magazzini e varianti', 'FROM articoli_giacenze g WHERE g.MagazziniId=1 AND g.ArticoliId=v.id AND g.TCId=COALESCE(v.TCid,-1) HAVING COUNT(*)=1', 'FROM articoli_giacenze g WHERE g.ArticoliId=v.id'),
+    @('M2 senza magazzino 1', 'WHERE g.MagazziniId=1 AND g.ArticoliId=v.id', 'WHERE 1=1 AND g.ArticoliId=v.id'),
+    @('M3 join senza TCId', ' AND g.TCId=COALESCE(v.TCid,-1) HAVING', ' HAVING'),
+    @('M7 senza HAVING (duplicati ammessi)', 'COALESCE(v.TCid,-1) HAVING COUNT(*)=1")', 'COALESCE(v.TCid,-1)")'),
+    @('M8 TCId senza COALESCE', 'g.TCId=COALESCE(v.TCid,-1)', 'g.TCId=v.TCid'),
+    @('M9 INNER anche per i gruppi', '"LEFT JOIN LATERAL ("))', '"INNER JOIN LATERAL ("))'),
+    @('M10 GROUP BY al posto di HAVING', 'COALESCE(v.TCid,-1) HAVING COUNT(*)=1")', 'COALESCE(v.TCid,-1) GROUP BY g.ArticoliId")'),
     @('M4 ripiego sulla vista', 'Return "COALESCE(stk.Giacenza,0)"', 'Return "COALESCE(stk.Giacenza, COALESCE(v.Giacenza,0))"'),
     @('M5 filtro TCid solo nella scoperta', ("        sql.Append(""AND (COALESCE(v.TCid,-1)=-1 OR v.TCid>0) "")`n        If catalogDiscovery Then`n            sql.Append(""AND "").Append(availableSql).Append("">=1 "")"), ("        If catalogDiscovery Then`n            sql.Append(""AND "").Append(availableSql).Append("">=1 "")`n            sql.Append(""AND (COALESCE(v.TCid,-1)=-1 OR v.TCid>0) "")")),
     @('M6 somma solo per i gruppi non di scoperta', $joinLeft, 'sql.Append(If(catalogDiscovery, "INNER JOIN (", "LEFT JOIN (SELECT ArticoliId, -1 AS TCId, SUM(COALESCE(Giacenza,0)) AS Giacenza, SUM(COALESCE(Impegnata,0)) AS Impegnata FROM articoli_giacenze GROUP BY ArticoliId) stk0 ON 1=0 LEFT JOIN ("))')

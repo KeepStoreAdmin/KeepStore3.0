@@ -1476,10 +1476,12 @@ Partial Public Class _Default
         ' Web warehouse 1 and exact TCId match the existing inventory service (OrderInventoryAvailabilityService) in EVERY group.
         ' Missing or ambiguous stock identities fail closed; never borrow another variant/warehouse. COMPARE-HOME-FRACTION-BUY-2A:
         ' the other groups summed every warehouse and variant, so stock only in warehouse 2 showed "Acquista" that the cart refused.
-        sql.Append(If(catalogDiscovery, "INNER JOIN (", "LEFT JOIN ("))
-        sql.Append("SELECT ArticoliId, TCId, MAX(COALESCE(Giacenza,0)) AS Giacenza, MAX(COALESCE(Impegnata,0)) AS Impegnata ")
-        sql.Append("FROM articoli_giacenze WHERE MagazziniId=1 GROUP BY ArticoliId, TCId HAVING COUNT(*)=1")
-        sql.Append(") stk ON stk.ArticoliId=v.id AND stk.TCId=COALESCE(v.TCid,-1) ")
+        ' SITE-HOME-COST-1A: the stock row is read only for each candidate (index idxTC), not rebuilt for the whole warehouse at every
+        ' query; same answer: exact TCId, warehouse 1, a missing or ambiguous identity (COUNT <> 1) gives no row (LEFT: 0, INNER: excluded).
+        sql.Append(If(catalogDiscovery, "INNER JOIN LATERAL (", "LEFT JOIN LATERAL ("))
+        sql.Append("SELECT MAX(COALESCE(g.Giacenza,0)) AS Giacenza, MAX(COALESCE(g.Impegnata,0)) AS Impegnata ")
+        sql.Append("FROM articoli_giacenze g WHERE g.MagazziniId=1 AND g.ArticoliId=v.id AND g.TCId=COALESCE(v.TCid,-1) HAVING COUNT(*)=1")
+        sql.Append(") stk ON TRUE ")
         If commercialRanking Then
             sql.Append("INNER JOIN (").Append(BuildHomeCommercialActivitySql()).Append(") ca ON ca.ArticoliId=v.id ")
         End If
