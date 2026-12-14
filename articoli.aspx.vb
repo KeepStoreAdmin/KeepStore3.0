@@ -1319,9 +1319,12 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Else
             Dim conn As New MySqlConnection
             conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
-            conn.Open()
-            showFilters(conn, catalogTagliaCandidateSql, catalogColoreCandidateSql)
-            conn.Close()
+            Try
+                conn.Open()
+                showFilters(conn, catalogTagliaCandidateSql, catalogColoreCandidateSql)
+            Finally
+                conn.Close()
+            End Try
         End If
 
         Dim sdsArticoliToShow = Me.sdsArticoli.SelectCommand.Replace("'", """").ToUpper

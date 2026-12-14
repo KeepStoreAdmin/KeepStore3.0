@@ -1070,6 +1070,7 @@ Dim IvaTipo As Integer
             conn = New MySqlConnection()
             conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
             cmd.Connection = conn
+            Try
             conn.Open()
 
             cmd.CommandType = CommandType.Text
@@ -1095,7 +1096,10 @@ Dim IvaTipo As Integer
             End If
 
             dr.Close()
-            conn.Close()
+            Finally
+                ' Same verb as before: the class field is opened again later in this request (Login).
+                conn.Close()
+            End Try
         End If
 
         cmd.Dispose()
@@ -1364,6 +1368,7 @@ End Function
         conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
         cmd.Connection = conn
 
+        Try
         conn.Open()
 
         cmd.CommandType = CommandType.Text
@@ -1379,7 +1384,9 @@ End Function
         End If
 
         dr.Close()
-        conn.Close()
+        Finally
+            conn.Close()
+        End Try
 
         Return risultato
     End Function
@@ -1392,6 +1399,7 @@ End Function
         conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
         cmd.Connection = conn
 
+        Try
         conn.Open()
 
         cmd.CommandType = CommandType.Text
@@ -1407,7 +1415,9 @@ End Function
         End If
 
         dr.Close()
-        conn.Close()
+        Finally
+            conn.Close()
+        End Try
 
         Return risultato
     End Function
@@ -1635,6 +1645,7 @@ End Function
             localConn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
             localCmd.Connection = localConn
 
+            Try
             localConn.Open()
 
             localCmd.CommandType = CommandType.Text
@@ -1775,9 +1786,10 @@ End Function
 
             dr.Close()
             dr.Dispose()
-
-            localConn.Close()
-            localConn.Dispose()
+            Finally
+                localConn.Close()
+                localConn.Dispose()
+            End Try
 
             localCmd.Dispose()
         End If
@@ -1920,6 +1932,7 @@ End Function
 
     Public Sub SettoreDefault()
         If IsNothing(Me.Session("st")) Then
+            Try
             conn.Open()
 
             cmd.CommandType = CommandType.Text
@@ -1934,9 +1947,10 @@ End Function
 
             dr.Close()
             dr.Dispose()
-
-            conn.Close()
-            conn.Dispose()
+            Finally
+                conn.Close()
+                conn.Dispose()
+            End Try
 
             cmd.Dispose()
         End If
@@ -1948,6 +1962,7 @@ End Function
     Public Sub Login(ByVal user As String, ByVal pass As String)
         If Not EnsureLoginPostOrigin() Then Return
         Dim authenticationSucceeded As Boolean = False
+        Try
         conn.Open()
 
         cmd.CommandType = CommandType.Text
@@ -2055,9 +2070,10 @@ End Function
 
         dr.Close()
         dr.Dispose()
-
-        conn.Close()
-        conn.Dispose()
+        Finally
+            conn.Close()
+            conn.Dispose()
+        End Try
 
         cmd.Dispose()
 
@@ -2452,6 +2468,7 @@ End Sub
         Dim temp_iva As Double = 0
 
         conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+        Try
         conn.Open()
 
         cmd.Connection = conn
@@ -2470,7 +2487,9 @@ End Sub
         End If
 
         dr.Close()
-        conn.Close()
+        Finally
+            conn.Close()
+        End Try
 
         Return temp_iva
     End Function

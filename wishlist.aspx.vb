@@ -568,6 +568,7 @@ End Sub
 
         Dim conn As New MySqlConnection
         conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+        Try
         conn.Open()
 
         Dim cmd As New MySqlCommand
@@ -585,9 +586,10 @@ End Sub
 
         cmd.Parameters.Clear()
         cmd.Dispose()
-
-        conn.Close()
-        conn.Dispose()
+        Finally
+            conn.Close()
+            conn.Dispose()
+        End Try
     End Sub
 
 
@@ -603,6 +605,7 @@ End Sub
         End If
         Dim conn As New MySqlConnection
         conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+        Try
         conn.Open()
 
         Dim cmd As New MySqlCommand
@@ -617,9 +620,10 @@ End Sub
 
         cmd.Parameters.Clear()
         cmd.Dispose()
-
-        conn.Close()
-        conn.Dispose()
+        Finally
+            conn.Close()
+            conn.Dispose()
+        End Try
     End Sub
 
     Protected Sub LB_crea_html_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles LB_crea_html.Click

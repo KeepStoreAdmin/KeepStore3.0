@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-DB-CONN-LEAK-1A — 14/12/2026 — RUNTIME (connessioni al database chiuse anche su errore)
+
+**Esito: A (SOURCE). Livello L.** In registrazione, Page.master, articoli, carrello e wishlist ogni connessione aperta si chiude in un `Finally`: 18 aperture che restavano aperte su un errore o un'uscita anticipata (in `CaricaDati` sempre: la locale nasceva nel `Try` e il `Finally` chiudeva il campo). Query, parametri, `Catch`, redirect e transazioni invariati; sui campi di Page.master lo stesso verbo di prima (popup solo `Close`: `Login` riapre il campo).
+
+**Revisioni.** ChatGPT (xhigh): STOP B su oracolo e perimetro — accolto: fabbrica del reader del carrello esclusa (serve al checkout), nessuna regola sull'ombreggiatura, chiusura robusta; scartato come bloccante la prova con errori iniettati (il `Finally` di VB gira sempre). Claude Opus: accolto falsi FAIL `Using conn` (1338/2133), falsi PASS `Dim` + `New` e `Me.conn`, verbi dei campi, gate nella CI. Gate di certezza: PASS con limiti.
+
+**Prove.** `Tools/Test-SiteConnectionClose.ps1` (nuovo, anche in `Invoke-KeepStoreCiGates.ps1`): rosso prima (19 errori), 0 dopo su 32 aperture; 5 mutazioni rosse; precompilazione PASS.
+
+**Limiti e residuo (NON AVVIATO).** Nessuna prova sul LAB (IIS fermo); amazon/ebay in attesa del PO; coupon in STANDBY; fuori perimetro: `dr` letto dopo `Close` in `CaricaDati`, parametri duplicati nei pulsanti nascosti 1925/2128. Prossimo: SITE-DB-POOLING-1B. **Alla consegna futura:** i 5 file `.vb` (Page.master ricompila tutte le pagine). CONSEGNA SERVER SOSPESA.
+
 ## SITE-CRAWL-ROBOTS-1A — 14/12/2026 — RUNTIME (robots.txt contro la scansione dei filtri multipli)
 
 **Esito: A (SOURCE). Livello M.** Il robots.txt di tutti i siti vieta le URL con un filtro multiplo del catalogo (id uniti da `|`, scritto `%7c`/`%7C`): `Disallow: /*?*%7C`, `/*?*%7c`, `/*?*|`; tolto `Allow: /` in testa. Pagina base, paginazione, ricerca, filtri singoli e schede restano aperti. Nessun dato commerciale toccato.

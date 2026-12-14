@@ -1295,9 +1295,9 @@ Partial Class registrazione
     End Function
 
     Public Sub CaricaDati()
-	
+		' Declared before the Try so that the Finally closes this connection, not the class field.
+		Dim conn As New MySqlConnection
         Try
-			Dim conn As New MySqlConnection
 			Dim cmd As New MySqlCommand
 			conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
             cmd.Connection = conn
@@ -1946,6 +1946,8 @@ REM next
 
         Catch ex As Exception
 
+        Finally
+            conn.Close()
         End Try
     End Sub
 
@@ -2019,6 +2021,8 @@ REM next
 
         Catch ex As Exception
 
+        Finally
+            conn.Close()
         End Try
 
     End Sub
@@ -2105,6 +2109,8 @@ REM next
 
         Catch ex As Exception
 
+        Finally
+            conn.Close()
         End Try
 
     End Sub
@@ -2248,6 +2254,8 @@ REM next
 
         Catch ex As Exception
 
+        Finally
+            conn.Close()
         End Try
 
     End Sub

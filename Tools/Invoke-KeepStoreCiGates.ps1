@@ -72,5 +72,7 @@ Invoke-CiGate 'CART_CONSISTENCY' 'Test-CartConsistency.ps1' @()
 Invoke-CiGate 'THUMBS_DB' 'Test-RepoNoThumbsDb.ps1' @('-SkipMutants')
 # REQUEST-INDEXER-GATE-1A: casi in memoria compresi (circa 3 s).
 Invoke-CiGate 'REQUEST_INDEXER' 'Test-RequestIndexerGate.ps1' @()
+# SITE-DB-CONN-LEAK-1A: connessioni chiuse in un Finally nelle pagine del negozio (circa 1 s).
+Invoke-CiGate 'SITE_CONNECTION_CLOSE' 'Test-SiteConnectionClose.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Invoke-CiGate 'PRECOMPILE' 'Test-KeepStorePrecompileSafe.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Write-Output 'KEEPSTORE_SOURCE_GATES_PASS'

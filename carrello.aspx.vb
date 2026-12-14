@@ -5457,6 +5457,7 @@ End Sub
         Dim temp_iva As Double = 0
 
         conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+        Try
         conn.Open()
 
         cmd.Connection = conn
@@ -5471,7 +5472,9 @@ End Sub
         End If
 
         dr.Close()
-        conn.Close()
+        Finally
+            conn.Close()
+        End Try
 
         Return temp_iva
     End Function
@@ -5483,6 +5486,7 @@ End Sub
         Dim temp_iva As Double = 0
 
         conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+        Try
         conn.Open()
 
         cmd.Connection = conn
@@ -5504,7 +5508,9 @@ End Sub
         End If
 
         dr.Close()
-        conn.Close()
+        Finally
+            conn.Close()
+        End Try
 
         Return temp_iva
     End Function
@@ -5517,6 +5523,7 @@ End Sub
 
         If idIva = -1 Then
             conn.ConnectionString = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+            Try
             conn.Open()
 
             cmd.Connection = conn
@@ -5532,7 +5539,9 @@ End Sub
             End If
 
             dr.Close()
-            conn.Close()
+            Finally
+                conn.Close()
+            End Try
         Else
             risultato = idIva
         End If
