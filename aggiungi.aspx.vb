@@ -139,9 +139,17 @@ End Function
                                             String.Equals(intentOperation, "catalog-multi", StringComparison.OrdinalIgnoreCase) OrElse
                                             String.Equals(intentOperation, "cart-add", StringComparison.OrdinalIgnoreCase))
 
-        ' 1) GESTIONE COUPON
-        If String.Equals(idParam, "Coupon", StringComparison.OrdinalIgnoreCase) Then
-            GestisciCoupon()
+        ' 1) COUPON E GROUPON FERMI (SITE-COUPON-PAGES-HALT-1A, decisione del PO 15/12/2026): prima di ogni lettura o scrittura.
+        ' GestisciCoupon e il ramo Groupon restano come codice per lo standby; Tools\Test-CouponPagesHalted.ps1 fissa questo blocco.
+        If String.Equals(idParam, "Coupon", StringComparison.OrdinalIgnoreCase) OrElse isGrouponFlow Then
+            Response.StatusCode = 503
+            Response.StatusDescription = "Service Unavailable"
+            Response.TrySkipIisCustomErrors = True
+            Response.Cache.SetCacheability(System.Web.HttpCacheability.NoCache)
+            Response.Cache.SetNoStore()
+            Response.ContentType = "text/plain"
+            Response.Write("Pagina temporaneamente ferma")
+            Context.ApplicationInstance.CompleteRequest()
             Return
         End If
 

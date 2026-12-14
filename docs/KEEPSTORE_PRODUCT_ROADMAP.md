@@ -33,7 +33,7 @@ Su indicazione del PO, **senza cambiare l'ordine dei 18 macro-task gia approvati
 
 Tutte le funzionalita coupon sono in **STANDBY fino a nuova autorizzazione esplicita del Product Owner**. Nessuno sviluppo, correzione, nuovo collaudo, modernizzazione o riattivazione e autorizzato. La PR #380 e il successivo QA-REGISTRATION-COUPON-HTTP-CONTINUITY-1A restano evidenze storiche archiviate: il risultato B non riapre la PR e non crea un bugfix prioritario.
 
-STANDBY **non equivale alla disabilitazione tecnica delle pagine esistenti**. Questa decisione non spegne pagine, menu o pagamenti e non modifica la registrazione standard. Prima di una futura attivazione servono una nuova decisione PO, il riesame dell'esposizione delle rotte e collaudi dedicati. Dettaglio e limiti dell'evidenza sono nel [Masterplan](KEEPSTORE_MASTERPLAN_OPERATIVO.md#decisione-po-prevalente--coupon-in-standby-2026-10-23).
+STANDBY **non equivale alla disabilitazione tecnica delle pagine esistenti**. **Aggiornamento 15/12/2026 (decisione del PO, SITE-COUPON-PAGES-HALT-1A):** le 10 pagine coupon/groupon e l'ingresso `aggiungi.aspx?id=Coupon/groupon` sono ora FERME (503 fisso, codice conservato per una futura riattivazione). Questa decisione non spegne pagine, menu o pagamenti e non modifica la registrazione standard. Prima di una futura attivazione servono una nuova decisione PO, il riesame dell'esposizione delle rotte e collaudi dedicati. Dettaglio e limiti dell'evidenza sono nel [Masterplan](KEEPSTORE_MASTERPLAN_OPERATIVO.md#decisione-po-prevalente--coupon-in-standby-2026-10-23).
 
 ## KEEPSTORE-ISOLATED-REGORDER-LAB-1A — prerequisito KS-C01/KS-C02, 2026-10-25
 

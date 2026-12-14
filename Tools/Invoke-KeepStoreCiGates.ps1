@@ -80,5 +80,7 @@ Invoke-CiGate 'POOLING_SESSION_STATE' 'Test-PoolingSessionState.ps1' @('-Reposit
 Invoke-CiGate 'CATALOG_BRAND_FACET' 'Test-CatalogBrandFacet.ps1' @('-SkipLab')
 # SITE-MARKETPLACE-PAGES-HALT-1A: ebay.aspx e amazon.aspx ferme (503 fisso, il code-behind non apre connessioni), elenco chiuso e mutazioni.
 Invoke-CiGate 'MARKETPLACE_PAGES_HALTED' 'Test-MarketplacePagesHalted.ps1' @('-RepositoryRoot',$RepositoryRoot)
+# SITE-COUPON-PAGES-HALT-1A: pagine coupon/groupon ferme (503), ingresso di aggiungi fermo, lettori dei buoni sconto con Finally.
+Invoke-CiGate 'COUPON_PAGES_HALTED' 'Test-CouponPagesHalted.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Invoke-CiGate 'PRECOMPILE' 'Test-KeepStorePrecompileSafe.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Write-Output 'KEEPSTORE_SOURCE_GATES_PASS'

@@ -137,16 +137,16 @@ Interruttore: flag azienda `Groupon`/`Coupon` letto in Page.master.vb:1600,1691 
 | file | a cosa serve | stato | prova | ultimo commit | raccomandazione |
 |---|---|---|---|---|---|
 | Coupon.master | master dei coupon | DORMIENTE | usata da coupon_utente, lista_coupon | 2026-10-23 | chiedere al PO |
-| coupon.aspx | elenco coupon | DORMIENTE | coupon_dettagli.aspx, coupon_opzioni | 2026-02-26 | chiedere al PO |
-| coupon_dettagli.aspx | dettaglio coupon | DORMIENTE | lista_coupon, coupon.aspx | 2026-02-26 | chiedere al PO |
-| coupon_opzioni.aspx | opzioni acquisto coupon | DORMIENTE | coupon_dettagli.aspx | 2026-10-23 | chiedere al PO |
-| coupon_esito_acquisto.aspx | esito acquisto coupon | DORMIENTE | ordine.aspx.vb, coupon_utente | 2026-06-16 | chiedere al PO |
-| coupon_stampa.aspx | stampa coupon | DORMIENTE | coupon_esito_acquisto.aspx | 2026-02-26 | chiedere al PO |
-| coupon_utente.aspx | coupon dell'utente | DORMIENTE | Coupon.master, coupon_esito_acquisto | 2026-02-26 | chiedere al PO |
-| lista_coupon.aspx | lista coupon | DORMIENTE | Coupon.master | 2026-02-26 | chiedere al PO |
-| ordine_coupon.aspx | ordine coupon | DORMIENTE | pagamento.aspx.vb, Page.master.vb | 2026-02-26 | chiedere al PO |
-| carrello_groupon.aspx | carrello Groupon | DORMIENTE | aggiungi.aspx.vb:131-154, ok_groupon | 2026-02-26 | chiedere al PO |
-| ok_groupon.aspx | esito Groupon | DORMIENTE | solo carrello_groupon.aspx.vb | 2026-02-26 | chiedere al PO |
+| coupon.aspx | elenco coupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | coupon_dettagli.aspx, coupon_opzioni | 2026-02-26 | chiedere al PO |
+| coupon_dettagli.aspx | dettaglio coupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | lista_coupon, coupon.aspx | 2026-02-26 | chiedere al PO |
+| coupon_opzioni.aspx | opzioni acquisto coupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | coupon_dettagli.aspx | 2026-10-23 | chiedere al PO |
+| coupon_esito_acquisto.aspx | esito acquisto coupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | ordine.aspx.vb, coupon_utente | 2026-06-16 | chiedere al PO |
+| coupon_stampa.aspx | stampa coupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | coupon_esito_acquisto.aspx | 2026-02-26 | chiedere al PO |
+| coupon_utente.aspx | coupon dell'utente | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | Coupon.master, coupon_esito_acquisto | 2026-02-26 | chiedere al PO |
+| lista_coupon.aspx | lista coupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | Coupon.master | 2026-02-26 | chiedere al PO |
+| ordine_coupon.aspx | ordine coupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | pagamento.aspx.vb, Page.master.vb | 2026-02-26 | chiedere al PO |
+| carrello_groupon.aspx | carrello Groupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | aggiungi.aspx.vb:131-154, ok_groupon | 2026-02-26 | chiedere al PO |
+| ok_groupon.aspx | esito Groupon | DORMIENTE, FERMA 503 (SITE-COUPON-PAGES-HALT-1A, 15/12/2026) | solo carrello_groupon.aspx.vb | 2026-02-26 | chiedere al PO |
 
 ## Master e controlli
 

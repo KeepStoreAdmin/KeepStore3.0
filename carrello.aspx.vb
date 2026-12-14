@@ -6111,13 +6111,16 @@ Function getUtilizzoBuonoSconto(ByVal codiceBuonoSconto As String, ByVal idAzien
     Dim dr As MySqlDataReader = ExecuteQueryGetDataReader("UtilizzaSoloUnaVolta", "buoni_sconti", "(buonoSconto=@codiceBuono) AND (idAzienda=@idAzienda)", paramsSelect)
 
     If dr IsNot Nothing Then
-        If dr.HasRows Then
-            dr.Read()
-            If Not IsDBNull(dr("UtilizzaSoloUnaVolta")) Then
-                UtilizzaSoloUnaVolta = Convert.ToInt32(dr("UtilizzaSoloUnaVolta"))
+        Try
+            If dr.HasRows Then
+                dr.Read()
+                If Not IsDBNull(dr("UtilizzaSoloUnaVolta")) Then
+                    UtilizzaSoloUnaVolta = Convert.ToInt32(dr("UtilizzaSoloUnaVolta"))
+                End If
             End If
-        End If
-        dr.Close()
+        Finally
+            dr.Close()
+        End Try
     End If
 
     Return UtilizzaSoloUnaVolta
@@ -6132,13 +6135,16 @@ Function getBuonoScontoCodice(ByVal idBuonoSconto As Integer) As String
     Dim dr As MySqlDataReader = ExecuteQueryGetDataReader("buonoSconto", "buoni_sconti", "id=@IdBuonoScorto", paramsSelect)
 
     If dr IsNot Nothing Then
-        If dr.HasRows Then
-            dr.Read()
-            If Not IsDBNull(dr("buonoSconto")) Then
-                codiceBuonoSconto = dr("buonoSconto").ToString()
+        Try
+            If dr.HasRows Then
+                dr.Read()
+                If Not IsDBNull(dr("buonoSconto")) Then
+                    codiceBuonoSconto = dr("buonoSconto").ToString()
+                End If
             End If
-        End If
-        dr.Close()
+        Finally
+            dr.Close()
+        End Try
     End If
 
     Return codiceBuonoSconto
