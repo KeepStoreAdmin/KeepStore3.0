@@ -46,6 +46,7 @@ Verifica del codice sul server (11/12/2026, `SERVER-CODE-CHECK-1A`, sola lettura
 
 | Task | Data | Tipo alla chiusura | Esito | PR | SHA revisionato | Pubblicazione | Titolo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| KS-GOV-GESTIONALE-MASCHERE-METODO-1A | 14/12/2026 | DOCS | A | | | nessun file da pubblicare | Metodo per modificare le maschere del gestionale: un ramo e una PR per maschera, solo i suoi file, merge di Enzo, prove su copia e LAB, Designer di VS 2026 con Janus 4.0.52 |
 | GESTIONALE-CANALI-SOCIAL-STYLE-1A | 13/12/2026 | GESTIONALE | A | KeepStoreRepo#1 (aperta, merge di Enzo) | 2068f6d (KeepStoreRepo) | NON RILASCIATO: merge in master di KeepStoreRepo e release del gestionale; nessuno script sul database | Maschera Canali social in stile moderno: schede, griglia piatta, anteprima dal vivo del pulsante del sito e guida a schede (modello per le altre maschere) |
 | PAYPAL-WEBHOOK-CAPTURE-PAYFIRST-1A | 13/12/2026 | RUNTIME | A |  |  | NON PUBBLICATO: da copiare sui negozi paypalwebhook.aspx.vb, ordine.aspx.vb, App_Code/PayPalPayFirstRecovery.vb, App_Code/PayPalPaymentAttempts.vb | webhook PayPal: eventi di capture degli ordini pay-first riconciliati rileggendo l'ordine, e-mail di conferma mantenuta |
 | PAYPAL-WEBHOOK-CAPTURE-EVENT-1A | 13/12/2026 | RUNTIME | A | #863 | 7fb9ca5f | NON PUBBLICATO: da copiare sui negozi paypalwebhook.aspx.vb | webhook PayPal: gli eventi di capture senza payee si riconciliano rileggendo l'ordine (ordini senza tentativo pay-first) |

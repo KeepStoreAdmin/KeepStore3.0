@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## KS-GOV-GESTIONALE-MASCHERE-METODO-1A — 14/12/2026 — DOCS (metodo per modificare le maschere del gestionale)
+
+**Esito: A (solo documenti).** Richiesta del PO: come lavorare con le maschere senza danni al progetto principale e senza passaggi a mano a Enzo. Scritto il metodo nella sezione 6 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md) e un rimando in AGENTS.md: si del PO per maschera, un ramo e una PR da `master`, solo i file della maschera, merge di Enzo, prove su copia e LAB.
+**Designer.** Verificato il 14/12/2026: la maschera Canali social si apre nel Designer di Visual Studio 2026 con Janus 4.0.52 (riferimenti identici al repository), 0 errori; build Debug|Any CPU necessaria; mai salvare dal Designer.
+**Revisioni.** Non richieste (lavoro solo documentale).
+
 ## GESTIONALE-CANALI-SOCIAL-STYLE-1A — 13/12/2026 — GESTIONALE (maschera Canali social in stile moderno, con anteprima del sito)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `2068f6d`.** Richiesta del PO: rendere la schermata «2027, non vintage», modello per le altre. Intestazione, schede bianche, campi piatti, griglia senza gialli, pannello a destra con Anteprima del pulsante (telefono disegnato con le regole del sito, dal vivo) e Guida. Solo i 2 file della maschera; nessuna query o tabella cambiata.

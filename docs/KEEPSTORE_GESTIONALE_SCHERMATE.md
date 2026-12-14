@@ -126,3 +126,14 @@ Da eliminare previa conferma: frmDocumento3, frmOfferta, frmNewSpeedSearch, frmC
 4. Gli operatori usano Banner o BannerV2? Per vettori e pagamenti preferisci un hub unico a tab o due maschere vicine?
 5. Quale area ha priorita per il sito: Sito web (export/feed, social, mail) o Pagamenti e spedizioni?
 6. Il gestionale deve conoscere le tabelle nuove del sito (`export_opzioni`, `aziende_email_transport`, `carrello`) o restano solo da web?
+
+## 6. Metodo per modificare le maschere del gestionale (decisione PO 14/12/2026)
+Modello: maschera Canali social, [KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1). Scopo: lavorare sulle maschere senza danni al progetto principale di Enzo.
+1. **Autorizzazione per maschera.** Il repository del gestionale resta in sola lettura; una maschera si modifica solo con il si del PO per quella maschera (o gruppo di maschere nominato), mai per estensione.
+2. **Una maschera, un ramo, una PR.** Ramo `task/<NOME-TASK>` creato dall'ultimo `master`; PR verso `master` con descrizione completa (cosa cambia, prove, limiti). Mai commit o push su `master`, mai force push.
+3. **Solo i file di quella maschera** (`.vb`, `.Designer.vb`, `.resx`). Classi comuni, menu (`frmMain`, `sysmenuitems`), riferimenti del progetto, altre maschere, schema e routine del database: solo con un si esplicito del PO per quella PR.
+4. **Il merge lo fa Enzo.** Rivede la PR su GitHub, se vuole la prova in Visual Studio passando al ramo, poi preme Merge; la maschera entra nella sua prossima release. Se non la unisce, `master` resta com'era. Correzioni richieste da Enzo: nuovi commit sullo stesso ramo.
+5. **Prove su una copia.** Clone e compilazione in `C:\Temp`, banco di prova sul database LAB con le tabelle ripristinate identiche; mai il database vero. Le copie si cancellano dopo il merge.
+6. **Designer di Visual Studio.** Sul PC del PO c'e Visual Studio Community 2026 con Janus WinForms v4 4.0.52 (la versione del gestionale): compilare in Debug|Any CPU e aprire la maschera nel Designer; mai salvare dal Designer (segna la maschera modificata all'apertura e puo riscrivere `.Designer.vb`). L'IDE concede a Claude solo clic: il doppio clic iniziale lo fa il PO.
+7. **Sovrapposizioni.** Prima di partire si chiede se Enzo sta lavorando sulla stessa maschera; in quel caso si parte dopo il suo lavoro. GitHub segnala comunque un conflitto prima del merge.
+8. **Registro.** Ogni maschera ha la sua riga nel [registro](KEEPSTORE_TASK_REGISTER.md) con PR e stato del rilascio (merge di Enzo e release del gestionale).
