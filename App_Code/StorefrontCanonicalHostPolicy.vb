@@ -456,8 +456,12 @@ Public NotInheritable Class StorefrontCanonicalHostPolicy
         Dim sb As New StringBuilder()
         sb.AppendLine("# KeepStore storefront robots policy")
         sb.AppendLine("User-agent: *")
-        sb.AppendLine("Allow: /")
         sb.AppendLine("Disallow: /*rimuovi=")
+        ' Catalog filters with several ids are joined by "|" (sent as %7c or %7C): those pages are
+        ' NOINDEX and multiply without end, so robots that honour robots.txt must not crawl them.
+        sb.AppendLine("Disallow: /*?*%7C")
+        sb.AppendLine("Disallow: /*?*%7c")
+        sb.AppendLine("Disallow: /*?*|")
         sb.AppendLine("Disallow: /App_Code/")
         sb.AppendLine("Disallow: /App_Data/")
         sb.AppendLine("Disallow: /bin/")

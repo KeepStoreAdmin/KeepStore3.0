@@ -23,6 +23,73 @@ Module StorefrontSeoPolicyHarness
         AssertEqual(name, False, value)
     End Sub
 
+    Private Function CountOccurrences(ByVal text As String, ByVal token As String) As Integer
+        Dim count As Integer = 0
+        Dim index As Integer = text.IndexOf(token, StringComparison.Ordinal)
+        While index >= 0
+            count += 1
+            index = text.IndexOf(token, index + token.Length, StringComparison.Ordinal)
+        End While
+        Return count
+    End Function
+
+    ' Minimal RFC 9309 evaluator for the "*" group: longest matching rule wins, Allow wins a tie,
+    ' "*" matches any sequence and a trailing "$" anchors the end. Matching is case-sensitive.
+    Private Function IsRobotsAllowed(ByVal robotsText As String, ByVal pathAndQuery As String) As Boolean
+        Dim bestLength As Integer = -1
+        Dim bestAllow As Boolean = True
+        Dim inStarGroup As Boolean = False
+        For Each rawLine As String In robotsText.Split(New Char() {ControlChars.Cr, ControlChars.Lf}, StringSplitOptions.RemoveEmptyEntries)
+            Dim line As String = rawLine.Trim()
+            If line.StartsWith("#", StringComparison.Ordinal) Then Continue For
+            Dim colon As Integer = line.IndexOf(":"c)
+            If colon <= 0 Then Continue For
+            Dim field As String = line.Substring(0, colon).Trim().ToLowerInvariant()
+            Dim value As String = line.Substring(colon + 1).Trim()
+            If field = "user-agent" Then
+                inStarGroup = (value = "*")
+                Continue For
+            End If
+            If Not inStarGroup OrElse String.IsNullOrEmpty(value) Then Continue For
+            If field <> "allow" AndAlso field <> "disallow" Then Continue For
+            If RobotsPatternMatches(value, pathAndQuery) Then
+                Dim isAllow As Boolean = (field = "allow")
+                If value.Length > bestLength OrElse (value.Length = bestLength AndAlso isAllow) Then
+                    bestLength = value.Length
+                    bestAllow = isAllow
+                End If
+            End If
+        Next
+        Return bestAllow
+    End Function
+
+    ' Naive parser that applies the first matching rule: a leading "Allow: /" would open everything.
+    Private Function IsRobotsAllowedFirstMatch(ByVal robotsText As String, ByVal pathAndQuery As String) As Boolean
+        Dim inStarGroup As Boolean = False
+        For Each rawLine As String In robotsText.Split(New Char() {ControlChars.Cr, ControlChars.Lf}, StringSplitOptions.RemoveEmptyEntries)
+            Dim line As String = rawLine.Trim()
+            Dim colon As Integer = line.IndexOf(":"c)
+            If line.StartsWith("#", StringComparison.Ordinal) OrElse colon <= 0 Then Continue For
+            Dim field As String = line.Substring(0, colon).Trim().ToLowerInvariant()
+            Dim value As String = line.Substring(colon + 1).Trim()
+            If field = "user-agent" Then
+                inStarGroup = (value = "*")
+                Continue For
+            End If
+            If inStarGroup AndAlso (field = "allow" OrElse field = "disallow") AndAlso value <> "" AndAlso RobotsPatternMatches(value, pathAndQuery) Then
+                Return field = "allow"
+            End If
+        Next
+        Return True
+    End Function
+
+    Private Function RobotsPatternMatches(ByVal pattern As String, ByVal target As String) As Boolean
+        Dim anchored As Boolean = pattern.EndsWith("$", StringComparison.Ordinal)
+        If anchored Then pattern = pattern.Substring(0, pattern.Length - 1)
+        Dim regexText As String = "^" & System.Text.RegularExpressions.Regex.Escape(pattern).Replace("\*", ".*") & If(anchored, "$", "")
+        Return System.Text.RegularExpressions.Regex.IsMatch(target, regexText)
+    End Function
+
     Sub Main()
         Dim tenantA As StorefrontSeoTenantIdentity = StorefrontCanonicalHostPolicy.CreateTenant(
             101, "Synthetic Alpha", "Alpha catalog", "shop-alpha.example", "www.shop-alpha.example", "alpha.svg", 1)
@@ -55,6 +122,47 @@ Module StorefrontSeoPolicyHarness
         AssertTrue("tenant B robots sitemap", robotsB.Contains("Sitemap: https://store-beta.example/sitemap.xml"))
         AssertFalse("tenant A robots isolated from B", robotsA.Contains(tenantB.CanonicalHost))
         AssertFalse("tenant B robots isolated from A", robotsB.Contains(tenantA.CanonicalHost))
+
+        ' SITE-CRAWL-ROBOTS-1A: robots that honour robots.txt must not crawl catalog URLs with a
+        ' multi-value filter (ids joined by "|", written %7c by ThemeManager.CatalogFilterUrlById),
+        ' which articoli.aspx already marks NOINDEX; every other catalog URL stays crawlable.
+        For Each robotsText As String In New String() {robotsA, robotsB}
+            For Each blockedUrl As String In New String() {
+                "/articoli.aspx?mr=10%7c20",
+                "/articoli.aspx?mr=10%7C20",
+                "/articoli.aspx?mr=10|20",
+                "/articoli.aspx?mr=10%7c20&sg=3&tp=4",
+                "/articoli.aspx?st=1&ct=2&tp=3%7c4&pg=2",
+                "/articoli.aspx?inpromo=1&mr=5%7c6&sg=1&tp=2",
+                "/Articoli.aspx?st=1&ct=2&tp=3%7c4",
+                "/articoli.aspx/x?mr=10%7c20",
+                "/articoli.aspx?st=1&ct=2&mr=10|"}
+                AssertFalse("robots blocks multi-value filter " & blockedUrl, IsRobotsAllowed(robotsText, blockedUrl))
+            Next
+            For Each allowedUrl As String In New String() {
+                "/",
+                "/articoli.aspx",
+                "/articoli.aspx?st=1&ct=2",
+                "/articoli.aspx?st=1&ct=2&tp=3&mr=9",
+                "/articoli.aspx?st=1&ct=2&tp=3&gr=4&sg=5",
+                "/articoli.aspx?st=1&ct=2&pg=3",
+                "/articoli.aspx?q=trapano",
+                "/articoli.aspx?inpromo=1",
+                "/articoli.aspx?mr=10&mr=20",
+                "/articoli.aspx?mr=10,20",
+                "/Articoli.aspx?st=1&ct=2",
+                "/articolo.aspx?id=5",
+                "/robots.txt",
+                "/sitemap.xml"}
+                AssertTrue("robots allows " & allowedUrl, IsRobotsAllowed(robotsText, allowedUrl))
+            Next
+            AssertFalse("robots still blocks cart", IsRobotsAllowed(robotsText, "/carrello.aspx"))
+            AssertFalse("robots still blocks rimuovi", IsRobotsAllowed(robotsText, "/articoli.aspx?st=1&rimuovi=mr"))
+            AssertFalse("robots first-match parser still blocks filters", IsRobotsAllowedFirstMatch(robotsText, "/articoli.aspx?mr=10%7c20"))
+            AssertFalse("robots first-match parser still blocks cart", IsRobotsAllowedFirstMatch(robotsText, "/carrello.aspx"))
+            AssertFalse("robots has no crawl-delay", robotsText.IndexOf("Crawl-delay", StringComparison.OrdinalIgnoreCase) >= 0)
+            AssertEqual("robots has a single user-agent group", 1, CountOccurrences(robotsText, "User-agent:"))
+        Next
 
         Dim sitemapPaths As String() = {"/", "/articoli.aspx", "/articolo.aspx?id=42"}
         For Each sitemapPath As String In sitemapPaths

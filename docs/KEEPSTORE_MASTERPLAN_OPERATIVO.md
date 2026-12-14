@@ -1,5 +1,16 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CRAWL-ROBOTS-1A — 14/12/2026 — RUNTIME (robots.txt contro la scansione dei filtri multipli)
+
+**Esito: A (SOURCE). Livello M.** Il robots.txt di tutti i siti vieta le URL con un filtro multiplo del catalogo (id uniti da `|`, scritto `%7c`/`%7C`): `Disallow: /*?*%7C`, `/*?*%7c`, `/*?*|`; tolto `Allow: /` in testa. Pagina base, paginazione, ricerca, filtri singoli e schede restano aperti. Nessun dato commerciale toccato.
+
+**Fatti e causa.** Incidente 14/12 (sito bloccato, 503): su webaffare 17.967 richieste ad articoli.aspx, 15.180 di Amazonbot, **97,8% con la barra** (mr+sg+tp 14.359), pagine gia NOINDEX (`articoli.aspx.vb:3529`) ma senza limiti nel robots. Link generati da `ThemeManager.vb:478`, `articoli.aspx.vb:3307`, `catalog-ui.js`.
+
+**Revisioni.** ChatGPT (xhigh): STOP B sulla prima versione — accolto: delimitatore `%7c`, niente blocco di URL INDEX, misura delle query fatta; scartato: `Crawl-delay` (supporto non verificabile). Claude Opus: accolto regola generica (`/Articoli.aspx` e PathInfo), via `Allow: /`; rimandato come limite il caso Google `%7c`. Gate di certezza: PASS con limiti.
+
+**Prove.** `Tools/StorefrontSeoPolicyHarness.vb`: valutatore RFC 9309 alla lettera + parser a prima regola, due tenant; rosso prima (12 fallimenti), verde dopo (114/0); 5 mutazioni rosse.
+
+**Limiti e residuo (NON AVVIATO).** Robot che ignorano robots.txt (blocco IIS del PO); cache robots 10 min e crawler fino a 24 h; combinazioni a id singoli ancora aperte; dato di taikun da rimisurare. In coda: SITE-DB-POOLING-1A (L), SITE-CATALOG-COST-1A. **Alla consegna futura:** `App_Code/StorefrontCanonicalHostPolicy.vb`. CONSEGNA SERVER SOSPESA.
 ## PAYPAL-PAYFIRST-EMAIL-SERVER-1A — 14/12/2026 — RUNTIME (conferma d'ordine pay-first inviata dal server)
 
 **Esito: A (SOURCE). Livello L, area pagamenti.** Il cliente riceve la conferma anche se non torna sul sito dopo il pagamento; una sola volta, con azienda, indirizzo e note salvati sul documento. L'e-mail dell'ordine normale e identica a prima. [Decisione](decisioni/PAYPAL-PAYFIRST-EMAIL-SERVER-1A.md).
