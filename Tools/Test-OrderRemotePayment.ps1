@@ -385,7 +385,8 @@ function Test-Surfaces([string]$store, [string]$lVb, [string]$lAspx, [string]$dV
     $p = Strip-VbComments $pVb
     if ($p -notmatch 'Dim viaLaunch As Boolean = isWeb AndAlso PayPalWebLaunchContext\.BeginPayPal\(HttpContext\.Current, documentId, owner\)') { Show-Failure 'paypal viaLaunch'; return $false }
     if ($p -notmatch 'doc\.RemoteManaged = True') { Show-Failure 'paypal remote managed'; return $false }
-    if ([regex]::Matches($p, 'If viaLaunch Then PayPalWebLaunchContext\.FinishPayPal').Count -ne 3 -or $p -notmatch 'If viaLaunch AndAlso Not PayPalWebLaunchContext\.BindPayPalAttempt' -or $p -notmatch 'If Not viaLaunch AndAlso \(String\.Equals\(tx\.Stato, "CANCELED"') { Show-Failure 'paypal viaLaunch uses'; return $false }
+    # PAYPAL-WEBHOOK-RETURN-RACE-1A: quattro chiusure (la quarta quando il webhook ha gia incassato), tutte protette da viaLaunch.
+    if ([regex]::Matches($p, 'If viaLaunch Then PayPalWebLaunchContext\.FinishPayPal').Count -ne 4 -or [regex]::Matches($p, 'PayPalWebLaunchContext\.FinishPayPal').Count -ne 4 -or$p -notmatch 'If viaLaunch AndAlso Not PayPalWebLaunchContext\.BindPayPalAttempt' -or $p -notmatch 'If Not viaLaunch AndAlso \(String\.Equals\(tx\.Stato, "CANCELED"') { Show-Failure 'paypal viaLaunch uses'; return $false }
     if ([regex]::Matches($p, '\bisWeb\b').Count -ne 2) { Show-Failure 'paypal isWeb leftovers'; return $false }
     $s = Strip-VbComments $sVb
     if ($s -notmatch 'Dim viaLaunch As Boolean = String\.Equals\(document\.OrigineOrdine, "WEB", StringComparison\.OrdinalIgnoreCase\) AndAlso\s*\n\s*PayPalWebLaunchContext\.Consume\(HttpContext\.Current, documentId, owner, "SELLA", requestedAmount\)') { Show-Failure 'sella viaLaunch'; return $false }

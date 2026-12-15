@@ -19,7 +19,7 @@ Rispondere 200 nel webhook perche il documento risulta pagato (puo averlo pagato
 - Fuori perimetro (task separato): un errore di database in `LoadForSystemByOrderId` puo far rispondere 202 `UNKNOWN_TRANSACTION` a un evento pay-first, che PayPal non rimanda.
 
 ## Prove
-`Tools/Test-PayPalWebhookFlow.ps1`: 14 casi di gara (6 rossi prima della correzione) con le asserzioni su stato, evento e chiusura del lancio; mutazioni sul meccanismo tutte rosse.
+`Tools/Test-PayPalWebhookFlow.ps1`: 14 casi di gara (6 rossi prima della correzione) con le asserzioni su stato, evento e chiusura del lancio; 5 mutazioni sul meccanismo tutte rosse, 3 giri verdi. `Tools/Test-OrderRemotePayment.ps1` conta ora quattro chiusure del lancio nel checkout, tutte protette da `viaLaunch`.
 
 ## Da pubblicare
 `paypalreturn.aspx.vb`, `paypalcheckout.aspx.vb` (usano solo funzioni gia esistenti) e `paypalwebhook.aspx.vb` (che va copiato **insieme** al gruppo di PAYPAL-PAYFIRST-EMAIL-SERVER-1A, non ancora pubblicato). CONSEGNA SERVER SOSPESA.
