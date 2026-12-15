@@ -9196,3 +9196,13 @@ Il censimento non ha trovato sender distinti per verifica indirizzo, promemoria 
 Il runtime core e completo e i chiamanti applicativi censiti usano il facade tenant-scoped senza fallback ai campi SMTP legacy. Storicamente i due profili locali furono verificati senza invio reale; successivamente Taikun production ha completato provisioning DPAPI server-side e smoke Product Owner A dei quattro flussi web TRANSACTIONAL, come registrato nel checkpoint corrente in testa a questo documento. `INVIADOCUMENTI` resta affidata al consumer esterno e non viene dichiarata migrata o certificata dal runtime web.
 
 Il contratto operativo per Enzo resta `BOZZA TECNICA` in `docs/MULTIPROVIDER_TENANT_EMAIL_CONFIG_ENZO.md`: non autorizza il pannello gestionale. La procedura manuale server-side resta valida finche tale pannello non sara implementato. Il provisioning DPAPI `LocalMachine` e specifico della macchina/runtime e non trasferibile; Taikun production e verificato per i flussi elencati, mentre ogni altro tenant richiede provisioning, verifica e attivazione separati. Nessun valore, riferimento reale o segreto e conservato nei manuali. Rotazione credenziali, pannello gestionale, OAuth2, certificazione del consumer esterno, rimozione fisica dei campi legacy e `DATABASE-DUMP-REPOSITORY-HYGIENE-1A` restano attivita distinte; il rollout o la certificazione di altri tenant non sono impliciti.
+
+## BANCASELLA-PAY-FIRST-1A — 16/12/2026 — DOCS (progetto della carta con ordine dopo il pagamento)
+
+**Esito: B (solo progetto). Livello L.** Richiesta del PO: carta Banca Sella con ordine creato solo dopo il pagamento. Verificato che non esisteva nulla; scritto [il progetto](BANCASELLA_PAY_FIRST_DESIGN.md). Nessun codice.
+
+**Fatti.** Il sito usa di GestPay solo Encrypt/Decrypt; avvio, conferma e tentativi presuppongono un documento; annullo e incasso richiedono i servizi S2S e la contabilizzazione separata del negozio (impostazioni della banca, da confermare).
+
+**Revisioni.** ChatGPT xhigh e revisore Claude Opus eseguite. Accolti: «Paga adesso» da escludere (doppio addebito), solo metodo carta, secondo negozio con ruolo, identificativo della transazione da salvare. Scartato per ora il negozio unico con incasso automatico a un giorno (se il recupero non gira si addebita senza ordine). Gate: STOP B per l'implementazione.
+
+**Residuo (NON AVVIATO).** Quattro domande a Banca Sella e due decisioni del PO (sezioni 6 e 7 del progetto). CONSEGNA SERVER SOSPESA.
