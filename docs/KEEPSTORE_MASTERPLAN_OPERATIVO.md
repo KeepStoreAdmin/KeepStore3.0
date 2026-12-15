@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-GRIGLIA-1A — 15/12/2026 — GESTIONALE (Canali social: piu righe nella griglia)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello S. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `e1ba4eb`.** Richiesta del PO: meno spazio a pulsanti e campi, piu righe di dati. Fuori modifica il riquadro dei campi diventa una riga di riepilogo («Mostra i campi»), in Modifica si apre da solo; intestazione 48, barra 44, riga di raggruppamento nascosta. A 1160 x 620: 12 righe intere invece di 5; a 1700 x 1000 tutti i 18 canali.
+**Revisioni.** ChatGPT xhigh e Claude Opus eseguite. Accolti: altezza chiusa 54 (44 tagliava), intestazione ridisposta, riepilogo senza i campi nascosti dal profilo (letti da `dtProfiloUtente`), tasto usabile in sola lettura, riga stretta a 856, nessuna chiusura in modifica. Rimandato: `ImpostaModalita(True)` riattiva campi negati con stato 2 (preesistente).
+**Prove.** Banco sul LAB 251 controlli su 251 (12 rossi prima); 5 mutazioni intercettate; LAB identico.
+**Limiti.** Scala 150 % e lettore di schermo non provati; efficace dopo merge di Enzo e release.
+
 ## GESTIONALE-CANALI-SOCIAL-ARGENTO-1A — 15/12/2026 — GESTIONALE (maschera Canali social nello stile Argento KeepStore)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `d0272ba`.** Richiesta del PO: applicare a Canali social lo stile scelto (sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md)) per la nuova release. Solo `frmCanaliSocial.vb`; Designer, query, salvataggio, stdForm, frmMain invariati.
