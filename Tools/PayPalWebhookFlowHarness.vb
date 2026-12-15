@@ -768,7 +768,142 @@ Public Class WebhookFlowHost
         Observe("email_claim_requires_the_paid_document", Not unpaid AndAlso Not otherCapture AndAlso ClaimEmail(1070, 1), New WebhookReply())
 
         VerifyPayFirstServerEmail()
+        VerifyAttemptLookupFailure()
     End Sub
+
+    ' PAYPAL-WEBHOOK-DB-ERROR-1A: un errore del database sulla tabella dei tentativi non e "nessun tentativo". PayPal deve ripetere l'evento (non 2xx)
+    ' e la riconsegna, a database tornato, fa il lavoro.
+    Private Sub VerifyAttemptLookupFailure()
+        ' Incasso su un tentativo senza ordine: tabella dei tentativi illeggibile per tutta la richiesta.
+        InsertOrderlessAttempt(1120, "AUTHORIZED")
+        Dim orphanEvent As String = OfficialEvent("EVENT-DB-ORPHAN", 1120, "COMPLETED")
+        Dim orphanDown As WebhookReply = WithoutAttemptTable(Function() Post(orphanEvent))
+        Observe("db_error_orderless_capture_is_retried", orphanDown.Status = 503 AndAlso AttemptText(1120, "Stato") = "AUTHORIZED", orphanDown)
+        Dim orphanUp As WebhookReply = Post(orphanEvent)
+        Observe("db_error_orderless_capture_recorded_on_redelivery", orphanUp.Status = 200 AndAlso AttemptText(1120, "Stato") = "CAPTURED_ORPHAN", orphanUp)
+
+        ' Annullo dell'autorizzazione su un tentativo senza ordine: stesso guasto.
+        InsertOrderlessAttempt(1121, "VOIDING")
+        Dim voidEvent As String = AuthorizationVoidedEvent("EVENT-DB-VOID", 1121)
+        Dim voidDown As WebhookReply = WithoutAttemptTable(Function() Post(voidEvent))
+        Observe("db_error_orderless_void_is_retried", voidDown.Status = 503 AndAlso AttemptText(1121, "Stato") = "VOIDING", voidDown)
+        Dim voidUp As WebhookReply = Post(voidEvent)
+        Observe("db_error_orderless_void_recorded_on_redelivery", voidUp.Status = 200 AndAlso AttemptText(1121, "Stato") = "VOIDED", voidUp)
+
+        ' Prima lettura riuscita, guasto durante la verifica della firma: la seconda lettura (registrazione dell'incasso orfano) non e "nessun tentativo".
+        InsertOrderlessAttempt(1122, "AUTHORIZED")
+        Dim lateEvent As String = OfficialEvent("EVENT-DB-LATE", 1122, "COMPLETED")
+        Dim lateDown As WebhookReply
+        WebhookFakeTransport.DuringVerify = Sub() Execute("RENAME TABLE paypal_checkout_tentativi TO paypal_checkout_tentativi_hold")
+        Try
+            lateDown = Post(lateEvent)
+        Finally
+            WebhookFakeTransport.DuringVerify = Nothing
+            RestoreAttemptTable()
+        End Try
+        Observe("db_error_after_first_read_is_retried", lateDown.Status >= 500 AndAlso AttemptText(1122, "Stato") = "AUTHORIZED", lateDown)
+        Dim lateUp As WebhookReply = Post(lateEvent)
+        Observe("db_error_after_first_read_recorded_on_redelivery", lateUp.Status = 200 AndAlso AttemptText(1122, "Stato") = "CAPTURED_ORPHAN", lateUp)
+
+        ' ORDER.APPROVED di un ordine pay-first (intent AUTHORIZE): con il guasto si riprova, mai la capture dell'ordine.
+        InsertPayFirst(1123, "DOC_COMMITTED")
+        PayFirstRemote(1123)
+        Dim captures As Integer = WebhookFakeTransport.CaptureCalls
+        Dim approvedBody As String = ApprovedEvent("EVENT-DB-APPROVED", 1123)
+        Dim approvedDown As WebhookReply = WithoutAttemptTable(Function() Post(approvedBody))
+        Observe("db_error_pay_first_approved_is_retried", approvedDown.Status = 503 AndAlso WebhookFakeTransport.CaptureCalls = captures AndAlso
+                State(1123).Paid = 0 AndAlso AttemptText(1123, "Stato") = "DOC_COMMITTED", approvedDown)
+
+        ' Stesso evento con la prima lettura riuscita e il guasto subito dopo: il tentativo gia letto basta, nessuna seconda lettura che lo perda.
+        InsertPayFirst(1124, "DOC_COMMITTED")
+        PayFirstRemote(1124)
+        captures = WebhookFakeTransport.CaptureCalls
+        Dim approvedLate As WebhookReply
+        WebhookFakeTransport.DuringVerify = Sub() Execute("RENAME TABLE paypal_checkout_tentativi TO paypal_checkout_tentativi_hold")
+        Try
+            approvedLate = Post(ApprovedEvent("EVENT-DB-APPROVED-LATE", 1124))
+        Finally
+            WebhookFakeTransport.DuringVerify = Nothing
+            RestoreAttemptTable()
+        End Try
+        Observe("db_error_pay_first_approved_uses_first_read", approvedLate.Status = 200 AndAlso WebhookFakeTransport.CaptureCalls = captures AndAlso
+                State(1124).Paid = 0 AndAlso AttemptText(1124, "Stato") = "DOC_COMMITTED", approvedLate)
+
+        ' Annullo con tentativo UNKNOWN (era VOIDING): la risoluzione riesce ma la rilettura non trova la riga. L'annullo non e registrato: errore, non 200.
+        InsertOrderlessAttempt(1125, "VOIDING")
+        Execute("UPDATE paypal_checkout_tentativi SET Stato='UNKNOWN',StatoPrecedente='VOIDING' WHERE Id=" & AttemptId(1125))
+        Dim unknownVoid As String = AuthorizationVoidedEvent("EVENT-DB-UNKNOWN-VOID", 1125)
+        Execute("CREATE TRIGGER lab_move_attempt BEFORE UPDATE ON paypal_checkout_tentativi FOR EACH ROW " &
+                "BEGIN IF OLD.Stato='UNKNOWN' AND NEW.Stato='VOIDING' THEN SET NEW.LoginId=OLD.LoginId+1000000; END IF; END")
+        Dim reloadLost As WebhookReply
+        Try
+            reloadLost = Post(unknownVoid)
+        Finally
+            Execute("DROP TRIGGER lab_move_attempt")
+        End Try
+        Observe("unknown_void_lost_reload_is_retried", reloadLost.Status = 500 AndAlso AttemptText(1125, "Stato") = "VOIDING", reloadLost)
+        Dim reloadUp As WebhookReply = Post(unknownVoid)
+        Observe("unknown_void_recorded_on_redelivery", reloadUp.Status = 200 AndAlso AttemptText(1125, "Stato") = "VOIDED", reloadUp)
+
+        ' Ordine con documento: il documento si paga, poi la lettura del tentativo per allinearlo fallisce. Errore (PayPal ripete), mai 200 con il tentativo aperto.
+        InsertPayFirst(1126, "CAPTURING")
+        PayFirstRemote(1126)
+        Dim alignBody As String = OfficialEvent("EVENT-DB-ALIGN", 1126, "COMPLETED")
+        Dim alignDown As WebhookReply
+        WebhookFakeTransport.DuringOrderGet = Sub() Execute("RENAME TABLE paypal_checkout_tentativi TO paypal_checkout_tentativi_hold")
+        Try
+            alignDown = Post(alignBody)
+        Finally
+            WebhookFakeTransport.DuringOrderGet = Nothing
+            RestoreAttemptTable()
+        End Try
+        Observe("db_error_alignment_lookup_is_retried", alignDown.Status = 500 AndAlso State(1126).Paid = 1 AndAlso AttemptText(1126, "Stato") = "CAPTURING", alignDown)
+        Dim alignUp As WebhookReply = Post(alignBody)
+        Observe("db_error_alignment_done_on_redelivery", alignUp.Status = 200 AndAlso AttemptText(1126, "Stato") = "COMPLETED", alignUp)
+
+        ' ORDER.APPROVED di un ordine sconosciuto che coincide con la capture di un'altra riga: non si incassa l'ordine di quella riga.
+        InsertFixture(1127, 1)
+        Execute("UPDATE paypal_checkout_transazioni SET PayPalCaptureId='ORDER-LAB-1128' WHERE DocumentiId=1127")
+        captures = WebhookFakeTransport.CaptureCalls
+        Dim crossed As WebhookReply = Post(ApprovedEvent("EVENT-DB-CROSSED", 1128))
+        Observe("approved_event_for_other_row_refused", crossed.Status = 409 AndAlso WebhookFakeTransport.CaptureCalls = captures AndAlso State(1127).Paid = 0, crossed)
+    End Sub
+
+    ' Tentativo pay-first senza documento e senza riga PayPal (pagamento aperto prima dell'ordine).
+    Private Sub InsertOrderlessAttempt(ByVal docId As Integer, ByVal state As String)
+        InsertPayFirst(docId, state)
+        Execute("DELETE FROM paypal_checkout_transazioni WHERE DocumentiId=" & docId)
+        Execute("UPDATE paypal_checkout_tentativi SET DocumentiId=NULL WHERE Id=" & AttemptId(docId))
+    End Sub
+
+    Private Function WithoutAttemptTable(ByVal action As Func(Of WebhookReply)) As WebhookReply
+        Execute("RENAME TABLE paypal_checkout_tentativi TO paypal_checkout_tentativi_hold")
+        Try
+            Return action()
+        Finally
+            RestoreAttemptTable()
+        End Try
+    End Function
+
+    Private Sub RestoreAttemptTable()
+        Using connection As New MySqlConnection(_connection)
+            connection.Open()
+            Using command As New MySqlCommand("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='paypal_checkout_tentativi_hold'", connection)
+                If Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) = 0 Then Return
+            End Using
+        End Using
+        Execute("RENAME TABLE paypal_checkout_tentativi_hold TO paypal_checkout_tentativi")
+    End Sub
+
+    Private Function AuthorizationVoidedEvent(ByVal eventId As String, ByVal docId As Integer) As String
+        Dim related As New Dictionary(Of String, Object) From {{"order_id", "ORDER-LAB-" & docId}}
+        Dim payload As New Dictionary(Of String, Object) From {
+            {"id", eventId}, {"event_type", "PAYMENT.AUTHORIZATION.VOIDED"},
+            {"resource", New Dictionary(Of String, Object) From {
+                {"id", "AUTH-LAB-" & docId}, {"status", "VOIDED"},
+                {"supplementary_data", New Dictionary(Of String, Object) From {{"related_ids", related}}}}}}
+        Return _serializer.Serialize(payload)
+    End Function
 
     ' PAYPAL-PAYFIRST-EMAIL-SERVER-1A: l'e-mail parte dal server anche se il cliente non torna, una volta sola, con i dati del documento.
     Private Sub VerifyPayFirstServerEmail()
@@ -1566,6 +1701,7 @@ Public Class WebhookFakeTransport
     ' PAYPAL-WEBHOOK-RETURN-RACE-1A: ganci eseguiti una volta sola per forzare l'ordine delle due richieste.
     ' GET: lo stato dell'ordine e gia stato letto, l'altro percorso gira prima della risposta. Capture: l'altro percorso gira e questa capture e rifiutata.
     Public Shared DuringOrderGet As Action
+    Public Shared DuringVerify As Action
     Public Shared DuringOrderCapture As Action
     Public Shared LastCaptureRequestId As String = String.Empty
     Public Shared OAuthFailure As Boolean
@@ -1591,6 +1727,8 @@ Public Class WebhookFakeTransport
         End If
         If request.Url.EndsWith("/v1/notifications/verify-webhook-signature", StringComparison.Ordinal) Then
             VerifyCalls += 1
+            Dim verifyHook As Action = DuringVerify
+            If verifyHook IsNot Nothing Then verifyHook.Invoke()
             If VerifyTransportFailure Then Return New PayPalHttpResponseData With {.StatusCode = 503, .Body = "{}"}
             Dim data As IDictionary(Of String, Object) = TryCast(New JavaScriptSerializer().DeserializeObject(request.Body), IDictionary(Of String, Object))
             Dim valid As Boolean = _account <> String.Empty AndAlso request.Authorization = "Bearer LAB_ACCESS_" & _account AndAlso

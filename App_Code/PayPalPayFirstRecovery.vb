@@ -27,8 +27,10 @@ Public NotInheritable Class PayPalPayFirstRecovery
     ' ----- webhook: eventi di capture (dopo il percorso esistente, che aggiorna documento e riga PayPal) -----
     ' Restituisce un codice per il registro. Nessuna chiamata a PayPal: l'evento e gia firmato e verificato dal chiamante.
     ' orderlessOnly: il chiamante non ha trovato la riga PayPal del documento; se il tentativo ha gia un documento non si tocca nulla (HAS_DOCUMENT).
+    ' PAYPAL-WEBHOOK-DB-ERROR-1A: una lettura del tentativo non riuscita e LOOKUP_FAILED (il webhook risponde errore e PayPal ripete), mai NO_ATTEMPT.
     Public Shared Function SyncAfterCaptureEvent(ByVal orderId As String, ByVal captureId As String, ByVal captureStatus As String, Optional ByVal orderlessOnly As Boolean = False) As String
-        Dim attempt As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForSystemByOrderId(orderId)
+        Dim attempt As PayPalAttemptRecord = Nothing
+        If Not PayPalPaymentAttempts.TryLoadForSystemByOrderId(orderId, attempt) Then Return "LOOKUP_FAILED"
         If attempt Is Nothing Then Return "NO_ATTEMPT"
         If orderlessOnly AndAlso attempt.DocumentiId > 0 Then Return "HAS_DOCUMENT"
         Dim status As String = Convert.ToString(captureStatus).Trim().ToUpperInvariant()
@@ -38,8 +40,8 @@ Public NotInheritable Class PayPalPayFirstRecovery
                 If attempt.Stato = PayPalPaymentAttemptStates.Unknown AndAlso (attempt.StatoPrecedente = PayPalPaymentAttemptStates.DocCommitted OrElse attempt.StatoPrecedente = PayPalPaymentAttemptStates.Capturing) Then
                     ' UNKNOWN esce solo verso lo stato precedente: poi la capture si registra normalmente.
                     If Not PayPalPaymentAttempts.ResolveUnknown(attempt.Id, attempt.AziendeId, attempt.StatoPrecedente, "WEBHOOK_CAPTURE") Then Return "UNKNOWN_NOT_RESOLVED"
-                    attempt = PayPalPaymentAttempts.LoadForSystemByOrderId(orderId)
-                    If attempt Is Nothing Then Return "NO_ATTEMPT"
+                    ' Appena risolto, il tentativo c'e: non trovarlo e un errore, non un'assenza.
+                    If Not PayPalPaymentAttempts.TryLoadForSystemByOrderId(orderId, attempt) OrElse attempt Is Nothing Then Return "LOOKUP_FAILED"
                 End If
                 Select Case attempt.Stato
                     Case PayPalPaymentAttemptStates.DocCommitted, PayPalPaymentAttemptStates.Capturing, PayPalPaymentAttemptStates.CaptureRefused
@@ -69,7 +71,8 @@ Public NotInheritable Class PayPalPayFirstRecovery
         If attempt.Stato = PayPalPaymentAttemptStates.Unknown AndAlso attempt.StatoPrecedente = PayPalPaymentAttemptStates.Voiding Then
             If Not PayPalPaymentAttempts.ResolveUnknown(attempt.Id, attempt.AziendeId, PayPalPaymentAttemptStates.Voiding, "WEBHOOK_VOIDED") Then Return "UNKNOWN_NOT_RESOLVED"
             attempt = PayPalPaymentAttempts.LoadForOwner(attempt.AttemptKey, attempt.AziendeId, attempt.LoginId)
-            If attempt Is Nothing Then Return "NO_ATTEMPT"
+            ' PAYPAL-WEBHOOK-DB-ERROR-1A: appena risolto il tentativo c'e; se non si rilegge l'annullo non e registrato (PayPal ripete l'evento).
+            If attempt Is Nothing Then Return "NOT_RECORDED"
         End If
         Select Case attempt.Stato
             Case PayPalPaymentAttemptStates.Voiding

@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## PAYPAL-WEBHOOK-DB-ERROR-1A — 15/12/2026 — RUNTIME (errore del database nel webhook PayPal)
+
+**Esito: A (SOURCE). Livello L.** La lettura del tentativo pay-first confondeva l'errore del database con "nessun tentativo": il webhook rispondeva 202 (pay-first prima dell'ordine) o 200 senza scrivere e PayPal non rimandava l'evento. Ora `TryLoadForSystemByOrderId` distingue i due casi; il webhook risponde 503/500 e la riconsegna fa il lavoro. `ORDER.APPROVED` usa il tentativo letto all'ingresso e rifiuta un ordine diverso da quello della riga. Prerequisito: tabella `paypal_checkout_tentativi` sul database (senza, ogni evento riceve 503). Dettaglio: [decisione](decisioni/PAYPAL-WEBHOOK-DB-ERROR-1A.md).
+
+**Revisioni.** ChatGPT (xhigh): accolti contratto della lettura e prova delle riletture; scartati caso di annullo ambiguo e "sempre 503" (gia coperto). Claude Opus: accolti `LOOKUP_FAILED` nell'allineamento con documento, guardia di identita, prerequisito della tabella; rimandato `GetAuthorization` non riuscita -> 200. Gate di certezza: PASS con limiti.
+
+**Prove e limiti.** `Tools/Test-PayPalWebhookFlow.ps1`: 13 casi nuovi, 147 verdi; codice vecchio e 6 mutazioni rossi. PayPal finto, nessuna prova su IIS. CONSEGNA SERVER SOSPESA.
+
 ## PAYPAL-WEBHOOK-RETURN-RACE-1A — 15/12/2026 — RUNTIME (webhook e ritorno PayPal insieme)
 
 **Esito: A (SOURCE). Livello L.** Il caso intermittente `approved_webhook_return_concurrent` aveva due cause: nel test, il MySQL su named pipe senza pool rifiuta connessioni sotto concorrenza (9 errori su 1000 gare, 0 su 400 con pool); nel sito, riprodotto forzando l'ordine delle richieste, chi arrivava secondo dava `payreturn=ko` o 409 per un incasso riuscito. Ora ritorno e checkout rileggono il documento (ok solo se pagato) e il webhook rilegge e valida l'ordine su PayPal prima di rispondere 200. La causa, detta «non accertata» nelle voci precedenti, e questa.

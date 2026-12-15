@@ -219,6 +219,17 @@ Public NotInheritable Class PayPalPaymentAttempts
         Return LoadOne("WHERE PayPalOrderId=@v", orderId, 0, 0, "LoadForSystemByOrderId")
     End Function
 
+    ' PAYPAL-WEBHOOK-DB-ERROR-1A: come LoadForSystemByOrderId, ma un errore del database non e "nessun tentativo".
+    ' False = lettura non riuscita (attempt Nothing); True = lettura riuscita, attempt Nothing se il tentativo non c'e (anche per un riferimento non valido).
+    Public Shared Function TryLoadForSystemByOrderId(ByVal orderId As String, ByRef attempt As PayPalAttemptRecord) As Boolean
+        attempt = Nothing
+        If String.IsNullOrWhiteSpace(orderId) OrElse orderId.Length > 100 Then Return True
+        Dim failed As Boolean = False
+        attempt = LoadOne("WHERE PayPalOrderId=@v", orderId, 0, 0, "LoadForSystemByOrderId", failed)
+        If failed Then attempt = Nothing
+        Return Not failed
+    End Function
+
     Public Shared Function LoadForSystemByAuthorizationId(ByVal authorizationId As String) As PayPalAttemptRecord
         If String.IsNullOrWhiteSpace(authorizationId) OrElse authorizationId.Length > 100 Then Return Nothing
         Return LoadOne("WHERE PayPalAuthorizationId=@v", authorizationId, 0, 0, "LoadForSystemByAuthorizationId")
@@ -235,6 +246,14 @@ Public NotInheritable Class PayPalPaymentAttempts
     End Function
 
     Private Shared Function LoadOne(ByVal whereClause As String, ByVal value As String, ByVal aziendeId As Integer, ByVal loginId As Long, ByVal operation As String) As PayPalAttemptRecord
+        Dim failed As Boolean = False
+        Return LoadOne(whereClause, value, aziendeId, loginId, operation, failed)
+    End Function
+
+    ' failed: True solo per un errore tecnico (variabile del chiamante, mai condivisa fra richieste).
+    Private Shared Function LoadOne(ByVal whereClause As String, ByVal value As String, ByVal aziendeId As Integer, ByVal loginId As Long, ByVal operation As String,
+                                    ByRef failed As Boolean) As PayPalAttemptRecord
+        failed = False
         Try
             Using conn As New MySqlConnection(ConnectionString())
                 conn.Open()
@@ -246,6 +265,7 @@ Public NotInheritable Class PayPalPaymentAttempts
                     End Sub)
             End Using
         Catch ex As Exception
+            failed = True
             LogFailure(operation, ex)
             Return Nothing
         End Try

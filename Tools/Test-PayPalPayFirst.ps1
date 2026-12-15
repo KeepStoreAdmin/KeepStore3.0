@@ -97,13 +97,16 @@ function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord,
     [void]$list.Add(@{ Name = 'G19 la ripresa pf e agganciata prima della conferma ed e solo GET'; Ok = (($iPf -gt 0) -and ($iConf -gt $iPf) -and ($finishRegion -match 'Request\.HttpMethod, "GET"')) })
     [void]$list.Add(@{ Name = 'G20 una sola chiamata al servizio di incasso, nella ripresa'; Ok = ((([regex]::Matches($ord, 'PayPalPayFirstFinishService\.Run\(')).Count -eq 1) -and ($finishRegion -match 'PayPalPayFirstFinishService\.Run\(')) })
     [void]$list.Add(@{ Name = 'G21 il glue riprende l''incasso con il token del tentativo'; Ok = (($pf -match 'PayPalPayFirstToken\.Create\(result\.AttemptKey, owner\)') -and ($pf -match 'Case PayFirstOutcome\.Finish, PayFirstOutcome\.Confirmation')) })
-    $iAtt = $wh.IndexOf('PayPalPaymentAttempts.LoadForSystemByOrderId(orderId)', [StringComparison]::Ordinal)
+    # PAYPAL-WEBHOOK-DB-ERROR-1A: la lettura distingue l'errore del database (503) dall'assenza del tentativo.
+    $iAtt = $wh.IndexOf('If Not PayPalPaymentAttempts.TryLoadForSystemByOrderId(orderId, payFirstAttempt) Then Finish(503, "LOOKUP_UNAVAILABLE") : Return', [StringComparison]::Ordinal)
     $iUnk = $wh.IndexOf('UNKNOWN_TRANSACTION', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G22 webhook: il tentativo si cerca PRIMA di dichiarare l''ordine sconosciuto'; Ok = (($iAtt -gt 0) -and ($iUnk -gt $iAtt) -and $wh.Contains('If Not hasTransaction AndAlso payFirstAttempt Is Nothing Then Finish(202')) })
     $iAuth = $wh.IndexOf('If eventType.StartsWith("PAYMENT.AUTHORIZATION.", StringComparison.Ordinal) Then', [StringComparison]::Ordinal)
     $iSnap = $wh.IndexOf('Dim snapshot As PayPalOrderSnapshot = BuildSnapshot(resource, orderId, captureId, eventType)', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G23 webhook: gli eventi di autorizzazione non arrivano mai al percorso di sempre (che li scambierebbe per un incasso rifiutato)'; Ok = (($iAuth -gt 0) -and ($iSnap -gt $iAuth)) })
-    $iGuard = $wh.IndexOf('If PayPalPaymentAttempts.LoadForSystemByOrderId(tx.PayPalOrderId) IsNot Nothing Then Finish(200, "OK") : Return', [StringComparison]::Ordinal)
+    # PAYPAL-WEBHOOK-DB-ERROR-1A: il tentativo e quello letto all'ingresso, senza una seconda lettura che possa fallire.
+    $iGuard = $wh.IndexOf('If payFirstAttempt IsNot Nothing Then Finish(200, "OK") : Return', [StringComparison]::Ordinal)
+    if ($wh.Contains('LoadForSystemByOrderId(tx.PayPalOrderId)')) { $iGuard = -1 }
     $iCap = $wh.IndexOf('client.CaptureOrderVerified(', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G24 webhook: un ordine PayPal con tentativo non passa mai dalla capture dell''ordine'; Ok = (($iGuard -gt 0) -and ($iCap -gt $iGuard)) })
     $iApply = $wh.LastIndexOf('PayPalCheckoutRepository.ApplyAuthoritativeState(tx, authoritative, eventId)', [StringComparison]::Ordinal)

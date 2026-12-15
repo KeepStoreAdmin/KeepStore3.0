@@ -37,7 +37,9 @@ Partial Class paypalwebhook
         If orderId = String.Empty Then Finish(400, "ORDER_ID_REQUIRED") : Return
         ' PAYPAL-PAY-FIRST-RECOVERY-1A (P3b): un ordine PayPal puo appartenere a un pagamento aperto PRIMA dell'ordine (tentativo): gli eventi di autorizzazione e quelli
         ' di un ordine non ancora creato non hanno una riga PayPal del documento. Il tentativo si cerca per primo e la firma si verifica comunque prima di agire.
-        Dim payFirstAttempt As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForSystemByOrderId(orderId)
+        ' PAYPAL-WEBHOOK-DB-ERROR-1A: un errore del database non e "nessun tentativo" (darebbe 202 e PayPal non ripeterebbe l'evento).
+        Dim payFirstAttempt As PayPalAttemptRecord = Nothing
+        If Not PayPalPaymentAttempts.TryLoadForSystemByOrderId(orderId, payFirstAttempt) Then Finish(503, "LOOKUP_UNAVAILABLE") : Return
         Dim tx As PayPalCheckoutTransactionInfo = PayPalCheckoutRepository.LoadTransactionForExternalReference(If(orderId <> String.Empty, orderId, captureId))
         If tx IsNot Nothing AndAlso tx.LoadStatus = PayPalTransactionLookupStatus.TechnicalError Then Finish(503, "LOOKUP_UNAVAILABLE") : Return
         Dim hasTransaction As Boolean = tx IsNot Nothing AndAlso tx.Exists
@@ -65,7 +67,7 @@ Partial Class paypalwebhook
             If eventType = "PAYMENT.CAPTURE.COMPLETED" OrElse eventType = "PAYMENT.CAPTURE.PENDING" OrElse eventType = "PAYMENT.CAPTURE.DENIED" OrElse eventType = "PAYMENT.CAPTURE.DECLINED" Then
                 ' La riga PayPal e letta prima della firma: se nel frattempo l'ordine e nato, non si conclude il tentativo senza pagare il documento (si ripete).
                 Dim orderlessOutcome As String = PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, captureId, BuildSnapshot(resource, orderId, captureId, eventType).CaptureStatus, True)
-                If orderlessOutcome = "NOT_RECORDED" OrElse orderlessOutcome = "UNKNOWN_NOT_RESOLVED" OrElse orderlessOutcome = "HAS_DOCUMENT" Then Finish(500, "STATE_UPDATE_FAILED") : Return
+                If orderlessOutcome = "NOT_RECORDED" OrElse orderlessOutcome = "UNKNOWN_NOT_RESOLVED" OrElse orderlessOutcome = "HAS_DOCUMENT" OrElse orderlessOutcome = "LOOKUP_FAILED" Then Finish(500, "STATE_UPDATE_FAILED") : Return
             End If
             raw = String.Empty
             Finish(200, "OK")
@@ -73,7 +75,9 @@ Partial Class paypalwebhook
         End If
 
         If eventType = "CHECKOUT.ORDER.APPROVED" Then
-            ProcessApprovedOrder(tx, cfg, eventId)
+            ' La riga si cerca anche per capture: l'ordine dell'evento deve essere proprio quello della riga (e del tentativo letto sopra).
+            If Not String.Equals(tx.PayPalOrderId, orderId, StringComparison.Ordinal) Then Finish(409, "EVENT_MISMATCH") : Return
+            ProcessApprovedOrder(tx, cfg, eventId, payFirstAttempt)
             raw = String.Empty
             Return
         End If
@@ -96,9 +100,11 @@ Partial Class paypalwebhook
     End Sub
     Private Sub ProcessApprovedOrder(ByVal tx As PayPalCheckoutTransactionInfo,
                                      ByVal cfg As PayPalCheckoutConfig,
-                                     ByVal eventId As String)
+                                     ByVal eventId As String,
+                                     ByVal payFirstAttempt As PayPalAttemptRecord)
         ' Un ordine PayPal con tentativo (intent AUTHORIZE) non passa MAI dal percorso CAPTURE di sempre: nessuna capture dell'ordine da qui.
-        If PayPalPaymentAttempts.LoadForSystemByOrderId(tx.PayPalOrderId) IsNot Nothing Then Finish(200, "OK") : Return
+        ' Il tentativo e quello letto all'ingresso (lettura riuscita): una seconda lettura potrebbe fallire e sembrare un ordine senza tentativo.
+        If payFirstAttempt IsNot Nothing Then Finish(200, "OK") : Return
         Dim doc As PayPalPaymentDocumentInfo = PayPalPaymentState.LoadDocumentForPayment(tx.DocumentiId)
         If doc Is Nothing OrElse Not doc.Exists OrElse doc.AziendeId <> tx.AziendeId OrElse doc.PagamentiTipoId <> tx.PagamentiTipoId Then Finish(409, "DOCUMENT_MISMATCH") : Return
         Dim client As New PayPalOrdersV2Client(cfg)
@@ -210,7 +216,7 @@ Partial Class paypalwebhook
         ' Un documento gia pagato non riporta indietro il tentativo per un esito in attesa o rifiutato letto in ritardo.
         If Not completed AndAlso doc.Pagato = 1 Then Return String.Empty
         Dim syncOutcome As String = PayPalPayFirstRecovery.SyncAfterCaptureEvent(orderId, authoritative.CaptureId, authoritative.CaptureStatus)
-        If syncOutcome = "NOT_RECORDED" OrElse syncOutcome = "UNKNOWN_NOT_RESOLVED" OrElse syncOutcome = "NO_ATTEMPT" OrElse syncOutcome = "NO_CAPTURE_ID" Then Return "STATE_UPDATE_FAILED"
+        If syncOutcome = "NOT_RECORDED" OrElse syncOutcome = "UNKNOWN_NOT_RESOLVED" OrElse syncOutcome = "NO_ATTEMPT" OrElse syncOutcome = "NO_CAPTURE_ID" OrElse syncOutcome = "LOOKUP_FAILED" Then Return "STATE_UPDATE_FAILED"
         Return String.Empty
     End Function
 
