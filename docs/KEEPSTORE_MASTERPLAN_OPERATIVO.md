@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-LEGGIBILITA-1A — 15/12/2026 — GESTIONALE (Canali social: testo leggibile)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `fda047a`.** Il PO ha visto la griglia lasciata a `Normalizza` accanto all'Argento e ha scelto l'Argento, chiedendo testo che non stanchi gli occhi. Regola `Normalizza` (punto 15, PR #884) sostituita da «Leggibilita».
+**Misure.** Righe non abilitate 3,1-3,5:1 (sotto 4,5) su quasi tutta la griglia; testo tenue 4,1 sulla barra di stato; invito dei filtri disegnato da Janus in `#A0A0A0` fisso (2,2).
+**Revisioni.** ChatGPT xhigh: accolto pillole spente col vecchio grigio, carattere unico per misura e disegno della scheda, banco che contava la riga tagliata (`LastVisibleRow(true)`); Claude Opus: accolto strisce piu leggere, filtri su fondo distinto, barra di stato; scartato ridisegno della casella spenta (esente, stato nella pillola). Rimandato: etichette spente nel profilo in sola lettura.
+**Prove.** Banco sul LAB 277 su 277 (10 rossi prima), righe intere 11/4/10 invariate; 6 mutazioni intercettate; LAB identico.
+**Limiti.** 100 % DPI; comfort visivo da confermare dal PO; efficace dopo merge di Enzo e release.
+
 ## GESTIONALE-CANALI-SOCIAL-GRIGLIA-1A — 15/12/2026 — GESTIONALE (Canali social: piu righe nella griglia)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello S. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `d75ce9c`.** Richiesta del PO: meno spazio a pulsanti e campi, piu righe di dati. Fuori modifica il riquadro dei campi diventa una riga di riepilogo («Mostra i campi»), in Modifica si apre da solo; intestazione 48, barra 44; la riga di raggruppamento resta visibile (decisione PO, dopo una prima versione che la nascondeva). A 1160 x 620: 11 righe intere invece di 5; a 1700 x 1000 tutti i 18 canali.
