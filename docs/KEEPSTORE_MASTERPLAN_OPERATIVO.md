@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-COLONNE-1A — 16/12/2026 — GESTIONALE (Canali social: linee fra le colonne)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello S. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `130b992`.** Richiesta del PO: delimitazione sottile delle colonne. Tre anteprime (verticali, entrambe chiare, entrambe medie): scelte le sole verticali `#C4C9D0`, le strisce separano gia le righe.
+**Revisioni.** ChatGPT xhigh: accolto il tratto pieno esplicito (`Normalizza` lasciava `SmallDots`) e un controllo che distingua le varianti. Claude Opus: confermato; accolto ritaglio al 100 % (intestazione invariata, nessuna linea doppia); scartato il rischio di RootTable che ricopre (solo con `ViewScheda`).
+**Prove.** Banco sul LAB 283 su 283 (4 rossi prima), righe 11/4/10; 3 mutazioni intercettate; LAB identico.
+**Limiti.** Sulla riga gialla le linee restano appena visibili; 100 % DPI; efficace dopo merge di Enzo e release.
+
 ## GESTIONALE-CANALI-SOCIAL-LEGGIBILITA-1A — 15/12/2026 — GESTIONALE (Canali social: testo leggibile)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `fda047a` e, dopo «Ancora più marcata» (16/12), `647c227` (ogni testo almeno 7:1).** Il PO ha visto la griglia lasciata a `Normalizza` accanto all'Argento e ha scelto l'Argento, chiedendo testo che non stanchi gli occhi. Regola `Normalizza` (punto 15, PR #884) sostituita da «Leggibilita».
