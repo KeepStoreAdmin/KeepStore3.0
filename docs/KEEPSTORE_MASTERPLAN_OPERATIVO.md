@@ -91,6 +91,12 @@
 **Prove.** `Test-PayPalWebhookFlow` rosso (20 casi) e poi verde; 5 mutazioni uccise (due dopo aver reso piu severo il test); confronto e-mail normale identica byte per byte in 4 casi; `Test-PayPalPayFirst` verde (127 mutanti, 0 sopravvissuti). Caso intermittente `approved_webhook_return_concurrent` (gara webhook/ritorno non pay-first, non esegue righe cambiate): 3 volte su circa 27 sul ramo, 0 su 20 sulla stable, 0 su 80 sotto sforzo in entrambi; causa non accertata.
 **Limiti e residuo (NON AVVIATO).** Un solo tentativo d'invio (SMTP fallito = persa, resta nel registro); nessuna e-mail per account non piu valido o incasso a mano (`CAPTURED_ORPHAN`); il webhook attende l'SMTP. **Da pubblicare insieme:** vedi registro. CONSEGNA SERVER SOSPESA.
 
+## KS-GOV-GESTIONALE-VELOCI-1A — 15/12/2026 — DOCS (velocita e schermi delle maschere del gestionale)
+
+**Esito: A (solo documenti).** Richiesta del PO: maschere velocissime nel caricare i dati, nell'aprirsi e nei messaggi (salvato, fatto, chiuso), usabili su notebook da 14" e 15,6" e monitor da 22", 24" e 27". Scritto il punto 12 della sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md).
+**Misura.** `MyMsg` 3.093 chiamate (circa 160 conferme bloccanti), `MostraMessaggio` 64; 13 maschere su 90 oltre 1280 x 690.
+**Revisioni.** Non richieste (lavoro solo documentale). **Residuo (NON AVVIATO):** avviso non bloccante dentro `MyMsg` (un task sul gestionale, con il si del PO e il merge di Enzo); misure di velocita maschera per maschera.
+
 ## KS-GOV-GESTIONALE-GUIDA-1A — 15/12/2026 — DOCS (guida e aiuto sui campi delle maschere del gestionale)
 
 **Esito: A (solo documenti).** Richiesta del PO: in ogni maschera una spiegazione breve della maschera e dei campi, con un'icona uguale ovunque, rispetto dei campi esistenti e idee attuali. Disegnate le tavole della guida; scritti i punti 9-11 della sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md).
