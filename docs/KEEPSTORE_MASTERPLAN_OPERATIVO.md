@@ -91,6 +91,13 @@
 **Prove.** `Test-PayPalWebhookFlow` rosso (20 casi) e poi verde; 5 mutazioni uccise (due dopo aver reso piu severo il test); confronto e-mail normale identica byte per byte in 4 casi; `Test-PayPalPayFirst` verde (127 mutanti, 0 sopravvissuti). Caso intermittente `approved_webhook_return_concurrent` (gara webhook/ritorno non pay-first, non esegue righe cambiate): 3 volte su circa 27 sul ramo, 0 su 20 sulla stable, 0 su 80 sotto sforzo in entrambi; causa non accertata.
 **Limiti e residuo (NON AVVIATO).** Un solo tentativo d'invio (SMTP fallito = persa, resta nel registro); nessuna e-mail per account non piu valido o incasso a mano (`CAPTURED_ORPHAN`); il webhook attende l'SMTP. **Da pubblicare insieme:** vedi registro. CONSEGNA SERVER SOSPESA.
 
+## KS-GOV-GESTIONALE-GUIDA-1A — 15/12/2026 — DOCS (guida e aiuto sui campi delle maschere del gestionale)
+
+**Esito: A (solo documenti).** Richiesta del PO: in ogni maschera una spiegazione breve della maschera e dei campi, con un'icona uguale ovunque, rispetto dei campi esistenti e idee attuali. Disegnate le tavole della guida; scritti i punti 9-11 della sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md).
+**Misura.** Nel gestionale F1 cerca nel campo (9 usi), quindi la guida usa Maiusc+F1 (nessun uso); `Keys.Space` e usato in 6 maschere di Contabilita; progetti su .NET Framework 4.8.
+**Decisioni PO.** Escluso il «Vai a» con Ctrl+K (si perderebbero dati di una fattura in corso); approvate le altre idee; il codice collaudato dei campi non si rompe e si ammoderna maschera per maschera.
+**Revisioni.** Non richieste (lavoro solo documentale). **Residuo (NON AVVIATO):** testi della guida maschera per maschera; dove salvarli, con Enzo.
+
 ## KS-GOV-GESTIONALE-STILE-1B — 15/12/2026 — DOCS (navigazione e intuitivita delle maschere del gestionale)
 
 **Esito: A (solo documenti).** Richiesta del PO: rendere le schermate ancora piu professionali, intuitive, navigabili ed esclusive. Disegnate Lista articoli e Modifica documento migliorate; il PO ha approvato tutte le migliorie («Sì, tutte»). Scritte nel punto 8 della sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md).
