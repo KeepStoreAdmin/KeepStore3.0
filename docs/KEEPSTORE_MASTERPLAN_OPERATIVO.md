@@ -95,6 +95,7 @@
 
 **Esito: A (solo documenti).** Richiesta del PO: maschere velocissime nel caricare i dati, nell'aprirsi e nei messaggi (salvato, fatto, chiuso), usabili su notebook da 14" e 15,6" e monitor da 22", 24" e 27". Scritto il punto 12 della sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md).
 **Misura.** `MyMsg` 3.093 chiamate (circa 160 conferme bloccanti), `MostraMessaggio` 64; 13 maschere su 90 oltre 1280 x 690.
+**Janus.** Il PO segnala che Janus non ha piu assistenza (produttore fallito): punto 13, Janus in 350 file e 141 griglie; sostituzione come progetto a passi con il PO ed Enzo, NON AVVIATA.
 **Revisioni.** Non richieste (lavoro solo documentale). **Residuo (NON AVVIATO):** avviso non bloccante dentro `MyMsg` (un task sul gestionale, con il si del PO e il merge di Enzo); misure di velocita maschera per maschera.
 
 ## KS-GOV-GESTIONALE-GUIDA-1A — 15/12/2026 — DOCS (guida e aiuto sui campi delle maschere del gestionale)
