@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-ARGENTO-1A — 15/12/2026 — GESTIONALE (maschera Canali social nello stile Argento KeepStore)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `d0272ba`.** Richiesta del PO: applicare a Canali social lo stile scelto (sezione 7 di [KEEPSTORE_GESTIONALE_SCHERMATE](KEEPSTORE_GESTIONALE_SCHERMATE.md)) per la nuova release. Solo `frmCanaliSocial.vb`; Designer, query, salvataggio, stdForm, frmMain invariati.
+**Misure.** frmMain riceve `KeyDown` e `KeyUp` dei tasti delle maschere (F2, F9, F12 e i documenti rapidi di `ElaboraKey`): nessun tasto nuovo, Maiusc+F1 sempre gestito; regola scritta nel punto 14 dello standard, che corregge le scorciatoie F2/F3/Canc/F9 del punto 1.
+**Revisioni.** ChatGPT xhigh: eseguita — accolto: permesso effettivo da `myRibbon.Enabled` ricontrollato al clic, oracolo piu forte, intestazioni con `OwnerDrawnMode`, tasti veri, «Prova collegamento». Claude Opus: eseguita — accolto: ribbon nascosto e non restilizzato, nessun tasto F (Canc, F2, F9 scartati), base 1160 x 620, caratteri mai sotto 9 pt. In implementazione: tasti negati per nome dal profilo restano spenti.
+**Prove.** Banco di prova sul LAB 223 controlli su 223 (15 rossi prima), a 1700 x 1000, 1160 x 620 e 856 x 581; 6 mutazioni intercettate; tabelle del LAB rimesse identiche.
+**Limiti.** Efficace solo dopo merge di Enzo e release; DPI diversi da 100% non provati; con stato -1 su un singolo tasto il tasto resta visibile ma spento; testi dell'aiuto nel codice (come dati: da decidere con Enzo).
+
 ## PAYPAL-WEBHOOK-DB-ERROR-1A — 15/12/2026 — RUNTIME (errore del database nel webhook PayPal)
 
 **Esito: A (SOURCE). Livello L.** La lettura del tentativo pay-first confondeva l'errore del database con "nessun tentativo": il webhook rispondeva 202 (pay-first prima dell'ordine) o 200 senza scrivere e PayPal non rimandava l'evento. Ora `TryLoadForSystemByOrderId` distingue i due casi; il webhook risponde 503/500 e la riconsegna fa il lavoro. `ORDER.APPROVED` usa il tentativo letto all'ingresso e rifiuta un ordine diverso da quello della riga. Prerequisito: tabella `paypal_checkout_tentativi` sul database (senza, ogni evento riceve 503). Dettaglio: [decisione](decisioni/PAYPAL-WEBHOOK-DB-ERROR-1A.md).
