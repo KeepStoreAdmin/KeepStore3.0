@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PDP-COMPANION-COST-1A — 16/12/2026 — RUNTIME (scheda prodotto, «Spesso acquistati insieme»)
+
+**Esito: A (SOURCE). Livello M.** Il PO: «Scheda prodotto». Traccia temporanea sul LAB: `LoadCompanionProducts` costava 190-300 ms su 0,44-0,58 s; colpe principali la passata colore (tre LIKE su tutto il listino, ~100 ms) e l'ordinamento (`ScoreCompanion` due volte a ogni confronto, 35-70 ms). Ora la passata colore usa l'indice di SITE-PERF-2C4 solo se la richiesta l'ha gia letto (parola senza spazi, campi descrizione e variante; stessa query e stesso WHERE piu `v.id IN`); il punteggio si calcola una volta per candidato. LAB: 18703 0,57 -> 0,44 s, 20150 0,47 -> 0,33 s.
+
+**Revisioni.** ChatGPT (xhigh) e Opus: parita da provare sulla lista ordinata e non sull'HTML (BLOCCANTE, accolto: traccia `(Id, Tcid, punteggio)` grezza/ordinata/filtrata identica su 55 chiamate); taglia senza indice (accolto: passata leggera, taglie numeriche); pari merito fra TCid dello stesso id fuori garanzia come in 2C4. Gate di certezza: PASS con limiti.
+
+**Prove e limiti.** `Tools/Test-PdpCompanionSearch.ps1`, ora anche gate CI: U20-U22, S10-S12, HTML di 33 schede uguale alla stable; 5 mutazioni rosse. Limiti: LAB, un database, nessun TCid > 0; produzione non misurata.
+
 ## SITE-HOME-BESTSELLERS-RANK-1A — 16/12/2026 — RUNTIME ("I più scelti" della HOME)
 
 **Esito: A (SOURCE). Livello L.** Il PO: «I più scelti HOME», poi «Cache più scelti» (ritardo massimo di 10 minuti accettato). Il punteggio commerciale dei 12 mesi (`StorefrontSoldUnits.BuildCommercialActivitySql`, circa 40 ms) resta 10 minuti in `StorefrontTenantScopedCache` (database + azienda + giorno) dentro `App_Code/StorefrontBestSellerRanking.vb`; prezzo, giacenza, vetrina, listino e IVA restano dal vivo: prima gli id idonei (`TryLoadProducts idsOnly`), poi le righe complete delle prime 120. Errore, nessuna azienda o oltre 4000 articoli: query di prima. LAB: gruppo 67-72 -> 46-47 ms, HOME 0,30 -> 0,27 s.

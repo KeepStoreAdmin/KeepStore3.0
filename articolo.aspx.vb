@@ -870,9 +870,15 @@ Partial Class articolo
             End Using
             results.RemoveAll(Function(candidate As RelatedItem) Not IsBundleAutomaticAllowed(profile, candidate))
 
+            ' SITE-PDP-COMPANION-COST-1A: punteggio calcolato una volta per candidato (prima due volte a ogni confronto, ~35-70 ms);
+            ' stesso comparatore, stessi valori: stesso ordine. Oggetti distinti per riga (AppendRelated), indicizzatore e non Add.
+            Dim scores As New Dictionary(Of RelatedItem, Integer)()
+            For Each candidate As RelatedItem In results
+                scores(candidate) = ScoreCompanion(profile, candidate)
+            Next
             results.Sort(Function(a As RelatedItem, b As RelatedItem)
-                             Dim scoreA As Integer = ScoreCompanion(profile, a)
-                             Dim scoreB As Integer = ScoreCompanion(profile, b)
+                             Dim scoreA As Integer = scores(a)
+                             Dim scoreB As Integer = scores(b)
                              Dim cmp As Integer = scoreB.CompareTo(scoreA)
                              If cmp <> 0 Then Return cmp
                              Dim distanceA As Integer = Math.Abs(a.Id - _id)
@@ -886,7 +892,7 @@ Partial Class articolo
             Dim seenFiltered As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
             For Each item As RelatedItem In results
                 If filtered.Count >= maxItems Then Exit For
-                If ScoreCompanion(profile, item) <= 0 Then Continue For
+                If scores(item) <= 0 Then Continue For
                 Dim key As String = RelatedBusinessKey(item)
                 If String.IsNullOrEmpty(key) OrElse seenFiltered.Contains(key) Then Continue For
                 filtered.Add(item)
@@ -967,6 +973,28 @@ Partial Class articolo
                             cmd.Parameters.AddWithValue(name, candidates(i))
                         Next
                         candidateFilter = "AND v.id IN (" & String.Join(",", names.ToArray()) & ") "
+                    End If
+                End If
+            End If
+
+            ' SITE-PDP-COMPANION-COST-1A: la passata colore (tre LIKE su tutto il listino, ~100 ms sul LAB) usa l'indice solo se
+            ' questa richiesta l'ha gia letto (nessuna lettura in piu): parola senza spazi (sovrainsieme, come la forma compatta),
+            ' campi descrizione e variante (cl.Descrizione, Descrizione1, Descrizione2 + taglia e barcode in piu). La taglia no:
+            ' passata gia leggera e taglie numeriche = quasi tutti i barcode.
+            If usedTokens.Count = 0 AndAlso String.Equals(mode, "colore", StringComparison.OrdinalIgnoreCase) AndAlso
+               _companionTextIndexLoaded AndAlso _companionTextIndex IsNot Nothing Then
+                Dim colorToken As String = NormalizeAffinityText(profile.Colore).Replace(" ", "")
+                If colorToken.Length > 0 Then
+                    Dim colorCandidates As List(Of Integer) = _companionTextIndex.FindCandidateIds(New List(Of String) From {colorToken}, False, True, True)
+                    If colorCandidates.Count = 0 Then Exit Sub
+                    If colorCandidates.Count <= MaximumCompanionCandidates Then
+                        Dim colorNames As New List(Of String)()
+                        For i As Integer = 0 To colorCandidates.Count - 1
+                            Dim name As String = "?cand" & i.ToString(CultureInfo.InvariantCulture)
+                            colorNames.Add(name)
+                            cmd.Parameters.AddWithValue(name, colorCandidates(i))
+                        Next
+                        candidateFilter = "AND v.id IN (" & String.Join(",", colorNames.ToArray()) & ") "
                     End If
                 End If
             End If

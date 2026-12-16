@@ -92,6 +92,9 @@ End Class
             Check ((F 'EUR12' $true $true $false) -match '(^|,)12(,|$)') 'U18 symbols and fullwidth digits: euro sign dropped, fullwidth 12 folded'
             Check ((F 'QQQ999' $true $true $false) -notmatch '(^|,)12(,|$)') 'U19 symbols alone never make a row a candidate'
             Check ((F 'QQQ999' $true $true $false) -match '(^|,)11(,|$)') 'U17 dotless i (upper = ASCII I) checked on the original text'
+            Check ((F 'ROSSO' $false $true $true) -match '(^|,)5(,|$)') 'U20 colour pass: colour only in the variant field is a candidate'
+            Check ((F 'ROSSO' $false $true $false) -notmatch '(^|,)5(,|$)') 'U21 the variant flag is what finds the variant colour'
+            Check ((F 'NERO' $false $true $true) -eq '2,7,11') 'U22 colour pass: description, folded variant colour, non-ASCII row'
         }
     }
 
@@ -109,6 +112,11 @@ End Class
     Check ($body -match 'MaximumCompanionCandidates' -and $pdp -match 'MaximumCompanionCandidates As Integer = 1000') 'S07 too many candidates = query of before'
     $q = $pdp.IndexOf('Private Function GetCompanionTextIndex'); $qs = if ($q -ge 0) { $pdp.Substring($q, $pdp.IndexOf('End Function', $q) - $q) } else { '' }
     Check ($body -match 'If index IsNot Nothing Then' -and $qs -match 'Catch ex As Exception\s+_companionTextIndex = Nothing') 'S08 failed load (local catch) = query of before'
+    # SITE-PDP-COMPANION-COST-1A: colour pass through the index only when it is already read; size pass never; one score per candidate.
+    Check ($body -match 'String\.Equals\(mode, "colore", StringComparison\.OrdinalIgnoreCase\) AndAlso\s+_companionTextIndexLoaded AndAlso _companionTextIndex IsNot Nothing' -and $body -match 'NormalizeAffinityText\(profile\.Colore\)\.Replace\(" ", ""\)' -and $body -match 'FindCandidateIds\(New List\(Of String\) From \{colorToken\}, False, True, True\)') 'S10 colour pass uses the already-read index (description + variant, no spaces)'
+    Check ((([regex]::Matches($body, 'FindCandidateIds\(')).Count -eq 2) -and $body -notmatch '"taglia"') 'S11 size pass never uses the index'
+    $lc = $pdp.IndexOf('Private Function LoadCompanionProducts'); $lcb = if ($lc -ge 0) { $pdp.Substring($lc, $pdp.IndexOf("`r`n    End Function`r`n", $lc) - $lc) } else { '' }
+    Check ((([regex]::Matches($lcb, 'ScoreCompanion\(')).Count -eq 1) -and $lcb -match 'For Each candidate As RelatedItem In results\s+scores\(candidate\) = ScoreCompanion\(profile, candidate\)\s+Next' -and $lcb -match 'scores\(a\)' -and $lcb -match 'If scores\(item\) <= 0 Then Continue For') 'S12 one ScoreCompanion per candidate, sort and filter read the dictionary'
 }
 
 # ---------- (3) LAB ----------
@@ -116,7 +124,7 @@ if ($Lab -and -not $BaselineFile -and -not $SnapshotFile) { Check $false 'L00 -L
 if ($SnapshotFile -or ($Lab -and $BaselineFile)) {
     Write-Host 'LAB: product pages'
     $base = 'https://www.taikun.it:18843'
-    $ids = @(21733, 19895, 9801, 12629, 14062, 15584, 16299, 17108, 17561, 17866, 18307, 18770, 19299, 19694, 20057, 20418, 20747, 21047, 21335, 21606, 21894)
+    $ids = @(21733, 19895, 9801, 12629, 14062, 15584, 16299, 17108, 17561, 17866, 18307, 18770, 19299, 19694, 20057, 20418, 20747, 21047, 21335, 21606, 21894, 18703, 20150, 17378, 17642, 17925, 17927, 15802, 16148, 16197, 20464, 17919, 19269)
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ks-2c4-' + [Guid]::NewGuid().ToString('N')); [void](New-Item -ItemType Directory -Path $tmp)
     $labSql = Join-Path $Root 'Tools\Invoke-KeepStoreLabSql.ps1'
     function Invoke-LabSql([string]$sql, [switch]$Write) {
@@ -173,7 +181,7 @@ if ($SnapshotFile -or ($Lab -and $BaselineFile)) {
         }
         Check ($nonEmpty -ge 20) ('L03 baseline has sections to compare (' + $nonEmpty + ')')
     }
-    foreach ($id in @(21733, 19895)) {
+    foreach ($id in @(21733, 19895, 18703, 20150)) {
         $times = @(); $okStatus = $true
         for ($n = 0; $n -lt 5; $n++) { $pg = Get-Page ('/articolo.aspx?id=' + $id); if ($pg.Status -ne 200 -or $pg.Body.IndexOf('id="prd-') -lt 0) { $okStatus = $false }; $times += $pg.Seconds }
         Check $okStatus ('L05 timed pages answered 200 with the sections id=' + $id)
