@@ -31,7 +31,7 @@ $modPath = Join-Path $root 'App_Code\CatalogBrandFacetSql.vb'
 $page = [IO.File]::ReadAllText((Join-Path $root 'articoli.aspx.vb'))
 Note ([IO.File]::Exists($modPath)) 'A01 modulo App_Code/CatalogBrandFacetSql.vb presente'
 Note ([regex]::IsMatch($page, 'Me\.sdsMarche\.SelectCommand\s*=\s*CatalogBrandFacetSql\.BuildSelectCommand\(\s*brandFacetWhere2\s*,\s*promotionFacetJoin\s*,\s*quantityOneFacetJoin\s*\)')) 'A02 sdsMarche usa CatalogBrandFacetSql.BuildSelectCommand'
-Note ([regex]::IsMatch($page, 'Dim brandFacetWhere2 As String = strWhere2\s*\r?\n\s*strWhere2 = " LEFT JOIN vsuperarticoli ON vsuperarticoli\.Id = varticolibase\.id "')) 'A03 residuo salvato subito prima della composizione condivisa (le altre facet invariate)'
+Note ([regex]::IsMatch($page, 'Dim brandFacetWhere2 As String = strWhere2\s*\r?\n\s*\r?\n\s*Me\.sdsMarche\.SelectCommand')) 'A03 residuo salvato subito dopo l''ultima parte del filtro (SITE-CATALOG-FACET-LISTINO-1A)'
 Note (-not $page.Contains('Me.sdsMarche.SelectCommand =' + "`r`n" + '            "select `varticolibase`.`MarcheId`')) 'A04 nessuna SQL Marche scritta ancora nella pagina'
 if (-not [IO.File]::Exists($modPath)) { Write-Host ('CATALOG_BRAND_FACET FAIL ' + $fail.Count); exit 1 }
 $modSrc = [IO.File]::ReadAllText($modPath)
@@ -45,8 +45,9 @@ $cases = @(
     @('mrct', 'WHERE 1=1  AND (varticolibase.CategorieId=?CategorieId)  AND varticolibase.MarcheId IN (?mr0) ', '', '', $true),
     @('tp', 'WHERE 1=1  AND varticolibase.TipologieId IN (?tp0,?tp1) ', '', '', $true),
     @('grsg', 'WHERE 1=1  AND varticolibase.GruppiId IN (?gr0)  AND varticolibase.SottogruppiId IN (?sg0) ', '', '', $true),
-    @('settore', 'WHERE 1=1  AND (vsuperarticoli.SettoriId=?SettoriId)  AND varticolibase.MarcheId IN (?mr0) ', '', '', $false),
-    @('ctsettore', 'WHERE 1=1  AND (vsuperarticoli.SettoriId=?SettoriId)  AND (varticolibase.CategorieId=?CategorieId) ', '', '', $false),
+    @('settore', 'WHERE 1=1  AND (vsuperarticoli.SettoriId=?SettoriId)  AND varticolibase.MarcheId IN (?mr0) ', '', '', $true),
+    @('ctsettore', 'WHERE 1=1  AND (vsuperarticoli.SettoriId=?SettoriId)  AND (varticolibase.CategorieId=?CategorieId) ', '', '', $true),
+    @('settorericond', 'WHERE 1=1  AND COALESCE(vsuperarticoli.Ricondizionato,0) = 1  AND (vsuperarticoli.SettoriId=?SettoriId) ', '', '', $false),
     @('ricond', 'WHERE 1=1  AND COALESCE(vsuperarticoli.Ricondizionato,0) = 1 ', '', '', $false),
     @('offerta', 'WHERE 1=1  AND (varticolibase.OfferteId=?OfferteId) ', '', '', $false),
     @('spedgratis', "WHERE 1=1  AND (SpedizioneGratis_Listini LIKE CONCAT('%', ?NListino, ';%'))", '', '', $false),
@@ -74,7 +75,7 @@ function Test-Routing([string]$src, [string]$tag) {
         $sql = [string]$t.GetMethod('BuildSelectCommand').Invoke($null, @($c[1], $c[2], $c[3]))
         if ($fast -ne $c[4]) { $bad += ($c[0] + ' percorso=' + $fast) ; continue }
         if ($fast) {
-            $expected = (Get-LegacySql $c[1] '' '').Replace(' LEFT JOIN vsuperarticoli ON vsuperarticoli.Id = varticolibase.id ', $fastJoin).Replace(' AND Nlistino=?NListino', '')
+            $expected = (Get-LegacySql $c[1] '' '').Replace(' LEFT JOIN vsuperarticoli ON vsuperarticoli.Id = varticolibase.id ', $fastJoin).Replace(' AND Nlistino=?NListino', '').Replace(' AND (vsuperarticoli.SettoriId=?SettoriId) ', ' AND (varticolibase.SettoriId=?SettoriId) ')
             if ($sql -cne $expected) { $bad += ($c[0] + ' SQL veloce inattesa') }
         } elseif ($sql -cne (Get-LegacySql $c[1] $c[2] $c[3])) { $bad += ($c[0] + ' SQL di prima cambiata') }
     }
@@ -87,10 +88,11 @@ Note ($bad.Count -eq 0) ('R01 ' + $cases.Count + ' casi: percorso atteso e SQL a
 
 $mutants = @(
     @('M1 listino tolto dalla join veloce', ' AND `ks_al`.`NListino`=?NListino ', ' '),
-    @('M2 settore ammesso', 'CategorieId=\?CategorieId\) ', 'CategorieId=\?CategorieId\) | AND \(vsuperarticoli\.SettoriId=\?SettoriId\) '),
+    @('M2 ricondizionati ammessi', 'CategorieId=\?CategorieId\) ', 'CategorieId=\?CategorieId\) | AND COALESCE\(vsuperarticoli\.Ricondizionato,0\) = 1 '),
     @('M3 AND 1=0 ammesso', 'CategorieId=\?CategorieId\) ', 'CategorieId=\?CategorieId\) | AND 1=0 '),
     @('M4 sempre la SQL di prima', 'Return AdmittedResidue.IsMatch(', 'Return False AndAlso AdmittedResidue.IsMatch('),
-    @('M5 filtro marca non tolto nel percorso veloce', 'Dim body As String = Regex.Replace(where2Body, MarcheFilter, String.Empty, RegexOptions.IgnoreCase)', 'Dim body As String = where2Body'),
+    @('M5 filtro marca non tolto nel percorso veloce', 'Dim body As String = Regex.Replace(where2Body, ownFilter, String.Empty, RegexOptions.IgnoreCase)', 'Dim body As String = where2Body'),
+    @('M7 settore non riscritto', 'body.Replace(SettoreView, SettoreBase)', 'body'),
     @('M6 join di promozioni ignorata', 'If Not String.IsNullOrEmpty(promotionFacetJoin) OrElse', 'If False OrElse')
 )
 foreach ($m in $mutants) {
@@ -112,7 +114,8 @@ $null = Add-Type -TypeDefinition $modSrc -Language VisualBasic -ReferencedAssemb
 $v = (Get-SqlCheckedScalar "SELECT CONCAT_WS('|', (SELECT CategorieId FROM varticolibase WHERE CategorieId>0 GROUP BY CategorieId ORDER BY COUNT(*) DESC, CategorieId LIMIT 1), (SELECT TipologieId FROM varticolibase WHERE TipologieId>0 GROUP BY TipologieId ORDER BY COUNT(*) DESC, TipologieId LIMIT 1), (SELECT GruppiId FROM varticolibase WHERE GruppiId>0 GROUP BY GruppiId ORDER BY COUNT(*) DESC, GruppiId LIMIT 1), (SELECT SottoGruppiId FROM varticolibase WHERE SottoGruppiId>0 GROUP BY SottoGruppiId ORDER BY COUNT(*) DESC, SottoGruppiId LIMIT 1), (SELECT v.MarcheId FROM varticolibase v JOIN articoli_listini a3 ON a3.ArticoliId=v.id AND a3.NListino=3 GROUP BY v.MarcheId HAVING COUNT(DISTINCT v.id) BETWEEN 2 AND 6 ORDER BY v.MarcheId LIMIT 1), (SELECT MIN(id) FROM varticolibase WHERE CategorieId>0)) AS ksval;").Split('|')
 $ct = $v[0]; $tp = $v[1]; $gr = $v[2]; $sg = $v[3]; $brand = $v[4]
 $ctArticle = Get-SqlCheckedScalar ("SELECT MIN(v.id) AS ksval FROM varticolibase v JOIN articoli_listini a3 ON a3.ArticoliId=v.id AND a3.NListino=3 JOIN articoli_listini a7 ON a7.ArticoliId=v.id AND a7.NListino=7 WHERE v.CategorieId=$ct AND v.MarcheId<>$brand;")
-$params = @{ CategorieId = $ct; tp0 = $tp; gr0 = $gr; sg0 = $sg; mr0 = $brand }
+$st = Get-SqlCheckedScalar "SELECT SettoriId AS ksval FROM varticolibase WHERE SettoriId>0 GROUP BY SettoriId ORDER BY COUNT(*) DESC, SettoriId LIMIT 1;"
+$params = @{ CategorieId = $ct; tp0 = $tp; gr0 = $gr; sg0 = $sg; mr0 = $brand; SettoriId = $st }
 $filters = @(
     @('base', 'WHERE 1=1 '),
     @('mr', 'WHERE 1=1  AND varticolibase.MarcheId IN (?mr0) '),
@@ -120,7 +123,8 @@ $filters = @(
     @('tp', 'WHERE 1=1  AND varticolibase.TipologieId IN (?tp0) '),
     @('gr', 'WHERE 1=1  AND varticolibase.GruppiId IN (?gr0) '),
     @('sg', 'WHERE 1=1  AND varticolibase.SottogruppiId IN (?sg0) '),
-    @('cttp', 'WHERE 1=1  AND (varticolibase.CategorieId=?CategorieId)  AND varticolibase.TipologieId IN (?tp0)  AND varticolibase.MarcheId IN (?mr0) ')
+    @('cttp', 'WHERE 1=1  AND (varticolibase.CategorieId=?CategorieId)  AND varticolibase.TipologieId IN (?tp0)  AND varticolibase.MarcheId IN (?mr0) '),
+    @('st', 'WHERE 1=1  AND (vsuperarticoli.SettoriId=?SettoriId) ')
 )
 function Set-Params([string]$sql, [int]$listino) {
     $sql = $sql.Replace('?NListino', [string]$listino)
@@ -158,7 +162,7 @@ foreach ($k in $keys) {
     if ($null -eq $r) { Note $false ($k + ' risposta mancante'); continue }
     if ($r[1] -ne $r[2]) { $diff++; Write-Host ('       diverso ' + $k + ' ' + $r[1] + ' / ' + $r[2]) }
 }
-Note ($keys.Count -eq 77 -and $diff -eq 0) ('B02 ' + $keys.Count + ' confronti (11 listini x 7 filtri), differenze=' + $diff)
+Note ($keys.Count -eq 88 -and $diff -eq 0) ('B02 ' + $keys.Count + ' confronti (11 listini x 8 filtri), differenze=' + $diff)
 Note ($res['L3-base'][1] -ne $res['L1-base'][1] -and $res['L3-ct'][1] -ne $res['L1-ct'][1] -and $res['L7-ct'][1] -ne $res['L1-ct'][1]) 'B03 il listino conta davvero: listini 3 e 7 diversi dal listino 1 nelle stesse condizioni'
 Note ($after -eq 'after|0|1' -and $ctArticle -match '^[1-9][0-9]*$') ('B04 transazione annullata, dati invariati (' + $after + ')')
 

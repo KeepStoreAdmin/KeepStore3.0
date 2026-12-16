@@ -1268,42 +1268,15 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
         Me.sdsArticoli.SelectCommand = BuildCatalogListingSql(strSelect, strWhere, sortSql)
 
-        ' SITE-CATALOG-BRAND-FACET-1A: the brand counts read the price list from articoli_listini when the other filters allow it.
+        ' SITE-CATALOG-BRAND-FACET-1A / SITE-CATALOG-FACET-LISTINO-1A: the four facet counts are built by CatalogBrandFacetSql from the
+        ' filter before the shared composition; they read the price list from articoli_listini when the other filters allow it.
         Dim brandFacetWhere2 As String = strWhere2
-        strWhere2 = " LEFT JOIN vsuperarticoli ON vsuperarticoli.Id = varticolibase.id " &
-                    promotionFacetJoin & quantityOneFacetJoin & strWhere2 & " AND Nlistino=?NListino"
 
         Me.sdsMarche.SelectCommand = CatalogBrandFacetSql.BuildSelectCommand(brandFacetWhere2, promotionFacetJoin, quantityOneFacetJoin)
 
-        Me.sdsTipologie.SelectCommand =
-            "select `varticolibase`.`TipologieId` AS `TipologieId`,`tipologie`.`Descrizione` AS `Descrizione`," &
-            "`tipologie`.`Ordinamento` AS `Ordinamento`,count(DISTINCT `varticolibase`.`id`) AS `Numero`," &
-            "MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `tipologie`.`Descrizione`) AS `OmonimiNumero`" &
-            " from `varticolibase` join `tipologie` on(`varticolibase`.`TipologieId` = `tipologie`.`id`) " &
-            " LEFT JOIN `categorie` `ks_contesto` ON `ks_contesto`.`id` = `tipologie`.`CategorieId` " &
-            Regex.Replace(strWhere2, " AND varticolibase.TipologieId in \(([^\)])+\) ", String.Empty, RegexOptions.IgnoreCase) &
-            " group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `tipologie`.`Ordinamento`, `tipologie`.`Descrizione`"
-
-        Me.sdsGruppo.SelectCommand =
-            "select `varticolibase`.`GruppiId` AS `GruppiId`," &
-            "`Gruppi`.`Descrizione` AS `Descrizione`,`Gruppi`.`Ordinamento` AS `Ordinamento`," &
-            "count(DISTINCT `varticolibase`.`id`) AS `Numero`," &
-            "MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `Gruppi`.`Descrizione`) AS `OmonimiNumero`" &
-            " from `varticolibase` join `Gruppi` on(`varticolibase`.`GruppiId` = `Gruppi`.`id`) " &
-            " LEFT JOIN `tipologie` `ks_contesto` ON `ks_contesto`.`id` = `Gruppi`.`IdPadre` " &
-            Regex.Replace(strWhere2, " AND varticolibase.GruppiId in \(([^\)])+\) ", String.Empty, RegexOptions.IgnoreCase) &
-            " group by `varticolibase`.`GruppiId`, `Gruppi`.`Descrizione`, `Gruppi`.`Ordinamento` order by `Gruppi`.`Ordinamento`, `Gruppi`.`Descrizione`"
-
-        Me.sdsSottogruppo.SelectCommand =
-            "select `varticolibase`.`SottoGruppiId` AS `SottoGruppiId`," &
-            "`SottoGruppi`.`Descrizione` AS `Descrizione`,`SottoGruppi`.`Ordinamento` AS `Ordinamento`," &
-            "count(DISTINCT `varticolibase`.`id`) AS `Numero`," &
-            "MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `SottoGruppi`.`Descrizione`) AS `OmonimiNumero`" &
-            " from `varticolibase` join `SottoGruppi` on(`varticolibase`.`SottoGruppiId` = `SottoGruppi`.`id`) " &
-            " LEFT JOIN `Gruppi` `ks_contesto` ON `ks_contesto`.`id` = `SottoGruppi`.`IdPadre` " &
-            Regex.Replace(strWhere2, " AND varticolibase.SottogruppiId in \(([^\)])+\) ", String.Empty, RegexOptions.IgnoreCase) &
-            " group by `varticolibase`.`SottoGruppiId`, `SottoGruppi`.`Descrizione`, `SottoGruppi`.`Ordinamento` order by `SottoGruppi`.`Ordinamento`, `SottoGruppi`.`Descrizione`"
-
+        Me.sdsTipologie.SelectCommand = CatalogBrandFacetSql.BuildTipologieCommand(brandFacetWhere2, promotionFacetJoin, quantityOneFacetJoin)
+        Me.sdsGruppo.SelectCommand = CatalogBrandFacetSql.BuildGruppiCommand(brandFacetWhere2, promotionFacetJoin, quantityOneFacetJoin)
+        Me.sdsSottogruppo.SelectCommand = CatalogBrandFacetSql.BuildSottogruppiCommand(brandFacetWhere2, promotionFacetJoin, quantityOneFacetJoin)
 
         ' Ensure all filter datasources reuse the exact same parameters (100% param-only)
         CopyParams(Me.sdsArticoli.SelectParameters, Me.sdsMarche.SelectParameters)
