@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PDP-VISITS-ASYNC-1A — 16/12/2026 — RUNTIME (scheda prodotto, contatore delle visite)
+
+**Esito: A (SOURCE). Livello M.** Il PO: «Visite e simili». Alla prima visita di un articolo nella sessione la scheda aspettava `UPDATE articoli SET Visite` + `SELECT` (62-79 ms sul LAB, o tutto un eventuale lock sulla riga). Ora lo stesso UPDATE gira in `HostingBackgroundQueue` (metodo `Shared`, solo id e stringa di connessione, timeout 5 s, al massimo 16 in coda, oltre si scarta con una riga di log al minuto); la pagina mostra le visite lette + 1; marcatore di sessione solo dopo l'accodamento. LAB: prima visita 20150 0,31-0,33 -> 0,24 s.
+
+**Revisioni.** ChatGPT (xhigh): eccezioni prima dell'accodamento, oracolo della non-attesa, saturazione, ricarica che mostra N (BLOCCANTI); Opus: accolti i primi tre (L09 con i tempi del lock letti da MySQL contro il falso verde), la ricarica entro ~70 ms dichiarata come limite; corretti due fatti (anche `aggiungi.aspx.vb` incrementa; i companion escludono solo id+TCid). Gate di certezza: PASS.
+
+**Prove e limiti.** `Tools/Test-PdpVisitsAsync.ps1` (gate CI senza LAB): S01-S10 sorgente, L01-L10 LAB (N+1 mostrato e scritto, nessun doppio incremento, prefetch escluso, riga bloccata: risposta dentro la finestra del lock); visto rosso sulla stable; 5 mutazioni rosse. Limiti: riciclo dell'app o coda piena perdono incrementi; i «simili» sulle categorie grandi restano (piano di MySQL guidato da `marche`, task successivo).
+
 ## SITE-PDP-COMPANION-COST-1A — 16/12/2026 — RUNTIME (scheda prodotto, «Spesso acquistati insieme»)
 
 **Esito: A (SOURCE). Livello M.** Il PO: «Scheda prodotto». Traccia temporanea sul LAB: `LoadCompanionProducts` costava 190-300 ms su 0,44-0,58 s; colpe principali la passata colore (tre LIKE su tutto il listino, ~100 ms) e l'ordinamento (`ScoreCompanion` due volte a ogni confronto, 35-70 ms). Ora la passata colore usa l'indice di SITE-PERF-2C4 solo se la richiesta l'ha gia letto (parola senza spazi, campi descrizione e variante; stessa query e stesso WHERE piu `v.id IN`); il punteggio si calcola una volta per candidato. LAB: 18703 0,57 -> 0,44 s, 20150 0,47 -> 0,33 s.
