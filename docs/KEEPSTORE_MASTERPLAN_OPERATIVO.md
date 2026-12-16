@@ -9215,4 +9215,4 @@ Il contratto operativo per Enzo resta `BOZZA TECNICA` in `docs/MULTIPROVIDER_TEN
 
 **Revisioni.** ChatGPT xhigh e revisore Claude Opus eseguite. Accolti: «Paga adesso» da escludere (doppio addebito), solo metodo carta, secondo negozio con ruolo, identificativo della transazione da salvare. Scartato per ora il negozio unico con incasso automatico a un giorno (se il recupero non gira si addebita senza ordine). Gate: STOP B per l'implementazione.
 
-**Residuo (NON AVVIATO).** Quattro domande a Banca Sella e due decisioni del PO (sezioni 6 e 7 del progetto). CONSEGNA SERVER SOSPESA.
+**Residuo (NON AVVIATO).** Quattro domande a Banca Sella e una decisione del PO sull'ordine non pagato (sezioni 6 e 7 del progetto). Deciso dal PO il 16/12: cliente che paga e non torna sul sito = nessun ordine, autorizzazione annullata. CONSEGNA SERVER SOSPESA.

@@ -1,6 +1,6 @@
 # Carta Banca Sella: l'ordine nasce solo dopo il pagamento (BANCASELLA-PAY-FIRST-1A)
 
-Progetto del 16/12/2026, richiesto dal PO. **Nessun codice scritto. Stato: in attesa delle risposte della banca e di due decisioni del PO** (in fondo). Revisioni: ChatGPT xhigh e revisore Claude Opus.
+Progetto del 16/12/2026, richiesto dal PO. **Nessun codice scritto. Stato: in attesa delle risposte della banca e di una decisione del PO** (in fondo). Revisioni: ChatGPT xhigh e revisore Claude Opus.
 
 ## 1. Situazione di oggi
 
@@ -56,4 +56,4 @@ Prove senza banca vera: banca simulata, doppio ritorno, ritorno e notifica in or
 ## 7. Decisioni del PO
 
 1. Si accetta che, in un caso raro (incasso rifiutato dopo l'autorizzazione), resti un ordine **non pagato** da annullare a mano? Vale anche per PayPal.
-2. Se il cliente paga e chiude la pagina prima di tornare, **nessun ordine** e autorizzazione annullata: va bene, o l'ordine deve nascere anche dalla notifica (lavoro in piu, dopo)?
+2. **Deciso (16/12/2026): va bene.** Se il cliente paga e chiude la pagina prima di tornare, **nessun ordine** e autorizzazione annullata: l'ordine non nasce dalla notifica server-to-server. L'importo resta bloccato sulla carta fino all'annullo.
