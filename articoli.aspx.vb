@@ -61,6 +61,12 @@ Partial Class Articoli
     Private Const CatalogSearchIdFilterMarker As String = "/*ks-catalog-search-id-filter*/"
     Private Const MaximumCatalogSearchIdFilter As Integer = 5000
     Private catalogSearchIdsCount As Integer = 0
+    ' SITE-SEARCH-LEARNING-1A: risultato pronto della ricerca letto per questa richiesta (Nothing = percorso di sempre), calcolo da accodare,
+    ' frase e ammissione della richiesta per registro e calcolo (KeepStoreSearchReady).
+    Private catalogReady As KeepStoreSearchReady.ReadyResult = Nothing
+    Private catalogReadyCompute As KeepStoreSearchReady.ComputeRequest = Nothing
+    Private catalogSearchPhrase As String = String.Empty
+    Private catalogSearchEligible As Boolean = False
     ' SITE-PERF-2C3: aggiunta al carrello riuscita, la risposta e solo il redirect (vedi EndCatalogPageAfterCartRedirect).
     Private catalogCartRedirected As Boolean = False
     Private multiSelectFeedbackShown As Boolean = False
@@ -266,6 +272,26 @@ Partial Class Articoli
 
         Return True
     End Function
+
+    ' SITE-SEARCH-LEARNING-1A: dopo il binding (il numero di articoli trovati e noto) registro della ricerca, una volta per sessione e frase,
+    ' e calcolo del risultato pronto se mancava. Solo richieste ammesse (GET, sessione esistente, nessun programma automatico); tutto in coda.
+    Protected Sub CatalogSearchReady_SaveStateComplete(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.SaveStateComplete
+        If Not catalogSearchEligible OrElse catalogSearchPhrase.Length = 0 Then Return
+        Try
+            Const catalogSearchLogged As String = "KeepStore:SearchLoggedPhrases"
+            Dim logged As HashSet(Of String) = TryCast(Session(catalogSearchLogged), HashSet(Of String))
+            If logged Is Nothing Then logged = New HashSet(Of String)(StringComparer.Ordinal)
+            Dim phraseKey As String = KeepStoreSearchReady.LogPhrase(catalogSearchPhrase)
+            Dim firstInSession As Boolean = logged.Add(phraseKey)
+            If Not firstInSession AndAlso catalogReadyCompute Is Nothing Then Return
+            Session(catalogSearchLogged) = logged
+            Dim resultCount As Integer = If(catalogSearchIdsCache IsNot Nothing AndAlso catalogSearchIdsCache.Length > 0, catalogSearchIdsCount, -1)
+            KeepStoreSearchReady.QueueAfterSearch(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString,
+                If(firstInSession, CurrentAziendaId(), 0), catalogSearchPhrase, resultCount, catalogReadyCompute)
+        Catch ex As Exception
+            KeepStoreLog.Error("catalog-search-ready", "Registro o calcolo della ricerca non accodato. Error type: " & ex.GetType().Name & ".", Nothing, HttpContext.Current)
+        End Try
+    End Sub
 
     Protected Sub Page_PreRenderComplete(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.PreRenderComplete
         If catalogCartRedirected Then Return
@@ -960,25 +986,60 @@ End Sub
 
             ' CATALOG-SEARCH-AVAILABILITY-SCORE-1A: premio sul netto da 1 pezzo (come card, sfaccettature e suggerimenti); la colonna
             ' memorizzata Disponibilita il gestionale la scrive sempre a 0 e il premio non scattava mai.
-            scoreBuilder.Append(" + (CASE WHEN ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1 THEN 600 ELSE 0 END)")
-            scoreBuilder.Append(" + (CASE WHEN COALESCE(Export,1)<>0 THEN 500 ELSE 0 END)")
-            scoreBuilder.Append(" + (CASE WHEN COALESCE(InOfferta,0)<>0 THEN 450 ELSE 0 END)")
-            scoreBuilder.Append(" + (CASE WHEN COALESCE(Vetrina,0)<>0 THEN 250 ELSE 0 END)")
-            scoreBuilder.Append(" + LEAST(COALESCE(visite,0),999)")
-            scoreBuilder.Append(")")
+            ' SITE-SEARCH-LEARNING-1A: la parte del punteggio che dipende solo dal testo (sopra) si separa da quella variabile (qui sotto:
+            ' giacenza, esportazione, offerta, vetrina, visite), che resta sempre calcolata dal vivo. Il percorso di sempre usa lo stesso SQL di prima.
+            Dim searchLiveScoreSql As String =
+                " + (CASE WHEN ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1 THEN 600 ELSE 0 END)" &
+                " + (CASE WHEN COALESCE(Export,1)<>0 THEN 500 ELSE 0 END)" &
+                " + (CASE WHEN COALESCE(InOfferta,0)<>0 THEN 450 ELSE 0 END)" &
+                " + (CASE WHEN COALESCE(Vetrina,0)<>0 THEN 250 ELSE 0 END)" &
+                " + LEAST(COALESCE(visite,0),999)"
+
+            Dim searchTextScoreSql As String = scoreBuilder.ToString() & ")"
+            scoreBuilder.Append(searchLiveScoreSql).Append(")")
 
             searchScoreSql = scoreBuilder.ToString() & " AS SearchScore"
             ' HOME-TOP-SEARCH-2A: chiavi della ricerca (KeepStoreSearchHeadRank) proiettate come colonne e usate solo dall'ordine per
             ' rilevanza: codice esatto, codice, parole della richiesta in marchio + titolo, titolo che inizia con la parola. Parametri propri
             ' (hk*), LIKE protetto; fuori dal ROW_NUMBER della variante e dalle faccette.
-            searchScoreSql &= KeepStoreSearchHeadRank.Projection("vsuperarticoli.Codice", "vsuperarticoli.Ean", "vsuperarticoli.MarcheDescrizione", "vsuperarticoli.Descrizione1", exactTerm, KeepStoreSearchHeadRank.Tokens(userCerca), "Search",
+            Dim searchHeadSql As String = KeepStoreSearchHeadRank.Projection("vsuperarticoli.Codice", "vsuperarticoli.Ean", "vsuperarticoli.MarcheDescrizione", "vsuperarticoli.Descrizione1", exactTerm, KeepStoreSearchHeadRank.Tokens(userCerca), "Search",
                 Function(name As String, value As String) As String
                     Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter(name, TypeCode.String, value))
                     Return "?" & name
                 End Function)
+            searchScoreSql &= searchHeadSql
             ' CATALOG-SEARCH-FACET-COUNT-1A: i filtri vedono gli stessi articoli dei risultati (prima cercavano solo in codice, EAN e titolo):
             ' gli id trovati dalla stessa condizione si leggono una volta in CatalogSearchIdList, al posto del segnaposto.
-            searchWhereMain = BuildCatalogSearchWhere(searchTokens.Count)
+            ' SITE-SEARCH-LEARNING-1A: se per questa frase e questo listino c'e un risultato pronto valido (firma del catalogo uguale), gli id e le
+            ' chiavi testuali vengono da li: niente ricerca nel testo, niente espressioni testuali; prezzi, giacenze, offerte e listino dal vivo.
+            Dim connectionString As String = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+            Dim readyKey As String = KeepStoreSearchReady.Key(NListino, userCerca)
+            If KeepStoreSearchReady.Enabled() Then catalogReady = KeepStoreSearchReady.TryRead(connectionString, readyKey)
+            catalogSearchPhrase = userCerca
+            catalogSearchEligible = KeepStoreSearchReady.Enabled() AndAlso KeepStoreSearchReady.IsEligibleRequest(HttpContext.Current, IsPostBack)
+            If catalogReady IsNot Nothing Then
+                Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter("ksReady", TypeCode.String, catalogReady.Json))
+                searchScoreSql = "(ks_ready.KsReadyText" & searchLiveScoreSql & ") AS SearchScore, ks_ready.KsReadyExact AS SearchExactId, ks_ready.KsReadyTier AS SearchIdTier, ks_ready.KsReadyCoverage AS SearchCoverage, ks_ready.KsReadyHead AS SearchHeadRank "
+                searchWhereMain = String.Empty
+                catalogSearchIdsCount = catalogReady.Ids.Count
+                catalogSearchIdsCache = If(catalogReady.Ids.Count = 0, "NULL", String.Join(",", catalogReady.Ids))
+            Else
+                searchWhereMain = BuildCatalogSearchWhere(searchTokens.Count)
+                If catalogSearchEligible Then
+                    ' Calcolo in coda: stesse espressioni testuali e stesso WHERE di oggi, una riga per articolo (testi uguali su tutte le righe
+                    ' della vista), colonne nell'ordine del JSON. Valori dei parametri copiati qui: la coda non tocca la pagina.
+                    Dim computeSql As String =
+                        "SELECT id, MAX(SearchExactId), MAX(SearchIdTier), MAX(SearchCoverage), MAX(SearchHeadRank), MAX(ks_text) FROM (SELECT vsuperarticoli.id, " &
+                        searchTextScoreSql & " AS ks_text" & searchHeadSql & " FROM vsuperarticoli WHERE Nlistino=?NListino " & searchWhereMain & ") ks_t GROUP BY id ORDER BY id"
+
+                    Dim values As System.Collections.Specialized.IOrderedDictionary = Me.sdsArticoli.SelectParameters.GetValues(HttpContext.Current, Me)
+                    Dim computeParameters As New List(Of KeyValuePair(Of String, Object))()
+                    For Each parameter As System.Web.UI.WebControls.Parameter In Me.sdsArticoli.SelectParameters
+                        computeParameters.Add(New KeyValuePair(Of String, Object)("?" & parameter.Name, values(parameter.Name)))
+                    Next
+                    catalogReadyCompute = New KeepStoreSearchReady.ComputeRequest With {.Key = readyKey, .NListino = NListino, .Sql = computeSql, .Parameters = computeParameters}
+                End If
+            End If
             catalogSearchIdsSql = "SELECT DISTINCT vsuperarticoli.id FROM vsuperarticoli WHERE Nlistino=?NListino " & searchWhereMain
             searchWhereFilters = " AND varticolibase.id IN (" & CatalogSearchIdsMarker & ") "
         End If
@@ -1012,7 +1073,7 @@ End Sub
             " " & searchScoreSql & ",vsuperarticoli.visite,vsuperarticoli.Vetrina," &
             " tc_lookup.TagliaId AS CatalogTagliaId,tc_lookup.ColoreId AS CatalogColoreId," &
             BuildCatalogRowRankSql() &
-            " FROM vsuperarticoli " &
+            " FROM vsuperarticoli " & If(catalogReady IsNot Nothing, KeepStoreSearchReady.ReadyJoinSql, String.Empty) &
             " LEFT JOIN (SELECT id AS ImageArticleId, Img5, Img6 FROM articoli) extraImages ON extraImages.ImageArticleId=vsuperarticoli.id " &
             " LEFT OUTER JOIN (SELECT ArticoliId, MIN(id) AS DefaultTCid FROM articoli_tagliecolori GROUP BY ArticoliId) atc_default ON atc_default.ArticoliId=vsuperarticoli.id" &
             promotionMainJoin &
