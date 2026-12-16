@@ -1,6 +1,6 @@
 # Carta Banca Sella: l'ordine nasce solo dopo il pagamento (BANCASELLA-PAY-FIRST-1A)
 
-Progetto del 16/12/2026, richiesto dal PO. **Nessun codice scritto. Stato: in attesa delle risposte della banca e di una decisione del PO** (in fondo). Revisioni: ChatGPT xhigh e revisore Claude Opus.
+Progetto del 16/12/2026, richiesto dal PO. **Nessun codice scritto. Stato: in attesa delle risposte della banca** (sezione 6); le decisioni del PO sono prese (sezione 7). Revisioni: ChatGPT xhigh e revisore Claude Opus.
 
 ## 1. Situazione di oggi
 
@@ -11,7 +11,14 @@ Progetto del 16/12/2026, richiesto dal PO. **Nessun codice scritto. Stato: in at
 
 ## 2. La banca lo permette?
 
-Banca Sella dichiara che un'autorizzazione si puo incassare o cancellare entro 25 giorni e offre i servizi «S2S movimentazione e cancellazione» e «S2S interrogazione e stato transazione» ([pagina e-commerce](https://www.sella.it/banca-on-line/aziende/incassi-e-pagamenti/e-commerce)); il web service `WSs2s` ha `callSettleS2S`, `callDeleteS2S`, `callReadTrxS2S`, `callRefundS2S`. **Non verificato:** che la pagina ospitata usata dal sito rispetti la contabilizzazione separata, costi e attivazione dei servizi, autenticazione di WSs2s, durata reale dell'autorizzazione.
+Documentazione pubblica letta il 16/12/2026; **nulla e stato provato sul gateway**.
+
+- Il negozio si configura in **Configurazione > Ambiente > Servizio Pos Virtuale M.O.T.O.**: «Contestualita» (addebito subito) o «Separato» (solo autorizzazione, poi incasso o annullo entro 25 giorni). Alla scadenza parte l'azione predefinita, incasso o annullo ([FAQ Banca Sella](https://www.sella.it/web/helpcenter/ecommerce/faq), [configurazione](https://docs.fabrick.com/payment-hub-and-orchestra/ecommerce/introduction/getting-started/)). La vecchia documentazione GestPay (copia d'archivio) dice che vale anche per la pagina di pagamento ospitata.
+- La scelta vale per codice negozio e metodo di pagamento; `Encrypt` non ha un campo per la singola transazione.
+- Incasso e annullo, da `WSs2s` o dalla Dashboard, richiedono il servizio POS Virtuale/M.O.T.O. e, via S2S, l'autorizzazione della banca. Autenticazione con IP autorizzato, API key o entrambi (Configurazione > Sicurezza).
+- L'annullo sblocca l'importo, ma quando il cliente lo rivede disponibile dipende dalla sua banca.
+- MyBank non ha l'incasso separato: il pay-first resta solo carta.
+- **Non verificato:** secondo codice negozio per lo stesso esercente, costo attuale dei servizi S2S, durata per circuito, formato della risposta della pagina ospitata con negozio «Separato».
 
 ## 3. Disegno proposto
 
@@ -46,14 +53,27 @@ Banca Sella dichiara che un'autorizzazione si puo incassare o cancellare entro 2
 
 Prove senza banca vera: banca simulata, doppio ritorno, ritorno e notifica in ordine qualsiasi, arresto prima e dopo il commit e la risposta della banca; mutazioni su correlazione, annullo contro legame, incasso ripetuto, `Pagato` su sola autorizzazione, «Paga adesso» durante l'incasso.
 
-## 6. Domande per Banca Sella (le invia il PO o Enzo)
+## 6. Domande per Banca Sella (inviate dal PO il 16/12/2026)
 
 1. La pagina ospitata (WSCryptDecrypt) rispetta la contabilizzazione separata del negozio?
 2. Possiamo avere un secondo codice negozio con contabilizzazione separata e annullo automatico? Con quali costi e indirizzi di ritorno?
 3. Servizi S2S «movimentazione e cancellazione» e «interrogazione»: attivazione, costo, autenticazione (IP autorizzato o chiave)?
 4. Per quanti giorni e garantita l'autorizzazione sui circuiti usati?
 
+Dalla documentazione (sezione 2): 1 risulta si, da confermare in prova; 2 aperta; 3 attivazione a richiesta, autenticazione IP o API key, costo aperto; 4 fino a 25 giorni, per circuito aperto.
+
 ## 7. Decisioni del PO
 
-1. Si accetta che, in un caso raro (incasso rifiutato dopo l'autorizzazione), resti un ordine **non pagato** da annullare a mano? Vale anche per PayPal.
-2. **Deciso (16/12/2026): va bene.** Se il cliente paga e chiude la pagina prima di tornare, **nessun ordine** e autorizzazione annullata: l'ordine non nasce dalla notifica server-to-server. L'importo resta bloccato sulla carta fino all'annullo.
+1. **Deciso (16/12/2026): accettato.** In un caso raro (incasso rifiutato dopo l'autorizzazione) puo restare un ordine **non pagato**, da annullare a mano; vale anche per PayPal.
+2. **Deciso (16/12/2026): va bene.** Se il cliente paga e chiude la pagina prima di tornare, **nessun ordine** e autorizzazione annullata: l'ordine non nasce dalla notifica server-to-server. L'importo resta bloccato sulla carta fino all'annullo e poi secondo i tempi della banca del cliente.
+
+## 8. Cosa controllare nel pannello (sola lettura)
+
+Accesso: [dashboard.fabrick.com](https://dashboard.fabrick.com/login), Configurazione > Impostazioni > «Accedi alle configurazioni». In alto a destra si vede il codice negozio in uso.
+
+1. Configurazione > Ambiente > M.O.T.O.: per la carta e «Contestualita» o «Separato»; azione e giorni alla scadenza. **Non cambiarlo sul negozio di oggi:** in «Separato» i pagamenti resterebbero solo autorizzati e il sito non li sa incassare.
+2. Menu in alto a destra: quanti codici negozio ci sono.
+3. Configurazione > Sicurezza: controllo per IP, API key o entrambi, **senza mostrare le chiavi**.
+4. Metodi di pagamento attivi.
+
+Non servono le schermate dei pagamenti, che contengono dati dei clienti.
