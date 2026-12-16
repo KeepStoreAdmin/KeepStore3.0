@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## KS-RELEASE-SERVER-PACK-1A — 16/12/2026 — DOCS (preparazione della pubblicazione sul server)
+
+**Esito: A (preparazione); pubblicato NO.** Il PO: «Prepara la pubblicazione sul server». Lo stato del server non e noto (pubblicazioni parziali): pacchetto completo della stable `04b390b6` (1.447 file) che sul server prima prova (copia temporanea compilata, sito non toccato), poi copia con backup e diario, e annulla.
+**Prove.** Server finto (checkout del 9/12): PROVA e COPIA riuscite, ANNULLA identico byte per byte, classe doppia = PROVA fallita e COPIA rifiutata, file bloccato = ripristino automatico; controllo database sul LAB (nessuna mancanza; 4 mancanze finte rilevate; account errato fermato).
+**Limiti.** Non provato su un server vero; `EXECUTE` dell'account del sito sulle routine nuove non verificabile da `ks_taikun`; script di consegna fuori dal repository, senza doppia revisione. Prossimo: il PO manda la griglia del database e il rapporto della PROVA.
+
 ## SITE-HOME-BESTSELLERS-RANK-1A — 16/12/2026 — RUNTIME ("I più scelti" della HOME)
 
 **Esito: A (SOURCE). Livello L.** Il PO: «I più scelti HOME», poi «Cache più scelti» (ritardo massimo di 10 minuti accettato). Il punteggio commerciale dei 12 mesi (`StorefrontSoldUnits.BuildCommercialActivitySql`, circa 40 ms) resta 10 minuti in `StorefrontTenantScopedCache` (database + azienda + giorno) dentro `App_Code/StorefrontBestSellerRanking.vb`; prezzo, giacenza, vetrina, listino e IVA restano dal vivo: prima gli id idonei (`TryLoadProducts idsOnly`), poi le righe complete delle prime 120. Errore, nessuna azienda o oltre 4000 articoli: query di prima. LAB: gruppo 67-72 -> 46-47 ms, HOME 0,30 -> 0,27 s.
