@@ -60,6 +60,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     T ($r -match 'If ids Is Nothing OrElse ids\.Count <> count Then Return Nothing') 'S24 elenco incompleto = nessun risultato pronto'
     T ($r -match 'mysql\.Number = 1146') 'S25 tabelle assenti = percorso di oggi'
     T ($r -match 'If count > MaximumArticles Then Return') 'S26 limite articoli nel calcolo'
+    T ($r -match 'Dim text As String = SignatureText\(cmd\.ExecuteScalar\(\)\)' -and -not ($r -match 'Sha256Hex\(Convert\.ToString\(raw')) 'S30 firma letta come testo (non System.Byte[])'
     foreach ($t in @('articoli', 'marche', 'settori', 'categorie', 'tipologie', 'gruppi', 'sottogruppi', 'articoli_listini')) { T ($r -match ('FROM ' + $t + '\)')) ('S27 firma su ' + $t) }
     T ($r -match 'CRC32\(COALESCE\(DescrizioneLunga,''''\)\),CRC32\(COALESCE\(DescrizioneHTML,''''\)\)') 'S28 firma sui testi lunghi'
     T ($r -match 'p\.IndexOf\("@"c\) < 0') 'S29 niente frasi con @'
@@ -93,6 +94,7 @@ if (-not $SkipMutants -and $sourceFails.Count -eq 0) {
         @{ Id = 'M05 registro senza sessione'; K = 'page'; Old = 'KeepStoreSearchReady.IsEligibleRequest(HttpContext.Current, IsPostBack)'; New = 'True' },
         @{ Id = 'M06 elenco incompleto accettato'; K = 'ready'; Old = 'If ids Is Nothing OrElse ids.Count <> count Then Return Nothing'; New = 'If ids Is Nothing Then Return Nothing' },
         @{ Id = 'M07 firma dopo la SELECT'; K = 'ready'; Old = 'Dim signature As String = ComputeSignature(connectionString)'; New = 'Dim signature As String = _signature' },
+        @{ Id = 'M09 firma con Convert.ToString'; K = 'ready'; Old = 'Dim text As String = SignatureText(cmd.ExecuteScalar())'; New = 'Dim text As String = Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture)' },
         @{ Id = 'M08 scrittura senza guardia'; K = 'doc'; Old = "SET @ks_s = IF(" + $guard + ", IF(@ks_ck_version = 1, 'CREATE TABLE IF NOT EXISTS ks_ricerche ("; New = "SET @ks_s = IF(1=1, IF(@ks_ck_version = 1, 'CREATE TABLE IF NOT EXISTS ks_ricerche (" }
     )
     $survived = @()
@@ -143,6 +145,12 @@ function Test-Rules([string]$src) {
     if ($loggable.Invoke($null, [object[]]@(,'mario.rossi@example.com'))) { $fails.Add('U22 e-mail registrabile') }
     if (-not $loggable.Invoke($null, [object[]]@(,'603XL'))) { $fails.Add('U23 frase normale non registrabile') }
     if ($lp.Invoke($null, [object[]]@(,'  603XL ')) -cne '603xl') { $fails.Add('U24 frase del registro non normalizzata') }
+    # firma: MySQL restituisce CONCAT_WS di numeri come byte; il testo deve essere i numeri, mai "System.Byte[]"
+    $st = $t.GetMethod('SignatureText'); $okText = '11696:3526579124:1:2:3:4:5:6:128657:77'
+    if ($st.Invoke($null, [object[]]@(,[Text.Encoding]::ASCII.GetBytes($okText))) -cne $okText) { $fails.Add('U30 firma in byte non letta') }
+    if ($st.Invoke($null, [object[]]@(,$okText)) -cne $okText) { $fails.Add('U31 firma in testo non letta') }
+    foreach ($bad in @('System.Byte[]', '1:2:3', '', '1:2:3:4:5:6:7:8:9:x', '1:2:3:4:5:6:7:8:9:')) { if ($null -ne $st.Invoke($null, [object[]]@(,$bad))) { $fails.Add('U32 firma non valida accettata: ' + $bad) } }
+    if ($null -ne $st.Invoke($null, [object[]]@(,[DBNull]::Value))) { $fails.Add('U33 firma nulla accettata') }
     return ,$fails
 }
 $ruleFails = Test-Rules ([string]$files.ready)
@@ -189,7 +197,12 @@ function ReadyKey([int]$listino, [string]$phrase) { return (Sha ('search-ready-1
 function Ready-Count([string]$key) { return (Get-Scalar ("SELECT COUNT(*) AS ksval FROM ks_ricerche_pronte WHERE Chiave='" + $key + "';")) }
 function Wait-Ready([string]$key) { for ($i = 0; $i -lt 40; $i++) { if ((Ready-Count $key) -eq '1') { return $true }; Start-Sleep -Milliseconds 750 }; return $false }
 function New-Jar([string]$hostName) { $j = Join-Path $tmp ('j' + [Guid]::NewGuid().ToString('N') + '.txt'); [void](Get-Page $hostName '/Default.aspx' $j); return $j }
-$restoreArticle = $null
+$restoreArticle = $null; $originalHex = ''
+function Restore-Article([string]$id, [string]$hex) {
+    $value = if ($hex -eq 'NULL') { 'NULL' } elseif ($hex -match '^[0-9A-F]*$') { "CONVERT(UNHEX('" + $hex + "') USING utf8mb4)" } else { throw ('RESTORE_HEX ' + $id) }
+    [void](Invoke-Sql ("UPDATE articoli SET Descrizione2 = " + $value + " WHERE id=" + $id + ";") -Write)
+    Check ((Get-Scalar ("SELECT COALESCE(HEX(Descrizione2), 'NULL') AS ksval FROM articoli WHERE id=" + $id + ";")) -eq $hex) ('L13 titolo dell articolo ' + $id + ' ripristinato')
+}
 try {
     foreach ($f in $siteFiles) { [IO.File]::Copy((Join-Path $root $f), (Join-Path $SitePath $f), $true) }
     $o = (@(Invoke-Sql $scripts.forward -Write) | ForEach-Object { [string]$_ }) -join "`n"
@@ -218,7 +231,8 @@ try {
         $made = $hadRow -or (Wait-Ready $key)
         $b = Get-Page $hostName $q $jar
         $va = Get-View $a.Body; $vb = Get-View $b.Body
-        Check ($a.Status -eq 200 -and $b.Status -eq 200 -and $made -and $va -eq $vb -and $va -match 'ids=\d') ('L03 identica con risultato pronto: ' + $hostName + ' ' + $ph + $extra)
+        Check ($a.Status -eq 200 -and $b.Status -eq 200 -and $made -and $va -eq $vb -and $va -match ' tot=\d') ('L03 identica con risultato pronto: ' + $hostName + ' ' + $ph + $extra + ' (' + [regex]::Match($va, ' tot=(\d*)').Groups[1].Value + ' articoli)')
+        if (-not ($a.Status -eq 200 -and $b.Status -eq 200 -and $made)) { Write-Host ('       stato ' + $a.Status + '/' + $b.Status + ', riga pronta ' + $made + ', ' + $va.Substring(0, [Math]::Min(120, $va.Length))) }
         if ($va -ne $vb) { Write-Host ('       oggi:   ' + $va.Substring(0, [Math]::Min(300, $va.Length))); Write-Host ('       pronto: ' + $vb.Substring(0, [Math]::Min(300, $vb.Length))) }
         if ($ph -eq 'cartuccia hp' -and $hostName -eq 'www.taikun.it' -and $extra -eq '') { $times['oggi'] = $a.Seconds; $times['pronto'] = $b.Seconds }
     }
@@ -233,23 +247,21 @@ try {
     $jar = New-Jar 'www.taikun.it'
     $base = Get-Page 'www.taikun.it' '/articoli.aspx?q=toner' $jar
     $keyT = ReadyKey 1 'toner'; [void](Wait-Ready $keyT)
-    $json = (@(Invoke-Sql ("SELECT Risultati AS ksval FROM ks_ricerche_pronte WHERE Chiave='" + $keyT + "';") ) | Select-Object -Last 1).ToString().Trim()
-    $last = [regex]::Matches($json, '\[(\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)\]') | Select-Object -Last 1
-    $lastId = $last.Groups[1].Value
-    $bumped = $json.Replace($last.Value, '[' + $lastId + ',1,1,99,2,99999999]')
-    [void](Invoke-Sql ("UPDATE ks_ricerche_pronte SET Risultati='" + $bumped + "' WHERE Chiave='" + $keyT + "';") -Write)
+    $lastId = Get-Scalar ("SELECT JSON_EXTRACT(Risultati, '$[last][0]') AS ksval FROM ks_ricerche_pronte WHERE Chiave='" + $keyT + "';")
+    [void](Invoke-Sql ("UPDATE ks_ricerche_pronte SET Risultati = REPLACE(JSON_SET(Risultati, '$[last][1]', 1, '$[last][2]', 1, '$[last][3]', 99, '$[last][4]', 2, '$[last][5]', 99999999), ' ', '') WHERE Chiave='" + $keyT + "';") -Write)
     $bump = Get-Page 'www.taikun.it' '/articoli.aspx?q=toner' $jar
     $firstId = [regex]::Match($bump.Body, 'data-ks-id="(\d+)"').Groups[1].Value
     Check ($firstId -eq $lastId) ('L05 la pagina legge davvero il risultato pronto (articolo ' + $lastId + ' in cima)')
     # firma: un titolo cambiato rende la riga vecchia (entro 60 s): la pagina torna come oggi
+    $originalHex = Get-Scalar ("SELECT COALESCE(HEX(Descrizione2), 'NULL') AS ksval FROM articoli WHERE id=" + $lastId + ";")
     $restoreArticle = $lastId
-    [void](Invoke-Sql ("UPDATE articoli SET Descrizione2 = CONCAT(COALESCE(Descrizione2,''), ' ') WHERE id=" + $lastId + ";") -Write)
+    [void](Invoke-Sql ("UPDATE articoli SET Descrizione2 = CONCAT(LEFT(COALESCE(Descrizione2,''), 250), ' ks') WHERE id=" + $lastId + ";") -Write)
     Start-Sleep -Seconds 62
     $after = Get-Page 'www.taikun.it' '/articoli.aspx?q=toner' $jar
     $firstAfter = [regex]::Match($after.Body, 'data-ks-id="(\d+)"').Groups[1].Value
     $firstBase = [regex]::Match($base.Body, 'data-ks-id="(\d+)"').Groups[1].Value
-    Check ($firstAfter -eq $firstBase -and $firstAfter -ne $lastId) 'L06 catalogo cambiato: risultato pronto ignorato'
-    [void](Invoke-Sql ("UPDATE articoli SET Descrizione2 = LEFT(Descrizione2, CHAR_LENGTH(Descrizione2) - 1) WHERE id=" + $lastId + " AND Descrizione2 LIKE '% ';") -Write)
+    Check ($firstAfter -eq $firstBase -and $firstAfter -ne $lastId) ('L06 catalogo cambiato: risultato pronto ignorato (primo ' + $firstAfter + ', atteso ' + $firstBase + ', alterato ' + $lastId + ')')
+    Restore-Article $lastId $originalHex
     $restoreArticle = $null
     # registro: una volta per sessione e frase; un programma automatico non scrive
     [void](Invoke-Sql 'DELETE FROM ks_ricerche;' -Write)
@@ -274,7 +286,7 @@ try {
     $r1 = Get-Page 'www.taikun.it' '/articoli.aspx?q=toner' $jr
     Check ($r1.Status -eq 200 -and (Get-View $r1.Body) -eq (Get-View $base.Body)) 'L12 senza tabelle: pagina come oggi'
 } finally {
-    if ($null -ne $restoreArticle) { [void](Invoke-Sql ("UPDATE articoli SET Descrizione2 = LEFT(Descrizione2, CHAR_LENGTH(Descrizione2) - 1) WHERE id=" + $restoreArticle + " AND Descrizione2 LIKE '% ';") -Write) }
+    if ($null -ne $restoreArticle) { Restore-Article $restoreArticle $originalHex }
     [void](Invoke-Sql "DROP TABLE IF EXISTS ks_ricerche_pronte; DROP TABLE IF EXISTS ks_ricerche;" -Write)
     foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; if ($null -eq $original[$f]) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue } else { [IO.File]::WriteAllBytes($p, $original[$f]) } }
     Close-LabSite

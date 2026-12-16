@@ -174,15 +174,38 @@ Public NotInheritable Class KeepStoreSearchReady
                 conn.Open()
                 Using cmd As New MySqlCommand(SignatureSql, conn)
                     cmd.CommandTimeout = 10
-                    Dim raw As Object = cmd.ExecuteScalar()
-                    If raw Is Nothing OrElse raw Is DBNull.Value Then Return Nothing
-                    Return Sha256Hex(Convert.ToString(raw, CultureInfo.InvariantCulture))
+                    Dim text As String = SignatureText(cmd.ExecuteScalar())
+                    If text Is Nothing Then Return Nothing
+                    Return Sha256Hex(text)
                 End Using
             End Using
         Catch ex As Exception
             NoteError(ex, "Firma del catalogo non calcolata.")
             Return Nothing
         End Try
+    End Function
+
+    ' Testo della firma letto da MySQL: CONCAT_WS di numeri arriva come stringa binaria (byte), che Convert.ToString renderebbe
+    ' sempre "System.Byte[]" (firma costante: catalogo cambiato mai visto). Accetta solo 10 numeri separati da due punti, altrimenti Nothing.
+    Public Shared Function SignatureText(ByVal raw As Object) As String
+        If raw Is Nothing OrElse raw Is DBNull.Value Then Return Nothing
+        Dim text As String
+        Dim bytes As Byte() = TryCast(raw, Byte())
+        If bytes IsNot Nothing Then
+            text = Encoding.ASCII.GetString(bytes)
+        Else
+            text = TryCast(raw, String)
+        End If
+        If text Is Nothing Then Return Nothing
+        Dim parts As String() = text.Split(":"c)
+        If parts.Length <> 10 Then Return Nothing
+        For Each part As String In parts
+            If part.Length = 0 OrElse part.Length > 20 Then Return Nothing
+            For Each c As Char In part
+                If c < "0"c OrElse c > "9"c Then Return Nothing
+            Next
+        Next
+        Return text
     End Function
 
     ' Riga pronta valida per la chiave, oppure Nothing (assente, firma diversa, troppo grande, illeggibile, tabella assente, errore).
