@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CATALOG-LIST-PAGING-1A — 16/12/2026 — RUNTIME (elenco prodotti del catalogo)
+
+**Esito: A (SOURCE). Livello L.** Il PO: «Passo all'elenco prodotti del catalogo (legge tutto per mostrare 12 articoli)». `articoli.aspx` legava `sdsArticoli` (SqlDataSource, nessuna paginazione SQL) alla ListView: 4366 righe larghe (~8 MB) per 12 schede. Ora `CatalogListingPageSql.Build` fa una sola SQL: `ks_keys` con gli stessi FROM, join, listino, filtri e rank e solo le chiavi di ordinamento, numerata con lo stesso ORDER BY; colonne complete solo per la finestra `?ksPageFirst..?ksPageLast`, presa in `CatalogDataSource_Selecting` dalla ListView (`IPageableItemContainer`) e messa solo sul comando dell'elenco. Totale e pager invariati; riga senza dati o SQL paginata in errore: ripiego con la SQL completa in `lvProdotti_PreRender` (provato sul LAB con un modulo guasto: pagine identiche); `id` ultima chiave di ordinamento.
+**Revisioni.** ChatGPT (xhigh): accolti identita della riga (0 collisioni misurate sul LAB), oracolo sulla pagina reale, pareggi; scartato LIMIT + conteggio (rompe il totale). Opus: accolti finestra nel Selecting, ripiego contro schede vuote, SQL completa invariata (5 test intatti), misura per modo. Gate: PASS con limiti.
+**Prove.** `Test-CatalogListPaging.ps1` (sorgente + modulo compilato, 6 mutazioni rosse); LAB: 756 pagine (11 filtri x 9 ordinamenti x pagine 1/2/ultima/oltre) identiche a prima, conteggi e redirect uguali. Tempi medi: catalogo intero 652 -> 522 ms, disponibili 646 -> 519, settore 2 393 -> 349; offerte e fascia di prezzo non piu veloci: restano sulla SQL completa.
+**Limiti.** Dimensioni 24/48/96 provate solo dal test della finestra (sul LAB la dimensione anonima torna a 12); viste di produzione non lette; `pg` enorme in overflow gia oggi (task a parte). CONSEGNA SERVER SOSPESA.
+
 ## SITE-CATALOG-FACET-LISTINO-1A — 16/12/2026 — RUNTIME (filtri laterali del catalogo)
 
 **Esito: A (SOURCE). Livello L.** Il PO: «passare da una parte all'altra del sito ci mette tempo». Produzione: catalogo 1,0-1,2 s al primo byte, risorse gia in cache (h2). LAB: i conteggi Tipologie, Gruppi e Sottogruppi leggevano la vista dei prezzi solo per il listino, e il settore (menu `st=`) mandava sulla strada lenta anche le Marche. Ora `CatalogBrandFacetSql` costruisce le quattro query con `articoli_listini` e `varticolibase.SettoriId` quando il resto del filtro e ammesso; altrimenti la SQL di prima byte per byte.

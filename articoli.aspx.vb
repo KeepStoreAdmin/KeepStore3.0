@@ -34,6 +34,11 @@ Partial Class Articoli
     Private catalogPromotionRequestInvalid As Boolean = False
     Private catalogPromotionTechnicalError As Boolean = False
     Private catalogQuantityOnePriceRequired As Boolean = False
+    Private catalogPagedListingSql As String = Nothing
+    Private catalogListingPagingDisabled As Boolean = False
+    Private catalogListingPagedBound As Boolean = False
+    Private catalogListingPagedFailed As Boolean = False
+    Private catalogPagedListingSource As String = Nothing
     Private catalogQuantityOnePriceFailed As Boolean = False
     Private catalogEligibilityContext As ProductPromotionEligibilityContext
     Private catalogEligibilityPreloaded As Boolean = False
@@ -1265,8 +1270,21 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         If TC = 1 Then
             sortSql &= " ,CatalogTagliaId, CatalogColoreId"
         End If
+        sortSql = CatalogListingPageSql.AppendIdTieBreak(sortSql)
 
         Me.sdsArticoli.SelectCommand = BuildCatalogListingSql(strSelect, strWhere, sortSql)
+        ' SITE-CATALOG-LIST-PAGING-1A: same filters, row and order; full columns only for the page (window set in Selecting).
+        Dim listingKeysSql As String =
+            "SELECT vsuperarticoli.id, " & If(displayPriceSql <> "", displayPriceSql & " AS CatalogDisplayPrice, ", "") &
+            "vsuperarticoli.DataCreazione AS CatalogCreatedDate, Codice, Descrizione1, Prezzo, " & effectiveBaseGrossSql & " AS PrezzoIvato," &
+            " Giacenza, Impegnata, InOfferta, PrezzoPromo, " & effectivePromoGrossSql & " AS PrezzoPromoIvato, " & searchScoreSql & "," &
+            " vsuperarticoli.visite, vsuperarticoli.Vetrina, tc_lookup.TagliaId AS CatalogTagliaId, tc_lookup.ColoreId AS CatalogColoreId," &
+            BuildCatalogRowRankSql()
+        ' Offers page and price range: measured no faster on the LAB (the promotion and quantity-one joins run twice): full SQL.
+        If Not (promoActive OrElse hasPriceRange) Then
+            catalogPagedListingSql = CatalogListingPageSql.Build(strSelect, listingKeysSql, strWhere, sortSql)
+            catalogPagedListingSource = Me.sdsArticoli.SelectCommand
+        End If
 
         ' SITE-CATALOG-BRAND-FACET-1A / SITE-CATALOG-FACET-LISTINO-1A: the four facet counts are built by CatalogBrandFacetSql from the
         ' filter before the shared composition; they read the price list from articoli_listini when the other filters allow it.
@@ -1377,6 +1395,13 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Sub
 
     Protected Sub sdsArticoli_Selected(ByVal sender As Object, ByVal e As System.Web.UI.WebControls.SqlDataSourceStatusEventArgs) Handles sdsArticoli.Selected
+        ' SITE-CATALOG-LIST-PAGING-1A: the paged SQL failed: no error page, DataBound binds the full SQL of before.
+        If e IsNot Nothing AndAlso e.Exception IsNot Nothing AndAlso catalogListingPagedBound AndAlso Not catalogListingPagingDisabled Then
+            e.ExceptionHandled = True
+            catalogListingPagedFailed = True
+            System.Diagnostics.Trace.TraceWarning("SITE-CATALOG-LIST-PAGING-1A: paged listing failed, full listing used")
+            Exit Sub
+        End If
         If e IsNot Nothing AndAlso e.Exception IsNot Nothing AndAlso (catalogPromotionActive OrElse catalogQuantityOnePriceRequired) Then
             e.ExceptionHandled = True
             If catalogQuantityOnePriceRequired Then
@@ -1424,6 +1449,11 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     ' *** LISTVIEW PreRender (UI adjustments) ***
     Protected Sub lvProdotti_PreRender(ByVal sender As Object, ByVal e As System.EventArgs)
         If Not EnsureCatalogPriceDisplayContext() Then Return
+        ' SITE-CATALOG-LIST-PAGING-1A: degraded path (see lvProdotti_DataBound): bind again with the full SQL of before.
+        If catalogListingPagedFailed AndAlso Not catalogListingPagingDisabled Then
+            catalogListingPagingDisabled = True
+            Me.lvProdotti.DataBind()
+        End If
         ' Nascondo il bottone Wishlist se l'utente non è loggato
         Dim idUtente As Integer = 0
         If Session.Item("UtentiId") IsNot Nothing Then Integer.TryParse(Session.Item("UtentiId").ToString(), idUtente)
@@ -1764,6 +1794,19 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Sub
 
     Protected Sub lvProdotti_DataBound(ByVal sender As Object, ByVal e As EventArgs)
+        ' SITE-CATALOG-LIST-PAGING-1A: paged SQL failed, or a bound card without data (window did not match): the cards are
+        ' never shown; lvProdotti_PreRender binds the full SQL of before (a DataBind from here does not select again).
+        If catalogListingPagedFailed AndAlso Not catalogListingPagingDisabled Then Return
+        If catalogListingPagedBound AndAlso Not catalogListingPagingDisabled Then
+            For Each item As ListViewDataItem In Me.lvProdotti.Items
+                Dim row As System.Data.DataRowView = TryCast(item.DataItem, System.Data.DataRowView)
+                If row IsNot Nothing AndAlso IsDBNull(row("id")) Then
+                    System.Diagnostics.Trace.TraceWarning("SITE-CATALOG-LIST-PAGING-1A: listing window mismatch, full listing used")
+                    catalogListingPagedFailed = True
+                    Return
+                End If
+            Next
+        End If
         ApplyCatalogSalesProgress()
     End Sub
 
@@ -4753,6 +4796,30 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         If Not EnsureCatalogPriceDisplayContext() OrElse catalogQuantityOnePriceFailed Then
             e.Cancel = True
             Return
+        End If
+        ' SITE-CATALOG-LIST-PAGING-1A: only the listing command (its text is the full SQL); the window is the one the ListView
+        ' slices right after this select. No window or paging switched off: the full SQL of before.
+        Dim isListingCommand As Boolean = e.Command IsNot Nothing AndAlso
+            String.Equals(e.Command.CommandText, Me.sdsArticoli.SelectCommand, StringComparison.Ordinal)
+        If isListingCommand Then catalogListingPagedBound = False
+        If isListingCommand AndAlso Not catalogListingPagingDisabled AndAlso Not String.IsNullOrEmpty(catalogPagedListingSql) AndAlso
+            String.Equals(catalogPagedListingSource, e.Command.CommandText, StringComparison.Ordinal) Then
+            Dim pageWindow As Long() = CatalogListingPageSql.Window(CType(Me.lvProdotti, IPageableItemContainer).StartRowIndex,
+                                                                      CType(Me.lvProdotti, IPageableItemContainer).MaximumRows)
+            If pageWindow IsNot Nothing Then
+                e.Command.CommandText = catalogPagedListingSql
+                Dim firstParam As System.Data.Common.DbParameter = e.Command.CreateParameter()
+                firstParam.ParameterName = "ksPageFirst"
+                firstParam.DbType = System.Data.DbType.Int64
+                firstParam.Value = pageWindow(0)
+                e.Command.Parameters.Add(firstParam)
+                Dim lastParam As System.Data.Common.DbParameter = e.Command.CreateParameter()
+                lastParam.ParameterName = "ksPageLast"
+                lastParam.DbType = System.Data.DbType.Int64
+                lastParam.Value = pageWindow(1)
+                e.Command.Parameters.Add(lastParam)
+                catalogListingPagedBound = True
+            End If
         End If
         ' CATALOG-SEARCH-FACET-COUNT-1A: il segnaposto delle query dei filtri diventa l'elenco degli id trovati; se non si possono
         ' leggere i filtri non si mostrano (i risultati restano), mai una query con il segnaposto.
