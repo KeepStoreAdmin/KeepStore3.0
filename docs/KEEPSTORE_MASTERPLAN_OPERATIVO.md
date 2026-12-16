@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## KS-GOV-TEAM-GESTIONALE-1A — 17/12/2026 — DOCS (team di agenti del gestionale)
+
+**Esito: A.** Missione del PO (17/12/2026): gestionale avanzato come il sito, in una sessione dedicata, con il confronto costante con ChatGPT xhigh e un team di agenti professionale. Aggiunti due agenti in `.claude/agents/`: collaudatore del gestionale (Opus, banco sul solo LAB con istantanea e ripristino, sul modello di AllineaCheck) e analista UX e funzioni (Sonnet, sola lettura, proposte). Revisore ed esploratore estesi al gestionale (worktree in C:\Temp, divieti di lettura). Chi fa che cosa per una maschera: sezione 5 di `docs/KEEPSTORE_TEAM_E_FLUSSO.md`.
+**Prove.** Solo documenti: nessun codice del sito o del gestionale cambiato; CI dei gate sorgente sullo SHA della PR.
+**Limiti.** Ricetta di compilazione e banchi restano in C:\Temp, fuori dal repository (proposta di portarli in un repository, non avviata). Merge delle PR di KeepStoreRepo ancora di Enzo; testo delle 6 domande per Enzo e proposta della prima maschera consegnati al PO in chat.
+
 ## SITE-PDP-COMPANION-INDEX-CACHE-1A — 16/12/2026 — RUNTIME (scheda prodotto, «Spesso acquistati insieme»)
 
 **Esito: A (SOURCE). Livello L.** Il PO: «Sì, procedi» sull'indice tenuto fra le richieste. Misurato: a ogni scheda `GetCompanionTextIndex` leggeva `vsuperarticoli` del listino (81 ms nella pagina). La cache con impronta e stata **scartata**: ChatGPT ha dimostrato falsi uguali del CRC32 e una codifica ambigua; un'impronta robusta costa 28-47 ms contro i 50 della lettura semplice. Ora il testo si legge da `articoli` abilitati + variante del magazzino 1 (stesso abbinamento della vista, senza listino ne abilitazioni di marca e gerarchia: sovrainsieme), righe aggiunte una a una (`DataTable.Load` fondeva le varianti con lo stesso id). Indice 81 -> 50 ms; schede 19895 0,22 -> 0,18 s, 18703 0,33 -> 0,28 s, 20150 0,27 -> 0,23 s.

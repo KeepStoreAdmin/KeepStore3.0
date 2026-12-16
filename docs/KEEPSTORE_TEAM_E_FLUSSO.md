@@ -13,7 +13,9 @@ Task `KS-GOV-TEAM-1A` (29/11/2026), richiesta del PO di rivedere il team, ottimi
 | Esploratori | sottoagenti Claude | **Sonnet** (o Haiku per elenchi semplici) | inventari e misure in parallelo, scrivono un file e rispondono con 8-10 righe | `.claude/agents/keepstore-esploratore.md` |
 | Revisione del diff (task L) | skill `/code-review` e `/security-review` di Claude Code | livello high (mai max/ultra senza richiesta del PO) | rilegge il diff finale prima del merge | integrate in Claude Code |
 | Terza lettura (eccezione) | Fable 5.2 | solo con il si del PO per quel task | dubbio architetturale non risolvibile con una misura | sottoagente con `model: fable` |
-| Gestionale | Enzo | - | maschere, schema e programma di allineamento dei database | consegne in `docs/` |
+| Collaudatore del gestionale | sottoagente Claude | **Opus**, effort high (scrive banchi che scrivono e ripristinano righe del LAB) | per una maschera scrive e lancia il banco sul solo LAB, con istantanea e ripristino identico; base e candidato, mutazioni, tempi; non scrive codice del prodotto | `.claude/agents/keepstore-collaudatore-gestionale.md` |
+| Analista UX e funzioni del gestionale | sottoagente Claude | **Sonnet**, effort high, sola lettura | inventario delle funzioni reali, difetti d'uso con prove, restyling secondo la sezione 7, miglioramenti e funzioni nuove (proposte) | `.claude/agents/keepstore-analista-gestionale.md` |
+| Gestionale | Enzo | - | maschere, schema e programma di allineamento dei database; merge delle PR di KeepStoreRepo finche la [proposta di rilascio](KEEPSTORE_GESTIONALE_RILASCIO.md) non e in vigore | consegne in `docs/` |
 
 ## 2. Il flusso (sei passaggi di AGENTS.md, con i controlli aggiunti il 29/11/2026)
 
@@ -52,7 +54,26 @@ Esenti dalla catena (come prima): lavori solo documentali, operazioni Git, rispo
 - Indice della memoria di Claude sotto 24 KB (oltre, le ultime righe non si caricano).
 - Prossimo risparmio (task dedicato `KS-GOV-AGENTS-SLIM-1A`, NON AVVIATO): `AGENTS.md` (circa 96 KB, caricato a ogni turno) ridotto spostando le parti storiche negli allegati normativi con una mappa clausola per clausola, senza perdere regole vigenti.
 
-## 5. Ricreare il team su un PC nuovo
+## 5. Il team del gestionale (task `KS-GOV-TEAM-GESTIONALE-1A`, 17/12/2026)
+
+Missione del PO (17/12/2026): rendere il gestionale avanzato come il sito; per ogni schermata insieme restyling, prova di tutte le funzioni sul LAB, correzione e miglioramento del codice, proposte di funzioni nuove ([procedura](KEEPSTORE_GESTIONALE_RILASCIO.md#1-che-cosa-fa-ogni-schermata-oltre-al-restyling)). Il filone ha una sessione dedicata di Claude Code. Valgono il Flusso di lavoro canonico di `AGENTS.md` e il [metodo della sezione 6](KEEPSTORE_GESTIONALE_SCHERMATE.md#6-metodo-per-modificare-le-maschere-del-gestionale-decisione-po-14122026); qui solo chi fa che cosa per una maschera.
+
+| Passo | Chi | Che cosa produce |
+| --- | --- | --- |
+| 0. Si del PO per la maschera | PO | nome della maschera (o del gruppo nominato); senza il si il codice non si tocca |
+| 1. Verifica | CODE, con l'**esploratore** (chiamanti, tabelle, menu) e l'**analista** (`analisi-ux.md`) in parallelo | fatti con file:riga, funzioni di oggi, proposte |
+| 2. Pacchetto | CODE | `proposta.md`: problema, audit, piano del restyling, funzioni da provare, proposte gia approvate dal PO |
+| 3. Primo parere | ChatGPT, effort **xhigh**, sempre | impatto su maschera, classe comune, database condiviso col sito, aziende |
+| 4. Secondo parere | **revisore** Opus, sola lettura | verdetti con prove, cio che manca |
+| 5-6. Decisione e codice | CODE (unico che scrive il codice, nel worktree del task) | `decisione.md`, poi codice in un ramo `task/<NOME>` di KeepStoreRepo |
+| Prova | **collaudatore** Opus | banco sul LAB, base rossa e candidato verde, mutazioni, tempi, `collaudo.md`; schermate per il PO |
+| PR e merge | CODE apre la PR; merge di Enzo | finche la proposta di rilascio non e in vigore |
+
+Livello: L se la maschera scrive tabelle condivise col sito, prezzi, documenti, giacenze, pagamenti o la classe comune (`MSqlConnection`); altrimenti M (S solo per una correzione di una riga). Le funzioni nuove restano proposte finche il PO non dice si. Divieti fissi per tutti: mai il database vero (in Debug il login prende la connessione dall'archivio centrale), mai le righe 54-55 di `MSqlConnection.vb`, `Installazione/upload.bat` e il codice di licenza di Janus; `frmDocumento2.vb` in cp1252 con CRLF, gli altri `.vb` in UTF-8 con BOM, mai `sed -i`.
+
+Limite noto: la ricetta di compilazione e i banchi (`C:\Temp\KeepStoreCanaliSocialBuild`, strumenti in `C:\Temp\KeepStoreQ34FixBuild-*`) vivono solo su questo PC e non nel repository; su un PC nuovo vanno ricreati. Portarli in un repository (senza licenza di Janus ne segreti) e una proposta, non avviata.
+
+## 6. Ricreare il team su un PC nuovo
 
 1. Procedura `docs/KEEPSTORE_RIPRESA_DA_GITHUB.md` (clone, strumenti, guardia Git, controllo della postazione).
 2. Gli agenti in `.claude/agents/` arrivano col clone: Claude Code li trova da solo aprendo la cartella del progetto.
