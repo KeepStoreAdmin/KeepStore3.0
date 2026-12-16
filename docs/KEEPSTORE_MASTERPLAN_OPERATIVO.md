@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## KS-RELEASE-SERVER-PACK-1A — 16/12/2026 — DOCS (preparazione della pubblicazione sul server)
+
+**Esito: A (preparazione); pubblicato NO.** Il PO: «Prepara la pubblicazione sul server». Lo stato del server non e noto (pubblicazioni parziali): pacchetto completo della stable `04b390b6` (1.447 file) che sul server prima prova (copia temporanea compilata, sito non toccato), poi copia con backup e diario, e annulla.
+**Prove.** Server finto (checkout del 9/12): PROVA e COPIA riuscite, ANNULLA identico byte per byte, classe doppia = PROVA fallita e COPIA rifiutata, file bloccato = ripristino automatico; controllo database sul LAB (nessuna mancanza; 4 mancanze finte rilevate; account errato fermato).
+**Limiti.** Non provato su un server vero; `EXECUTE` dell'account del sito sulle routine nuove non verificabile da `ks_taikun`; script di consegna fuori dal repository, senza doppia revisione. Prossimo: il PO manda la griglia del database e il rapporto della PROVA.
+
 ## SITE-PDP-COMPANION-COST-1A — 16/12/2026 — RUNTIME (scheda prodotto, «Spesso acquistati insieme»)
 
 **Esito: A (SOURCE). Livello M.** Il PO: «Scheda prodotto». Traccia temporanea sul LAB: `LoadCompanionProducts` costava 190-300 ms su 0,44-0,58 s; colpe principali la passata colore (tre LIKE su tutto il listino, ~100 ms) e l'ordinamento (`ScoreCompanion` due volte a ogni confronto, 35-70 ms). Ora la passata colore usa l'indice di SITE-PERF-2C4 solo se la richiesta l'ha gia letto (parola senza spazi, campi descrizione e variante; stessa query e stesso WHERE piu `v.id IN`); il punteggio si calcola una volta per candidato. LAB: 18703 0,57 -> 0,44 s, 20150 0,47 -> 0,33 s.
