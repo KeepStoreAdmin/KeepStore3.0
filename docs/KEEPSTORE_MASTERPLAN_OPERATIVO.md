@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-HOME-DEALS-PREFILTER-1A — 16/12/2026 — RUNTIME (offerte del giorno della HOME)
+
+**Esito: A (SOURCE). Livello L.** La query delle offerte attraversava tutti i 3392 articoli in vetrina e filtrava `InOfferta` solo alla fine. `OfferWhereClause` aggiunge `v.id IN (SELECT o.id FROM voffertearticoli o ...)` con la stessa condizione della vista (listino nell'intervallo, date valide oggi): toglie solo righe gia escluse. LAB: SQL 94 -> 24 ms, HOME 0,37 -> 0,29 s.
+
+**Revisioni.** ChatGPT (xhigh): oracolo applicativo BLOCCANTE, accolto e svolto (pool di 96 offerte autorizzate identico in 8 catture vecchio/nuovo codice); LIMIT anticipato scartato. Opus: predicato SICURO, pari (righe per offerta) invisibili alla HOME, protetti da A06; piano con parametri allegato. Gate di certezza: PASS con limiti.
+
+**Prove e limiti.** `Tools/Test-HomeDealsPrefilter.ps1` (gate CI senza LAB): sorgente A01-A06, LAB listini 1-11 netto e lordo identici con dati di prova (altro listino, scaduta, due valide da oggi, futura, NULL); 5 mutazioni rosse. Vista di produzione non letta (schema unico); schede finali non confrontabili per la rotazione.
+
 ## SITE-SEARCH-SUGGEST-NARROW-1A — 16/12/2026 — RUNTIME (suggerimenti con 2 lettere e parole comuni)
 
 **Esito: A (SOURCE). Livello L.** Il PO: «Ricerca di 2 lettere». Produzione: `ca`/`co` 1,0-2,5 s. Con 2 lettere quasi tutto il catalogo corrisponde (4317 articoli su 4366 per `co`, per via di `DescrizioneLunga`/`DescrizioneHTML`) e i due testi lunghi attraversavano 5-6 tabelle temporanee. Ora `CatalogFrom(prefiltro, textProjection)` proietta per la sola ricerca `SuggestTextMatch` e `SuggestTextScore` (stesse funzioni `SearchMatchPredicate` e `BuildTextScoreExpression`, valori costanti per id) al posto dei testi; `RankScore = SuggestTextScore + premi commerciali`; i testi per la descrizione breve li legge `MapSuggestions` dopo `VerifyRows`, per id e solo senza `Descrizione2`. Guida v2 e recenti: SQL invariata.

@@ -1,4 +1,4 @@
-Imports System
+﻿Imports System
 Imports System.Collections.Generic
 Imports System.Configuration
 Imports System.Data
@@ -1702,10 +1702,16 @@ Partial Public Class _Default
 
     Private Function OfferWhereClause() As String
         ' Coarse candidate filter only; the authorized snapshot decides eligibility.
+        ' SITE-HOME-DEALS-PREFILTER-1A: the last condition repeats the one vsuperarticoli uses for InOfferta (offer row of the same article,
+        ' listino in range, dates valid today), so it removes only rows already excluded, but lets MySQL start from the articles on offer
+        ' instead of every article in the showcase (LAB: 94 -> 24 ms). It may change only the physical order of rows that differ just in the
+        ' Offerte*/PrezzoPromo* columns, which the HOME never reads (Tools/Test-HomeDealsPrefilter.ps1 A06).
         Return "COALESCE(v.InOfferta,0)=1 AND " &
                "(v.OfferteDaListino IS NULL OR @listino >= v.OfferteDaListino) AND " &
                "(v.OfferteAListino IS NULL OR @listino <= v.OfferteAListino) AND " &
-               NetStockSql() & ">=1"
+               NetStockSql() & ">=1 AND " &
+               "v.id IN (SELECT o.id FROM voffertearticoli o WHERE o.OfferteDaListino<=@listino AND o.OfferteAListino>=@listino AND " &
+               "TO_DAYS(o.OfferteDataInizio)<=TO_DAYS(CURDATE()) AND TO_DAYS(o.OfferteDataFine)>=TO_DAYS(CURDATE()))"
     End Function
 
     Private Function GetRecentlyViewedIds() As List(Of Integer)
