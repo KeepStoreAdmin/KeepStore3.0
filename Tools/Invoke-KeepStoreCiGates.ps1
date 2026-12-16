@@ -82,6 +82,7 @@ Invoke-CiGate 'CATALOG_BRAND_FACET' 'Test-CatalogBrandFacet.ps1' @('-SkipLab')
 Invoke-CiGate 'SEARCH_SUGGEST_PREFILTER' 'Test-SearchSuggestPrefilter.ps1' @('-SkipLab')
 Invoke-CiGate 'SEARCH_SUGGEST_NARROW' 'Test-SearchSuggestNarrow.ps1' @()
 Invoke-CiGate 'HOME_DEALS_PREFILTER' 'Test-HomeDealsPrefilter.ps1' @('-SkipLab')
+Invoke-CiGate 'HOME_BESTSELLER_RANKING' 'Test-HomeBestSellerRanking.ps1' @('-SkipLab')
 # SITE-CATALOG-FACET-LISTINO-1A: conteggi Tipologie, Gruppi e Sottogruppi letti da articoli_listini (instradamento e mutazioni).
 Invoke-CiGate 'CATALOG_FACET_LISTINO' 'Test-CatalogFacetListino.ps1' @('-SkipLab')
 Invoke-CiGate 'CATALOG_LIST_PAGING' 'Test-CatalogListPaging.ps1' @('-SkipLab')

@@ -1119,10 +1119,84 @@ Partial Public Class _Default
                              limit, False, True, False, True)
     End Function
 
+    Private Const HomeBestSellerRankingSeconds As Integer = 600
+
+    ' SITE-HOME-BESTSELLERS-RANK-1A: the 12-month commercial score (the costly part, about 40 ms on the LAB) is kept 10 minutes per
+    ' database + company + day (PO 16/12/2026: a new or cancelled document may enter the ranking up to 10 minutes later). Price, stock,
+    ' showcase, listino and VAT mode are still read live: first the eligible ids, then the full rows of the first `limit` only.
+    ' No ranking (read error), no company or too many articles: the previous single query, unchanged.
     Private Function GetBestSellerPool(ByVal limit As Integer) As DataTable
+        Dim today As Date = Date.Today
+        Dim companyId As Integer = GetCurrentAziendaId()
+        Dim ranking As StorefrontBestSellerRanking = Nothing
+        If companyId > 0 Then
+            ranking = StorefrontTenantScopedCache.GetOrLoad(Of StorefrontBestSellerRanking)(
+                "HomeBestSellerRanking",
+                StorefrontSeoTenantContext.ConfiguredDatabaseScopeKey(),
+                companyId,
+                StorefrontBestSellerRanking.ExtraKey(today),
+                HomeBestSellerRankingSeconds,
+                Function() ReadHomeBestSellerRanking(companyId, today))
+        End If
+        If ranking Is Nothing Then Return GetBestSellerPoolLive(limit)
+        If ranking.Count = 0 Then Return EmptyProductsTable()
+        Dim rankedIds As String = ranking.IdListSql(StorefrontBestSellerRanking.MaxArticles)
+        If rankedIds.Length = 0 Then Return GetBestSellerPoolLive(limit)
+
+        Dim eligible As DataTable = TryLoadProducts("v.id IN (" & rankedIds & ") AND aBase.id IN (" & rankedIds & ")", "id", 0, idsOnly:=True)
+        If eligible Is Nothing Then Return GetBestSellerPoolLive(limit)
+        Dim eligibleIds As New List(Of Integer)()
+        For Each row As DataRow In eligible.Rows
+            eligibleIds.Add(SafeInt(row("id")))
+        Next
+        Dim topIds As List(Of Integer) = ranking.OrderTop(eligibleIds, limit)
+        If topIds.Count = 0 Then Return EmptyProductsTable()
+        Dim topSql As String = StorefrontBestSellerRanking.FormatIds(topIds)
+        Dim rows As DataTable = QueryProducts("v.id IN (" & topSql & ") AND aBase.id IN (" & topSql & ")",
+                                             "id DESC, TCid ASC", 0, False, False, False, True)
+        Return ranking.ApplyRanking(rows, topIds)
+    End Function
+
+    Private Function GetBestSellerPoolLive(ByVal limit As Integer) As DataTable
         Return QueryProducts("COALESCE(ca.CommercialScore,0)>0",
                              "CommercialScore DESC, LastCommercialActivity DESC, id DESC, TCid ASC",
                              limit, False, False, True)
+    End Function
+
+    ' Same SQL and parameters as the live ranking join (StorefrontSoldUnits.BuildCommercialActivitySql). Error: Nothing (never cached,
+    ' the caller falls back to the live query).
+    Private Function ReadHomeBestSellerRanking(ByVal companyId As Integer, ByVal today As Date) As StorefrontBestSellerRanking
+        Try
+            Using lease As HomeQueryConnectionLease = AcquireHomeQueryLease()
+                Dim conn As MySqlConnection = lease.Connection
+                Using cmd As New MySqlCommand(BuildHomeCommercialActivitySql(), conn)
+                    cmd.Parameters.Add("@commercialCompany", MySqlDbType.Int32).Value = companyId
+                    cmd.Parameters.Add("@commercialStart", MySqlDbType.Date).Value = today.AddMonths(-12)
+                    cmd.Parameters.Add("@commercialEnd", MySqlDbType.Date).Value = today.AddDays(1)
+                    If conn.State <> ConnectionState.Open Then
+                        Using HomeServerStageTiming.Measure(_homeTiming, "db.ranking.open")
+                            conn.Open()
+                        End Using
+                    End If
+                    Dim entries As New List(Of Tuple(Of Integer, Double, Date))()
+                    Using HomeServerStageTiming.Measure(_homeTiming, "db.ranking.fill")
+                        Using reader As MySqlDataReader = cmd.ExecuteReader()
+                            While reader.Read()
+                                If reader.IsDBNull(0) OrElse reader.IsDBNull(1) Then Continue While
+                                Dim last As Date = If(reader.IsDBNull(2), Date.MinValue, Convert.ToDateTime(reader.GetValue(2), CultureInfo.InvariantCulture))
+                                entries.Add(Tuple.Create(Convert.ToInt32(reader.GetValue(0), CultureInfo.InvariantCulture),
+                                                         reader.GetDouble(1), last))
+                            End While
+                        End Using
+                    End Using
+                    Return New StorefrontBestSellerRanking(entries)
+                End Using
+            End Using
+        Catch ex As Exception
+            InvalidateHomeQueryConnection()
+            ReportHomeError("HomeBestSellerRanking", ex)
+        End Try
+        Return Nothing
     End Function
 
     Private Function BuildHomeFiscalCompanyScopeSql() As String
@@ -1423,7 +1497,8 @@ Partial Public Class _Default
                                      Optional ByVal requireAuthorizedPromotion As Boolean = False,
                                      Optional ByVal allowIncoming As Boolean = False,
                                      Optional ByVal commercialRanking As Boolean = False,
-                                     Optional ByVal onePerArticle As Boolean = False, Optional ByVal catalogDiscovery As Boolean = False) As DataTable
+                                     Optional ByVal onePerArticle As Boolean = False, Optional ByVal catalogDiscovery As Boolean = False,
+                                     Optional ByVal idsOnly As Boolean = False) As DataTable
         Dim prezzoIvatoSql As String = StorefrontEffectivePriceSqlBuilder.BuildEffectiveGrossExpression(
             "v.Prezzo", "v.PrezzoIvato", "v.IdIvaRC", "v.ValoreIvaRC",
             "@ksRcEnabled", "@ksHasVatOverride", "@ksVatOverride")
@@ -1503,7 +1578,12 @@ Partial Public Class _Default
         If Not String.IsNullOrWhiteSpace(whereClause) Then
             sql.Append("AND ").Append(whereClause).Append(" ")
         End If
-        If commercialRanking OrElse onePerArticle Then
+        If idsOnly Then
+            ' SITE-HOME-BESTSELLERS-RANK-1A: only the ids of the eligible rows (same filters and parameters), without moving full rows.
+            Dim eligibleIdsSql As String = sql.ToString()
+            sql.Clear()
+            sql.Append("SELECT DISTINCT homeIds.id FROM (").Append(eligibleIdsSql).Append(") homeIds ")
+        ElseIf commercialRanking OrElse onePerArticle Then
             ' Choose a single eligible variant before the final ranking/LIMIT.
             Dim eligibleSql As String = sql.ToString()
             sql.Clear()

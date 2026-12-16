@@ -71,7 +71,10 @@ function Test-BestSection([string]$a, [string]$v) {
     # solo dentro la sezione dei piu scelti (dal 2A anche le novita sono uno swiper con gli stessi attributi)
     $best = [regex]::Match($a, '(?ms)^    <section id="HomeLegacyBestSection".*?^    </section>').Value
     $tag = [regex]::Match($best, '<div class="swiper tf-sw-products" data-preview="[^"]*"[^>]*data-grid="[^"]*"[^>]*>').Value
-    $pool = Get-Method $v 'GetBestSellerPool'
+    # SITE-HOME-BESTSELLERS-RANK-1A: la query col punteggio vive in GetBestSellerPoolLive (ripiego), la classifica in memoria ordina come lei
+    $main = Get-Method $v 'GetBestSellerPool'
+    $pool = Get-Method $v 'GetBestSellerPoolLive'
+    if (-not $main.Contains('Return GetBestSellerPoolLive(limit)') -or -not $main.Contains('ranking.OrderTop(eligibleIds, limit)')) { return $false }
     return ($tag.Contains('data-preview="4"') -and $tag.Contains('data-tablet="3"') -and $tag.Contains('data-pagination-lg="4"') -and $tag.Contains('data-pagination-md="3"') -and
             $tag.Contains('data-grid="1"') -and $tag.Contains('data-grid-mobile="1"') -and
             $pool.Contains('Return QueryProducts("COALESCE(ca.CommercialScore,0)>0",') -and $pool.Contains('limit, False, False, True)'))

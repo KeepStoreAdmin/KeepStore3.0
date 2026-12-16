@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-HOME-BESTSELLERS-RANK-1A — 16/12/2026 — RUNTIME ("I più scelti" della HOME)
+
+**Esito: A (SOURCE). Livello L.** Il PO: «I più scelti HOME», poi «Cache più scelti» (ritardo massimo di 10 minuti accettato). Il punteggio commerciale dei 12 mesi (`StorefrontSoldUnits.BuildCommercialActivitySql`, circa 40 ms) resta 10 minuti in `StorefrontTenantScopedCache` (database + azienda + giorno) dentro `App_Code/StorefrontBestSellerRanking.vb`; prezzo, giacenza, vetrina, listino e IVA restano dal vivo: prima gli id idonei (`TryLoadProducts idsOnly`), poi le righe complete delle prime 120. Errore, nessuna azienda o oltre 4000 articoli: query di prima. LAB: gruppo 67-72 -> 46-47 ms, HOME 0,30 -> 0,27 s.
+
+**Revisioni.** ChatGPT (xhigh): ambito fiscale nella chiave BLOCCANTE, risolto dal PO col ritardo di 10 minuti; equivalenza e tipi accolti. Opus: punteggio troncato a intero nel percorso onePerArticle BLOCCANTE, accolto (colonne Double/Date); `StorefrontTenantScopedCache` invece del modello MetaPixel; due passi dopo la misura (518 righe complete costavano più di oggi). Gate di certezza: PASS con limiti.
+
+**Prove e limiti.** `Tools/Test-HomeBestSellerRanking.ps1` (gate CI senza LAB): sorgente A01-A08, classe compilata U01-U08 (0,5; 1 contro 1,0000000000000002; pareggi; 4000/4001), LAB listini 1-11 netto e lordo 2640 righe identiche; pagina reale: pool di 120 righe identico (prezzi, disponibilità, punteggio Double); 6 mutazioni rosse. Fra le due letture una giacenza che cambia può dare una scheda in meno; produzione non misurata.
+
 ## SITE-HOME-DEALS-PREFILTER-1A — 16/12/2026 — RUNTIME (offerte del giorno della HOME)
 
 **Esito: A (SOURCE). Livello L.** La query delle offerte attraversava tutti i 3392 articoli in vetrina e filtrava `InOfferta` solo alla fine. `OfferWhereClause` aggiunge `v.id IN (SELECT o.id FROM voffertearticoli o ...)` con la stessa condizione della vista (listino nell'intervallo, date valide oggi): toglie solo righe gia escluse. LAB: SQL 94 -> 24 ms, HOME 0,37 -> 0,29 s.
