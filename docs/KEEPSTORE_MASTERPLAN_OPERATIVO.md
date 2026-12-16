@@ -17,6 +17,13 @@
 
 **Limiti e residuo.** Parole molto frequenti e query di due lettere restano 2-3 s (join prezzo/promozioni sull'intero listino): task successivo NON AVVIATO, insieme a `articoli.aspx?q=` e scheda prodotto (~1 s). Ordine fra varianti a chiavi pari non deterministico come prima. LAB con carico concorrente. CONSEGNA SERVER SOSPESA.
 
+## GESTIONALE-CANALI-SOCIAL-MODIFICHE-1A — 16/12/2026 — GESTIONALE (Canali social: cosa salvi, griglia vuota, niente barra «Elemento»)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `c03ef4d`.** Scelte del PO su 5 proposte: barra «Elemento» via, modifiche visibili, griglia vuota che spiega; riga dei filtri invariata; tasti rapidi solo inventario. Standard: punto 16 dello stile delle maschere.
+**Revisioni.** ChatGPT xhigh: accolti valori non confermati (non solo DataRow), messaggio iniziale senza gestore, barra di stato riscritta, nome accessibile, «premi Nuovo» falso senza permesso, Ctrl+Maiusc non libero. Claude Opus: accolti normalizzazioni come il salvataggio, segno non solo colore, riga di intestazione piu larga, Alt+A vicino a Ctrl+Alt+A; rimandati (domande al PO) la finestra di Elimina e il caso, gia esistente, di lettura della testata non riuscita.
+**Prove.** Banco sul LAB 309 su 309 (10 rossi prima), righe 12/4/10; 6 mutazioni intercettate; LAB identico.
+**Limiti.** Sulla riga selezionata vince il giallo (restano grassetto e segno); 100 % DPI; efficace dopo merge di Enzo e release.
+
 ## GESTIONALE-CANALI-SOCIAL-COLONNE-1A — 16/12/2026 — GESTIONALE (Canali social: linee fra le colonne)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello S. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `130b992`.** Richiesta del PO: delimitazione sottile delle colonne. Tre anteprime (verticali, entrambe chiare, entrambe medie): scelte le sole verticali `#C4C9D0`, le strisce separano gia le righe.
