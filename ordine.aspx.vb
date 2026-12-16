@@ -267,6 +267,18 @@ Private Sub StartPayFirst(ByVal identity As OrderStorefrontIdentity,
     Me.SafeRedirect("/paypalpay.aspx?r=" & HttpUtility.UrlEncode(requestId))
 End Sub
 
+' BANCASELLA-PAY-FIRST-S2S-1A: negozio della banca scelto come nell'avvio di sempre; senza negozio non si salva nulla.
+Private Sub StartCardPayFirst(ByVal identity As OrderStorefrontIdentity, ByVal connectionString As String, ByVal draft As CheckoutDraftState)
+    Dim shopLogin As String = BancaSellaCallback.SelectStartLogin(BancaSellaCallback.LoadStartRows(connectionString, identity.CompanyId), identity.CompanyId, draft.PaymentMethodId)
+    Dim attempt As CardPayFirstAttempt = Nothing
+    If shopLogin IsNot Nothing Then attempt = BancaSellaPayFirst.StartOrReuse(connectionString, draft, shopLogin)
+    If attempt Is Nothing Then
+        ReturnToCartWithReviewMessage("Pagamento con carta non disponibile in questo momento. Non e stato creato nessun ordine: riprova piu tardi o scegli un altro metodo.")
+        Return
+    End If
+    Me.SafeRedirect("/bancasella.aspx?pf=" & HttpUtility.UrlEncode(attempt.Key))
+End Sub
+
 Private Sub RedirectToPayFirstFinish(ByVal identity As OrderStorefrontIdentity, ByVal attemptKey As String)
     Dim token As String = PayPalPayFirstToken.Create(attemptKey, identity)
     Me.SafeRedirect(VirtualPathUtility.ToAbsolute("~/ordine.aspx") & "?" & PayPalPayFirstToken.QueryKey & "=" & HttpUtility.UrlEncode(token))
@@ -988,6 +1000,9 @@ CheckoutFailureRecoveryService.TracePhase(
             If Not RoutePayFirst(orderIdentity, checkoutRequestId, checkoutPayloadFingerprint, payFirstDraft, payFirstAttemptId) Then Exit Sub
         End If
 
+        ' BANCASELLA-PAY-FIRST-S2S-1A: pagamenti con carta riusciti e rimasti senza ordine (errore temporaneo) si completano qui, prima di leggere il carrello.
+        BancaSellaPayFirstEmail.SweepAndDispatch(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString, orderIdentity.CompanyId)
+
         SyncLock Semaforo
 
             Dim LoginId As Long = authenticatedLoginId
@@ -1105,13 +1120,16 @@ CheckoutFailureRecoveryService.TracePhase(
                 ' per cui il sito non sa pagare prima = nessun documento. Con un tentativo PayPal gia autorizzato (payFirst) la bozza e gia eseguita nella forma piu stretta.
                 ' BANCASELLA-EMAIL-AFTER-PAYMENT-1A: carta con InviaEmailOrdinePrimaPagamento = 0 = nessuna conferma adesso, la invia la notifica della banca.
                 Dim deferCardEmail As Boolean = False
+                ' BANCASELLA-PAY-FIRST-S2S-1A: carta con ConfermaOrdinePrimaPagamento = 0 = stessi controlli di sempre, poi banca al posto del documento.
+                Dim cardPayFirst As Boolean = False
                 If Not payFirst Then
                     Dim paymentPolicy As PaymentPolicySnapshot = Nothing
                     Dim paymentPolicyRead As Boolean = KeepStoreOrderBeforePaymentPolicy.TryRead(conn, Nothing, orderIdentity.CompanyId, checkoutDraft.PaymentMethodId, paymentPolicy)
                     Dim paymentPolicyOutcome As PaymentPolicyGateOutcome = KeepStoreOrderBeforePaymentPolicy.Evaluate(
                         paymentPolicyRead, paymentPolicy, checkoutDraft.PaymentOnline, checkoutDraft.ConfirmBeforePayment, checkoutDraft.TipoDocumentiId,
                         PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session("Coupon_Codice_Controllo"), CultureInfo.InvariantCulture), GetSessionInt("Coupon_idArticolo", 0)))
-                    If paymentPolicyOutcome <> PaymentPolicyGateOutcome.Allowed Then
+                    cardPayFirst = (paymentPolicyOutcome = PaymentPolicyGateOutcome.PayFirstCard)
+                    If paymentPolicyOutcome <> PaymentPolicyGateOutcome.Allowed AndAlso Not cardPayFirst Then
                         Dim paymentPolicyReason As CheckoutFailureReason = CheckoutFailureReason.TechnicalTransient
                         If paymentPolicyOutcome = PaymentPolicyGateOutcome.NotAllowed Then paymentPolicyReason = CheckoutFailureReason.PaymentMethodNotAllowed
                         If paymentPolicyOutcome = PaymentPolicyGateOutcome.Changed Then paymentPolicyReason = CheckoutFailureReason.CartChanged
@@ -1121,6 +1139,12 @@ CheckoutFailureRecoveryService.TracePhase(
                     deferCardEmail = KeepStoreCardOrderEmailPolicy.DefersConfirmation(
                         paymentPolicy.OnLine, paymentPolicy.SendEmailBeforePayment, checkoutDraft.TipoDocumentiId,
                         PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session("Coupon_Codice_Controllo"), CultureInfo.InvariantCulture), GetSessionInt("Coupon_idArticolo", 0)))
+                End If
+
+                ' Un incasso riuscito il cui ordine non e ancora registrato: mai un secondo pagamento.
+                If cardPayFirst AndAlso BancaSellaPayFirst.HasPendingPayment(checkoutConnectionString, orderIdentity.CompanyId, LoginId) Then
+                    ReturnToCartWithReviewMessage("Abbiamo gia ricevuto il tuo pagamento e stiamo registrando l'ordine. Non pagare di nuovo: ti contattiamo noi.")
+                    Exit Sub
                 End If
 
                 Dim currentCommercialProfile As String = CheckoutDraftService.ComputeCommercialProfileFingerprint(
@@ -1384,6 +1408,17 @@ CheckoutFailureRecoveryService.TracePhase(
                 OrderInventoryAvailabilityService.InspectCurrentCart(conn, trns, Convert.ToInt32(LoginId))
                 CheckoutFailureRecoveryService.TracePhase(
                     HttpContext.Current, checkoutRequestId, "13-inventory", "passed")
+
+                ' BANCASELLA-PAY-FIRST-S2S-1A: controlli superati, ma il documento nasce solo dopo il pagamento. Si annulla tutto (anche la presa della
+                ' richiesta, che la creazione ripetera) e si salva il tentativo con la bozza.
+                If cardPayFirst Then
+                    trns.Rollback()
+                    trns.Dispose()
+                    trns = Nothing
+                    claimCreated = False
+                    StartCardPayFirst(orderIdentity, checkoutConnectionString, checkoutDraft)
+                    Exit Sub
+                End If
 
                 CheckoutFailureRecoveryService.TracePhase(
                     HttpContext.Current, checkoutRequestId, "14-canonical-procedure", "entered")

@@ -25,10 +25,25 @@ Partial Class BancaSella_comunication
             Dim objCrypt As New WSCryptDecrypt()
             Dim decryptedData As XmlNode = objCrypt.Decrypt(shopLogin, encrypted)
             Dim fields As BancaSellaDecrypted = BancaSellaCallback.ReadFields(decryptedData)
-            Dim decision As BancaSellaCallbackDecision = BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)
-            BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("S2S", decision, fields))
-            ' BANCASELLA-EMAIL-AFTER-PAYMENT-1A: conferma d'ordine rinviata al pagamento (solo sulla transizione a pagato, non lancia mai).
-            KeepStoreCardOrderEmail.TrySendAfterPayment(connectionString, decision)
+            ' BANCASELLA-PAY-FIRST-S2S-1A: pagamento avviato senza documento: la conferma della banca crea l'ordine.
+            Dim attemptKey As String = Nothing
+            Dim site As String = Nothing
+            If BancaSellaPayFirst.TryParseCustomInfo(fields.CustomInfo, attemptKey, site) Then
+                ' Resta 500 se la registrazione fallisce o l'ordine e da riprovare: la banca richiama.
+                Response.StatusCode = 500
+                Dim payFirst As CardPayFirstResult = BancaSellaPayFirst.ProcessBankResult(connectionString, shopLogin, fields)
+                BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog(
+                    "S2S ordine dopo il pagamento tentativo=" & payFirst.AttemptId.ToString() & " stato=" & payFirst.Outcome.ToString() & " " & payFirst.Reason, Nothing, fields))
+                BancaSellaPayFirstEmail.Dispatch(connectionString, payFirst)
+                If payFirst.Outcome <> CardPayFirstOutcome.Pending Then Response.StatusCode = 200
+            Else
+                Dim decision As BancaSellaCallbackDecision = BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)
+                BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("S2S", decision, fields))
+                ' BANCASELLA-EMAIL-AFTER-PAYMENT-1A: conferma d'ordine rinviata al pagamento (solo sulla transizione a pagato, non lancia mai).
+                KeepStoreCardOrderEmail.TrySendAfterPayment(connectionString, decision)
+            End If
+            ' A ogni notifica si riprovano i pagamenti rimasti senza ordine (non lancia mai).
+            BancaSellaPayFirstEmail.SweepAndDispatch(connectionString, 0)
         Catch ex As Exception
             ' Solo il tipo e il messaggio dell'errore, mai lo stack ne i dati della richiesta.
             BancaSellaCallback.WriteLog(connectionString, ipClient, "Errore comunication -> " & ex.GetType().Name & ": " & BancaSellaCallback.SanitizeOutcome(ex.Message))

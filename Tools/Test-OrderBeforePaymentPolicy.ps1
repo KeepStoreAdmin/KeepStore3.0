@@ -45,10 +45,10 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
         if (-not ($iGate -lt $iProfile)) { $fail.Add('A2 il controllo non precede il profilo commerciale') }
         if (-not ($iTxn -gt $iGate -and $iClaim -gt $iGate)) { $fail.Add('A2 il controllo non precede transazione e claim') }
         if ($o.IndexOf('KeepStoreOrderBeforePaymentPolicy.TryRead(', $iGate + 10, [StringComparison]::Ordinal) -ge 0) { $fail.Add('A2 controllo duplicato') }
-        $block = $o.Substring($iGate - 260, [Math]::Min(1700, $o.Length - $iGate + 260))
+        $block = $o.Substring($iGate - 260, [Math]::Min(2400, $o.Length - $iGate + 260))
         if ($block -notmatch 'If Not payFirst Then\s+Dim paymentPolicy As PaymentPolicySnapshot = Nothing\s+Dim paymentPolicyRead As Boolean = KeepStoreOrderBeforePaymentPolicy\.TryRead\(') { $fail.Add('A2 il controllo non e limitato alle creazioni senza tentativo autorizzato') }
         if ($block -notmatch 'KeepStoreOrderBeforePaymentPolicy\.Evaluate\(\s*paymentPolicyRead, paymentPolicy, checkoutDraft\.PaymentOnline, checkoutDraft\.ConfirmBeforePayment, checkoutDraft\.TipoDocumentiId,\s*PayPalPayFirstPolicy\.HasCoupon\(Convert\.ToString\(Session\("Coupon_Codice_Controllo"\), CultureInfo\.InvariantCulture\), GetSessionInt\("Coupon_idArticolo", 0\)\)\)') { $fail.Add('A2 Evaluate non riceve lettura, bozza, tipo documento e coupon') }
-        if ($block -notmatch 'If paymentPolicyOutcome <> PaymentPolicyGateOutcome\.Allowed Then\s+Dim paymentPolicyReason As CheckoutFailureReason = CheckoutFailureReason\.TechnicalTransient\s+If paymentPolicyOutcome = PaymentPolicyGateOutcome\.NotAllowed Then paymentPolicyReason = CheckoutFailureReason\.PaymentMethodNotAllowed\s+If paymentPolicyOutcome = PaymentPolicyGateOutcome\.Changed Then paymentPolicyReason = CheckoutFailureReason\.CartChanged\s+DispatchDurableCheckoutFailure\(checkoutRequestId, paymentPolicyReason, "ValidatePaymentPolicy"\)\s+Exit Sub\s+End If\s+End If') { $fail.Add('A2 esito diverso da Allowed non esce senza documento') }
+        if ($block -notmatch 'cardPayFirst = \(paymentPolicyOutcome = PaymentPolicyGateOutcome\.PayFirstCard\)\s+If paymentPolicyOutcome <> PaymentPolicyGateOutcome\.Allowed AndAlso Not cardPayFirst Then\s+Dim paymentPolicyReason As CheckoutFailureReason = CheckoutFailureReason\.TechnicalTransient\s+If paymentPolicyOutcome = PaymentPolicyGateOutcome\.NotAllowed Then paymentPolicyReason = CheckoutFailureReason\.PaymentMethodNotAllowed\s+If paymentPolicyOutcome = PaymentPolicyGateOutcome\.Changed Then paymentPolicyReason = CheckoutFailureReason\.CartChanged\s+DispatchDurableCheckoutFailure\(checkoutRequestId, paymentPolicyReason, "ValidatePaymentPolicy"\)\s+Exit Sub\s+End If\s+deferCardEmail = ') { $fail.Add('A2 esito diverso da Allowed non esce senza documento') }
     }
     # A3 il testo falso non esiste piu; il ramo dei preventivi e dei coupon resta con un testo vero
     if ($o -match 'enforcement non ancora attivo') { $fail.Add('A3 testo "enforcement non ancora attivo" ancora presente') }
@@ -99,6 +99,7 @@ Public Module OrderBeforePaymentProbe
         If coupon Then Return OrderBeforePaymentDecision.OrderFirst
         If flag <> 0 Then Return OrderBeforePaymentDecision.OrderFirst
         If onLine = 2 Then Return OrderBeforePaymentDecision.PayFirstPayPal
+        If onLine = 3 Then Return OrderBeforePaymentDecision.PayFirstCard
         Return OrderBeforePaymentDecision.NotSupported
     End Function
     ' Espressione di PayPalPayFirstPolicy.Applies (controllata nel sorgente dalla parte A1).
@@ -124,7 +125,7 @@ Public Module OrderBeforePaymentProbe
         Next
         T("B01_tabella_di_verita", okTable AndAlso cells = 336)
         T("B02_equivalenza_con_Applies", okApplies)
-        T("B03_carta_flag0_ordine", KeepStoreOrderBeforePaymentPolicy.Decide(3, 0, 4, False) = OrderBeforePaymentDecision.NotSupported)
+        T("B03_carta_flag0_paga_prima", KeepStoreOrderBeforePaymentPolicy.Decide(3, 0, 4, False) = OrderBeforePaymentDecision.PayFirstCard)
         T("B04_offline_flag0_ordine", KeepStoreOrderBeforePaymentPolicy.Decide(0, 0, 4, False) = OrderBeforePaymentDecision.NotSupported)
         T("B05_carta_flag1", KeepStoreOrderBeforePaymentPolicy.Decide(3, 1, 4, False) = OrderBeforePaymentDecision.OrderFirst)
         T("B06_preventivo_flag0", KeepStoreOrderBeforePaymentPolicy.Decide(3, 0, 2, False) = OrderBeforePaymentDecision.OrderFirst)
@@ -137,7 +138,7 @@ Public Module OrderBeforePaymentProbe
         T("B13_flag_cambiato_a_0", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(3, 0), 3, 1, 4, False) = PaymentPolicyGateOutcome.Changed)
         T("B14_flag_cambiato_a_1", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(3, 1), 3, 0, 4, False) = PaymentPolicyGateOutcome.Changed)
         T("B15_online_cambiato", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(0, 1), 3, 1, 4, False) = PaymentPolicyGateOutcome.Changed)
-        T("B16_carta_flag0", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(3, 0), 3, 0, 4, False) = PaymentPolicyGateOutcome.NotAllowed)
+        T("B16_carta_flag0", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(3, 0), 3, 0, 4, False) = PaymentPolicyGateOutcome.PayFirstCard)
         T("B17_offline_flag0", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(0, 0), 0, 0, 4, False) = PaymentPolicyGateOutcome.NotAllowed)
         T("B18_preventivo_flag0", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(3, 0), 3, 0, 2, False) = PaymentPolicyGateOutcome.Allowed)
         T("B19_coupon_flag0", KeepStoreOrderBeforePaymentPolicy.Evaluate(True, Snap(3, 0), 3, 0, 4, True) = PaymentPolicyGateOutcome.Allowed)
@@ -175,7 +176,7 @@ if (-not ($okSource -and $okBehaviour)) { Write-Host 'ORDER_BEFORE_PAYMENT_POLIC
 $nl = "`r`n"
 $mutants = @(
     @{ Id = 'M01_GATE_ALSO_FOR_AUTHORIZED_PAYFIRST'; File = 'order'; Old = "If Not payFirst Then$nl                    Dim paymentPolicy As PaymentPolicySnapshot = Nothing"; New = "If True Then$nl                    Dim paymentPolicy As PaymentPolicySnapshot = Nothing" },
-    @{ Id = 'M02_OUTCOME_IGNORED'; File = 'order'; Old = 'If paymentPolicyOutcome <> PaymentPolicyGateOutcome.Allowed Then'; New = 'If False Then' },
+    @{ Id = 'M02_OUTCOME_IGNORED'; File = 'order'; Old = 'If paymentPolicyOutcome <> PaymentPolicyGateOutcome.Allowed AndAlso Not cardPayFirst Then'; New = 'If False Then' },
     @{ Id = 'M03_NO_EXIT_AFTER_REFUSAL'; File = 'order'; Old = "DispatchDurableCheckoutFailure(checkoutRequestId, paymentPolicyReason, `"ValidatePaymentPolicy`")$nl                        Exit Sub"; New = "DispatchDurableCheckoutFailure(checkoutRequestId, paymentPolicyReason, `"ValidatePaymentPolicy`")" },
     @{ Id = 'M04_DRAFT_FLAG_NOT_COMPARED'; File = 'order'; Old = 'paymentPolicyRead, paymentPolicy, checkoutDraft.PaymentOnline, checkoutDraft.ConfirmBeforePayment, checkoutDraft.TipoDocumentiId,'; New = 'paymentPolicyRead, paymentPolicy, checkoutDraft.PaymentOnline, paymentPolicy.ConfirmBeforePayment, checkoutDraft.TipoDocumentiId,' },
     @{ Id = 'M05_COUPON_FORCED_FALSE'; File = 'order'; Old = "checkoutDraft.TipoDocumentiId,$nl                        PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session(`"Coupon_Codice_Controllo`"), CultureInfo.InvariantCulture), GetSessionInt(`"Coupon_idArticolo`", 0)))"; New = "checkoutDraft.TipoDocumentiId,$nl                        False)" },
@@ -195,6 +196,8 @@ $mutants = @(
 )
 $behaviourMutants = @(
     @{ Id = 'N01_CARD_FLAG0_ORDER_FIRST'; Old = 'Return OrderBeforePaymentDecision.NotSupported'; New = 'Return OrderBeforePaymentDecision.OrderFirst' },
+    @{ Id = 'N16_CARD_NOT_RECOGNISED'; Old = 'If paymentOnline = CardOnlineValue Then Return OrderBeforePaymentDecision.PayFirstCard'; New = '' },
+    @{ Id = 'N17_CARD_ORDER_BEFORE_PAYMENT'; Old = 'Return PaymentPolicyGateOutcome.PayFirstCard'; New = 'Return PaymentPolicyGateOutcome.Allowed' },
     @{ Id = 'N02_FLAG_IGNORED'; Old = 'If confirmBeforePayment <> 0 Then Return OrderBeforePaymentDecision.OrderFirst'; New = 'If True Then Return OrderBeforePaymentDecision.OrderFirst' },
     @{ Id = 'N03_QUOTE_BLOCKED'; Old = 'documentType = QuoteDocumentType OrElse '; New = '' },
     @{ Id = 'N04_COUPON_BLOCKED'; Old = ' OrElse hasCoupon Then Return OrderBeforePaymentDecision.OrderFirst'; New = ' Then Return OrderBeforePaymentDecision.OrderFirst' },
@@ -206,7 +209,7 @@ $behaviourMutants = @(
     @{ Id = 'N10_FLAG_DIVERGENCE_IGNORED'; Old = ' OrElse snapshot.ConfirmBeforePayment <> draftConfirmBeforePayment Then'; New = ' Then' },
     @{ Id = 'N11_ONLINE_DIVERGENCE_IGNORED'; Old = 'If snapshot.OnLine <> draftPaymentOnline OrElse '; New = 'If ' },
     @{ Id = 'N12_NOTALLOWED_OPEN'; Old = 'Return PaymentPolicyGateOutcome.NotAllowed'; New = 'Return PaymentPolicyGateOutcome.Allowed' },
-    @{ Id = 'N13_PAYPAL_WITHOUT_ATTEMPT_OPEN'; Old = 'Return PaymentPolicyGateOutcome.Changed' + $nl + '            Case Else'; New = 'Return PaymentPolicyGateOutcome.Allowed' + $nl + '            Case Else' },
+    @{ Id = 'N13_PAYPAL_WITHOUT_ATTEMPT_OPEN'; Old = 'Return PaymentPolicyGateOutcome.Changed' + $nl + '            Case OrderBeforePaymentDecision.PayFirstCard'; New = 'Return PaymentPolicyGateOutcome.Allowed' + $nl + '            Case OrderBeforePaymentDecision.PayFirstCard' },
     @{ Id = 'N14_DECISION_FROM_DRAFT'; Old = 'Select Case Decide(snapshot.OnLine, snapshot.ConfirmBeforePayment, documentType, hasCoupon)'; New = 'Select Case Decide(draftPaymentOnline, 1, documentType, hasCoupon)' },
     @{ Id = 'N15_READER_SNAPSHOT_LEAK'; Old = "snapshot = Nothing$nl        If connection Is Nothing"; New = "If connection Is Nothing" }
 )

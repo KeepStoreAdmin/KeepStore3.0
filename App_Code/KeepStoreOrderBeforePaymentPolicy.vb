@@ -6,14 +6,16 @@ Imports System.Globalization
 Imports MySql.Data.MySqlClient
 
 ' PAYMENT-PAY-FIRST-BY-FLAG-1A: il campo pagamentitipo.ConfermaOrdinePrimaPagamento decide, per metodo, se l'ordine puo nascere prima del pagamento
-' (1, come sempre) oppure solo dopo (0). Il sito sa pagare prima soltanto con PayPal (PayPalPayFirstPolicy, stessa regola): per ogni altro metodo con
-' flag 0 l'ordine NON viene creato e il cliente sceglie un altro metodo. Preventivi e coupon restano sul flusso di sempre.
+' (1, come sempre) oppure solo dopo (0). Il sito sa pagare prima con PayPal (PayPalPayFirstPolicy, stessa regola) e con la carta Banca Sella
+' (BANCASELLA-PAY-FIRST-S2S-1A, BancaSellaPayFirst): per ogni altro metodo con flag 0 l'ordine NON viene creato e il cliente sceglie un altro metodo.
+' Preventivi e coupon restano sul flusso di sempre.
 ' Il modulo non usa sessione, contesto web ne configurazione: decisione e confronto sono funzioni pure, il lettore riceve la connessione.
 
 Public Enum OrderBeforePaymentDecision
     OrderFirst = 1
     PayFirstPayPal = 2
     NotSupported = 3
+    PayFirstCard = 4
 End Enum
 
 Public Enum PaymentPolicyGateOutcome
@@ -21,6 +23,7 @@ Public Enum PaymentPolicyGateOutcome
     Unreadable = 2
     Changed = 3
     NotAllowed = 4
+    PayFirstCard = 5
 End Enum
 
 Public NotInheritable Class PaymentPolicySnapshot
@@ -35,6 +38,7 @@ Public NotInheritable Class KeepStoreOrderBeforePaymentPolicy
     End Sub
 
     Public Const PayPalOnlineValue As Integer = 2
+    Public Const CardOnlineValue As Integer = 3
     Public Const QuoteDocumentType As Integer = 2
 
     ' Una riga esatta per id E azienda, sulla tabella (la vista dei metodi non espone il flag). MAX rende numerico anche un eventuale tinyint(1).
@@ -47,6 +51,7 @@ Public NotInheritable Class KeepStoreOrderBeforePaymentPolicy
         If documentType <= 0 OrElse documentType = QuoteDocumentType OrElse hasCoupon Then Return OrderBeforePaymentDecision.OrderFirst
         If confirmBeforePayment <> 0 Then Return OrderBeforePaymentDecision.OrderFirst
         If paymentOnline = PayPalOnlineValue Then Return OrderBeforePaymentDecision.PayFirstPayPal
+        If paymentOnline = CardOnlineValue Then Return OrderBeforePaymentDecision.PayFirstCard
         Return OrderBeforePaymentDecision.NotSupported
     End Function
 
@@ -63,6 +68,8 @@ Public NotInheritable Class KeepStoreOrderBeforePaymentPolicy
                 Return PaymentPolicyGateOutcome.Allowed
             Case OrderBeforePaymentDecision.PayFirstPayPal
                 Return PaymentPolicyGateOutcome.Changed
+            Case OrderBeforePaymentDecision.PayFirstCard
+                Return PaymentPolicyGateOutcome.PayFirstCard
             Case Else
                 Return PaymentPolicyGateOutcome.NotAllowed
         End Select

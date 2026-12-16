@@ -1,0 +1,114 @@
+Option Strict On
+Option Explicit On
+
+Imports System
+Imports System.Collections.Generic
+Imports System.Globalization
+Imports System.Web
+Imports MySql.Data.MySqlClient
+
+' BANCASELLA-PAY-FIRST-S2S-1A: e-mail dopo la risposta della banca. Ordine creato = la conferma di sempre, una sola volta (solo chi lo crea);
+' pagamento senza ordine = un avviso al negozio. Nessuna sessione. Non lancia mai: l'esito del pagamento e gia scritto.
+Public NotInheritable Class BancaSellaPayFirstEmail
+    Private Sub New()
+    End Sub
+
+    Public Shared Sub Dispatch(ByVal connectionString As String, ByVal result As CardPayFirstResult)
+        If result Is Nothing Then Return
+        Try
+            If result.Outcome = CardPayFirstOutcome.Created Then SendConfirmation(connectionString, result)
+            If result.Outcome = CardPayFirstOutcome.Pending OrElse result.Outcome = CardPayFirstOutcome.NoOrder Then
+                If result.AttemptId > 0 AndAlso BancaSellaPayFirst.ClaimNotice(connectionString, result.AttemptId, False) Then
+                    If Not SendShopNotice(connectionString, result, Explain(result)) Then BancaSellaPayFirst.ClaimNotice(connectionString, result.AttemptId, True)
+                End If
+            End If
+            If result.SecondCharge Then SendShopNotice(connectionString, result, "La banca ha confermato un secondo incasso sullo stesso pagamento: uno dei due va rimborsato.")
+        Catch ex As Exception
+            Log("result=failed code=PAYFIRST_EMAIL type=" & ex.GetType().Name, result)
+        End Try
+    End Sub
+
+    ' Ripresa dei pagamenti rimasti senza ordine (anche di altri clienti) con le relative e-mail.
+    Public Shared Sub SweepAndDispatch(ByVal connectionString As String, ByVal companyId As Integer)
+        For Each result As CardPayFirstResult In BancaSellaPayFirst.Sweep(connectionString, companyId)
+            Dispatch(connectionString, result)
+        Next
+    End Sub
+
+    Public Shared Function Explain(ByVal result As CardPayFirstResult) As String
+        If result.Outcome = CardPayFirstOutcome.Pending Then Return "L'ordine non e stato ancora registrato per un errore temporaneo: il sito riprova da solo. Se entro un'ora non lo vedi fra gli ordini, controlla."
+        Select Case result.Reason
+            Case "GIACENZA"
+                Return "La merce non e piu disponibile."
+            Case "CARRELLO"
+                Return "Il carrello del cliente e cambiato mentre pagava."
+            Case "TOTALE", "IMPORTO"
+                Return "L'importo pagato non corrisponde al totale dell'ordine."
+            Case "ACCOUNT"
+                Return "L'account del cliente non e piu valido."
+            Case Else
+                Return "L'ordine non puo essere registrato (" & result.Reason & ")."
+        End Select
+    End Function
+
+    Private Shared Sub SendConfirmation(ByVal connectionString As String, ByVal result As CardPayFirstResult)
+        Dim phase As String = "tenant-validation"
+        Dim code As String = "ORDER_EMAIL_BUILD_FAILURE"
+        Dim identity As New OrderStorefrontIdentity With {
+            .DatabaseScopeKey = StorefrontSeoTenantContext.ConfiguredDatabaseScopeKey(),
+            .CompanyId = result.CompanyId,
+            .LoginId = result.LoginId,
+            .UtentiId = result.UtentiId
+        }
+        Dim request As TenantEmailDeliveryRequest
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            If Not OrderStorefrontContext.VerifyAccount(connection, Nothing, identity) Then Log("result=failed code=ORDER_EMAIL_ACCOUNT_SCOPE_INVALID", result) : Return
+            Dim inputs As OrderConfirmationEmailInputs = PayPalPayFirstOrderEmail.LoadInputs(connection, result.LoginId, result.DocumentId, result.CompanyId, result.UtentiId)
+            If inputs Is Nothing Then Log("result=failed code=ORDER_EMAIL_COMPANY_SITE_MISSING", result) : Return
+            request = OrderConfirmationEmail.Build(connection, result.DocumentId, "Ordine", result.DocumentNumber, String.Empty, identity, inputs, phase, code)
+        End Using
+        Dim delivery As EmailDeliveryResult = New TenantEmailDeliveryService().Deliver(request)
+        KeepStoreLog.Info("ordine-email", OrderEmailDeliveryDiagnostics.BuildResultLog(request.AziendaId, result.DocumentId, delivery), HttpContext.Current)
+    End Sub
+
+    Private Shared Function SendShopNotice(ByVal connectionString As String, ByVal result As CardPayFirstResult, ByVal explanation As String) As Boolean
+        Dim shopAddress As String = String.Empty
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            Using command As New MySqlCommand("SELECT COALESCE(email,'') FROM aziende WHERE id=?id", connection)
+                command.Parameters.Add("?id", MySqlDbType.Int32).Value = result.CompanyId
+                shopAddress = Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture).Trim()
+            End Using
+        End Using
+        If shopAddress.Length = 0 Then Log("result=failed code=PAYFIRST_NOTICE_NO_ADDRESS", result) : Return False
+        Dim reference As String = BancaSellaPayFirst.ShopTransactionId(result.AttemptId)
+        Dim lines As String() = {
+            "Un pagamento con carta richiede un tuo controllo.",
+            explanation,
+            "Riferimento del pagamento in Banca Sella: " & reference,
+            "Importo: " & result.Amount.ToString("0.00", CultureInfo.InvariantCulture) & " euro",
+            "Codice cliente: " & result.UtentiId.ToString(CultureInfo.InvariantCulture),
+            "Se l'ordine non si puo evadere, rimborsa il pagamento dal pannello della banca; altrimenti inserisci l'ordine dal gestionale."}
+        Dim request As New TenantEmailDeliveryRequest() With {
+            .AziendaId = result.CompanyId,
+            .CorrelationId = "cardpayfirst-" & reference & "-" & Guid.NewGuid().ToString("N"),
+            .Classification = TenantEmailMessageClassifications.OrderConfirmation,
+            .Subject = "Pagamento con carta " & reference & " da controllare",
+            .PlainTextBody = String.Join(Environment.NewLine, lines),
+            .HtmlBody = "<p>" & String.Join("</p><p>", Array.ConvertAll(lines, Function(line) HttpUtility.HtmlEncode(line))) & "</p>"
+        }
+        request.ToRecipients.Add(New TenantEmailRecipient() With {.Address = shopAddress, .DisplayName = shopAddress})
+        Dim delivery As EmailDeliveryResult = New TenantEmailDeliveryService().Deliver(request)
+        KeepStoreLog.Info("ordine-email", OrderEmailDeliveryDiagnostics.BuildResultLog(result.CompanyId, result.DocumentId, delivery), HttpContext.Current)
+        Return delivery IsNot Nothing AndAlso delivery.Status = EmailTransportOperationStatus.Succeeded
+    End Function
+
+    Private Shared Sub Log(ByVal message As String, ByVal result As CardPayFirstResult)
+        Try
+            KeepStoreLog.Info("ordine-email", message & " aziendaId=" & result.CompanyId.ToString(CultureInfo.InvariantCulture) &
+                              " tentativo=" & result.AttemptId.ToString(CultureInfo.InvariantCulture), HttpContext.Current)
+        Catch
+        End Try
+    End Sub
+End Class

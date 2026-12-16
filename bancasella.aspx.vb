@@ -16,6 +16,13 @@ Partial Class BancaSella
 
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.Load
 
+        ' BANCASELLA-PAY-FIRST-S2S-1A: pagamento prima dell'ordine (nessun documento): importo e negozio vengono dal tentativo salvato.
+        Dim payFirstKey As String = Convert.ToString(Request.QueryString("pf"))
+        If payFirstKey.Length > 0 Then
+            StartPayFirstPayment(payFirstKey)
+            Exit Sub
+        End If
+
         ' Solo il checkout WEB appena concluso oppure Paga ora per ordine INTERNO.
         ' La querystring non autorizza ne origine ne importo.
         Dim documentId As Integer
@@ -179,6 +186,75 @@ Partial Class BancaSella
             result = UnavailableMessage
         Finally
             If attemptId > 0 AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaAttempt(attemptId, documentId, owner.UtentiId, owner.CompanyId)
+        End Try
+    End Sub
+
+    ' BANCASELLA-PAY-FIRST-S2S-1A: parte solo un tentativo aperto dello stesso cliente e della stessa azienda.
+    Private Sub StartPayFirstPayment(ByVal attemptKey As String)
+        Dim owner As OrderStorefrontIdentity = OrderStorefrontContext.Resolve(HttpContext.Current)
+        If owner Is Nothing OrElse Not owner.IsComplete Then result = "Pagamento non disponibile." : Exit Sub
+        Dim reference As String = String.Empty
+        Dim amount As String = String.Empty
+        Try
+            Dim connectionString As String = ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString
+            Dim attempt As CardPayFirstAttempt
+            Using connection As New MySqlConnection(connectionString)
+                connection.Open()
+                attempt = BancaSellaPayFirst.LoadByKey(connection, Nothing, attemptKey, False)
+            End Using
+            If attempt Is Nothing OrElse attempt.CompanyId <> owner.CompanyId OrElse attempt.LoginId <> owner.LoginId OrElse
+               attempt.UtentiId <> owner.UtentiId OrElse attempt.State <> BancaSellaPayFirst.StateStarted Then
+                result = "Pagamento non disponibile."
+                Exit Sub
+            End If
+            reference = BancaSellaPayFirst.ShopTransactionId(attempt.Id)
+            amount = attempt.Amount.ToString("0.00", CultureInfo.InvariantCulture)
+            Dim hosts As List(Of String) = BancaSellaPayFirst.LoadCompanyHosts(connectionString, attempt.CompanyId)
+            Dim site As String = BancaSellaCallback.ChooseReturnHost(Request.Url.Host, hosts)
+            If site.Length = 0 Then site = BancaSellaCallback.ChooseReturnHost(Convert.ToString(Session("AziendaUrl")), hosts)
+
+            EnsureBancaSellaTls12()
+            Dim objCrypt As New WSCryptDecrypt()
+            Dim xmlReturn As New XmlDocument()
+            xmlReturn.LoadXml(objCrypt.Encrypt(
+                attempt.ShopLogin,
+                attempt.Currency,
+                amount,
+                reference,
+                "", "", "", "", "", "", "",
+                BancaSellaPayFirst.BuildCustomInfo(attempt.Key, site),
+                "", "",
+                New ShippingDetails(),
+                New String() {""},
+                New PaymentTypeDetail(),
+                "",
+                New RedCustomerInfo(),
+                New RedShippingInfo(),
+                New RedBillingInfo(),
+                New RedCustomerData(),
+                New String() {""},
+                New RedItems(),
+                "",
+                New ConselCustomerInfo(),
+                "",
+                New EcommGestpayPaymentDetails()
+            ).OuterXml)
+
+            Dim nodeError As XmlNode = xmlReturn.SelectSingleNode("/GestPayCryptDecrypt/ErrorCode")
+            Dim nodeCrypt As XmlNode = xmlReturn.SelectSingleNode("/GestPayCryptDecrypt/CryptDecryptString")
+            If nodeError Is Nothing OrElse nodeError.InnerText.Trim() <> "0" OrElse nodeCrypt Is Nothing OrElse String.IsNullOrWhiteSpace(nodeCrypt.InnerText) Then
+                Dim errDescNode As XmlNode = xmlReturn.SelectSingleNode("/GestPayCryptDecrypt/ErrorDescription")
+                SafeWriteBancaSellaLog("EncryptError", "pf", reference, amount, attempt.Currency,
+                                       If(nodeError Is Nothing, "MISSING", nodeError.InnerText.Trim()), If(errDescNode Is Nothing, String.Empty, errDescNode.InnerText.Trim()))
+                result = UnavailableMessage
+                Exit Sub
+            End If
+            Response.Redirect("https://ecomm.sella.it/pagam/pagam.aspx?a=" & HttpUtility.UrlEncode(attempt.ShopLogin) & "&b=" & HttpUtility.UrlEncode(nodeCrypt.InnerText), False)
+            Context.ApplicationInstance.CompleteRequest()
+        Catch ex As Exception
+            SafeWriteBancaSellaLog("Exception", "pf", reference, amount, CurrencyEuro, ex.GetType().Name, String.Empty)
+            KeepStoreLog.[Error]("bancasella", "avvio pagamento prima dell'ordine", ex, HttpContext.Current)
+            result = UnavailableMessage
         End Try
     End Sub
 

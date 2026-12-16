@@ -76,7 +76,7 @@ Module OrderBeforePaymentLabHarness
                             Check(update.ExecuteNonQuery() = 2, "transazione di prova: due righe a flag 0")
                         End Using
                         Check(KeepStoreOrderBeforePaymentPolicy.TryRead(connection, transaction, company, cardId, snap) AndAlso snap.ConfirmBeforePayment = 0, "carta con flag 0: letto 0")
-                        Check(KeepStoreOrderBeforePaymentPolicy.Evaluate(True, snap, 3, 0, 4, False) = PaymentPolicyGateOutcome.NotAllowed, "carta con flag 0: ordine rifiutato")
+                        Check(KeepStoreOrderBeforePaymentPolicy.Evaluate(True, snap, 3, 0, 4, False) = PaymentPolicyGateOutcome.PayFirstCard, "carta con flag 0: si paga prima dell'ordine")
                         Check(KeepStoreOrderBeforePaymentPolicy.Evaluate(True, snap, 3, 1, 4, False) = PaymentPolicyGateOutcome.Changed, "carta: bozza emessa con flag 1, database a 0 = nuova conferma")
                         Check(KeepStoreOrderBeforePaymentPolicy.TryRead(connection, transaction, company, offlineId, snap) AndAlso
                               KeepStoreOrderBeforePaymentPolicy.Decide(snap.OnLine, snap.ConfirmBeforePayment, 4, False) = OrderBeforePaymentDecision.NotSupported, "offline con flag 0: metodo rifiutato")
