@@ -78,6 +78,8 @@ Invoke-CiGate 'SITE_CONNECTION_CLOSE' 'Test-SiteConnectionClose.ps1' @('-Reposit
 Invoke-CiGate 'POOLING_SESSION_STATE' 'Test-PoolingSessionState.ps1' @('-RepositoryRoot',$RepositoryRoot,'-SkipLab')
 # SITE-CATALOG-BRAND-FACET-1A: conteggio delle Marche con join diretta sul listino solo nei casi ammessi (instradamento e mutazioni, senza LAB).
 Invoke-CiGate 'CATALOG_BRAND_FACET' 'Test-CatalogBrandFacet.ps1' @('-SkipLab')
+# SITE-SEARCH-SUGGEST-PREFILTER-1A: i suggerimenti filtrano per id prima di materializzare il catalogo (sorgente, senza LAB).
+Invoke-CiGate 'SEARCH_SUGGEST_PREFILTER' 'Test-SearchSuggestPrefilter.ps1' @('-SkipLab')
 # SITE-MARKETPLACE-PAGES-HALT-1A: ebay.aspx e amazon.aspx ferme (503 fisso, il code-behind non apre connessioni), elenco chiuso e mutazioni.
 Invoke-CiGate 'MARKETPLACE_PAGES_HALTED' 'Test-MarketplacePagesHalted.ps1' @('-RepositoryRoot',$RepositoryRoot)
 # SITE-COUPON-PAGES-HALT-1A: pagine coupon/groupon ferme (503), ingresso di aggiungi fermo, lettori dei buoni sconto con Finally.

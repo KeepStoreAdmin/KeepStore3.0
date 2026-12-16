@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-SEARCH-SUGGEST-PREFILTER-1A — 16/12/2026 — RUNTIME (suggerimenti della ricerca in alto)
+
+**Esito: A (SOURCE). Livello L.** Il PO: sito lento e ricerca in alto che «non funziona piu». In produzione i suggerimenti rispondevano in 1,0-2,2 s (timeout del JS 4,2 s; il salto diretto al prodotto con un codice ha 900 ms e finiva quasi sempre nel catalogo). Causa: `CatalogFrom` materializzava a ogni lettera l'intero catalogo del listino (descrizioni HTML comprese) e filtrava il testo solo dopo la funzione finestra. Ora `CatalogFrom(prefilter)` tiene solo gli id che soddisfano lo stesso testo (`SearchMatchPredicate`, una sola scrittura usata dentro e fuori) nel listino corrente; recenti filtrati per id; filtro esterno, prezzi, promozioni e integrita invariati.
+
+**Revisioni.** ChatGPT (xhigh): accolti token espansi, guida v2 senza testo, oracolo piu stretto; scartato il bloccante M2 (testo costante per id: articoli e tabelle di decodifica per chiave, letto dalla vista sul LAB). Claude Opus: equivalenza confermata, base del test fedele ai byte, caso peggiore da misurare. Gate di certezza: PASS con limiti.
+
+**Prove.** `Tools/Test-SearchSuggestPrefilter.ps1`: sorgente S1-S7; LAB 39 ricerche (codici, EAN, marche, due lettere, euro, filtri, ordinamenti, AI, guida v1 e v2, recenti) anonimo e utente di prova: risposte identiche byte per byte, base tutta 200, media 1,9 -> 1,0 s (stampante 2,3 -> 0,75 s, codice 1,9 -> 0,3 s). Mutazioni rosse. Gate CI `SEARCH_SUGGEST_PREFILTER`.
+
+**Limiti e residuo.** Parole molto frequenti e query di due lettere restano 2-3 s (join prezzo/promozioni sull'intero listino): task successivo NON AVVIATO, insieme a `articoli.aspx?q=` e scheda prodotto (~1 s). Ordine fra varianti a chiavi pari non deterministico come prima. LAB con carico concorrente. CONSEGNA SERVER SOSPESA.
+
 ## GESTIONALE-CANALI-SOCIAL-COLONNE-1A — 16/12/2026 — GESTIONALE (Canali social: linee fra le colonne)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello S. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `130b992`.** Richiesta del PO: delimitazione sottile delle colonne. Tre anteprime (verticali, entrambe chiare, entrambe medie): scelte le sole verticali `#C4C9D0`, le strisce separano gia le righe.

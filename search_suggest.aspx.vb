@@ -279,23 +279,8 @@ Partial Public Class search_suggest
         End If
         ' Additional projection is exclusive to v2. No shared resolver/schema change.
         sql.Append(", v.SettoriId, v.CategorieId, v.TipologieId, v.GruppiId, v.SottoGruppiId, v.MarcheId ")
-        sql.Append(_commercial.CatalogFrom())
-        If query.Length > 0 Then
-            sql.Append(" AND (")
-            sql.Append("LOWER(COALESCE(v.Codice,'')) = @qExact OR LOWER(COALESCE(v.Ean,'')) = @qExact OR LOWER(COALESCE(v.Descrizione1,'')) = @qExact OR ")
-            sql.Append("LOWER(COALESCE(v.Codice,'')) LIKE @qPrefix OR LOWER(COALESCE(v.Ean,'')) LIKE @qPrefix OR LOWER(COALESCE(v.Descrizione1,'')) LIKE @qPrefix OR ")
-            sql.Append("LOWER(CONCAT(' ', COALESCE(v.Codice,''))) LIKE @qWord OR LOWER(CONCAT(' ', COALESCE(v.Ean,''))) LIKE @qWord OR LOWER(CONCAT(' ', COALESCE(v.Descrizione1,''))) LIKE @qWord OR ")
-            sql.Append("LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.Descrizione1,''))) LIKE @qWord OR ")
-            sql.Append("LOWER(COALESCE(v.Descrizione1,'')) LIKE @qContains OR LOWER(COALESCE(v.Descrizione2,'')) LIKE @qContains OR LOWER(COALESCE(v.DescrizioneLunga,'')) LIKE @qContains OR LOWER(COALESCE(v.DescrizioneHTML,'')) LIKE @qContains OR ")
-            sql.Append("LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.SettoriDescrizione,''), ' ', COALESCE(v.CategorieDescrizione,''), ' ', COALESCE(v.TipologieDescrizione,''), ' ', COALESCE(v.GruppiDescrizione,''), ' ', COALESCE(v.SottogruppiDescrizione,''))) LIKE @qContains ")
-            For index As Integer = 0 To tokens.Count - 1
-                For Each field As String In New String() {"Codice", "Ean", "Descrizione1", "Descrizione2", "DescrizioneLunga", "DescrizioneHTML"}
-                    sql.Append(" OR LOWER(COALESCE(v.").Append(field).Append(",'')) LIKE @tc").Append(index.ToString(CultureInfo.InvariantCulture))
-                Next
-                sql.Append(" OR LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.SettoriDescrizione,''), ' ', COALESCE(v.CategorieDescrizione,''), ' ', COALESCE(v.TipologieDescrizione,''), ' ', COALESCE(v.GruppiDescrizione,''), ' ', COALESCE(v.SottogruppiDescrizione,''))) LIKE @tc").Append(index.ToString(CultureInfo.InvariantCulture))
-            Next
-            sql.Append(")")
-        End If
+        sql.Append(_commercial.CatalogFrom(If(query.Length > 0, SearchMatchPredicate(SearchSuggestCommercialSupport.PrefilterAlias, tokens.Count), Nothing)))
+        If query.Length > 0 Then sql.Append(" AND ").Append(SearchMatchPredicate("v", tokens.Count))
         AppendFilterClauses(sql, parameters, filters, "v")
         sql.Append(BuildOrderBy(filters, True)).Append(" LIMIT 97")
         Dim table As DataTable = ExecuteQuery(sql.ToString(), parameters)
@@ -495,7 +480,7 @@ Partial Public Class search_suggest
         Dim parameters As New List(Of SearchSuggestParameter)()
         Dim sql As New StringBuilder()
         AppendSelect(sql, False)
-        sql.Append(_commercial.CatalogFrom() & " AND v.id IN (")
+        sql.Append(_commercial.CatalogFrom(RecentIdsPrefilter(SearchSuggestCommercialSupport.PrefilterAlias, recentIds)) & " AND v.id IN (")
         sql.Append(String.Join(",", recentIds.Select(Function(n) n.ToString(CultureInfo.InvariantCulture))))
         sql.Append(")")
         AppendFilterClauses(sql, parameters, filters, "v")
@@ -574,24 +559,9 @@ Partial Public Class search_suggest
             Next
             sql.Append(", ").Append(If(requirementTerms.Count = 0, "0", String.Join(" + ", requirementTerms))).Append(" AS ReqScore ")
         End If
-        sql.Append(_commercial.CatalogFrom())
-        sql.Append(" AND (")
-        sql.Append("LOWER(COALESCE(v.Codice,'')) = @qExact OR LOWER(COALESCE(v.Ean,'')) = @qExact OR LOWER(COALESCE(v.Descrizione1,'')) = @qExact OR ")
-        sql.Append("LOWER(COALESCE(v.Codice,'')) LIKE @qPrefix OR LOWER(COALESCE(v.Ean,'')) LIKE @qPrefix OR LOWER(COALESCE(v.Descrizione1,'')) LIKE @qPrefix OR ")
-        sql.Append("LOWER(CONCAT(' ', COALESCE(v.Codice,''))) LIKE @qWord OR LOWER(CONCAT(' ', COALESCE(v.Ean,''))) LIKE @qWord OR LOWER(CONCAT(' ', COALESCE(v.Descrizione1,''))) LIKE @qWord OR ")
-        sql.Append("LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.Descrizione1,''))) LIKE @qWord OR ")
-        sql.Append("LOWER(COALESCE(v.Descrizione1,'')) LIKE @qContains OR LOWER(COALESCE(v.Descrizione2,'')) LIKE @qContains OR LOWER(COALESCE(v.DescrizioneLunga,'')) LIKE @qContains OR LOWER(COALESCE(v.DescrizioneHTML,'')) LIKE @qContains OR ")
-        sql.Append("LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.SettoriDescrizione,''), ' ', COALESCE(v.CategorieDescrizione,''), ' ', COALESCE(v.TipologieDescrizione,''), ' ', COALESCE(v.GruppiDEscrizione,''), ' ', COALESCE(v.SottogruppiDescrIZione,''))) LIKE @qContains ")
-        For i As Integer = 0 To scoringTokens.Count - 1
-            sql.Append(" OR LOWER(COALESCE(v.Codice,'')) LIKE @tc").Append(i.ToString(CultureInfo.InvariantCulture))
-            sql.Append(" OR LOWER(COALESCE(v.Ean,'')) LIKE @tc").Append(i.ToString(CultureInfo.InvariantCulture))
-            sql.Append(" OR LOWER(COALESCE(v.Descrizione1,'')) LIKE @tc").Append(i.ToString(CultureInfo.InvariantCulture))
-            sql.Append(" OR LOWER(COALESCE(v.Descrizione2,'')) LIKE @tc").Append(i.ToString(CultureInfo.InvariantCulture))
-            sql.Append(" OR LOWER(COALESCE(v.DescrizioneLunga,'')) LIKE @tc").Append(i.ToString(CultureInfo.InvariantCulture))
-            sql.Append(" OR LOWER(COALESCE(v.DescrizioneHTML,'')) LIKE @tc").Append(i.ToString(CultureInfo.InvariantCulture))
-            sql.Append(" OR LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.SettoriDescrizione,''), ' ', COALESCE(v.CategorieDescrizione,''), ' ', COALESCE(v.TipologieDescrizione,''), ' ', COALESCE(v.GruppiDEscrizione,''), ' ', COALESCE(v.SottogruppiDescrIZione,''))) LIKE @tc").Append(i.ToString(CultureInfo.InvariantCulture))
-        Next
-        sql.Append(")")
+        Dim matchCount As Integer = scoringTokens.Count
+        sql.Append(_commercial.CatalogFrom(SearchMatchPredicate(SearchSuggestCommercialSupport.PrefilterAlias, matchCount)))
+        sql.Append(" AND ").Append(SearchMatchPredicate("v", matchCount))
         AppendFilterClauses(sql, parameters, filters, "v")
         If aiMode Then sql.Append(" AND (" & BuildScoreExpression(scoringTokens, intent) & ") >= " & AiScoreThreshold.ToString(CultureInfo.InvariantCulture))
         sql.Append(BuildOrderBy(filters, guided, guided, searchKeys))
@@ -670,6 +640,36 @@ Partial Public Class search_suggest
                    parameters.Add(New SearchSuggestParameter("@" & name, value))
                    Return "@" & name
                End Function
+    End Function
+
+    ' SITE-SEARCH-SUGGEST-PREFILTER-1A: l'unico testo del filtro di ricerca, usato fuori (alias v) e come prefiltro per id dentro
+    ' CatalogFrom (alias SearchSuggestCommercialSupport.PrefilterAlias). tokenCount = numero dei token gia espansi (@t0..): un OR per
+    ' ogni @tcN. Solo colonne di testo costanti per id (articoli e tabelle di decodifica). Parametri @q*/@tc* gia aggiunti dal chiamante.
+    Private Shared Function SearchMatchPredicate(ByVal aliasName As String, ByVal tokenCount As Integer) As String
+        Dim a As String = aliasName & "."
+        Dim taxonomy As String = "LOWER(CONCAT(' ', COALESCE(" & a & "MarcheDescrizione,''), ' ', COALESCE(" & a & "SettoriDescrizione,''), ' ', COALESCE(" & a & "CategorieDescrizione,''), ' ', COALESCE(" & a & "TipologieDescrizione,''), ' ', COALESCE(" & a & "GruppiDescrizione,''), ' ', COALESCE(" & a & "SottogruppiDescrizione,'')))"
+        Dim sb As New StringBuilder()
+        sb.Append("(")
+        sb.Append("LOWER(COALESCE(").Append(a).Append("Codice,'')) = @qExact OR LOWER(COALESCE(").Append(a).Append("Ean,'')) = @qExact OR LOWER(COALESCE(").Append(a).Append("Descrizione1,'')) = @qExact OR ")
+        sb.Append("LOWER(COALESCE(").Append(a).Append("Codice,'')) LIKE @qPrefix OR LOWER(COALESCE(").Append(a).Append("Ean,'')) LIKE @qPrefix OR LOWER(COALESCE(").Append(a).Append("Descrizione1,'')) LIKE @qPrefix OR ")
+        sb.Append("LOWER(CONCAT(' ', COALESCE(").Append(a).Append("Codice,''))) LIKE @qWord OR LOWER(CONCAT(' ', COALESCE(").Append(a).Append("Ean,''))) LIKE @qWord OR LOWER(CONCAT(' ', COALESCE(").Append(a).Append("Descrizione1,''))) LIKE @qWord OR ")
+        sb.Append("LOWER(CONCAT(' ', COALESCE(").Append(a).Append("MarcheDescrizione,''), ' ', COALESCE(").Append(a).Append("Descrizione1,''))) LIKE @qWord OR ")
+        sb.Append("LOWER(COALESCE(").Append(a).Append("Descrizione1,'')) LIKE @qContains OR LOWER(COALESCE(").Append(a).Append("Descrizione2,'')) LIKE @qContains OR LOWER(COALESCE(").Append(a).Append("DescrizioneLunga,'')) LIKE @qContains OR LOWER(COALESCE(").Append(a).Append("DescrizioneHTML,'')) LIKE @qContains OR ")
+        sb.Append(taxonomy).Append(" LIKE @qContains ")
+        For i As Integer = 0 To tokenCount - 1
+            Dim n As String = i.ToString(CultureInfo.InvariantCulture)
+            For Each field As String In New String() {"Codice", "Ean", "Descrizione1", "Descrizione2", "DescrizioneLunga", "DescrizioneHTML"}
+                sb.Append(" OR LOWER(COALESCE(").Append(a).Append(field).Append(",'')) LIKE @tc").Append(n)
+            Next
+            sb.Append(" OR ").Append(taxonomy).Append(" LIKE @tc").Append(n)
+        Next
+        sb.Append(")")
+        Return sb.ToString()
+    End Function
+
+    ' SITE-SEARCH-SUGGEST-PREFILTER-1A: prefiltro dei recenti, stessi id (interi gia validati da ParseIds) del filtro esterno.
+    Private Shared Function RecentIdsPrefilter(ByVal aliasName As String, ByVal ids As List(Of Integer)) As String
+        Return "(" & aliasName & ".id IN (" & String.Join(",", ids.Select(Function(n) n.ToString(CultureInfo.InvariantCulture))) & "))"
     End Function
 
     Private Sub AppendSelect(ByVal sql As StringBuilder, ByVal includeRank As Boolean, Optional ByVal rankExpr As String = "")

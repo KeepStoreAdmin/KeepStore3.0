@@ -173,7 +173,17 @@ Public NotInheritable Class SearchSuggestCommercialSupport
             New SearchSuggestParameter("?suggestVariants", If(VariantsEnabled, 1, 0), DbType.Int32)}
     End Function
 
+    ' SITE-SEARCH-SUGGEST-PREFILTER-1A: alias della vista nel prefiltro; il predicato passato a CatalogFrom(prefilter) usa questo alias.
+    Public Const PrefilterAlias As String = "ks_text"
+
     Public Function CatalogFrom() As String
+        Return CatalogFrom(Nothing)
+    End Function
+
+    ' SITE-SEARCH-SUGGEST-PREFILTER-1A: con un prefiltro (predicato su PrefilterAlias, solo colonne di testo costanti per id) la tabella
+    ' derivata materializza soltanto gli id che lo soddisfano nel listino corrente, invece dell'intero catalogo a ogni lettera digitata.
+    ' Filtro per id, mai per riga: le partizioni di SuggestMultiplicity restano intere; il filtro esterno resta invariato.
+    Public Function CatalogFrom(ByVal prefilter As String) As String
         Dim gross As String = StorefrontEffectivePriceSqlBuilder.BuildEffectiveGrossExpression("vsuperarticoli.Prezzo",
             "vsuperarticoli.PrezzoIvato", "vsuperarticoli.IdIvaRC", "vsuperarticoli.ValoreIvaRC",
             "?ksRcEnabled", "?ksHasVatOverride", "?ksVatOverride")
@@ -217,6 +227,8 @@ Public NotInheritable Class SearchSuggestCommercialSupport
             " AND (?suggestVariants=1 OR COALESCE(vsuperarticoli.TCId,-1)<=0)" &
             " AND (COALESCE(vsuperarticoli.TCId,-1)<=0 OR EXISTS(SELECT 1 FROM articoli_tagliecolori valid_tc" &
             " WHERE valid_tc.id=vsuperarticoli.TCId AND valid_tc.ArticoliId=vsuperarticoli.id))" &
+            If(String.IsNullOrEmpty(prefilter), "", " AND vsuperarticoli.id IN (SELECT " & PrefilterAlias & ".id FROM vsuperarticoli " & PrefilterAlias &
+                " WHERE " & PrefilterAlias & ".NListino=?promoListino AND " & prefilter & ")") &
             ") normalized) v WHERE 1=1" &
             " AND v.SuggestPrice>0 "
     End Function
