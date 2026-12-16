@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PDP-VISITS-ASYNC-1A — 16/12/2026 — RUNTIME (scheda prodotto, contatore delle visite)
+
+**Esito: A (SOURCE). Livello M.** Il PO: «Visite e simili». Alla prima visita di un articolo nella sessione la scheda aspettava `UPDATE articoli SET Visite` + `SELECT` (62-79 ms sul LAB, o tutto un eventuale lock sulla riga). Ora lo stesso UPDATE gira in `HostingBackgroundQueue` (metodo `Shared`, solo id e stringa di connessione, timeout 5 s, al massimo 16 in coda, oltre si scarta con una riga di log al minuto); la pagina mostra le visite lette + 1; marcatore di sessione solo dopo l'accodamento. LAB: prima visita 20150 0,31-0,33 -> 0,24 s.
+
+**Revisioni.** ChatGPT (xhigh): eccezioni prima dell'accodamento, oracolo della non-attesa, saturazione, ricarica che mostra N (BLOCCANTI); Opus: accolti i primi tre (L09 con i tempi del lock letti da MySQL contro il falso verde), la ricarica entro ~70 ms dichiarata come limite; corretti due fatti (anche `aggiungi.aspx.vb` incrementa; i companion escludono solo id+TCid). Gate di certezza: PASS.
+
+**Prove e limiti.** `Tools/Test-PdpVisitsAsync.ps1` (gate CI senza LAB): S01-S10 sorgente, L01-L10 LAB (N+1 mostrato e scritto, nessun doppio incremento, prefetch escluso, riga bloccata: risposta dentro la finestra del lock); visto rosso sulla stable; 5 mutazioni rosse. Limiti: riciclo dell'app o coda piena perdono incrementi; i «simili» sulle categorie grandi restano (piano di MySQL guidato da `marche`, task successivo).
 ## KS-RELEASE-SERVER-PACK-1A — 16/12/2026 — DOCS (preparazione della pubblicazione sul server)
 
 **Esito: A (preparazione); pubblicato NO.** Il PO: «Prepara la pubblicazione sul server». Lo stato del server non e noto (pubblicazioni parziali): pacchetto completo della stable `04b390b6` (1.447 file) che sul server prima prova (copia temporanea compilata, sito non toccato), poi copia con backup e diario, e annulla.

@@ -2125,6 +2125,14 @@ Partial Class articolo
         Return info
     End Function
 
+    ' SITE-PDP-VISITS-ASYNC-1A: l'UPDATE del contatore (identico a prima) parte fuori dalla richiesta, cosi il cliente non aspetta il
+    ' commit (62-79 ms sul LAB) ne un eventuale lock sulla riga. La pagina mostra le visite lette con la riga + 1. Marcatore di sessione e
+    ' valore mostrato solo dopo un accodamento riuscito; oltre MaximumPendingVisitUpdates lavori in coda l'incremento si scarta (dato
+    ' informativo, nessun esaurimento del pool di connessioni con i crawler). Un riciclo dell'applicazione puo perdere un incremento.
+    Private Const MaximumPendingVisitUpdates As Integer = 16
+    Private Shared _pendingVisitUpdates As Integer
+    Private Shared _lastVisitDropLogTicks As Long
+
     Private Sub IncrementVisitsForSession(row As DataRow)
         If row Is Nothing OrElse IsPostBack OrElse Request Is Nothing OrElse
            Not String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) Then Return
@@ -2136,26 +2144,64 @@ Partial Class articolo
         If visited Is Nothing Then visited = New HashSet(Of Integer)()
         If visited.Contains(_id) Then Return
 
+        Dim reserved As Boolean = False
+        Dim queued As Boolean = False
         Try
-            Dim currentVisits As Integer = 0
-            Using cn As New MySqlConnection(GetConnectionString())
-                cn.Open()
-                Using updateCommand As New MySqlCommand("UPDATE articoli SET Visite = COALESCE(Visite, 0) + 1 WHERE id = @id", cn)
-                    updateCommand.Parameters.Add("@id", MySqlDbType.Int32).Value = _id
-                    If updateCommand.ExecuteNonQuery() <= 0 Then Return
-                End Using
+            If System.Threading.Interlocked.Increment(_pendingVisitUpdates) > MaximumPendingVisitUpdates Then
+                System.Threading.Interlocked.Decrement(_pendingVisitUpdates)
+                LogVisitUpdateDropped()
+                Return
+            End If
+            reserved = True
 
-                Using readCommand As New MySqlCommand("SELECT COALESCE(Visite, 0) FROM articoli WHERE id = @id LIMIT 1", cn)
-                    readCommand.Parameters.Add("@id", MySqlDbType.Int32).Value = _id
-                    currentVisits = Convert.ToInt32(readCommand.ExecuteScalar(), CultureInfo.InvariantCulture)
-                End Using
-            End Using
+            Dim articleId As Integer = _id
+            Dim connectionString As String = GetConnectionString()
+            Dim queue As New HostingBackgroundQueue()
+            queue.Enqueue(Sub() RunVisitUpdate(articleId, connectionString))
+            queued = True
 
             visited.Add(_id)
             Session(sessionKey) = visited
-            If row.Table IsNot Nothing AndAlso row.Table.Columns.Contains("Visite") Then row("Visite") = currentVisits
+            If row.Table IsNot Nothing AndAlso row.Table.Columns.Contains("Visite") Then
+                Dim readVisits As Integer = GetRowInt(row, "Visite", 0)
+                Dim shownVisits As Integer = If(readVisits < Integer.MaxValue, readVisits + 1, readVisits)
+                row("Visite") = shownVisits
+            End If
         Catch ex As Exception
-            KeepStoreLog.Error("articolo.aspx", "Errore incremento visite PDP (id=" & _id.ToString() & ")", ex, HttpContext.Current)
+            If reserved AndAlso Not queued Then System.Threading.Interlocked.Decrement(_pendingVisitUpdates)
+            KeepStoreLog.Error("articolo.aspx", "Accodamento visite PDP non riuscito (id=" & _id.ToString(CultureInfo.InvariantCulture) & "). Error type: " & ex.GetType().Name & ".", Nothing, HttpContext.Current)
+        End Try
+    End Sub
+
+    ' Gira nella coda di ASP.NET: solo i valori ricevuti, nessun oggetto della richiesta o della pagina.
+    Private Shared Sub RunVisitUpdate(articleId As Integer, connectionString As String)
+        Try
+            Using cn As New MySqlConnection(connectionString)
+                cn.Open()
+                Using updateCommand As New MySqlCommand("UPDATE articoli SET Visite = COALESCE(Visite, 0) + 1 WHERE id = @id", cn)
+                    updateCommand.CommandTimeout = 5
+                    updateCommand.Parameters.Add("@id", MySqlDbType.Int32).Value = articleId
+                    updateCommand.ExecuteNonQuery()
+                End Using
+            End Using
+        Catch ex As Exception
+            Try
+                KeepStoreLog.Error("articolo.aspx", "Errore incremento visite PDP (id=" & articleId.ToString(CultureInfo.InvariantCulture) & "). Error type: " & ex.GetType().Name & ".", Nothing, Nothing)
+            Catch
+            End Try
+        Finally
+            System.Threading.Interlocked.Decrement(_pendingVisitUpdates)
+        End Try
+    End Sub
+
+    Private Shared Sub LogVisitUpdateDropped()
+        Dim nowTicks As Long = DateTime.UtcNow.Ticks
+        Dim lastTicks As Long = System.Threading.Interlocked.Read(_lastVisitDropLogTicks)
+        If nowTicks - lastTicks < TimeSpan.TicksPerMinute Then Return
+        If System.Threading.Interlocked.CompareExchange(_lastVisitDropLogTicks, nowTicks, lastTicks) <> lastTicks Then Return
+        Try
+            KeepStoreLog.Info("articolo.aspx", "Incremento visite PDP scartato: oltre " & MaximumPendingVisitUpdates.ToString(CultureInfo.InvariantCulture) & " aggiornamenti in coda.", Nothing)
+        Catch
         End Try
     End Sub
 
