@@ -39,7 +39,7 @@ Public NotInheritable Class PayPalPayFirstOrderEmail
                     Log("result=failed phase=" & emailPhase & " code=ORDER_EMAIL_ACCOUNT_SCOPE_INVALID", companyId, documentId)
                     Return False
                 End If
-                Dim inputs As OrderConfirmationEmailInputs = LoadInputs(conn, attempt)
+                Dim inputs As OrderConfirmationEmailInputs = LoadInputs(conn, attempt.LoginId, attempt.DocumentiId, attempt.AziendeId, attempt.UtentiId)
                 If inputs Is Nothing Then
                     Log("result=failed phase=" & emailPhase & " code=ORDER_EMAIL_COMPANY_SITE_MISSING", companyId, documentId)
                     Return False
@@ -61,18 +61,19 @@ Public NotInheritable Class PayPalPayFirstOrderEmail
         End Try
     End Function
 
-    ' Ingressi dal documento e dall'account; il modo IVA con la stessa regola di Page.master.
-    Private Shared Function LoadInputs(ByVal conn As MySqlConnection, ByVal attempt As PayPalAttemptRecord) As OrderConfirmationEmailInputs
+    ' Ingressi dal documento e dall'account; il modo IVA con la stessa regola di Page.master. La usa anche la carta (BANCASELLA-EMAIL-AFTER-PAYMENT-1A).
+    Public Shared Function LoadInputs(ByVal conn As MySqlConnection, ByVal loginId As Long, ByVal documentId As Integer,
+                                      ByVal companyId As Integer, ByVal utentiId As Long) As OrderConfirmationEmailInputs
         ' Senza il sito dell'azienda i collegamenti userebbero l'indirizzo della richiesta, che puo essere di un'altra azienda: non si invia.
         Const sql As String =
             "SELECT COALESCE(d.UtentiIndirizziId,0) AS IndirizzoId, a.IvaTipo AS IvaAzienda, v.IvaTipo AS IvaAccount " &
             "FROM documenti d INNER JOIN aziende a ON a.id=d.AziendeId INNER JOIN vlogin v ON v.id=?loginId AND v.AziendeID=d.AziendeId " &
             "WHERE d.Id=?id AND d.AziendeId=?aziendaId AND d.UtentiId=?utentiId AND (COALESCE(a.URL1,'')<>'' OR COALESCE(a.URL2,'')<>'') LIMIT 1"
         Using command As New MySqlCommand(sql, conn)
-            command.Parameters.Add("?loginId", MySqlDbType.Int64).Value = attempt.LoginId
-            command.Parameters.Add("?id", MySqlDbType.Int32).Value = attempt.DocumentiId
-            command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = attempt.AziendeId
-            command.Parameters.Add("?utentiId", MySqlDbType.Int64).Value = attempt.UtentiId
+            command.Parameters.Add("?loginId", MySqlDbType.Int64).Value = loginId
+            command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
+            command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = companyId
+            command.Parameters.Add("?utentiId", MySqlDbType.Int64).Value = utentiId
             Using reader As MySqlDataReader = command.ExecuteReader()
                 If Not reader.Read() Then Return Nothing
                 Dim addressId As Integer = Convert.ToInt32(reader("IndirizzoId"), CultureInfo.InvariantCulture)
@@ -81,7 +82,7 @@ Public NotInheritable Class PayPalPayFirstOrderEmail
                     .FromDocument = True,
                     .IvaTipo = CInt(StorefrontPriceDisplayContextProvider.ResolveDisplayMode(reader("IvaAccount"), tenantMode)),
                     .AddressId = If(addressId > 0, CObj(addressId), Nothing),
-                    .AddressUtentiId = attempt.UtentiId
+                    .AddressUtentiId = utentiId
                 }
             End Using
         End Using

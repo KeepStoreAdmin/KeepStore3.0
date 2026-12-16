@@ -1103,6 +1103,8 @@ CheckoutFailureRecoveryService.TracePhase(
                 ' PAYMENT-PAY-FIRST-BY-FLAG-1A: il flag del metodo decide. Qui arrivano solo le creazioni nuove (i replay completati sono gia riconciliati sopra) e non
                 ' c'e nessuna chiamata HTTP. Lettura autorevole per id e azienda: errore = rifiuto; valori diversi dalla bozza = nuova conferma; flag 0 su un metodo
                 ' per cui il sito non sa pagare prima = nessun documento. Con un tentativo PayPal gia autorizzato (payFirst) la bozza e gia eseguita nella forma piu stretta.
+                ' BANCASELLA-EMAIL-AFTER-PAYMENT-1A: carta con InviaEmailOrdinePrimaPagamento = 0 = nessuna conferma adesso, la invia la notifica della banca.
+                Dim deferCardEmail As Boolean = False
                 If Not payFirst Then
                     Dim paymentPolicy As PaymentPolicySnapshot = Nothing
                     Dim paymentPolicyRead As Boolean = KeepStoreOrderBeforePaymentPolicy.TryRead(conn, Nothing, orderIdentity.CompanyId, checkoutDraft.PaymentMethodId, paymentPolicy)
@@ -1116,6 +1118,9 @@ CheckoutFailureRecoveryService.TracePhase(
                         DispatchDurableCheckoutFailure(checkoutRequestId, paymentPolicyReason, "ValidatePaymentPolicy")
                         Exit Sub
                     End If
+                    deferCardEmail = KeepStoreCardOrderEmailPolicy.DefersConfirmation(
+                        paymentPolicy.OnLine, paymentPolicy.SendEmailBeforePayment, checkoutDraft.TipoDocumentiId,
+                        PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session("Coupon_Codice_Controllo"), CultureInfo.InvariantCulture), GetSessionInt("Coupon_idArticolo", 0)))
                 End If
 
                 Dim currentCommercialProfile As String = CheckoutDraftService.ComputeCommercialProfileFingerprint(
@@ -1515,6 +1520,9 @@ CheckoutFailureRecoveryService.TracePhase(
                     ' L'e-mail dell'ordine parte SOLO dopo l'incasso COMPLETED (ramo pf), mai prima.
                     CheckoutFailureRecoveryService.TracePhase(
                         HttpContext.Current, checkoutRequestId, "19-order-email", "deferred-until-paid")
+                ElseIf deferCardEmail Then
+                    CheckoutFailureRecoveryService.TracePhase(
+                        HttpContext.Current, checkoutRequestId, "19-order-email", "deferred-until-paid")
                 ElseIf (If(TryCast(Session("Coupon_Codice_Controllo"), String), "")) = "" Then
                     CheckoutFailureRecoveryService.TracePhase(
                         HttpContext.Current, checkoutRequestId, "19-order-email", "entered")
@@ -1524,7 +1532,7 @@ CheckoutFailureRecoveryService.TracePhase(
                         HttpContext.Current, checkoutRequestId, "19-order-email", "entered")
                     orderEmailSent = SendEmail(NumDoc, Documento, id, If(TryCast(Session("NoteDocumento"), String), ""), orderIdentity)
                 End If
-                If Not payFirst Then CheckoutFailureRecoveryService.TracePhase(
+                If Not payFirst AndAlso Not deferCardEmail Then CheckoutFailureRecoveryService.TracePhase(
                     HttpContext.Current, checkoutRequestId, "19-order-email", If(orderEmailSent, "completed", "failed"))
 
                 ' Reset session ordine

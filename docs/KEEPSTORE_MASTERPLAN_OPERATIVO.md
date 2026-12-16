@@ -9272,4 +9272,16 @@ Il contratto operativo per Enzo resta `BOZZA TECNICA` in `docs/MULTIPROVIDER_TEN
 
 **Revisioni.** ChatGPT xhigh e revisore Claude Opus eseguite. Accolti: «Paga adesso» da escludere (doppio addebito), solo metodo carta, secondo negozio con ruolo, identificativo della transazione da salvare. Scartato per ora il negozio unico con incasso automatico a un giorno (se il recupero non gira si addebita senza ordine). Gate: STOP B per l'implementazione.
 
-**Residuo (NON AVVIATO).** Quattro domande a Banca Sella e una decisione del PO sull'ordine non pagato (sezioni 6 e 7 del progetto). Deciso dal PO il 16/12: cliente che paga e non torna sul sito = nessun ordine, autorizzazione annullata. CONSEGNA SERVER SOSPESA.
+**Residuo (NON AVVIATO).** Quattro domande a Banca Sella (sezione 6 del progetto). Deciso dal PO il 16/12 (sezione 7): cliente che paga e non torna sul sito = nessun ordine, autorizzazione annullata; accettato il raro ordine non pagato da annullare a mano. Documentazione della banca letta il 16/12: autorizzazione separata configurabile per negozio, fino a 25 giorni, con annullo o incasso alla scadenza (sezione 2); non provata sul gateway. Risposta della banca (16/12, sezione 6): negozio di oggi contestuale, secondo codice possibile, S2S da richiedere, Visa 7 giorni e American Express 2; mancano i costi. CONSEGNA SERVER SOSPESA.
+
+## BANCASELLA-EMAIL-AFTER-PAYMENT-1A — 16/12/2026 — SOURCE (carta: conferma d'ordine solo a pagamento riuscito)
+
+**Esito: A (SOURCE). Livello L.** Scelta del PO dopo «troppo complesso e costoso»: con `InviaEmailOrdinePrimaPagamento=0` sulla carta la conferma (cliente e copia negozio) parte una volta, sulla transizione a pagato. Con 1 (predefinito) nulla cambia; il pay-first Banca Sella e sospeso.
+
+**Fatti.** La notifica della banca segnava gia il pagamento e non inviava nulla; il campo era letto e mai usato; non e in nessuna maschera del gestionale (si imposta con script dati protetto).
+
+**Revisioni.** ChatGPT xhigh e Claude Opus: accolti invio solo su MarkPaid (non sugli incassi da verificare) e scelta alla creazione indipendente dal lancio della carta; rimandato l'URL azienda con «//»; scartati flag in Evaluate e invio fuori richiesta. Gate PASS.
+
+**Prove.** `Tools/Test-BancaSellaEmailAfterPayment.ps1` rosso prima e verde dopo (9 controlli sul LAB, 6 mutazioni); script di attivazione provato sul LAB.
+
+**Limiti e residuo (NON AVVIATO).** Pagamento a mano o incasso anomalo senza e-mail; ordini gia aperti possono riceverne due; prima di attivare pubblicare BANCASELLA-ATTEMPTS-1A e verificare che la carta risulti pagata da sola. CONSEGNA SERVER SOSPESA.

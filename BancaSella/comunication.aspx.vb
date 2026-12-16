@@ -27,6 +27,8 @@ Partial Class BancaSella_comunication
             Dim fields As BancaSellaDecrypted = BancaSellaCallback.ReadFields(decryptedData)
             Dim decision As BancaSellaCallbackDecision = BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)
             BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("S2S", decision, fields))
+            ' BANCASELLA-EMAIL-AFTER-PAYMENT-1A: conferma d'ordine rinviata al pagamento (solo sulla transizione a pagato, non lancia mai).
+            KeepStoreCardOrderEmail.TrySendAfterPayment(connectionString, decision)
         Catch ex As Exception
             ' Solo il tipo e il messaggio dell'errore, mai lo stack ne i dati della richiesta.
             BancaSellaCallback.WriteLog(connectionString, ipClient, "Errore comunication -> " & ex.GetType().Name & ": " & BancaSellaCallback.SanitizeOutcome(ex.Message))
