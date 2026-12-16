@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PDP-COMPANION-INDEX-CACHE-1A — 16/12/2026 — RUNTIME (scheda prodotto, «Spesso acquistati insieme»)
+
+**Esito: A (SOURCE). Livello L.** Il PO: «Sì, procedi» sull'indice tenuto fra le richieste. Misurato: a ogni scheda `GetCompanionTextIndex` leggeva `vsuperarticoli` del listino (81 ms nella pagina). La cache con impronta e stata **scartata**: ChatGPT ha dimostrato falsi uguali del CRC32 e una codifica ambigua; un'impronta robusta costa 28-47 ms contro i 50 della lettura semplice. Ora il testo si legge da `articoli` abilitati + variante del magazzino 1 (stesso abbinamento della vista, senza listino ne abilitazioni di marca e gerarchia: sovrainsieme), righe aggiunte una a una (`DataTable.Load` fondeva le varianti con lo stesso id). Indice 81 -> 50 ms; schede 19895 0,22 -> 0,18 s, 18703 0,33 -> 0,28 s, 20150 0,27 -> 0,23 s.
+
+**Revisioni.** ChatGPT (xhigh): impronta non sicura, transazione, oracolo (BLOCCANTI sulla cache, accolti scartando la cache); Opus sul piano ridotto: sovrainsieme confermato, oracolo mancante (BLOCCANTE, accolto con S13 e L07), candidati e soglia 1000, legame con la vista, commenti. Gate di certezza: PASS.
+
+**Prove e limiti.** `Test-PdpCompanionSearch`: S13/S14 rossi sulla stable; L07 misura per ogni listino le righe della vista senza riga uguale nell'indice (0 su tutti); 33 schede uguali; candidati massimi 431 (colore), mai oltre 1000; 5 mutazioni rosse. Limiti: LAB senza varianti; l'indice resta sovrainsieme solo finche la vista abbina la variante dal magazzino 1 (L07 lo controlla).
+
 ## SITE-PDP-SIMILAR-QUERY-1A — 16/12/2026 — RUNTIME (scheda prodotto, articoli simili e ripieghi)
 
 **Esito: A (SOURCE). Livello L** (i ripieghi alimentano «Acquista tutti» e il carrello del gruppo). Il PO: «Simili». Le 6 query dei simili e dei ripieghi di compatibili/collegati filtravano `vsuperarticoli` per categoria, tipologia o marca: MySQL partiva dalla tabella `marche` e leggeva tutti gli articoli. Ora `SimilarGroupSql` legge il gruppo da `(SELECT DISTINCT id FROM articoli ...) c JOIN vsuperarticoli` (il `DISTINCT` impedisce la fusione: senza, 60 ms); stessa vista, listino, ordine e limite. LAB: schede 17378 0,35 -> 0,28 s, 21154 0,42 -> 0,29 s, 18703 0,355 -> 0,29 s.

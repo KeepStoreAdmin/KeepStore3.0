@@ -963,7 +963,7 @@ Partial Class articolo
             Dim whereClause As String = BuildCompanionWhere(cmd, profile, mode, usedTokens)
             If String.IsNullOrWhiteSpace(whereClause) Then Exit Sub
 
-            ' SITE-PERF-2C4: per le passate a parole la stessa query gira solo sugli id che il testo del listino rende possibili
+            ' SITE-PERF-2C4: per le passate a parole la stessa query gira solo sugli id che il testo degli articoli rende possibili
             ' (sovrainsieme del LIKE, PdpCompanionTextIndex); il WHERE con i LIKE resta. Nessun candidato = nessuna riga anche
             ' per la query; lettura fallita o troppi candidati = la query di prima su tutto il listino.
             Dim candidateFilter As String = String.Empty
@@ -1017,24 +1017,36 @@ Partial Class articolo
         End Using
     End Sub
 
-    ' SITE-PERF-2C4: id, codice, descrizioni e testo della variante delle righe del listino, con gli stessi JOIN della query.
+    ' SITE-PERF-2C4: id, codice, descrizioni e testo della variante delle righe che la query delle passate a parole puo trovare.
+    ' SITE-PDP-COMPANION-INDEX-CACHE-1A: il testo si legge dagli articoli abilitati con la loro variante del magazzino 1 (stesso
+    ' abbinamento della vista vsuperarticoli), non dalla vista: 81 -> 50 ms sul LAB. E un SOVRAINSIEME delle righe della vista di
+    ' ogni listino (toglie solo listino e abilitazioni di marca e gerarchia): righe in piu = candidati in piu, che la query vera
+    ' sulla vista scarta. Deve restare sovrainsieme di vsuperarticoli: Test-PdpCompanionSearch L07 lo misura per ogni listino.
+    ' Righe aggiunte una a una senza chiave: DataTable.Load prenderebbe la chiave da id e fonderebbe le varianti dello stesso
+    ' articolo (testo di una sola variante). Letto una volta per richiesta, nessuna cache fra richieste.
     Private Function GetCompanionTextIndex(conn As MySqlConnection) As PdpCompanionTextIndex
         If _companionTextIndexLoaded Then Return _companionTextIndex
         _companionTextIndexLoaded = True
         _companionTextIndex = Nothing
         Try
             Dim table As New DataTable()
+            For Each columnName As String In New String() {"id", "Codice", "Descrizione1", "Descrizione2", "ColoreDescrizione", "TagliaDescrizione", "Barcode"}
+                table.Columns.Add(columnName, GetType(Object))
+            Next
             Using cmd As New MySqlCommand(
-                "SELECT v.id, v.Codice, v.Descrizione1, v.Descrizione2, cl.Descrizione AS ColoreDescrizione, " &
+                "SELECT a.id, a.Codice, a.Descrizione1, a.Descrizione2, cl.Descrizione AS ColoreDescrizione, " &
                 "tg.Descrizione AS TagliaDescrizione, atc.Barcode " &
-                "FROM vsuperarticoli v " &
-                "LEFT JOIN articoli_tagliecolori atc ON atc.id=v.TCid " &
+                "FROM articoli a " &
+                "LEFT JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 " &
+                "LEFT JOIN articoli_tagliecolori atc ON atc.id=g.TCid " &
                 "LEFT JOIN taglie tg ON tg.id=atc.TagliaId " &
                 "LEFT JOIN colori cl ON cl.id=atc.ColoreId " &
-                "WHERE v.NListino=?n", conn)
-                cmd.Parameters.AddWithValue("?n", _listino)
+                "WHERE a.Abilitato=1", conn)
                 Using reader As MySqlDataReader = cmd.ExecuteReader()
-                    table.Load(reader)
+                    While reader.Read()
+                        table.Rows.Add(reader("id"), reader("Codice"), reader("Descrizione1"), reader("Descrizione2"),
+                                       reader("ColoreDescrizione"), reader("TagliaDescrizione"), reader("Barcode"))
+                    End While
                 End Using
             End Using
             _companionTextIndex = New PdpCompanionTextIndex(table)

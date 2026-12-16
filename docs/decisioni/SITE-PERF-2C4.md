@@ -28,3 +28,5 @@ scelte usate: livello M | ChatGPT xhigh | revisore Opus | esecutore Opus 5.5. Re
 ## Esito
 
 A, SOURCE (12/12/2026). Test-PdpCompanionSearch rosso sulla stable 62b2c057 (U00, S01-S08, L04), verde dopo; 6 mutazioni rosse (non ASCII, forma compatta, descrizioni nella passata code, filtro `v.id IN`, WHERE LIKE, catch locale). LAB con fotografia della stable e visite ripristinate: 21 schede uguali; id 21733 0,88 -> 0,34-0,38 s, id 19895 0,45 -> 0,30 s; candidati 6-148 per passata, lettura dell'elenco ~95 ms. Correlati: Test-PdpBundleTotal, Test-PdpBundlePriceGap verdi. Non pubblicato: file `App_Code/PdpCompanionTextIndex.vb` (nuovo), `articolo.aspx.vb`.
+
+**Nota SITE-PDP-COMPANION-INDEX-CACHE-1A (16/12/2026).** La cache fra richieste resta scartata (impronta CRC32 con falsi uguali, impronta robusta 28-47 ms). Il testo dell'indice si legge ora dagli articoli abilitati con la variante del magazzino 1 (sovrainsieme delle righe della vista di ogni listino, 81 -> 50 ms); deve restare un sovrainsieme di `vsuperarticoli`: `Test-PdpCompanionSearch` L07 lo misura.

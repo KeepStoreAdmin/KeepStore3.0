@@ -6,7 +6,7 @@ Imports System.Collections.Generic
 Imports System.Data
 Imports System.Text
 
-' SITE-PERF-2C4: testo del listino per le passate "code" e "description" di "Spesso acquistati insieme" (articolo.aspx.vb).
+' SITE-PERF-2C4: testo degli articoli abilitati (sovrainsieme delle righe della vista del listino, SITE-PDP-COMPANION-INDEX-CACHE-1A) per le passate "code" e "description" di "Spesso acquistati insieme" (articolo.aspx.vb).
 ' Trova in memoria gli id candidati, SEMPRE un sovrainsieme del LIKE di MySQL usato dalla query (UPPER(COALESCE(campo,'')) LIKE
 ' '%PAROLA%' e la forma senza '-' e ' '): per ogni campo si tengono solo A-Z e 0-9 (togliere caratteri aggiunge corrispondenze,
 ' non ne toglie) e un campo con un carattere oltre 0x7F nel testo ORIGINALE rende la riga sempre candidata (la collazione del

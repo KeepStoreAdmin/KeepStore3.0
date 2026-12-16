@@ -1,6 +1,6 @@
 # SITE-PERF-2C4: product page, "Spesso acquistati insieme". The "code" and "description" passes no longer run up to 100 LIKE
-# expressions over the whole price list: a light text index of the price list (cached, key database + company + price list)
-# read at most once per request (no cache between requests) finds the candidate ids in memory (always a SUPERSET of the SQL
+# expressions over the whole price list: a light text index (enabled articles with their warehouse-1 variant, a SUPERSET of the
+# view rows of every price list, SITE-PDP-COMPANION-INDEX-CACHE-1A) read at most once per request (no cache between requests) finds the candidate ids in memory (always a SUPERSET of the SQL
 # LIKE: any row with a non-ASCII character in a searched field is a candidate), then the SAME query of before runs only on
 # those ids; a failed load or too many candidates = the query of before. The "code" pass searches code AND descriptions.
 # Parts: (1) unit test of App_Code/PdpCompanionTextIndex.vb compiled alone; (2) static checks on articolo.aspx.vb;
@@ -117,6 +117,12 @@ End Class
     Check ((([regex]::Matches($body, 'FindCandidateIds\(')).Count -eq 2) -and $body -notmatch '"taglia"') 'S11 size pass never uses the index'
     $lc = $pdp.IndexOf('Private Function LoadCompanionProducts'); $lcb = if ($lc -ge 0) { $pdp.Substring($lc, $pdp.IndexOf("`r`n    End Function`r`n", $lc) - $lc) } else { '' }
     Check ((([regex]::Matches($lcb, 'ScoreCompanion\(')).Count -eq 1) -and $lcb -match 'For Each candidate As RelatedItem In results\s+scores\(candidate\) = ScoreCompanion\(profile, candidate\)\s+Next' -and $lcb -match 'scores\(a\)' -and $lcb -match 'If scores\(item\) <= 0 Then Continue For') 'S12 one ScoreCompanion per candidate, sort and filter read the dictionary'
+    # SITE-PDP-COMPANION-INDEX-CACHE-1A: the index reads enabled articles + warehouse-1 variant (superset of the view), rows added one by one.
+    Check ($qs -match [regex]::Escape('"FROM articoli a " &') -and $qs -match [regex]::Escape('"LEFT JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 " &') -and
+           $qs -match [regex]::Escape('"LEFT JOIN articoli_tagliecolori atc ON atc.id=g.TCid " &') -and $qs -match [regex]::Escape('"WHERE a.Abilitato=1", conn)') -and
+           $qs -notmatch 'vsuperarticoli|NListino|marche|INNER JOIN|JOIN articoli_giacenze g ON g\.ArticoliId=a\.id "' -and
+           $qs -match [regex]::Escape('"SELECT a.id, a.Codice, a.Descrizione1, a.Descrizione2, cl.Descrizione AS ColoreDescrizione, " &')) 'S13 the index text comes from enabled articles with their warehouse-1 variant (LEFT JOIN, no price list or other filter)'
+    Check ($qs -notmatch '\.Load\(' -and $qs -match 'table\.Columns\.Add\(columnName, GetType\(Object\)\)' -and $qs -match 'While reader\.Read\(\)\s+table\.Rows\.Add\(reader\("id"\)') 'S14 rows added one by one, no key inferred (variants of the same article are kept)'
 }
 
 # ---------- (3) LAB ----------
@@ -157,6 +163,22 @@ if ($SnapshotFile -or ($Lab -and $BaselineFile)) {
             $res[$sid] = (($hrefs -join ' ') + ' || ' + $text)
         }
         return $res
+    }
+    if ($BaselineFile) {
+        # L07 (SITE-PDP-COMPANION-INDEX-CACHE-1A): the FROM/WHERE of GetCompanionTextIndex, taken from the source, must have for
+        # every view row of every price list a row with the same id, variant and text (superset), otherwise a companion is lost.
+        $pdpL = Read-Src 'articolo.aspx.vb'; $qL = $pdpL.IndexOf('Private Function GetCompanionTextIndex')
+        $qsL = if ($qL -ge 0) { $pdpL.Substring($qL, $pdpL.IndexOf('End Function', $qL) - $qL) } else { '' }
+        $sqlL = (@([regex]::Matches($qsL, '"((?:FROM|LEFT|INNER|JOIN|WHERE|AND|OR)\b[^"]*)"') | ForEach-Object { $_.Groups[1].Value }) -join '')
+        Check ($sqlL -match '^FROM articoli a ' -and $sqlL -match 'WHERE ') 'L07a index FROM/WHERE read from the source'
+        if ($sqlL -match '^FROM articoli a ') {
+            $o = Invoke-LabSql ("SELECT CONCAT('ksm=', GROUP_CONCAT(CONCAT(IFNULL(x.NListino,'N'), ':', x.r, ':', x.m) ORDER BY x.NListino)) FROM (SELECT v.NListino, COUNT(*) r, SUM(NOT EXISTS (SELECT 1 " + $sqlL +
+                " AND a.id=v.id AND g.TCid <=> v.TCid AND a.Codice <=> v.Codice AND a.Descrizione1 <=> v.Descrizione1 AND a.Descrizione2 <=> v.Descrizione2)) m FROM vsuperarticoli v GROUP BY v.NListino) x;")
+            $m = (($o | Where-Object { $_ -like 'ksm=*' }) -join '').Substring(4)
+            Write-Host ('  view rows without an index row, per price list (listino:rows:missing): ' + $m)
+            $parts = @($m.Split(','))
+            Check ($parts.Count -ge 2 -and @($parts | Where-Object { $_.Split(':')[2] -ne '0' }).Count -eq 0) 'L07 index rows are a superset of the view rows of every price list (id, variant, text)'
+        }
     }
     [void](Get-Page '/articolo.aspx?id=21733'); [void](Get-Page '/articolo.aspx?id=21733')
     $snap = [ordered]@{}
