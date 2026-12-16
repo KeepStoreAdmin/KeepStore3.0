@@ -27,14 +27,15 @@ function Count-Of([string]$text, [string]$needle) { return ([regex]::Matches($te
 
 # 1. Sorgente.
 $vb = Read-Repo 'articoli.aspx.vb'
-$premium = 'scoreBuilder.Append(" + (CASE WHEN ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1 THEN 600 ELSE 0 END)")'
+# SITE-SEARCH-LEARNING-1A: il premio sta nella parte variabile del punteggio (searchLiveScoreSql), aggiunta a scoreBuilder prima di SearchScore.
+$premium = '" + (CASE WHEN ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1 THEN 600 ELSE 0 END)"'
 $sort = 'sortSql &= " ORDER BY (ROUND(Giacenza-Impegnata,5)>=1) DESC, InOfferta DESC, (Giacenza-Impegnata) DESC, id DESC"'
 Add-Check ((Count-Of $vb $premium) -eq 1) 'S01 premio di 600 sul netto da 1 pezzo'
 Add-Check (-not $vb.Contains('COALESCE(Disponibilita,0)>0')) 'S02 premio senza la colonna memorizzata'
 Add-Check ((Count-Of $vb $sort) -eq 1) 'S03 ordinamento Disponibilita: disponibili, offerte, piu pezzi, id'
 Add-Check (-not $vb.Contains('Disponibilita DESC')) 'S04 nessuna chiave sulla colonna memorizzata'
 $i = $vb.IndexOf($premium); $j = $vb.IndexOf('searchScoreSql = scoreBuilder.ToString() & " AS SearchScore"')
-Add-Check ($i -gt 0 -and $j -gt $i -and ($j - $i) -lt 800) 'S05 premio dentro SearchScore (dopo i contributi per parola, mai fra le chiavi di testa)'
+Add-Check ($i -gt 0 -and $j -gt $i -and ($j - $i) -lt 800 -and $vb.Contains('scoreBuilder.Append(searchLiveScoreSql).Append(")")')) 'S05 premio dentro SearchScore (dopo i contributi per parola, mai fra le chiavi di testa)'
 
 # 2. LAB: HTTP reale da ospite.
 if ($Lab) {
