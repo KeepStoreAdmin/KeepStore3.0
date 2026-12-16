@@ -24,6 +24,13 @@
 
 **Limiti e residuo.** Parole molto frequenti e query di due lettere restano 2-3 s (join prezzo/promozioni sull'intero listino): task successivo NON AVVIATO, insieme a `articoli.aspx?q=` e scheda prodotto (~1 s). Ordine fra varianti a chiavi pari non deterministico come prima. LAB con carico concorrente. CONSEGNA SERVER SOSPESA.
 
+## GESTIONALE-CANALI-SOCIAL-ELIMINA-STATO-1A — 16/12/2026 — GESTIONALE (Canali social: esito di Elimina nella barra di stato)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello S. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `fe4b762`.** Scelta del PO: «Barra di stato». Via la finestra «Eliminazione completata»; la domanda prima di eliminare resta. Standard: punto 16b.
+**Revisioni.** ChatGPT xhigh: accolti il commit che non segnala errori (`CommitTrns` inghiotte l'eccezione), testo neutro per N=0, prove dopo Annulla, selezione mista e altre aziende. Claude Opus: confermato; accolta la rilettura `COUNT` dopo il commit (copre anche la riconnessione a meta), W3 piu stretto, run rosso del test completo; scartati notifica al lettore di schermo con testo identico e conteggio dei gia tolti; rimandato lo stesso difetto in Salva (correzione vera in `MSqlConnection`, classe comune).
+**Prove.** Banco sul LAB 331 su 331 (6 rossi prima); 5 mutazioni intercettate (finestra, esito fisso, conteggio, domanda, azzeramento); LAB identico.
+**Limiti.** Commit fallito non riproducibile sul banco (rilettura provata nel ramo riuscito); Salva conserva il difetto preesistente; 100 % DPI; efficace dopo merge di Enzo e release.
+
 ## GESTIONALE-CANALI-SOCIAL-MODIFICHE-1A — 16/12/2026 — GESTIONALE (Canali social: cosa salvi, griglia vuota, niente barra «Elemento»)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `c03ef4d`.** Scelte del PO su 5 proposte: barra «Elemento» via, modifiche visibili, griglia vuota che spiega; riga dei filtri invariata; tasti rapidi solo inventario. Standard: punto 16 dello stile delle maschere.
