@@ -31,6 +31,13 @@
 
 **Limiti e residuo.** Parole molto frequenti e query di due lettere restano 2-3 s (join prezzo/promozioni sull'intero listino): task successivo NON AVVIATO, insieme a `articoli.aspx?q=` e scheda prodotto (~1 s). Ordine fra varianti a chiavi pari non deterministico come prima. LAB con carico concorrente. CONSEGNA SERVER SOSPESA.
 
+## GESTIONALE-CANALI-SOCIAL-SALVA-CONFERMA-1A — 16/12/2026 — GESTIONALE (Canali social: «Salvato» solo se il database ha salvato)
+
+**Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello M. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `3e8caac`.** Decisione del PO: «Sì, correggi Salva». Difetto riprodotto sul LAB: commit non avvenuto, barra «Salvato alle», database invariato. Standard: punto 16b.
+**Revisioni.** ChatGPT xhigh: accolti rilettura insufficiente sulla stessa sessione (caso C), oracolo su tutto Salva, testate e canali alterati separatamente, riconnessione a meta; scartate transazione propria della maschera (Opus: suffisso sslmode di `ApriConnessione` rifiutato dal LAB, nessun precedente, rilettura comunque necessaria) e `COMMIT` SQL. Claude Opus: accolti `ROLLBACK` dopo `CommitTrns`, confronto tipizzato, esito solo dopo la conferma, barriera `FOR UPDATE` per far fallire davvero il commit; rimandata la correzione di `MSqlConnection` (classe comune, con Enzo).
+**Prove.** Banco sul LAB 344 su 344 (6 rossi prima); 5 mutazioni intercettate (conferma sempre vera, confronto senza maiuscole, canali non annotati, esito prima della conferma, senza `ROLLBACK`); LAB identico.
+**Limiti.** Riconnessione a meta segnalata ma non impedita (salvataggio parziale possibile) e non riprodotta sul banco; falso «non confermato» possibile con due salvataggi simultanei; efficace dopo merge di Enzo e release.
+
 ## GESTIONALE-CANALI-SOCIAL-ELIMINA-STATO-1A — 16/12/2026 — GESTIONALE (Canali social: esito di Elimina nella barra di stato)
 
 **Esito: A (SOURCE nel repository del gestionale, non rilasciato). Livello S. PR [KeepStoreAdmin/KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1), commit `fe4b762`.** Scelta del PO: «Barra di stato». Via la finestra «Eliminazione completata»; la domanda prima di eliminare resta. Standard: punto 16b.
