@@ -102,9 +102,39 @@ Public Module SearchSuggestCommercialContextHarness
         Return New SearchSuggestCommercialSupport(ctx, settings, AddressOf Query, AddressOf LoadBatch)
     End Function
 
+    ' SITE-SEARCH-SUGGEST-NARROW-1A: la SQL principale dei prodotti (con l'integrita), non la lettura dei testi che la segue.
+    Private Function LastProductSql() As String
+        For index As Integer = commands.Count - 1 To 0 Step -1
+            If Not commands(index).StartsWith("SELECT id, DescrizioneLunga, DescrizioneHTML FROM articoli") Then Return commands(index)
+        Next
+        Return String.Empty
+    End Function
+
+    Private Function LastProductCaptures() As IList(Of SearchSuggestParameter)
+        For index As Integer = commands.Count - 1 To 0 Step -1
+            If Not commands(index).StartsWith("SELECT id, DescrizioneLunga, DescrizioneHTML FROM articoli") Then Return captures(index)
+        Next
+        Return New List(Of SearchSuggestParameter)()
+    End Function
+
+    Private Function DescriptionTexts(ByVal sql As String) As DataTable
+        Dim source As DataTable = If(relationalRows, products)
+        Dim result As New DataTable()
+        result.Columns.Add("id", GetType(Object)) : result.Columns.Add("DescrizioneLunga", GetType(Object)) : result.Columns.Add("DescrizioneHTML", GetType(Object))
+        If source Is Nothing Then Return result
+        Dim ids As New HashSet(Of String)(Regex.Match(sql, "IN \(([0-9,]+)\)").Groups(1).Value.Split(","c))
+        For Each row As DataRow In source.Rows
+            If ids.Contains(Convert.ToString(row("id"))) Then
+                result.Rows.Add(row("id"), If(source.Columns.Contains("DescrizioneLunga"), row("DescrizioneLunga"), ""), If(source.Columns.Contains("DescrizioneHTML"), row("DescrizioneHTML"), ""))
+            End If
+        Next
+        Return result
+    End Function
+
     Private Function Query(ByVal sql As String, ByVal parameters As IList(Of SearchSuggestParameter)) As DataTable
         commands.Add(sql)
         captures.Add(parameters)
+        If sql.StartsWith("SELECT id, DescrizioneLunga, DescrizioneHTML FROM articoli WHERE id IN (") Then Return DescriptionTexts(sql)
         If sql.Contains("FROM vlogin") Then Return account
         If relationalRows IsNot Nothing Then Return RelationalQuery(sql, parameters)
         Return products.Copy()
@@ -237,11 +267,11 @@ Private Sub RunGuided(ByVal payloadPath As String)
                 Dim criteria = DirectCast(meta("criteria"), Dictionary(Of String, Object))
                 Dim targetList = If(authenticated, list + 3, list)
                 Assert(support.PriceContext.CompanyId = company AndAlso support.PriceContext.PriceListId = targetList, "guided authoritative company/list " & company & "/" & targetList)
-                Assert(Convert.ToInt32(captures.Last().First(Function(p) p.Name = "?promoListino").Value) = targetList, "guided SQL provenance with coincident prices")
+                Assert(Convert.ToInt32(LastProductCaptures().First(Function(p) p.Name = "?promoListino").Value) = targetList, "guided SQL provenance with coincident prices")
                 Assert(CStr(meta("displayLabel")) = support.PriceContext.DisplayLabel AndAlso meta.Count = 6, "guided fiscal label and bounded public metadata")
                 Assert(CInt(meta("returnedCount")) = 1 AndAlso CBool(meta("selectionLimited")) AndAlso CInt(meta("limit")) = 6, "guided subset count")
                 Assert(CStr(criteria("q")) = "SKU120" AndAlso CStr(criteria("pmax")) = "0", "guided exact effective criteria")
-                Assert(commands.Last().EndsWith(" LIMIT 6"), "guided limit without new candidate query")
+                Assert(LastProductSql().EndsWith(" LIMIT 6"), "guided limit without new candidate query")
                 result("ok") = True
                 samples.Add(New With {.scenario = "tenant" & company & If(authenticated, "-authenticated", "-anonymous"), .expectedList = targetList, .payload = result})
             Next
@@ -255,16 +285,16 @@ Private Sub RunGuided(ByVal payloadPath As String)
             Dim criteria = DirectCast(meta("criteria"), Dictionary(Of String, Object))
             Assert(CStr(output("query")) = literal AndAlso CStr(output("normalized_query")) = literal, "guided literal product words " & literal)
             Assert(CStr(criteria("pmin")) = "0" AndAlso CStr(criteria("pmax")) = "0" AndAlso Not CBool(criteria("disponibile")), "guided no inferred price/stock")
-            Assert(Not commands.Last().Contains("@maxPrice") AndAlso Not commands.Last().Contains("SuggestHasPromotion <> 0") AndAlso Not commands.Last().Contains("AND COALESCE(v.Ricondizionato"), "guided no implicit promotion/condition")
+            Assert(Not LastProductSql().Contains("@maxPrice") AndAlso Not LastProductSql().Contains("SuggestHasPromotion <> 0") AndAlso Not LastProductSql().Contains("AND COALESCE(v.Ricondizionato"), "guided no implicit promotion/condition")
             Assert(HttpUtility.ParseQueryString(New Uri("https://tenant1.invalid/" & CStr(output("catalogUrl"))).Query)("q") = literal, "guided catalog preserves query")
-            Assert(commands.Last().EndsWith(" LIMIT 6"), "guided direct call capped")
+            Assert(LastProductSql().EndsWith(" LIMIT 6"), "guided direct call capped")
         Next
         Dim explicitContext = Context(2, 10, False, "mode=guided&q=SKU120&st=7&pmin=121.995&pmax=122.005&disponibile=1&ordinamento=p_basso&limit=6")
         Dim explicitSupport = MakeSupport(explicitContext) : products = ProductRows(explicitSupport)
         Dim explicitPage = Endpoint(explicitSupport), explicitFilters = Invoke(explicitPage, "ReadFilters")
         Dim explicitResult = DirectCast(Invoke(explicitPage, "BuildSearchResult", "SKU120", explicitFilters, 6), Dictionary(Of String, Object))
-        Assert(commands.Last().Contains("PrezzoFinale ASC") AndAlso commands.Last().Contains(" AND ROUND(v.SuggestAvailable,5) >= 1"), "guided explicit ordering and availability use existing SQL")
-        Assert(captures.Last().Any(Function(p) p.Name = "@minPrice" AndAlso Convert.ToDecimal(p.Value) = 121.995D), "guided explicit exact decimal price boundary")
+        Assert(LastProductSql().Contains("PrezzoFinale ASC") AndAlso LastProductSql().Contains(" AND ROUND(v.SuggestAvailable,5) >= 1"), "guided explicit ordering and availability use existing SQL")
+        Assert(LastProductCaptures().Any(Function(p) p.Name = "@minPrice" AndAlso Convert.ToDecimal(p.Value) = 121.995D), "guided explicit exact decimal price boundary")
         Assert(CStr(explicitResult("catalogUrl")).Contains("pmax=122.005") AndAlso CStr(explicitResult("catalogUrl")).Contains("st=7"), "guided catalog filter continuity")
         products.Rows.Clear()
         Dim empty = DirectCast(Invoke(explicitPage, "BuildSearchResult", "SKU120", explicitFilters, 6), Dictionary(Of String, Object))
@@ -370,7 +400,7 @@ Private Sub RunGuided(ByVal payloadPath As String)
         ctx = Context(2, 10, False, New Uri(CStr(caller("url"))).Query.TrimStart("?"c))
         commercial = MakeSupport(ctx) : products = ProductRows(commercial)
         output = Result(commercial)
-        Dim filterPreserved As Boolean = commands.Last().Contains(" AND ROUND(v.SuggestAvailable,5) >= 1") AndAlso CStr(output("catalogUrl")).Contains("disponibile=1")
+        Dim filterPreserved As Boolean = LastProductSql().Contains(" AND ROUND(v.SuggestAvailable,5) >= 1") AndAlso CStr(output("catalogUrl")).Contains("disponibile=1")
         Assert(filterPreserved <> candidate, "F03 actual header canonical URL " & If(candidate, "reproduces lost availability", "preserves availability"))
 
         ctx = Context(2, 10) : commercial = MakeSupport(ctx)
@@ -418,7 +448,7 @@ Private Sub RunGuided(ByVal payloadPath As String)
                     For Each recent As Boolean In {False, True}
                         Dim output = Result(commercial, recent, 1)
                         Assert(CInt(output("total")) = expected, "F02 relational publication matrix " & Convert.ToString(publish) & "/" & enabled & "/" & list & "/recent=" & recent)
-                        Assert(commands.Last().Contains("COALESCE(vsuperarticoli.Export,0)<>0") AndAlso commands.Last().Contains("AS SuggestInvalidCount"), "F02 the single candidate query is publication scoped and carries the integrity window")
+                        Assert(LastProductSql().Contains("COALESCE(vsuperarticoli.Export,0)<>0") AndAlso LastProductSql().Contains("AS SuggestInvalidCount"), "F02 the single candidate query is publication scoped and carries the integrity window")
                     Next
                 Next
             Next
@@ -537,7 +567,7 @@ Private Sub RunGuided(ByVal payloadPath As String)
         Dim aiSupport = MakeSupport(aiContext)
         relationalRows = RawRows(aiSupport)
         Result(aiSupport, False, 8)
-        Dim aiSql As String = commands.Last()
+        Dim aiSql As String = LastProductSql()
         Assert(aiSql.Contains("AS SuggestInvalidCount") AndAlso aiSql.Contains(") >= "), "L04 AI threshold and integrity window live in the same single statement")
         Assert(commands.Where(Function(c) c.Contains("FROM (SELECT normalized.*")).Count() = 1, "L05 exactly one heavy candidate query per request (no separate verification COUNT)")
         Assert(Not commands.Any(Function(c) c.Contains("COUNT(*) AS InvalidCount")), "L05 the old verification statement is gone")
@@ -564,13 +594,13 @@ Private Sub RunGuided(ByVal payloadPath As String)
                     Continue For
                 End If
                 Dim output = Result(commercial, recent, 1)
-                Dim sql = commands.Last()
+                Dim sql = LastProductSql()
                 Dim query = HttpUtility.ParseQueryString(New Uri("https://tenant2.invalid/" & CStr(output("catalogUrl"))).Query)
                 Assert(sql.Contains(" AND ROUND(v.SuggestAvailable,5) >= 1") AndAlso query("disponibile") = "1", "F03 caller availability reaches SQL and catalog " & CStr(caller("name")))
                 Assert(query("ordinamento") = CStr(caller("sort")), "F03 caller sort reaches catalog " & CStr(caller("name")))
                 If CStr(caller("name")) = "canonical" OrElse CStr(caller("name")) = "legacy" OrElse CStr(caller("name")) = "plural" Then
                     Assert(sql.Contains("SuggestPrice >= @minPrice") AndAlso sql.Contains("SuggestPrice <= @maxPrice"), "F03 caller price bounds in final SQL " & CStr(caller("name")))
-                    Assert(captures.Last().Any(Function(p) p.Name = "@minPrice" AndAlso p.Kind = DbType.Decimal AndAlso CDec(p.Value) = 121.995D) AndAlso captures.Last().Any(Function(p) p.Name = "@maxPrice" AndAlso p.Kind = DbType.Decimal AndAlso CDec(p.Value) = 122.005D), "F03 caller typed bound values")
+                    Assert(LastProductCaptures().Any(Function(p) p.Name = "@minPrice" AndAlso p.Kind = DbType.Decimal AndAlso CDec(p.Value) = 121.995D) AndAlso LastProductCaptures().Any(Function(p) p.Name = "@maxPrice" AndAlso p.Kind = DbType.Decimal AndAlso CDec(p.Value) = 122.005D), "F03 caller typed bound values")
                     Assert(query("pmin") = "121.995" AndAlso query("pmax") = "122.005", "F03 caller bounds preserved in catalog URL")
                 End If
                 If Not recent AndAlso CStr(caller("sort")) = "p_basso" Then Assert(sql.Contains("PrezzoFinale ASC"), "F03 caller ascending SQL")
@@ -696,14 +726,14 @@ Private Sub RunGuided(ByVal payloadPath As String)
             ' Header-independent request values are obtained from the synthetic HttpContext.
             Dim result = DirectCast(Invoke(page, "BuildSearchResult", "SKU120", filters, 8), Dictionary(Of String, Object))
             Assert(CBool(result("strong").GetType().GetProperty("Item").GetValue(result("strong"), New Object() {"canRedirect"})), "unique exact redirect")
-            Assert(commands(commands.Count - 1).EndsWith(" LIMIT 8") AndAlso Not commands(commands.Count - 1).Contains("LIMIT 80"), "limit after commercial filters")
+            Assert(LastProductSql().EndsWith(" LIMIT 8") AndAlso Not LastProductSql().Contains("LIMIT 80"), "limit after commercial filters")
             Assert(batchLoads <= 2, "one request batch after synthetic expected setup")
             Dim recent = DirectCast(Invoke(page, "BuildRecentResult", New List(Of Integer) From {120}, filters, 8), Dictionary(Of String, Object))
-            Assert(CInt(recent("total")) = 1 AndAlso commands(commands.Count - 1).Contains("FIELD(v.id,120)"), "recent scoped query")
+            Assert(CInt(recent("total")) = 1 AndAlso LastProductSql().Contains("FIELD(v.id,120)"), "recent scoped query")
             For Each mode As String In {"", "ai", "marketplace"}
                 filters.GetType().GetProperty("Mode").SetValue(filters, mode, Nothing)
                 Invoke(page, "BuildSearchResult", "SKU120", filters, 96)
-                Assert(commands(commands.Count - 1).EndsWith(" LIMIT 96"), "all modes " & mode)
+                Assert(LastProductSql().EndsWith(" LIMIT 96"), "all modes " & mode)
             Next
             ctx.Session("KeepStore.PriceDisplay.TenantMode") = 0
             Reject(Sub() MakeSupport(ctx), "no invented fiscal default")
@@ -790,12 +820,12 @@ Private Sub RunGuided(ByVal payloadPath As String)
         p = Endpoint(s)
         Dim filtersWithBounds = Invoke(p, "ReadFilters")
         Dim response = DirectCast(Invoke(p, "BuildSearchResult", "SKU120", filtersWithBounds, 1), Dictionary(Of String, Object))
-        Dim productSql = commands(commands.Count - 1)
+        Dim productSql = LastProductSql()
         Assert(productSql.Contains("SuggestPrice >= @minPrice") AndAlso productSql.Contains("SuggestPrice <= @maxPrice"), "range before final limit")
         Assert(productSql.IndexOf("SuggestPrice >= @minPrice") < productSql.LastIndexOf(" LIMIT 1"), "candidate beyond old pool is filtered before LIMIT")
         Assert(productSql.Contains("ORDER BY (PrezzoFinale IS NULL") AndAlso productSql.Contains("PrezzoFinale ASC"), "rounded price ordering")
         Dim capturedList As Object = Nothing
-        For Each param In captures(captures.Count - 1)
+        For Each param In LastProductCaptures()
             If param.Name = "?promoListino" Then capturedList = param.Value
             If param.Name = "@minPrice" OrElse param.Name = "@maxPrice" Then Assert(param.Kind = DbType.Decimal, "decimal bound parameter")
         Next
@@ -808,13 +838,13 @@ Private Sub RunGuided(ByVal payloadPath As String)
         Assert(Not CStr(Invoke(p, "NormalizeQuery", New String("x"c, 300))).Length > 80, "long input catalog boundary")
         Dim hostile As String = "x' OR 1=1 --"
         Invoke(p, "BuildSearchResult", hostile, filtersWithBounds, 8)
-        Assert(Not commands(commands.Count - 1).Contains(hostile), "hostile input remains in parameters")
+        Assert(Not LastProductSql().Contains(hostile), "hostile input remains in parameters")
         Dim emptyLinks = DirectCast(Invoke(p, "LoadPopularQuickLinks", 5), System.Collections.IList)
         Assert(emptyLinks.Count = 0, "no hardcoded merchandise examples")
         For Each sort As String In {"price-desc", "available", "new", "promo"}
             filtersWithBounds.GetType().GetProperty("Sort").SetValue(filtersWithBounds, sort, Nothing)
             Invoke(p, "BuildSearchResult", "SKU120", filtersWithBounds, 8)
-            Assert(commands(commands.Count - 1).Contains(" ORDER BY ") AndAlso commands(commands.Count - 1).EndsWith(" LIMIT 8"), "sort contract " & sort)
+            Assert(LastProductSql().Contains(" ORDER BY ") AndAlso LastProductSql().EndsWith(" LIMIT 8"), "sort contract " & sort)
         Next
         For Each state As String In {"foreign-company", "stale-vat", "partial-marker"}
             Dim authContext = Context(2, 10, True)
@@ -848,8 +878,8 @@ Private Sub RunGuided(ByVal payloadPath As String)
         p = Endpoint(s)
         Dim campaignFilters = Invoke(p, "ReadFilters")
         response = DirectCast(Invoke(p, "BuildSearchResult", "SKU120", campaignFilters, 8), Dictionary(Of String, Object))
-        Assert(commands(commands.Count - 1).Contains("SuggestHasPromotion <> 0") AndAlso
-               Not commands(commands.Count - 1).Contains("v.id = @pid"), "promotion membership independent from unit price")
+        Assert(LastProductSql().Contains("SuggestHasPromotion <> 0") AndAlso
+               Not LastProductSql().Contains("v.id = @pid"), "promotion membership independent from unit price")
         Assert(CStr(response("catalogUrl")).Contains("pid=7"), "campaign catalog semantics")
         Reject(Sub() MakeSupport(Context(2, 10, False, "pid=invalid")), "invalid campaign")
         ' PROMO-OFFER-BY-LISTINO-1A: le offerte valgono per listino, senza filtro sull'azienda che le ha create.

@@ -539,8 +539,15 @@ Partial Public Class search_suggest
             parameters.Add(New SearchSuggestParameter("@tw" & i.ToString(CultureInfo.InvariantCulture), "% " & likeToken & "%"))
         Next
 
+        ' SITE-SEARCH-SUGGEST-NARROW-1A: i testi lunghi non attraversano le tabelle temporanee. Filtro e parte di testo del punteggio si
+        ' calcolano per id dentro CatalogFrom con le stesse funzioni (SuggestTextMatch, SuggestTextScore); RankScore = SuggestTextScore +
+        ' premi commerciali, lo stesso valore di prima. I testi per la descrizione breve li legge MapSuggestions (LoadDescriptionTexts).
+        Dim matchCount As Integer = scoringTokens.Count
+        Dim textProjection As String = SearchMatchPredicate("vsuperarticoli", matchCount) & " AS SuggestTextMatch," &
+            BuildTextScoreExpression(scoringTokens, "vsuperarticoli") & " AS SuggestTextScore"
+        Dim rankExpr As String = "(v.SuggestTextScore" & CommercialScoreBoost() & ")"
         Dim sql As New StringBuilder()
-        AppendSelect(sql, True, BuildScoreExpression(scoringTokens, intent))
+        AppendSelect(sql, True, rankExpr, True)
         If guided Then sql.Append(GuidedHeadProjection(parameters, query))
         ' HOME-TOP-SEARCH-2A: la ricerca in alto (ramo comune, anche mode=marketplace) ordina con le chiavi di KeepStoreSearchHeadRank
         ' (codice esatto, codice, parole della richiesta in marchio + titolo, titolo che inizia con la parola), prima dell'ordine di sempre.
@@ -559,11 +566,10 @@ Partial Public Class search_suggest
             Next
             sql.Append(", ").Append(If(requirementTerms.Count = 0, "0", String.Join(" + ", requirementTerms))).Append(" AS ReqScore ")
         End If
-        Dim matchCount As Integer = scoringTokens.Count
-        sql.Append(_commercial.CatalogFrom(SearchMatchPredicate(SearchSuggestCommercialSupport.PrefilterAlias, matchCount)))
-        sql.Append(" AND ").Append(SearchMatchPredicate("v", matchCount))
+        sql.Append(_commercial.CatalogFrom(SearchMatchPredicate(SearchSuggestCommercialSupport.PrefilterAlias, matchCount), textProjection))
+        sql.Append(" AND v.SuggestTextMatch=1")
         AppendFilterClauses(sql, parameters, filters, "v")
-        If aiMode Then sql.Append(" AND (" & BuildScoreExpression(scoringTokens, intent) & ") >= " & AiScoreThreshold.ToString(CultureInfo.InvariantCulture))
+        If aiMode Then sql.Append(" AND (" & rankExpr & ") >= " & AiScoreThreshold.ToString(CultureInfo.InvariantCulture))
         sql.Append(BuildOrderBy(filters, guided, guided, searchKeys))
         sql.Append(" LIMIT ")
         sql.Append(limit.ToString(CultureInfo.InvariantCulture))
@@ -634,6 +640,32 @@ Partial Public Class search_suggest
         Return result
     End Function
 
+    ' SITE-SEARCH-SUGGEST-NARROW-1A: testi lunghi per la descrizione breve (MakeShortDescription li usa solo senza Descrizione2), letti per id
+    ' dopo VerifyRows (MapSuggestions). Solo testo di presentazione: una riga che manca lascia la descrizione vuota, mai un errore.
+    Private Sub LoadDescriptionTexts(ByVal table As DataTable)
+        If table Is Nothing Then Return
+        If Not table.Columns.Contains("DescrizioneLunga") Then table.Columns.Add("DescrizioneLunga", GetType(String))
+        If Not table.Columns.Contains("DescrizioneHTML") Then table.Columns.Add("DescrizioneHTML", GetType(String))
+        Dim ids As New List(Of Integer)()
+        For Each row As DataRow In table.Rows
+            If Not String.IsNullOrWhiteSpace(SafeString(row("Descrizione2"))) Then Continue For
+            Dim id As Integer = ReadInt(row("id"), 0)
+            If id > 0 AndAlso Not ids.Contains(id) Then ids.Add(id)
+        Next
+        If ids.Count = 0 Then Return
+        Dim texts As New Dictionary(Of Integer, DataRow)()
+        For Each textRow As DataRow In _commercial.LoadDescriptionTexts(ids).Rows
+            texts(ReadInt(textRow("id"), 0)) = textRow
+        Next
+        For Each row As DataRow In table.Rows
+            If Not String.IsNullOrWhiteSpace(SafeString(row("Descrizione2"))) Then Continue For
+            Dim textRow As DataRow = Nothing
+            If Not texts.TryGetValue(ReadInt(row("id"), 0), textRow) Then Continue For
+            row("DescrizioneLunga") = textRow("DescrizioneLunga")
+            row("DescrizioneHTML") = textRow("DescrizioneHTML")
+        Next
+    End Sub
+
     ' HOME-TOP-SEARCH-2A: adattatore dei parametri per KeepStoreSearchHeadRank (ogni valore diventa un parametro @nome).
     Private Shared Function SuggestParameterBinder(ByVal parameters As List(Of SearchSuggestParameter)) As Func(Of String, String, String)
         Return Function(name As String, value As String) As String
@@ -672,8 +704,10 @@ Partial Public Class search_suggest
         Return "(" & aliasName & ".id IN (" & String.Join(",", ids.Select(Function(n) n.ToString(CultureInfo.InvariantCulture))) & "))"
     End Function
 
-    Private Sub AppendSelect(ByVal sql As StringBuilder, ByVal includeRank As Boolean, Optional ByVal rankExpr As String = "")
-        sql.Append("SELECT DISTINCT v.id, v.NListino AS SuggestPriceList, v.Codice, v.Ean, v.Descrizione1, v.Descrizione2, v.DescrizioneLunga, v.DescrizioneHTML, ")
+    ' SITE-SEARCH-SUGGEST-NARROW-1A: narrowText = senza i testi lunghi (la ricerca li legge dopo, LoadDescriptionTexts).
+    Private Sub AppendSelect(ByVal sql As StringBuilder, ByVal includeRank As Boolean, Optional ByVal rankExpr As String = "", Optional ByVal narrowText As Boolean = False)
+        sql.Append("SELECT DISTINCT v.id, v.NListino AS SuggestPriceList, v.Codice, v.Ean, v.Descrizione1, v.Descrizione2, ")
+        If Not narrowText Then sql.Append("v.DescrizioneLunga, v.DescrizioneHTML, ")
         sql.Append("v.MarcheDescrizione, v.SettoriDescrizione, v.CategorieDescrizione, v.TipologieDescrizione, v.GruppiDEscrizione, v.SottogruppiDescrIZione, ")
         sql.Append("v.Img1, v.Img2, v.Img3, v.Img4, v.Immagine1, v.Immagine2, v.Immagine3, v.Immagine4, v.Immagine5, v.Immagine6, ")
         sql.Append("v.SuggestPrice AS PrezzoFinale, v.Prezzo, v.PrezzoIvato, v.IdIvaRC, v.ValoreIvaRC, v.Giacenza, v.Impegnata, v.InOrdine, v.ScortaMinima, v.SuggestMultiplicity, ")
@@ -688,50 +722,62 @@ Partial Public Class search_suggest
         sql.Append(SearchSuggestCommercialSupport.CandidateIntegrityProjection())
     End Sub
 
+    ' SITE-SEARCH-SUGGEST-NARROW-1A: punteggio = parte di testo (BuildTextScoreExpression) + premi commerciali (CommercialScoreBoost).
+    ' Il testo SQL e lo stesso di prima per la guida v2; la ricerca calcola la parte di testo per id dentro CatalogFrom (SuggestTextScore).
     Private Function BuildScoreExpression(ByVal tokens As List(Of String), ByVal intent As QueryIntent) As String
+        Return "(" & BuildTextScoreExpression(tokens, "v") & CommercialScoreBoost() & ")"
+    End Function
+
+    ' Solo colonne di testo costanti per id (articoli e tabelle di decodifica della vista): aliasName = v fuori, vsuperarticoli dentro CatalogFrom.
+    ' Fasce in ordine: il primo WHEN vero vale. Parametri @q*/@t* gia aggiunti dal chiamante.
+    Private Shared Function BuildTextScoreExpression(ByVal tokens As List(Of String), ByVal aliasName As String) As String
+        Dim a As String = aliasName & "."
         Dim sb As New StringBuilder()
-        sb.Append("(")
         ' Marketplace-grade rank bands. Keep these aligned with articoli.aspx.vb.
         sb.Append("(CASE ")
-        sb.Append("WHEN LOWER(TRIM(COALESCE(v.Codice,''))) = @qExact THEN 10000000 ")
-        sb.Append("WHEN LOWER(TRIM(COALESCE(v.Ean,''))) = @qExact THEN 9900000 ")
-        sb.Append("WHEN LOWER(TRIM(COALESCE(v.Descrizione1,''))) = @qExact THEN 9800000 ")
-        sb.Append("WHEN LOWER(TRIM(COALESCE(v.Codice,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(v.Codice,''))) LIKE @qWord THEN 8800000 ")
-        sb.Append("WHEN LOWER(TRIM(COALESCE(v.Ean,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(v.Ean,''))) LIKE @qWord THEN 8700000 ")
-        sb.Append("WHEN LOWER(TRIM(COALESCE(v.Descrizione1,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(v.Descrizione1,''))) LIKE @qWord THEN 8600000 ")
-        sb.Append("WHEN LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.Descrizione1,''))) LIKE @qWord THEN 8200000 ")
-        sb.Append("WHEN LOWER(CONCAT(' ', COALESCE(v.MarcheDescrizione,''), ' ', COALESCE(v.Descrizione1,''), ' ', COALESCE(v.Descrizione2,''))) LIKE @qContains THEN 4300000 ")
-        sb.Append("WHEN LOWER(CONCAT(' ', COALESCE(v.SettoriDescrizione,''), ' ', COALESCE(v.CategorieDescrizione,''), ' ', COALESCE(v.TipologieDescrizione,''), ' ', COALESCE(v.Descrizione1,''))) LIKE @qContains THEN 3900000 ")
-        sb.Append("WHEN LOWER(COALESCE(v.Descrizione1,'')) LIKE @qContains THEN 3600000 ")
-        sb.Append("WHEN LOWER(COALESCE(v.DescrizioneLunga,'')) LIKE @qContains THEN 2600000 ")
-        sb.Append("WHEN LOWER(COALESCE(v.MarcheDescrizione,'')) LIKE @qContains THEN 2400000 ")
-        sb.Append("WHEN LOWER(COALESCE(v.Descrizione2,'')) LIKE @qContains THEN 1800000 ")
-        sb.Append("WHEN LOWER(COALESCE(v.DescrizioneHTML,'')) LIKE @qContains THEN 1200000 ")
+        sb.Append("WHEN LOWER(TRIM(COALESCE(" & a & "Codice,''))) = @qExact THEN 10000000 ")
+        sb.Append("WHEN LOWER(TRIM(COALESCE(" & a & "Ean,''))) = @qExact THEN 9900000 ")
+        sb.Append("WHEN LOWER(TRIM(COALESCE(" & a & "Descrizione1,''))) = @qExact THEN 9800000 ")
+        sb.Append("WHEN LOWER(TRIM(COALESCE(" & a & "Codice,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(" & a & "Codice,''))) LIKE @qWord THEN 8800000 ")
+        sb.Append("WHEN LOWER(TRIM(COALESCE(" & a & "Ean,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(" & a & "Ean,''))) LIKE @qWord THEN 8700000 ")
+        sb.Append("WHEN LOWER(TRIM(COALESCE(" & a & "Descrizione1,''))) LIKE @qPrefix OR LOWER(CONCAT(' ', COALESCE(" & a & "Descrizione1,''))) LIKE @qWord THEN 8600000 ")
+        sb.Append("WHEN LOWER(CONCAT(' ', COALESCE(" & a & "MarcheDescrizione,''), ' ', COALESCE(" & a & "Descrizione1,''))) LIKE @qWord THEN 8200000 ")
+        sb.Append("WHEN LOWER(CONCAT(' ', COALESCE(" & a & "MarcheDescrizione,''), ' ', COALESCE(" & a & "Descrizione1,''), ' ', COALESCE(" & a & "Descrizione2,''))) LIKE @qContains THEN 4300000 ")
+        sb.Append("WHEN LOWER(CONCAT(' ', COALESCE(" & a & "SettoriDescrizione,''), ' ', COALESCE(" & a & "CategorieDescrizione,''), ' ', COALESCE(" & a & "TipologieDescrizione,''), ' ', COALESCE(" & a & "Descrizione1,''))) LIKE @qContains THEN 3900000 ")
+        sb.Append("WHEN LOWER(COALESCE(" & a & "Descrizione1,'')) LIKE @qContains THEN 3600000 ")
+        sb.Append("WHEN LOWER(COALESCE(" & a & "DescrizioneLunga,'')) LIKE @qContains THEN 2600000 ")
+        sb.Append("WHEN LOWER(COALESCE(" & a & "MarcheDescrizione,'')) LIKE @qContains THEN 2400000 ")
+        sb.Append("WHEN LOWER(COALESCE(" & a & "Descrizione2,'')) LIKE @qContains THEN 1800000 ")
+        sb.Append("WHEN LOWER(COALESCE(" & a & "DescrizioneHTML,'')) LIKE @qContains THEN 1200000 ")
         sb.Append("ELSE 0 END) ")
         For i As Integer = 0 To tokens.Count - 1
             Dim n As String = i.ToString(CultureInfo.InvariantCulture)
             sb.Append(" + (CASE ")
-            sb.Append("WHEN LOWER(COALESCE(v.Codice,'')) = @t").Append(n).Append(" THEN 9000 ")
-            sb.Append("WHEN LOWER(COALESCE(v.Ean,'')) = @t").Append(n).Append(" THEN 8800 ")
-            sb.Append("WHEN LOWER(COALESCE(v.Descrizione1,'')) = @t").Append(n).Append(" THEN 8600 ")
-            sb.Append("WHEN LOWER(COALESCE(v.Codice,'')) LIKE @tp").Append(n).Append(" OR LOWER(CONCAT(' ',COALESCE(v.Codice,''))) LIKE @tw").Append(n).Append(" THEN 6200 ")
-            sb.Append("WHEN LOWER(COALESCE(v.Ean,'')) LIKE @tp").Append(n).Append(" OR LOWER(CONCAT(' ',COALESCE(v.Ean,''))) LIKE @tw").Append(n).Append(" THEN 6000 ")
-            sb.Append("WHEN LOWER(COALESCE(v.Descrizione1,'')) LIKE @tp").Append(n).Append(" OR LOWER(CONCAT(' ',COALESCE(v.Descrizione1,''))) LIKE @tw").Append(n).Append(" THEN 5800 ")
-            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(v.MarcheDescrizione,''),' ',COALESCE(v.Descrizione1,''))) LIKE @tw").Append(n).Append(" THEN 5200 ")
-            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(v.SettoriDescrizione,''),' ',COALESCE(v.CategorieDescrizione,''),' ',COALESCE(v.TipologieDescrizione,''),' ',COALESCE(v.Descrizione1,''))) LIKE @tw").Append(n).Append(" THEN 5000 ")
-            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(v.MarcheDescrizione,''),' ',COALESCE(v.Descrizione1,''),' ',COALESCE(v.Descrizione2,''))) LIKE @tc").Append(n).Append(" THEN 3600 ")
-            sb.Append("WHEN LOWER(COALESCE(v.Descrizione1,'')) LIKE @tc").Append(n).Append(" THEN 2600 ")
-            sb.Append("WHEN LOWER(COALESCE(v.DescrizioneLunga,'')) LIKE @tc").Append(n).Append(" THEN 1800 ")
-            sb.Append("WHEN LOWER(COALESCE(v.MarcheDescrizione,'')) LIKE @tc").Append(n).Append(" THEN 1600 ")
-            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(v.SettoriDescrizione,''),' ',COALESCE(v.CategorieDescrizione,''),' ',COALESCE(v.TipologieDescrizione,''),' ',COALESCE(v.GruppiDEscrizione,''),' ',COALESCE(v.SottogruppiDescrIZione,''))) LIKE @tc").Append(n).Append(" THEN 1500 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "Codice,'')) = @t").Append(n).Append(" THEN 9000 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "Ean,'')) = @t").Append(n).Append(" THEN 8800 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "Descrizione1,'')) = @t").Append(n).Append(" THEN 8600 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "Codice,'')) LIKE @tp").Append(n).Append(" OR LOWER(CONCAT(' ',COALESCE(" & a & "Codice,''))) LIKE @tw").Append(n).Append(" THEN 6200 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "Ean,'')) LIKE @tp").Append(n).Append(" OR LOWER(CONCAT(' ',COALESCE(" & a & "Ean,''))) LIKE @tw").Append(n).Append(" THEN 6000 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "Descrizione1,'')) LIKE @tp").Append(n).Append(" OR LOWER(CONCAT(' ',COALESCE(" & a & "Descrizione1,''))) LIKE @tw").Append(n).Append(" THEN 5800 ")
+            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(" & a & "MarcheDescrizione,''),' ',COALESCE(" & a & "Descrizione1,''))) LIKE @tw").Append(n).Append(" THEN 5200 ")
+            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(" & a & "SettoriDescrizione,''),' ',COALESCE(" & a & "CategorieDescrizione,''),' ',COALESCE(" & a & "TipologieDescrizione,''),' ',COALESCE(" & a & "Descrizione1,''))) LIKE @tw").Append(n).Append(" THEN 5000 ")
+            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(" & a & "MarcheDescrizione,''),' ',COALESCE(" & a & "Descrizione1,''),' ',COALESCE(" & a & "Descrizione2,''))) LIKE @tc").Append(n).Append(" THEN 3600 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "Descrizione1,'')) LIKE @tc").Append(n).Append(" THEN 2600 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "DescrizioneLunga,'')) LIKE @tc").Append(n).Append(" THEN 1800 ")
+            sb.Append("WHEN LOWER(COALESCE(" & a & "MarcheDescrizione,'')) LIKE @tc").Append(n).Append(" THEN 1600 ")
+            sb.Append("WHEN LOWER(CONCAT(' ',COALESCE(" & a & "SettoriDescrizione,''),' ',COALESCE(" & a & "CategorieDescrizione,''),' ',COALESCE(" & a & "TipologieDescrizione,''),' ',COALESCE(" & a & "GruppiDEscrizione,''),' ',COALESCE(" & a & "SottogruppiDescrIZione,''))) LIKE @tc").Append(n).Append(" THEN 1500 ")
             sb.Append("ELSE 0 END)")
         Next
+        Return sb.ToString()
+    End Function
+
+    Private Shared Function CommercialScoreBoost() As String
+        Dim sb As New StringBuilder()
         ' Tie-breaker only: never let commercial boosts outrank textual relevance bands.
         sb.Append(" + (CASE WHEN ROUND(v.SuggestAvailable,5) >= 1 THEN 600 ELSE 0 END)")
         sb.Append(" + (CASE WHEN v.SuggestOffer <> 0 THEN 450 ELSE 0 END)")
         sb.Append(" + (CASE WHEN COALESCE(v.Vetrina,0) <> 0 THEN 250 ELSE 0 END)")
         sb.Append(" + LEAST(COALESCE(v.visite,0),999)")
-        sb.Append(")")
         Return sb.ToString()
     End Function
 
@@ -840,6 +886,8 @@ Partial Public Class search_suggest
         If table Is Nothing Then Return results
 
         _commercial.VerifyRows(table)
+        ' SITE-SEARCH-SUGGEST-NARROW-1A: la ricerca non proietta i testi lunghi; si leggono qui, dopo VerifyRows (recenti e guida: no).
+        If Not table.Columns.Contains("DescrizioneLunga") Then LoadDescriptionTexts(table)
         ' AVAILABILITY-LEGACY-TEXT-1A: soglia "Pochi pezzi" dell'azienda, letta una volta per richiesta.
         Dim lowStockThreshold As Decimal = AvailabilityDisplayHelper.TenantLowStockThreshold(HttpContext.Current)
         For Each row As DataRow In table.Rows

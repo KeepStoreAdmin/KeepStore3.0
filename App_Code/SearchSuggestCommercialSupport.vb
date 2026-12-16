@@ -183,7 +183,10 @@ Public NotInheritable Class SearchSuggestCommercialSupport
     ' SITE-SEARCH-SUGGEST-PREFILTER-1A: con un prefiltro (predicato su PrefilterAlias, solo colonne di testo costanti per id) la tabella
     ' derivata materializza soltanto gli id che lo soddisfano nel listino corrente, invece dell'intero catalogo a ogni lettera digitata.
     ' Filtro per id, mai per riga: le partizioni di SuggestMultiplicity restano intere; il filtro esterno resta invariato.
-    Public Function CatalogFrom(ByVal prefilter As String) As String
+    ' SITE-SEARCH-SUGGEST-NARROW-1A: textProjection (solo la ricerca) sostituisce DescrizioneLunga e DescrizioneHTML con colonne calcolate
+    ' per id sugli stessi campi (filtro e punteggio di testo): i testi lunghi non attraversano DISTINCT, finestre e ordinamento.
+    ' Senza textProjection la SQL e quella di prima, byte per byte (guida v2, recenti).
+    Public Function CatalogFrom(ByVal prefilter As String, Optional ByVal textProjection As String = Nothing) As String
         Dim gross As String = StorefrontEffectivePriceSqlBuilder.BuildEffectiveGrossExpression("vsuperarticoli.Prezzo",
             "vsuperarticoli.PrezzoIvato", "vsuperarticoli.IdIvaRC", "vsuperarticoli.ValoreIvaRC",
             "?ksRcEnabled", "?ksHasVatOverride", "?ksVatOverride")
@@ -202,11 +205,13 @@ Public NotInheritable Class SearchSuggestCommercialSupport
             "SettoriId", "CategorieId", "TipologieId", "GruppiId", "SottoGruppiId", "MarcheId"}
         Dim projection As New List(Of String)()
         For Each field As String In fields
+            If Not String.IsNullOrEmpty(textProjection) AndAlso (field = "DescrizioneLunga" OrElse field = "DescrizioneHTML") Then Continue For
             projection.Add("vsuperarticoli." & field)
         Next
         For image As Integer = 1 To 6
             projection.Add("i.Immagine" & image.ToString(CultureInfo.InvariantCulture))
         Next
+        If Not String.IsNullOrEmpty(textProjection) Then projection.Add(textProjection)
         ' Un candidato senza prezzo nel listino corrente non e acquistabile: si omette qui, PRIMA di ordine e LIMIT.
         ' Prima bastava UN solo articolo senza prezzo tra i candidati per far fallire tutta la risposta (503).
         ' Resta fail-closed (CandidateIntegrityProjection/VerifyRows) per i candidati che sopravvivono: disponibilita incompleta,
@@ -241,6 +246,19 @@ Public NotInheritable Class SearchSuggestCommercialSupport
         Dim rows As DataTable = _query(sql, allParameters)
         If rows Is Nothing Then Fail("commercial_unavailable", 503)
         Return rows
+    End Function
+
+    ' SITE-SEARCH-SUGGEST-NARROW-1A: testi lunghi degli articoli mostrati, per la sola descrizione breve. ids = interi gia letti dalle righe.
+    Public Function LoadDescriptionTexts(ByVal ids As IList(Of Integer)) As DataTable
+        Dim values As New List(Of String)()
+        For Each id As Integer In ids
+            If id <= 0 Then Continue For
+            values.Add(id.ToString(CultureInfo.InvariantCulture))
+        Next
+        If values.Count = 0 Then Return New DataTable()
+        Dim rows As DataTable = _query("SELECT id, DescrizioneLunga, DescrizioneHTML FROM articoli WHERE id IN (" & String.Join(",", values.ToArray()) & ")",
+                                       New List(Of SearchSuggestParameter)())
+        Return If(rows, New DataTable())
     End Function
 
     ' Integrita dei candidati nella STESSA query principale, tramite una funzione finestra senza PARTITION: e valutata sull'intero
