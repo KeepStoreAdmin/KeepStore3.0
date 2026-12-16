@@ -1,7 +1,7 @@
 # Gestionale KeepStore: modifiche, merge e rilascio senza attendere Enzo (PROPOSTA)
 
 Stato: **PROPOSTA, non ancora in vigore.** Entra in vigore solo dopo tre passaggi:
-1. Enzo risponde alle domande della sezione 5;
+1. Enzo risponde alle domande della sezione 5 (risposte del 17/12/2026; restano 2 domande di completamento, sezione 5.2);
 2. il primo rilascio di prova (sezione 6) va a buon fine;
 3. il PO scrive il suo si.
 
@@ -29,16 +29,16 @@ Le funzioni nuove restano proposte finche il PO non dice si.
 | Codice | Claude | Ramo `task/<NOME>` dall'ultimo `master`, catena di revisione, banco di prova sul LAB, PR |
 | Prova a mano | PO | Visual Studio, Debug (F5) **sul database di prova**, 5-10 passi scritti da Claude |
 | Merge | Claude, con il si del PO | PR verso `master`, mai force push, mai riscrittura della storia |
-| Compilazione della versione | Claude, sul PC del PO | Versione con `KeepStore/UpdateVersion.ps1`, compilazione Release con Visual Studio e Janus del PO, `Installazione/KeepStoreSetup.exe` |
-| Pubblicazione | PO | `Installazione/upload.bat`: e l'unico passo verso l'esterno, e le password dentro lo script le vede solo il PO (Claude non lo apre) |
+| Compilazione della versione | Claude, sul PC del PO | Ultimo `master` in una copia dedicata al rilascio, compilazione **Release x86** completa con Visual Studio e Janus del PO (il programma si installa in `C:\Program Files (x86)\KeepStore`) |
+| Pubblicazione | PO | Doppio clic su `Installazione/Rilascio.bat` (fa tutto lo script `Rilascio.ps1`, sezione 5.1): setup con Inno Setup, caricamento sui due server con `upload2.bat`, versione nel database centrale, commit e push del ramo. E l'unico passo verso l'esterno: Claude non lo esegue, non apre `upload.bat` ne `upload2.bat` (contengono le password) e non usa la connessione al database centrale che lo script decifra dal sorgente |
 | Registro | Claude | Una riga nel [registro](KEEPSTORE_TASK_REGISTER.md) per ogni rilascio, con la versione e lo SHA |
 
 ## 3. Rete di sicurezza: si torna sempre indietro
 
 - **Codice.** Ogni rilascio ha un'etichetta Git `v<versione>` sullo SHA rilasciato; nessuna versione si cancella o si riscrive. Si torna indietro con un nuovo commit che ripristina, mai con reset o force.
-- **Programma.** Il `KeepStoreSetup.exe` di ogni rilascio resta nella storia del repository e in una copia locale datata. Per tornare alla versione precedente si ripubblica quel file.
+- **Programma.** `Rilascio.ps1` mette nel commit «Rilascio versione X» anche `Installazione/KeepStoreSetup.exe`: il setup di ogni rilascio resta nella storia del repository; in piu una copia locale datata. Per tornare indietro il modo pulito e un **nuovo rilascio** con un commit che ripristina il codice precedente: la versione sale e i clienti si aggiornano come sempre. In emergenza si puo ricaricare il setup precedente e rimettere la sua versione nel database: il programma confronta le versioni con «diversa», non con «piu nuova», quindi propone l'aggiornamento anche verso la versione precedente (da provare una volta, con Enzo).
 - **Database.** Le maschere di norma non cambiano il database. Se serve, vale la regola di sempre: script solo su `taikun` come `ks_taikun`, provato prima sul LAB, con backup prima.
-- **Debug.** Al login il gestionale prende la stringa di connessione dell'azienda dall'archivio centrale (`frmAccessi`), quindi in Debug si collegherebbe al **database vero**. Le prove a mano partono solo quando la sezione 5, domanda 3, ha stabilito come puntare a un database di prova. Fino ad allora le prove si fanno solo con il banco di Claude sul LAB.
+- **Debug.** Al login il gestionale prende la stringa di connessione dell'azienda dall'archivio centrale (`frmAccessi`). Risposta di Enzo: per le prove in Debug si sceglie il database `debug`; `taikun` solo per prove in **sola lettura**. In Debug il controllo degli aggiornamenti e spento (`frmAvvio.vb`, `#If Not DEBUG`). Il banco di Claude resta sul solo LAB.
 
 ## 4. Lavorare in due sullo stesso `master`
 
@@ -48,24 +48,41 @@ Oggi Enzo scrive direttamente su `master` («Rilascio versione AAAA.M.G.N»). Re
 - (c) un solo rilascio alla volta: chi rilascia avvisa l'altro;
 - (d) le modifiche di Enzo passano anche loro da un ramo e una PR, se lui e d'accordo.
 
-## 5. Domande per Enzo (una volta sola)
+## 5. Risposte di Enzo (17/12/2026, riportate dal PO) e verifiche sul codice
 
-1. **Programma di installazione:** con quale strumento e quale file di progetto crei `KeepStoreSetup.exe` (Inno Setup, progetto di installazione di Visual Studio, altro)? Il file di progetto e nel repository?
-2. **Aggiornamento dei clienti:** dopo `upload.bat` come arriva la nuova versione ai clienti (aggiornamento automatico all'avvio, `frmGestioneAggiornamentiAziende`, installazione a mano)? Si puo rilasciare prima a una sola azienda di prova?
-3. **Debug su un database di prova:** come si punta il gestionale in Debug a un database di prova invece di quello vero (`frmBackDoor`, un'azienda di prova nell'archivio centrale, altro)?
-4. **Compilazione:** configurazione e piattaforma che usi per il rilascio (Release, x86 o Any CPU), passi prima della compilazione e licenza di Janus: basta Janus installato sul PC del PO?
-5. **Lavoro in due:** sei d'accordo con le regole della sezione 4? Preferisci che anche i tuoi lavori passino da una PR?
-6. **PR aperte:** le PR #1-#4 di KeepStoreRepo le unisci tu, oppure le uniamo noi con il primo rilascio di prova?
+| Domanda | Risposta di Enzo | Verifica sul codice di `master` (8ac2a2a) |
+| --- | --- | --- |
+| 1. Programma di installazione | Visual Studio Community; i file sono nel repository | Il setup lo crea **Inno Setup 6** (`ISCC.exe`) dallo script `Z:\Sviluppo - Enzo\KeepStore\KeepStoreNewSetup.iss`, che e sul disco di Enzo e **non e nel repository**; sul PC del PO mancano sia Inno Setup sia lo script |
+| 2. Aggiornamento dei clienti | `upload.bat` porta il `.exe` in una cartella del server di keepstore.it; poi si cambia la versione nella tabella delle versioni; all'avvio i clienti vedono un messaggio, scaricano e si aggiornano da soli | `frmAvvio.vb`: solo per le aziende con `Aggiornabile`, confronta `connessioni.versioni.versioneeseguibile` (una riga, uguale per tutti) con la versione del programma e scarica `https://www.keepstore.it/aggiornamenti/KeepstoreSetup.exe`. `Rilascio.ps1` aggiorna la tabella da solo dopo il caricamento. Non esiste un rilascio a una sola azienda |
+| 3. Debug su un database di prova | In Debug si sceglie il database `debug`; `taikun` solo per prove in sola lettura | nessun automatismo nel codice: lo si sceglie al login |
+| 4. Compilazione | Release **x86** completa; installazione in `C:\Program Files (x86)\KeepStore` | `Rilascio.ps1` legge `KeepStore\bin\x86\Release\KeepStore.exe`; `KeepStore/UpdateVersion.ps1` porta la versione ad AAAA.M.G.N |
+| 5. Lavoro in due | Si, d'accordo con le regole della sezione 4 | anche i lavori di Enzo passeranno da una PR |
+| 6. PR aperte | Le 4 PR le uniamo noi con il primo rilascio di prova | vedi sezione 6 |
 
-## 6. Primo rilascio di prova
+### 5.1 Che cosa fa `Rilascio.bat` (letto in `Installazione/Rilascio.ps1`, senza aprire gli script di caricamento)
+1. Controlla i file, legge la versione di `KeepStore.exe` e quella pubblicata; con `-Prova` si ferma qui.
+2. Compila il setup con Inno Setup.
+3. Carica il setup sui due server con `upload2.bat`; se fallisce, la versione nel database non cambia.
+4. Scrive la nuova versione in `versioni` e la rilegge.
+5. `git add -u`, commit «Rilascio versione X» e push del **ramo corrente**: si lancia solo da una copia pulita su `master`, senza altre modifiche.
 
-Una sola modifica piccola, per esempio Canali social ([KeepStoreRepo#1](https://github.com/KeepStoreAdmin/KeepStoreRepo/pull/1)), rilasciata prima, se possibile, a una sola azienda di prova. Si controlla che l'aggiornamento arrivi, che il programma parta e che la maschera funzioni. Poi si prova il ritorno alla versione precedente.
+### 5.2 Due domande di completamento per Enzo
+1. Puoi mettere lo script `KeepStoreNewSetup.iss` nel repository, in `Installazione/` (se non contiene password), e dirci la versione di Inno Setup da installare sul PC di Germano?
+2. Il database `debug` e sullo stesso server dei clienti? Ha dati sufficienti per provare documenti, magazzino e contabilita?
 
-Solo dopo questa prova le modifiche alla classe comune e ai documenti (#2-#4) entrano in un rilascio, una alla volta.
+## 6. Primo rilascio di prova (con le 4 PR, risposta di Enzo)
+
+Il rilascio arriva a tutte le aziende aggiornabili insieme: la prova si fa **prima** di pubblicare.
+1. **Unione.** Claude controlla che le PR si uniscano senza conflitti sull'ultimo `master` e le unisce nell'ordine #2 (MSqlConnection), #3 (Documenti), #4 (Allinea contabilita), #1 (Canali social). Prima di ogni unione rifa compilazione e banchi sul LAB sul risultato combinato. Mai force push, mai riscrittura della storia.
+2. **Compilazione.** Release x86 dall'ultimo `master`, in una copia dedicata e pulita.
+3. **Prova a mano del PO** in Debug sul database `debug`, con 5-10 passi scritti da Claude: Canali social, salvataggio di un documento, Allinea contabilita (F4).
+4. **Pubblicazione.** Il PO lancia `Rilascio.bat` dalla copia pulita su `master`, dopo aver installato Inno Setup e ricevuto lo script `.iss` (sezione 5.2).
+5. **Controllo.** Il PO apre il gestionale installato su un PC, conferma l'aggiornamento proposto e prova le stesse maschere; Claude scrive la versione e lo SHA nel registro.
+6. **Ritorno indietro**, se serve: nuovo rilascio con un commit che ripristina (sezione 3).
 
 ## 7. Quando entra in vigore
 
-Con il si scritto del PO dopo i punti 5 e 6, `AGENTS.md` cambia nella decisione «Gestionale». Il testo «merge di Enzo» diventa: «merge e compilazione della versione fatti da Claude con il si del PO per ogni PR; pubblicazione fatta dal PO».
+Con il si scritto del PO dopo i punti 5 e 6 (5.2 compreso), `AGENTS.md` cambia nella decisione «Gestionale». Il testo «merge di Enzo» diventa: «merge e compilazione della versione fatti da Claude con il si del PO per ogni PR; pubblicazione fatta dal PO».
 
 Le altre regole restano:
 - una maschera, un ramo, una PR;
