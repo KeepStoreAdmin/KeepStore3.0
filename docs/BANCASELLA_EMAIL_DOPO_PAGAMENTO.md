@@ -18,7 +18,7 @@ Scelta del PO del 16/12/2026 («Troppo complesso e costoso. Quindi trova un sist
 
 ## Attivazione, in ordine
 
-1. Pubblicare sul server, **dopo** i file di `BANCASELLA-ATTEMPTS-1A` (vedi registro): `App_Code/KeepStoreCardOrderEmailPolicy.vb`, `App_Code/KeepStoreCardOrderEmail.vb`, `App_Code/PayPalPayFirstOrderEmail.vb`, `ordine.aspx.vb`, `BancaSella/comunication.aspx.vb`. L'applicazione si riavvia (sessioni perse). Finche il campo resta 1 non cambia nulla.
+1. **Pubblicare sul server, ma non solo i file di questo task.** I suoi sono `App_Code/KeepStoreCardOrderEmailPolicy.vb`, `App_Code/KeepStoreCardOrderEmail.vb`, `App_Code/PayPalPayFirstOrderEmail.vb`, `ordine.aspx.vb`, `BancaSella/comunication.aspx.vb`, e **non bastano**: dipendono da file di lavori non ancora pubblicati (per esempio `App_Code/OrderConfirmationEmail.vb` di `PAYPAL-PAYFIRST-EMAIL-SERVER-1A` e i file di `BANCASELLA-ATTEMPTS-1A`, che hanno prima il loro script). Copiati da soli il sito puo non compilare piu. L'elenco completo si calcola confrontando il server con GitHub (`Tools/Get-KeepStoreReleaseManifest.ps1`) prima di copiare. L'applicazione si riavvia (sessioni perse). Finche il campo resta 1 non cambia nulla.
 2. **Controllo obbligatorio:** un pagamento con carta recente deve risultare «pagato» nel gestionale **senza che l'abbiate segnato voi**. Se non succede, la notifica della banca non arriva: non mettere il campo a 0, perche la conferma non partirebbe mai.
 3. Eseguire gli script qui sotto su `taikun` collegati come `ks_taikun` (in SQLyog attivare «Halt Execution of Queries on Error»). Prima il preflight; poi l'attivazione, scrivendo in testa il numero dell'azienda letto nel preflight. Gli altri database li allinea Enzo (il campo e un dato, non struttura).
 
