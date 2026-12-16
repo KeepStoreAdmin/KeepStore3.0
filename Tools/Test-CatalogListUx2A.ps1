@@ -35,13 +35,14 @@ function Get-Block([string]$text, [string]$start, [string]$end) {
 
 # S01 Gruppi per id: una riga per gruppo, l'id del link e quello del conteggio coincidono (prima GROUP_CONCAT dava "12|34" e il link teneva 12).
 function Test-GroupsById([string]$vb) {
-    $q = Get-Block $vb 'Me.sdsGruppo.SelectCommand =' 'Me.sdsSottogruppo.SelectCommand ='
+    # SITE-CATALOG-FACET-LISTINO-1A: le SQL delle facet stanno in App_Code/CatalogBrandFacetSql.vb; la pagina chiama la funzione della facet.
+    $q = Get-Block $vb 'Private Const GruppiHead' 'Private Const SottogruppiFilter'
     return ($q -ne '' -and $q -notmatch 'GROUP_CONCAT' -and $q -match '"select `varticolibase`\.`GruppiId` AS `GruppiId`,' -and
             $q -match 'group by `varticolibase`\.`GruppiId`, `Gruppi`\.`Descrizione`, `Gruppi`\.`Ordinamento`')
 }
 # S02 nomi ripetuti: genitore e numero di omonimi in Tipologie, Gruppi e Sottogruppi; alias del genitore mai "id" (l'helper cerca prima "id").
 function Test-Context([string]$vb) {
-    $q = Get-Block $vb 'Me.sdsTipologie.SelectCommand =' "' Ensure all filter datasources"
+    $q = Get-Block $vb 'Private Const TipologieFilter' 'Private ReadOnly AdmittedResidue'
     $ok = ([regex]::Matches($q, 'MIN\(`ks_contesto`\.`Descrizione`\) AS `ContestoDescrizione`,COUNT\(\*\) OVER \(PARTITION BY `[A-Za-z]+`\.`Descrizione`\) AS `OmonimiNumero`')).Count -eq 3
     $joins = $q.Contains('LEFT JOIN `categorie` `ks_contesto` ON `ks_contesto`.`id` = `tipologie`.`CategorieId`') -and
              $q.Contains('LEFT JOIN `tipologie` `ks_contesto` ON `ks_contesto`.`id` = `Gruppi`.`IdPadre`') -and
@@ -102,8 +103,9 @@ $vb = Read-Repo 'articoli.aspx.vb'
 $aspx = Read-Repo 'articoli.aspx'
 $js = Read-Repo 'Public\assets\keepstore\js\catalog-ui.js'
 $css = Read-Repo 'Public\assets\keepstore\css\catalog-ui.css'
-Check (Test-GroupsById $vb) 'S01 groups one row per id'
-Check (Test-Context $vb) 'S02 repeated names carry their parent'
+$facetSql = Read-Repo 'App_Code\CatalogBrandFacetSql.vb'
+Check (Test-GroupsById $facetSql) 'S01 groups one row per id'
+Check ((Test-Context ($facetSql + $vb)) -and $vb -match 'Me\.sdsGruppo\.SelectCommand = CatalogBrandFacetSql\.BuildGruppiCommand\(') 'S02 repeated names carry their parent'
 Check (Test-Sections $aspx $vb) 'S03 list sections are server details, theme limit removed'
 Check (Test-OpenRule $vb) 'S04 open rule, active title and chosen summary'
 Check (Test-Parents $vb) 'S05 parents of the chosen group/subgroup'
@@ -113,10 +115,10 @@ Check (Test-Versions $aspx) 'S08 new asset versions'
 
 function Detected([bool]$stillPasses, [string]$code) { Check (-not $stillPasses) ('MUTATION_DETECTED ' + $code) }
 if ($script:failures -eq 0) {
-    Detected (Test-GroupsById (Mutate $vb '"select `varticolibase`.`GruppiId` AS `GruppiId`,' '"select GROUP_CONCAT(DISTINCT `varticolibase`.`GruppiId` SEPARATOR ''|'') AS `GruppiId`,' 'M01')) 'M01 groups merged again (composite id)'
+    Detected (Test-GroupsById (Mutate $facetSql '"select `varticolibase`.`GruppiId` AS `GruppiId`,' '"select GROUP_CONCAT(DISTINCT `varticolibase`.`GruppiId` SEPARATOR ''|'') AS `GruppiId`,' 'M01')) 'M01 groups merged again (composite id)'
     Detected (Test-Script (Mutate $js "item.querySelector('.ks-filter-option.active, .ks-filter-option.ks-filter-parent')" "item.querySelector('.ks-filter-option.ks-filter-parent')" 'M02')) 'M02 chosen item hidden beyond the eighth'
     Detected (Test-Script (Mutate $js "      if (typeof restoreFacetStates === 'function') restoreFacetStates();`n" '' 'M03')) 'M03 Annulla does not restore the summary'
-    Detected (Test-Context (Mutate $vb 'AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `Gruppi`' 'AS `id`,COUNT(*) OVER (PARTITION BY `Gruppi`' 'M04')) 'M04 parent alias named id'
+    Detected (Test-Context (Mutate ($facetSql + $vb) 'AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `Gruppi`' 'AS `id`,COUNT(*) OVER (PARTITION BY `Gruppi`' 'M04')) 'M04 parent alias named id'
     Detected (Test-Script (Mutate $js "if (ev.key === 'Enter') ev.preventDefault();" "if (ev.key === 'Escape') ev.preventDefault();" 'M05')) 'M05 Enter in the search submits the page'
     Detected (Test-OpenRule (Mutate $vb 'Dim isOpen As Boolean = chosen.Count > 0 OrElse hasParent OrElse' 'Dim isOpen As Boolean = hasParent OrElse' 'M06')) 'M06 section with a choice can start closed'
 }

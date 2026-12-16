@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CATALOG-FACET-LISTINO-1A — 16/12/2026 — RUNTIME (filtri laterali del catalogo)
+
+**Esito: A (SOURCE). Livello L.** Il PO: «passare da una parte all'altra del sito ci mette tempo». Produzione: catalogo 1,0-1,2 s al primo byte, risorse gia in cache (h2). LAB: i conteggi Tipologie, Gruppi e Sottogruppi leggevano la vista dei prezzi solo per il listino, e il settore (menu `st=`) mandava sulla strada lenta anche le Marche. Ora `CatalogBrandFacetSql` costruisce le quattro query con `articoli_listini` e `varticolibase.SettoriId` quando il resto del filtro e ammesso; altrimenti la SQL di prima byte per byte.
+**Revisioni.** ChatGPT (xhigh): accolti oracolo su 6 colonne con ordine certo, funzione per facet, casi negativi; premessa DDL chiusa con le viste lette sul LAB. Opus: equivalenza e settore confermati; test Marche aggiornato; `varticolibase.OfferteId` inesistente = task separato. Gate: PASS con limiti.
+**Prove.** `Test-CatalogFacetListino.ps1` (81 casi, 8 mutazioni rosse, LAB 297 confronti identici, nessuno vuoto) e `Test-CatalogBrandFacet.ps1` (88 con settore). LAB `st=2`: conteggi 269 -> 122 ms, pagina 600 -> 364 ms; catalogo intero 690 -> 610 ms.
+**Limiti.** Viste di produzione non lette (LAB = copia di taikun). Elenco prodotti (310 ms, legge tutto il catalogo per 12 righe): task successivo NON AVVIATO. CONSEGNA SERVER SOSPESA.
+
 ## SITE-SEARCH-SUGGEST-PREFILTER-1A — 16/12/2026 — RUNTIME (suggerimenti della ricerca in alto)
 
 **Esito: A (SOURCE). Livello L.** Il PO: sito lento e ricerca in alto che «non funziona piu». In produzione i suggerimenti rispondevano in 1,0-2,2 s (timeout del JS 4,2 s; il salto diretto al prodotto con un codice ha 900 ms e finiva quasi sempre nel catalogo). Causa: `CatalogFrom` materializzava a ogni lettera l'intero catalogo del listino (descrizioni HTML comprese) e filtrava il testo solo dopo la funzione finestra. Ora `CatalogFrom(prefilter)` tiene solo gli id che soddisfano lo stesso testo (`SearchMatchPredicate`, una sola scrittura usata dentro e fuori) nel listino corrente; recenti filtrati per id; filtro esterno, prezzi, promozioni e integrita invariati.
