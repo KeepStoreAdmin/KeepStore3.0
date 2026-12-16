@@ -9344,3 +9344,13 @@ Il contratto operativo per Enzo resta `BOZZA TECNICA` in `docs/MULTIPROVIDER_TEN
 **Prove.** `Tools/Test-BancaSellaEmailAfterPayment.ps1` rosso prima e verde dopo (9 controlli sul LAB, 6 mutazioni); script di attivazione provato sul LAB.
 
 **Limiti e residuo (NON AVVIATO).** Pagamento a mano o incasso anomalo senza e-mail; ordini gia aperti possono riceverne due; prima di attivare pubblicare BANCASELLA-ATTEMPTS-1A e verificare che la carta risulti pagata da sola. CONSEGNA SERVER SOSPESA.
+
+## BANCASELLA-PAY-FIRST-S2S-1A — 17/12/2026 — SOURCE (carta: ordine solo dopo il pagamento)
+
+**Esito: A (SOURCE). Livello L.** Richiesta del PO: con la carta l'ordine solo se il pagamento riesce, anche se il cliente chiude la pagina. Con `ConfermaOrdinePrimaPagamento=0` il sito salva un tentativo (`bancasella_checkout_tentativi`) e crea il documento alla conferma della banca (notifica server-to-server o ritorno); con 1 nulla cambia.
+
+**Revisioni.** ChatGPT xhigh e Claude Opus: accolti importo = totale del database, stati a senso unico, ripresa minima (avviso al negozio e nuovo tentativo di creazione), controlli stretti su negozio, riferimento, importo, valuta.
+
+**Prove.** `Tools/Test-BancaSellaPayFirst.ps1` (46 controlli sul LAB con banca simulata, 5 mutazioni), 7 test correlati, precompilazione. Test scritto dopo il codice (non visto rosso): lo falsificano le mutazioni. Aggiornata un'attesa gia superata in `Test-OrderBeforePaymentPolicy`.
+
+**Limiti.** Nessuna prova con la banca vera ne invio e-mail; merce finita o carrello cambiato durante il pagamento = avviso e rimborso a mano; senza schedulatore la ripresa parte al successivo checkout o notifica.

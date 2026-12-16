@@ -1,5 +1,7 @@
 # Carta Banca Sella: l'ordine nasce solo dopo il pagamento (BANCASELLA-PAY-FIRST-1A)
 
+> **Aggiornamento 17/12/2026:** realizzato in forma semplice da `BANCASELLA-PAY-FIRST-S2S-1A` (l'ordine nasce dalla conferma della banca, incasso immediato, nessun secondo negozio): vedi [lo script e l'ordine di attivazione](BANCASELLA_PAY_FIRST_DB_SCRIPTS.md). Il testo seguente e storico.
+
 Progetto del 16/12/2026, richiesto dal PO. **SOSPESO il 16/12/2026: il PO lo ha giudicato «troppo complesso e costoso»; al suo posto il compromesso [conferma d'ordine solo a pagamento riuscito](BANCASELLA_EMAIL_DOPO_PAGAMENTO.md). Nessun preventivo da chiedere alla banca.** Il testo resta come riferimento. Revisioni del progetto: ChatGPT xhigh e revisore Claude Opus.
 
 ## 1. Situazione di oggi
