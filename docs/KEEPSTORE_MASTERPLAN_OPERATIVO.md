@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PDP-SIMILAR-QUERY-1A — 16/12/2026 — RUNTIME (scheda prodotto, articoli simili e ripieghi)
+
+**Esito: A (SOURCE). Livello L** (i ripieghi alimentano «Acquista tutti» e il carrello del gruppo). Il PO: «Simili». Le 6 query dei simili e dei ripieghi di compatibili/collegati filtravano `vsuperarticoli` per categoria, tipologia o marca: MySQL partiva dalla tabella `marche` e leggeva tutti gli articoli. Ora `SimilarGroupSql` legge il gruppo da `(SELECT DISTINCT id FROM articoli ...) c JOIN vsuperarticoli` (il `DISTINCT` impedisce la fusione: senza, 60 ms); stessa vista, listino, ordine e limite. LAB: schede 17378 0,35 -> 0,28 s, 21154 0,42 -> 0,29 s, 18703 0,355 -> 0,29 s.
+
+**Revisioni.** ChatGPT (xhigh): pareggi fra varianti, equivalenza e parametri (BLOCCANTI), bundle/carrello e soglie; Opus: equivalenza formale (tutti LEFT JOIN da `articoli`), pareggi gia non fissati oggi (dichiarati, `v.TCid` non aggiunto all'ordine), parametri legati per gruppo, L04 sulla categoria piu grande con lo SQL completo, livello L. Gate di certezza: PASS.
+
+**Prove e limiti.** `Tools/Test-PdpSimilarQuery.ps1` (gate CI senza LAB): S00-S06 sorgente; LAB 72 query vecchia/nuova uguali (612 righe), articolo corrente mai fra i simili, categoria piu grande 30 -> 23 ms; 33 schede uguali alla stable (`Test-PdpCompanionSearch`); 6 mutazioni rosse. Limiti: LAB senza varianti; la stessa query di categoria puo girare fino a 3 volte per scheda (task successivo); la stima dell'ottimizzatore sulla vista resta nel database.
+
 ## SITE-PDP-VISITS-ASYNC-1A — 16/12/2026 — RUNTIME (scheda prodotto, contatore delle visite)
 
 **Esito: A (SOURCE). Livello M.** Il PO: «Visite e simili». Alla prima visita di un articolo nella sessione la scheda aspettava `UPDATE articoli SET Visite` + `SELECT` (62-79 ms sul LAB, o tutto un eventuale lock sulla riga). Ora lo stesso UPDATE gira in `HostingBackgroundQueue` (metodo `Shared`, solo id e stringa di connessione, timeout 5 s, al massimo 16 in coda, oltre si scarta con una riga di log al minuto); la pagina mostra le visite lette + 1; marcatore di sessione solo dopo l'accodamento. LAB: prima visita 20150 0,31-0,33 -> 0,24 s.

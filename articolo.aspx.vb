@@ -740,6 +740,22 @@ Partial Class articolo
         Return value.ToString()
     End Function
 
+    ' SITE-PDP-SIMILAR-QUERY-1A: il gruppo (categoria, tipologia o marca) si legge dagli id di articoli e poi dalla vista. Filtrando la
+    ' vista, MySQL partiva dalla tabella marche e leggeva tutti gli articoli (LAB: scheda 17378 0,35 -> 0,28 s). Il DISTINCT su una
+    ' chiave primaria non toglie righe: serve solo a impedire che MySQL fonda la derivata nella query esterna (senza: 60 ms).
+    ' Stessa vista, stesso listino, stesso ordine e limite; parametri ?grp (valore del gruppo), ?id (articolo corrente), ?n (listino).
+    Private Function SimilarGroupSql(groupColumn As String, maxItems As Integer) As String
+        Dim column As String
+        Select Case groupColumn
+            Case "CategorieId", "TipologieId", "MarcheId"
+                column = groupColumn
+            Case Else
+                Throw New ArgumentOutOfRangeException("groupColumn")
+        End Select
+        Return RelatedSelectSql("(SELECT DISTINCT id FROM articoli WHERE " & column & "=?grp AND id<>?id) c JOIN vsuperarticoli v ON v.id=c.id",
+                                "WHERE v.NListino=?n ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC LIMIT " & SafeLimit(maxItems))
+    End Function
+
     Private Function LoadRelatedInternal(catId As Integer, marcaId As Integer, maxItems As Integer) As List(Of RelatedItem)
         Dim results As New List(Of RelatedItem)()
 
@@ -797,13 +813,10 @@ Partial Class articolo
                 If catId > 0 Then
                     Using cmdCat As New MySqlCommand()
                         cmdCat.Connection = conn
-                        cmdCat.CommandText = RelatedSelectSql("vsuperarticoli v",
-                                                              "WHERE v.NListino=?n AND v.id<>?id AND v.CategorieId=?cat " &
-                                                              "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
-                                                              "LIMIT " & SafeLimit(maxItems))
+                        cmdCat.CommandText = SimilarGroupSql("CategorieId", maxItems)
                         cmdCat.Parameters.AddWithValue("?n", _listino)
                         cmdCat.Parameters.AddWithValue("?id", _id)
-                        cmdCat.Parameters.AddWithValue("?cat", catId)
+                        cmdCat.Parameters.AddWithValue("?grp", catId)
                         AppendRelated(cmdCat, results, maxItems)
                     End Using
                 End If
@@ -811,13 +824,10 @@ Partial Class articolo
                 If results.Count < maxItems AndAlso tipologiaId > 0 Then
                     Using cmdTp As New MySqlCommand()
                         cmdTp.Connection = conn
-                        cmdTp.CommandText = RelatedSelectSql("vsuperarticoli v",
-                                                             "WHERE v.NListino=?n AND v.id<>?id AND v.TipologieId=?tp " &
-                                                             "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
-                                                             "LIMIT " & SafeLimit(maxItems))
+                        cmdTp.CommandText = SimilarGroupSql("TipologieId", maxItems)
                         cmdTp.Parameters.AddWithValue("?n", _listino)
                         cmdTp.Parameters.AddWithValue("?id", _id)
-                        cmdTp.Parameters.AddWithValue("?tp", tipologiaId)
+                        cmdTp.Parameters.AddWithValue("?grp", tipologiaId)
                         AppendRelated(cmdTp, results, maxItems)
                     End Using
                 End If
@@ -825,13 +835,10 @@ Partial Class articolo
                 If results.Count < maxItems AndAlso marcaId > 0 Then
                     Using cmdBrand As New MySqlCommand()
                         cmdBrand.Connection = conn
-                        cmdBrand.CommandText = RelatedSelectSql("vsuperarticoli v",
-                                                                "WHERE v.NListino=?n AND v.id<>?id AND v.MarcheId=?mr " &
-                                                                "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
-                                                                "LIMIT " & SafeLimit(maxItems))
+                        cmdBrand.CommandText = SimilarGroupSql("MarcheId", maxItems)
                         cmdBrand.Parameters.AddWithValue("?n", _listino)
                         cmdBrand.Parameters.AddWithValue("?id", _id)
-                        cmdBrand.Parameters.AddWithValue("?mr", marcaId)
+                        cmdBrand.Parameters.AddWithValue("?grp", marcaId)
                         AppendRelated(cmdBrand, results, maxItems)
                     End Using
                 End If
@@ -1274,13 +1281,10 @@ Partial Class articolo
                 If relationMode = "compatibili" AndAlso tipologiaId > 0 Then
                     Using cmd As New MySqlCommand()
                         cmd.Connection = conn
-                        cmd.CommandText = RelatedSelectSql("vsuperarticoli v",
-                                                           "WHERE v.NListino=?n AND v.id<>?id AND v.TipologieId=?tp " &
-                                                           "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
-                                                           "LIMIT " & SafeLimit(maxItems))
+                        cmd.CommandText = SimilarGroupSql("TipologieId", maxItems)
                         cmd.Parameters.AddWithValue("?n", _listino)
                         cmd.Parameters.AddWithValue("?id", _id)
-                        cmd.Parameters.AddWithValue("?tp", tipologiaId)
+                        cmd.Parameters.AddWithValue("?grp", tipologiaId)
                         AppendRelated(cmd, results, maxItems)
                     End Using
                 End If
@@ -1288,13 +1292,10 @@ Partial Class articolo
                 If results.Count < maxItems AndAlso relationMode = "collegati" AndAlso marcaId > 0 Then
                     Using cmdBrand As New MySqlCommand()
                         cmdBrand.Connection = conn
-                        cmdBrand.CommandText = RelatedSelectSql("vsuperarticoli v",
-                                                                "WHERE v.NListino=?n AND v.id<>?id AND v.MarcheId=?mr " &
-                                                                "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
-                                                                "LIMIT " & SafeLimit(maxItems))
+                        cmdBrand.CommandText = SimilarGroupSql("MarcheId", maxItems)
                         cmdBrand.Parameters.AddWithValue("?n", _listino)
                         cmdBrand.Parameters.AddWithValue("?id", _id)
-                        cmdBrand.Parameters.AddWithValue("?mr", marcaId)
+                        cmdBrand.Parameters.AddWithValue("?grp", marcaId)
                         AppendRelated(cmdBrand, results, maxItems)
                     End Using
                 End If
@@ -1302,13 +1303,10 @@ Partial Class articolo
                 If results.Count < maxItems AndAlso catId > 0 Then
                     Using cmdCat As New MySqlCommand()
                         cmdCat.Connection = conn
-                        cmdCat.CommandText = RelatedSelectSql("vsuperarticoli v",
-                                                              "WHERE v.NListino=?n AND v.id<>?id AND v.CategorieId=?cat " &
-                                                              "ORDER BY (ROUND(v.Giacenza-v.Impegnata,5)>=1) DESC, v.InOfferta DESC, v.visite DESC, v.id DESC " &
-                                                              "LIMIT " & SafeLimit(maxItems))
+                        cmdCat.CommandText = SimilarGroupSql("CategorieId", maxItems)
                         cmdCat.Parameters.AddWithValue("?n", _listino)
                         cmdCat.Parameters.AddWithValue("?id", _id)
-                        cmdCat.Parameters.AddWithValue("?cat", catId)
+                        cmdCat.Parameters.AddWithValue("?grp", catId)
                         AppendRelated(cmdCat, results, maxItems)
                     End Using
                 End If
