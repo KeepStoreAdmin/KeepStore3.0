@@ -13,18 +13,18 @@
 
     <title><asp:ContentPlaceHolder ID="TitleContent" runat="server" /></title>
 
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("fonts/font.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("icons/icomoon/style.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/bootstrap.min.css") %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("fonts/font.css") %>?v=20261217-static-cache-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("icons/icomoon/style.css") %>?v=20261217-static-cache-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/bootstrap.min.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/keepstore.css") & "?v=20260918-runtime-asset-404-rev3" %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/keepstore-overrides.css") %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/keepstore-overrides.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/account-ui.css") & "?v=20261209-logout-1a" %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/documents-ui.css") %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/documents-ui.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/auth-ui.css") & "?v=20261119-compact-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-ui.css") & "?v=20261118-h1-legacy1a" %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/nice-select.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/swiper-bundle.min.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/animate.css") %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/nice-select.css") %>?v=20261217-static-cache-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/swiper-bundle.min.css") %>?v=20261217-static-cache-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/animate.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/styles.css") & "?v=20261119-compact-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/minicart-ui.css") & "?v=20261205-qty-stepper-1b" %>" />
 
@@ -180,18 +180,18 @@
             ConnectionString="<%$ ConnectionStrings:EntropicConnectionString %>"
             ProviderName="<%$ ConnectionStrings:EntropicConnectionString.ProviderName %>" />
 
-        <script src="<%= ThemeManager.Asset("js/jquery.min.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/bootstrap.min.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/bootstrap-select.min.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/jquery.nice-select.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/swiper-bundle.min.js") %>"></script>
+        <script src="<%= ThemeManager.Asset("js/jquery.min.js") %>?v=20261217-static-cache-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/bootstrap.min.js") %>?v=20261217-static-cache-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/bootstrap-select.min.js") %>?v=20261217-static-cache-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/jquery.nice-select.js") %>?v=20261217-static-cache-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/swiper-bundle.min.js") %>?v=20261217-static-cache-1a"></script>
         <script src="<%= ThemeManager.Asset("js/carousel.js") %>?v=20261206-carousel-keys1a"></script>
-        <script src="<%= ThemeManager.Asset("js/wow.min.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/infinityslide.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/multiple-modal.js") %>"></script>
-        <script src="<%= ThemeManager.Asset("js/lazysize.min.js") %>"></script>
+        <script src="<%= ThemeManager.Asset("js/wow.min.js") %>?v=20261217-static-cache-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/infinityslide.js") %>?v=20261217-static-cache-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/multiple-modal.js") %>?v=20261217-static-cache-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/lazysize.min.js") %>?v=20261217-static-cache-1a"></script>
         <script src="<%= ThemeManager.Asset("js/shop.js") %>?v=20261010-catalog-legacy-isolation1a"></script>
-        <script src="<%= ThemeManager.Asset("js/count-down.js") %>"></script>
+        <script src="<%= ThemeManager.Asset("js/count-down.js") %>?v=20261217-static-cache-1a"></script>
         <script src="<%= ThemeManager.Asset("js/main.js") %>?v=20261116-footer-accordion1a"></script>
         <script>
         (function () {
@@ -220,13 +220,13 @@
             document.addEventListener('DOMContentLoaded', function () {
                 if (!document.getElementById('sib-form')) return;
                 var script = document.createElement('script');
-                script.src = '<%= ThemeManager.Asset("js/sibforms.js") %>';
+                script.src = '<%= ThemeManager.Asset("js/sibforms.js") %>?v=20261217-static-cache-1a';
                 script.defer = true;
                 document.body.appendChild(script);
             });
         })();
         </script>
-        <script src="<%= ThemeManager.Asset("js/drift.min.js") %>"></script>
+        <script src="<%= ThemeManager.Asset("js/drift.min.js") %>?v=20261217-static-cache-1a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-page-flags.js") %>?v=20261212-mobile-menu-tree"></script>
         <script src="<%= ThemeManager.Asset("js/ks-departments-bar.js") %>?v=20261114-dept-nav1a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-footer-accordion.js") %>?v=20261116-footer-accordion1a"></script>

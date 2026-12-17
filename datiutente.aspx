@@ -5,7 +5,7 @@
 </asp:Content>
 
 <asp:Content ID="ContentHead" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/datiutente-ui.css") %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/datiutente-ui.css") %>?v=20261217-static-cache-1a" />
 </asp:Content>
 
 <asp:Content ID="ContentBreadcrumb" ContentPlaceHolderID="BreadcrumbContent" runat="server">
@@ -1201,5 +1201,5 @@
 </asp:Content>
 
 <asp:Content ID="ContentScripts" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/datiutente-ui.js") %>" defer></script>
+    <script src="<%= ThemeManager.Asset("js/datiutente-ui.js") %>?v=20261217-static-cache-1a" defer></script>
 </asp:Content>

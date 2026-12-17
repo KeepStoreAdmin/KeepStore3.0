@@ -20,6 +20,8 @@ $ToolVersion = 'LAB-SITE-SYNC-1A'
 $LabRoot = 'C:\Temp\KeepStoreRegOrderLab-20261025\site'
 $LabUuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10'
 $TestMarker = '.keepstore-lab-sync-test'
+# I soli web.config di cartella versionati che il LAB riceve (SITE-STATIC-ASSETS-CACHE-1A: cache del browser); ogni altro web.config resta escluso.
+$script:IncludedSiteConfigs = @('public/assets/keepstore/web.config', 'public/assets/images/web.config')
 $script:ExcludedPrefixes = @('docs/', 'tools/', 'tests/', '.github/', '.claude/', '.vscode/', 'database taikun/', 'app_data/', 'public/export/', 'public/amazon/', '.well-known/', 'aspnet_client/', 'obj/')
 $script:CodeExtensions = @('.vb', '.aspx', '.ashx', '.asmx', '.ascx', '.master', '.asax', '.svc', '.cs')
 $OfflineText = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>LAB in aggiornamento</title></head><body><p>LAB in aggiornamento.</p></body></html>'
@@ -40,6 +42,7 @@ function Get-Sha([string]$path) {
 function Test-Included([string]$rel) {
     $low = $rel.ToLowerInvariant()
     foreach ($p in $script:ExcludedPrefixes) { if ($low.StartsWith($p)) { return $false } }
+    if ($script:IncludedSiteConfigs -contains $low) { return $true }
     $leaf = $low.Substring($low.LastIndexOf('/') + 1)
     if ($leaf.StartsWith('web.config')) { return $false }
     if ($leaf.EndsWith('.md') -or $leaf -eq '.gitignore' -or $leaf -eq '.gitattributes' -or $leaf -eq 'app_offline.htm' -or $leaf -eq $TestMarker) { return $false }

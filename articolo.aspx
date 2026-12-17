@@ -8,8 +8,8 @@
 <asp:Content ID="HeadContent1" ContentPlaceHolderID="HeadContent" runat="server">
     <asp:Literal ID="litSeoHead" runat="server" EnableViewState="false" />
 
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/drift-basic.min.css") %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/photoswipe.css") %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/drift-basic.min.css") %>?v=20261217-static-cache-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/photoswipe.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/product-ui.css") %>?v=20261204-pdp-ux-2c" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-collapsible.css") %>?v=20261121-pdp-collapsible-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-pdp-offer-box.css") %>?v=20261121-pdp-offer-box-1a" />
@@ -873,7 +873,7 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/product-ui.js") %>" defer></script>
+    <script src="<%= ThemeManager.Asset("js/product-ui.js") %>?v=20261217-static-cache-1a" defer></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-buybar.js") %>?v=20261114-pdp-buybar1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-sections.js") %>?v=20261118-pdp-sections1a"></script>

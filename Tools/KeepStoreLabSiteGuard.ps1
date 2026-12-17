@@ -8,6 +8,8 @@
 # non tracciati di codice, CSS e JS e i file tracciati cancellati nella copia di lavoro, che il piano non vede.
 
 $script:LabGuardLock = $null
+# I soli web.config di cartella versionati che il LAB riceve (SITE-STATIC-ASSETS-CACHE-1A); ogni altro web.config resta escluso.
+$script:LabGuardIncludedConfigs = @('public/assets/keepstore/web.config', 'public/assets/images/web.config')
 $script:LabGuardExcluded = @('docs/', 'tools/', 'tests/', '.github/', '.claude/', '.vscode/', 'database taikun/', 'app_data/', 'public/export/', 'public/amazon/', '.well-known/', 'aspnet_client/', 'obj/', 'bin/')
 $script:LabGuardUntrackedExt = @('.vb', '.aspx', '.ashx', '.asmx', '.ascx', '.master', '.asax', '.svc', '.cs', '.css', '.js')
 
@@ -16,6 +18,7 @@ function ConvertTo-LabGuardRel([string]$p) { return $p.Replace('\', '/').TrimSta
 function Test-LabGuardIncluded([string]$rel) {
     $low = ConvertTo-LabGuardRel $rel
     foreach ($p in $script:LabGuardExcluded) { if ($low.StartsWith($p)) { return $false } }
+    if ($script:LabGuardIncludedConfigs -contains $low) { return $true }
     $leaf = $low.Substring($low.LastIndexOf('/') + 1)
     if ($leaf.StartsWith('web.config') -or $leaf.EndsWith('.md') -or $leaf -eq 'app_offline.htm' -or $leaf.StartsWith('.git')) { return $false }
     return $true
