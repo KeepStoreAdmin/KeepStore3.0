@@ -116,7 +116,7 @@ if ($Lab) {
         @{ p = '/Default.aspx'; mark = 'id="ksHomeHero"|ks-home'; id = 'L01 HOME' },
         @{ p = '/articoli.aspx?st=1'; mark = 'ksCatalogPage'; id = 'L02 catalogo' },
         @{ p = '/articolo.aspx?id=18703'; mark = 'product-ui.js'; id = 'L03 scheda prodotto' },
-        @{ p = '/datiutente.aspx'; mark = 'datiutente-ui.css'; id = 'L04 dati utente' }
+        @{ p = '/carrello.aspx'; mark = 'bootstrap\.min\.css\?v=20261217-static-cache-1a'; id = 'L04 carrello' }
     )
     $assets = New-Object System.Collections.Generic.HashSet[string]
     foreach ($ck in $checks) {
