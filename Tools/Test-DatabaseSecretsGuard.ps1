@@ -227,8 +227,63 @@ function Test-PrivatePublicationPath([string]$Path, [switch]$AllowApprovedSource
         'Database Taikun/Migrations/20261113_ORDER_CHAIN_UNIVERSAL_1A_rollback.sql'
     )
     if ($AllowApprovedSourceMigration -and $normalized -cin $approvedVatMigrations) { return $false }
+    # SITE-STATIC-ASSETS-CACHE-1A (eccezione autorizzata dal PO il 17/12/2026): i due web.config di cartella con la sola cache del browser.
+    # Non sono privati per percorso esatto (maiuscole comprese); il loro testo INTERO deve passare Test-ApprovedCacheConfigText ovunque
+    # il guard li incontra (copia di lavoro e artefatto). Ogni altro web.config, a qualunque livello, resta privato.
+    if ($normalized -cin (Get-ApprovedCacheConfigPaths)) { return $false }
     return $normalized -match '(?i)(?:^|/)(?:web(?:\.[^/]+)?\.config|machinekey\.config|connectionstrings\.config|appsettings\.config|\.env(?:\.[^/]+)?|[^/]+\.(?:pfx|p12|key|dpapi|bak|backup|sql|log))$' -or
         $normalized -match '(?i)(?:^|/)(?:App_Data|backups|EmailCredentials)(?:/|$)'
+}
+
+function Get-ApprovedCacheConfigPaths {
+    return @('Public/assets/keepstore/web.config', 'Public/assets/images/web.config')
+}
+
+# Vero solo per: dichiarazione XML facoltativa, commenti senza < ne >, spazi e configuration/system.webServer/staticContent/clientCache
+# (senza attributi sui primi tre; su clientCache solo cacheControlMode="UseMaxAge" e cacheControlMaxAge d.hh:mm:ss). Lettore senza DTD.
+function Test-ApprovedCacheConfigText([string]$Text) {
+    if ([string]::IsNullOrEmpty($Text)) { return $false }
+    if ($Text -match '(?i)<!DOCTYPE|<!ENTITY|<!\[CDATA\[|&') { return $false }
+    $settings = New-Object System.Xml.XmlReaderSettings
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $settings.XmlResolver = $null
+    $settings.IgnoreWhitespace = $false
+    $expected = @('configuration', 'system.webServer', 'staticContent', 'clientCache')
+    $seen = 0; $declaration = $false; $ended = 0
+    $reader = $null
+    try {
+        $reader = [System.Xml.XmlReader]::Create((New-Object System.IO.StringReader($Text)), $settings)
+        while ($reader.Read()) {
+            switch ($reader.NodeType) {
+                'XmlDeclaration' { if ($declaration -or $seen -gt 0) { return $false }; $declaration = $true }
+                'Whitespace' { }
+                'Comment' { if ($reader.Value -match '[<>]') { return $false } }
+                'Element' {
+                    if ($seen -ge $expected.Count) { return $false }
+                    if ($reader.Name -cne $expected[$seen] -or $reader.NamespaceURI -cne '' -or $reader.Depth -ne $seen) { return $false }
+                    if ($seen -lt 3) {
+                        if ($reader.HasAttributes -or $reader.IsEmptyElement) { return $false }
+                    } else {
+                        if (-not $reader.IsEmptyElement -or $reader.AttributeCount -ne 2) { return $false }
+                        if ($reader.GetAttribute('cacheControlMode') -cne 'UseMaxAge') { return $false }
+                        $age = $reader.GetAttribute('cacheControlMaxAge')
+                        if ($null -eq $age -or $age -cnotmatch '^[0-9]{1,3}\.[0-9]{2}:[0-9]{2}:[0-9]{2}\z') { return $false }
+                        $span = [TimeSpan]::Zero
+                        if (-not [TimeSpan]::TryParseExact($age, 'd\.hh\:mm\:ss', [Globalization.CultureInfo]::InvariantCulture, [ref]$span)) { return $false }
+                        if ($span -le [TimeSpan]::Zero) { return $false }
+                    }
+                    $seen++
+                }
+                'EndElement' { $ended++ }
+                default { return $false }
+            }
+        }
+    } catch {
+        return $false
+    } finally {
+        if ($null -ne $reader) { $reader.Dispose() }
+    }
+    return ($seen -eq $expected.Count -and $ended -eq 3)
 }
 
 function Find-SecretViolations([string]$Text, [string]$Path, [bool]$AllowSynthetic) {
@@ -312,6 +367,36 @@ function Invoke-GuardSelfTest {
     if(Test-PrivatePublicationPath 'web.config.example'){throw 'SECRETS_GUARD_EXAMPLE_REJECTED'}
     if(Test-PrivatePublicationPath 'connectionStrings.config.example'){throw 'SECRETS_GUARD_EXAMPLE_REJECTED'}
     if(Test-PrivatePublicationPath 'appSettings.config.example'){throw 'SECRETS_GUARD_EXAMPLE_REJECTED'}
+    # SITE-STATIC-ASSETS-CACHE-1A: solo i due percorsi esatti, solo col contenuto della cache.
+    foreach($path in (Get-ApprovedCacheConfigPaths)){
+        if((Test-PrivatePublicationPath $path) -or (Test-PrivatePublicationPath $path -AllowApprovedSourceMigration)){throw 'SECRETS_GUARD_CACHE_CONFIG_PATH_REJECTED'}
+    }
+    foreach($path in @('public/assets/keepstore/web.config','Public/assets/images/Web.config','Public/assets/keepstore/sub/web.config','Public/assets/web.config','Public/assets/images/web.config.bak','x/Public/assets/images/web.config')){
+        if(-not (Test-PrivatePublicationPath $path -AllowApprovedSourceMigration)){throw ('SECRETS_GUARD_CACHE_CONFIG_VARIANT_ACCEPTED '+$path)}
+    }
+    $cacheHead='<?xml version="1.0" encoding="utf-8"?>'+"`r`n"+'<!-- commento -->'+"`r`n"+'<configuration>'+"`r`n"+'  <system.webServer>'+"`r`n"+'    <staticContent>'+"`r`n"
+    $cacheTail="`r`n"+'    </staticContent>'+"`r`n"+'  </system.webServer>'+"`r`n"+'</configuration>'+"`r`n"
+    $cacheLine='      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="7.00:00:00" />'
+    if(-not (Test-ApprovedCacheConfigText ($cacheHead+$cacheLine+$cacheTail))){throw 'SECRETS_GUARD_CACHE_CONFIG_VALID_REJECTED'}
+    $badCache=@(
+        ($cacheHead+$cacheTail),
+        ($cacheHead+$cacheLine+"`r`n"+'      <mimeMap fileExtension=".x" mimeType="text/plain" />'+$cacheTail),
+        ($cacheHead+'      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="7.00:00:00" httpExpires="x" />'+$cacheTail),
+        ($cacheHead+'      <clientCache cacheControlMode="DisableCache" cacheControlMaxAge="7.00:00:00" />'+$cacheTail),
+        ($cacheHead+'      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="7.25:00:00" />'+$cacheTail),
+        ($cacheHead+'      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="0.00:00:00" />'+$cacheTail),
+        ($cacheHead+'      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="7.00:00:00&#10;" />'+$cacheTail),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('<configuration>','<configuration><connectionStrings><add name="x" connectionString="y" /></connectionStrings>'),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('<system.webServer>','<system.webServer><directoryBrowse enabled="true" />'),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('<!-- commento -->','<!-- <handlers/> -->'),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('<?xml version="1.0" encoding="utf-8"?>','<?xml version="1.0"?><!DOCTYPE configuration [<!ENTITY e "x">]>'),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('<configuration>','<configuration xmlns="urn:x">'),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('</configuration>','</configuration><?pi x?>'),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('<staticContent>','<staticContent enableDocFooter="true">'),
+        ($cacheHead+$cacheLine+$cacheTail).Replace('    </staticContent>','    testo</staticContent>'),
+        ''
+    )
+    foreach($bad in $badCache){if(Test-ApprovedCacheConfigText $bad){throw ('SECRETS_GUARD_CACHE_CONFIG_BAD_ACCEPTED '+[array]::IndexOf($badCache,$bad))}}
     $migrationChecks=0
     foreach($migrationPrefix in @('20261027_ORDER_VAT_ID_SEMANTICS_P1_1A_','20261112_ORDER_DOCUMENT_NUMBER_OUT_P0B_1A_','20261112_ORDER_ROUNDING_HALF_UP_1A_','20261112_ORDER_TOTALS_DB_SOURCE_1A_','20261113_ORDER_CHAIN_UNIVERSAL_1A_')){
         foreach($suffix in @('preflight','forward','verify','rollback')){
@@ -394,6 +479,43 @@ function Invoke-GuardGitCandidateSelfTest {
             if($name -eq 'deleted-working'){Remove-Item -LiteralPath $private}
             if($name -eq 'modified-working'){[IO.File]::WriteAllText($private,'KS-DBCFG-FIXTURE-working')}
             Test-GuardEntrypoint $fixture $name $true 'PRIVATE_PUBLICATION_PATH' $extra
+        }
+        # SITE-STATIC-ASSETS-CACHE-1A: i due web.config della cache passano dal percorso reale del guard (Git e artefatto).
+        $cacheValid='<?xml version="1.0" encoding="utf-8"?>'+"`r`n"+'<configuration>'+"`r`n"+'  <system.webServer>'+"`r`n"+'    <staticContent>'+"`r`n"+'      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="1.00:00:00" />'+"`r`n"+'    </staticContent>'+"`r`n"+'  </system.webServer>'+"`r`n"+'</configuration>'+"`r`n"
+        $cacheRel='Public/assets/images/web.config'
+        foreach($case in @('cache-add','cache-one-line','cache-delete-only','cache-lowercase','cache-extra','cache-artifact','cache-artifact-bad')){
+            $fixture=New-GuardFixture $case
+            $rel=if($case -eq 'cache-lowercase'){'public/assets/images/web.config'}else{$cacheRel}
+            $file=Join-Path $fixture.Directory $rel.Replace('/','\')
+            New-Item -ItemType Directory -Path (Split-Path -Parent $file) -Force|Out-Null
+            if($case -in @('cache-one-line','cache-delete-only','cache-artifact','cache-artifact-bad')){
+                [IO.File]::WriteAllText($file,$cacheValid)
+                $null=Invoke-GuardGit $fixture.Directory @('add','--',$rel)
+                $null=Invoke-GuardGit $fixture.Directory @('-c','user.name=KS-DBCFG-FIXTURE','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','--quiet','-m','Synthetic cache config')
+                $fixture=[pscustomobject]@{Directory=$fixture.Directory;Base=@(Invoke-GuardGit $fixture.Directory @('rev-parse','HEAD'))[0]}
+            }
+            $extra=@()
+            switch($case){
+                'cache-add' {[IO.File]::WriteAllText($file,$cacheValid)}
+                'cache-lowercase' {[IO.File]::WriteAllText($file,$cacheValid)}
+                'cache-one-line' {[IO.File]::WriteAllText($file,$cacheValid.Replace('1.00:00:00','3.00:00:00'))}
+                'cache-delete-only' {[IO.File]::WriteAllText($file,$cacheValid.Replace('      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="1.00:00:00" />'+"`r`n",''))}
+                'cache-extra' {[IO.File]::WriteAllText($file,$cacheValid.Replace('<system.webServer>','<system.webServer><directoryBrowse enabled="true" />'))}
+                default {
+                    $artifactRoot=Join-Path $work ($case+'-artifact')
+                    $artifactFile=Join-Path $artifactRoot $cacheRel.Replace('/','\')
+                    New-Item -ItemType Directory -Path (Split-Path -Parent $artifactFile) -Force|Out-Null
+                    $artifactText=if($case -eq 'cache-artifact'){$cacheValid}else{$cacheValid.Replace('UseMaxAge','DisableCache')}
+                    [IO.File]::WriteAllText($artifactFile,$artifactText)
+                    $extra=@('-ArtifactRoot',$artifactRoot)
+                }
+            }
+            if($case -in @('cache-add','cache-lowercase','cache-one-line','cache-delete-only','cache-extra')){$null=Invoke-GuardGit $fixture.Directory @('add','--',$rel)}
+            switch($case){
+                'cache-lowercase' {Test-GuardEntrypoint $fixture $case $true 'PRIVATE_PUBLICATION_PATH'}
+                {$_ -in @('cache-delete-only','cache-extra','cache-artifact-bad')} {Test-GuardEntrypoint $fixture $case $true 'APPROVED_CONFIG_CONTENT' $extra}
+                default {Test-GuardEntrypoint $fixture $case $false '' $extra}
+            }
         }
         foreach($destination in @('web.config','folder with spaces/Web.Config')){
             $fixture=New-GuardFixture ('rename-'+$results.Count)
@@ -643,6 +765,15 @@ function Invoke-DatabaseSecretsGuard {
         }
     }
     $violations=@($binaryViolations)
+    # SITE-STATIC-ASSETS-CACHE-1A: i due web.config approvati si controllano sul file INTERO a ogni esecuzione, non sulle sole righe
+    # aggiunte (una modifica che cancella soltanto non ha righe aggiunte, ma puo rendere attivo del testo).
+    foreach($approved in (Get-ApprovedCacheConfigPaths)){
+        $approvedFull=Join-Path $repo $approved.Replace('/','\')
+        if(-not (Test-Path -LiteralPath $approvedFull -PathType Leaf)){continue}
+        $approvedText=[IO.File]::ReadAllText($approvedFull)
+        if(-not (Test-ApprovedCacheConfigText $approvedText)){$violations+=@([pscustomobject]@{Path=$approved;Code='APPROVED_CONFIG_CONTENT'})}
+        $violations+=@(Find-SecretViolations $approvedText $approved $false)
+    }
     foreach($relative in $texts.Keys){
         if(Test-PrivatePublicationPath $relative -AllowApprovedSourceMigration){$violations+=@([pscustomobject]@{Path=$relative;Code='PRIVATE_PUBLICATION_PATH'})}
         $allowFixture=($relative -match '(?i)\.(?:ps1|vb)$')
@@ -657,6 +788,7 @@ function Invoke-DatabaseSecretsGuard {
             if($item.PSIsContainer){continue}
             $relative=$item.FullName.Substring($artifact.Length+1)
             if(Test-PrivatePublicationPath $relative){$violations+=@([pscustomobject]@{Path=$relative;Code='PRIVATE_PUBLICATION_PATH'})}
+            elseif(($relative.Replace('\','/') -cin (Get-ApprovedCacheConfigPaths)) -and -not (Test-ApprovedCacheConfigText ([IO.File]::ReadAllText($item.FullName)))){$violations+=@([pscustomobject]@{Path=$relative;Code='APPROVED_CONFIG_CONTENT'})}
             if($item.Extension -in @('','.ps1','.vb','.aspx','.ascx','.master','.ashx','.asax','.xml','.json','.html','.js','.css','.md','.txt','.config','.example','.env','.ini','.yml','.yaml','.toml','.pem')){
                 $violations+=@(Find-SecretViolations ([IO.File]::ReadAllText($item.FullName)) $relative $false)
             }

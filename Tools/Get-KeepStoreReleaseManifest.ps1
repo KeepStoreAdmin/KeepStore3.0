@@ -16,7 +16,8 @@ param(
 #     RICALCOLA dallo SHA e dalla base dell'intestazione: se non coincide e FAIL. Ogni file: stesso SHA-256 = OK; diverso o mancante = FAIL; eliminato o vecchio nome di un
 #     rinominato ancora presente = FAIL. Esito RELEASE_VERIFY PASS|FAIL (uscita 0|1).
 # Percorsi: git con core.quotePath=false e separatore NUL; rifiutati percorsi assoluti, con "..", ":", ";", TAB, a capo o tra virgolette, e qualunque percorso che esca dalla cartella.
-# Nessun segreto (web.config e le configurazioni locali non sono versionati e non entrano). Nessuna rete. Solo ASCII (Windows PowerShell 5.1).
+# Nessun segreto (il web.config del sito e le configurazioni locali non sono versionati e non entrano; entrano solo i due web.config
+# di cartella con la cache del browser, Public/assets/keepstore e Public/assets/images, controllati da Test-DatabaseSecretsGuard). Nessuna rete. Solo ASCII (Windows PowerShell 5.1).
 # Esempi:
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File Tools\Get-KeepStoreReleaseManifest.ps1 -Sha 05d20c95 -Base 1e9bae28 -OutFile C:\Temp\rilascio.csv
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File Tools\Get-KeepStoreReleaseManifest.ps1 -Sha 05d20c95 -Manifest C:\Temp\rilascio.csv -VerifyFolder D:\copia-per-il-server
