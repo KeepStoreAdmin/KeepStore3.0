@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-STATIC-COMPRESSION-1B — 18/12/2026 — TOOLS (CSS e JS compressi gia alla prima richiesta)
+
+**Esito: A (SOURCE), da eseguire dal PO. Livello M.** Il PO: «Avvio la compressione al primo colpo sul server (1B)». Nuovo `Tools/Set-KeepStoreStaticCompression.ps1` (amministratore; simulazione, `-Apply`, `-Restore`): mette `httpCompression staticCompressionIgnoreHitFrequency="true"` in applicationHost (la sezione non va nei web.config, provato il 17/12).
+
+**Misure.** Produzione: bootstrap.min.css 247.802 B alla prima richiesta, gzip 31.021 B dalla seconda; dopo 25 s di nuovo non compresso. LAB con un file CSS appena creato: prima GET 13.690 B, seconda (300 ms dopo) gzip 629 B, cioe compressione in linea alla richiesta "frequente".
+
+**Revisioni.** ChatGPT xhigh, accolti: beneficio da misurare in due stati (file nuovo, file esistente dopo inattivita; `?v=` non prova nulla), restore byte per byte, scritture concorrenti. Scartato come bloccante: STOP su tipi, moduli e scheme (in produzione CSS e JS sono gia gzip alla seconda richiesta). Revisore Opus, accolti: inserimento testuale nei byte originali (Get-Bytes di 1A cambiava apici e dichiarazione), `File.Replace` con copia e confronto dell'impronta, STOP se lo schema non conosce l'attributo (500.19 su tutti i siti), controllo con appcmd e ripristino automatico, avviso sul riciclo dei pool (sessioni InProc). Scartato: FileShare.Read con scrittura in posto.
+
+**Prove e limiti.** `Tools/Test-StaticCompressionScript.ps1` 22 controlli (fixture con apici singoli, commento, due httpCompression, valore false, scrittura concorrente, appcmd che rifiuta, copia alterata); 5 mutazioni rosse. CODE non scrive applicationHost: effetto e riciclo dei pool NON VERIFICATI finche il PO non esegue lo script (prima sul PC, poi sul server in un'ora di poco traffico).
+
 ## SITE-STATIC-ASSETS-CACHE-1A — 17/12/2026 — RUNTIME (cache del browser per CSS, JS e immagini)
 
 **Esito: A (SOURCE). Livello M.** Il PO: «Prossimo passo per velocizzare il sito», poi «Sì, procedi». Fatto: due web.config di cartella con la sola regola `staticContent/clientCache` (`Public/assets/keepstore` 7 giorni, `Public/assets/images` 1 giorno) e `?v=20261217-static-cache-1a` sui 25 riferimenti del tema che non avevano versione (Page.master 20, articolo.aspx 3, datiutente.aspx 2). Il LAB li riceve: `Sync-KeepStoreLabSite` e la guardia includono esattamente quei due web.config, ogni altro resta escluso. La CI li rifiutava (ogni web.config e privato per il controllo dei segreti): il PO ha scelto «Eccezione per i due file». `Test-DatabaseSecretsGuard` accetta solo quei due percorsi esatti e li legge interi a ogni esecuzione: lettore XML senza DTD, soli `staticContent/clientCache`, durata valida; anche nell'artefatto di rilascio.
