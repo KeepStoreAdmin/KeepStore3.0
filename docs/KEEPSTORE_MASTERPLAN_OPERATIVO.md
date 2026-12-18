@@ -8,7 +8,7 @@
 
 **Revisioni.** ChatGPT xhigh, accolti: beneficio da misurare in due stati (file nuovo, file esistente dopo inattivita; `?v=` non prova nulla), restore byte per byte, scritture concorrenti. Scartato come bloccante: STOP su tipi, moduli e scheme (in produzione CSS e JS sono gia gzip alla seconda richiesta). Revisore Opus, accolti: inserimento testuale nei byte originali (Get-Bytes di 1A cambiava apici e dichiarazione), `File.Replace` con copia e confronto dell'impronta, STOP se lo schema non conosce l'attributo (500.19 su tutti i siti), controllo con appcmd e ripristino automatico, avviso sul riciclo dei pool (sessioni InProc). Scartato: FileShare.Read con scrittura in posto.
 
-**Prove e limiti.** `Tools/Test-StaticCompressionScript.ps1` 22 controlli (fixture con apici singoli, commento, due httpCompression, valore false, scrittura concorrente, appcmd che rifiuta, copia alterata); 5 mutazioni rosse. CODE non scrive applicationHost: effetto e riciclo dei pool NON VERIFICATI finche il PO non esegue lo script (prima sul PC, poi sul server in un'ora di poco traffico).
+**Prove e limiti.** `Tools/Test-StaticCompressionScript.ps1` 22 controlli (fixture con apici singoli, commento, due httpCompression, valore false, scrittura concorrente, appcmd che rifiuta, copia alterata); 5 mutazioni rosse. Eseguito dal PO il 18/12/2026 sul PC e sul server: sul server l'attributo vale solo dopo il riciclo del pool `keepstore.it` (lo script da solo non ricicla nulla, come gia per SERVER-COMPRESSION-1A); poi CSS e JS compressi alla prima richiesta su pittureshabby, taikun e webaffare (animate.css 43.956 -> 3.477 B).
 
 ## SITE-STATIC-ASSETS-CACHE-1A — 17/12/2026 — RUNTIME (cache del browser per CSS, JS e immagini)
 
