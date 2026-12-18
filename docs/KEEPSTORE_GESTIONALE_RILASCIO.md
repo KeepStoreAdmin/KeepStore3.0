@@ -1,7 +1,7 @@
 # Gestionale KeepStore: modifiche, merge e rilascio senza attendere Enzo (PROPOSTA)
 
 Stato: **PROPOSTA, non ancora in vigore.** Entra in vigore solo dopo tre passaggi:
-1. Enzo risponde alle domande della sezione 5 (risposte del 17/12/2026; restano 2 domande di completamento, sezione 5.2);
+1. Enzo risponde alle domande della sezione 5 (fatto: risposte del 17/12/2026, completate dal PO il 18/12/2026);
 2. il primo rilascio di prova (sezione 6) va a buon fine;
 3. il PO scrive il suo si.
 
@@ -66,23 +66,23 @@ Oggi Enzo scrive direttamente su `master` («Rilascio versione AAAA.M.G.N»). Re
 4. Scrive la nuova versione in `versioni` e la rilegge.
 5. `git add -u`, commit «Rilascio versione X» e push del **ramo corrente**: si lancia solo da una copia pulita su `master`, senza altre modifiche.
 
-### 5.2 Due domande di completamento per Enzo
-1. Puoi mettere lo script `KeepStoreNewSetup.iss` nel repository, in `Installazione/` (se non contiene password), e dirci la versione di Inno Setup da installare sul PC di Germano?
-2. Il database `debug` e sullo stesso server dei clienti? Ha dati sufficienti per provare documenti, magazzino e contabilita?
+### 5.2 Completamento (risposte del PO, 18/12/2026)
+1. **Inno Setup** e installato sul PC del PO. I due script sono stati copiati in `C:\KeepStore_DeskTop_ENZO\KeepStoreRepo\Installazione`, una copia locale vecchia (ramo `FixDocumentiChatGPT`, 03/11/2026) che non serve per il rilascio. `KeepStoreNewSetup.iss` (quello usato da `Rilascio.ps1`) non contiene password, ma ha i percorsi fissi `C:\Sviluppo\KeepStoreRepo`: entra nel repository con la PR di preparazione del rilascio, con percorsi relativi alla copia. `KeepStoreSetupSFTP.iss` contiene host, utente e password del server in chiaro e non e usato da `Rilascio.ps1`: **non entra mai nel repository**.
+2. **Database delle prove:** il LAB locale (decisione del PO). Per la prova a mano Claude prepara un avvio di prova che apre le maschere collegate al LAB, senza login e senza archivio centrale, sul modello dei banchi.
 
 ## 6. Primo rilascio di prova (con le 4 PR, risposta di Enzo)
 
 Il rilascio arriva a tutte le aziende aggiornabili insieme: la prova si fa **prima** di pubblicare.
 1. **Unione.** Claude controlla che le PR si uniscano senza conflitti sull'ultimo `master` e le unisce nell'ordine #2 (MSqlConnection), #3 (Documenti), #4 (Allinea contabilita), #1 (Canali social). Prima di ogni unione rifa compilazione e banchi sul LAB sul risultato combinato. Mai force push, mai riscrittura della storia.
 2. **Compilazione.** Release x86 dall'ultimo `master`, in una copia dedicata e pulita.
-3. **Prova a mano del PO** in Debug sul database `debug`, con 5-10 passi scritti da Claude: Canali social, salvataggio di un documento, Allinea contabilita (F4).
-4. **Pubblicazione.** Il PO lancia `Rilascio.bat` dalla copia pulita su `master`, dopo aver installato Inno Setup e ricevuto lo script `.iss` (sezione 5.2).
+3. **Prova a mano del PO** sul LAB, con l'avvio di prova (sezione 5.2) e 5-10 passi scritti da Claude: Canali social, salvataggio di un documento, Allinea contabilita (F4).
+4. **Pubblicazione.** Il PO lancia `Rilascio.bat` da una copia pulita e aggiornata di `master` (non quella del 03/11), con Inno Setup installato e `KeepStoreNewSetup.iss` nel repository.
 5. **Controllo.** Il PO apre il gestionale installato su un PC, conferma l'aggiornamento proposto e prova le stesse maschere; Claude scrive la versione e lo SHA nel registro.
 6. **Ritorno indietro**, se serve: nuovo rilascio con un commit che ripristina (sezione 3).
 
 ## 7. Quando entra in vigore
 
-Con il si scritto del PO dopo i punti 5 e 6 (5.2 compreso), `AGENTS.md` cambia nella decisione «Gestionale». Il testo «merge di Enzo» diventa: «merge e compilazione della versione fatti da Claude con il si del PO per ogni PR; pubblicazione fatta dal PO».
+Con il si scritto del PO dopo i punti 5 e 6, `AGENTS.md` cambia nella decisione «Gestionale». Il testo «merge di Enzo» diventa: «merge e compilazione della versione fatti da Claude con il si del PO per ogni PR; pubblicazione fatta dal PO».
 
 Le altre regole restano:
 - una maschera, un ramo, una PR;
