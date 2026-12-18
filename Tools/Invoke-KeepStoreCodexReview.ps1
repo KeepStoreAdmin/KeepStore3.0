@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Folder,
     [string]$Reply,
-    [ValidateSet('medium', 'high', 'xhigh')][string]$Effort = 'xhigh',
+    [ValidatePattern('^[a-z0-9][a-z0-9.-]{1,40}$')][string]$Model = 'gpt-6.3-astra',
+    [ValidateSet('medium', 'high', 'xhigh', 'max')][string]$Effort = 'xhigh',
     [int]$TimeoutMinutes = 20,
     [string]$Questions = ''
 )
@@ -11,7 +12,8 @@ param(
 # proposta.md e le prove numerate. Sostituisce gli script usa-e-getta: risolve il pacchetto per NOME ('OpenAI.Codex', non il glob, che trova anche i runtime),
 # usa un prompt standard e uccide il processo oltre il timeout. Esce con 0 se la risposta e stata scritta, 1 altrimenti. Mai segreti, token o dati personali nella cartella.
 # Solo ASCII: Windows PowerShell 5.1 legge i file senza BOM come ANSI.
-# Uso:  powershell -NoProfile -File Tools\Invoke-KeepStoreCodexReview.ps1 -Folder .ai-review\<task> [-Effort xhigh]   (in background, ~6-10 minuti)
+# Modello: GPT-6.3 Astra (slug gpt-6.3-astra, decisione PO 2026-12-18), passato a Codex con -m; l'effort lo sceglie CODE per livello (AGENTS.md, Livelli).
+# Uso:  powershell -NoProfile -File Tools\Invoke-KeepStoreCodexReview.ps1 -Folder .ai-review\<task> [-Effort high|xhigh|max] [-Model gpt-6.3-astra]   (in background, ~6-10 minuti)
 
 $ErrorActionPreference = 'Stop'
 $dir = (Resolve-Path -LiteralPath $Folder).Path
@@ -34,7 +36,7 @@ $prompt = 'Sei un revisore tecnico indipendente e avversariale (esperto del domi
     'Non ripetere la proposta: il tuo valore e contraddire con prove e cercare cio che manca. Se un fatto non e verificabile dai file, dillo e indica la misura che lo risolverebbe. Sii conciso (sotto 1200 parole).'
 if ($Questions) { $prompt += ' Domande specifiche del task: ' + $Questions }
 
-$argString = 'exec --sandbox read-only --ephemeral --skip-git-repo-check -C "' + $dir + '" -c model_reasoning_effort=' + $Effort + ' -o "' + $Reply + '" "' + $prompt.Replace('"', "'") + '"'
+$argString = 'exec --sandbox read-only --ephemeral --skip-git-repo-check -C "' + $dir + '" -m ' + $Model + ' -c model_reasoning_effort=' + $Effort + ' -o "' + $Reply + '" "' + $prompt.Replace('"', "'") + '"'
 $p = Start-Process -FilePath $exe -ArgumentList $argString -NoNewWindow -PassThru -RedirectStandardError $stderr -RedirectStandardOutput $stdout
 if (-not $p.WaitForExit($TimeoutMinutes * 60 * 1000)) {
     try { $p.Kill() } catch { }
@@ -43,7 +45,7 @@ if (-not $p.WaitForExit($TimeoutMinutes * 60 * 1000)) {
 }
 Remove-Item -LiteralPath $stderr, $stdout -Force -ErrorAction SilentlyContinue
 if ((Test-Path -LiteralPath $Reply) -and ((Get-Item -LiteralPath $Reply).Length -gt 200)) {
-    Write-Output ('CODEX_REVIEW_OK reply=' + $Reply + ' bytes=' + (Get-Item -LiteralPath $Reply).Length)
+    Write-Output ('CODEX_REVIEW_OK model=' + $Model + ' effort=' + $Effort + ' reply=' + $Reply + ' bytes=' + (Get-Item -LiteralPath $Reply).Length)
     exit 0
 }
 Write-Output 'CODEX_REVIEW_EMPTY_REPLY'
