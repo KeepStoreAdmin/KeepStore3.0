@@ -1,8 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## SITE-HOME-IMAGES-LIGHT-1A — 19/12/2026 — RUNTIME (foto della HOME leggere)
+
+**Esito: A (SOURCE), livello M.** Il PO: «Sì, procedi» sul seguito di SITE-CATALOG-IMAGES-LIGHT-1A. In `Default.aspx.vb` le copertine di `RenderDealCard` e `RenderGridCard` usano `ProductCardImage.CardUrl` (copia da 600 px di `product-card-image.ashx`, un URL per scheda in `src` e `data-src`, nessun caricamento differito come deciso da SITE-PERF); la seconda foto senza miniatura `_nome` parte dalla copia ridotta invece che dall'originale (nascosta con `opacity:0` ma scaricata dal telefono); la foto piena al passaggio del mouse resta l'originale (regola 3.1). Anteprima rapida e scheda prodotto invariate.
+
+**Misure.** Produzione 19/12: HOME taikun 21 copertine = 7,15 MB, pittureshabby 3 = 0,21 MB; server 0,26-0,4 s. LAB: 15 copertine 4,88 MB -> 0,72 MB.
+
+**Revisioni.** ChatGPT GPT-6.3 Astra xhigh (senza ripiego; non ha letto i sorgenti): accolti oracolo su `src` e `data-src`, caso senza miniatura, URL una volta per scheda; scartati come blocco la sottocartella (`CardUrl` torna l'originale, niente rotto), cache dell'HTML e collisioni fra aziende (prove di Opus). Opus 5.5 high: accolti la regressione delle schede senza miniatura e il test nuovo; la foto piena ridotta a 600 px e stata invece scartata da CODE per la regola 3.1. Gate di certezza: PASS.
+
+**Prove e limiti.** `Tools/Test-HomeCardImages.ps1` (LAB, rosso prima; foto sintetiche con i nomi letti in sola lettura dal LAB, griglie a rotazione), mutazioni 5/5; `Test-PhotoHomeHoverSharp` con S05 e V05. Limiti: in sottocartella restano gli originali; a cache fredda una riduzione alla volta con 302 all'originale (le copie sono condivise col catalogo). Corretto un carattere rovinato nella voce SITE-CATALOG-IMAGES-LIGHT-1A. CONSEGNA SERVER SOSPESA.
 ## SITE-CATALOG-IMAGES-LIGHT-1A — 19/12/2026 — RUNTIME (foto del catalogo leggere)
 
-**Esito: A (SOURCE), livello M.** Il PO: «Prossimo passo per velocizzare il sito», poi «Sì, procedi». Le schede del catalogo (ProductCard, scheda di riserva, visti di recente) usano la copia da 600 px JPEG q80 di product-card-image.ashx (copia su disco in App_Data/ProductCardImages, una per foto;  = lunghezza-data dell'originale, immutable solo se coincide); la seconda foto parte dalla copertina e catalog-ui.js la scarica al primo passaggio del mouse; copertine loading="lazy" dalla quinta scheda. Scheda prodotto, dati strutturati e data-ks-img restano sugli originali. Nessun dato commerciale toccato.
+**Esito: A (SOURCE), livello M.** Il PO: «Prossimo passo per velocizzare il sito», poi «Sì, procedi». Le schede del catalogo (ProductCard, scheda di riserva, visti di recente) usano la copia da 600 px JPEG q80 di product-card-image.ashx (copia su disco in App_Data/ProductCardImages, una per foto; `v` = lunghezza-data dell'originale, immutable solo se coincide); la seconda foto parte dalla copertina e catalog-ui.js la scarica al primo passaggio del mouse; copertine loading="lazy" dalla quinta scheda. Scheda prodotto, dati strutturati e data-ks-img restano sugli originali. Nessun dato commerciale toccato.
 
 **Misure.** Produzione 19/12: server 0,15-0,75 s, foto di una pagina del catalogo 2,2-3,1 MB (12 schede, originali 1000-2000 px, nessun lazy; seconda foto scaricata anche sul telefono). LAB: foto vera ITPSEBS650_1 539.191 B -> 36.202 B (600x600).
 
