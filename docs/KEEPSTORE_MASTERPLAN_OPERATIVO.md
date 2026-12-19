@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## SITE-IMAGES-LIGHT-ROLLBACK-1A — 19/12/2026 — RUNTIME (ritiro delle foto leggere)
+
+**Fatto.** Dopo la pubblicazione di SITE-CATALOG-IMAGES-LIGHT-1A e SITE-HOME-IMAGES-LIGHT-1A le copie da 600 px sul server richiedevano 67-93 secondi l'una (sul LAB pochi decimi) e le pagine di taikun e pittureshabby andavano in timeout a 60 secondi, mentre i file statici rispondevano in 0,5 secondi. Il PO ha ripristinato i 6 file della versione precedente; alle 21:17 la HOME di taikun risponde in 0,8-1,5 secondi.
+**Decisione.** Revert dei tre commit (e2b352db, fb4fc0e0, 438118f7): il codice torna uguale a fac7d1b9 e la copia canonica torna uguale al server. Operazione Git di ritorno a codice gia revisionato e in produzione, quindi senza nuova catena di revisione. Causa della lentezza sul server non diagnosticata (ipotesi: ricompilazione dopo il riciclo, riduzione delle foto su quel server); un nuovo tentativo richiede prima la misura sul server e un task proprio.
+**Pubblicazione.** I 6 file sono gia sul server; product-card-image.ashx e App_Code/ProductCardImage.vb restano sul server non usati e si possono togliere in un orario di poco traffico. CONSEGNA SERVER SOSPESA.
+
 ## SITE-HOME-IMAGES-LIGHT-1A — 19/12/2026 — RUNTIME (foto della HOME leggere)
 
 **Esito: A (SOURCE), livello M.** Il PO: «Sì, procedi» sul seguito di SITE-CATALOG-IMAGES-LIGHT-1A. In `Default.aspx.vb` le copertine di `RenderDealCard` e `RenderGridCard` usano `ProductCardImage.CardUrl` (copia da 600 px di `product-card-image.ashx`, un URL per scheda in `src` e `data-src`, nessun caricamento differito come deciso da SITE-PERF); la seconda foto senza miniatura `_nome` parte dalla copia ridotta invece che dall'originale (nascosta con `opacity:0` ma scaricata dal telefono); la foto piena al passaggio del mouse resta l'originale (regola 3.1). Anteprima rapida e scheda prodotto invariate.
