@@ -8,6 +8,8 @@ Partial Class Public_ui_controls_ProductCard
     Public Property ProductUrl As String
     Public Property ImageUrl As String
     Public Property HoverImageUrl As String
+    ' SITE-CATALOG-IMAGES-LIGHT-1A: True per le prime schede della pagina (la foto si chiede subito); le altre aspettano lo scorrimento.
+    Public Property EagerImage As Boolean
     Public Property BrandName As String
     Public Property CategoryName As String
     Public Property PriceText As String
@@ -123,6 +125,23 @@ Partial Class Public_ui_controls_ProductCard
             Dim hover As String = HoverImageUrl
             If String.IsNullOrWhiteSpace(hover) Then hover = SafeImageUrl
             Return CleanUrl(hover)
+        End Get
+    End Property
+
+    Protected ReadOnly Property CoverLoadingAttributes As String
+        Get
+            Return If(EagerImage, " decoding=""async""", " loading=""lazy"" decoding=""async""")
+        End Get
+    End Property
+
+    ' SITE-CATALOG-IMAGES-LIGHT-1A: la seconda foto parte dalla copertina (gia scaricata) e la sua URL viaggia in data-ks-hover-full solo se
+    ' diversa; catalog-ui.js la scarica al primo passaggio del mouse e la mostra solo quando e arrivata (telefono: nessun byte in piu).
+    Protected ReadOnly Property HoverFullAttribute As String
+        Get
+            If String.IsNullOrWhiteSpace(HoverImageUrl) Then Return String.Empty
+            Dim hover As String = CleanUrl(HoverImageUrl)
+            If String.Equals(hover, SafeImageUrl, StringComparison.Ordinal) OrElse hover = "#" Then Return String.Empty
+            Return " data-ks-hover-full=""" & hover & """"
         End Get
     End Property
 

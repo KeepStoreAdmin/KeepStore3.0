@@ -1792,6 +1792,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         card.ProductUrl = model.ProductUrl
         card.ImageUrl = model.ImageUrl
         card.HoverImageUrl = model.HoverImageUrl
+        card.EagerImage = (dataItem.DisplayIndex < 4)
         card.BrandName = model.BrandName
         card.CategoryName = model.CategoryName
         card.PriceText = model.PriceText
@@ -4579,7 +4580,8 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Function
 
     Private Function BuildProductCardModel(ByVal dataItem As Object) As ProductCardModel
-        Dim imageUrl As String = StorefrontProductImageSlots.CoverUrl(dataItem)
+        ' SITE-CATALOG-IMAGES-LIGHT-1A: le schede usano la copia ridotta delle foto (scheda prodotto, dati strutturati e data-ks-img restano sugli originali).
+        Dim imageUrl As String = ProductCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(dataItem))
         If String.IsNullOrWhiteSpace(imageUrl) Then imageUrl = ThemeManager.PlaceholderProductImageUrl()
 
         Dim descriptionText As String = UiData.Str(dataItem, "Descrizione2")
@@ -4619,7 +4621,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         model.ProductCode = UiData.Str(dataItem, "Codice")
         model.ProductUrl = CatalogProductUrl(dataItem)
         model.ImageUrl = imageUrl
-        model.HoverImageUrl = StorefrontProductImageSlots.HoverUrl(dataItem)
+        model.HoverImageUrl = ProductCardImage.CardUrl(StorefrontProductImageSlots.HoverUrl(dataItem))
         model.BrandName = UiData.Str(dataItem, "MarcheDescrizione")
         model.CategoryName = CatalogCategoryLabel(dataItem)
         model.PriceText = CatalogPriceText(dataItem)

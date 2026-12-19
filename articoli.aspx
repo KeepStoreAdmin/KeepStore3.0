@@ -360,9 +360,9 @@
                                 <div class='<%# CatalogCardCss(Container.DataItem) %>'>
                                     <div class="card-product-wrapper">
                                         <a href='<%# CatalogProductUrl(Container.DataItem) %>' class="product-img">
-                                            <img class="lazyload img-product" alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Descrizione1"))) %>'
-                                                 src='<%# StorefrontProductImageSlots.CoverUrl(Container.DataItem) %>'
-                                                 data-src='<%# StorefrontProductImageSlots.CoverUrl(Container.DataItem) %>' />
+                                            <img class="lazyload img-product" decoding="async" alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Descrizione1"))) %>'
+                                                 src='<%# ProductCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(Container.DataItem)) %>'
+                                                 data-src='<%# ProductCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(Container.DataItem)) %>' />
                                         </a>
 
                                         <ul class="list-product-btn top-0 end-0">
@@ -550,9 +550,9 @@
                                             <article class="card-product ks-catalog-card ks-recent-card">
                                                 <div class="card-product-wrapper">
                                                     <a href='<%# CatalogProductUrl(Container.DataItem) %>' class="product-img">
-                                                        <img class="lazyload img-product" alt='<%# Server.HtmlEncode(UiData.Str(Container.DataItem, "Descrizione1")) %>'
-                                                             src='<%# StorefrontProductImageSlots.CoverUrl(Container.DataItem) %>'
-                                                             data-src='<%# StorefrontProductImageSlots.CoverUrl(Container.DataItem) %>' />
+                                                        <img class="lazyload img-product" loading="lazy" decoding="async" alt='<%# Server.HtmlEncode(UiData.Str(Container.DataItem, "Descrizione1")) %>'
+                                                             src='<%# ProductCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(Container.DataItem)) %>'
+                                                             data-src='<%# ProductCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(Container.DataItem)) %>' />
                                                     </a>
                                                     <ul class="list-product-btn top-0 end-0">
                                                         <li>
@@ -628,7 +628,7 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261204-catalog-list-ux-2b"></script>
+    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261219-card-images-light-1a"></script>
     <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20261206-catalog-qty-enter-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20261206-carousel-keys1a"></script>
