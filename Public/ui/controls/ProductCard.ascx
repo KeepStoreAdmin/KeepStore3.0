@@ -3,8 +3,8 @@
 <article class="card-product <%= SafeCardStateCssClass %>" aria-labelledby="<%= ProductTitleClientId %>">
     <div class="card-product-wrapper">
         <a href="<%= SafeProductUrl %>" class="product-img" aria-label="<%= SafeProductNameAttribute %>">
-            <img class="img-product" src="<%= SafeImageUrl %>" alt="<%= SafeProductNameAttribute %>"<%= CoverLoadingAttributes %> />
-            <img class="img-hover" src="<%= SafeImageUrl %>" alt="" aria-hidden="true" loading="lazy" decoding="async"<%= HoverFullAttribute %> />
+            <img class="img-product" src="<%= SafeImageUrl %>" alt="<%= SafeProductNameAttribute %>" />
+            <img class="img-hover" src="<%= SafeHoverImageUrl %>" alt="" aria-hidden="true" />
         </a>
         <asp:PlaceHolder ID="phBadge" runat="server">
             <div class="box-sale-wrap pst-default">

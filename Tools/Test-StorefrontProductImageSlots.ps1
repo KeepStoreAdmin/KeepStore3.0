@@ -37,7 +37,7 @@ Check ($markup.Contains('ID="rptMainImages"') -and $markup.Contains('ID="rptThum
 Check ($pdp.Contains('extraImages.Img5, extraImages.Img6') -and $pdp.Contains('ImageArticleId=productSource.id')) 'PDP retrieves Img5 Img6 in same product query'
 Check ($homeSource.Contains('v.Img3, v.Img4, aBase.Img5, aBase.Img6')) 'HOME extends existing article join'
 Check ($catalog.Contains('extraImages.ImageArticleId=vsuperarticoli.id') -and $catalog.Contains('recent.Img5,recent.Img6')) 'catalog and recent bulk image projections'
-Check ($catalog.Contains('model.HoverImageUrl = ProductCardImage.CardUrl(StorefrontProductImageSlots.HoverUrl(dataItem))')) 'catalog hover uses second effective slot (card-size copy)'
+Check ($catalog.Contains('model.HoverImageUrl = StorefrontProductImageSlots.HoverUrl(dataItem)')) 'catalog hover uses second effective slot'
 Check (-not $homeSource.Contains('galleryImages') -and -not $homeSource.Contains('ProductGalleryImages') -and -not $homeSource.Contains('ks-deal-thumbs')) 'HOME deal card shows the cover only, no thumbnail row (HOME-REDESIGN-2C)'
 Check (-not $homeSource.Contains('ProductImageFull(row("Img1"))')) 'HOME cover consumers share fallback'
 $catalogMarkup=Read-Source 'articoli.aspx'
