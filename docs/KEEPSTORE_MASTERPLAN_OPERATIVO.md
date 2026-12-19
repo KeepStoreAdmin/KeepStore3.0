@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CATALOG-IMAGES-LIGHT-1A — 19/12/2026 — RUNTIME (foto del catalogo leggere)
+
+**Esito: A (SOURCE), livello M.** Il PO: «Prossimo passo per velocizzare il sito», poi «Sì, procedi». Le schede del catalogo (ProductCard, scheda di riserva, visti di recente) usano la copia da 600 px JPEG q80 di product-card-image.ashx (copia su disco in App_Data/ProductCardImages, una per foto;  = lunghezza-data dell'originale, immutable solo se coincide); la seconda foto parte dalla copertina e catalog-ui.js la scarica al primo passaggio del mouse; copertine loading="lazy" dalla quinta scheda. Scheda prodotto, dati strutturati e data-ks-img restano sugli originali. Nessun dato commerciale toccato.
+
+**Misure.** Produzione 19/12: server 0,15-0,75 s, foto di una pagina del catalogo 2,2-3,1 MB (12 schede, originali 1000-2000 px, nessun lazy; seconda foto scaricata anche sul telefono). LAB: foto vera ITPSEBS650_1 539.191 B -> 36.202 B (600x600).
+
+**Revisioni.** ChatGPT GPT-6.3 Astra xhigh (senza ripiego), accolti: validatore stretto per endpoint pubblico, decodifica dopo il controllo dei pixel, hover mai bianco, cache non scrivibile; scartati: hash del contenuto per la versione (leggerebbe ~11 MB per pagina), budget condiviso fra applicazioni (semaforo con nome non rileva l'abbandono). Opus 5.5 high, accolti: hover src = copertina, 600 px, EXIF e CMYK, un solo validatore (altrimenti immagini rotte), nessuna sessione nel gestore, una riduzione per applicazione con Monitor.TryEnter e 302 all'originale. Gate di certezza: PASS.
+
+**Prove e limiti.** Tools/Test-ProductCardImages.ps1 (LAB, rosso prima): 46 controlli (15 nomi ostili 404, EXIF 6, PNG trasparente, 25 MP -> 302, sovrascrittura, 6 richieste parallele), mutazioni 4/4; test del catalogo aggiornati alla nuova versione di catalog-ui.js; Test-PriceStates H1 non provato per dati del LAB (HOME non toccata, come Test-PriceStatesSurfaces in baseline). Da misurare dopo la pubblicazione: copertine 200 image/jpeg (302 se App_Data non e scrivibile). Residuo in coda: SITE-HOME-IMAGES-LIGHT-1A. CONSEGNA SERVER SOSPESA.
 ## SITE-STATIC-COMPRESSION-1B — 18/12/2026 — TOOLS (CSS e JS compressi gia alla prima richiesta)
 
 **Esito: A (SOURCE), da eseguire dal PO. Livello M.** Il PO: «Avvio la compressione al primo colpo sul server (1B)». Nuovo `Tools/Set-KeepStoreStaticCompression.ps1` (amministratore; simulazione, `-Apply`, `-Restore`): mette `httpCompression staticCompressionIgnoreHitFrequency="true"` in applicationHost (la sezione non va nei web.config, provato il 17/12).
