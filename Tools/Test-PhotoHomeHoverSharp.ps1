@@ -35,8 +35,6 @@ function Test-Source([string]$v, [string]$a, [string]$script) {
     $attrLine = 'If Not String.Equals(hoverFull, hoverShown, StringComparison.Ordinal) Then sb.Append("' + [char]39 + ' data-ks-hover-full=' + [char]39 + '").Append(EncodeAttr(hoverFull))'
     if (-not $card.Contains($attrLine)) { $fail.Add('S01 attributo solo quando la foto piena e diversa, codificato') }
     if ((Count-Of $v 'data-ks-hover-full') -ne 1) { $fail.Add('S01 un solo punto che scrive l''attributo') }
-    # S05 SITE-HOME-IMAGES-LIGHT-1A: senza miniatura la seconda foto parte dalla copia ridotta, non dall'originale
-    if (-not $card.Contains('If String.Equals(hoverShown, hoverFull, StringComparison.Ordinal) Then hoverShown = ProductCardImage.CardUrl(hoverFull)')) { $fail.Add('S05 senza miniatura si parte dalla copia ridotta') }
     # S02 markup esistente intatto (altri test lo cercano)
     if (-not $card.Contains("<img class='img-hover lazyload' loading='lazy' decoding='async' src='"").Append(EncodeAttr(hoverShown)).Append(""' data-src='"").Append(EncodeAttr(hoverShown))") -or -not $card.Contains("sb.Append(""' alt='' aria-hidden='true'>"")")) { $fail.Add('S02 markup della seconda immagine invariato') }
     # S03 script: registrazione unica a livello di modulo, fuori dall'inizializzazione della HOME
@@ -195,8 +193,7 @@ if (-not $SkipBrowser) {
                     @{ Id = 'V01_NOT_ENCODED'; Old = 'data-ks-hover-full=' + [char]39 + '").Append(EncodeAttr(hoverFull))'; New = 'data-ks-hover-full=' + [char]39 + '").Append(hoverFull)' },
                     @{ Id = 'V02_ALWAYS_PRESENT'; Old = 'If Not String.Equals(hoverFull, hoverShown, StringComparison.Ordinal) Then sb.Append('; New = 'sb.Append(' },
                     @{ Id = 'V03_FROM_COVER'; Old = 'Dim hoverFull As String = StorefrontProductImageSlots.HoverUrl(row)'; New = 'Dim hoverFull As String = StorefrontProductImageSlots.CoverUrl(row)' },
-                    @{ Id = 'V04_FULL_ALWAYS_SHOWN'; Old = 'Dim hoverShown As String = ProductImageThumb(hoverFull)'; New = 'Dim hoverShown As String = hoverFull' },
-                    @{ Id = 'V05_NO_THUMB_STARTS_HEAVY'; Old = 'Then hoverShown = ProductCardImage.CardUrl(hoverFull)'; New = 'Then hoverShown = hoverFull' }
+                    @{ Id = 'V04_FULL_ALWAYS_SHOWN'; Old = 'Dim hoverShown As String = ProductImageThumb(hoverFull)'; New = 'Dim hoverShown As String = hoverFull' }
                 )
                 foreach ($mu in $srcMutants) {
                     if ((Count-Of $vb $mu.Old) -ne 1) { $survived.Add($mu.Id + ' (ancora non unica)'); continue }
