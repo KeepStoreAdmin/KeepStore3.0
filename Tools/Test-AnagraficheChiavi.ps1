@@ -82,6 +82,18 @@ function Test-Static([string]$d, [switch]$Quiet) {
         T ($f -match "IF\(.*'ANAGRAFICHE_CHIAVI_FORWARD_OK'") 'F06 esito da una verifica'
         T ($f.IndexOf("ADD CONSTRAINT FK_tipologie_CategorieId") -gt $del) 'F07 chiave sulle tipologie dopo la cancellazione delle orfane'
     }
+    foreach ($k in $names) {
+        $s = Get-Script $d $k
+        if ($null -eq $s) { continue }
+        if ($k -eq 'preflight' -or $k -eq 'forward') {
+            $init = $s.IndexOf('SET @ks_orfusate = NULL, @ks_gcl = @@SESSION.group_concat_max_len;')
+            $prep = $s.IndexOf('PREPARE ks_q FROM @ks_q;')
+            $preIx = $s.IndexOf('SET @ks_pre = ')
+            T (-not ($s -match '(?i)articoli_tag') -and $s.Contains("c.COLUMN_NAME IN ('TipologieId', 'idTipologia')") -and $s.Contains("TABLE_TYPE = 'BASE TABLE'") -and $init -ge 0 -and $prep -gt $init -and $preIx -gt $prep -and $s.LastIndexOf('PREPARE ks_q FROM @ks_q;') -eq $prep -and -not $s.Contains('`')) ('F08 tipologie orfane usate: tabelle lette dal database, partenza NULL prima del calcolo ' + $k)
+        } else {
+            T (-not ($s -match '(?i)articoli_tag|PREPARE ks_q|@ks_orfusate = \(')) ('F08 nessun calcolo delle orfane usate ' + $k)
+        }
+    }
     $r = Get-Script $d 'rollback'
     if ($null -ne $r) {
         T ($r.Contains('@KeepStoreConfirmChiaviRollback')) 'R01 conferma'
@@ -107,7 +119,10 @@ if (-not $SkipMutants -and $staticFails.Count -eq 0) {
         @{ Id = 'M03 chiave INPLACE'; Old = "ON UPDATE RESTRICT, ALGORITHM=COPY, LOCK=SHARED'"; New = "ON UPDATE RESTRICT, ALGORITHM=INPLACE, LOCK=NONE'" },
         @{ Id = 'M04 cancellazione senza copia'; Old = $insLine; New = '' },
         @{ Id = 'M05 rollback su una chiave non FK_'; Old = 'DROP FOREIGN KEY FK_gruppi_IdPadre,'; New = 'DROP FOREIGN KEY documentirighe_ibfk_1,' },
-        @{ Id = 'M06 orfane usate non controllate'; Old = ' AND @ks_orfusate = 0'; New = '' }
+        @{ Id = 'M06 orfane usate non controllate'; Old = ' AND @ks_orfusate = 0'; New = '' },
+        @{ Id = 'M07 anche le viste'; Old = "TABLE_TYPE = 'BASE TABLE'"; New = "TABLE_TYPE = 'VIEW'" },
+        @{ Id = 'M08 solo TipologieId'; Old = "c.COLUMN_NAME IN ('TipologieId', 'idTipologia')"; New = "c.COLUMN_NAME IN ('TipologieId')" },
+        @{ Id = 'M09 orfane usate partono da 0'; Old = 'SET @ks_orfusate = NULL, @ks_gcl'; New = 'SET @ks_orfusate = 0, @ks_gcl' }
     )
     $survived = @()
     foreach ($mu in $mutants) {
@@ -262,9 +277,31 @@ try {
     [void](Invoke-Sql (Confirm-Rollback) -Write -Force)
     Check ($mid -eq (Get-State)) 'L16 rollback non tocca la chiave con altra definizione'
     [void](Invoke-Sql "ALTER TABLE gruppi DROP FOREIGN KEY FK_gruppi_IdPadre; SELECT 'ok' AS ksval;" -Write)
+
+    # tabella dei tag ritirata (rinominata, come su taikun dal 18/12/2026): il preflight non deve fallire
+    [void](Invoke-Sql "RENAME TABLE articoli_tag TO ks_ritirato_articoli_tag; SELECT 'ok' AS ksval;" -Write)
+    $o = Invoke-Sql (Lab-Script 'preflight' $labDb 'ks_claude_lab')
+    Check ($o.Contains('ANAGRAFICHE_CHIAVI_PREFLIGHT_OK') -and -not $o.Contains('ERROR')) 'L19 tabella dei tag ritirata: preflight OK senza errori'
+    # una tabella non elencata usa una tipologia orfana: STOP senza scritture
+    [void](Invoke-Sql "CREATE TABLE ks_prova_chiavi_rif (id int NOT NULL PRIMARY KEY, TipologieId int NOT NULL); INSERT INTO ks_prova_chiavi_rif VALUES (1, 434); SELECT 'ok' AS ksval;" -Write)
+    $mid = Get-State
+    $o = Invoke-Sql (Lab-Script 'preflight' $labDb 'ks_claude_lab')
+    Check ($o.Contains("`t3`t1`t0`t0`t") -and $o.Contains('STOP: non procedere') -and -not $o.Contains('ERROR')) 'L19 preflight: TipologieOrfaneUsate = 1 per la tabella non elencata'
+    $o = Invoke-Sql (Lab-Script 'forward' $labDb 'ks_claude_lab') -Write -Force
+    Check ($mid -eq (Get-State) -and -not $o.Contains('ANAGRAFICHE_CHIAVI_FORWARD_OK') -and $o.Contains('KEEPSTORE_STOP_ANAGRAFICHE_CHIAVI_PRECONDIZIONE') -and -not ($o -match 'ERROR (?!1109 |1243 )\d+')) 'L19 tipologia orfana usata da una tabella non elencata: STOP della precondizione e nessuna scrittura'
+    [void](Invoke-Sql "DROP TABLE ks_prova_chiavi_rif; SELECT 'ok' AS ksval;" -Write)
+    # ciclo completo con la tabella dei tag ritirata (forma reale di taikun)
+    $o = Invoke-Sql (Lab-Script 'forward' $labDb 'ks_claude_lab') -Write
+    Check ($o.Contains('ANAGRAFICHE_CHIAVI_FORWARD_OK') -and (Get-Fk) -eq $expected) 'L19 forward OK con la tabella dei tag ritirata'
+    $o = Invoke-Sql (Lab-Script 'verify' $labDb 'ks_claude_lab')
+    Check ($o.Contains('ANAGRAFICHE_CHIAVI_VERIFY_OK')) 'L19 verify OK con la tabella dei tag ritirata'
+    $o = Invoke-Sql (Confirm-Rollback) -Write
+    Check ($o.Contains('ANAGRAFICHE_CHIAVI_ROLLBACK_OK') -and $base -eq (Get-State) -and $baseCreate -eq (Get-Create)) 'L19 rollback OK con la tabella dei tag ritirata: tutto come prima'
+    [void](Invoke-Sql "RENAME TABLE ks_ritirato_articoli_tag TO articoli_tag; SELECT 'ok' AS ksval;" -Write)
 } catch {
     Check $false ('ERRORE ' + $_.Exception.Message)
 } finally {
+    [void](Invoke-Sql "DROP TABLE IF EXISTS ks_prova_chiavi_rif; SET @ks_s = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ks_ritirato_articoli_tag') = 1 AND (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'articoli_tag') = 0, 'RENAME TABLE ks_ritirato_articoli_tag TO articoli_tag', 'SELECT 1'); PREPARE ks_st FROM @ks_s; EXECUTE ks_st; DEALLOCATE PREPARE ks_st; SELECT 'ok' AS ksval;" -Write)
     if ((Get-State) -ne $pristine) {
         Write-Host '  ...  ripristino del LAB (prove e indici)'
         foreach ($n in ($fkNames + @('ks_prova_fk_gruppi'))) {
@@ -276,6 +313,7 @@ try {
         if ($ixDone -or (Get-State) -ne $pristine) { [void](Invoke-Sql ("SET @KeepStoreConfirmIndiciRollback = 1;`n" + (Lab-Script 'rollback' $labDb 'ks_claude_lab' 'INDICI')) -Write) }
     }
     Check ((Get-State) -eq $pristine -and (Get-Create) -eq $pristineCreate) 'L18 LAB come all''inizio (chiavi, indici, dati, SHOW CREATE TABLE)'
+    Check ((Get-Value (Invoke-Sql "SELECT CONCAT(SUM(TABLE_NAME = 'articoli_tag'), ':', SUM(TABLE_NAME IN ('ks_ritirato_articoli_tag', 'ks_prova_chiavi_rif'))) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE();") 'ksval') -eq '1:0') 'L18 tabella dei tag al suo posto, nessuna tabella di prova'
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 if ($labFails.Count -gt 0) { Write-Host ('ANAGRAFICHE_CHIAVI FAIL (LAB): ' + $labFails.Count); exit 1 }
