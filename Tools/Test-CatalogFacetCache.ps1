@@ -112,7 +112,13 @@ try {
     $nonce = [Guid]::NewGuid().ToString('N').Substring(0, 8)
     $path = '/articoli.aspx?ct=' + $ct
     $first = Invoke-Http $path $jar
-    Note ($first.Status -eq 200) ('C02 prima richiesta 200 (' + $first.Status + ')')
+    # la categoria puo rimandare al suo indirizzo canonico dello stesso sito: si segue una volta
+    if (($first.Status -eq 301 -or $first.Status -eq 302) -and $first.Location -ne '') {
+        $loc = $first.Location
+        if ($loc.StartsWith($base, [StringComparison]::OrdinalIgnoreCase)) { $loc = $loc.Substring($base.Length) }
+        if ($loc.StartsWith('/')) { $path = $loc; $first = Invoke-Http $path $jar }
+    }
+    Note ($first.Status -eq 200) ('C02 prima richiesta 200 (' + $first.Status + ' ' + $path + ')')
     $m = [regex]::Match($first.Body, "data-ks-batch-key=""mr"" data-ks-batch-value='(\d+)'>\s*<span>([^<]+)<")
     Note $m.Success 'C03 il filtro Marche mostra almeno una marca'
     if ($m.Success) {
@@ -122,7 +128,7 @@ try {
         $null = Invoke-Sql ("UPDATE Marche SET Descrizione=CONCAT(Descrizione,' " + $mark + "') WHERE id=" + [int]$brand + " AND @@server_uuid IS NOT NULL;") -Write
         $second = Invoke-Http $path $jar
         Note ($second.Status -eq 200 -and $second.Body.Contains("data-ks-batch-value='" + $brand + "'") -and -not $second.Body.Contains($mark)) 'C04 stessa richiesta: conteggi dalla cache (nome cambiato non visibile)'
-        $priced = Invoke-Http ($path + '&pmin=0.01') $jar
+        $priced = Invoke-Http ($path + $(if ($path.Contains('?')) { '&' } else { '?' }) + 'pmin=0.01') $jar
         Note ($priced.Status -eq 200 -and $priced.Body.Contains($mark)) 'C05 con il prezzo minimo niente cache: nome cambiato visibile'
     }
 } finally {
