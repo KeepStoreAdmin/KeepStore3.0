@@ -1,5 +1,33 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CATALOG-FACET-CACHE-1A — 20/12/2026 — RUNTIME (conteggi dei filtri in cache)
+
+**Fatto.**
+- Il 19 e 20/12 i siti di produzione vanno in timeout con la CPU al 100%.
+- Nel digest di MySQL 8.4 le quattro facet del catalogo valgono circa il 70% del tempo; la sola facet marche conta 5,1 milioni di esecuzioni da 100 ms.
+- Nei log IIS del 19/12 `articoli.aspx` riceve circa 1,9 milioni di richieste: GPTBot 373.000 e finti «Mac Chrome 110-146» 1,37 milioni, da migliaia di reti.
+- Il PO ha bloccato GPTBot con il Request Filtering di IIS.
+
+**Decisione.**
+- `CatalogBrandFacetSql.IsCacheableCommand`: si mette in cache solo la SQL del percorso veloce di `articoli_listini` (residui ammessi). Sono esclusi ricerca, disponibilita, ricondizionati, offerta, spedizione gratuita, prezzo e promozioni.
+- In quel caso `articoli.aspx.vb` copia solo i parametri usati (`UsesParameter`) e accende la cache di `SqlDataSource`, 120 s assoluti. La chiave e connessione + SQL + parametri, quindi database, listino e filtri.
+- Negli altri casi i filtri ricevono tutti i parametri come prima, perche la ricerca li riusa.
+- Interruttore: `KeepStoreCatalogFacetCacheEnabled`.
+
+**Prove.**
+- Test nuovo `Tools/Test-CatalogFacetCache.ps1`: 12 casi × 4 filtri × 22 nomi, 5 mutazioni rosse, sorgente A01-A07.
+- Sul sito LAB il nome di una marca cambiato fra due richieste uguali resta quello vecchio (cache); con il prezzo minimo si vede subito (niente cache).
+
+**Revisioni.**
+- ChatGPT GPT-6.3 Astra xhigh, STOP B senza i sorgenti:
+  - accolti la memoria e le esclusioni;
+  - scartati il contesto prezzi aggirabile (uscite alle righe 825 e 1196) e la collisione fra aziende (vista e SQL senza azienda).
+- Opus 5.5 xhigh: accolti la ricerca, che riusa i parametri (filtro solo nel caso cacheabile), la durata 0 eterna e l'interruttore.
+- Gate: PASS.
+- Esecutore Opus 5.5 al posto di Fable.
+
+**Pubblicazione.** Da copiare i due file della riga del registro. CONSEGNA SERVER SOSPESA.
+
 ## SITE-IMAGES-LIGHT-ROLLBACK-1A — 19/12/2026 — RUNTIME (ritiro delle foto leggere)
 
 **Fatto.** Dopo la pubblicazione di SITE-CATALOG-IMAGES-LIGHT-1A e SITE-HOME-IMAGES-LIGHT-1A le copie da 600 px sul server richiedevano 67-93 secondi l'una (sul LAB pochi decimi) e le pagine di taikun e pittureshabby andavano in timeout a 60 secondi, mentre i file statici rispondevano in 0,5 secondi. Il PO ha ripristinato i 6 file della versione precedente; alle 21:17 la HOME di taikun risponde in 0,8-1,5 secondi.
