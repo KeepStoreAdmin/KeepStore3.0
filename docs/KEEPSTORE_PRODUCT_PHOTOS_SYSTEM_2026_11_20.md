@@ -7,7 +7,7 @@ Questo documento descrive il sistema deciso e l'ordine dei task. Ogni task di co
 ## 1. Regole che non si toccano
 
 1. **Le foto caricate dal negozio non si modificano mai**: sono dati del cliente. Il sito può mostrare **copie derivate** generate dal server, rigenerabili e cancellabili.
-2. **Nessun ritocco automatico che possa far sembrare il prodotto diverso**: niente sbiancamento dello sfondo, ritaglio, aumento di colore o di contrasto applicati a tutte le foto. Un prodotto bianco o trasparente non si distingue in modo sicuro dallo sfondo (osservazione di ChatGPT, accolta).
+2. **Nessun ritocco automatico che possa far sembrare il prodotto diverso**: niente sbiancamento dello sfondo, ritaglio, aumento di colore o di contrasto applicati a tutte le foto. Un prodotto bianco o trasparente non si distingue in modo sicuro dallo sfondo (osservazione di ChatGPT, accolta). **Aggiornamento PO 21/12/2026 («Correzione con anteprima»):** nel gestionale, quando si sceglie una foto articolo scura, si propone una versione schiarita in una finestra «prima e dopo», con la migliorata già scelta e un clic per tenere l'originale; le foto buone non si toccano, il file originale sul PC non viene modificato, nessuno sbiancamento dello sfondo, niente nitidezza (task `GESTIONALE-FOTO-MIGLIORA-1A`, KeepStoreRepo PR #14).
 3. **Niente librerie nuove** senza approvazione: si usa ciò che il framework ha già.
 
 ## 2. Fatti misurati
@@ -60,7 +60,7 @@ Un gestore del sito produce, per una foto e per poche larghezze ammesse, una cop
 Uno strumento di sola lettura che elenca le foto mancanti, molto piccole, non quadrate o con sfondo non chiaro. Serve a chi cura il catalogo per decidere quali rifare: una foto ambientata o non quadrata può andare benissimo.
 
 ### 3.5 Foto migliorate solo su approvazione (in seguito)
-Sfondo portato a bianco e prodotto inquadrato sempre allo stesso modo danno molto, ma solo foto per foto: lo strumento prepara «prima e dopo», il negozio approva, e la versione approvata diventa una copia che affianca l'originale. Nessun automatismo.
+Sfondo portato a bianco e prodotto inquadrato sempre allo stesso modo danno molto, ma solo foto per foto: lo strumento prepara «prima e dopo», il negozio approva, e la versione approvata diventa una copia che affianca l'originale. Nessun automatismo. La prima parte è fatta nel gestionale (21/12/2026, regola 2): schiarita delle foto scure, approvata da chi carica la foto. Restano lo sfondo bianco e l'inquadratura.
 
 ## 4. Ordine dei task
 
