@@ -24,7 +24,9 @@ Motore InnoDB, `utf8mb4_unicode_ci`, nomi e commenti solo ASCII. **Nessuna chiav
 
 **Altri database (Enzo).** Gli stessi script, cambiando soltanto le due righe dei parametri in testa a ogni script, `SET @ks_database_atteso = 'taikun';` e `SET @ks_account_atteso = 'ks_taikun';`, con il nome del database e l'utente di quel database. Il programma di allineamento può creare la tabella confrontando gli schemi; i valori per azienda si scrivono con lo script `dati` su ogni database.
 
-**Per chi legge il campo (gestionale e sito), proposta da confermare col PO prima del primo lettore:** tabella assente o riga dell'azienda assente = comportamento di oggi; `EcommerceAbilitato = 1` = mostra le informazioni web; `0` = le nasconde. Un errore di lettura diverso da «tabella assente» (1146) = comportamento di oggi con un avviso.
+**Per chi legge il campo (gestionale e sito), regola confermata dal PO il 20/12/2026** («Ti Confermo la regola: riga assente come oggi, 0 nasconde, 1 mostra»): tabella assente o riga dell'azienda assente = comportamento di oggi; `EcommerceAbilitato = 1` = mostra le informazioni web; `0` = le nasconde. Un errore di lettura diverso da «tabella assente» (1146) = comportamento di oggi con un avviso.
+
+**Stato su `taikun`:** forward eseguito dal PO il 20/12/2026 come `ks_taikun` (MySQL 8.4.13, `ECOMMERCE_IMPOSTAZIONI_FORWARD_OK`, tabella vuota); restano verify e lo script dati per ogni azienda.
 
 Prova: `Tools/Test-AziendeEcommerce.ps1` (regole degli script, mutanti, LAB MySQL 8.4 con ritorno identico).
 
