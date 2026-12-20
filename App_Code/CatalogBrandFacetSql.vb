@@ -65,6 +65,22 @@ Public Module CatalogBrandFacetSql
         "| AND varticolibase\.(?:MarcheId IN \(\?mr\d+(?:,\?mr\d+)*\)|TipologieId IN \(\?tp\d+(?:,\?tp\d+)*\)|GruppiId IN \(\?gr\d+(?:,\?gr\d+)*\)|SottogruppiId IN \(\?sg\d+(?:,\?sg\d+)*\)) " &
         ")*\z", RegexOptions.CultureInvariant)
 
+    ' SITE-CATALOG-FACET-CACHE-1A: seconds a facet answer stays in the ASP.NET cache (absolute; 0 would mean "never expires").
+    Public Const CacheSeconds As Integer = 120
+
+    ' SITE-CATALOG-FACET-CACHE-1A: only the fast path (articoli_listini join) is cached. Its SQL is made of constants and the admitted
+    ' residue (category, sector, brands, typologies, groups, subgroups): no search, stock, refurbished, offer, free shipping date,
+    ' price or promotion, so the cache key of SqlDataSource (connection + SQL + parameters) identifies the answer exactly.
+    Public Function IsCacheableCommand(ByVal selectCommand As String) As Boolean
+        Return selectCommand IsNot Nothing AndAlso selectCommand.Contains(ListinoJoin)
+    End Function
+
+    ' True when the command uses the parameter (?Name or @Name not followed by a name character); case is ignored like the connector.
+    Public Function UsesParameter(ByVal commandText As String, ByVal name As String) As Boolean
+        If String.IsNullOrEmpty(commandText) OrElse String.IsNullOrEmpty(name) Then Return False
+        Return Regex.IsMatch(commandText, "[?@]" & Regex.Escape(name) & "(?![0-9A-Za-z_])", RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
+    End Function
+
     ' where2Body: the facet filter of articoli.aspx.vb before the shared composition (starts with "WHERE 1=1 ").
     Public Function UsesListinoJoin(ByVal where2Body As String,
                                     ByVal promotionFacetJoin As String,

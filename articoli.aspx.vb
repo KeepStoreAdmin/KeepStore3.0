@@ -1357,11 +1357,19 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Me.sdsGruppo.SelectCommand = CatalogBrandFacetSql.BuildGruppiCommand(brandFacetWhere2, promotionFacetJoin, quantityOneFacetJoin)
         Me.sdsSottogruppo.SelectCommand = CatalogBrandFacetSql.BuildSottogruppiCommand(brandFacetWhere2, promotionFacetJoin, quantityOneFacetJoin)
 
-        ' Ensure all filter datasources reuse the exact same parameters (100% param-only)
-        CopyParams(Me.sdsArticoli.SelectParameters, Me.sdsMarche.SelectParameters)
-        CopyParams(Me.sdsArticoli.SelectParameters, Me.sdsTipologie.SelectParameters)
-        CopyParams(Me.sdsArticoli.SelectParameters, Me.sdsGruppo.SelectParameters)
-        CopyParams(Me.sdsArticoli.SelectParameters, Me.sdsSottogruppo.SelectParameters)
+        ' SITE-CATALOG-FACET-CACHE-1A: a facet on the fast path (CatalogBrandFacetSql.IsCacheableCommand) gets only the parameters its
+        ' SQL uses and stays 120 s in the ASP.NET cache (key = connection + SQL + parameters); every other facet gets all the parameters
+        ' as before (the search id query reuses them) and is not cached. Reached only with a valid price context (exits above).
+        For Each facetSource As SqlDataSource In New SqlDataSource() {Me.sdsMarche, Me.sdsTipologie, Me.sdsGruppo, Me.sdsSottogruppo}
+            If CatalogFacetCacheEnabled() AndAlso CatalogBrandFacetSql.IsCacheableCommand(facetSource.SelectCommand) Then
+                CopyUsedParams(Me.sdsArticoli.SelectParameters, facetSource)
+                facetSource.EnableCaching = True
+                facetSource.CacheDuration = CatalogBrandFacetSql.CacheSeconds
+                facetSource.CacheExpirationPolicy = DataSourceCacheExpiry.Absolute
+            Else
+                CopyParams(Me.sdsArticoli.SelectParameters, facetSource.SelectParameters)
+            End If
+        Next
 
         If ShouldDeferCatalogSideFilters() Then
             If filtritagliaecolore IsNot Nothing Then filtritagliaecolore.Visible = False
@@ -4968,6 +4976,27 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         ShowPromotionCatalogMessage("I prezzi non sono temporaneamente disponibili. Riprova tra poco.")
     End Sub
 
+
+    ' SITE-CATALOG-FACET-CACHE-1A: switch in appSettings, on when missing; "false" turns the facet cache off.
+    Private Shared Function CatalogFacetCacheEnabled() As Boolean
+        Dim value As String = ConfigurationManager.AppSettings("KeepStoreCatalogFacetCacheEnabled")
+        If String.IsNullOrWhiteSpace(value) Then Return True
+        Return Not String.Equals(value.Trim(), "false", StringComparison.OrdinalIgnoreCase)
+    End Function
+
+    ' Only the parameters the facet SQL uses, so the cache key does not change with choices the SQL does not read.
+    Private Shared Sub CopyUsedParams(ByVal src As ParameterCollection, ByVal facetSource As SqlDataSource)
+        Dim dst As ParameterCollection = facetSource.SelectParameters
+        dst.Clear()
+        For Each p As Parameter In src
+            If Not CatalogBrandFacetSql.UsesParameter(facetSource.SelectCommand, p.Name) Then Continue For
+            Dim np As New Parameter(p.Name, p.Type)
+            np.DefaultValue = p.DefaultValue
+            np.Direction = p.Direction
+            np.ConvertEmptyStringToNull = p.ConvertEmptyStringToNull
+            dst.Add(np)
+        Next
+    End Sub
 
     Private Shared Sub CopyParams(ByVal src As ParameterCollection, ByVal dst As ParameterCollection)
         dst.Clear()
