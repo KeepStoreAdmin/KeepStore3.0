@@ -1,5 +1,16 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PRODUCT-THUMBS-600-1A — 20/12/2026 — TOOLS + RUNTIME (miniature "_" a 600 px)
+
+- **Fatto:** il gestionale crea per ogni foto la miniatura `_nome` a 150 px (KeepStoreRepo `HelpMe.vb` 4299, 7458, 7473): troppo piccola per le schede sui telefoni. Il PO vuole usarla nelle miniature del sito, a 600 px.
+- **Decisione:** lo script universale `Tools/Update-KeepStoreProductThumbnails.ps1` (cartelle come parametro, senza `-Apply` conta soltanto) rigenera le "_" dagli originali.
+  - Regola: 600 px, EXIF applicato e tolto dal file, JPEG 82, PNG con trasparenza.
+  - Sicurezza: backup fuori dal sito per cartella ed esecuzione, sostituzione atomica, ricontrollo dell'originale, limiti 8 MB / 12000 px.
+  - Listino PDF: una "_" oltre 360 px si riduce essa stessa invece dell'originale (`KeepStoreCatalogExportImages.vb`). Al gestionale e stato mandato come DA FARE il passaggio a 600 px.
+- **Prove:** `Tools/Test-ProductThumbnails.ps1` PASS: casi, secondo giro, file bloccato e rotto, due siti omonimi, PDF; 10 mutazioni tutte rosse. Sulle foto vere del PC: circa 5 al secondo, 37-61 KB contro 460-920 KB.
+- **Revisioni:** ChatGPT Astra high, STOP B, accolti atomicita, backup per percorso, limiti e `-Limit` dopo il salto, scartati salto fra prodotti e livello M per lo script. Opus 5.5 high: accolti PDF, EXIF nel file, upload concorrente, "_" piu pesante.
+- **Limiti:** Test-CatalogDownloadPdf e Xls falliscono solo sulla fixture SQL «articoli con foto vera (0)» del LAB, calcolata prima del codice. Una "_" grande e rotta lascia vuota la foto nel PDF. Le schede del sito passano alla "_" nel task successivo, dopo lo script.
+
 ## SITE-CATALOG-FACET-CACHE-1A — 20/12/2026 — RUNTIME (conteggi dei filtri in cache)
 
 **Fatto.**

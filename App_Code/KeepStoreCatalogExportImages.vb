@@ -24,6 +24,9 @@ Public NotInheritable Class CatalogExportImages
     Private Const MaxSourceBytes As Long = 8L * 1024L * 1024L
     Private Const ThumbSide As Integer = 180
     Private Const ReadyThumbMaxBytes As Long = 48L * 1024L
+    ' SITE-PRODUCT-THUMBS-600-1A: la "_" del gestionale passa da 150 a 600 px. Si incorpora pronta solo se e piccola
+    ' (fino a 2 x ThumbSide); una "_" piu grande si riduce essa stessa (non l'originale, che puo pesare 8 MB).
+    Private Const ReadyThumbMaxSide As Integer = ThumbSide * 2
     Private Const SheetSide As Integer = 80
     Private Const SheetQuality As Long = 70L
 
@@ -42,14 +45,18 @@ Public NotInheritable Class CatalogExportImages
 
             Dim thumbName As String = If(name.StartsWith("_", StringComparison.Ordinal), name, "_" & name)
             Dim thumbPath As String = Contained(baseDir, thumbName)
+            Dim largeThumb As Boolean = False
             If thumbPath IsNot Nothing AndAlso File.Exists(thumbPath) Then
                 Dim ready As Byte() = ReadSmall(thumbPath)
                 If ready IsNot Nothing Then Return ready
+                Dim thumbInfo As New FileInfo(thumbPath)
+                largeThumb = (thumbInfo.Length > 0L AndAlso thumbInfo.Length <= MaxSourceBytes)
             End If
 
             Dim originalPath As String = Contained(baseDir, name)
-            If originalPath Is Nothing OrElse Not File.Exists(originalPath) Then Return Nothing
-            Dim info As New FileInfo(originalPath)
+            Dim shrinkSource As String = If(largeThumb, thumbPath, originalPath)
+            If shrinkSource Is Nothing OrElse Not File.Exists(shrinkSource) Then Return Nothing
+            Dim info As New FileInfo(shrinkSource)
             If info.Length <= 0L OrElse info.Length > MaxSourceBytes Then Return Nothing
 
             Dim cachePath As String = CacheFile(info)
@@ -58,7 +65,7 @@ Public NotInheritable Class CatalogExportImages
             End If
 
             If Not allowResize Then Return Nothing
-            Dim jpeg As Byte() = Shrink(originalPath, ThumbSide, 72L)
+            Dim jpeg As Byte() = Shrink(shrinkSource, ThumbSide, 72L)
             If jpeg Is Nothing Then Return Nothing
             If cachePath IsNot Nothing Then
                 Try
@@ -207,7 +214,7 @@ Public NotInheritable Class CatalogExportImages
         Try
             Using ms As New MemoryStream(bytes)
                 Using img As Image = Image.FromStream(ms, False, True)
-                    If img.Width <= 0 OrElse img.Height <= 0 OrElse img.Width > 600 OrElse img.Height > 600 Then Return Nothing
+                    If img.Width <= 0 OrElse img.Height <= 0 OrElse img.Width > ReadyThumbMaxSide OrElse img.Height > ReadyThumbMaxSide Then Return Nothing
                 End Using
             End Using
         Catch
