@@ -1,5 +1,19 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CARDS-THUMB-1A — 21/12/2026 — RUNTIME (schede con la miniatura "_")
+
+- **Fatto:** le schede di catalogo, HOME e degli elenchi della scheda prodotto caricavano l'originale (460-920 KB); `ProductCard.ascx` senza caricamento differito.
+- **Decisione:** nuovo `App_Code/StorefrontCardImage.vb`.
+  - `CardUrl` usa la "_" solo se e larga almeno 400 px e non e piu vecchia dell'originale; altrimenti l'originale.
+  - La larghezza si legge dall'intestazione JPEG/PNG senza System.Drawing e senza bloccare il file, con una cache per file.
+  - Applicato a catalogo (markup e ProductCard), HOME (seconda foto senza foto piena quando la "_" e valida) ed elenchi della scheda prodotto (`CardImg` nel markup).
+  - Restano sull'originale: galleria, zoom, anteprima rapida, confronto, visti di recente, JSON-LD, feed, e-mail.
+- **Prove:** `Tools/Test-CardThumbnails.ps1` PASS con 6 mutazioni rosse; Test-HomeCardsParity e Test-PhotoHomeHoverSharp PASS. Test-StorefrontProductImageSlots: 101 controlli PASS; il confronto integrale di articolo.aspx fallisce gia sulla stable, ed e in baseline.
+- **Revisioni:**
+  - ChatGPT Astra xhigh (STOP B). Accolti: anteprima e confronto, test esistenti, cache sostituibile. Scartata la soglia 500. Rimandato `?v=` (cache di un giorno).
+  - Opus 5.5 high. Accolti: file nuovo senza System.Drawing, data della "_", lettura che non blocca il file, HOME a due rami.
+- **Limiti:** non provato nel browser sul LAB, che ha poche foto vere; srcset sotto i 375 px e lista desideri rimandati.
+
 ## SITE-PRODUCT-THUMBS-600-1A — 20/12/2026 — TOOLS + RUNTIME (miniature "_" a 600 px)
 
 - **Fatto:** il gestionale crea per ogni foto la miniatura `_nome` a 150 px (KeepStoreRepo `HelpMe.vb` 4299, 7458, 7473): troppo piccola per le schede sui telefoni. Il PO vuole usarla nelle miniature del sito, a 600 px.

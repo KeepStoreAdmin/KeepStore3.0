@@ -1500,6 +1500,12 @@ Partial Class articolo
                           "&TCid=" & HttpUtility.UrlEncode(tcid.ToString(CultureInfo.InvariantCulture)))
     End Function
 
+    ' SITE-CARDS-THUMB-1A: foto degli elenchi (insieme, simili, correlati, visti) con la miniatura "_" valida; item.Img resta l'originale
+    ' per anteprima rapida e confronto (data-ks-img).
+    Protected Function CardImg(ByVal value As Object) As String
+        Return StorefrontCardImage.CardUrl(Convert.ToString(value, CultureInfo.InvariantCulture))
+    End Function
+
     Private Function EncodeAttr(value As String) As String
         Return HttpUtility.HtmlAttributeEncode(If(value, String.Empty))
     End Function

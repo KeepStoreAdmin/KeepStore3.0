@@ -3157,7 +3157,7 @@ Partial Public Class _Default
         sb.Append("<div class='card-product-wrapper overflow-visible'>")
         sb.Append("<div class='product-thumb-image'>")
         sb.Append("<a href='").Append(ProductUrl(row("id"))).Append("' class='card-image'>")
-        sb.Append("<img class='lazyload img-product' decoding='async' src='").Append(EncodeAttr(StorefrontProductImageSlots.CoverUrl(row))).Append("' data-src='").Append(EncodeAttr(StorefrontProductImageSlots.CoverUrl(row))).Append("' alt='").Append(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))).Append("' />")
+        sb.Append("<img class='lazyload img-product' decoding='async' src='").Append(EncodeAttr(StorefrontCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(row)))).Append("' data-src='").Append(EncodeAttr(StorefrontCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(row)))).Append("' alt='").Append(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))).Append("' />")
         sb.Append("</a>")
         sb.Append(RenderCornerBadgeStack(row, True))
         sb.Append("</div>")
@@ -3206,11 +3206,17 @@ Partial Public Class _Default
         sb.Append("<div class='card-product style-img-border wow fadeInLeft ks-grid-card' data-wow-delay='0s'>")
         sb.Append("<div class='card-product-wrapper'>")
         sb.Append("<a href='").Append(ProductUrl(row("id"))).Append("' class='product-img'>")
-        sb.Append("<img class='img-product lazyload' decoding='async' src='").Append(EncodeAttr(StorefrontProductImageSlots.CoverUrl(row))).Append("' data-src='").Append(EncodeAttr(StorefrontProductImageSlots.CoverUrl(row))).Append("' alt='").Append(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))).Append("'>")
+        sb.Append("<img class='img-product lazyload' decoding='async' src='").Append(EncodeAttr(StorefrontCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(row)))).Append("' data-src='").Append(EncodeAttr(StorefrontCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(row)))).Append("' alt='").Append(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))).Append("'>")
         ' PHOTO-HOME-HOVER-SHARP-1A: la seconda immagine parte dalla miniatura (leggera); la foto piena viaggia in un attributo solo quando e
         ' diversa, e home-default.js la carica al primo passaggio del mouse (i telefoni non scaricano nulla in piu).
         Dim hoverFull As String = StorefrontProductImageSlots.HoverUrl(row)
         Dim hoverShown As String = ProductImageThumb(hoverFull)
+        ' SITE-CARDS-THUMB-1A: con la miniatura "_" valida (>= 400 px) la seconda foto e quella, senza foto piena da caricare al passaggio.
+        Dim hoverCard As String = StorefrontCardImage.CardUrl(hoverFull)
+        If Not String.Equals(hoverCard, hoverFull, StringComparison.Ordinal) Then
+            hoverShown = hoverCard
+            hoverFull = hoverCard
+        End If
         sb.Append("<img class='img-hover lazyload' loading='lazy' decoding='async' src='").Append(EncodeAttr(hoverShown)).Append("' data-src='").Append(EncodeAttr(hoverShown))
         If Not String.Equals(hoverFull, hoverShown, StringComparison.Ordinal) Then sb.Append("' data-ks-hover-full='").Append(EncodeAttr(hoverFull))
         sb.Append("' alt='' aria-hidden='true'>")

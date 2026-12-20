@@ -4587,7 +4587,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Function
 
     Private Function BuildProductCardModel(ByVal dataItem As Object) As ProductCardModel
-        Dim imageUrl As String = StorefrontProductImageSlots.CoverUrl(dataItem)
+        Dim imageUrl As String = StorefrontCardImage.CardUrl(StorefrontProductImageSlots.CoverUrl(dataItem))
         If String.IsNullOrWhiteSpace(imageUrl) Then imageUrl = ThemeManager.PlaceholderProductImageUrl()
 
         Dim descriptionText As String = UiData.Str(dataItem, "Descrizione2")
@@ -4627,7 +4627,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         model.ProductCode = UiData.Str(dataItem, "Codice")
         model.ProductUrl = CatalogProductUrl(dataItem)
         model.ImageUrl = imageUrl
-        model.HoverImageUrl = StorefrontProductImageSlots.HoverUrl(dataItem)
+        model.HoverImageUrl = StorefrontCardImage.CardUrl(StorefrontProductImageSlots.HoverUrl(dataItem))
         model.BrandName = UiData.Str(dataItem, "MarcheDescrizione")
         model.CategoryName = CatalogCategoryLabel(dataItem)
         model.PriceText = CatalogPriceText(dataItem)

@@ -333,7 +333,7 @@
                                 <ItemTemplate>
                                     <div class="card-usually hover-img">
                                         <a href='<%# Eval("Url") %>' class="image img-style">
-                                            <img src='<%# Eval("Img") %>' data-src='<%# Eval("Img") %>' alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>' class="lazyload" />
+                                            <img src='<%# CardImg(Eval("Img")) %>' data-src='<%# CardImg(Eval("Img")) %>' alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>' class="lazyload" />
                                         </a>
                                         <div class="content">
                                             <div class="box-name">
@@ -602,14 +602,14 @@
                                     <a class="product-img" href='<%# Eval("Url") %>'>
                                         <img class="lazyload img-product"
                                              alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>'
-                                             data-src='<%# Eval("Img") %>'
-                                             src='<%# Eval("Img") %>'
+                                             data-src='<%# CardImg(Eval("Img")) %>'
+                                             src='<%# CardImg(Eval("Img")) %>'
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                         <img class="lazyload img-hover"
                                              alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>'
-                                             data-src='<%# Eval("ImgHover") %>'
-                                             src='<%# Eval("ImgHover") %>'
+                                             data-src='<%# CardImg(Eval("ImgHover")) %>'
+                                             src='<%# CardImg(Eval("ImgHover")) %>'
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                     </a>
@@ -693,14 +693,14 @@
                                     <a class="product-img" href='<%# Eval("Url") %>'>
                                         <img class="lazyload img-product"
                                              alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>'
-                                             data-src='<%# Eval("Img") %>'
-                                             src='<%# Eval("Img") %>'
+                                             data-src='<%# CardImg(Eval("Img")) %>'
+                                             src='<%# CardImg(Eval("Img")) %>'
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                         <img class="lazyload img-hover"
                                              alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>'
-                                             data-src='<%# Eval("ImgHover") %>'
-                                             src='<%# Eval("ImgHover") %>'
+                                             data-src='<%# CardImg(Eval("ImgHover")) %>'
+                                             src='<%# CardImg(Eval("ImgHover")) %>'
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                     </a>
@@ -804,14 +804,14 @@
                                     <a class="product-img" href='<%# Eval("Url") %>'>
                                         <img class="lazyload img-product"
                                              alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>'
-                                             data-src='<%# Eval("Img") %>'
-                                             src='<%# Eval("Img") %>'
+                                             data-src='<%# CardImg(Eval("Img")) %>'
+                                             src='<%# CardImg(Eval("Img")) %>'
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                         <img class="lazyload img-hover"
                                              alt='<%# Server.HtmlEncode(Convert.ToString(Eval("Nome"))) %>'
-                                             data-src='<%# Eval("ImgHover") %>'
-                                             src='<%# Eval("ImgHover") %>'
+                                             data-src='<%# CardImg(Eval("ImgHover")) %>'
+                                             src='<%# CardImg(Eval("ImgHover")) %>'
                                              onload="this.closest('.product-img').classList.add('is-loaded')"
                                              onerror="this.alt='';this.classList.add('is-missing');this.closest('.product-img').classList.add('is-missing')" />
                                     </a>
