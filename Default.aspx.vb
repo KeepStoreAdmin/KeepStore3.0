@@ -24,6 +24,8 @@ Partial Public Class _Default
     ' Owned only by this page's synchronous BindHome call, never by another request.
     Private _homeQueryScopeActive As Boolean
     Private _homeQueryConnection As MySqlConnection
+    ' SITE-BANNER-SLOTS-1A: una sola lettura dei banner (posizioni 3 e 4) per richiesta.
+    Private _homeBannerSlots As StorefrontBannerSlotsResult
 
     Private NotInheritable Class HomeQueryConnectionLease
         Implements IDisposable
@@ -314,6 +316,8 @@ Partial Public Class _Default
             hero = SliceTable(ConvertSideRowsToHeroRows(sideBanners), 0, 1)
             sideBanners = SliceTable(sideBanners, 1, 1)
         End If
+        ' SITE-BANNER-SLOTS-1A: il limite delle slide si applica qui, dopo lo scarto dei file mancanti e dei doppioni.
+        hero = SliceTable(hero, 0, StorefrontBannerSlots.HomeSlideLimit)
         rptHeroSlides.DataSource = hero
         Using HomeServerStageTiming.Measure(_homeTiming, "bind.rptHeroSlides")
             rptHeroSlides.DataBind()
@@ -326,6 +330,13 @@ Partial Public Class _Default
             rptSideBanners.DataBind()
         End Using
         ApplyHeroMode(ResolveHeroMode(rptHeroSlides.Items.Count > 0, If(sideBanners Is Nothing, 0, sideBanners.Rows.Count)), rptSideBanners.Items.Count)
+
+        ' SITE-BANNER-SLOTS-1A: posizione 4, due riquadri sotto la slide (sotto l'introduzione quando non ci sono slide).
+        rptPairBanners.DataSource = GetHomePairBanners()
+        Using HomeServerStageTiming.Measure(_homeTiming, "bind.rptPairBanners")
+            rptPairBanners.DataBind()
+        End Using
+        HomePairSection.Visible = (rptPairBanners.Items.Count > 0)
 
         Dim realSectors As List(Of CatalogMenuSector) = CatalogMenuProvider.LoadCatalogMenuCached()
         If realSectors Is Nothing Then realSectors = New List(Of CatalogMenuSector)()
@@ -780,14 +791,56 @@ Partial Public Class _Default
     Private Function GetHeroWideBanners() As DataTable
         Dim companyId As Integer = GetCurrentAziendaId()
         If companyId <= 0 Then Return HeroSlidesFallback()
-        Dim sql As String = "SELECT id, NULLIF(Descrizione,'') AS Caption, Immagine AS Image, Link AS LinkUrl, Target " &
-                            "FROM bannerv2 " &
-                            "WHERE AziendeId=@companyId AND COALESCE(Posizione,0)=3 " &
-                            "ORDER BY COALESCE(Ordinamento,0), id DESC LIMIT 24"
-        Dim parameters As New Dictionary(Of String, Object) From {{"@companyId", companyId}}
-        Dim dt As DataTable = SafeTableQuery(sql, HeroSlidesFallback(), "GetHeroWideBanners", parameters)
+        ' SITE-BANNER-SLOTS-1A: slide dalla vista vbannersito (solo i banner abilitati e dentro le date). Vista assente = database
+        ' non ancora allineato: si legge la tabella come prima. Ogni altro esito: nessun banner.
+        Dim slots As StorefrontBannerSlotsResult = HomeBannerSlots()
+        Dim dt As DataTable
+        Select Case slots.Outcome
+            Case StorefrontBannerSlotsOutcome.Rows
+                dt = StorefrontBannerSlots.ToBannerRows(slots.Rows, StorefrontBannerSlots.PositionHomeSlide)
+            Case StorefrontBannerSlotsOutcome.ViewMissing
+                Dim sql As String = "SELECT id, NULLIF(Descrizione,'') AS Caption, Immagine AS Image, Link AS LinkUrl, Target " &
+                                    "FROM bannerv2 " &
+                                    "WHERE AziendeId=@companyId AND COALESCE(Posizione,0)=3 " &
+                                    "ORDER BY COALESCE(Ordinamento,0), id DESC LIMIT 24"
+                Dim parameters As New Dictionary(Of String, Object) From {{"@companyId", companyId}}
+                dt = SafeTableQuery(sql, HeroSlidesFallback(), "GetHeroWideBanners", parameters)
+            Case Else
+                Return HeroSlidesFallback()
+        End Select
         dt = FilterRowsByResolvedImage(dt, "Image", AddressOf ResolveAdvertisingImagePath)
         Return PrepareHeroRows(dt, "In evidenza", String.Empty)
+    End Function
+
+    ' SITE-BANNER-SLOTS-1A: una sola lettura per richiesta, sulla connessione condivisa della HOME. La vista assente non e un
+    ' errore (nessuna riga nel registro, connessione intatta); solo l'esito "errore" scarta la connessione e scrive nel registro.
+    Private Function HomeBannerSlots() As StorefrontBannerSlotsResult
+        If _homeBannerSlots IsNot Nothing Then Return _homeBannerSlots
+        Dim result As StorefrontBannerSlotsResult = Nothing
+        Try
+            Using lease As HomeQueryConnectionLease = AcquireHomeQueryLease()
+                Using HomeServerStageTiming.Measure(_homeTiming, "db.HomeBannerSlots.fill")
+                    result = StorefrontBannerSlots.Read(lease.Connection, GetCurrentAziendaId(), StorefrontBannerSlots.PositionHomeSlide, StorefrontBannerSlots.PositionHomePair)
+                End Using
+            End Using
+        Catch ex As Exception
+            result = New StorefrontBannerSlotsResult(StorefrontBannerSlotsOutcome.Failed, Nothing, ex)
+        End Try
+        If result.Outcome = StorefrontBannerSlotsOutcome.Failed Then
+            InvalidateHomeQueryConnection()
+            ReportHomeError("HomeBannerSlots", result.Failure)
+        End If
+        _homeBannerSlots = result
+        Return result
+    End Function
+
+    ' Posizione 4: i primi due banner visibili con il file presente. Mai una slide e mai dalla lettura vecchia.
+    Private Function GetHomePairBanners() As DataTable
+        Dim slots As StorefrontBannerSlotsResult = HomeBannerSlots()
+        If slots.Outcome <> StorefrontBannerSlotsOutcome.Rows Then Return HeroSlidesFallback()
+        Dim rows As DataTable = StorefrontBannerSlots.ToBannerRows(slots.Rows, StorefrontBannerSlots.PositionHomePair)
+        rows = FilterRowsByResolvedImage(rows, "Image", AddressOf ResolveAdvertisingImagePath)
+        Return SliceTable(PrepareHeroRows(rows, "In evidenza", String.Empty), 0, StorefrontBannerSlots.HomePairLimit)
     End Function
 
     Private Function GetHeroSideBannerSource() As DataTable
@@ -823,6 +876,10 @@ Partial Public Class _Default
             Dim rawLink As String = Convert.ToString(If(row.Table.Columns.Contains("LinkUrl"), row("LinkUrl"), String.Empty))
             Dim linkMode As String = StorefrontBannerLinkPolicy.ResolveMode(If(row.Table.Columns.Contains("Target"), Convert.ToString(row("Target")), Nothing), rawLink)
             SetBannerLink(newRow, rawLink, linkMode)
+            ' SITE-BANNER-SLOTS-1A: il testo del pulsante scritto nel gestionale vince su quello calcolato dal collegamento
+            ' (il pulsante si disegna comunque solo quando il banner ha un collegamento).
+            Dim buttonText As String = CleanMarketingText(If(row.Table.Columns.Contains("ButtonText"), row("ButtonText"), String.Empty), String.Empty)
+            If buttonText.Length > 0 Then newRow("CtaText") = buttonText
             newRow("Eyebrow") = BuildHeroEyebrow(defaultEyebrow)
             newRow("Description") = CleanMarketingText(If(row.Table.Columns.Contains("Description"), row("Description"), String.Empty), defaultDescription)
             newRow("ProductId") = 0
@@ -2481,6 +2538,18 @@ Partial Public Class _Default
 
     Private Function ResolveAdvertisingImagePath(ByVal value As Object) As String
         Return ResolveAdvertisingImage(value, String.Empty)
+    End Function
+
+    ' SITE-BANNER-SLOTS-1A: riquadri della posizione 4 (cartella banner/): copia leggera per il src, misure reali del file contro
+    ' lo spostamento del layout; un'immagine senza misure leggibili prende una classe con il rapporto dichiarato (2 a 1).
+    Protected Function PairImageSrc(ByVal value As Object) As String
+        Return StorefrontBannerImage.LightUrl(ResolveAdvertisingImage(value, String.Empty))
+    End Function
+
+    Protected Function PairImageSizeAttributes(ByVal value As Object) As String
+        Dim size As Integer() = ReadLocalImageSize(ResolveAdvertisingImage(value, String.Empty))
+        If size Is Nothing OrElse size(0) <= 0 OrElse size(1) <= 0 OrElse size(0) > 20000 OrElse size(1) > 20000 Then Return "class=""ks-home-pair-img-unsized"""
+        Return String.Format(CultureInfo.InvariantCulture, "width=""{0}"" height=""{1}""", size(0), size(1))
     End Function
 
     Private Function ResolveProjectImage(ByVal value As Object, ByVal fallback As String, ParamArray ByVal candidateFolders() As String) As String
