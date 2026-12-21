@@ -41,14 +41,14 @@ Vista `vbannersito` (una sola regola per sito e gestionale; date sul giorno del 
 - ordine di lettura: `Ordinamento`, poi `ID` decrescente.
 
 Routine dei banner:
-- `NewbannerV2`, `ModbannerV2`, `DelbannerV2`: stessa firma di oggi. Si corregge solo `NewbannerV2`, che restituisce l'ultimo id della tabella `banner` invece dell'id inserito.
-- Nuove `NewBannerSito` e `ModBannerSito`, parametri in quest'ordine, fisso dal primo rilascio (il gestionale li lega per posizione): `parAziendeId`, `parPosizione`, `parOrdinamento`, `parDescrizione`, `parImmagine`, `parLink`, `parTarget`, `parAbilitato`, `parDataInizio`, `parDataFine`, `parImmagineMobile`, `parSottotitolo`, `parTestoPulsante`, [`parId` solo in `Mod`], OUT `parRetVal` per ultimo. Tipi come le routine di oggi (`double` per i numeri, `varchar`, `date` con NULL, OUT `int`). Non toccano `Html` e `Coupon`. `ModBannerSito` ha la forma di `ModbannerV2`.
-- Lo script scrive le righe delle due routine in `sysparametristored`, col formato di `AggiornaDb`. Dopo lo script il gestionale va riavviato.
+- `NewbannerV2`, `ModbannerV2`, `DelbannerV2`: non si toccano (decisione di `BANNER-UNICO-DB-1A`). `NewbannerV2` restituisce l'ultimo id della tabella `banner` invece dell'id inserito, ma la maschera di oggi non usa quel valore (`frmBannerV2.vb:262-283`) e ricrearla ne cambierebbe proprietario e `sql_mode`. Negli altri database si copiano, non si rigenerano dalle colonne: devono restare a 9 parametri.
+- Nuove `NewBannerSito` e `ModBannerSito`, parametri in quest'ordine, fisso dal primo rilascio (il gestionale li lega per posizione): `parAziendeId`, `parPosizione`, `parOrdinamento`, `parDescrizione`, `parImmagine`, `parLink`, `parTarget`, `parAbilitato`, `parDataInizio`, `parDataFine`, `parImmagineMobile`, `parSottotitolo`, `parTestoPulsante`, [`parId` solo in `Mod`], OUT `parRetVal` per ultimo. Tipi come le routine di oggi (`double` per i numeri, `varchar`, `date` con NULL, OUT `int`). Non toccano `Html` e `Coupon`. `ModBannerSito` ha la forma di `ModbannerV2` (l'UPDATE è l'ultima istruzione che tocca righe) e, se la modifica cambia l'azienda del banner, ne azzera i click. `NewBannerSito` restituisce l'id inserito. Le routine nuove hanno `sql_mode` stretta: un testo oltre la lunghezza o una data non valida danno errore, quindi una data vuota si passa come NULL, mai come stringa vuota.
+- Lo script scrive le righe delle due routine in `sysparametristored`, col formato di `AggiornaDb` (che al primo avvio registra da solo anche `BannerSitoClick`). Dopo lo script il gestionale va riavviato. Script e prova: [docs/BANNER_UNICO_DB_SCRIPTS.md](../BANNER_UNICO_DB_SCRIPTS.md), `Tools/Test-BannerUnicoDb.ps1`.
 
 Click:
 - tabella `bannerv2_click`: `BannerId` int, `Giorno` date, `Click` int predefinito 0; chiave primaria (`BannerId`, `Giorno`). Nessun indirizzo, cookie o identificativo.
 - routine `BannerSitoClick(parId, parAziendeId)`: una sola istruzione `INSERT ... SELECT` da `vbannersito` (banner dell'azienda e `Visibile=1`) `ON DUPLICATE KEY UPDATE Click = Click + 1`;
-- vista `vbannersitoclick` (`BannerId`, `Click7`, `Click30`, `ClickTotale`), con `INNER JOIN` su `bannerv2`: la legge solo la maschera.
+- vista `vbannersitoclick` (`BannerId`, `Click7`, `Click30`, `ClickTotale`), che parte da `bannerv2` (`LEFT JOIN` sui click): un banner senza click ha 0 e i click di un banner cancellato non compaiono; la legge solo la maschera.
 
 Non si toccano e non si cancellano: `banner`, `slideshows`, `slideshows_parts`, `slideshow_new`, `pubblicita`, `pubblicitav2`, `pubblicita_aziende`, `pubblicita_click`. Il sito smette di leggere `slideshows`.
 

@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## BANNER-UNICO-DB-1A — 21/12/2026 — DATABASE (script della gestione unica dei banner)
+
+- **Fatto:** script in `docs/BANNER_UNICO_DB_SCRIPTS.md` (preflight, forward, routine, verify, rollback): sei colonne in fondo a `bannerv2`, tabella `bannerv2_click`, viste `vbannersito` e `vbannersitoclick`, routine `NewBannerSito`, `ModBannerSito`, `BannerSitoClick`, righe del registro. Nessun dato esistente cambia; `NewbannerV2`, `ModbannerV2`, `DelbannerV2` non si toccano. Livello L, esecutore Fable 5.2.
+- **Protezione nuova:** `CREATE` e `DROP PROCEDURE` non passano da `PREPARE` (errore 1295); i blocchi che scrivono mettono la sessione in sola lettura quando database, account, precondizioni o conferma non tornano. Misurato sul LAB 8.4.13 con autocommit 1 e 0: errore 1792 su routine, tabelle e viste anche col client in `--force`.
+- **Prove:** `Tools/Test-BannerUnicoDb.ps1` rosso prima (documento assente), poi PASS: 30 controlli sul LAB (parametri sbagliati, colonna omonima diversa, stati e date, click e finestre 7/30, cambio di azienda, registro, routine vecchie invariate, rollback = LAB come all'inizio) e 5 mutazioni rosse. LAB lasciato con lo schema applicato.
+- **Revisioni:**
+  - ChatGPT Astra xhigh: STOP B. Accolti la protezione delle routine sul database sbagliato, il contratto allineato (`NewbannerV2` non toccata, `LEFT JOIN` dei click), il controllo esatto delle colonne omonime, il conteggio nel rollback; accolto in parte il cambio di azienda (click azzerati, non vietato); scartata la pulizia degli orfani come difetto (è nella transazione della maschera).
+  - Opus 5.5 xhigh: nessun bloccante. Accolti la sola lettura dello strumento non annullata da preflight e verify, `sql_mode` fissata, `lock_wait_timeout`, UPDATE ultima istruzione di `ModBannerSito`, nota per Enzo (copiare le routine, non rigenerarle).
+- **Gate di certezza:** PASS. **Limiti:** il salvataggio senza cambiamenti col connettore del gestionale si prova solo sul banco del gestionale (gate prima di taikun); privilegi di `ks_taikun` dal preflight; `EXECUTE` dell'account del sito alla pubblicazione del sito.
+
 ## SITE-BANNER-LIGHT-1B — 21/12/2026 — RUNTIME (copia leggera troncata mai servita)
 
 - **Fatto:** la revisione del gestionale ha fatto notare un rischio. Un upload FTP interrotto lascia `light/<impronta>.jpg` con l'intestazione intatta e la coda mancante, e il controllo della misura di 1A l'accettava. Misurato: un JPEG da 140 KB senza gli ultimi 2 KB si legge ancora a 1200x560.
