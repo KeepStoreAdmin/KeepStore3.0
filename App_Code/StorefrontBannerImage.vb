@@ -25,6 +25,7 @@ Public NotInheritable Class StorefrontBannerImage
         Public Length As Long
         Public Hex As String
         Public Size As Integer()
+        Public Complete As Boolean
     End Class
 
     Private Shared ReadOnly Cache As New ConcurrentDictionary(Of String, FileFacts)(StringComparer.OrdinalIgnoreCase)
@@ -59,6 +60,8 @@ Public NotInheritable Class StorefrontBannerImage
             Dim light As New FileInfo(Path.Combine(original.DirectoryName, LightFolder, lightName))
             If Not light.Exists OrElse light.Length <= 0 Then Return url
             Dim lightFacts As FileFacts = Read(light, False)
+            ' SITE-BANNER-LIGHT-1B: una copia senza FF D9 finale (upload interrotto) non si serve mai.
+            If lightFacts Is Nothing OrElse Not lightFacts.Complete Then Return url
             Dim size As Integer() = If(lightFacts Is Nothing, Nothing, lightFacts.Size)
             Dim expectedWidth As Integer = Math.Min(MaxLightWidth, facts.Size(0))
             Dim expectedHeight As Integer = CInt(Math.Round(facts.Size(1) * CDbl(expectedWidth) / facts.Size(0), MidpointRounding.AwayFromZero))
@@ -76,6 +79,13 @@ Public NotInheritable Class StorefrontBannerImage
            (cached.Hex IsNot Nothing OrElse Not withHash) Then Return cached
         Dim facts As New FileFacts With {.Ticks = info.LastWriteTimeUtc.Ticks, .Length = info.Length, .Size = KeepStoreImageHeader.ReadSize(info.FullName)}
         If withHash Then facts.Hex = Sha256Prefix(info.FullName)
+        If Not withHash Then
+            Try
+                facts.Complete = KeepStoreImageHeader.EndsWithJpegEoi(info.FullName)
+            Catch ex As IOException
+                Return facts ' file occupato da chi lo scrive: si serve l'originale e non si ricorda l'esito
+            End Try
+        End If
         If Cache.Count >= MaxCacheEntries Then Cache.Clear()
         Cache(info.FullName) = facts
         Return facts
