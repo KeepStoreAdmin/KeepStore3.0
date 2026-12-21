@@ -33,15 +33,16 @@ Richiesta del PO del 21/12/2026: una sola maschera del gestionale per tutti i ba
 
 **Ordine:** preflight (sola lettura, esito `BANNER_UNICO_DB_PREFLIGHT_OK`) → forward (`BANNER_UNICO_DB_FORWARD_OK`) → routine (`BANNER_UNICO_DB_ROUTINE_OK`) → verify (`BANNER_UNICO_DB_VERIFY_OK`) → chiudere e riaprire il gestionale. Il forward aggiunge le colonne con `lock_wait_timeout = 10`: se in quel momento una transazione tiene la tabella si ferma da solo in circa 10 secondi invece di mettere in coda le pagine del sito; in quel caso si rilancia, ciò che è già fatto non si rifà.
 
-**Prima di `taikun`.** Gli script sono provati sul LAB (MySQL 8.4.13) da `Tools/Test-BannerUnicoDb.ps1`. Resta il banco del gestionale sul LAB con la maschera di oggi sullo schema esteso (nuovo, modifica, elimina, salvataggio senza cambiamenti).
+**Prima di `taikun`.** Gli script sono provati sul LAB (MySQL 8.4.13) da `Tools/Test-BannerUnicoDb.ps1`. Il banco del gestionale sul LAB con la maschera di oggi sullo schema esteso è passato il 21/12/2026 (88 controlli: apertura della griglia con le sei colonne in più, nuovo, modifica, modifica senza cambiamenti, elimina, `NewBannerSito` e `ModBannerSito` col connettore del gestionale).
 
 **Ritorno indietro.** Il rollback toglie routine nuove, righe del registro, viste, tabella dei click e le sei colonne: click, date, sottotitoli e testi dei pulsanti si perdono. Serve la conferma `SET @KeepStoreConfirmBannerUnicoRollback = 1;` eseguita prima nella stessa sessione. Attenzione all'ordine: senza la vista il sito legge come oggi e **ignora acceso/spento e date**, quindi i banner spenti, scaduti o programmati della posizione 3 tornano visibili. Lo script li conta all'inizio (`BannerPosizione3CheTornerannoVisibili`): prima del rollback vanno cancellati o spostati.
 
 **Altri database (Enzo).** Gli stessi script, cambiando soltanto le due righe dei parametri; oppure il programma di allineamento, con queste attenzioni:
-- le routine si **copiano** da `taikun`, non si rigenerano dalle colonne: `NewbannerV2` e `ModbannerV2` devono restare a 9 parametri, perché la maschera di oggi ne passa 9;
+- le routine si **copiano** da `taikun`, non si rigenerano dalle colonne: `NewbannerV2` e `ModbannerV2` devono restare con i parametri di oggi, perché la maschera di oggi passa quelli. Il programma di allineamento le copia già così come sono; **non lanciare a mano `AutoStoredProcedure` su `bannerv2`**, che le rigenererebbe con le colonne nuove;
 - le righe di `sysparametristored` le riscrive il gestionale da solo al primo avvio (`AggiornaDb`), anche per `BannerSitoClick`;
 - le tre routine nuove hanno `sql_mode` fissata dallo script (testo troppo lungo o data non valida = errore, mai troncamento): il verify la controlla;
 - se una colonna con lo stesso nome esiste già ma è diversa (tipo, NULL, predefinito) il preflight dice STOP;
+- cancellando un banner dalla maschera di oggi i suoi click restano nella tabella, invisibili (la vista parte dai banner esistenti): non danno fastidio;
 - lo stato dei banner usa la data del server (`CURDATE()`); `bannerv2` resta `latin1` come oggi;
 - all'account del sito servono `SELECT` sulle due viste ed `EXECUTE` su `BannerSitoClick` (si verifica alla pubblicazione del sito).
 
