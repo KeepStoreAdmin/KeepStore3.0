@@ -37,6 +37,9 @@ Public NotInheritable Class StorefrontBannerSlots
     ' Limiti applicati dalla pagina DOPO lo scarto dei banner senza immagine.
     Public Const HomeSlideLimit As Integer = 24
     Public Const HomePairLimit As Integer = 2
+    ' SITE-BANNER-DEFAULT-IMAGE-1A: immagine mostrata al posto di quella del banner quando non e caricata (nome vuoto o file assente).
+    Public Const HomeSlideDefaultImage As String = "/Public/assets/images/banner/banner-predefinito-1200x560.jpg"
+    Public Const HomePairDefaultImage As String = "/Public/assets/images/banner/banner-predefinito-600x300.jpg"
     ' Tetto di lettura per posizione: ogni posizione ha il suo, cosi una posizione piena non toglie righe a un'altra.
     Public Const MaxRowsPerPosition As Integer = 60
     Private Const MissingObjectError As Integer = 1146

@@ -12,6 +12,8 @@ param(
 # Ora: tutti i banner con il file presente (limite della query, 24), un solo h1 e una sola immagine ad alta priorita, link e immagini
 # codificati negli attributi, barra con frecce, punti e Pausa/Avvia (44 px), stop al tocco e ai comandi, pausa col mouse sopra,
 # nessun avvio con prefers-reduced-motion, gestori registrati una sola volta anche se initHome gira a ogni resize.
+# SITE-BANNER-DEFAULT-IMAGE-1A (21/12/2026): un banner visibile senza immagine caricata non si salta piu, esce con l'immagine
+# predefinita. Le slide attese sul LAB si calcolano quindi dalla vista e dai file presenti (non sono piu un numero fisso).
 # Solo ASCII: Windows PowerShell 5.1 legge i file senza BOM come ANSI.
 
 $ErrorActionPreference = 'Stop'
@@ -132,8 +134,22 @@ if ($Lab) {
         if ($LASTEXITCODE -ne 0) { throw ('LAB_SQL_FAILED ' + ($out -join ' | ')) }
         return $out
     }
-    # Banner di prova dell'azienda 1, immagini distinte gia presenti in Public/assets/images/banner (il filtro del server scarta i file mancanti).
-    # Con il banner reale id 3 (Ordinamento 1, unico con il file nel LAB) le slide attese sono 9, in quest'ordine.
+    # Banner di prova dell'azienda 1, immagini distinte gia presenti in Public/assets/images/banner.
+    # Slide attese: i banner visibili della vista nell'ordine del sito; file assente o nome vuoto = immagine predefinita (mai un
+    # doppione); due banner con lo stesso file vero = uno solo; al massimo 24.
+    $defaultSlide = 'banner-predefinito-1200x560.jpg'
+    function Get-ExpectedSlides([int]$companyId) {
+        $folder = Join-Path $repoRoot 'Public\assets\images\banner'
+        $rows = @(Invoke-Lab ("SELECT CONCAT('R=', TRIM(COALESCE(Immagine, ''))) AS r FROM vbannersito WHERE AziendeId = " + $companyId + ' AND Posizione = 3 AND Visibile = 1 ORDER BY Ordinamento, ID DESC;') | Where-Object { $_ -like 'R=*' })
+        $names = New-Object System.Collections.Generic.List[string]
+        $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($r in $rows) {
+            $name = $r.Substring(2)
+            if ($name -ne '' -and (Test-Path -LiteralPath (Join-Path $folder $name) -PathType Leaf)) { if ($seen.Add($name)) { $names.Add($name) } }
+            else { $names.Add($defaultSlide) }
+        }
+        return @($names | Select-Object -First 24)
+    }
     $fixtures = @(
         @(900001, 2, 'Banner_HP_305.png', "articoli.aspx?q=ks'hero"),
         @(900002, 13, 'Banner_ITEK_alimentatore_BD650w_1200x560.jpg', 'articoli.aspx?q=kshero2'),
@@ -143,16 +159,21 @@ if ($Lab) {
         @(900006, 17, 'Banner_PC_ricondizionati_EliteDesk_g3_1200x560.png', 'articoli.aspx?q=kshero6'),
         @(900007, 18, 'Banner_PC_ricondizionati_EliteDesk_g3_2_1200x560.png', 'articoli.aspx?q=kshero7'),
         @(900008, 19, 'Banner_philips_monitor_gaming_1200x560.png', 'articoli.aspx?q=kshero8'),
-        # Duplicato di immagine e file mancante: non devono diventare slide.
+        # Duplicato di immagine: non diventa una slide. File mancante: slide con l'immagine predefinita.
         @(900009, 20, 'Banner_HP_305.png', 'articoli.aspx?q=kshero9'),
         @(900010, 21, 'Banner_KS_TEST_mancante.png', 'articoli.aspx?q=kshero10')
     )
-    $expected = @('Banner_samsung_odyssey_g40B_1200x560.png') + @($fixtures | Select-Object -First 8 | ForEach-Object { $_[2] })
+    $fixtureNames = @($fixtures | Select-Object -First 8 | ForEach-Object { $_[2] })
     $cleanup = 'SET @ks_lab_uuid = ''1167ebae-d0c0-11f1-b348-9c7bef540c10''; SELECT IF(@@server_uuid = @ks_lab_uuid, 1, 1/0) AS lab_ok; DELETE FROM bannerv2 WHERE ID BETWEEN 900001 AND 900010;'
     try {
         $ins = New-Object System.Collections.Generic.List[string]
         foreach ($f in $fixtures) { $ins.Add(("({0}, 1, 3, {1}, 'KSTEST banner {0}', '{2}', '{3}', '_parent')" -f $f[0], $f[1], $f[2], $f[3].Replace("'", "''"))) }
         $null = Invoke-Lab ($cleanup + ' INSERT INTO bannerv2 (ID, AziendeId, Posizione, Ordinamento, Descrizione, Immagine, Link, Target) VALUES ' + ($ins -join ', ') + ';') -Write
+        $expected = @(Get-ExpectedSlides 1)
+        $expectedOther = @(Get-ExpectedSlides 2)
+        # L'attesa calcolata deve contenere le otto immagini di prova nell'ordine, una sola volta, piu la predefinita del file mancante.
+        $inOrder = @($expected | Where-Object { $fixtureNames -contains $_ })
+        Check ((($inOrder -join ',') -eq ($fixtureNames -join ',')) -and (@($expected | Where-Object { $_ -eq $defaultSlide }).Count -ge 1) -and $expected.Count -ge 10) ('L17 attesa calcolata: ' + $expected.Count + ' slide, ' + (@($expected | Where-Object { $_ -eq $defaultSlide }).Count) + ' con la predefinita')
         $state = @'
 (function(){
   var el=document.querySelector('.ks-home-hero-slider');if(!el)return 'none';var s=el.swiper;if(!s)return 'noswiper';
@@ -184,14 +205,14 @@ if ($Lab) {
                 $null = Invoke-KsCdp $b 'Emulation.setFocusEmulationEnabled' @{ enabled = $true }
                 Open-KsUrl $b $BaseUrl | Out-Null; Start-Sleep -Milliseconds 2500
                 $s = Get-State $b
-                Check ($s.n -eq 9 -and (($s.names -join ',') -eq ($expected -join ','))) ("L01 $w nove banner nell'ordine del gestionale: " + $s.n + ' ' + ($s.names -join ','))
+                Check ($s.n -eq $expected.Count -and (($s.names -join ',') -eq ($expected -join ','))) ("L01 $w tutti i banner nell'ordine del gestionale (attesi " + $expected.Count + '): ' + $s.n + ' ' + ($s.names -join ','))
                 Check ($s.h1 -eq 1 -and $s.prio -eq 1) ("L02 $w un h1 e una immagine prioritaria: h1=" + $s.h1 + ' prio=' + $s.prio)
                 $href = [string](Invoke-KsJs $b "(function(){var a=[].slice.call(document.querySelectorAll('.ks-home-hero-slider a.ks-home-hero-media')).filter(function(x){return x.getAttribute('href').indexOf('ks')>=0&&x.getAttribute('href').indexOf('hero')>0})[0];return a?a.getAttribute('href')+'|'+a.attributes.length:'none'})()")
                 Check ($href -match "q=ks'hero\|") ("L03 $w link con apostrofo intatto nell'attributo: " + $href)
                 Check ($s.ctl -eq 'visible' -and $s.bound -eq '1') ("L04 $w barra visibile dopo l'avvio e gestori registrati: " + $s.ctl + ' ' + $s.bound)
                 $geo = [string](Invoke-KsJs $b "(function(){var r=[].slice.call(document.querySelectorAll('.ks-hero-controls .ks-hero-nav,.ks-hero-controls .ks-hero-toggle')).map(function(x){var q=x.getBoundingClientRect();return Math.round(q.width)+'x'+Math.round(q.height)});var d=[].slice.call(document.querySelectorAll('.ks-hero-pagination .swiper-pagination-bullet')).map(function(x){var q=x.getBoundingClientRect();return Math.round(q.width)+'x'+Math.round(q.height)});var mw=Math.min.apply(null,d.map(function(x){return +x.split('x')[0]})),mh=Math.min.apply(null,d.map(function(x){return +x.split('x')[1]}));return r.join(',')+'|'+d.length+':'+mw+'x'+mh})()")
                 $g = $geo.Split('|'); $okNav = (@($g[0].Split(',') | Where-Object { $_ -match '^(\d+)x(\d+)$' -and [int]$Matches[1] -ge 44 -and [int]$Matches[2] -ge 44 }).Count -eq 3)
-                Check ($okNav -and $g[1] -match '^9:(\d+)x(\d+)$' -and [int]$Matches[1] -ge 24 -and [int]$Matches[2] -ge 24) ("L05 $w comandi >= 44 px e 9 punti >= 24 px (minimo): " + $geo)
+                Check ($okNav -and $g[1] -match ('^' + $expected.Count + ':(\d+)x(\d+)$') -and [int]$Matches[1] -ge 24 -and [int]$Matches[2] -ge 24) ("L05 $w comandi >= 44 px e un punto per banner >= 24 px (minimo): " + $geo)
                 # Titolo degli altri banner uguale al primo (stesso aspetto, tag diverso).
                 $sty = [string](Invoke-KsJs $b "(function(){var t=[].slice.call(document.querySelectorAll('.ks-home-hero-slider .ks-home-hero-title'));function k(e){var c=getComputedStyle(e);return [c.fontFamily,c.fontSize,c.fontWeight,c.lineHeight,c.color,c.marginTop,c.marginBottom].join(';')}var a=t.filter(function(e){return e.tagName==='H1'})[0],p=t.filter(function(e){return e.tagName==='P'})[0];return a&&p?(k(a)===k(p)?'same':k(a)+' VS '+k(p)):'missing'})()")
                 Check ($sty -eq 'same') ("L06 $w titolo h1 e p con lo stesso aspetto: " + $sty)
@@ -235,12 +256,12 @@ if ($Lab) {
             $null = Click-El $b '.ks-hero-toggle'; Leave $b; $r1 = (Get-State $b).real; Start-Sleep -Milliseconds 7600; $s = Get-State $b
             Check ($s.run -and $s.real -ne $r1 -and $s.toggle -eq 'Metti in pausa i banner|running') ("L16 movimento ridotto, Avvia col mouse sopra poi uscita: scorre: " + $r1 + '->' + $s.real + ' run=' + $s.run)
         } finally { Stop-KsBrowser $b }
-        # Altra azienda: nessun banner di prova, nessuna barra con un solo banner.
+        # Altra azienda: nessun banner di prova; la barra c'e solo con piu di un banner.
         $b = Start-KsBrowser -LoopbackHosts @('www.webaffare.it') -Width 1280 -Height 900
         try {
             Open-KsUrl $b $OtherCompanyUrl | Out-Null; Start-Sleep -Milliseconds 2500
             $o = [string](Invoke-KsJs $b "(function(){var el=document.querySelector('.ks-home-hero-slider');return (el?el.querySelectorAll('.swiper-slide').length:0)+'|'+(document.body.innerHTML.indexOf('KSTEST')>=0)+'|'+(document.querySelector('.ks-hero-controls')?'bar':'nobar')+'|'+document.querySelectorAll('h1').length})()")
-            Check ($o -eq '1|false|nobar|1') ("L14 azienda 2 isolata, un banner senza barra: " + $o)
+            Check ($o -eq ([string]$expectedOther.Count + '|false|' + $(if ($expectedOther.Count -gt 1) { 'bar' } else { 'nobar' }) + '|1')) ("L14 azienda 2 isolata, i suoi banner (attesi " + $expectedOther.Count + '): ' + $o)
         } finally { Stop-KsBrowser $b }
     } finally {
         try { $null = Invoke-Lab $cleanup -Write; $left = (Invoke-Lab 'SELECT COUNT(*) AS n FROM bannerv2 WHERE ID BETWEEN 900001 AND 900010;') -join ' '; Check ($left -match 'n\s+0') ('L15 banner di prova cancellati: ' + $left) }

@@ -729,13 +729,27 @@ Partial Public Class _Default
     End Sub
 
     Private Function GetHeroSlides() As DataTable
-        ' HOME-HERO-ROTATION-1A: tutti i banner in alto con il file presente scorrono (limite della query), nell'ordine del gestionale.
-        Dim wideSource As DataTable = DistinctRowsByColumn(GetHeroWideBanners(), "Image")
+        ' HOME-HERO-ROTATION-1A: tutti i banner in alto scorrono (limite della query), nell'ordine del gestionale.
+        Dim wideSource As DataTable = DistinctSlideRows(GetHeroWideBanners())
         If wideSource IsNot Nothing AndAlso wideSource.Rows.Count > 0 Then
             Return wideSource
         End If
 
         Return HeroSlidesFallback()
+    End Function
+
+    ' SITE-BANNER-DEFAULT-IMAGE-1A: due slide con la stessa immagine ne mostrano una, come prima; quelle con l'immagine
+    ' predefinita (banner senza immagine caricata) sono banner diversi e restano tutte.
+    Private Function DistinctSlideRows(ByVal source As DataTable) As DataTable
+        If source Is Nothing Then Return New DataTable()
+        Dim result As DataTable = source.Clone()
+        Dim seen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        For Each row As DataRow In source.Rows
+            Dim key As String = Convert.ToString(row("Image")).Trim()
+            If String.IsNullOrWhiteSpace(key) Then Continue For
+            If String.Equals(key, StorefrontBannerSlots.HomeSlideDefaultImage, StringComparison.OrdinalIgnoreCase) OrElse seen.Add(key) Then result.ImportRow(row)
+        Next
+        Return result
     End Function
 
     Private Function HeroSlidesFallback() As DataTable
@@ -798,6 +812,8 @@ Partial Public Class _Default
         Select Case slots.Outcome
             Case StorefrontBannerSlotsOutcome.Rows
                 dt = StorefrontBannerSlots.ToBannerRows(slots.Rows, StorefrontBannerSlots.PositionHomeSlide)
+                ' SITE-BANNER-DEFAULT-IMAGE-1A: senza immagine caricata la slide esce con l'immagine predefinita (solo dalla vista).
+                dt = FilterRowsByResolvedImage(dt, "Image", AddressOf ResolveHomeSlideImageOrDefault)
             Case StorefrontBannerSlotsOutcome.ViewMissing
                 Dim sql As String = "SELECT id, NULLIF(Descrizione,'') AS Caption, Immagine AS Image, Link AS LinkUrl, Target " &
                                     "FROM bannerv2 " &
@@ -805,10 +821,10 @@ Partial Public Class _Default
                                     "ORDER BY COALESCE(Ordinamento,0), id DESC LIMIT 24"
                 Dim parameters As New Dictionary(Of String, Object) From {{"@companyId", companyId}}
                 dt = SafeTableQuery(sql, HeroSlidesFallback(), "GetHeroWideBanners", parameters)
+                dt = FilterRowsByResolvedImage(dt, "Image", AddressOf ResolveAdvertisingImagePath)
             Case Else
                 Return HeroSlidesFallback()
         End Select
-        dt = FilterRowsByResolvedImage(dt, "Image", AddressOf ResolveAdvertisingImagePath)
         Return PrepareHeroRows(dt, "In evidenza", String.Empty)
     End Function
 
@@ -834,12 +850,12 @@ Partial Public Class _Default
         Return result
     End Function
 
-    ' Posizione 4: i primi due banner visibili con il file presente. Mai una slide e mai dalla lettura vecchia.
+    ' Posizione 4: i primi due banner visibili (senza immagine caricata: immagine predefinita). Mai una slide e mai dalla lettura vecchia.
     Private Function GetHomePairBanners() As DataTable
         Dim slots As StorefrontBannerSlotsResult = HomeBannerSlots()
         If slots.Outcome <> StorefrontBannerSlotsOutcome.Rows Then Return HeroSlidesFallback()
         Dim rows As DataTable = StorefrontBannerSlots.ToBannerRows(slots.Rows, StorefrontBannerSlots.PositionHomePair)
-        rows = FilterRowsByResolvedImage(rows, "Image", AddressOf ResolveAdvertisingImagePath)
+        rows = FilterRowsByResolvedImage(rows, "Image", AddressOf ResolveHomePairImageOrDefault)
         Return SliceTable(PrepareHeroRows(rows, "In evidenza", String.Empty), 0, StorefrontBannerSlots.HomePairLimit)
     End Function
 
@@ -2540,6 +2556,22 @@ Partial Public Class _Default
         Return ResolveAdvertisingImage(value, String.Empty)
     End Function
 
+    ' SITE-BANNER-DEFAULT-IMAGE-1A (richiesta PO 21/12/2026): un banner visibile senza immagine caricata (nome vuoto, oppure file
+    ' assente nella cartella banner/) esce con l'immagine predefinita della sua posizione. Se manca anche quella si salta, come prima.
+    Private Function ResolveHomeSlideImageOrDefault(ByVal value As Object) As String
+        Return ResolveBannerImageOrDefault(value, StorefrontBannerSlots.HomeSlideDefaultImage)
+    End Function
+
+    Private Function ResolveHomePairImageOrDefault(ByVal value As Object) As String
+        Return ResolveBannerImageOrDefault(value, StorefrontBannerSlots.HomePairDefaultImage)
+    End Function
+
+    Private Function ResolveBannerImageOrDefault(ByVal value As Object, ByVal defaultImage As String) As String
+        Dim resolved As String = ResolveAdvertisingImage(value, String.Empty)
+        If Not String.IsNullOrWhiteSpace(resolved) Then Return resolved
+        Return If(VirtualPathExists(defaultImage), defaultImage, String.Empty)
+    End Function
+
     ' SITE-BANNER-SLOTS-1A: riquadri della posizione 4 (cartella banner/): copia leggera per il src, misure reali del file contro
     ' lo spostamento del layout; un'immagine senza misure leggibili prende una classe con il rapporto dichiarato (2 a 1).
     Protected Function PairImageSrc(ByVal value As Object) As String
@@ -2567,7 +2599,12 @@ Partial Public Class _Default
             Return If(VirtualPathExists(fallback), fallback, String.Empty)
         End If
 
-        fileName = Path.GetFileName(fileName)
+        ' Un nome con caratteri non ammessi nei percorsi (virgolette, <, >, |) non e un file: prima era un'eccezione su tutta la HOME.
+        Try
+            fileName = Path.GetFileName(fileName)
+        Catch ex As ArgumentException
+            fileName = String.Empty
+        End Try
         If String.IsNullOrWhiteSpace(fileName) Then
             Return If(VirtualPathExists(fallback), fallback, String.Empty)
         End If
