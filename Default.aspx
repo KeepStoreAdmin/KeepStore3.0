@@ -487,7 +487,7 @@
                                             <%-- HOME-BANNER-TARGET-1A: il collegamento segue il gestionale (No Link = nessun collegamento, Link Esterno = nuova scheda);
                                                  link calcolato una volta nel code-behind, tag e attributi codificati da StorefrontBannerLinkPolicy. --%>
                                             <%# BannerMediaOpenTag(Eval("LinkMode"), Eval("LinkUrl"), Eval("Caption"), "ks-home-hero-media") %>
-                                                <img <%# HeroImageSizeAttributes(Eval("Image")) %> <%# HeroImageLoadingAttributes(Container.ItemIndex) %> decoding="async" src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' alt='<%# SafeText(Eval("Caption")) %>' />
+                                                <img <%# HeroImageSizeAttributes(Eval("Image")) %> <%# HeroImageLoadingAttributes(Container.ItemIndex) %> decoding="async" src='<%# SafeText(HeroImageSrc(Eval("Image"))) %>' alt='<%# SafeText(Eval("Caption")) %>' />
                                             <%# BannerMediaCloseTag(Eval("LinkMode")) %>
                                             <div class="ks-home-hero-content d-flex flex-column gap-2">
                                                 <p class="caption fw-semibold ks-home-hero-eyebrow mb-0"><%# SafeText(Eval("Eyebrow")) %></p>
@@ -525,7 +525,7 @@
                         <ItemTemplate>
                             <div class="ks-home-side-card">
                                 <a href='<%# SafeText(Eval("LinkUrl")) %>' class="ks-home-side-media" aria-label='<%# SafeText(Eval("Title")) %>'>
-                                    <img <%# HeroImageSizeAttributes(Eval("Image")) %> loading="lazy" decoding="async" src='<%# SafeText(ResolveHeroSlideImage(Eval("Image"), String.Empty)) %>' alt='<%# SafeText(Eval("Title")) %>' />
+                                    <img <%# HeroImageSizeAttributes(Eval("Image")) %> loading="lazy" decoding="async" src='<%# SafeText(HeroImageSrc(Eval("Image"))) %>' alt='<%# SafeText(Eval("Title")) %>' />
                                 </a>
                                 <div class="ks-home-side-body">
                                     <p class="ks-home-side-title"><%# SafeText(Eval("Title")) %></p>

@@ -1,5 +1,18 @@
 # KeepStore Masterplan Operativo
 
+## SITE-BANNER-LIGHT-1A — 21/12/2026 — RUNTIME (banner della HOME leggero sul telefono)
+
+- **Fatto:** PageSpeed mobile della HOME: punteggio 85, LCP 3,9 s; l'elemento LCP e il primo banner, un PNG da 423 KB. Lo stesso banner in JPEG a 1200 px pesa 70 KB.
+- **Decisione:** copia leggera `<cartella>/light/<16 esadecimali dello SHA-256 dell'originale>.jpg`, JPEG 82 a larghezza min(1200, originale).
+  - Il sito (`App_Code/StorefrontBannerImage.vb`, `HeroImageSrc` nei due `src`) la usa solo se esiste e ha la misura attesa; altrimenti usa l'originale. Filtro, doppioni e dimensioni restano sull'originale.
+  - Lo script universale `Tools/Update-KeepStoreBannerImages.ps1` crea le copie. Salta i banner con trasparenza vera (alfa < 224), quelli con EXIF ruotato e le copie che non risparmiano almeno il 20%. `-Prune` cancella solo le copie orfane vecchie.
+  - Mandato alla maschera banner del gestionale con la stessa regola.
+- **Prove:** `Tools/Test-BannerImages.ps1` PASS con 6 mutazioni rosse. Sui banner veri: 8 copie (da 2,2 MB a 378 KB); 5 PNG con trasparenza vera saltati, perche il fondo del banner e grigio e il JPEG mostrerebbe un riquadro bianco.
+- **Revisioni:**
+  - ChatGPT Astra xhigh (STOP B). Accolti: cartella riservata, copia legata al contenuto, misura controllata, soglia di trasparenza assoluta.
+  - Opus 5.5 high. Accolti: filtro sull'originale, nome solo esadecimale, nessuna esistenza in cache, EXIF, pulizia prudente, test HomeHeroRotation. Rimandato `?v=` sull'originale.
+- **Limiti:** LCP non rimisurato dopo la pubblicazione; banner trasparenti ancora pesanti.
+
 ## SITE-CARDS-THUMB-1A — 21/12/2026 — RUNTIME (schede con la miniatura "_")
 
 - **Fatto:** le schede di catalogo, HOME e degli elenchi della scheda prodotto caricavano l'originale (460-920 KB); `ProductCard.ascx` senza caricamento differito.

@@ -2465,6 +2465,12 @@ Partial Public Class _Default
         Return ResolveProjectImage(value, fallback, "/Public/assets/images/slideshows/", "/Public/assets/images/banner/")
     End Function
 
+    ' SITE-BANNER-LIGHT-1A: solo l'attributo src dei banner usa la copia leggera (light/<impronta>.jpg); filtro, doppioni e
+    ' dimensioni restano sull'originale.
+    Protected Function HeroImageSrc(ByVal value As Object) As String
+        Return StorefrontBannerImage.LightUrl(ResolveHeroSlideImage(value, String.Empty))
+    End Function
+
     Private Function ResolveHeroSlideImagePath(ByVal value As Object) As String
         Return ResolveHeroSlideImage(value, String.Empty)
     End Function
