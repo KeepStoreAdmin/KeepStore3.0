@@ -621,3 +621,109 @@ SET @ks_priv = NULL;
 SET @ks_grantee = NULL;
 SET @ks_sql_mode_prima = NULL;
 ```
+
+
+# Script `BANNER-UNICO-DATI-ZERO-1A`: tabella dei banner vuota, per ripartire da zero
+
+Richiesta del PO del 21/12/2026: «Prepara lo script per pulire i campi nella tabella, così parto tutto ex-novo» (prima: «posso fare tutto da zero senza problemi, non preoccuparti di salvare»). Dopo la pubblicazione del sito i banner vecchi, senza più il file dell'immagine, uscivano con l'immagine neutra: questi tre blocchi li tolgono tutti.
+
+**Che cosa fa.** Cancella tutte le righe di `bannerv2` (azienda 1 e azienda 2, tutte le posizioni, anche quelle spente) e tutti i click di `bannerv2_click`. Tabelle, colonne, viste e routine restano come sono; nessuna copia (decisione del PO). Gli ID dei banner nuovi proseguono dal numero attuale: per il sito e il gestionale non cambia nulla. Le tabelle `slideshows` non si toccano.
+
+**Come si esegue** (su `taikun`, collegati come `ks_taikun`, un blocco alla volta, con «Halt on error» di SQLyog acceso):
+1. **conteggio**: annotare `BannerDaCancellare`; deve dare `DatabaseOk = 1`, `AccountOk = 1`, `PrivilegioDelete = 1` e `AziendaSconosciuta = 0` (se no, fermarsi e chiedere).
+2. **dati**: nelle due righe della conferma scrivere `CANCELLA_TUTTI_I_BANNER` fra gli apici e il numero annotato al posto di `0`, poi eseguire. Senza la parola esatta, con un numero diverso dai banner presenti o su un altro database o account, non cancella nulla. Esito `BANNER_UNICO_DATI_ZERO_OK`.
+3. **verify**: esito `BANNER_UNICO_DATI_ZERO_VERIFY_OK`.
+
+**Dopo.** La HOME resta senza slide finché non si carica un banner nuovo. I banner nuovi si caricano con la maschera nuova (KeepStoreRepo#17): la vecchia `frmBannerV2` con l'elenco vuoto può dare errore. Le copie leggere in `Public/assets/images/banner/light/` sul server restano (si possono cancellare a mano: il gestionale le rifà).
+
+## 20261221_BANNER_UNICO_DATI_ZERO_1A_conteggio.sql
+
+```sql
+-- BANNER-UNICO-DATI-ZERO-1A (conteggio, SOLA LETTURA). Nessuna istruzione USE: il database si sceglie nello strumento.
+-- Mostra che cosa cancellerebbe il blocco dati. Esito atteso: DatabaseOk = 1, AccountOk = 1, PrivilegioDelete = 1, AziendaSconosciuta = 0.
+-- Annotare BannerDaCancellare: il blocco dati lo chiede come conferma.
+
+-- PARAMETRI: database e account con cui si esegue (regola del 30/11/2026: solo taikun, solo ks_taikun, mai ADMINROOT).
+-- Collegati in SQLyog con l'utente ks_taikun: lo script NON puo cambiare utente. Se utente o database sono diversi (confronto esatto) si ferma.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SELECT DATABASE() AS BaseDati, CURRENT_USER() AS AccountCheEsegue,
+       IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY), 1, 0) AS DatabaseOk,
+       IF(CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 1, 0) AS AccountOk;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SELECT b.AziendeId, COALESCE(a.RagioneSociale, '-') AS Azienda, b.Posizione, COUNT(*) AS Banner, SUM(b.Abilitato = 1) AS Accesi
+  FROM bannerv2 b LEFT JOIN aziende a ON a.id = b.AziendeId
+ GROUP BY b.AziendeId, a.RagioneSociale, b.Posizione ORDER BY b.AziendeId, b.Posizione;
+SELECT (SELECT COUNT(*) FROM bannerv2) AS BannerDaCancellare,
+       (SELECT COUNT(*) FROM bannerv2_click) AS ClickDaCancellare,
+       (SELECT COUNT(*) FROM bannerv2 b LEFT JOIN aziende a ON a.id = b.AziendeId WHERE a.id IS NULL) AS AziendaSconosciuta,
+       IF((SELECT COUNT(*) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee
+                                 UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()
+                                 UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.TABLE_PRIVILEGES WHERE GRANTEE = @ks_grantee AND TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2') p
+           WHERE p.PRIVILEGE_TYPE = 'DELETE') > 0, 1, 0) AS PrivilegioDelete;
+SET @ks_s = NULL;
+SET @ks_grantee = NULL;
+```
+
+## 20261221_BANNER_UNICO_DATI_ZERO_1A_dati.sql
+
+```sql
+-- BANNER-UNICO-DATI-ZERO-1A (dati). Cancella TUTTI i banner di bannerv2 (tutte le aziende, tutte le posizioni, anche spenti) e tutti i loro click
+-- (bannerv2_click). Nessuna copia: il PO ha deciso di ripartire da zero. Prima eseguire il blocco conteggio. Esito atteso: BANNER_UNICO_DATI_ZERO_OK.
+-- Tabelle, viste e routine restano. Se il blocco si ferma a meta (click gia cancellati, banner no) basta rieseguirlo con la conferma.
+
+-- PARAMETRI: database e account con cui si esegue (regola del 30/11/2026: solo taikun, solo ks_taikun, mai ADMINROOT).
+-- Collegati in SQLyog con l'utente ks_taikun: lo script NON puo cambiare utente. Se utente o database sono diversi (confronto esatto) si ferma.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+-- CONFERMA (obbligatoria): fra gli apici scrivere CANCELLA_TUTTI_I_BANNER e al posto di 0 il numero BannerDaCancellare appena letto dal blocco
+-- conteggio. Se il numero di banner nel frattempo cambia, il blocco non cancella nulla. Alla fine il blocco azzera la conferma.
+SET @KeepStoreConfirmBannerZero = '';
+SET @KeepStoreBannerDaCancellare = 0;
+SET @ks_ok = IF(CAST(COALESCE(@KeepStoreConfirmBannerZero, '') AS BINARY) = CAST('CANCELLA_TUTTI_I_BANNER' AS BINARY) AND @KeepStoreBannerDaCancellare = (SELECT COUNT(*) FROM bannerv2), 1, 0);
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_ok = 1, 'DELETE FROM bannerv2_click WHERE BannerId > 0', 'SELECT ''CONFERMA_MANCANTE_NESSUNA_RIGA_CANCELLATA'' AS Esito'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_ok = 1, 'DELETE FROM bannerv2 WHERE ID > 0', 'SELECT ''CONFERMA_MANCANTE_NESSUNA_RIGA_CANCELLATA'' AS Esito'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @KeepStoreConfirmBannerZero = NULL;
+SET @KeepStoreBannerDaCancellare = NULL;
+SET @ks_ok = NULL;
+SET @ks_s = NULL;
+SELECT IF((SELECT COUNT(*) FROM bannerv2) = 0 AND (SELECT COUNT(*) FROM bannerv2_click) = 0, 'BANNER_UNICO_DATI_ZERO_OK', 'STOP: banner o click rimasti, leggere il messaggio sopra') AS Esito,
+       (SELECT COUNT(*) FROM bannerv2) AS BannerRimasti, (SELECT COUNT(*) FROM bannerv2_click) AS ClickRimasti;
+```
+
+## 20261221_BANNER_UNICO_DATI_ZERO_1A_verify.sql
+
+```sql
+-- BANNER-UNICO-DATI-ZERO-1A (verify, SOLA LETTURA). Esito atteso: BANNER_UNICO_DATI_ZERO_VERIFY_OK.
+
+-- PARAMETRI: database e account con cui si esegue (regola del 30/11/2026: solo taikun, solo ks_taikun, mai ADMINROOT).
+-- Collegati in SQLyog con l'utente ks_taikun: lo script NON puo cambiare utente. Se utente o database sono diversi (confronto esatto) si ferma.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SELECT (SELECT COUNT(*) FROM bannerv2) AS Banner, (SELECT COUNT(*) FROM bannerv2_click) AS Click,
+       (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('vbannersito', 'vbannersitoclick')) AS Viste_su_2,
+       (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('NewBannerSito', 'ModBannerSito', 'BannerSitoClick')) AS Routine_su_3,
+       IF((SELECT COUNT(*) FROM bannerv2) = 0 AND (SELECT COUNT(*) FROM bannerv2_click) = 0
+          AND (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('vbannersito', 'vbannersitoclick')) = 2
+          AND (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('NewBannerSito', 'ModBannerSito', 'BannerSitoClick')) = 3,
+          'BANNER_UNICO_DATI_ZERO_VERIFY_OK', 'STOP: controllare') AS Esito;
+SET @ks_s = NULL;
+```

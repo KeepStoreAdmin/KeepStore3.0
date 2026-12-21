@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## BANNER-UNICO-DATI-ZERO-1A — 21/12/2026 — DATABASE (tabella dei banner vuota, per ripartire da zero)
+
+- **Richiesta del PO:** «Prepara lo script per pulire i campi nella tabella, così parto tutto ex-novo». Dopo la pubblicazione del sito (i 5 file dei banner, copiati dal PO oggi) la HOME delle due aziende mostrava 8 slide vecchie con l'immagine neutra: i file erano stati tolti dal server, le righe no. Livello S, esecutore Opus 5.5.
+- **Fatto:** tre blocchi nuovi in `docs/BANNER_UNICO_DB_SCRIPTS.md` (conteggio, dati, verify): cancellano tutte le righe di `bannerv2` e di `bannerv2_click`, prima i click; conferma con la parola esatta e con il numero di banner appena contato, azzerata dopo l'uso; esito OK solo dai conteggi. Nessuna copia, ALTER, TRUNCATE o transazione.
+- **Prove:** `Tools/Test-BannerUnicoDatiZero.ps1` rosso prima (blocchi assenti), poi PASS: 6 mutanti rossi; sul LAB con click sintetici delle due aziende e un click orfano, database o account sbagliati, conferma vuota, in minuscolo, con spazio o numero sbagliato non tolgono nulla (client in `--force`); conferma giusta = 0 e 0; rilancio dopo un banner nuovo = banner salvo; LAB rimesso identico. Il test ha trovato la riga del numero uguale a quella che lo azzera: ora si scrive al posto di 0.
+- **Revisioni:** ChatGPT Astra high: STOP B; accolti tolto il reset degli ID, conferma monouso, click sintetici, mutazione equivalente sostituita; scartati il blocco sulle aziende (specchio di taikun con 2 aziende, il conteggio le mostra) e la transazione (stato a metà innocuo e rilanciabile). Opus 5.5 high: accolti AUTO_INCREMENT da `SHOW CREATE TABLE` (information_schema in cache), ripristino identico, `WHERE ... > 0`; laterali da `slideshows`: la HOME pubblicata è già senza laterali; maschera vecchia con elenco vuoto: avvisata la sessione del gestionale.
+- **Gate di certezza:** PASS. **Da fare:** il PO esegue i tre blocchi su taikun come `ks_taikun`. **Limiti:** taikun non letto.
+
 ## SITE-BANNER-DEFAULT-IMAGE-1A — 21/12/2026 — RUNTIME (banner senza immagine caricata: immagine predefinita)
 
 - **Richiesta del PO (21/12/2026):** «Se l'immagine banner non è caricato, predisponi un'immagine di default da far comparire sul sito». [PR 968](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/968), livello S, esecutore Fable 5.2.
