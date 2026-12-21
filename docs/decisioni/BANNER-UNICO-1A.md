@@ -1,74 +1,86 @@
-# Decisione BANNER-UNICO-1A — una sola gestione banner e tre posizioni banner sul sito
+# Decisione BANNER-UNICO-1A — una sola gestione banner e posizioni banner sul sito
 
 Progetto, livello L. ChatGPT GPT-6.3 Astra xhigh, revisore Opus 5.5 xhigh, esecutore Fable 5.2. Data: 21/12/2026.
+**Versione rivista**, scelta dal PO il 21/12/2026 dopo la bozza grafica (revisione Opus della sola parte cambiata, nessun punto bloccante).
 Questo file è il **contratto comune** fra sito, database e gestionale. Il dettaglio delle revisioni sta in `.ai-review/BANNER-UNICO-1A/` (locale).
 
 ## Richiesta del PO
-Una sola maschera del gestionale (`frmBannerV2`, tabella `bannerv2`) per banner e slide, al posto di due o tre; tre posizioni banner sul sito, una nel carrello, con misure scelte sugli studi attuali. Il 21/12/2026 il PO ha aggiunto: i dati vecchi di banner e slideshow non vanno salvati («posso fare tutto da zero») e vanno gestite azienda 1 e azienda 2.
+Una sola maschera del gestionale (`frmBannerV2`, tabella `bannerv2`) per banner e slide; posizioni banner sul sito, una nel carrello, scelte sugli studi attuali. I dati vecchi di banner e slideshow non vanno salvati («posso fare tutto da zero»); vanno gestite azienda 1 e azienda 2. Versione rivista: meno posizioni, testo vero scritto dal sito, carrello come messaggio di servizio, conteggio dei click.
 
 ## 1. Posizioni
-| `Posizione` | Nome | Dove | Immagine computer | Immagine telefono | Mostrati |
+| `Posizione` | Nome | Dove | Immagine | Testo | Mostrati |
 |---|---|---|---|---|---|
-| 3 | Slide HOME | carosello in alto (esiste già) | 1200x560 | la stessa | tutti quelli visibili, nell'ordine (limite 24); oltre 5 la maschera avvisa |
-| 4 | HOME coppia | sezione propria sotto lo slide, due riquadri affiancati; su telefono uno sotto l'altro | 600x300 | la stessa | i primi 2 |
-| 5 | HOME fascia | sezione propria dopo la guida agli acquisti | 1200x300 | 800x400 | il primo |
-| 6 | Carrello | fascia in fondo al primo passo del carrello, dopo i pulsanti, e a carrello vuoto; mai in spedizione, pagamento e conferma | 1200x150 | 800x200 | il primo |
+| 3 | Slide HOME | carosello in alto (esiste già) | 1200x560, obbligatoria | accanto all'immagine, sotto su telefono | tutti quelli visibili, nell'ordine (limite 24); oltre 5 la maschera avvisa |
+| 4 | HOME coppia | sezione propria sotto lo slide, due riquadri affiancati; su telefono uno sotto l'altro | 600x300, obbligatoria | sotto l'immagine | i primi 2 |
+| 5 | HOME fascia | **riservata e spenta**: la maschera non la offre, il sito non la legge | - | - | - |
+| 6 | Carrello | fascia in fondo al primo passo, dopo i pulsanti, e a carrello vuoto; mai in spedizione, pagamento e conferma | 320x160, facoltativa | accanto all'immagine | il primo |
 
-- I codici 1 e 2 non si riusano (significati vecchi).
-- Nessun banner in catalogo, scheda prodotto e checkout: gli studi (Baymard 2014-2026, NN/g 2026) li sconsigliano.
-- Un banner di posizione 4 non diventa mai una slide. Senza slide la HOME mostra l'introduzione come oggi.
+- Il testo sta accanto o sotto l'immagine, **mai sopra** (regola già provata: HOME-REDESIGN-2A, HOME-SIDE-BANNERS-1A).
+- Titolo = `Descrizione` (com'è oggi, è anche il testo alternativo dell'immagine); `Sottotitolo` e `TestoPulsante` sono facoltativi: vuoti = nessun sottotitolo e pulsante col testo calcolato dal collegamento, come oggi. Senza collegamento non c'è pulsante.
+- La posizione 4 compare anche quando non ci sono slide (sotto l'introduzione). Un banner di posizione 4 non diventa mai una slide.
+- Posizione 6: messaggio di servizio (promozione in corso, accessori, assistenza). Nel testo non si scrivono soglie di spedizione gratuita: quella regola la calcola il database.
+- I codici 1 e 2 non si riusano. Nessun banner in catalogo, scheda prodotto e checkout (Baymard 2014-2026, NN/g 2026).
 - Ogni riga vale per una sola azienda (`AziendeId`): il sito legge solo quelle dell'azienda risolta per la richiesta.
 
 ## 2. Database (task `BANNER-UNICO-DB-1A`)
-Si estende `bannerv2`; nessuna tabella nuova. Script unico, solo su `taikun` come `ks_taikun`, eseguito dal PO; gli altri database li allinea Enzo.
+Script unico, solo su `taikun` come `ks_taikun`, eseguito dal PO; gli altri database li allinea Enzo.
 
-Colonne nuove, in fondo alla tabella:
+Colonne nuove di `bannerv2`, in fondo alla tabella:
 | Nome | Tipo | NULL | Predefinito | Significato |
 |---|---|---|---|---|
 | `Abilitato` | tinyint(1) | no | 1 | 0 = il banner non si mostra |
 | `DataInizio` | date | sì | NULL | primo giorno di pubblicazione; NULL = da subito |
 | `DataFine` | date | sì | NULL | ultimo giorno compreso; NULL = senza scadenza |
-| `ImmagineMobile` | varchar(300) | sì | NULL | nome del file per il telefono, nella cartella `banner` |
+| `ImmagineMobile` | varchar(300) | sì | NULL | riservata alla posizione 5: oggi resta vuota e fuori dalla maschera |
+| `Sottotitolo` | varchar(300) | sì | NULL | testo sotto il titolo |
+| `TestoPulsante` | varchar(60) | sì | NULL | testo del pulsante; NULL = testo calcolato dal sito |
 
 Vista `vbannersito` (una sola regola per sito e gestionale; date sul giorno del server del database, `CURDATE()`):
-- colonne: `ID`, `AziendeId`, `Posizione`, `Ordinamento` (NULL = 0), `Descrizione`, `Immagine`, `ImmagineMobile`, `Link`, `Target`, `Abilitato`, `DataInizio`, `DataFine`, `Stato`, `Visibile`;
-- `Stato`, in ordine di precedenza: `disabilitato` (`Abilitato=0`), `scaduto` (`DataFine` passata, oppure `DataFine` prima di `DataInizio`), `programmato` (`DataInizio` futura), `attivo`;
-- `Visibile` = 1 solo se `Stato='attivo'`.
-- Ordine di lettura: `Ordinamento`, poi `ID` decrescente.
+- colonne: quelle di `bannerv2` tranne `Html` e `Coupon`, con `Ordinamento` NULL = 0, più `Stato` e `Visibile`;
+- `Stato`, in ordine di precedenza: `disabilitato` (`Abilitato=0`), `scaduto` (`DataFine` passata, oppure `DataFine` prima di `DataInizio`), `programmato` (`DataInizio` futura), `attivo`; `Visibile` = 1 solo se `attivo`;
+- ordine di lettura: `Ordinamento`, poi `ID` decrescente.
 
-Routine:
-- `NewbannerV2`, `ModbannerV2`, `DelbannerV2`: stessa firma di oggi. Si corregge solo `NewbannerV2`, che oggi restituisce l'ultimo id della tabella `banner` invece dell'id inserito.
-- Nuove: `NewBannerSito` (`parAziendeId`, `parPosizione`, `parOrdinamento`, `parDescrizione`, `parImmagine`, `parLink`, `parTarget`, `parAbilitato`, `parDataInizio`, `parDataFine`, `parImmagineMobile`, OUT `parRetVal`) e `ModBannerSito` (gli stessi, con `parId` prima di `parRetVal`). Non toccano `Html` e `Coupon`. La firma definitiva, con i tipi, la fissa il task del database.
-- Lo script scrive anche le righe delle due routine nuove in `sysparametristored`, col formato di `AggiornaDb`.
+Routine dei banner:
+- `NewbannerV2`, `ModbannerV2`, `DelbannerV2`: stessa firma di oggi. Si corregge solo `NewbannerV2`, che restituisce l'ultimo id della tabella `banner` invece dell'id inserito.
+- Nuove `NewBannerSito` e `ModBannerSito`, parametri in quest'ordine, fisso dal primo rilascio (il gestionale li lega per posizione): `parAziendeId`, `parPosizione`, `parOrdinamento`, `parDescrizione`, `parImmagine`, `parLink`, `parTarget`, `parAbilitato`, `parDataInizio`, `parDataFine`, `parImmagineMobile`, `parSottotitolo`, `parTestoPulsante`, [`parId` solo in `Mod`], OUT `parRetVal` per ultimo. Tipi come le routine di oggi (`double` per i numeri, `varchar`, `date` con NULL, OUT `int`). Non toccano `Html` e `Coupon`. `ModBannerSito` ha la forma di `ModbannerV2`.
+- Lo script scrive le righe delle due routine in `sysparametristored`, col formato di `AggiornaDb`. Dopo lo script il gestionale va riavviato.
+
+Click:
+- tabella `bannerv2_click`: `BannerId` int, `Giorno` date, `Click` int predefinito 0; chiave primaria (`BannerId`, `Giorno`). Nessun indirizzo, cookie o identificativo.
+- routine `BannerSitoClick(parId, parAziendeId)`: una sola istruzione `INSERT ... SELECT` da `vbannersito` (banner dell'azienda e `Visibile=1`) `ON DUPLICATE KEY UPDATE Click = Click + 1`;
+- vista `vbannersitoclick` (`BannerId`, `Click7`, `Click30`, `ClickTotale`), con `INNER JOIN` su `bannerv2`: la legge solo la maschera.
 
 Non si toccano e non si cancellano: `banner`, `slideshows`, `slideshows_parts`, `slideshow_new`, `pubblicita`, `pubblicitav2`, `pubblicita_aziende`, `pubblicita_click`. Il sito smette di leggere `slideshows`.
 
-Gate prima dell'esecuzione su `taikun`: prova sul LAB dello script e banco del gestionale sul LAB con la maschera di oggi sullo schema esteso (nuovo, modifica, elimina, righe di posizione 4, 5, 6).
+Gate prima dell'esecuzione su `taikun`: prova dello script sul LAB e banco del gestionale sul LAB con la maschera di oggi sullo schema esteso (nuovo, modifica, elimina, righe di posizione 4 e 6).
 
 ## 3. Sito
-- `SITE-BANNER-SLOTS-1A`: lettura unica da `vbannersito` (`Visibile=1`, azienda risolta) in `App_Code`; HOME posizioni 3, 4, 5. Se la vista non esiste (errore MySQL 1146: database non ancora allineato) il sito legge come oggi; su ogni altro errore non mostra banner. Nessuna cache permanente dello schema.
-- `SITE-BANNER-CART-1A`: posizione 6, solo immagine e link, nessun comando né postback.
-- Per tutte: copia leggera `light/<impronta>.jpg` anche per `ImmagineMobile`, `<picture>` con larghezza e altezza dichiarate per entrambe le immagini, `loading="lazy"` sotto la piega, `Target` rispettato (`_blank` esterno, `_parent` interno, `_self` nessun link), `Descrizione` come testo alternativo.
-- Fuori dal progetto: contatori di click e impressioni, pubblico per listino, condizioni sul totale del carrello, testo HTML sopra l'immagine.
+- `SITE-BANNER-SLOTS-1A`: lettura unica da `vbannersito` (`Visibile=1`, azienda risolta, posizioni elencate 3, 4, 6) in `App_Code`; HOME posizioni 3 e 4. Se la vista non esiste (errore MySQL 1146) il sito legge come oggi; su ogni altro errore non mostra banner. `TestoPulsante` entra in `CtaText` nel code-behind. Si chiude il `</style>` mancante di `Default.aspx:112`. Si riscrivono senza perderne lo scopo `Test-HomeBannerTarget` (S08) e la parte LAB di `Test-HomeSideBanners`.
+- `SITE-BANNER-CART-1A`: posizione 6, solo testo, immagine facoltativa e collegamento; nessun comando né postback. Il lettore non scarta le righe senza immagine.
+- `SITE-BANNER-CLICK-1A`: gestore `banner-click.ashx`, solo POST da `navigator.sendBeacon` su `click` e `auxclick` (agganciato al contenitore: il carosello gira in ciclo); il collegamento resta un `href` normale. Sessione in sola lettura, azienda risolta dall'host e uguale a quella della sessione, controllo di `Sec-Fetch-Site` e `Origin`, risposta 204, doppioni scartati in memoria (sessione e banner, 30 minuti, capienza limitata), errori nel registro senza dati sensibili e mai mostrati al cliente.
+- Per tutte: copia leggera `light/<impronta>.jpg`, larghezza e altezza dichiarate, `loading="lazy"` sotto la piega, `Target` rispettato (`_blank` esterno, `_parent` interno, `_self` nessun link).
+- Fuori dal progetto: visualizzazioni, pubblico per listino, condizioni sul totale del carrello, HTML libero.
 
 ## 4. Gestionale (task `GESTIONALE-BANNER-UNICO-1A`, sessione del gestionale)
 Una sola maschera `frmBannerV2`:
-- griglia letta da `vbannersito`, raggruppata per azienda e posizione, con `Stato` (dal database, non ricalcolato) e anteprima; filtro per azienda;
-- posizione scelta fra 3, 4, 5, 6 con nome e misura; al caricamento controllo della misura (rapporto della posizione) con avviso;
-- campi: Azienda, Posizione, Ordinamento, Abilitato, DataInizio, DataFine, Immagine, ImmagineMobile (obbligatoria per 5 e 6), Descrizione (obbligatoria), Link e tipo di link;
+- griglia letta da `vbannersito`, per azienda e posizione, con `Stato` (dal database, non ricalcolato), anteprima e click a 7 e 30 giorni da `vbannersitoclick`; filtro per azienda;
+- posizione scelta fra 3, 4, 6 con nome e misura; al caricamento controllo del rapporto dell'immagine con avviso;
+- campi: Azienda, Posizione, Ordinamento, Abilitato, DataInizio, DataFine, Immagine (obbligatoria per 3 e 4, facoltativa per 6), Descrizione = titolo (obbligatoria), Sottotitolo, TestoPulsante (al massimo 30 caratteri), Link e tipo di link;
 - «Duplica» anche verso l'altra azienda;
-- avviso quando i banner visibili superano quelli mostrati dal sito (5 consigliati per la 3; 2; 1; 1);
-- copia leggera per entrambe le immagini (`CopiaLeggera.vb`, KeepStoreRepo#15);
-- salvataggio con `NewBannerSito` e `ModBannerSito`;
-- escono dalla maschera: campo Html e «Test html», pannelli del vecchio layout, scheda Pubblicità; `frmSlideShow` e `frmBanner` escono dal menu. Codice, colonne e tabelle restano.
+- avvisi: banner visibili oltre quelli mostrati dal sito (5 consigliati per la 3; 2; 1); niente soglie di spedizione nel testo della posizione 6; i click sono un minimo indicativo e nel carosello la prima slide parte avvantaggiata;
+- copia leggera dell'immagine (`CopiaLeggera.vb`, KeepStoreRepo#15);
+- salvataggio con `NewBannerSito` e `ModBannerSito` (`parImmagineMobile` sempre NULL);
+- escono dalla maschera: campo Html e «Test html», pannelli del vecchio layout, scheda Pubblicità. Le voci di menu `frmSlideShow` e `frmBanner` (righe di `sysmenuitems`, filtrate per nome della maschera) si tolgono con uno script dati all'ultimo passo. Codice, colonne e tabelle restano.
 
 ## 5. Ordine
 1. Database sul LAB, banco del gestionale, poi `taikun`.
 2. Sito pubblicato (azienda 1 e azienda 2).
-3. Maschera nuova rilasciata; solo dopo escono dal menu le maschere vecchie.
+3. Maschera nuova rilasciata e script del menu.
 
-Sviluppo di sito e maschera in parallelo dopo il punto 1. Un sito non aggiornato ignora `Abilitato` e le date della posizione 3: per questo la maschera si rilascia dopo il sito.
+Sviluppo di sito e maschera in parallelo dopo il punto 1. Un sito non aggiornato ignora `Abilitato`, le date e i testi nuovi: per questo la maschera si rilascia dopo il sito.
 
 ## 6. Limiti
 - La firma delle routine nelle installazioni dei clienti non è verificabile da qui.
-- Le misure in pixel delle posizioni 5 e 6 e i pesi sono proposte: gli studi danno i criteri, non i numeri.
+- Il permesso `EXECUTE` dell'account del sito su `BannerSitoClick` si verifica alla pubblicazione: se manca, il sito funziona e l'errore resta nel registro.
+- I click sono un minimo indicativo (bloccatori, pressione lunga su telefono) e senza visualizzazioni non danno una percentuale.
+- La frase dell'informativa sul conteggio aggregato dei click la decide il PO; nel codice non serve un consenso nuovo (nessun cookie né identificativo).
