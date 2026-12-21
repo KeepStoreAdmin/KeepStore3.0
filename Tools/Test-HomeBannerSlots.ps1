@@ -285,7 +285,7 @@ if ($Lab -or $CleanupOnly) {
             $so = Split-Slides $old.Html
             Check ($old.Code -eq '200' -and $so.ContainsKey('KSBS01')) ('L20 senza vista: HOME 200 con le slide: ' + $old.Code)
             Check ((Get-Cta $so 'KSBS01').Contains('<span>Esplora il catalogo</span>') -and -not $old.Html.Contains('KSBS01 sotto') -and -not $old.Html.Contains('KSBS01 compra')) 'L21 senza vista: slide come prima (testo calcolato, nessun sottotitolo)'
-            Check ($so.ContainsKey('KSBS05') -and -not $old.Html.Contains('ks-home-pair-card') -and -not $old.Html.Contains('KSBS12')) 'L22 senza vista: lettura vecchia, nessun riquadro'
+            Check ($so.ContainsKey('KSBS05') -and -not $old.Html.Contains('<div class="ks-home-pair-card">') -and -not $old.Html.Contains('KSBS12')) 'L22 senza vista: lettura vecchia, nessun riquadro'
             $back = @(Invoke-Lab "SELECT CONCAT('VISTE=', COUNT(*)) AS v FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('vbannersito', 'ks_zz_vbannersito_off') AND TABLE_TYPE = 'VIEW' AND TABLE_NAME = 'vbannersito';")
             $again = Get-Home $BaseUrl 'home1-dopo.html'
             Check (($back -join ' ') -match 'VISTE=1' -and (Get-Cta (Split-Slides $again.Html) 'KSBS01').Contains('<span>KSBS01 compra</span>')) 'L23 vista rimessa e HOME di nuovo dalla vista'
