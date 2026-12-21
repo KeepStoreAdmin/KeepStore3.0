@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## BANNER-UNICO-DB-1B — 21/12/2026 — DATABASE (colonne di testo dei banner in utf8mb4)
+
+- **Difetto:** segnalato dalla sessione del gestionale e misurato sul LAB: lo script di `BANNER-UNICO-DB-1A`, già eseguito su taikun, creava `ImmagineMobile`, `Sottotitolo` e `TestoPulsante` senza set di caratteri, quindi in `latin1` (quello della tabella). Accenti ed euro passavano; freccia, spunta ed emoji davano errore 1366 e il salvataggio falliva. Il verify non guardava il set di caratteri.
+- **Fatto:** stesso documento `docs/BANNER_UNICO_DB_SCRIPTS.md`. Il forward crea le tre colonne in `utf8mb4_0900_ai_ci` e converte quelle già create (STOP se hanno un commento o altri attributi); i sette parametri di testo delle due routine sono `utf8mb4`; forward, routine e verify danno OK solo con le colonne giuste; il preflight mostra colonne da convertire, collation di `Descrizione` e righe con testi nuovi. Rollback invariato.
+- **Prove:** `Tools/Test-BannerUnicoDb.ps1` rosso sul documento vecchio (5 regole), poi PASS: sul LAB stato misto (colonna tolta, colonna latin1 con «è€», colonna già giusta) convertito senza perdita e senza cambiare l'ordine, forward ripetuto senza conversioni, freccia ed emoji salvati e riletti byte per byte da tabella e vista, 10 mutazioni rosse.
+- **Revisioni:**
+  - ChatGPT Astra xhigh: STOP B. Accolti la collation fissa, lo STOP sugli attributi che la conversione perderebbe, i casi di prova mancanti; scartati «rollback distruttivo» (è il rollback dell'intero schema, con conferma) e il blocco sulla compatibilità del gestionale (legame per nome, `DTD_IDENTIFIER` invariato misurato).
+  - Opus 5.5 xhigh: accolti il controllo della collation separato da quello del tipo (altrimenti il forward su taikun si fermava) e la prova della conversione prima dell'istantanea del LAB.
+- **Gate di certezza:** PASS. **Da fare:** il PO rilancia forward, routine e verify su taikun. **Limiti:** stato di taikun visibile solo dal preflight; il connettore reale lo riprova il banco del gestionale.
+
 ## BANNER-UNICO-DB-1A — 21/12/2026 — DATABASE (script della gestione unica dei banner)
 
 - **Fatto:** script in `docs/BANNER_UNICO_DB_SCRIPTS.md` (preflight, forward, routine, verify, rollback): sei colonne in fondo a `bannerv2`, tabella `bannerv2_click`, viste `vbannersito` e `vbannersitoclick`, routine `NewBannerSito`, `ModBannerSito`, `BannerSitoClick`, righe del registro. Nessun dato esistente cambia; `NewbannerV2`, `ModbannerV2`, `DelbannerV2` non si toccano. Livello L, esecutore Fable 5.2.
