@@ -70,7 +70,7 @@ Module StorefrontBannerSlotsHarness
         ' Un errore qualunque (qui: server irraggiungibile) e l'esito "errore": mai "vista assente", mai un'eccezione.
         Dim failed As StorefrontBannerSlotsResult = Nothing
         Dim thrown As Boolean = False
-        Using unreachable As New MySqlConnection("Server=127.0.0.1;Port=9;Database=ks_none;Uid=ks_none;Pwd=ks_none;Connection Timeout=2;SslMode=Disabled;Pooling=false")
+        Using unreachable As New MySqlConnection("Server=127.0.0.1;Port=9;Database=ks_none;Uid=ks_none;Connection Timeout=2;SslMode=Disabled;Pooling=false")
             Try
                 failed = StorefrontBannerSlots.Read(unreachable, 1, 3, 4)
             Catch ex As Exception
