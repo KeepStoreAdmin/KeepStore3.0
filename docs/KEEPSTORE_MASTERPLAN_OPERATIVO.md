@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-BANNER-DEFAULT-IMAGE-1A — 21/12/2026 — RUNTIME (banner senza immagine caricata: immagine predefinita)
+
+- **Richiesta del PO (21/12/2026):** «Se l'immagine banner non è caricato, predisponi un'immagine di default da far comparire sul sito». [PR 968](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/968), livello S, esecutore Fable 5.2.
+- **Fatto:** slide (posizione 3) e riquadri (posizione 4) con nome vuoto o file assente escono con `banner-predefinito-1200x560.jpg` o `banner-predefinito-600x300.jpg` (versionati in `Public/assets/images/banner/`, disegnati dalla sessione del gestionale); si saltano solo se manca anche quel file. Solo dalla vista `vbannersito`. Le slide con la predefinita non si tolgono come doppioni. Un nome con virgolette, `<`, `>` o `|` vale come file che manca (prima: errore 500 su tutta la HOME, misurato).
+- **Prove:** `Tools/Test-HomeBannerSlots.ps1` rosso prima (7 regole), poi PASS: 5 mutazioni nuove rosse; sul LAB 58 controlli (due aziende, NULL, vuoto, soli spazi, file che manca, nome non valido, senza vista, senza i file predefiniti). Adeguate `Test-HomeHeroRotation.ps1` (slide attese calcolate da vista e file) e `Test-HomeRedesign2A.ps1` (più slide); HomeBannerTarget e HomeSideBanners verdi senza modifiche. Resa guardata a 360 e 1280 px.
+- **Revisioni:** ChatGPT Astra high: STOP B circoscritto; accolti prova di rotazione da adeguare, nome non valido, caso «soli spazi», contratto righe 13-14 e 71; scartato «NULL finto» (la prova nuova usa un NULL vero) e la memoria per richiesta. Opus 5.5 high: accolto l'avviso sui dati vecchi; scartato come difetto «laterali non più promossi a slide» (in ritiro); rimandati alla maschera titolo obbligatorio e nomi che iniziano con `http`.
+- **Gate di certezza:** PASS. **Limiti:** nessuna prova sul server pubblicato; il caso «una sola slide senza barra» resta provato dal sorgente.
+- **Alla consegna:** 4 file insieme a quelli di `SITE-BANNER-SLOTS-1A`. **Prima**, i banner vecchi visibili senza file sul server vanno disabilitati o cancellati (altrimenti escono con l'immagine neutra). CONSEGNA SERVER SOSPESA.
+
 ## SITE-BANNER-SLOTS-1A — 21/12/2026 — RUNTIME (la HOME legge i banner dalla vista: slide e due riquadri)
 
 - **Fatto:** [PR 967](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/967), livello L, esecutore Fable 5.2. `App_Code/StorefrontBannerSlots.vb` legge una volta sola `vbannersito` (azienda risolta, `Visibile=1`, posizioni 3 e 4). Slide con `Sottotitolo` e `TestoPulsante` del gestionale; nuova sezione con due riquadri (posizione 4) sotto la slide, uno sopra l'altro sul telefono; un banner disabilitato, scaduto o programmato non esce più. Vista assente (1146) = slide da `bannerv2` come prima, nessun riquadro; ogni altro errore = nessun banner. Chiuso il `</style>` mancante.
