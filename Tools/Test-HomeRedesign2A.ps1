@@ -132,7 +132,9 @@ Detected (Test-Version ($master -replace 'theme-overrides\.css"\) & "\?v=[^"]+"'
 
 if ($Lab) {
     . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
-    # Altezze della pagina misurate sulla stable 2ee4b4a0 prima del task (proposta.md, punto 1.3).
+    # Altezze della pagina misurate sulla stable 2ee4b4a0 prima del task (proposta.md, punto 1.3), con una sola slide.
+    # SITE-BANNER-DEFAULT-IMAGE-1A: sul LAB le slide ora sono piu d'una (i banner senza file escono con l'immagine predefinita):
+    # il confronto toglie l'altezza della barra dei comandi e il testo si misura solo sulla slide in vista.
     $before = @{ 360 = 4484; 390 = 4530; 430 = 4500; 1280 = 5060 }
     $order = @('MainContent_HomeHeroSection', 'MainContent_HomeMainCategoriesSection', 'MainContent_HomeDirectCategoriesSection', 'MainContent_HomeOffersSection',
                'KsLocalAiSearch130', 'MainContent_HomeFeaturedProductsSection', 'MainContent_HomeLegacyBestSection', 'MainContent_HomeTrustSection')
@@ -141,6 +143,7 @@ if ($Lab) {
  function rect(e){var b=e.getBoundingClientRect();return {l:b.left,t:b.top+scrollY,r:b.right,b:b.bottom+scrollY,w:b.width,h:b.height};}
  function inter(a,b){return Math.max(0,Math.min(a.r,b.r)-Math.max(a.l,b.l))*Math.max(0,Math.min(a.b,b.b)-Math.max(a.t,b.t));}
  var out={w:innerWidth, overflowX: document.documentElement.scrollWidth>innerWidth+1, pageH: document.body.scrollHeight};
+ var bar=document.querySelector('#MainContent_HomeHeroSection .ks-hero-controls'); out.barH=(bar&&bar.offsetParent)?Math.ceil(bar.getBoundingClientRect().height):0;
  var img=document.querySelector('#MainContent_HomeHeroSection .ks-home-hero-media img');
  var panel=document.querySelector('#MainContent_HomeHeroSection .ks-home-hero-banner');
  var text=document.querySelector('#MainContent_HomeHeroSection .ks-home-hero-content');
@@ -161,7 +164,7 @@ if ($Lab) {
  var guide=document.querySelector('#ksGuideQuery'); if(guide&&guide.offsetParent){out.guideInputW=guide.getBoundingClientRect().width;}
  out.clipped=[];
  ['#MainContent_HomeHeroSection','#KsLocalAiSearch130','#MainContent_HomeTrustSection'].forEach(function(sel){var root=document.querySelector(sel); if(!root) return;
-   root.querySelectorAll('*').forEach(function(e){ if(!e.offsetParent||e.children.length>0) return; var t=e.textContent.trim(); if(t.length<3) return; if(e.closest('.visually-hidden,[hidden],details:not([open]) > :not(summary)')) return;
+   root.querySelectorAll('*').forEach(function(e){ if(!e.offsetParent||e.children.length>0) return; var t=e.textContent.trim(); if(t.length<3) return; if(e.closest('.visually-hidden,[hidden],details:not([open]) > :not(summary),.ks-home-hero-slider .swiper-slide:not(.swiper-slide-active)')) return;
      var r=e.getBoundingClientRect(); if(r.right>innerWidth+1||r.left<-1) out.clipped.push(sel+' OUT '+t.slice(0,30));
      var cs=getComputedStyle(e); if(cs.overflow!=='visible'&&e.scrollWidth>e.clientWidth+1&&cs.webkitLineClamp==='none') out.clipped.push(sel+' CUT '+t.slice(0,30)); });});
  return JSON.stringify(out);
@@ -188,7 +191,7 @@ if ($Lab) {
             Check (-not $m.removed) "L08 $w secondary text-only department tiles gone"
             Check ($m.featuredRow -eq $true -and $m.featuredRows -le 1) "L09 $w new arrivals in one row"
             Check (@($m.clipped).Count -eq 0) ("L10 $w no clipped text in banner/guide/trust " + (@($m.clipped) -join ' | '))
-            if ($before.ContainsKey($w)) { Check ($m.pageH -lt $before[$w]) ("L11 $w page shorter than before ({0} < {1})" -f $m.pageH, $before[$w]) }
+            if ($before.ContainsKey($w)) { Check (($m.pageH - $m.barH) -lt $before[$w]) ("L11 $w page shorter than before ({0} - bar {2} < {1})" -f $m.pageH, $before[$w], $m.barH) }
             if ($EvidenceDirectory) { Save-KsScreenshot $b (Join-Path $EvidenceDirectory ("home2a-$w.png")) -FullPage | Out-Null }
             if ($WideBanner) {$wide = ([string](Invoke-KsJs $b "(async function(){var i=document.querySelector('#MainContent_HomeHeroSection .ks-home-hero-media img'); if(!i) return 'null'; i.removeAttribute('width'); i.removeAttribute('height'); i.src='/Public/assets/images/banner/'+'$WideBanner'; await new Promise(function(r){if(i.complete&&i.naturalWidth) r(); else {i.onload=r; i.onerror=r;}}); var b=i.getBoundingClientRect(), p=i.closest('.ks-home-hero-banner').getBoundingClientRect(); return JSON.stringify({n:i.naturalWidth/i.naturalHeight, s:b.width/b.height, inside:b.left>=p.left-1&&b.right<=p.right+1, ok:i.naturalWidth>0});})()")) | ConvertFrom-Json
             if ($wide -and $wide.ok) { Check ([Math]::Abs($wide.s / $wide.n - 1) -le 0.02 -and $wide.inside) ("L12 $w very wide banner shown whole ({0:N2})" -f $wide.s) } else { Check $false "L12 $w wide banner file $WideBanner not found on the LAB" } }
