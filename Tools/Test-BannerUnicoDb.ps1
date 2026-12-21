@@ -9,6 +9,9 @@ param([switch]$SkipLab, [switch]$SkipMutants)
 # (B) LAB MySQL 8.4 (parametri sostituiti con LAB e ks_claude_lab): parametri sbagliati in --force = nessuna scrittura;
 #     forward, routine, verify; stati e date; click; New e Mod; registro; routine vecchie invariate; rollback con conferma.
 #     Se il LAB ha gia lo schema applicato (banco del gestionale) il ciclo forward/rollback si salta e il LAB resta com'era.
+# BANNER-UNICO-DB-1B: le tre colonne di testo nuove e i parametri di testo delle routine sono utf8mb4 (collation utf8mb4_0900_ai_ci);
+#     il forward converte le colonne nate in un altro set di caratteri. Sul LAB con lo schema gia applicato la conversione si prova
+#     prima dell'istantanea: stato misto (una colonna tolta, una latin1 con un valore accentato, una gia giusta), poi forward.
 # Solo ASCII (Windows PowerShell 5.1). Mai segreti in output.
 
 Set-StrictMode -Version Latest
@@ -74,6 +77,16 @@ function Test-Static([string]$d, [switch]$Quiet) {
         T ($iDis -gt 0 -and $iSca -gt $iDis -and $iPro -gt $iSca -and $f.Contains('b.DataFine < b.DataInizio')) 'F04 precedenza degli stati: disabilitato, scaduto, programmato'
         T ($f.Contains('FROM bannerv2 b LEFT JOIN bannerv2_click c ON c.BannerId = b.ID GROUP BY b.ID') -and $f.Contains('COALESCE(SUM(c.Click), 0) AS ClickTotale')) 'F05 vista dei click: da bannerv2, zeri'
         T ($f -match "IF\(.*'BANNER_UNICO_DB_FORWARD_OK'") 'F06 esito da una verifica'
+        $addVar = [regex]::Matches($f, "'ALTER TABLE bannerv2 ADD COLUMN \w+ varchar\(\d+\)").Count
+        $addOk = [regex]::Matches($f, "'ALTER TABLE bannerv2 ADD COLUMN \w+ varchar\(\d+\) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL'").Count
+        T ($addVar -eq 3 -and $addOk -eq 3) 'F07 colonne di testo create in utf8mb4 (utf8mb4_0900_ai_ci)'
+        $n = 4; $modOk = $true
+        foreach ($c in @('ImmagineMobile varchar(300)', 'Sottotitolo varchar(300)', 'TestoPulsante varchar(60)')) {
+            if (-not $f.Contains('IF(@ks_c' + $n + ' = 1 AND @ks_t' + $n + " = 0, 'ALTER TABLE bannerv2 MODIFY COLUMN " + $c + " CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL'")) { $modOk = $false }
+            $n++
+        }
+        T ($modOk -and [regex]::Matches($f, "'ALTER TABLE bannerv2 MODIFY COLUMN ").Count -eq 3) 'F08 conversione delle tre colonne di testo, solo se la collation e diversa'
+        T ($f -match "IF\(.*@ks_t4 = 1 AND @ks_t5 = 1 AND @ks_t6 = 1.*'BANNER_UNICO_DB_FORWARD_OK'" -and $f.Contains("(@ks_c4 = 0 OR @ks_t4 = 1 OR @ks_m4 = 1)") -and $f.Contains("AND EXTRA = '' AND COLUMN_COMMENT = '')")) 'F09 esito solo con le colonne in utf8mb4; STOP se la colonna da convertire ha altri attributi'
     }
     $r = Get-Script $d 'routine'
     if ($null -ne $r) {
@@ -87,6 +100,16 @@ function Test-Static([string]$d, [switch]$Quiet) {
         T ($r.Contains("SET SESSION sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';") -and $r.IndexOf('SET SESSION sql_mode = ') -lt $firstDrop) 'R05 sql_mode fissata prima delle routine'
         T ($r.Contains('ORDER BY p.ORDINAL_POSITION') -and $r.Contains('p.SPECIFIC_SCHEMA = DATABASE()')) 'R06 registro dai parametri reali, in ordine'
         T ($r -match "IF\(.*'BANNER_UNICO_DB_ROUTINE_OK'") 'R07 esito da una verifica'
+        $parOk = $true
+        foreach ($pn in @('NewBannerSito', 'ModBannerSito')) {
+            $sig = [regex]::Match($r, '(?m)^CREATE PROCEDURE ' + $pn + '\((.*)\)$').Groups[1].Value
+            if ([regex]::Matches($sig, 'varchar\(\d+\)').Count -ne 7 -or [regex]::Matches($sig, 'varchar\(\d+\) CHARACTER SET utf8mb4(,|$)').Count -ne 7) { $parOk = $false }
+        }
+        T ($parOk -and $r -match "IF\(.*@ks_parcs = 1.*'BANNER_UNICO_DB_ROUTINE_OK'" -and $r -match 'SET @ks_pre = IF\(.*@ks_t4 = 1 AND @ks_t5 = 1 AND @ks_t6 = 1') 'R08 parametri di testo in utf8mb4; routine solo dopo la conversione delle colonne'
+    }
+    $v = Get-Script $d 'verify'
+    if ($null -ne $v) {
+        T ([regex]::Matches($v, "AND COLLATION_NAME = 'utf8mb4_0900_ai_ci'\)").Count -eq 3 -and $v -match "(?s)IF\([^;]*@ks_t4 = 1 AND @ks_t5 = 1 AND @ks_t6 = 1[^;]*@ks_parcs = 1[^;]*'BANNER_UNICO_DB_VERIFY_OK'" -and $v.Contains("AND DATA_TYPE = 'varchar' AND CHARACTER_SET_NAME = 'utf8mb4') = 14")) 'V01 verify: collation delle tre colonne e set di caratteri dei quattordici parametri'
     }
     $b = Get-Script $d 'rollback'
     if ($null -ne $b) {
@@ -95,6 +118,7 @@ function Test-Static([string]$d, [switch]$Quiet) {
         T ($b.Contains("NomeStore IN (''NewBannerSito'', ''ModBannerSito'', ''BannerSitoClick'')")) 'B02 rollback: registro dei tre nomi'
         T ([regex]::Matches($b, "'ALTER TABLE bannerv2 DROP COLUMN ").Count -eq 6) 'B03 rollback: sei colonne'
         T ($b.Contains('BannerPosizione3CheTornerannoVisibili')) 'B04 rollback: conta i banner che tornano visibili'
+        T (-not $b.Contains('@ks_t4 = ') -and -not $b.Contains('MODIFY COLUMN')) 'B05 rollback: non dipende dal set di caratteri'
     }
     if (-not $Quiet) { foreach ($x in $fails) { Write-Host ('  FAIL ' + $x) } }
     return ,$fails
@@ -111,7 +135,12 @@ if (-not $SkipMutants -and $staticFails.Count -eq 0) {
         @{ Id = 'M02 routine senza sessione in sola lettura'; Old = ($lockPre + $run + "`nDEALLOCATE PREPARE ks_st;").Replace("`n", "`r`n"); New = '' },
         @{ Id = 'M03 precedenza delle date invertita'; Old = ($whenSca + $whenPro); New = ($whenPro + $whenSca) },
         @{ Id = 'M04 primo click non esplicito'; Old = 'SELECT v.ID, CURDATE(), 1 FROM vbannersito v'; New = 'SELECT v.ID, CURDATE(), 0 FROM vbannersito v' },
-        @{ Id = 'M05 istruzione dopo l UPDATE di Mod'; Old = '  SET parRetVal = parId;'; New = "  SET parRetVal = parId;`r`n  SELECT COUNT(*) INTO @ks_x FROM bannerv2;" }
+        @{ Id = 'M05 istruzione dopo l UPDATE di Mod'; Old = '  SET parRetVal = parId;'; New = "  SET parRetVal = parId;`r`n  SELECT COUNT(*) INTO @ks_x FROM bannerv2;" },
+        @{ Id = 'M06 colonna di testo creata senza set di caratteri'; Old = "'ALTER TABLE bannerv2 ADD COLUMN Sottotitolo varchar(300) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL'"; New = "'ALTER TABLE bannerv2 ADD COLUMN Sottotitolo varchar(300) NULL'" },
+        @{ Id = 'M07 conversione mai eseguita'; Old = "IF(@ks_c5 = 1 AND @ks_t5 = 0, 'ALTER TABLE bannerv2 MODIFY COLUMN Sottotitolo"; New = "IF(1 = 0, 'ALTER TABLE bannerv2 MODIFY COLUMN Sottotitolo" },
+        @{ Id = 'M08 collation non controllata'; Old = " AND COLLATION_NAME = 'utf8mb4_0900_ai_ci')"; New = ')' },
+        @{ Id = 'M09 un parametro senza set di caratteri'; Old = 'IN parTestoPulsante varchar(60) CHARACTER SET utf8mb4, IN parId double'; New = 'IN parTestoPulsante varchar(60), IN parId double' },
+        @{ Id = 'M10 altra collation'; Old = 'COLLATE utf8mb4_0900_ai_ci NULL'; New = 'COLLATE utf8mb4_unicode_ci NULL' }
     )
     $survived = @()
     foreach ($mu in $mutants) {
@@ -162,7 +191,7 @@ SELECT CONCAT_WS('|',
   (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2' AND COLUMN_NAME IN ('Abilitato', 'DataInizio', 'DataFine', 'ImmagineMobile', 'Sottotitolo', 'TestoPulsante')),
   (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('NewBannerSito', 'ModBannerSito', 'BannerSitoClick')),
   (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('bannerv2_click', 'vbannersito', 'vbannersitoclick')),
-  (SELECT MD5(GROUP_CONCAT(CONCAT_WS(',', ORDINAL_POSITION, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COALESCE(COLUMN_DEFAULT, 'NULL')) ORDER BY ORDINAL_POSITION SEPARATOR ';')) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2'),
+  (SELECT MD5(GROUP_CONCAT(CONCAT_WS(',', ORDINAL_POSITION, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COALESCE(COLUMN_DEFAULT, 'NULL'), COALESCE(COLLATION_NAME, '-'), EXTRA, COLUMN_COMMENT) ORDER BY ORDINAL_POSITION SEPARATOR ';')) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2'),
   (SELECT MD5(GROUP_CONCAT(CONCAT_WS(',', ID, COALESCE(AziendeId, 'N'), COALESCE(Posizione, 'N'), COALESCE(Ordinamento, 'N'), COALESCE(Descrizione, 'N'), COALESCE(Immagine, 'N'), COALESCE(Link, 'N'), COALESCE(MD5(Html), 'N'), COALESCE(Target, 'N'), COALESCE(Coupon, 'N')) ORDER BY ID SEPARATOR ';')) FROM bannerv2),
   (SELECT COALESCE(MD5(GROUP_CONCAT(CONCAT_WS(',', ROUTINE_NAME, ROUTINE_TYPE, DEFINER, SQL_MODE, MD5(ROUTINE_DEFINITION), LAST_ALTERED) ORDER BY ROUTINE_NAME SEPARATOR ';')), '-') FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('NewBannerSito', 'ModBannerSito', 'BannerSitoClick', 'NewbannerV2', 'ModbannerV2', 'DelbannerV2')),
   (SELECT COALESCE(MD5(GROUP_CONCAT(CONCAT_WS(',', NomeStore, NomeParametro, Tipo, Lunghezza, Direzione) ORDER BY NomeStore, id SEPARATOR ';')), '-') FROM sysparametristored WHERE NomeStore IN ('NewBannerSito', 'ModBannerSito', 'BannerSitoClick', 'NewbannerV2', 'ModbannerV2', 'DelbannerV2'))
@@ -173,6 +202,66 @@ function Get-Old { return (Get-Value (Invoke-Sql "SELECT MD5(GROUP_CONCAT(CONCAT
 function Get-Create { return (Invoke-Sql 'SHOW CREATE TABLE bannerv2;') }
 function Get-AutoInc { $m = [regex]::Match((Get-Create), 'AUTO_INCREMENT=(\d+)'); if ($m.Success) { return [int64]$m.Groups[1].Value } else { return [int64]0 } }
 function Get-Clicks { return (Get-Value (Invoke-Sql "SELECT IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2_click') = 0, '-', 'presente') AS ksval;") 'ksval') }
+
+# ---- BANNER-UNICO-DB-1B: conversione delle colonne di testo. Con lo schema gia applicato si prova PRIMA dell'istantanea:
+# stato misto preparato dal test (Sottotitolo latin1 con un valore accentato, ImmagineMobile gia giusta, TestoPulsante tolta:
+# e l'ultima colonna, quindi il forward la ricrea nella stessa posizione), poi forward, routine e verify del documento.
+function Get-Col([string]$out, [string]$label) {
+    $lines = $out -split "`n"
+    for ($i = 0; $i -lt $lines.Count - 1; $i++) {
+        $h = $lines[$i].TrimEnd("`r") -split "`t"
+        $ix = [Array]::IndexOf($h, $label)
+        if ($ix -ge 0) { $v = $lines[$i + 1].TrimEnd("`r") -split "`t"; if ($ix -lt $v.Count) { return $v[$ix] } }
+    }
+    return ''
+}
+$utf8col = ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL'
+$collSql = "SELECT GROUP_CONCAT(CONCAT(COLUMN_NAME, ':', COALESCE(COLLATION_NAME, '-')) ORDER BY ORDINAL_POSITION SEPARATOR ',') AS ksval FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2' AND COLUMN_NAME IN ('ImmagineMobile', 'Sottotitolo', 'TestoPulsante');"
+$collOk = 'ImmagineMobile:utf8mb4_0900_ai_ci,Sottotitolo:utf8mb4_0900_ai_ci,TestoPulsante:utf8mb4_0900_ai_ci'
+$orderSql = "SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY ORDINAL_POSITION SEPARATOR ',') AS ksval FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2';"
+function Get-Coll { return (Get-Value (Invoke-Sql $collSql) 'ksval') }
+if ((Get-State).StartsWith('6|3|3|')) {
+    $ai0 = Get-AutoInc
+    $inUse = Get-Value (Invoke-Sql 'SELECT COUNT(*) AS ksval FROM bannerv2 WHERE ImmagineMobile IS NOT NULL OR Sottotitolo IS NOT NULL OR TestoPulsante IS NOT NULL;') 'ksval'
+    if ($ai0 -le 0 -or $inUse -ne '0') {
+        Write-Host '  ...  conversione non provata: sul LAB le colonne di testo nuove sono in uso'
+    } else {
+        $order0 = Get-Value (Invoke-Sql $orderSql) 'ksval'
+        try {
+            [void](Invoke-Sql "ALTER TABLE bannerv2 MODIFY COLUMN Sottotitolo varchar(300) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL COMMENT 'ksprova'; SELECT 'ok' AS ksval;" -Write)
+            $mid = Get-State
+            $o = Invoke-Sql (Lab-Script 'forward' $labDb 'ks_claude_lab') -Write -Force
+            Check ($mid -eq (Get-State) -and -not $o.Contains('BANNER_UNICO_DB_FORWARD_OK')) 'LC01 colonna da convertire con un commento: STOP senza scritture'
+            $o = Invoke-Sql ("ALTER TABLE bannerv2 MODIFY COLUMN Sottotitolo varchar(300) CHARACTER SET latin1 COLLATE latin1_swedish_ci NULL;`nINSERT INTO bannerv2 (AziendeId, Posizione, Ordinamento, Descrizione, Immagine, Link, Html, Target, Sottotitolo) VALUES (1, 4, 7, 'ks prova conversione', 'ks_prova.jpg', '', '', '', CONVERT(0xC3A8E282AC USING utf8mb4));`nSELECT HEX(Sottotitolo) AS ksval FROM bannerv2 WHERE Descrizione = 'ks prova conversione';") -Write
+            $latin = Get-Value $o 'ksval'
+            $mid = Get-State
+            $o = Invoke-Sql (Lab-Script 'preflight' $labDb 'ks_claude_lab')
+            Check ($latin -eq 'E880' -and $o.Contains('BANNER_UNICO_DB_PREFLIGHT_OK') -and [int](Get-Col $o 'ColonneDiTestoDaConvertire') -ge 1 -and (Get-Col $o 'CollationDescrizione') -ne '' -and (Get-Value $o 'RigheConTestiNuovi') -eq '1') 'LC02 preflight: OK, dice che c e una colonna da convertire e una riga con un testo nuovo'
+            $o = Invoke-Sql (Lab-Script 'verify' $labDb 'ks_claude_lab')
+            Check (-not $o.Contains('BANNER_UNICO_DB_VERIFY_OK')) 'LC03 verify rifiuta una colonna di testo in latin1'
+            $o = Invoke-Sql (Lab-Script 'routine' $labDb 'ks_claude_lab') -Write -Force
+            Check ($mid -eq (Get-State) -and -not $o.Contains('BANNER_UNICO_DB_ROUTINE_OK')) 'LC04 routine prima della conversione in --force: STOP senza scritture'
+            [void](Invoke-Sql ("ALTER TABLE bannerv2 MODIFY COLUMN ImmagineMobile varchar(300)" + $utf8col + ", DROP COLUMN TestoPulsante; SELECT 'ok' AS ksval;") -Write)
+            $o = Invoke-Sql (Lab-Script 'forward' $labDb 'ks_claude_lab') -Write
+            Check ($o.Contains('BANNER_UNICO_DB_FORWARD_OK') -and $o.Contains('ImmagineMobile: set di caratteri gia giusto') -and (Get-Coll) -eq $collOk) 'LC05 forward sullo stato misto: colonna mancante creata, latin1 convertita, quella giusta non toccata'
+            $hex = Get-Value (Invoke-Sql "SELECT CONCAT((SELECT HEX(Sottotitolo) FROM bannerv2 WHERE Descrizione = 'ks prova conversione'), ',', (SELECT HEX(Sottotitolo) FROM vbannersito WHERE Descrizione = 'ks prova conversione'), ',', (SELECT COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vbannersito' AND COLUMN_NAME = 'Sottotitolo')) AS ksval;") 'ksval'
+            Check ($hex -eq 'C3A8E282AC,C3A8E282AC,utf8mb4_0900_ai_ci' -and $order0 -eq (Get-Value (Invoke-Sql $orderSql) 'ksval')) 'LC06 valore accentato conservato (tabella e vista), ordine delle colonne invariato'
+            $afterC = Get-State
+            $o = Invoke-Sql (Lab-Script 'forward' $labDb 'ks_claude_lab') -Write
+            Check ($o.Contains('BANNER_UNICO_DB_FORWARD_OK') -and [regex]::Matches($o, ': set di caratteri gia giusto').Count -eq 3 -and $o.Contains('TestoPulsante: gia presente') -and $afterC -eq (Get-State)) 'LC07 forward ripetuto: nessuna conversione, nessun cambio'
+            $o = Invoke-Sql (Lab-Script 'routine' $labDb 'ks_claude_lab') -Write
+            Check ($o.Contains('BANNER_UNICO_DB_ROUTINE_OK')) 'LC08 routine OK dopo la conversione (parametri di testo utf8mb4)'
+        } finally {
+            [void](Invoke-Sql "SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2_click') = 1, 'DELETE FROM bannerv2_click WHERE BannerId >= $ai0', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`nDELETE FROM bannerv2 WHERE ID >= $ai0;`nALTER TABLE bannerv2 AUTO_INCREMENT = $ai0;`nSELECT 'ok' AS ksval;" -Write)
+            if ((Get-Coll) -ne $collOk -or -not (Get-State).StartsWith('6|3|3|')) {
+                Write-Host '  ...  ripristino di emergenza dello schema (forward e routine)'
+                [void](Invoke-Sql ("SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2' AND COLUMN_NAME = 'Sottotitolo') = 1, 'ALTER TABLE bannerv2 MODIFY COLUMN Sottotitolo varchar(300)" + $utf8col + "', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`nSELECT 'ok' AS ksval;") -Write)
+                [void](Invoke-Sql (Lab-Script 'forward' $labDb 'ks_claude_lab') -Write -Force)
+                [void](Invoke-Sql (Lab-Script 'routine' $labDb 'ks_claude_lab') -Write -Force)
+            }
+        }
+    }
+}
 
 $pristine = Get-State
 $pristineCreate = Get-Create
@@ -219,6 +308,10 @@ INSERT INTO bannerv2 (AziendeId, Posizione, Ordinamento, Descrizione, Immagine, 
 SET @id7 = LAST_INSERT_ID();
 CALL NewbannerV2(1, 3, 98, 'ks prova vecchia routine', 'ks_prova.jpg', '', '', '', @old);
 SELECT CONCAT_WS(',', (SELECT CONCAT(Stato, Visibile) FROM vbannersito WHERE ID = @id7), (SELECT CONCAT(Stato, Visibile) FROM vbannersito WHERE Descrizione = 'ks prova vecchia routine')) AS b_vecchio;
+CALL NewBannerSito(1, 4, 8, 'ks prova unicode', 'ks_prova.jpg', '', '', 1, NULL, NULL, CONVERT(0x6BC3A82E6A7067 USING utf8mb4), CONVERT(0xC3A820E28692 USING utf8mb4), CONVERT(0xF09F9B92 USING utf8mb4), @id8);
+SELECT CONCAT_WS(',', (SELECT CONCAT_WS('/', HEX(ImmagineMobile), HEX(Sottotitolo), HEX(TestoPulsante)) FROM bannerv2 WHERE ID = @id8), (SELECT CONCAT_WS('/', HEX(ImmagineMobile), HEX(Sottotitolo), HEX(TestoPulsante)) FROM vbannersito WHERE ID = @id8)) AS b_unicode;
+CALL ModBannerSito(1, 4, 8, 'ks prova unicode', 'ks_prova.jpg', '', '', 1, NULL, NULL, CONVERT(0xE29C93 USING utf8mb4), CONVERT(0xF09F9B92E28692 USING utf8mb4), CONVERT(0xC3A9 USING utf8mb4), @id8, @r8);
+SELECT (SELECT CONCAT_WS('/', HEX(ImmagineMobile), HEX(Sottotitolo), HEX(TestoPulsante)) FROM vbannersito WHERE ID = @id8) AS b_unicode_mod;
 "@
 $cleanup = "SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2_click') = 1, 'DELETE FROM bannerv2_click WHERE BannerId >= $ai', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`nDELETE FROM bannerv2 WHERE ID >= $ai;`nALTER TABLE bannerv2 AUTO_INCREMENT = $ai;`nSELECT 'ok' AS ksval;"
 
@@ -243,7 +336,7 @@ try {
         Check ($o.Contains('BANNER_UNICO_DB_FORWARD_OK')) 'L07 forward OK'
         $afterF = Get-State
         $pd = $pristine.Split('|'); $ad = $afterF.Split('|')
-        Check ($afterF.StartsWith('6|0|3|') -and $pd[4] -eq $ad[4]) 'L08 sei colonne, tabella e viste; dati di bannerv2 identici'
+        Check ($afterF.StartsWith('6|0|3|') -and $pd[4] -eq $ad[4] -and (Get-Coll) -eq $collOk) 'L08 sei colonne (le tre di testo in utf8mb4), tabella e viste; dati di bannerv2 identici'
         $o = Invoke-Sql (Lab-Script 'forward' $labDb 'ks_claude_lab') -Write
         Check ($o.Contains('BANNER_UNICO_DB_FORWARD_OK') -and $afterF -eq (Get-State)) 'L09 forward ripetuto: nessun cambio'
         $o = Invoke-Sql (Lab-Script 'routine' $labDb 'ks_claude_lab') -Write
@@ -267,6 +360,7 @@ try {
     Check ((Get-Value $o 'b_sposta') -eq '1,2,0,1') 'L21 cambio di azienda: click del banner azzerati, quelli degli altri no'
     Check ((Get-Value $o 'b_assente') -eq '0') 'L22 ModBannerSito su un id assente: zero righe'
     Check ((Get-Value $o 'b_vecchio') -eq 'attivo1,attivo1') 'L23 righe scritte alla vecchia maniera (INSERT e NewbannerV2): attive'
+    Check ((Get-Value $o 'b_unicode') -eq '6BC3A82E6A7067/C3A820E28692/F09F9B92,6BC3A82E6A7067/C3A820E28692/F09F9B92' -and (Get-Value $o 'b_unicode_mod') -eq 'E29C93/F09F9B92E28692/C3A9') 'L23b accenti, freccia (U+2192), spunta ed emoji (U+1F6D2): salvati e riletti byte per byte, da tabella e vista, con New e Mod'
     $o = Invoke-Sql "CALL NewBannerSito(1, 4, 1, 'ks prova lungo', 'ks_prova.jpg', '', '', 1, NULL, NULL, NULL, NULL, REPEAT('x', 70), @idx);`nSELECT 'eseguito' AS ksval;" -Write -Force
     $lungo = Get-Value (Invoke-Sql "SELECT COUNT(*) AS ksval FROM bannerv2 WHERE Descrizione = 'ks prova lungo';") 'ksval'
     Check ($o.Contains('ERROR 1406') -and $lungo -eq '0') 'L24 testo del pulsante oltre 60 caratteri: errore, niente troncamento'

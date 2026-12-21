@@ -31,9 +31,11 @@ Colonne nuove di `bannerv2`, in fondo alla tabella:
 | `Abilitato` | tinyint(1) | no | 1 | 0 = il banner non si mostra |
 | `DataInizio` | date | sì | NULL | primo giorno di pubblicazione; NULL = da subito |
 | `DataFine` | date | sì | NULL | ultimo giorno compreso; NULL = senza scadenza |
-| `ImmagineMobile` | varchar(300) | sì | NULL | riservata alla posizione 5: oggi resta vuota e fuori dalla maschera |
-| `Sottotitolo` | varchar(300) | sì | NULL | testo sotto il titolo |
-| `TestoPulsante` | varchar(60) | sì | NULL | testo del pulsante; NULL = testo calcolato dal sito |
+| `ImmagineMobile` | varchar(300) utf8mb4 | sì | NULL | riservata alla posizione 5: oggi resta vuota e fuori dalla maschera |
+| `Sottotitolo` | varchar(300) utf8mb4 | sì | NULL | testo sotto il titolo |
+| `TestoPulsante` | varchar(60) utf8mb4 | sì | NULL | testo del pulsante; NULL = testo calcolato dal sito |
+
+Le tre colonne di testo sono `utf8mb4` con collation `utf8mb4_0900_ai_ci`, come `Descrizione` (correzione `BANNER-UNICO-DB-1B` del 21/12/2026: la prima versione le creava in `latin1` e un simbolo o un'emoji faceva fallire il salvataggio); anche i parametri di testo di `NewBannerSito` e `ModBannerSito` sono dichiarati `utf8mb4`. Ogni futura colonna di testo di `bannerv2` va dichiarata con set di caratteri e collation.
 
 Vista `vbannersito` (una sola regola per sito e gestionale; date sul giorno del server del database, `CURDATE()`):
 - colonne: quelle di `bannerv2` tranne `Html` e `Coupon`, con `Ordinamento` NULL = 0, più `Stato` e `Visibile`;
