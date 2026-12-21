@@ -110,6 +110,30 @@
         body.ks-page-home #ksHomePage .ks-home-side-cta { margin-top: auto; min-height: 44px; }
         body.ks-page-home #ksHomePage .ks-home-side-cta:focus-visible { outline: 3px solid #1d2733; outline-offset: 3px; }
         body.ks-page-home #ksHomePage .ks-home-side-media:focus-visible { outline: 3px solid #1d2733; outline-offset: -3px; }
+    </style>
+    <style id="ksHomeBannerSlotStyles">
+        /* SITE-BANNER-SLOTS-1A: sottotitolo della slide visibile anche sul telefono (due righe, tre dal tablet in su). Posizione 4: due riquadri
+           sotto la slide, immagine intera con le misure reali e testo sotto, mai sopra. Classi proprie: nessuna regola della slide li raggiunge. */
+        body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-copy { display: -webkit-box; margin: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        body.ks-page-home #ksHomePage .ks-home-pair-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+        body.ks-page-home #ksHomePage .ks-home-pair-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #e5e7eb; border-radius: 6px; background: #fff; }
+        body.ks-page-home #ksHomePage .ks-home-pair-media { display: block; line-height: 0; background: #fff; }
+        body.ks-page-home #ksHomePage .ks-home-pair-media img { display: block; width: 100%; max-width: 100%; height: auto; object-fit: contain; }
+        body.ks-page-home #ksHomePage .ks-home-pair-media img.ks-home-pair-img-unsized { aspect-ratio: 2 / 1; }
+        body.ks-page-home #ksHomePage .ks-home-pair-body { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px 14px; }
+        body.ks-page-home #ksHomePage .ks-home-pair-title,
+        body.ks-page-home #ksHomePage .ks-home-pair-copy { display: -webkit-box; max-width: 100%; margin: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        body.ks-page-home #ksHomePage .ks-home-pair-title { color: #1d2733; font-size: 16px; font-weight: 600; line-height: 1.3; }
+        body.ks-page-home #ksHomePage .ks-home-pair-copy { color: #4b5563; font-size: 14px; line-height: 1.4; }
+        body.ks-page-home #ksHomePage .ks-home-pair-cta { margin-top: auto; min-height: 44px; }
+        body.ks-page-home #ksHomePage .ks-home-pair-cta:focus-visible { outline: 3px solid #1d2733; outline-offset: 3px; }
+        body.ks-page-home #ksHomePage .ks-home-pair-media:focus-visible { outline: 3px solid #1d2733; outline-offset: -3px; }
+        @media (min-width: 576px) {
+            body.ks-page-home #ksHomePage .ks-home-hero-area .ks-home-hero-copy { -webkit-line-clamp: 3; }
+            body.ks-page-home #ksHomePage .ks-home-pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            body.ks-page-home #ksHomePage .ks-home-pair-card:only-child { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 600px; }
+        }
+    </style>
     <style id="ksHomeCatalogDiscoveryStyles">
         body.ks-page-home .ks-home-main .ks-home-catalog-discovery .flat-title > .tf-btn {
             box-sizing: border-box;
@@ -555,6 +579,33 @@
                     <a id="HomeIntroBrowseLink" runat="server" visible="false" class="tf-btn btn-line"><span id="HomeIntroBrowseLabel" runat="server"></span><i class="icon-arrow-right-lg" aria-hidden="true"></i></a>
                     <a href="#KsLocalAiSearch130" class="tf-btn btn-line"><span>Guida agli acquisti</span><i class="icon-arrow-right-lg" aria-hidden="true"></i></a>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <%-- SITE-BANNER-SLOTS-1A: posizione 4 del gestionale. Due riquadri affiancati (uno sopra l'altro sul telefono), al massimo i primi due
+         banner visibili con il file presente; spenta se non ce ne sono. Collegamento e pulsante seguono il gestionale come per la slide. --%>
+    <section id="HomePairSection" runat="server" visible="false" class="ks-home-section ks-home-pair" aria-label="In evidenza">
+        <div class="container">
+            <div class="ks-home-pair-grid">
+                <asp:Repeater ID="rptPairBanners" runat="server" EnableViewState="false">
+                    <ItemTemplate>
+                        <div class="ks-home-pair-card">
+                            <%# BannerMediaOpenTag(Eval("LinkMode"), Eval("LinkUrl"), Eval("Caption"), "ks-home-pair-media") %>
+                                <img <%# PairImageSizeAttributes(Eval("Image")) %> loading="lazy" decoding="async" src='<%# SafeText(PairImageSrc(Eval("Image"))) %>' alt='<%# SafeText(Eval("Caption")) %>' />
+                            <%# BannerMediaCloseTag(Eval("LinkMode")) %>
+                            <div class="ks-home-pair-body">
+                                <p class="ks-home-pair-title"><%# SafeText(Eval("Caption")) %></p>
+                                <asp:PlaceHolder runat="server" Visible='<%# Not String.IsNullOrWhiteSpace(Convert.ToString(Eval("Description"))) %>'>
+                                    <p class="ks-home-pair-copy"><%# SafeText(Eval("Description")) %></p>
+                                </asp:PlaceHolder>
+                                <asp:PlaceHolder runat="server" Visible='<%# BannerHasLink(Eval("LinkMode")) %>'>
+                                    <a href='<%# SafeText(Eval("LinkUrl")) %>' class="tf-btn btn-line ks-home-pair-cta"<%# BannerTargetAttributes(Eval("LinkMode")) %>><span><%# SafeText(Eval("CtaText")) %></span><%# BannerNewTabHint(Eval("LinkMode")) %></a>
+                                </asp:PlaceHolder>
+                            </div>
+                        </div>
+                    </ItemTemplate>
+                </asp:Repeater>
             </div>
         </div>
     </section>
