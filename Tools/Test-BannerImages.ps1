@@ -68,6 +68,20 @@ function Test-Unit([string]$vbSource, [string]$headerSource) {
         if ((L ($base + 'Promo 50%.png')) -ne ($base + 'light/' + $hp + '.jpg')) { $bad.Add('U08 prima lettura') }
         Remove-Item -LiteralPath (Join-Path $light ($hp + '.jpg'))
         if ((L ($base + 'Promo 50%.png')) -ne ($base + 'Promo 50%.png')) { $bad.Add('U08 copia cancellata ancora servita') }
+        # U09 (SITE-BANNER-LIGHT-1B) copia oltre 64 KB: servita solo se termina con FF D9 (STOR interrotto = intestazione intatta, coda mancante)
+        New-Photo (Join-Path $banner 'e.png') 1200 560 -seed 6; $he = Get-Hex (Join-Path $banner 'e.png'); $le = Join-Path $light ($he + '.jpg')
+        New-Photo $le 1200 560 -kind 'jpg' -seed 8; $full = [IO.File]::ReadAllBytes($le); $t0 = [IO.File]::GetLastWriteTimeUtc($le)
+        if ($full.Length -le 70000) { $bad.Add('U09 fixture sotto i 64 KB: ' + $full.Length) }
+        function Put([byte[]]$b, [int]$min) { [IO.File]::WriteAllBytes($le, $b); [IO.File]::SetLastWriteTimeUtc($le, $t0.AddMinutes($min)) }
+        if ((L ($base + 'e.png')) -ne ($base + 'light/' + $he + '.jpg')) { $bad.Add('U09 copia valida oltre 64 KB') }
+        Put ($full[0..($full.Length - 2049)]) 0
+        if ((L ($base + 'e.png')) -ne ($base + 'e.png')) { $bad.Add('U09 copia troncata (stessa data) servita') }
+        $x = [byte[]]$full.Clone(); $x[$x.Length - 1] = 0; Put $x 1
+        if ((L ($base + 'e.png')) -ne ($base + 'e.png')) { $bad.Add('U09 ultimo byte alterato servito') }
+        $x = [byte[]]$full.Clone(); $x[$x.Length - 2] = 0; Put $x 2
+        if ((L ($base + 'e.png')) -ne ($base + 'e.png')) { $bad.Add('U09 penultimo byte alterato servito') }
+        Put $full 3
+        if ((L ($base + 'e.png')) -ne ($base + 'light/' + $he + '.jpg')) { $bad.Add('U09 copia riparata non servita') }
     } catch { $bad.Add('eccezione: ' + $_.Exception.Message) }
     finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
     return $bad.ToArray()
@@ -115,6 +129,18 @@ function Test-Script([string]$scriptText) {
         if (@(Get-ChildItem -LiteralPath $f1, $f2 -Recurse -Filter '*.kstmp').Count -gt 0) { $bad.Add('R06 file temporanei rimasti') }
         $o2 = Invoke-Script $scriptText @('-Folder', ($f1 + ',' + $f2), '-Apply')
         if ($o2 -notmatch 'BANNERS_DONE written=0 skipped=3 ') { $bad.Add('R07 secondo giro: ' + ($o2 -split "`n" | Select-String 'BANNERS_DONE')) }
+        # R09 (SITE-BANNER-LIGHT-1B) copia troncata e copia di 0 byte: si rifanno, senza errori
+        $pg = Join-Path $f1 ('light\' + (Get-Hex (Join-Path $f1 'grande.png')) + '.jpg'); $pm = Join-Path $f2 ('light\' + (Get-Hex (Join-Path $f2 'medio.png')) + '.jpg')
+        $bg = [IO.File]::ReadAllBytes($pg); if ($bg.Length -le 4096) { $bad.Add('R09 fixture troppo piccola') }
+        [IO.File]::WriteAllBytes($pg, $bg[0..($bg.Length - 2049)]); [IO.File]::WriteAllBytes($pm, [byte[]]@())
+        $o4 = Invoke-Script $scriptText @('-Folder', ($f1 + ',' + $f2), '-Apply')
+        if ($o4 -notmatch 'BANNERS_DONE written=2 skipped=1 transparent=1 exif=1 no_saving=1 other_formats=0 errors=0 ') { $bad.Add('R09 riparazione: ' + ($o4 -split "`n" | Select-String 'BANNERS_DONE')) }
+        foreach ($e in @(@($pg, 1200, 560), @($pm, 900, 420))) {
+            $b = [IO.File]::ReadAllBytes($e[0]); $img = [Drawing.Image]::FromFile($e[0])
+            try { if ($img.Width -ne $e[1] -or $img.Height -ne $e[2] -or $b[$b.Length - 2] -ne 0xFF -or $b[$b.Length - 1] -ne 0xD9) { $bad.Add('R09 copia rifatta non valida: ' + $e[0]) } } finally { $img.Dispose() }
+        }
+        $o5 = Invoke-Script $scriptText @('-Folder', ($f1 + ',' + $f2), '-Apply')
+        if ($o5 -notmatch 'BANNERS_DONE written=0 skipped=3 ') { $bad.Add('R09 giro dopo la riparazione: ' + ($o5 -split "`n" | Select-String 'BANNERS_DONE')) }
         # Pulizia: un'orfana vecchia si cancella; un'orfana recente e un file non esadecimale restano; le copie valide restano
         $old = Join-Path $f1 'light\0123456789abcdef.jpg'; $new = Join-Path $f1 'light\fedcba9876543210.jpg'; $foreign = Join-Path $f1 'light\logo.jpg'
         foreach ($p in @($old, $new, $foreign)) { New-Jpeg $p 100 50 }
@@ -146,9 +172,9 @@ $lightVb = [IO.File]::ReadAllText($lightPath); $headerVb = [IO.File]::ReadAllTex
 $aspx = Read-Src 'Default.aspx'; $codeVb = Read-Src 'Default.aspx.vb'
 
 Write-Host '(U) StorefrontBannerImage'
-$u = @(Test-Unit $lightVb $headerVb); Note ($u.Count -eq 0) ('U01-U08' + $(if ($u.Count) { ' - ' + ($u -join '; ') } else { '' }))
+$u = @(Test-Unit $lightVb $headerVb); Note ($u.Count -eq 0) ('U01-U09' + $(if ($u.Count) { ' - ' + ($u -join '; ') } else { '' }))
 Write-Host '(R) Update-KeepStoreBannerImages'
-$r = @(Test-Script $scriptText); Note ($r.Count -eq 0) ('R01-R08' + $(if ($r.Count) { ' - ' + ($r -join '; ') } else { '' }))
+$r = @(Test-Script $scriptText); Note ($r.Count -eq 0) ('R01-R09' + $(if ($r.Count) { ' - ' + ($r -join '; ') } else { '' }))
 Write-Host '(S) sorgenti'
 $s = @(Test-Source $aspx $codeVb); Note ($s.Count -eq 0) ('S01-S05' + $(if ($s.Count) { ' - ' + ($s -join '; ') } else { '' }))
 
@@ -159,13 +185,18 @@ $mutants = @(
     @('M3 trasparenza ignorata', 'r', 'if ($lowestAlpha -lt $MinAlpha)', 'if ($false)'),
     @('M4 risparmio ignorato', 'r', 'if ($ms.Length -gt [long]($bytes.Length * (1.0 - $MinSaving)))', 'if ($false)'),
     @('M5 pulizia senza controllo dell''eta', 'r', '-and $_.LastWriteTimeUtc -lt $pruneBefore', ''),
-    @('M6 scrittura senza -Apply', 'r', 'if (-not $Apply) { $plan++; continue }', 'if ($false) { $plan++; continue }')
+    @('M6 scrittura senza -Apply', 'r', 'if (-not $Apply) { $plan++; continue }', 'if ($false) { $plan++; continue }'),
+    @('M7 coda della copia ignorata nel sito', 'u', 'If lightFacts Is Nothing OrElse Not lightFacts.Complete Then Return url', 'If lightFacts Is Nothing Then Return url'),
+    @('M8 coda: solo FF', 'h', 'Return tail(0) = &HFF AndAlso tail(1) = &HD9', 'Return tail(0) = &HFF'),
+    @('M9 coda: solo D9', 'h', 'Return tail(0) = &HFF AndAlso tail(1) = &HD9', 'Return tail(1) = &HD9'),
+    @('M10 lunghezza ignorata nella cache', 'u', ' AndAlso cached.Length = info.Length', ''),
+    @('M11 coda della copia ignorata nello script', 'r', ' -and (Test-JpegEnd $path))', ')')
 )
 foreach ($mu in $mutants) {
-    $text = if ($mu[1] -eq 'u') { $lightVb } else { $scriptText }
+    $text = if ($mu[1] -eq 'u') { $lightVb } elseif ($mu[1] -eq 'h') { $headerVb } else { $scriptText }
     if (-not $text.Contains($mu[2])) { Note $false ($mu[0] + ': ancora non trovata'); continue }
     $m = $text.Replace($mu[2], $mu[3])
-    $mb = @(if ($mu[1] -eq 'u') { Test-Unit $m $headerVb } else { Test-Script $m })
+    $mb = @(if ($mu[1] -eq 'u') { Test-Unit $m $headerVb } elseif ($mu[1] -eq 'h') { Test-Unit $lightVb $m } else { Test-Script $m })
     Note ($mb.Count -gt 0) ($mu[0] + ' -> rossa (' + $mb.Count + ')')
 }
 if ($fail.Count -gt 0) { Write-Host ('BANNER_LIGHT FAIL ' + $fail.Count); exit 1 }

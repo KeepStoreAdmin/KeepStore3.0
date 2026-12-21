@@ -54,6 +54,15 @@ function Get-Size([string]$path) {
     try { $img = [Drawing.Image]::FromStream($fs, $false, $false); try { return @($img.Width, $img.Height) } finally { $img.Dispose() } } finally { $fs.Dispose() }
 }
 
+# SITE-BANNER-LIGHT-1B: una copia vale solo se si legge, ha la misura attesa e termina con FF D9 (upload interrotto = coda mancante).
+function Test-JpegEnd([string]$path) {
+    $fs = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+    try { if ($fs.Length -lt 4) { return $false }; $null = $fs.Seek(-2, 'End'); return ($fs.ReadByte() -eq 0xFF -and $fs.ReadByte() -eq 0xD9) } finally { $fs.Dispose() }
+}
+function Test-LightCopy([string]$path, [int]$w, [int]$h) {
+    try { $s = Get-Size $path; return ($s[0] -eq $w -and [Math]::Abs($s[1] - $h) -le 1 -and (Test-JpegEnd $path)) } catch { return $false }
+}
+
 $plan = 0; $written = 0; $skipped = 0; $transparent = 0; $exif = 0; $noSaving = 0; $other = 0; $errors = 0; $pruned = 0; $bytesBefore = 0L; $bytesAfter = 0L
 # Con powershell -File piu cartelle arrivano come un solo testo: si dividono su virgola o punto e virgola.
 $folders = @($Folder | ForEach-Object { $_ -split '[,;]' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
@@ -82,10 +91,7 @@ foreach ($raw in $folders) {
                 if ($img.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Jpeg.Guid -and $img.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Png.Guid) { throw 'formato reale diverso da JPEG o PNG' }
                 $tw = [Math]::Min($Width, $img.Width)
                 $th = [int][Math]::Max(1, [Math]::Round($img.Height * $tw / [double]$img.Width, [MidpointRounding]::AwayFromZero))
-                if (Test-Path -LiteralPath $target) {
-                    $have = Get-Size $target
-                    if ($have[0] -eq $tw -and [Math]::Abs($have[1] - $th) -le 1) { $skipped++; continue }
-                }
+                if ((Test-Path -LiteralPath $target) -and (Test-LightCopy $target $tw $th)) { $skipped++; continue }
                 $orientation = 1
                 if ($img.PropertyIdList -contains 0x0112) { try { $orientation = [int][BitConverter]::ToUInt16($img.GetPropertyItem(0x0112).Value, 0) } catch { $orientation = 1 } }
                 if ($orientation -ne 1) { $exif++; continue }
@@ -110,8 +116,7 @@ foreach ($raw in $folders) {
             if (-not (Test-Path -LiteralPath $lightPath)) { New-Item -ItemType Directory -Path $lightPath | Out-Null }
             $tmp = Join-Path $lightPath ($hex + '.' + [Guid]::NewGuid().ToString('N') + '.kstmp')
             [IO.File]::WriteAllBytes($tmp, $ms.ToArray())
-            $check = Get-Size $tmp
-            if ($check[0] -ne $tw -or [Math]::Abs($check[1] - $th) -gt 1) { throw 'copia scritta con misura diversa' }
+            if (-not (Test-LightCopy $tmp $tw $th)) { throw 'copia scritta non valida (misura o fine JPEG)' }
             if (Test-Path -LiteralPath $target) { [IO.File]::Replace($tmp, $target, [NullString]::Value) } else { [IO.File]::Move($tmp, $target) }
             $tmp = $null
             $written++; $bytesBefore += $bytes.Length; $bytesAfter += $ms.Length

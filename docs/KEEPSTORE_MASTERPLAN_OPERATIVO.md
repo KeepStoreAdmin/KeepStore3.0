@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-BANNER-LIGHT-1B — 21/12/2026 — RUNTIME (copia leggera troncata mai servita)
+
+- **Fatto:** la revisione del gestionale ha fatto notare un rischio. Un upload FTP interrotto lascia `light/<impronta>.jpg` con l'intestazione intatta e la coda mancante, e il controllo della misura di 1A l'accettava. Misurato: un JPEG da 140 KB senza gli ultimi 2 KB si legge ancora a 1200x560.
+- **Decisione:** il sito usa la copia solo se termina con FF D9 (`KeepStoreImageHeader.EndsWithJpegEoi`, letta dalla fine del file). Lo script rifà una copia troncata, illeggibile o da 0 byte invece di saltarla o dare errore, e verifica anche il file temporaneo.
+- **Prove:** `Test-BannerImages` PASS (U09, R09) con 11 mutazioni rosse; `Test-HomeHeroRotation` PASS.
+- **Revisioni:**
+  - ChatGPT Astra high: STOP B. Accolti la fixture vera e la prova al contrario; scartata come bloccante l'incoerenza della cache, perché la chiave è l'istantanea presa prima della lettura.
+  - Opus 5.5 high. Accolti la coda oltre i 64 KB letta con Seek e la copia illeggibile nello script.
+- **Limiti:** nessuna prova con un vero STOR interrotto; la cache del browser e l'upload con nome temporaneo sono rimandati.
+
 ## SITE-BANNER-LIGHT-1A — 21/12/2026 — RUNTIME (banner della HOME leggero sul telefono)
 
 - **Fatto:** PageSpeed mobile della HOME: punteggio 85, LCP 3,9 s; l'elemento LCP e il primo banner, un PNG da 423 KB. Lo stesso banner in JPEG a 1200 px pesa 70 KB.

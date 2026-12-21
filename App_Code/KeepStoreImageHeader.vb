@@ -53,6 +53,21 @@ Public NotInheritable Class KeepStoreImageHeader
         End Try
     End Function
 
+    ''' <summary>
+    ''' SITE-BANNER-LIGHT-1B. True se il file termina con il marcatore di fine JPEG (FF D9), letto dalla fine del file e non dal
+    ''' buffer di testa. Un caricamento FTP interrotto lascia l'intestazione intatta e la coda mancante. Lascia passare IOException
+    ''' (file occupato da chi lo scrive), cosi chi chiama puo non ricordare l'esito.
+    ''' </summary>
+    Public Shared Function EndsWithJpegEoi(ByVal filePath As String) As Boolean
+        Using fs As New FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite Or FileShare.Delete)
+            If fs.Length < 4 Then Return False
+            fs.Seek(-2, SeekOrigin.End)
+            Dim tail(1) As Byte
+            If fs.Read(tail, 0, 2) <> 2 Then Return False
+            Return tail(0) = &HFF AndAlso tail(1) = &HD9
+        End Using
+    End Function
+
     Private Shared Function Valid(ByVal width As Integer, ByVal height As Integer) As Integer()
         If width <= 0 OrElse height <= 0 Then Return Nothing
         Return New Integer() {width, height}
