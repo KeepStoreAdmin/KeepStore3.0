@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## SITE-BANNER-SLOTS-1A — 21/12/2026 — RUNTIME (la HOME legge i banner dalla vista: slide e due riquadri)
+
+- **Fatto:** [PR 966](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/966), livello L, esecutore Fable 5.2. `App_Code/StorefrontBannerSlots.vb` legge una volta sola `vbannersito` (azienda risolta, `Visibile=1`, posizioni 3 e 4). Slide con `Sottotitolo` e `TestoPulsante` del gestionale; nuova sezione con due riquadri (posizione 4) sotto la slide, uno sopra l'altro sul telefono; un banner disabilitato, scaduto o programmato non esce più. Vista assente (1146) = slide da `bannerv2` come prima, nessun riquadro; ogni altro errore = nessun banner. Chiuso il `</style>` mancante.
+- **Prove:** `Tools/Test-HomeBannerSlots.ps1` rosso prima (11 regole), poi PASS: sorgente, classe reale compilata, 8 mutazioni rosse, sito LAB con banner di prova di due aziende e immagini omonime (ognuna vede solo i suoi), file mancante scartato prima di scegliere i due riquadri, HTML nel sottotitolo codificato, vista tolta dal LAB per pochi secondi (slide come prima, nessun riquadro, poi di nuovo dalla vista). Prove esistenti della HOME senza fallimenti nuovi, anche sul LAB; precompilazione PASS; browser a 360, 576 e 1280 px senza scorrimento orizzontale.
+- **Revisioni:**
+  - ChatGPT Astra xhigh: STOP B circoscritto. Accolti mappatura esplicita delle colonne, testo del pulsante dopo quello calcolato, isolamento provato sul LAB e non con una regex, limiti dopo lo scarto dei file; scartati «NULL in Ordinamento» (la vista fa già `COALESCE`) e il cambio di resa (nessun CSS usa le classi del modo).
+  - Opus 5.5 xhigh: accolti classi proprie dei riquadri, 1146 senza registro né connessione chiusa, sottotitolo che il tema nascondeva sul telefono, visibilità dei riquadri fuori da `ApplyHeroMode`; «vista assente» = sola posizione 3 da `bannerv2`.
+- **Gate di certezza:** PASS. **Perimetro:** il ritiro dei laterali da `slideshows` è spezzato in `SITE-BANNER-SLIDESHOW-RETIRE-1A` (in coda; sul LAB nessun laterale attivo).
+- **Limiti:** dati di produzione non letti; riquadri senza slide non provati sul LAB (regola di sorgente). **Alla consegna:** 3 file; l'account del sito deve avere `SELECT` su `vbannersito`. CONSEGNA SERVER SOSPESA.
+
 ## BANNER-UNICO-DB-1B — 21/12/2026 — DATABASE (colonne di testo dei banner in utf8mb4)
 
 - **Difetto:** segnalato dalla sessione del gestionale e misurato sul LAB: lo script di `BANNER-UNICO-DB-1A`, già eseguito su taikun, creava `ImmagineMobile`, `Sottotitolo` e `TestoPulsante` senza set di caratteri, quindi in `latin1` (quello della tabella). Accenti ed euro passavano; freccia, spunta ed emoji davano errore 1366 e il salvataggio falliva. Il verify non guardava il set di caratteri.
