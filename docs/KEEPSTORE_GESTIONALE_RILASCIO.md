@@ -75,6 +75,10 @@ Oggi Enzo scrive direttamente su `master` («Rilascio versione AAAA.M.G.N»). Re
 2. **Compilazione sul PC del PO.** Copia pulita dedicata (`git clone --branch master`), poi con MSBuild di Visual Studio: `-t:Restore -p:RestorePackagesConfig=true` e `-t:Rebuild -p:Configuration=Release -p:Platform=x86 -p:ReferencePath=<cartella FastReport 2024.2>`. Enzo compila con FastReport **2024.2** installata, il PC del PO ha solo la 2020.1: senza `ReferencePath` l'exe userebbe la 2020.1 e la Release non conterrebbe FastReport. La cartella e una copia delle dll 2024.2 gia distribuite dal setup dell'11/12. Mai avviare `KeepStore.exe` dalla copia di rilascio.
 3. **Prova a mano.** Avvio di prova sul LAB: `C:\Temp\KeepStoreAvvioProva\AvvioProva.cmd` (sei maschere vere, senza login ne rete, LAB rimesso identico alla chiusura).
 
+### 5.4 Versione 2026.12.21.2 pubblicata (21/12/2026)
+1. **Come.** Il PO ed Enzo l'hanno pubblicata a mano partendo da GitHub, con il programma di pubblicazione che Enzo si e creato, non con `Rilascio.bat`. Su `master`: `2dfd72b` «commit prima del rilascio» (`AssemblyInfo.vb`, `frmListaArticoli.resx` risalvato dal Designer, exe e pdb di KS_RIMEDb) e `588facd` «Rilascio versione 2026.12.21.2» (`KeepStoreSetup.exe` e `AssemblyInfo.vb`), etichetta `v2026.12.21.2`. Contiene tutte le PR del gestionale fino a KeepStoreRepo#20. La versione scritta nel database centrale l'ha aggiornata il programma di Enzo (non verificata da Claude).
+2. **Dopo.** Da questa versione nessun commit contiene file `.exe` o `.pdb` ([regola del PO del 22/12/2026](KEEPSTORE_GESTIONALE_SCHERMATE.md#6-metodo-per-modificare-le-maschere-del-gestionale-decisione-po-14122026), punto 11): `Rilascio.ps1`, che oggi mette il setup nel commit, si adegua con il task `GESTIONALE-GIT-NO-EXE-1A`. Restano: il controllo del gestionale installato su un PC e la scelta fra `Rilascio.bat` e il programma di Enzo per i prossimi rilasci.
+
 ## 6. Primo rilascio di prova (con le 4 PR, risposta di Enzo)
 
 Il rilascio arriva a tutte le aziende aggiornabili insieme: la prova si fa **prima** di pubblicare.
