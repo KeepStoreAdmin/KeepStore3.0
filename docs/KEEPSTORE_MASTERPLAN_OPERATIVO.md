@@ -8,6 +8,14 @@
 - **Revisioni:** ChatGPT Astra high: STOP B; accolti tolto il reset degli ID, conferma monouso, click sintetici, mutazione equivalente sostituita; scartati il blocco sulle aziende (specchio di taikun con 2 aziende, il conteggio le mostra) e la transazione (stato a metà innocuo e rilanciabile). Opus 5.5 high: accolti AUTO_INCREMENT da `SHOW CREATE TABLE` (information_schema in cache), ripristino identico, `WHERE ... > 0`; laterali da `slideshows`: la HOME pubblicata è già senza laterali; maschera vecchia con elenco vuoto: avvisata la sessione del gestionale.
 - **Gate di certezza:** PASS. **Da fare:** il PO esegue i tre blocchi su taikun come `ks_taikun`. **Limiti:** taikun non letto.
 
+## SITE-BANNER-CART-1A — 23/12/2026 — RUNTIME (banner del carrello, posizione 6)
+
+- **Richiesta del PO (23/12/2026):** «Banner carrello e click». Prima parte (questa PR); il conteggio dei click è `SITE-BANNER-CLICK-1A`, con la stessa decisione. Livello L, esecutore Opus 5.5 al posto di Fable 5.2 (chat su Opus).
+- **Fatto:** `App_Code/StorefrontCartBanner.vb` (nuova, pura) legge con `StorefrontBannerSlots` il primo banner visibile di posizione 6 dell'azienda e lo disegna: titolo, sottotitolo, immagine facoltativa solo dalla cartella `banner/` (nome semplice, copia leggera, misure, `loading="lazy"`), pulsante solo con un link sicuro (link vuoto o di un altro dominio senza «Link Esterno» = nessun pulsante). `carrello.aspx.vb` lo lega in fondo a `Page_PreRenderComplete`, dopo `ApplyCartReadAvailabilityUi`; segnaposto fuori dalla griglia a due colonne; foglio nuovo `banner-site.css`. HOME invariata.
+- **Prove:** `Tools/Test-SiteBannerCart.ps1` rosso prima, poi PASS 29: sorgente, classe compilata con 17 casi di link ostili e nomi di file, 12 mutazioni rosse, LAB HTTP sulle due aziende (primo visibile, disabilitato e scaduto esclusi, solo testo, link `javascript:` senza pulsante, sotto il carrello vuoto). Resa guardata a 390 e 1280 px. Precompilazione PASS.
+- **Revisioni:** ChatGPT Astra xhigh: accolti binding dopo la riga 4986, carrello non consultabile, posizione fuori dalla griglia, HOME non estratta; scartato il controllo host/sessione al disegno (la pagina master riallinea già l'azienda). Opus 5.5 xhigh: accolti link vuoto senza pulsante (contratto), immagine confinata, nessuna versione di `cart-ui.css` cambiata.
+- **Gate di certezza:** PASS. **Limiti:** passo 2 e 3 provati sul sorgente e con le mutazioni, non con un ordine sul LAB. CONSEGNA SERVER SOSPESA.
+
 ## SITE-BANNER-DEFAULT-IMAGE-1A — 21/12/2026 — RUNTIME (banner senza immagine caricata: immagine predefinita)
 
 - **Richiesta del PO (21/12/2026):** «Se l'immagine banner non è caricato, predisponi un'immagine di default da far comparire sul sito». [PR 968](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/968), livello S, esecutore Fable 5.2.

@@ -11,6 +11,7 @@
 
 <asp:Content ID="ContentHead" ContentPlaceHolderID="HeadContent" runat="server">
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/cart-ui.css") & "?v=20261120-recent-1b" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/banner-site.css") & "?v=20261223-cart1a" %>" />
             <script src="<%= ThemeManager.Asset("js/cart-ui.js") & "?v=20260914-cart-history-stockerror-minicart-ux-1a-rev2" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/checkout-ui.js") & "?v=20261001-cart-conversion1a" %>" defer></script>
 
@@ -666,6 +667,8 @@
             </div>
             </div>
             </div>
+            <%-- SITE-BANNER-CART-1A: messaggio di servizio (posizione 6), fuori dalla griglia a due colonne; lo decide BindCartBanner. --%>
+            <asp:PlaceHolder ID="phCartBanner" runat="server" Visible="false" EnableViewState="false"><asp:Literal ID="litCartBanner" runat="server" Mode="PassThrough" EnableViewState="false" /></asp:PlaceHolder>
         </div>
     </section>
 
