@@ -298,7 +298,7 @@ if ($Lab -or $CleanupOnly) {
     function Get-PairCards([string]$html) {
         $m = [regex]::Match($html, '(?s)<section id="[^"]*HomePairSection"[^>]*>(.*?)</section>')
         if (-not $m.Success) { return @() }
-        return @(($m.Groups[1].Value -split '<div class="ks-home-pair-card">') | Select-Object -Skip 1)
+        return @(($m.Groups[1].Value -split '<div class="ks-home-pair-card"') | Select-Object -Skip 1)
     }
     function Get-Cta([hashtable]$map, [string]$k) { if (-not $map.ContainsKey($k)) { return '' }; return [regex]::Match($map[$k], '(?s)<div class="ks-home-hero-actions[^"]*">\s*<a [^>]*>.*?</a>').Value }
     function Get-Media([hashtable]$map, [string]$k) { if (-not $map.ContainsKey($k)) { return '' }; return [regex]::Match($map[$k], '<(a|div) [^>]*class="ks-home-hero-media"[^>]*>').Value }
@@ -377,7 +377,7 @@ if ($Lab -or $CleanupOnly) {
             $so = Split-Slides $old.Html
             Check ($old.Code -eq '200' -and $so.ContainsKey('KSBS01')) ('L20 senza vista: HOME 200 con le slide: ' + $old.Code)
             Check ((Get-Cta $so 'KSBS01').Contains('<span>Esplora il catalogo</span>') -and -not $old.Html.Contains('KSBS01 sotto') -and -not $old.Html.Contains('KSBS01 compra')) 'L21 senza vista: slide come prima (testo calcolato, nessun sottotitolo)'
-            Check ($so.ContainsKey('KSBS05') -and -not $old.Html.Contains('<div class="ks-home-pair-card">') -and -not $old.Html.Contains('KSBS12')) 'L22 senza vista: lettura vecchia, nessun riquadro'
+            Check ($so.ContainsKey('KSBS05') -and -not $old.Html.Contains('<div class="ks-home-pair-card"') -and -not $old.Html.Contains('KSBS12')) 'L22 senza vista: lettura vecchia, nessun riquadro'
             Check (-not $old.Html.Contains('banner-predefinito') -and -not $so.ContainsKey('KSBS08') -and -not $so.ContainsKey('KSBS09') -and -not $so.ContainsKey('KSBS16')) 'L24 senza vista: nessuna immagine predefinita, il banner senza file si salta come prima'
             $back = @(Invoke-Lab "SELECT CONCAT('VISTE=', COUNT(*)) AS v FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('vbannersito', 'ks_zz_vbannersito_off') AND TABLE_TYPE = 'VIEW' AND TABLE_NAME = 'vbannersito';")
             $again = Get-Home $BaseUrl 'home1-dopo.html'

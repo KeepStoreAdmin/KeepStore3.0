@@ -505,7 +505,7 @@
                                     <div class="swiper-slide">
                                         <%-- HOME-REDESIGN-2A: il banner e un annuncio gia completo, con il suo testo: l'immagine si mostra intera (nessun ritaglio, nessun velo)
                                              e il nostro testo sta accanto o sotto, mai sopra. width/height reali dal file, contro lo spostamento del layout. --%>
-                                        <div class="ks-home-hero-banner ks-home-hero-panel">
+                                        <div class="ks-home-hero-banner ks-home-hero-panel"<%# BannerIdAttribute(Eval("BannerId")) %>>
                                             <%-- HOME-HERO-ROTATION-1A: tutti i banner scorrono; un solo h1 e una sola immagine prioritaria (il primo banner),
                                                  link e immagini codificati negli attributi (un apostrofo nel Link del gestionale chiudeva l'attributo). --%>
                                             <%-- HOME-BANNER-TARGET-1A: il collegamento segue il gestionale (No Link = nessun collegamento, Link Esterno = nuova scheda);
@@ -590,7 +590,7 @@
             <div class="ks-home-pair-grid">
                 <asp:Repeater ID="rptPairBanners" runat="server" EnableViewState="false">
                     <ItemTemplate>
-                        <div class="ks-home-pair-card">
+                        <div class="ks-home-pair-card"<%# BannerIdAttribute(Eval("BannerId")) %>>
                             <%# BannerMediaOpenTag(Eval("LinkMode"), Eval("LinkUrl"), Eval("Caption"), "ks-home-pair-media") %>
                                 <img <%# PairImageSizeAttributes(Eval("Image")) %> loading="lazy" decoding="async" src='<%# SafeText(PairImageSrc(Eval("Image"))) %>' alt='<%# SafeText(Eval("Caption")) %>' />
                             <%# BannerMediaCloseTag(Eval("LinkMode")) %>
@@ -978,4 +978,5 @@
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20261206-carousel-keys1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-shopping-guide.js") & "?v=20261208-low-stock-text" %>"></script>
     <script src="<%= ThemeManager.Asset("js/home-default.js") & "?v=20261208-hero-rotation1a" %>"></script>
+    <script src="<%= ThemeManager.Asset("js/banner-click.js") & "?v=20261223-click1a" %>" data-endpoint="<%= ResolveUrl("~/banner-click.ashx") %>" defer></script>
 </asp:Content>

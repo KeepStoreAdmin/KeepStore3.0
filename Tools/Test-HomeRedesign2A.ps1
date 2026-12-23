@@ -55,7 +55,7 @@ function Test-Hero([string]$a) {
     $slide = [regex]::Match($hero, '(?s)<asp:Repeater ID="rptHeroSlides".*?</asp:Repeater>').Value
     # HOME-BANNER-TARGET-1A: il tag dell'immagine viene dal modo del link (a oppure div), calcolato nel code-behind.
     $link = [regex]::Match($slide, '<%# BannerMediaOpenTag\(Eval\("LinkMode"\), Eval\("LinkUrl"\), Eval\("Caption"\), "[^"]*ks-home-hero-media[^"]*"\) %>').Value
-    $panel = [regex]::Match($slide, '<div class="[^"]*ks-home-hero-banner[^"]*">').Value
+    $panel = [regex]::Match($slide, '<div class="[^"]*ks-home-hero-banner[^"]*"[^>]*>').Value  # SITE-BANNER-CLICK-1A: dopo la classe puo esserci data-ks-banner-id
     $actions = [regex]::Match($slide, '(?s)<div class="ks-home-hero-actions.*?</div>').Value
     return ($link -ne '' -and $link -notmatch 'position-absolute|top-0|start-0|img-style' -and $panel -ne '' -and $panel -notmatch 'hover-img|banner-image-product-4' -and
             $slide.Contains('<img <%# HeroImageSizeAttributes(Eval("Image")) %>') -and $slide -notmatch 'width="800"' -and
