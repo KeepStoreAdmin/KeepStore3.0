@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-PROFILO-CAMPI-1A — 23/12/2026 — GESTIONALE (campo in sola lettura nel profilo)
+
+- **Difetto:** con un campo del pulsante di contatto in stato 2 (visibile ma non abilitato) Modifica lo riaccendeva. Livello L, esecutore Opus 5.6 (non Fable 5.2: modello della sessione).
+- **Fatto:** `KeepStoreRepo` `master` `b90ad5b`, solo `frmCanaliSocial.vb`. All'apertura la maschera annota i campi che il profilo ha spento (anche da un riquadro o da `*`) e li tiene spenti; Salva scrive solo le colonne degli altri, una riga nuova prende i valori predefiniti della tabella; se non c'è nulla da scrivere dice «Nessuna modifica da salvare».
+- **Prove (solo LAB, rimesso identico):** 44 controlli nuovi, 33 rossi sulla base; banco intero 557/557; 8 mutazioni su 8. Il primo giro intero aveva 11 fallimenti, tutti del banco (profilo non riletto dopo la finta sola lettura, numero WhatsApp non valido lasciato dai casi precedenti), corretti nel banco.
+- **Revisioni:** ChatGPT Astra xhigh: STOP B circoscritto; accolti colonne bloccate mai scritte, esito senza scritture, validazione dei soli campi attivi; scartati guardia sul tasto del colore e rischio sui dati di prova. Opus 5.5 xhigh: accolti riquadri spenti e casi in più; rimandati `cmbAzienda` e `pnlCornice` (`GESTIONALE-CANALI-SOCIAL-PROFILO-RESTO-1A`).
+- **Gate di certezza:** PASS. **Limiti:** non provata sul database vero; non rilasciata.
+
 ## BANNER-UNICO-DATI-ZERO-1A — 21/12/2026 — DATABASE (tabella dei banner vuota, per ripartire da zero)
 
 - **Richiesta del PO:** «Prepara lo script per pulire i campi nella tabella, così parto tutto ex-novo». Dopo la pubblicazione del sito (i 5 file dei banner, copiati dal PO oggi) la HOME delle due aziende mostrava 8 slide vecchie con l'immagine neutra: i file erano stati tolti dal server, le righe no. Livello S, esecutore Opus 5.5.
