@@ -8,6 +8,15 @@
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh: accolti ripiego sulla prima azienda, griglia nascosta che ricompariva, messaggio che usciva da Prova, casi di prova più severi; scartati i cambi della tendina fatti dal programma e il messaggio di Salva senza azienda (non raggiungibili).
 - **Gate di certezza:** PASS. **Limiti:** nessun operatore reale ha oggi righe di profilo per questa maschera; non rilasciata. **Rimandati (opzionali):** Modifica resta accesa anche se il profilo blocca tutto; segni «i» dei campi nascosti; la guida non cita i blocchi.
 
+## GESTIONALE-ARTICOLI-F5-SOTTOGRUPPO-1A — 23/12/2026 — GESTIONALE (F5 su Sottogruppo nella scheda articolo)
+
+- **Richiesta PO:** «Sì, correggi F5 su Sottogruppo nella scheda articolo». Livello S, esecutore Opus 5.6.
+- **Causa:** `eSottogruppi2_TastoF5` filtrava per `IdPadre` sulla vista `vsottogruppi`, che non ha quella colonna (errore 1054): finestra vuota con «Lettura dell'elenco non riuscita».
+- **Fatto:** `KeepStoreRepo` `master` `29843b2`, solo `frmArticoli2.vb`, due righe: legge `vsottogruppi2`, la vista della maschera che apre; in Nuovo la tipologia e gia proposta, come per F5 su Gruppo.
+- **Prove (solo LAB, rimesso identico):** 9 casi col tasto F5 vero (elenco, Seleziona, Nuovo, Modifica, gruppo vuoto, chiusura senza scegliere, altri quattro F5): 5 rossi sulla base, tutti verdi dopo; 4 mutazioni su 4. Settori, Lista articoli 469/469 e Foto 59/59 come prima.
+- **Revisioni:** ChatGPT Astra high: due bloccanti chiusi con misure (258 sottogruppi su 258 nella vista, scelta conservata alla chiusura). Opus 5.5 high: SICURO.
+- **Gate di certezza:** PASS. **Limiti:** profilo della griglia sintetico; non rilasciata. **Rimandato:** proporre anche il gruppo in Nuovo (serve `frmSettori2`).
+
 ## GESTIONALE-BANNER-UNICO-DESIGN-TIME-1A — 23/12/2026 — GESTIONALE (Banner del sito in DESIGN TIME e stile B)
 
 - **Richiesta PO:** «Sì, Banner unico». Livello M, esecutore Opus 5.6.
