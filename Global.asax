@@ -75,9 +75,12 @@ End Sub
 Sub Application_Error(ByVal sender As Object, ByVal e As EventArgs)
     Try
         If Context Is Nothing OrElse Request Is Nothing OrElse Response Is Nothing Then Exit Sub
-        If Not String.Equals(Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase) Then Exit Sub
 
         Dim ex As Exception = Server.GetLastError()
+        ' SITE-ERROR-STATUS-1A: pagina o gestore inesistente = 404 vero con FileNotFound.htm (prima 200 o 302 da customErrors).
+        If KeepStoreErrorResponse.TryWrite(Context, ex) Then Exit Sub
+
+        If Not String.Equals(Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase) Then Exit Sub
         If Not IsViewStateMacError(ex) Then Exit Sub
 
         Server.ClearError()
