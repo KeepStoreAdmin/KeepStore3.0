@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-UTENTI-DB-1A — 23/12/2026 — DATABASE (anagrafica internazionale: campi nuovi, primo passo di cinque)
+
+- **Richiesta PO:** «Bozza approvata» (Clienti e Fornitori, anche fuori dall'Unione Europea) e «per i campi aggiunti, vanno anche inseriti nel database questi campi con un tuo script». Livello L, esecutore Fable 5.2. PR __PR__.
+- **Fatto:** `docs/UTENTI_INTERNAZIONALI_DB_SCRIPTS.md` (preflight, forward, routine, verify, rollback) e `Tools/Test-UtentiInternazionaliDb.ps1`: due tabelle uno a uno con cascata (`utentidettagli`, `utentiindirizzidettagli`), partita IVA 20 (`utenti`, `documenti`), CAP delle sedi 10, IBAN 34, nove routine di salvataggio con gli stessi nomi e parametri ma più larghi e in `utf8mb4_0900_ai_ci`, `LAST_INSERT_ID()` al posto di `max(id)`, due trigger che svuotano seconda riga e quartiere quando l'indirizzo cambia davvero.
+- **Fatti misurati (LAB):** `ControllaUtente` dà già oggi l'errore 1267 perché la collation dei parametri viene dal database: da qui la collation esplicita; ridichiarare una colonna senza set di caratteri su una tabella `latin1` dà 1846 o trasforma il testo non latino in «??»; un valore oltre misura dà 1406, mai un taglio.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: collation esplicita, firme invariate, `LAST_INSERT_ID()`, partita IVA 20 (non 28), trigger che ignorano gli spazi, prova dei permessi (chiave esterna e trigger, errore 1419) prima degli oggetti veri. Scartati con prova: la sede di un altro cliente come blocco (il sito controlla il proprietario, `App_Code/CheckoutAddressService.vb:128`). Gate di certezza: PASS.
+- **Prove:** test rosso senza gli script; LAB 38 controlli (parametri sbagliati senza scritture, salvataggi veri con le misure nuove e testo cinese e cirillico, trigger, cascata, ripresa a metà, rollback rifiutato e rollback identico alla partenza); 12 mutazioni sul testo e 3 eseguite sul LAB (trigger che conta gli spazi, chiave esterna senza cascata, due parametri invertiti), tutte rosse; LAB rimesso identico.
+- **Limiti:** **non eseguito su `taikun`**: si consegna al PO insieme al passo 3 (documenti e `Carrello_Documento`), perché da solo un CAP di sede oltre 6 caratteri verrebbe tagliato nell'ordine del sito. Non provabili sul LAB: privilegi reali di `ks_taikun`, log binario, corpi delle routine non leggibili, due salvataggi nello stesso istante. Nessun file del sito cambiato. Residuo NON AVVIATO: passi 2-5 (maschera, documenti, sconto extra, sub agente).
+
 ## SERVER-PUBLISH-CHECK-2A — 23/12/2026 — DOCS (pubblicazione su taikun: verifica, 9 immagini, file vecchi)
 
 - **Richiesta del PO (23/12/2026):** «Partiamo da: Pubblicazione: 24 lavori sono pronti ma non ancora sul server…». Lavoro esente dalla catena: sola lettura sul server, file copiati e cancellati dal PO, nessun codice del prodotto cambiato.
