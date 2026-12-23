@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-SETTORI-DESIGN-TIME-1A — 23/12/2026 — GESTIONALE (Settori in DESIGN TIME e stile B)
+
+- **Richiesta PO:** «Sì, rifai Settori». Livello M, esecutore Opus 5.6.
+- **Fatto:** `KeepStoreRepo` `master` `1fdc725`, solo `frmSettori2.vb` e `frmSettori2.designer.vb`: interfaccia tutta nel Designer, stile B, voci non abilitate segnate e contate, colonne larghe quanto titolo e testi. Query, salvataggi, controlli e permessi invariati. Cambia: Elimina spento finche la struttura e aperta (agiva sulla riga nascosta); la guida si apre solo su richiesta.
+- **Prove (solo LAB, rimesso identico):** banco Settori 959/959 sullo SHA unito, di cui 187 controlli di design (sulla base 156, 84 rossi); 6 mutazioni su 6; gli altri 12 banchi come prima (Banner unico con i 12 fallimenti gia noti; in Canali social rossi solo i 21 casi nuovi di un lavoro in corso, i 557 precedenti passano). Un primo giro e stato scartato e rifatto: disco C: pieno.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 high: accolti clic veri nel banco, regola unica 0 o NULL, guida senza segnaposto, colonne solo allargate; di Elimina con la struttura aperta accolto il solo tasto; scartati KeyPreview e F4 (gia nel modello comune); rimandato Esc in una cella in modifica.
+- **Gate di certezza:** PASS. **Limiti:** profilo vero delle colonne e apertura in Visual Studio non provati; non rilasciata. **Trovato fuori perimetro:** F5 su Sottogruppo nella scheda articolo (`frmArticoli2.vb:2742`) filtra `vsottogruppi` per `IdPadre`, che la vista non ha (errore 1054 sul LAB).
+
 ## GESTIONALE-CANALI-SOCIAL-PROFILO-CAMPI-1A — 23/12/2026 — GESTIONALE (campo in sola lettura nel profilo)
 
 - **Difetto:** con un campo del pulsante di contatto in stato 2 (visibile ma non abilitato) Modifica lo riaccendeva. Livello L, esecutore Opus 5.6 (non Fable 5.2: modello della sessione).
