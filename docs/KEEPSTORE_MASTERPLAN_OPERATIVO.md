@@ -8,6 +8,14 @@
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh: accolti ripiego sulla prima azienda, griglia nascosta che ricompariva, messaggio che usciva da Prova, casi di prova più severi; scartati i cambi della tendina fatti dal programma e il messaggio di Salva senza azienda (non raggiungibili).
 - **Gate di certezza:** PASS. **Limiti:** nessun operatore reale ha oggi righe di profilo per questa maschera; non rilasciata. **Rimandati (opzionali):** Modifica resta accesa anche se il profilo blocca tutto; segni «i» dei campi nascosti; la guida non cita i blocchi.
 
+## GESTIONALE-SETTORI-NUOVO-GRUPPO-1A — 23/12/2026 — GESTIONALE (Nuovo sottogruppo: gruppo gia proposto)
+
+- **Richiesta PO:** «Sì, proponi il gruppo». Livello S, esecutore Opus 5.6.
+- **Fatto:** `KeepStoreRepo` `master` `3213893`, `frmSettori2.vb` e una riga di `frmArticoli2.vb`: la riga nuova nasce col gruppo della scheda. Se la tipologia indicata non e quella del gruppo, Salva avvisa e chiede conferma (prima, in Modifica, diceva «Dati salvati» senza salvare la tipologia).
+- **Prove (solo LAB, rimesso identico):** 5 casi nuovi con F5 e Nuovo veri, valori letti dal database: 3 rossi sulla base, tutti verdi dopo; 4 mutazioni su 4. Settori, Lista articoli e Foto come prima.
+- **Revisioni:** ChatGPT Astra high: scartata la mia idea di svuotare il gruppo con gli eventi della griglia (dal menu toglieva una scelta valida). Opus 5.5 high: controllo al Salva, accolto; lo voleva bloccante, tenuto superabile come la categoria diversa.
+- **Gate di certezza:** PASS. **Limiti:** valori scritti nella griglia dal banco, non scelti col mouse dalla tendina; profilo della griglia sintetico; non rilasciata. **Rimandato:** il controllo «maggiore di 0» sugli altri tre valori proposti.
+
 ## GESTIONALE-ARTICOLI-F5-SOTTOGRUPPO-1A — 23/12/2026 — GESTIONALE (F5 su Sottogruppo nella scheda articolo)
 
 - **Richiesta PO:** «Sì, correggi F5 su Sottogruppo nella scheda articolo». Livello S, esecutore Opus 5.6.
