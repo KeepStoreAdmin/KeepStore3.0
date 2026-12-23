@@ -205,8 +205,21 @@ if ($Lab -or $CleanupOnly) {
     }
     $guard = "SET @ks_s = IF(@@server_uuid = '1167ebae-d0c0-11f1-b348-9c7bef540c10' AND DATABASE() = 'keepstore_regorder_lab_20261025', 'SELECT 1 AS lab_ok', 'SELECT 1 FROM ks_stop_non_e_il_lab'); PREPARE ks_st FROM @ks_s; EXECUTE ks_st; DEALLOCATE PREPARE ks_st; "
     $cleanup = $guard + 'DELETE FROM bannerv2_click WHERE BannerId BETWEEN 900321 AND 900340; DELETE FROM bannerv2 WHERE ID BETWEEN 900321 AND 900340;'
+    # SITE-BANNER-TEST-AUTOINC-1A: gli ID espliciti dei banner di prova alzano l'AUTO_INCREMENT di bannerv2 e la DELETE non lo
+    # riporta indietro (il LAB restava a 900326). Si legge il contatore prima di scrivere e la pulizia lo rimette; senza un valore
+    # letto (solo pulizia, o contatore gia alzato da un giro interrotto) si rimette MAX(ID)+1. InnoDB non scende mai sotto MAX(ID)+1.
+    function Get-AutoIncrement {
+        $out = Invoke-Lab "SET SESSION information_schema_stats_expiry = 0; SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bannerv2';"
+        $v = @($out | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^\d+$' })
+        if ($v.Count -eq 1) { return [long]$v[0] }
+        return [long]0
+    }
+    function Get-RestoreSql([long]$value) {
+        if ($value -gt 0 -and $value -lt 900301) { return (' ALTER TABLE bannerv2 AUTO_INCREMENT = ' + $value + ';') }
+        return " SET @ks_next = (SELECT COALESCE(MAX(ID), 0) + 1 FROM bannerv2); SET @ks_s = CONCAT('ALTER TABLE bannerv2 AUTO_INCREMENT = ', @ks_next); PREPARE ks_st FROM @ks_s; EXECUTE ks_st; DEALLOCATE PREPARE ks_st;"
+    }
     if ($CleanupOnly) {
-        $null = Invoke-Lab $cleanup -Write
+        $null = Invoke-Lab ($cleanup + (Get-RestoreSql 0)) -Write
         Write-Output 'SITE_BANNER_CLICK_CLEANUP_DONE'
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
         exit 0
@@ -228,6 +241,7 @@ if ($Lab -or $CleanupOnly) {
     $taikunOrigin = $BaseUrl.TrimEnd('/')
     $webaffareOrigin = $SecondUrl.TrimEnd('/')
     $same = @{ 'Origin' = $taikunOrigin; 'Sec-Fetch-Site' = 'same-origin' }
+    [long]$savedAi = Get-AutoIncrement
     try {
         $ins = New-Object System.Collections.Generic.List[string]
         foreach ($x in $fixtures) { $ins.Add(("({0}, {1}, {2}, {3}, '{4}', '$img', NULL, NULL, 'articoli.aspx?q=ksck', '_parent', {5}, NULL, NULL)" -f $x)) }
@@ -299,9 +313,14 @@ if ($Lab -or $CleanupOnly) {
         }
     }
     finally {
-        $null = Invoke-Lab $cleanup -Write
+        $null = Invoke-Lab ($cleanup + (Get-RestoreSql $savedAi)) -Write
+        $afterAi = Get-AutoIncrement
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
+}
+
+if ($Lab -and -not $CleanupOnly -and $savedAi -gt 0 -and $savedAi -lt 900301) {
+    Check ($afterAi -eq $savedAi) ('L99 contatore di bannerv2 rimesso: prima ' + $savedAi + ', dopo ' + $afterAi)
 }
 
 if ($failures.Count -gt 0) {
