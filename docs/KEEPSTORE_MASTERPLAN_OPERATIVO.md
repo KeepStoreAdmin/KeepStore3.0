@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CANALI-SOCIAL-PROFILO-RESTO-1A — 23/12/2026 — GESTIONALE (azienda, griglia e testi nascosti nel profilo)
+
+- **Richiesta PO:** «Sì, correggili» (gli altri tre difetti dei permessi in Canali social). Livello L, esecutore Opus 5.6 (non Fable 5.2: modello della sessione).
+- **Fatto:** `KeepStoreRepo` `master` `b84ba9b`, solo `frmCanaliSocial.vb`. Azienda bloccata: tendina sempre spenta, mai un'altra azienda al posto di quella di lavoro, e se la lettura fallisce il testo dice di riaprire la maschera. Griglia bloccata, anche da un suo riquadro o da `*`: spenta in Modifica, niente Nuovo ed Elimina, Salva non tocca i canali; nascosta: non ricompare più dopo la lettura, niente Esporta e Prova. Invito e orari nascosti: segnaposto nell'anteprima, fuori dal riepilogo; messaggio nascosto fuori dal collegamento di Prova; la riga `*` vale come in `ApplicaPermessiForm`.
+- **Prove (solo LAB, rimesso identico):** banco intero 637/637; 80 controlli nuovi, 56 rossi sulla base; 12 mutazioni su 12. Dopo il riallineamento a `1fdc725` (solo Settori) file identico a quello provato e compilazione senza errori.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh: accolti ripiego sulla prima azienda, griglia nascosta che ricompariva, messaggio che usciva da Prova, casi di prova più severi; scartati i cambi della tendina fatti dal programma e il messaggio di Salva senza azienda (non raggiungibili).
+- **Gate di certezza:** PASS. **Limiti:** nessun operatore reale ha oggi righe di profilo per questa maschera; non rilasciata. **Rimandati (opzionali):** Modifica resta accesa anche se il profilo blocca tutto; segni «i» dei campi nascosti; la guida non cita i blocchi.
+
 ## GESTIONALE-SETTORI-DESIGN-TIME-1A — 23/12/2026 — GESTIONALE (Settori in DESIGN TIME e stile B)
 
 - **Richiesta PO:** «Sì, rifai Settori». Livello M, esecutore Opus 5.6.
