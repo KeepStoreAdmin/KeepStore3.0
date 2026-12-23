@@ -8,6 +8,14 @@
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh: accolti ripiego sulla prima azienda, griglia nascosta che ricompariva, messaggio che usciva da Prova, casi di prova più severi; scartati i cambi della tendina fatti dal programma e il messaggio di Salva senza azienda (non raggiungibili).
 - **Gate di certezza:** PASS. **Limiti:** nessun operatore reale ha oggi righe di profilo per questa maschera; non rilasciata. **Rimandati (opzionali):** Modifica resta accesa anche se il profilo blocca tutto; segni «i» dei campi nascosti; la guida non cita i blocchi.
 
+## GESTIONALE-BANNER-UNICO-DESIGN-TIME-1A — 23/12/2026 — GESTIONALE (Banner del sito in DESIGN TIME e stile B)
+
+- **Richiesta PO:** «Sì, Banner unico». Livello M, esecutore Opus 5.6.
+- **Fatto:** `KeepStoreRepo` `master` `eb30422`, solo `frmBannerV2.vb` e `frmBannerV2.Designer.vb`: interfaccia tutta nel Designer, stile B, parti morte tolte (schede, griglia Pubblicita nascosta). Query, salvataggi, FTP e permessi invariati. Cambia: i banner che oggi non si vedono sono in rosso scuro (prima grigio); dettaglio in nero anche in consultazione; la mappa nascosta dal profilo resta nascosta.
+- **Prove (solo LAB, rimesso identico):** 170 controlli di design (55 falliti sulla base) e 639 di prima, tutti PASS; 6 mutazioni su 6; gli altri 12 banchi come prima (Banner unico: 9 fallimenti gia noti, prima 12: i 3 in meno erano della griglia Pubblicita tolta).
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 high: accolti cornici riaccese coi profili, mappa ridisposta per i 10 punti, banco che si ferma se la riga non e selezionata; i punti aperti del revisore chiusi con misure.
+- **Gate di certezza:** PASS. **Limiti:** 125%, 150% e apertura in Visual Studio non provati; non rilasciata. **Da sapere:** «visibili sul sito» conta i banner attivi oggi, anche quelli oltre il numero che il sito mostra (invariato).
+
 ## GESTIONALE-SETTORI-DESIGN-TIME-1A — 23/12/2026 — GESTIONALE (Settori in DESIGN TIME e stile B)
 
 - **Richiesta PO:** «Sì, rifai Settori». Livello M, esecutore Opus 5.6.
