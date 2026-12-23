@@ -8,6 +8,13 @@
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh: accolti ripiego sulla prima azienda, griglia nascosta che ricompariva, messaggio che usciva da Prova, casi di prova più severi; scartati i cambi della tendina fatti dal programma e il messaggio di Salva senza azienda (non raggiungibili).
 - **Gate di certezza:** PASS. **Limiti:** nessun operatore reale ha oggi righe di profilo per questa maschera; non rilasciata. **Rimandati (opzionali):** Modifica resta accesa anche se il profilo blocca tutto; segni «i» dei campi nascosti; la guida non cita i blocchi.
 
+## GESTIONALE-REGOLA-BOZZE-1A — 23/12/2026 — DOCS (bozze controllate, elenco e scheda, riquadri)
+
+- **Richiesta PO:** tasti sbagliati nella bozza di Clienti e Fornitori, «Risolvi per non farlo più accadere»; la schermata delle sedi diventa la regola al posto del vecchio inserimento; sezioni visibili in Anagrafica.
+- **Fatto:** punti 26, 27 e 28 della sezione 7 di `docs/KEEPSTORE_GESTIONALE_SCHERMATE.md` e `Tools/gestionale_bozza_kit.py`. Solo documenti e uno strumento: revisioni non richieste, nessuna maschera cambiata.
+- **Prova:** il controllo boccia la quarta bozza, quella coi tasti sbagliati (110 errori), e promuove la sesta.
+- **Limiti:** controlla tasti e colori, non la disposizione. La bozza aspetta l'approvazione del PO; nessun codice del gestionale prima della catena di revisione.
+
 ## GESTIONALE-REGOLA-INFO-CAMPI-1A — 23/12/2026 — DOCS (la «i» sui campi e i nomi interi)
 
 - **Richiesta PO:** la «i» sui campi importanti «deve diventare una regola»; i nomi dei campi mai tagliati e in italiano corretto.
