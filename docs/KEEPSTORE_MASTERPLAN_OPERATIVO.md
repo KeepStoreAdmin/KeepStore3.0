@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SERVER-PUBLISH-CHECK-2A — 23/12/2026 — DOCS (pubblicazione su taikun: verifica, 9 immagini, file vecchi)
+
+- **Richiesta del PO (23/12/2026):** «Partiamo da: Pubblicazione: 24 lavori sono pronti ma non ancora sul server…». Lavoro esente dalla catena: sola lettura sul server, file copiati e cancellati dal PO, nessun codice del prodotto cambiato.
+- **Fatto:** inventario per impronta (script in sola lettura fuori dal repository) della cartella di www.taikun.it confrontato con la stable `b6f5c2b1`: 1.345 file uguali, quindi il codice dei 24 lavori era gia sul server; mancavano 9 immagini (icecat e icone dei contatti, 404 sul sito), copiate dal PO; 67 file tolti dal progetto e rimasti sul server cancellati dal PO con copia di sicurezza.
+- **Prove:** dopo la copia le immagini rispondono 200; le pagine cancellate mostrano «Pagina non trovata»; HOME e catalogo 200.
+- **Limiti:** solo taikun; database non verificato (`EXECUTE` su `BannerSitoClick` da controllare con un click). Le pagine inesistenti rispondono con stato 200 invece di 404 (soft 404), da correggere a parte. CONSEGNA SERVER: il PO copia, Claude non scrive sul server.
+
 ## GESTIONALE-CANALI-SOCIAL-PROFILO-RESTO-1A — 23/12/2026 — GESTIONALE (azienda, griglia e testi nascosti nel profilo)
 
 - **Richiesta PO:** «Sì, correggili» (gli altri tre difetti dei permessi in Canali social). Livello L, esecutore Opus 5.6 (non Fable 5.2: modello della sessione).
