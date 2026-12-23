@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-ERROR-STATUS-1A — 23/12/2026 — RUNTIME (pagine inesistenti con 404 vero)
+
+- **Richiesta del PO (23/12/2026):** «Sì, correggi» (pagine inesistenti che rispondono 200 invece di 404, trovate con la pubblicazione su taikun). Livello M, esecutore Opus 5.5.
+- **Causa:** `customErrors` con `redirectMode="ResponseRewrite"` verso `FileNotFound.htm` statico: stato 200 in produzione (302 sul LAB) per ogni `.aspx`/`.ashx` inesistente.
+- **Fatto:** `Application_Error` chiama `KeepStoreErrorResponse.TryWrite` (nuovo, `App_Code`): solo `HttpException` 404, solo con `IsCustomErrorEnabled`, mai con le intestazioni già inviate; `ClearError`, 404, nessuna `Location`, corpo di `FileNotFound.htm`, nessun corpo per HEAD. Ramo ViewState MAC invariato.
+- **Prove:** `Tools/Test-SiteErrorStatus.ps1` rosso prima (13 su 18 controlli del sorgente; LAB sulla stable: 302 verso `FileNotFound.htm`), poi PASS 26 senza LAB e PASS 41 con `-Lab` (404 per `.aspx`/`.ashx` inesistenti e HEAD, nessuna `Location`, niente gzip, noindex; HOME 200, articolo inesistente 404, pagina ritirata 410, statico 404, errore interno e richiesta non valida non diventano 404); 6 mutazioni rosse su 6. LAB rimesso alla stable dopo la prova.
+- **Revisioni:** ChatGPT Astra xhigh: STOP B sulla gestione di tutti i codici; accolti solo 404, guardia sulle intestazioni inviate, nessuna `Location`; scartato il rischio sui webhook (nessun gestore imposta lo stato e lancia un 404). Opus 5.5 high: accolti `ClearError` che toglie l'evento 1309 per i non-404 (quindi solo 404), `HeadersWritten`, `RedirectLocation`, `SuppressFormsAuthenticationRedirect`.
+- **Gate di certezza:** PASS. **Limiti:** 403, 400 e 500 restano 200/302 (secondo passo con il registro preservato); `web.config` di produzione non letto, si misura dopo la copia del PO. CONSEGNA SERVER: il PO copia.
+
 ## SITE-HTML-WISHLIST-EBAY-RETIRE-1A — 23/12/2026 — SOURCE (il sito non usa piu i campi HTML wishlist, HTML eBay e ConOfferta)
 
 - **Richiesta PO (23/12/2026):** «i campi HTML wishlist e Codice HTML ebay puoi toglierli non li uso più […] controlla sempre prima»; su `ConOfferta`: «puoi anche toglierlo mai utilizzato». Livello L (accesso e registrazione), esecutore Fable 5.2. PR [#983](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/983). Il database non e toccato.
