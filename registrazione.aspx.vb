@@ -729,6 +729,8 @@ Partial Class registrazione
             cmd.Parameters.AddWithValue("?parMagazziniID", Me.Session("MagazzinoDefault"))
             cmd.Parameters.AddWithValue("?paridEsenzioneIva", "-1")
             cmd.Parameters.AddWithValue("?parinfoNote", Me.TextBoxNote.Text.ToUpper.Trim)
+            ' SITE-HTML-WISHLIST-EBAY-RETIRE-1A: i due parametri HTML qui sotto sono campi ritirati (PO 23/12/2026). Restano, a valore fisso,
+            ' finche la firma della routine li dichiara: toglierli qui senza cambiare la routine ferma la registrazione.
             cmd.Parameters.AddWithValue("?pargenera_html_mail", "0")
             cmd.Parameters.AddWithValue("?parNewsLetter", "1")
             cmd.Parameters.AddWithValue("?pargenera_html_ebay", "0")
@@ -882,6 +884,7 @@ Partial Class registrazione
             cmd.CommandText = "Newutentirapporto"
             cmd.Parameters.AddWithValue("?parUtenteId", utenteId)
             cmd.Parameters.AddWithValue("?parExtra", dbNull.value)
+            ' SITE-HTML-WISHLIST-EBAY-RETIRE-1A: campo ritirato; il parametro resta finche la firma della routine lo dichiara.
             cmd.Parameters.AddWithValue("?parConOfferta", dbNull.value)
             cmd.Parameters.AddWithValue("?parSettore", dbNull.value)
             cmd.Parameters.AddWithValue("?parFido", dbNull.value)

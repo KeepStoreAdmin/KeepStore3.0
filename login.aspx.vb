@@ -351,9 +351,6 @@ Partial Class Login
                         Session("UtentiTipoId") = dr.Item("utentitipoid")
                         Session("AuthenticatedAziendaID") = accountCompanyId
 
-                        'Indica se l'utente può o meno creare l'html per le promo mailing
-                        Session("genera_html_mail") = dr.Item("genera_html_mail")
-
                         Session("Listino") = authenticatedPriceListId
                         Session("listino") = authenticatedPriceListId
                         Dim masterPage As PageMaster = TryCast(Me.Master, PageMaster)

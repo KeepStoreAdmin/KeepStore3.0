@@ -404,7 +404,7 @@ Partial Class PageMaster
         Dim authenticationKeys As String() = {
             "LoginId", "LoginID", "LoginEmail", "LoginNomeCognome", "LoginUltimoAccesso", "Login_User",
             "UtentiId", "UtentiID", "UtentiTipoId", "AuthenticatedAziendaID",
-            "AbilitaListino", "genera_html_mail", "Iva_Utente", "DescrizioneEsenzioneIva",
+            "AbilitaListino", "Iva_Utente", "DescrizioneEsenzioneIva",
             "IdEsenzioneIva", "AbilitatoIvaReverseCharge", "DataPassword", "IvaTipo", "Iva_Vettori"
         }
         For Each key As String In authenticationKeys
@@ -700,7 +700,6 @@ Partial Class PageMaster
         Me.Session("LoginEmail") = profile.Email
         Me.Session("LoginNomeCognome") = profile.DisplayName
         If Not IsDBNull(profile.LastAccess) Then Me.Session("LoginUltimoAccesso") = profile.LastAccess
-        Me.Session("genera_html_mail") = profile.MailHtml
         Me.Session("DataPassword") = profile.PasswordDate
         Me.Session("CanOrder") = If(IsDBNull(profile.CanOrder), CType(1, Object), profile.CanOrder)
         KeepStoreStaySignedInWeb.MarkRestored(current)
@@ -2017,7 +2016,6 @@ End Function
                 Me.Session("UtentiID") = dr.Item("utentiid")
                 Me.Session("UtentiTipoId") = dr.Item("utentitipoid")
                 Me.Session("AuthenticatedAziendaID") = dr.Item("AziendeID")
-                Me.Session("genera_html_mail") = dr.Item("genera_html_mail")
 
                 Me.Session("Listino") = dr.Item("listino")
                 Me.Session("listino") = dr.Item("listino")

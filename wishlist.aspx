@@ -95,12 +95,6 @@
                         Text="Aggiungi selezionati al carrello"
                         OnClick="Selezione_Multipla_Click" />
 
-                    <% If Convert.ToString(Session("genera_html_mail")) = "1" Then%>
-                        <asp:LinkButton ID="LB_crea_html" runat="server" CssClass="tf-btn btn-gray" CausesValidation="false">
-                            <span class="text-white">Crea HTML</span>
-                        </asp:LinkButton>
-                    <% End If %>
-
                 </div>
             </div>
 

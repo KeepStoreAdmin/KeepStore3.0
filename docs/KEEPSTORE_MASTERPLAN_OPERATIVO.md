@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-HTML-WISHLIST-EBAY-RETIRE-1A — 23/12/2026 — SOURCE (il sito non usa piu i campi HTML wishlist, HTML eBay e ConOfferta)
+
+- **Richiesta PO (23/12/2026):** «i campi HTML wishlist e Codice HTML ebay puoi toglierli non li uso più […] controlla sempre prima»; su `ConOfferta`: «puoi anche toglierlo mai utilizzato». Livello L (accesso e registrazione), esecutore Fable 5.2. Il database non e toccato.
+- **Fatto:** accesso, modulo di accesso della master e ripresa «Resta collegato» non leggono piu `genera_html_mail`; la chiave di sessione esce dai due elenchi; il tasto «Crea HTML» della wishlist sparisce (portava a una pagina inesistente). La registrazione non cambia: i tre parametri restano a valore fisso finche le routine li dichiarano.
+- **Fatti misurati (LAB, MySQL 8.4.13):** `vlogin` nomina il campo; cancellata la colonna, OGNI lettura della vista da l'errore 1356 e la routine che la scrive 1054; il connettore del sito rifiuta un parametro dichiarato e non passato, e dopo un cambio di firma sbaglia fino al riavvio. `genera_html_mail=1` su 29 utenti di 15.994.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: prova sulla vista ridotta, sonde protette nel test, ordine di copia dei file, routine da non rigenerare, versione minima del sito. Smentiti con prova: blocco sul biglietto di rinnovo (l'elenco e un filtro) e lettori per posizione (nessuno). Gate di certezza PASS.
+- **Prove:** `Tools/Test-HtmlWishlistEbayRetire.ps1` rosso sulla stable (20 errori, 4 di comportamento), verde dopo con la colonna presente e assente (modulo vero compilato due volte), 9 mutazioni bocciate; precompilazione PASS; test correlati senza fallimenti nuovi.
+- **Limiti e ordine obbligato:** **le colonne non si cancellano prima che questo lavoro sia pubblicato su ogni sito**, altrimenti accesso e registrazione si fermano; poi il gestionale, viste e routine, e solo alla fine le colonne ([contratto e ordine di copia](decisioni/SITE-HTML-WISHLIST-EBAY-RETIRE-1A.md)). CONSEGNA SERVER SOSPESA.
+
 ## GESTIONALE-UTENTI-DB-1A — 23/12/2026 — DATABASE (anagrafica internazionale: campi nuovi, primo passo di cinque)
 
 - **Richiesta PO:** «Bozza approvata» (Clienti e Fornitori, anche fuori dall'Unione Europea) e «per i campi aggiunti, vanno anche inseriti nel database questi campi con un tuo script». Livello L, esecutore Fable 5.2. PR [#982](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/982).

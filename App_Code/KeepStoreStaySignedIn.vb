@@ -64,7 +64,6 @@ Public NotInheritable Class StaySignedInProfile
     Public Property DisplayName As Object
     Public Property LastAccess As Object
     Public Property PriceListEnabled As Integer
-    Public Property MailHtml As Object
     Public Property PasswordDate As Object
     Public Property CanOrder As Object
 End Class
@@ -291,7 +290,7 @@ Public NotInheritable Class KeepStoreStaySignedIn
         Try
             Using connection As New MySqlConnection(connectionString)
                 connection.Open()
-                Const sql As String = "SELECT DISTINCT email, CognomeNome, UltimoAccesso, COALESCE(AbilitaListino,0), genera_html_mail, DataPassword, CanOrder FROM vlogin " &
+                Const sql As String = "SELECT DISTINCT email, CognomeNome, UltimoAccesso, COALESCE(AbilitaListino,0), DataPassword, CanOrder FROM vlogin " &
                                       "WHERE id=?loginId AND AziendeId=?aziendaId AND UtentiId=?utentiId AND Abilitato=1 AND UtentiAbilitato=1 LIMIT 2"
                 Using command As New MySqlCommand(sql, connection)
                     command.Parameters.Add("?loginId", MySqlDbType.Int32).Value = loginId
@@ -304,9 +303,8 @@ Public NotInheritable Class KeepStoreStaySignedIn
                         profile.DisplayName = reader(1)
                         profile.LastAccess = reader(2)
                         profile.PriceListEnabled = Convert.ToInt32(reader(3), CultureInfo.InvariantCulture)
-                        profile.MailHtml = reader(4)
-                        profile.PasswordDate = reader(5)
-                        profile.CanOrder = reader(6)
+                        profile.PasswordDate = reader(4)
+                        profile.CanOrder = reader(5)
                         If reader.Read() Then Return Nothing
                         Return profile
                     End Using

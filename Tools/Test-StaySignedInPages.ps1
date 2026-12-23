@@ -97,7 +97,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     $done = Get-Block $m 'Private Sub CompleteDeviceRestore(' 'End Sub'
     if ($done -notmatch 'If CurrentLoginIdSafe\(\) <> account\.LoginId OrElse\s+StorefrontCommercialIsolationPolicy\.PositiveInteger\(Session\("AuthenticatedAziendaID"\)\) <> companyId OrElse\s+StorefrontCommercialIsolationPolicy\.PositiveInteger\(Session\("UtentiId"\)\) <> account\.UtentiId Then\s+AbortDeviceRestore\(companyId, True\)') { $fail.Add('S10 controllo di accesso, azienda e utente') }
     if ($done -notmatch 'If profile Is Nothing Then\s+AbortDeviceRestore\(companyId, True\)') { $fail.Add('S10 profilo assente') }
-    foreach ($key in 'AbilitaListino', 'LoginEmail', 'LoginNomeCognome', 'LoginUltimoAccesso', 'genera_html_mail', 'DataPassword', 'CanOrder') {
+    foreach ($key in 'AbilitaListino', 'LoginEmail', 'LoginNomeCognome', 'LoginUltimoAccesso', 'DataPassword', 'CanOrder') {
         if ($done -notmatch ('Me\.Session\("' + $key + '"\) = ')) { $fail.Add('S10 chiave di sessione mancante: ' + $key) }
     }
     $iMark = $done.IndexOf('KeepStoreStaySignedInWeb.MarkRestored(current)'); $iAudit = $done.IndexOf('LoginAccessAuditRecorder.TryRecordSuccessfulLogin(current, account.LoginId)'); $iCart = $done.IndexOf('AggiornaDati()'); $iLast = $done.IndexOf('Me.Session("LoginUltimoAccesso")')

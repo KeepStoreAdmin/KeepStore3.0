@@ -626,10 +626,6 @@ End Sub
         End Try
     End Sub
 
-    Protected Sub LB_crea_html_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles LB_crea_html.Click
-        Response.Redirect("mail_html_entropic.aspx?mod=1")
-    End Sub
-
     ' STEP 5 - State change only via POST (anti-CSRF + hardening)
     Private Function IsPostRequest() As Boolean
         Return String.Equals(Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase)

@@ -50,7 +50,7 @@ Public NotInheritable Class KeepStoreSignInSessionRenew
 
     ' Valori che l'accesso scrive e la rivalidazione della master non idrata, piu i due messaggi dell'unione del carrello.
     Private Shared ReadOnly AllowedExtraKeys As String() = {
-        "AbilitaListino", "LoginEmail", "LoginNomeCognome", "LoginUltimoAccesso", "genera_html_mail",
+        "AbilitaListino", "LoginEmail", "LoginNomeCognome", "LoginUltimoAccesso",
         "DataPassword", "CanOrder", "ScadenzaPassword", "CartPriceRevalidationMessage", "CartPriceRevalidationChanged"}
 
     Private Shared ReadOnly PendingLock As New Object()

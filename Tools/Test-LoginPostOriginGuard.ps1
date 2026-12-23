@@ -201,7 +201,7 @@ Public Class FakeReader
                 Case "ivatipo" : Return 2
                 Case "idesenzioneiva","valoreesenzioneiva" : Return -1
                 Case "descrizioneesenzioneiva" : Return ""
-                Case "abilitatoivareversecharge","genera_html_mail","scadenzapassword" : Return 0
+                Case "abilitatoivareversecharge","scadenzapassword" : Return 0
                 Case Else : Return 1
             End Select
         End Get
