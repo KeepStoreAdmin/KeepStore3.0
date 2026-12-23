@@ -3561,6 +3561,41 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
         ApplyCartReadAvailabilityUi()
     End Sub
 
+    ' SITE-BANNER-CART-1A (progetto BANNER-UNICO-1A): messaggio di servizio del carrello (posizione 6), solo al primo passo, anche a
+    ' carrello vuoto; mai in spedizione e pagamento, riepilogo e carrello non consultabile. Si legge per ultimo, in fondo a
+    ' Page_PreRenderComplete, quando passo e stato del carrello sono definitivi. Un errore resta nel registro (solo il tipo) e il
+    ' cliente vede il carrello senza banner.
+    Private Sub BindCartBanner()
+        litCartBanner.Text = String.Empty
+        phCartBanner.Visible = False
+        If _cartReadUnavailable OrElse IsCheckoutStepVisible() Then Return
+        If Response.IsRequestBeingRedirected OrElse Response.StatusCode <> 200 Then Return
+        Dim companyId As Integer = GetSessionInt("AziendaID", 0)
+        If companyId <= 0 Then Return
+        Try
+            Dim html As String
+            Using connection As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+                html = StorefrontCartBanner.ReadHtml(connection, companyId, AddressOf IsCartBannerOwnHost)
+            End Using
+            If String.IsNullOrEmpty(html) Then Return
+            litCartBanner.Text = html
+            phCartBanner.Visible = True
+        Catch ex As Exception
+            Try
+                Dim errorType As String = ex.GetType().Name
+                Dim mysqlError As MySqlException = TryCast(ex, MySqlException)
+                If mysqlError IsNot Nothing Then errorType &= "; number=" & mysqlError.Number.ToString(CultureInfo.InvariantCulture)
+                KeepStoreLog.Error("cart-banner", "Cart banner read failed. errorType=" & errorType & ".", Nothing, HttpContext.Current)
+            Catch
+            End Try
+        End Try
+    End Sub
+
+    Private Shared Function IsCartBannerOwnHost(ByVal host As String) As Boolean
+        Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
+        Return tenant IsNot Nothing AndAlso StorefrontCanonicalHostPolicy.IsRequestHostAllowed(tenant, host, False)
+    End Function
+
     Private Sub ApplyCartReadAvailabilityUi()
         Dim cartRead As CartAuthoritativeReadModel = CartAuthoritativeReadModel.GetCurrent(HttpContext.Current)
         Dim readUnavailable As Boolean = cartRead Is Nothing OrElse Not cartRead.HasOwner OrElse Not cartRead.LoadSucceeded
@@ -4984,6 +5019,7 @@ AddOrReplaceMeta(Me.Page, "robots", "noindex, nofollow")
         Session(OrderInventoryAvailabilityService.SessionLineKeysKey) = Nothing
         ' Reassert after child PreRender and address-editor UI can change controls.
         ApplyCartReadAvailabilityUi()
+        BindCartBanner()
     End Sub
 
     'Restituisce 1, se il controllo Ã¨ andato a buon fine, altrimenti 0
