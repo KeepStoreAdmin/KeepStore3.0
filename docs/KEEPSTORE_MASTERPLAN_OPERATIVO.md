@@ -8,6 +8,12 @@
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh: accolti ripiego sulla prima azienda, griglia nascosta che ricompariva, messaggio che usciva da Prova, casi di prova più severi; scartati i cambi della tendina fatti dal programma e il messaggio di Salva senza azienda (non raggiungibili).
 - **Gate di certezza:** PASS. **Limiti:** nessun operatore reale ha oggi righe di profilo per questa maschera; non rilasciata. **Rimandati (opzionali):** Modifica resta accesa anche se il profilo blocca tutto; segni «i» dei campi nascosti; la guida non cita i blocchi.
 
+## GESTIONALE-REGOLA-INFO-CAMPI-1A — 23/12/2026 — DOCS (la «i» sui campi e i nomi interi)
+
+- **Richiesta PO:** la «i» sui campi importanti «deve diventare una regola»; i nomi dei campi mai tagliati e in italiano corretto.
+- **Fatto:** punto 25 della sezione 7 di `docs/KEEPSTORE_GESTIONALE_SCHERMATE.md`. Solo documenti: revisioni non richieste, nessuna maschera cambiata.
+- **Limite:** le maschere già rifatte si adeguano al prossimo intervento.
+
 ## GESTIONALE-SETTORI-NUOVO-GRUPPO-1A — 23/12/2026 — GESTIONALE (Nuovo sottogruppo: gruppo gia proposto)
 
 - **Richiesta PO:** «Sì, proponi il gruppo». Livello S, esecutore Opus 5.6.
