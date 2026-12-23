@@ -763,6 +763,8 @@ Partial Public Class _Default
         ' HOME-BANNER-TARGET-1A: modo del link dal gestionale (none/internal/external) e testo del pulsante, calcolati nel produttore.
         dt.Columns.Add("LinkMode", GetType(String))
         dt.Columns.Add("CtaText", GetType(String))
+        ' SITE-BANNER-CLICK-1A: id del banner per il conteggio dei click, solo per le righe lette dalla vista (altrimenti 0).
+        dt.Columns.Add("BannerId", GetType(Integer))
         Return dt
     End Function
 
@@ -809,8 +811,10 @@ Partial Public Class _Default
         ' non ancora allineato: si legge la tabella come prima. Ogni altro esito: nessun banner.
         Dim slots As StorefrontBannerSlotsResult = HomeBannerSlots()
         Dim dt As DataTable
+        Dim fromView As Boolean = False
         Select Case slots.Outcome
             Case StorefrontBannerSlotsOutcome.Rows
+                fromView = True
                 dt = StorefrontBannerSlots.ToBannerRows(slots.Rows, StorefrontBannerSlots.PositionHomeSlide)
                 ' SITE-BANNER-DEFAULT-IMAGE-1A: senza immagine caricata la slide esce con l'immagine predefinita (solo dalla vista).
                 dt = FilterRowsByResolvedImage(dt, "Image", AddressOf ResolveHomeSlideImageOrDefault)
@@ -825,7 +829,7 @@ Partial Public Class _Default
             Case Else
                 Return HeroSlidesFallback()
         End Select
-        Return PrepareHeroRows(dt, "In evidenza", String.Empty)
+        Return PrepareHeroRows(dt, "In evidenza", String.Empty, fromView)
     End Function
 
     ' SITE-BANNER-SLOTS-1A: una sola lettura per richiesta, sulla connessione condivisa della HOME. La vista assente non e un
@@ -856,7 +860,7 @@ Partial Public Class _Default
         If slots.Outcome <> StorefrontBannerSlotsOutcome.Rows Then Return HeroSlidesFallback()
         Dim rows As DataTable = StorefrontBannerSlots.ToBannerRows(slots.Rows, StorefrontBannerSlots.PositionHomePair)
         rows = FilterRowsByResolvedImage(rows, "Image", AddressOf ResolveHomePairImageOrDefault)
-        Return SliceTable(PrepareHeroRows(rows, "In evidenza", String.Empty), 0, StorefrontBannerSlots.HomePairLimit)
+        Return SliceTable(PrepareHeroRows(rows, "In evidenza", String.Empty, True), 0, StorefrontBannerSlots.HomePairLimit)
     End Function
 
     Private Function GetHeroSideBannerSource() As DataTable
@@ -879,7 +883,7 @@ Partial Public Class _Default
         Return PrepareSideBannerRows(dt)
     End Function
 
-    Private Function PrepareHeroRows(ByVal source As DataTable, ByVal defaultEyebrow As String, ByVal defaultDescription As String) As DataTable
+    Private Function PrepareHeroRows(ByVal source As DataTable, ByVal defaultEyebrow As String, ByVal defaultDescription As String, ByVal withBannerId As Boolean) As DataTable
         Dim result As DataTable = HeroSlidesFallback().Clone()
         If source Is Nothing Then
             Return result
@@ -899,6 +903,7 @@ Partial Public Class _Default
             newRow("Eyebrow") = BuildHeroEyebrow(defaultEyebrow)
             newRow("Description") = CleanMarketingText(If(row.Table.Columns.Contains("Description"), row("Description"), String.Empty), defaultDescription)
             newRow("ProductId") = 0
+            newRow("BannerId") = If(withBannerId AndAlso row.Table.Columns.Contains("id"), SafeInt(row("id")), 0)
             result.Rows.Add(newRow)
         Next
 
@@ -942,6 +947,7 @@ Partial Public Class _Default
             newRow("Eyebrow") = BuildHeroEyebrow(String.Empty)
             newRow("Description") = CleanMarketingText(If(row.Table.Columns.Contains("Description"), row("Description"), String.Empty), String.Empty)
             newRow("ProductId") = 0
+            newRow("BannerId") = 0
             result.Rows.Add(newRow)
         Next
 
@@ -1039,6 +1045,13 @@ Partial Public Class _Default
 
     Protected Function BannerMediaCloseTag(ByVal linkMode As Object) As String
         Return StorefrontBannerLinkPolicy.CloseTag(Convert.ToString(linkMode))
+    End Function
+
+    ' SITE-BANNER-CLICK-1A: data-ks-banner-id per js/banner-click.js, solo con un id positivo (banner letto dalla vista).
+    Protected Function BannerIdAttribute(ByVal bannerId As Object) As String
+        Dim id As Integer = SafeInt(bannerId)
+        If id <= 0 Then Return String.Empty
+        Return " data-ks-banner-id=""" & id.ToString(CultureInfo.InvariantCulture) & """"
     End Function
 
     Protected Function BannerHasLink(ByVal linkMode As Object) As Boolean

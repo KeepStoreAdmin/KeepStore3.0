@@ -162,7 +162,10 @@ Public NotInheritable Class StorefrontCartBanner
         If Not hasLink Then mode = StorefrontBannerLinkPolicy.ModeNone
         Dim title As String = HttpUtility.HtmlEncode(view.Title)
         Dim html As New StringBuilder()
-        html.Append("<aside class=""ks-cart-banner"" aria-label=""In evidenza"">")
+        ' SITE-BANNER-CLICK-1A: id del banner per il conteggio dei click (js/banner-click.js).
+        html.Append("<aside class=""ks-cart-banner""")
+        If view.BannerId > 0 Then html.Append(" data-ks-banner-id=""").Append(view.BannerId.ToString(CultureInfo.InvariantCulture)).Append("""")
+        html.Append(" aria-label=""In evidenza"">")
         If Not String.IsNullOrEmpty(view.ImageUrl) AndAlso view.ImageWidth > 0 AndAlso view.ImageHeight > 0 Then
             html.Append(StorefrontBannerLinkPolicy.OpenTag(mode, view.LinkUrl, view.Title, "ks-cart-banner-media"))
             html.Append("<img src=""").Append(HttpUtility.HtmlAttributeEncode(view.ImageUrl)).Append("""")

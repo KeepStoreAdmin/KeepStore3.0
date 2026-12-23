@@ -88,6 +88,10 @@ Module StorefrontCartBannerHarness
         view.ButtonText = String.Empty
         html = StorefrontCartBanner.Render(view)
         Check((html.Contains("<span>Scopri di pi&#249;</span></a>") OrElse html.Contains("<span>Scopri di pi" & ChrW(249) & "</span></a>")) AndAlso Not html.Contains("target="), "R09 testo calcolato del pulsante interno")
+        ' SITE-BANNER-CLICK-1A: con l'id del banner il contenitore lo porta per il conteggio dei click; senza id nessun attributo (R01).
+        view.BannerId = 900321
+        html = StorefrontCartBanner.Render(view)
+        Check(html.StartsWith("<aside class=""ks-cart-banner"" data-ks-banner-id=""900321"" aria-label=""In evidenza"">", StringComparison.Ordinal), "R10 id del banner sul contenitore")
 
         Check(StorefrontCartBanner.CleanText("  a" & vbCrLf & "  b  ") = "a b", "T01 spazi compattati")
         Check(StorefrontCartBanner.CleanText("https://x.it") = String.Empty, "T02 un indirizzo non e un titolo")
