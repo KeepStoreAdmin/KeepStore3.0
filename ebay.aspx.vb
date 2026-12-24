@@ -25,7 +25,7 @@ Partial Class ebay
         r.Write("Pagina temporaneamente ferma")
     End Sub
 
-	Const SANDBOX_TOKEN As String = "AgAAAA**AQAAAA**aAAAAA**1Y88Xg**nY+sHZ2PrBmdj6wVnY+sEZ2PrA2dj6wFk4agDZCBpw+dj6x9nY+seQ**RZMEAA**AAMAAA**wMVjtEFJLuqrluA9pX1uSo/lhDLlUp7c5lIhv7tvsynuxyfj5vT39w/IITnDP40yhn1xaXF/xXVFAnTLDklU6WT7rqA1y63Dcfnic2fEYPnjdPUznzNJ+uSq6iv8u2vcAcORfXiXSW74CYApV9gAbGOWT8AyNr18j/vpJWOcyIyJTmKFAgrN/Fk2npDKK8EohEchow9Xc+g5XE2jsCgNyROgCDEgVqYyKytemprrdT/zOaTJVSuBx44nyOd8eEZ0x79pPUzkUVJKL38EwDeQ1NPGn3q5b5egdobEDBNyA2+ClIxbksxfv/MNPevJ1NnNvU3jb3cUG15ZbzZVFlefXORi26eRmIMD1kZyQoG33lXi4xqGUW0cDIvoDGeg14rP6D6pXH7iC5J2LZO55dOPxfKx6eLYr5uzTqMJqaw7+KZbAnU/sAt/eGSj8hWEQU+tfRFYdWm+R0M6aQofRwHKraQzlTv8TlPDhIR6rRgogNild9WgxlxxvHC/nhHG6udJNAQmyqbzmUgNHrdJQNrNbNiXHiK94Kca4enRDQMRfyFtT2mMIc9PNi/D5HR4fssAxEeTQClEDHMkvpX1nGfMYLQsHlOrBHC2U9fapIZNHdgyTpQKRzRutDMTL/322/aU+ExF+B/l2tOj1LERAiV1b9exrYs/SOwG8u5cPUEjk+Pi3WgZxAx+FojdXzka5UYbc93s/3ANzTjJjWxxgGSar1sQ+R4w8BP1kguWrApj8oMi6ndLMM9H2W00ZG27pm+P"
+	Const SANDBOX_TOKEN As String = ""
 	
 	Const SANDBOX_ACTIVE As Boolean = true
 	

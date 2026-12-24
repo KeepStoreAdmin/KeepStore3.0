@@ -70,6 +70,8 @@ Write-Output ('CI_GIT_PASS base=' + $base + ' candidate=' + $candidate)
 Invoke-CiGate 'SECRETS' 'Test-DatabaseSecretsGuard.ps1' @('-RepositoryRoot',$RepositoryRoot,'-BaseRef',$base)
 Invoke-CiGate 'CART_CONSISTENCY' 'Test-CartConsistency.ps1' @()
 Invoke-CiGate 'THUMBS_DB' 'Test-RepoNoThumbsDb.ps1' @('-SkipMutants')
+# SITE-SNIPPET-REMOVE-1A: nessuna chiave o token in tutti i file versionati, non solo nel diff (circa 1,5 s).
+Invoke-CiGate 'REPO_SECRET_FILES' 'Test-RepoNoSecretFiles.ps1' @('-RepositoryRoot',$RepositoryRoot)
 # REQUEST-INDEXER-GATE-1A: casi in memoria compresi (circa 3 s).
 Invoke-CiGate 'REQUEST_INDEXER' 'Test-RequestIndexerGate.ps1' @()
 # SITE-DB-CONN-LEAK-1A: connessioni chiuse in un Finally nelle pagine del negozio (circa 1 s).
