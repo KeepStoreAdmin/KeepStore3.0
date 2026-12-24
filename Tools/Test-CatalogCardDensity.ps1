@@ -17,7 +17,7 @@ $css = 'Public\assets\keepstore\css\catalog-compact.css'
 $sold = 'App_Code\StorefrontSoldUnits.vb'
 $files = @($css, 'articoli.aspx', $sold, 'Default.aspx.vb')
 $fail = 0; $checks = 0
-$limitMobile = 470; $limitDesktop = 535; $limitOneColumn = 640
+$limitMobile = 483; $limitDesktop = 537; $limitOneColumn = 589
 function Assert-Step([string]$id, [bool]$ok, [string]$text) { $script:checks++; if ($ok) { Write-Host ('OK   ' + $id + ' ' + $text) } else { $script:fail++; Write-Host ('FAIL ' + $id + ' ' + $text) } }
 function Read-Repo([string]$rel) { $p = Join-Path $root $rel; if (-not (Test-Path -LiteralPath $p)) { return '' }; return [IO.File]::ReadAllText($p) }
 
@@ -31,9 +31,10 @@ if ($SourceOnly) { Write-Host ('CHECKS=' + $checks + ' FAILURES=' + $fail); if (
 # ---------------- sito LAB ----------------
 function Read-Bytes([string]$p) { if (Test-Path -LiteralPath $p) { return [IO.File]::ReadAllBytes($p) }; return $null }
 $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = Read-Bytes (Join-Path $root $f) }
-$siteBytes = @{}; foreach ($f in $files) { $siteBytes[$f] = Read-Bytes (Join-Path $SitePath $f) }
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
 if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }
+# Dopo il lucchetto: prima, un altro test potrebbe avere sul sito un file mutato.
+$siteBytes = @{}; foreach ($f in $files) { $siteBytes[$f] = Read-Bytes (Join-Path $SitePath $f) }
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $base = 'https://www.taikun.it:18843'
 function Write-Site([string]$rel, $bytes) {

@@ -51,7 +51,7 @@ Altri ruoli: titolo della scheda **blu collegamento `#004EC3`** su tutto il sito
 ### 3.3 Una scheda prodotto, un contratto
 Oggi le schede nascono in più punti (`RenderGridCard` e `RenderDealCard` in `Default.aspx.vb`, `ProductCard.ascx` nell'elenco, il modello dei correlati in `articolo.aspx`, le schede dei visti di recente scritte da JavaScript). **Non si riscrive tutto in un componente solo**: si fissa un contratto visivo che ogni produttore rispetta, tenendo moduli, identificativi e percorsi d'acquisto di ciascuno.
 
-Ordine degli elementi (quelli fra parentesi compaiono solo se il dato c'è): bollino dello sconto; immagine; categoria (una riga); titolo (tre righe riservate); (barra dei venduti); prezzo e prezzo precedente; (riquadro della promozione a quantità); disponibilità; azione. Nella scheda grande delle occasioni conto alla rovescia e barra restano insieme nel piede: è la variante «grande» del contratto.
+Ordine degli elementi (quelli fra parentesi compaiono solo se il dato c'è): bollino dello sconto; immagine; categoria (una riga); titolo (tre righe riservate; **due nella griglia del catalogo, decisione del PO del 24/12/2026 «A, soglia 3»**, `CATALOG-CARD-DENSITY-1A`: cuore e confronta sulla foto in alto a destra, vista rapida nascosta al telefono); (barra dei venduti, da 3 pezzi in su); prezzo e prezzo precedente; (riquadro della promozione a quantità); disponibilità; azione. Nella scheda grande delle occasioni conto alla rovescia e barra restano insieme nel piede: è la variante «grande» del contratto.
 
 Tre misure: grande (occasioni), media (griglie della HOME, correlati), compatta (elenco). Stessa superficie ovunque: bianca, bordo sottile, raggio 8 px.
 
@@ -63,7 +63,7 @@ Tre misure: grande (occasioni), media (griglie della HOME, correlati), compatta 
 
 ### 3.5 Spazi: che cosa si può riservare e che cosa no
 Il PO non vuole spazio inutile. Regola precisa (i test la verificano nel browser):
-- **Riserve ammesse**, perché tengono allineate le schede della fila: tre righe per il titolo, una riga per la categoria, bersagli per il dito di almeno 44 px, la scheda alta quanto la più alta della fila con l'azione ancorata in fondo.
+- **Riserve ammesse**, perché tengono allineate le schede della fila: tre righe per il titolo (due nella griglia del catalogo dal 24/12/2026), una riga per la categoria, bersagli per il dito di almeno 44 px, la scheda alta quanto la più alta della fila con l'azione ancorata in fondo.
 - **Riserve vietate**: altezze fisse attorno a prezzo e promozione, righe vuote, margini che si sommano allo spazio del contenitore, elementi di spaziatura nel markup.
 - Su telefono 24 px sopra e 32 px sotto il contenuto delle pagine di servizio; fra le sezioni della HOME e della scheda prodotto lo spazio si decide nel task della pagina.
 
