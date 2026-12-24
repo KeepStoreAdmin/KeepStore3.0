@@ -91,7 +91,7 @@ function Test-All([string]$module, [string]$aspx, [string]$vb, [string]$css) {
     foreach ($c in @('is-paid', 'is-failed', 'is-pending', 'is-cancelled', 'is-neutral')) {
         Check ($css.Contains('.ks-confirm-hero.' + $c + ' .ks-confirm-kicker-icon') -and $css.Contains('.ks-confirm-hero.' + $c + ' .ks-confirm-package-check')) ('S11 css state ' + $c)
     }
-    Check ($aspx -match 'order-ui\.css"\) %>\?v=20261225-order-lines-mobile-1a') 'S12 cache buster of the detail page'
+    Check ($aspx -match 'order-ui\.css"\) %>\?v=20261225-order-lines-mobile-1b') 'S12 cache buster of the detail page'
     return $fail
 }
 

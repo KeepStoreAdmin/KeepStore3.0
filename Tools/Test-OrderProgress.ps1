@@ -157,7 +157,7 @@ function Test-Page([string]$aspxText, [string]$vbText, [string]$cssText) {
     if ($tracking -notmatch 'TrackingHtml\(Eval\("Tracking"\), Eval\("Link_Tracking"\), Eval\("StatiId"\)\)' -or $tracking -notmatch 'HtmlText\(Eval\("VettoriDescrizione"\)\)') { Show-Failure 'tracking via helper and encoded carrier'; return $false }
     if ([regex]::Matches($a, 'Eval\("Tracking"\)').Count -ne 2 -or $a -notmatch 'ShowTrackingCard\(Eval\("DettaglioOrdineWeb"\), Eval\("Tracking"\)\)') { Show-Failure 'raw tracking'; return $false }
     # ORDER-DETAIL-PAYMENT-HERO-1A: buster renewed with the hero state rules in order-ui.css
-    if ($a -notmatch 'order-ui\.css"\) %>\?v=20261225-order-lines-mobile-1a') { Show-Failure 'buster changed'; return $false }
+    if ($a -notmatch 'order-ui\.css"\) %>\?v=20261225-order-lines-mobile-1b') { Show-Failure 'buster changed'; return $false }
     # code-behind
     if ($v -notmatch 'KeepStoreOrderProgress\.Resolve\(' -or $v -notmatch 'KeepStoreOrderProgress\.ParseTracking\(' -or $v -notmatch 'KeepStoreOrderProgress\.BuildTrackingUrl\(') { Show-Failure 'uses module'; return $false }
     if ($v -notmatch 'Protected Function IsOrderDocument\(') { Show-Failure 'IsOrderDocument'; return $false }
