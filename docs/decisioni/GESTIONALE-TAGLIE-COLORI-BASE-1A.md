@@ -13,7 +13,7 @@ Controllo in sola lettura del gestionale e del sito, poi correzione di banco, co
 - Una variante si cancella solo senza pezzi, impegni, arrivi, documenti e carrelli degli ultimi 30 giorni.
 
 ## Resta da fare nel sito (riprodotto sul LAB, salvo dove detto)
-- `TAGLIE-COLORI-SITO-1A`: il catalogo propone la prima variante anche se esaurita (`articoli.aspx.vb`, circa 1441); la wishlist cerca solo `TCId = -1`; e-mail d'ordine, pagina di conferma, MiniCart e checkout non mostrano taglia e colore (letto); in scheda la scelta della variante non è obbligatoria (letto).
+- `TAGLIE-COLORI-SITO-1A` (24/12/2026: parte acquisto fatta con `VARIANT-PURCHASE-1A`; restano le etichette, `VARIANT-LABELS-1B`): il catalogo propone la prima variante anche se esaurita (`articoli.aspx.vb`, circa 1441); la wishlist cerca solo `TCId = -1`; e-mail d'ordine, pagina di conferma, MiniCart e checkout non mostrano taglia e colore (letto); in scheda la scelta della variante non è obbligatoria (letto).
 - `ORDINE-WEB-DUE-MAGAZZINI-1A`: con giacenza in due magazzini l'ordine web raddoppia la riga e viene rifiutato, anche senza varianti (`varticoligiacenze`).
 
 ## Resta da fare nel gestionale (da decidere col PO)
