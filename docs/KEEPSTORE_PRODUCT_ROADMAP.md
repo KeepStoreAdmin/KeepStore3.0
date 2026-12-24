@@ -421,3 +421,14 @@ Il template completo sta in **`C:\KeepStoreWeb\Templatre_Onsus`** (regola perman
 6. **Barra «venduti» e scarsita**: nel template e finta; si usa solo con giacenza e vendite reali, e senza pressione ingannevole. Bassa priorita.
 7. Non adottare: confronto immagini, effetto parallasse e gallerie extra (peso e poca utilita); caricano script che il sito oggi non usa.
 Stato: **NON AVVIATO**, ogni voce parte solo su richiesta del PO, con il Design Gate.
+
+## Da fare: esperienza di ricerca e acquisto (prova d'acquisto del PO, 24/12/2026)
+Il PO, il 24/12/2026, dopo una prova d'acquisto su www.taikun.it: «quando uso i filtri nella pagina articoli la pagina si refrescia sempre e va in alto, ed è confusionaria; otticamente i filtri a sinistra non sono ben sezionati [...] Anche l'esperienza carrello è confusionaria [...] Dobbiamo rendere l'esperienza di ricerca articolo e acquisto al 100% wow, semplice e intuibile.» Poi: «Aggiungi i 6 task alla roadmap». La prova (mobile e desktop, ordine di prova n. 384), con 29 problemi, misure e proposte, è in [STOREFRONT-UX-AUDIT-1A](decisioni/STOREFRONT-UX-AUDIT-1A.md). Ordine di lavoro:
+1. **`CATALOG-SEARCH-SCOPE-1A`** — la ricerca in alto cerca sempre in tutto il negozio (oggi resta chiusa nel reparto visitato: «mouse wireless» dalla pagina Cuffie dà solo cuffie); l'ambito diventa una chip nei risultati; titolo «Risultati per ...»; prima i prodotti con tutte le parole.
+2. **`CATALOG-FILTERS-LIVE-1A`** — filtri senza ricarica: su desktop aggiornamento parziale di griglia, conteggi e chip, URL con la cronologia e scorrimento fermo (oggi ogni filtro ricarica la pagina e la porta in cima); su telefono pannello aperto dall'inizio e un solo «Mostra N risultati». Livello L (legge prezzi e listino).
+3. **`CATALOG-FILTERS-LAYOUT-1A`** — colonna dei filtri a sezioni: filtri attivi, categoria del livello corrente, prezzo, disponibilita e offerte, marca, tipo e caratteristiche; fisarmoniche, separatori e titoli come ONSUS, valori ordinati per numero, nomi per il cliente al posto di «Gruppi» e «Sottogruppi», colonna fissa.
+4. **`CART-PAGE-CLARITY-1A`** — carrello: testi per il cliente (via le frasi tecniche e la riga promo del gestionale), riepilogo con spedizione stimata e soglia gratuita, barra fissa con totale su telefono, X e chat che non coprono titolo e quantita, messaggio di accesso visibile. Livello L.
+5. **`CHECKOUT-STEPS-1A`** — checkout: scelte di consegna e pagamento senza ricarica ne salto in cima; ordine Indirizzo, Consegna, Pagamento, Riepilogo con i prodotti; nessun pagamento preselezionato; avviso quando il carrello si unisce al login; accesso dentro il checkout. Livello L.
+6. **`CATALOG-CARD-DENSITY-1A`** — schede prodotto piu semplici e allineate, «venduti» solo sopra una soglia, intestazione, menu del telefono e prima schermata della HOME.
+
+Stato dei task nel [registro](KEEPSTORE_TASK_REGISTER.md); ognuno parte solo su richiesta del PO, con il flusso canonico e il Design Gate.
