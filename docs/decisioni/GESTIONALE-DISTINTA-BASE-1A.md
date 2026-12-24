@@ -1,7 +1,7 @@
 # Progetto GESTIONALE-DISTINTA-BASE-1A — distinta base semplice per la piccola impresa
 
 Progetto, livello L. ChatGPT GPT-6.3 Astra xhigh, revisore Opus 5.5 xhigh; questa fase (progetto e bozza delle maschere) su Opus 5.5, le fasi di codice con Fable 5.2. Data: 24/12/2026.
-**APPROVATO dal PO il 24/12/2026** («Sì, parti»), con le sue decisioni (paragrafo 8). **Fase 1, database: fatta in sorgente e provata sul LAB** (`GESTIONALE-DISTINTA-BASE-DB-1A`, [script e guida](../DISTINTA_BASE_DB_SCRIPTS.md)), **non eseguita su `taikun`**; maschere della fase 1 e fase 2 non avviate. Il paragrafo 3 riporta la forma decisa dopo le revisioni del database (ChatGPT e Opus sul codice reale). La bozza delle schermate e il dettaglio delle revisioni stanno in `.ai-review/` (locale).
+**APPROVATO dal PO il 24/12/2026** («Sì, parti»), con le sue decisioni (paragrafo 8). **Fase 1, database: fatta in sorgente e provata sul LAB** (`GESTIONALE-DISTINTA-BASE-DB-1A`, [script e guida](../DISTINTA_BASE_DB_SCRIPTS.md)) ed **eseguita su `taikun` dal PO il 24/12/2026**; maschere della fase 1 in corso (via libera del PO il 24/12/2026), fase 2 non avviata. Il paragrafo 3 riporta la forma decisa dopo le revisioni del database (ChatGPT e Opus sul codice reale). La bozza delle schermate e il dettaglio delle revisioni stanno in `.ai-review/` (locale).
 
 ## Richiesta del PO (24/12/2026)
 Distinta base (DBA) per la piccola impresa, la bottega e il piccolo commerciante, in modalità semplificata.
@@ -74,7 +74,7 @@ Il calcolo è giusto nell'impostazione, ma ha difetti da correggere in un task a
 4. **1.829 articoli attivi non hanno costi:** per questi vale il `PrezzoAcquisto`.
 5. **Le due schermate danno due costi medi diversi per lo stesso articolo:** 6 mesi sulla `DataDocumento` contro 1 mese sulla `DataProtocollo`.
 
-**Decisione del PO (24/12/2026):** «Statistica Articoli» si adegua a «Valore Magazzino»: un solo calcolo del costo d'acquisto, quello di `articoli_costi`. Lo fa il task `GESTIONALE-COSTI-ARTICOLI-1A` (in coda), che corregge `AggiornaCostiArticoli` (punti 1-3), le fa richiamare `DistintaBaseRicalcolaCosti` e porta le statistiche sulla stessa fonte.
+**Decisione del PO (24/12/2026):** «Statistica Articoli e Valore Magazzino devono utilizzare lo stesso ragionamento, costo d'acquisto di un prodotto a 1 mese». Un solo calcolo per le due schermate, sul periodo di 1 mese (oggi è quello di «Statistica Articoli»; «Valore Magazzino» usa 6 mesi). Lo fa il task `GESTIONALE-COSTI-ARTICOLI-1A` (in coda, con la sua catena di revisioni), che corregge anche i punti 1-3 e fa richiamare `DistintaBaseRicalcolaCosti` dopo il calcolo. La distinta non cambia: legge sempre `articoli_costi`.
 
 Finché il task non c'è, la distinta salta i costi minori o uguali a zero e usa il `PrezzoAcquisto`, e mostra la data del calcolo; dopo «Aggiorna costi» un prodotto con distinta che ha anche fatture d'acquisto torna al costo d'acquisto fino al salvataggio successivo di una distinta.
 
@@ -101,6 +101,7 @@ Finché il task non c'è, la distinta salta i costi minori o uguali a zero e usa
 1. Produzione con componenti che mancano: il programma **avvisa**, non blocca.
 2. **Sì** a toccare `frmArticoli2` (scheda «Distinta base» e scelta Padre/Componente).
 3. «Somma dei componenti»: il PO ha chiesto un consiglio. Applicato: gli sconti del prodotto su quel listino vanno a zero, perché i componenti entrano già al loro prezzo netto e tenerli vorrebbe dire scontare due volte; lo sconto del kit è il campo «sconto kit». Il PO può cambiarlo prima delle maschere.
-4. «Statistica Articoli» si adegua a «Valore Magazzino» per il costo (paragrafo 5).
+4. «Statistica Articoli» e «Valore Magazzino» usano lo stesso costo d'acquisto, a 1 mese (paragrafo 5).
+5. Maschere: via libera il 24/12/2026 (elenco, scheda della distinta, dialogo dei prezzi, scheda articolo). Due salvataggi insieme: il secondo aspetta e poi avvisa (il «semaforo» è il blocco con nome della routine).
 
 Già decise dal PO il 24/12/2026: niente kit virtuale (i movimenti li governa «Impostazione Documenti»); costo dal calcolo di Valore Magazzino; distinta semplice.

@@ -2,7 +2,7 @@
 
 Prima fase della nuova «Distinta base» del gestionale ([progetto](decisioni/GESTIONALE-DISTINTA-BASE-1A.md)): solo database. Le maschere arrivano con un task successivo; finché non arrivano, il programma di oggi continua a funzionare come prima.
 
-**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-DistintaBaseDb.ps1`. **Non eseguito su `taikun`.**
+**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-DistintaBaseDb.ps1`. **Eseguito su `taikun` dal PO il 24/12/2026** (esito `DISTINTA_BASE_DB_VERIFY_OK`); gli altri database li allinea Enzo.
 
 ## 1. Che cosa aggiunge
 
