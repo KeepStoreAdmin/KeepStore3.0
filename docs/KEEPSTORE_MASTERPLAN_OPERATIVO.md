@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## NEWSLETTER-LAB-TESTS-1A — 25/12/2026 — STRUMENTI (prove di iscrizione e conferma newsletter di nuovo eseguite sul LAB)
+
+- **Richiesta:** difetto emerso in VARIANT-LABELS-1B. Livello S, ChatGPT GPT-6.3 Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1058](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1058). [Decisione](decisioni/NEWSLETTER-LAB-TESTS-1A.md).
+- **Trovato:** dal 23/12/2026 il LAB e la copia di `taikun` e ha gia gli oggetti newsletter (2 tabelle, 6 routine, 5 trigger); i due test volevano un LAB vuoto, si fermavano a C00 e, se partiti, li avrebbero cancellati.
+- **Fatto:** `Tools/KeepStoreLabNewsletterState.ps1`: oggetti presenti usati, mai cancellati ne ricreati, oggetti assenti messi e tolti dal test, stato a meta = fermo. Si tolgono le sole righe sintetiche e si rimettono le righe vere pulite dalla routine e i contatori. Codice del sito invariato.
+- **Prove:** Confirmation e Registration PASS sul LAB; una mutazione per test vista (P1/P2, R10a/R10b); istantanea prima e dopo identica; `Tools/Test-NewsletterLabState.ps1` su MySQL privato, 14 controlli e 4 mutazioni su 4.
+- **Revisioni:** ChatGPT (accolti: `Newlogin` alla lunghezza trovata, resti di indice o viste, errori indipendenti; scartato il registro persistente delle fasi); Opus (accolti: file bloccato, copia di un LAB ricaricato, C98).
+- **Gate di certezza:** PASS. **Limiti:** cambia solo la data di creazione delle due tabelle; percorso senza oggetti provato sull'aiuto, non sul giro completo; i test newsletter del solo database hanno lo stesso presupposto (NON AVVIATO).
+
 ## DOCUMENT-DETAIL-MOBILE-1B — 25/12/2026 — RUNTIME (righe del documento leggibili anche sul tablet in verticale)
 
 - **Richiesta del PO (25/12/2026):** «Sì, anche tablet». Livello S, ChatGPT Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1055](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1055).
