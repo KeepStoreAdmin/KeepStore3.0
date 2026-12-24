@@ -46,6 +46,8 @@ Partial Class Public_ui_controls_ProductCard
     ' CATALOG-UNAVAILABLE-BUY-1A: falso solo quando il catalogo ha misurato una giacenza netta sotto 1 pezzo
     ' sulla stessa identita aggiunta dal carrello; i pulsanti diventano "Non disponibile" senza invio.
     Public Property Purchasable As Boolean = True
+    ' TAGLIE-COLORI-SITO-1A: articolo con varianti: al posto di «Acquista» il collegamento alla scheda, dove si sceglie.
+    Public Property ChooseVariant As Boolean
     ' CATALOG-MULTISELECT-KEEP-1A: stato inviato con «Aggiungi selezionati», riapplicato dal catalogo dopo un rifiuto. Solo per i
     ' controlli della selezione multipla: QuantityText resta quella del carrello (la usano i pulsanti Acquista).
     Public Property LegacyQuantityOverride As String
@@ -408,9 +410,9 @@ Partial Class Public_ui_controls_ProductCard
         hfTCId.Value = TCId.ToString()
         tbQuantita.Text = NormalizeQuantityText(If(String.IsNullOrEmpty(LegacyQuantityOverride), QuantityText, LegacyQuantityOverride))
         ' Casella e quantita disabilitate non vengono inviate: l'articolo resta fuori da "Aggiungi selezionati".
-        tbQuantita.Enabled = Purchasable
-        CheckBox_SelezioneMultipla.Enabled = Purchasable
-        If LegacyMultiSelectChecked AndAlso Purchasable Then CheckBox_SelezioneMultipla.Checked = True
+        tbQuantita.Enabled = Purchasable AndAlso Not ChooseVariant
+        CheckBox_SelezioneMultipla.Enabled = Purchasable AndAlso Not ChooseVariant
+        If LegacyMultiSelectChecked AndAlso Purchasable AndAlso Not ChooseVariant Then CheckBox_SelezioneMultipla.Checked = True
     End Sub
 
     Private Function NormalizeQuantityText(ByVal value As String) As String

@@ -281,7 +281,8 @@
       available: link.getAttribute('data-ks-available') || '',
       cartUrl: link.getAttribute('data-ks-cart-url') || '',
       description: link.getAttribute('data-ks-description') || '',
-      purchasable: link.getAttribute('data-ks-purchasable') !== '0'
+      purchasable: link.getAttribute('data-ks-purchasable') !== '0',
+      choose: link.getAttribute('data-ks-choose') === '1'
     };
   }
 
@@ -673,6 +674,7 @@
       return response.text().then(function (text) {
         var data = null;
         try { data = JSON.parse(text); } catch (e) {}
+        if (data && !data.ok && data.productUrl) navigateKeepStore(data.productUrl);
         if (!response.ok || !data || !data.ok) {
           var responseError = new Error(data && data.message ? data.message : 'Non e\' stato possibile aggiornare il carrello. Riprova.');
           responseError.ksRefreshRequired = !!(data && data.refreshRequired);
@@ -699,6 +701,12 @@
       if (cartLink && (cartLink.disabled || cartLink.getAttribute('aria-disabled') === 'true')) {
         // Articolo non acquistabile: nessuna aggiunta, nessun messaggio.
         ev.preventDefault();
+        return;
+      }
+      if (cartLink && cartLink.getAttribute('data-ks-choose-url')) {
+        // Articolo con varianti: si sceglie nella scheda, nessuna aggiunta da qui.
+        stopTemplateDemoHandlers(ev);
+        navigateKeepStore(cartLink.getAttribute('data-ks-choose-url'));
         return;
       }
       if (cartLink) {
@@ -769,7 +777,15 @@
     var button = document.getElementById(id);
     if (!button || !item) return;
     setCartButtonState(button, item.purchasable !== false);
+    button.removeAttribute('data-ks-choose-url');
     if (item.purchasable === false) return;
+    if (item.choose) {
+      var chooseLabel = button.querySelector('span');
+      if (chooseLabel) chooseLabel.textContent = 'Scegli taglia e colore';
+      ['form', 'name', 'value'].forEach(function (name) { button.removeAttribute(name); });
+      button.setAttribute('data-ks-choose-url', item.url);
+      return;
+    }
     var identity = {
       id: String(item.id || getUrlParam(item.cartUrl, 'id') || '').replace(/\D/g, ''),
       tcid: normalizeTcid(item.tcid || getUrlParam(item.cartUrl, 'TCid') || '-1')
@@ -945,7 +961,7 @@
       var valid = /^[1-9][0-9]*$/.test(id) && Number(id) <= 2147483647 &&
         /^(?:-1|0|[1-9][0-9]*)$/.test(tc) && Number(tc) <= 2147483647;
       return { id: valid ? Number(id) : null, TCId: valid ? (Number(tc) === 0 ? -1 : Number(tc)) : null,
-        idx: idx, title: item.title || item.name || 'Prodotto', brand: item.brand, code: item.code,
+        choose: item.choose === true, idx: idx, title: item.title || item.name || 'Prodotto', brand: item.brand, code: item.code,
         category: item.category, url: item.url, image: item.image };
     }).filter(Boolean);
   }
@@ -1059,7 +1075,8 @@
           '<p class="caption text-main-2">' + escapeHtml(availability) + '</p>' +
           '<div class="d-flex gap-2 mt-3 flex-wrap">' +
             '<a class="tf-btn btn-line" href="' + escapeHtml(item.url || '#') + '"><span>Vedi prodotto</span></a>' +
-            (current && current.availability.available ? '<button type="submit" form="ksNativeCartForm" name="ksCartAction" class="tf-btn btn-fill js-ks-cart-link" data-ks-cart-url="' + escapeHtml(cartUrl) + '" data-ks-id="' + escapeHtml(item.id) + '" data-ks-tcid="' + escapeHtml(item.TCId) + '"><span>Aggiungi</span></button>' : '') +
+            (current && current.availability.available ? item.choose ?
+              '<a class="tf-btn btn-fill" href="' + escapeHtml(item.url || '#') + '"><span>Scegli taglia e colore</span></a>' : '<button type="submit" form="ksNativeCartForm" name="ksCartAction" class="tf-btn btn-fill js-ks-cart-link" data-ks-cart-url="' + escapeHtml(cartUrl) + '" data-ks-id="' + escapeHtml(item.id) + '" data-ks-tcid="' + escapeHtml(item.TCId) + '"><span>Aggiungi</span></button>' : '') +
           '</div>' +
         '</div>' +
         '<button type="button" class="remove link" data-ks-remove-compare="' + item.idx + '" aria-label="' + escapeHtml('Rimuovi ' + title) + '"><i class="icon icon-close"></i></button>' +
@@ -1138,6 +1155,7 @@
         key: key,
         id: item.id,
         tcid: item.tcid,
+        choose: item.choose === true,
         title: item.title,
         brand: item.brand,
         category: item.category,
