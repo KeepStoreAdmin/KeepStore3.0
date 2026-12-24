@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-UTENTI-BANCHE-1A — 24/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2c: Banche «elenco e scheda»)
+
+- **Richiesta del PO:** passo 2c della maschera Clienti e Fornitori; decisione del 24/12/2026 «Rifiuta l'IBAN sbagliato». Livello L; esecutore Fable 5.2 fino al primo giro di prove, poi Opus 5.6 (modello scelto dal PO). PR [#1028](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1028); gestionale `KeepStoreRepo` `master` `d83270f`, **non rilasciato**.
+- **Fatto:** pannello `BancheCliente` (DESIGN TIME) al posto della griglia. IBAN ripulito e controllato: caratteri, paese, cifre di controllo, lunghezza (89 paesi), forma italiana e sammarinese; da lì si ricavano paese, controllo, CIN, ABI, CAB e conto. Si giudica solo un IBAN nuovo, cambiato, o di una banca che diventa predefinita: lo storico non toccato non blocca e non cambia. Una sola predefinita, verificata prima di chiudere (due farebbero raddoppiare le righe del documento stampato); banche cambiate da un'altra postazione = rifiuto.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: che cosa si giudica, testo incollato con spazi, struttura oltre al modulo 97, lunghezza letta dal database, confronto con l'apertura, ordine dei parametri. Scartati: scrittura sull'utente sbagliato e `MAX(id)` come difetti (il codice non li usa così), IBAN mascherato, proposta del nome da `banche_italia` (tabella vecchia). Gate di certezza: PASS.
+- **Prove (banco sul LAB, base e candidato):** 2441 controlli verdi con lo schema di oggi e 2449 dopo gli script di P1 (applicati e poi tolti); dopo gli ultimi due ritocchi rifatti i soli casi delle banche (782 e 773, verdi); mutazioni 10 su 10 scoperte; passi 2a e 2b invariati. Il banco ha fatto correggere 3 difetti (IBAN di soli segni che restava in archivio, stesso IBAN riscritto con spazi, nota tagliata).
+- **Limiti:** non provato col programma vero, con due postazioni o nel Designer. Finché P1 non è eseguito si registrano IBAN fino a 27 caratteri. La maschera di prima (Agenti, Operatori, clienti creati da Interventi) scrive le banche senza questi controlli. In P3: `StampaDocumento3` che prende una sola banca, `CC` più largo per i conti esteri senza IBAN, banche storiche senza predefinita (7 su 9 nel LAB).
+
 ## CHECKOUT-STEPS-1A — 24/12/2026 — RUNTIME (checkout: ordine dei passi, nessun pagamento scelto al posto del cliente)
 
 - **Richiesta del PO (24/12/2026):** «Vai avanti» sulla coda della [prova d'acquisto](decisioni/STOREFRONT-UX-AUDIT-1A.md) (n. 5: «le scelte fanno saltare la pagina», pagamento gia scelto). Livello L, ChatGPT Astra xhigh, revisore Opus 5.5 xhigh, esecutore Opus 5.5 (Fable 5.2 non disponibile).
