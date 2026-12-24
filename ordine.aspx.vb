@@ -1956,10 +1956,12 @@ CheckoutFailureRecoveryService.TracePhase(
 
             Using cmdRighe As New MySqlCommand("SELECT vr.*, " &
                                                 "img.Immagine1 AS VarianteImmagine1, img.Immagine2 AS VarianteImmagine2, img.Immagine3 AS VarianteImmagine3, img.Immagine4 AS VarianteImmagine4, img.Immagine5 AS VarianteImmagine5, img.Immagine6 AS VarianteImmagine6, " &
-                                                "a.Img1 AS ArticoloImg1, a.Img2 AS ArticoloImg2, a.Img3 AS ArticoloImg3, a.Img4 AS ArticoloImg4, a.Img5 AS ArticoloImg5, a.Img6 AS ArticoloImg6 " &
+                                                "a.Img1 AS ArticoloImg1, a.Img2 AS ArticoloImg2, a.Img3 AS ArticoloImg3, a.Img4 AS ArticoloImg4, a.Img5 AS ArticoloImg5, a.Img6 AS ArticoloImg6, vt.Descrizione AS VarianteTaglia, vc.Descrizione AS VarianteColore " &
                                                 "FROM vdocumentirighe vr " &
                                                 "LEFT JOIN articoli a ON vr.ArticoliId = a.id " &
-                                                "LEFT JOIN articoli_tagliecolori atc ON atc.id = vr.TCId " &
+                                                "LEFT JOIN articoli_tagliecolori atc ON atc.id = vr.TCId AND atc.ArticoliId = vr.ArticoliId " &
+                                                "LEFT JOIN taglie vt ON vt.id = atc.TagliaId " &
+                                                "LEFT JOIN colori vc ON vc.id = atc.ColoreId " &
                                                 "LEFT JOIN immagini img ON img.id = atc.immaginiId " &
                                                 "WHERE vr.DocumentiId=?id", conn)
                 cmdRighe.Parameters.AddWithValue("?id", idDocumento)
@@ -1969,6 +1971,7 @@ CheckoutFailureRecoveryService.TracePhase(
                         line.Code = DbText(drRighe, "codice")
                         line.Ean = DbText(drRighe, "ean")
                         line.Description = DbText(drRighe, "descrizione1")
+                        line.VariantLabel = KeepStoreVariantChoice.LabelFromData(drRighe("VarianteTaglia"), drRighe("VarianteColore"))
                         line.Quantity = FormatQuantity(DbText(drRighe, "qnt"))
                         line.ImageUrl = ResolveOrderProductImageUrl("", BuildOrderProductImageCandidates(drRighe))
                         line.ImageAlt = JoinNonEmpty(" - ", line.Code, line.Description)
@@ -2001,6 +2004,7 @@ CheckoutFailureRecoveryService.TracePhase(
                         sb.Append("<span></span>")
                     End If
                     sb.Append("<div><div class=""ks-order-product-title"">").Append(H(line.Description)).Append("</div>")
+                    If line.VariantLabel <> String.Empty Then sb.Append("<div class=""ks-order-product-meta"">").Append(H(line.VariantLabel)).Append("</div>")
                     sb.Append("<div class=""ks-order-product-meta"">").Append(H(JoinNonEmpty(" - ", line.Code, If(String.IsNullOrWhiteSpace(line.Ean), "", "EAN " & line.Ean)))).Append("</div></div></div></td>")
                     sb.Append("<td>").Append(H(line.Quantity)).Append("</td><td>").Append(H(line.UnitPrice)).Append("</td><td><strong>").Append(H(line.LineTotal)).Append("</strong></td></tr>")
                 Next

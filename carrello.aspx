@@ -1511,6 +1511,7 @@
                                                         <%# controllaLunghezzaTesto(Eval("Descrizione1"), 58) %>
                                                     </asp:HyperLink>
                                                     <div class="ks-summary-product-meta body-text-3">
+                                                        <asp:PlaceHolder runat="server" Visible='<%# KeepStoreVariantChoice.LabelFromData(Eval("taglia"), Eval("colore")) <> "" %>'><span><%# Server.HtmlEncode(KeepStoreVariantChoice.LabelFromData(Eval("taglia"), Eval("colore"))) %></span></asp:PlaceHolder>
                                                         <span>Q.tà <strong><%# Eval("Qnt") %></strong></span>
                                                         <span class="ks-summary-free">Spedizione gratis</span>
                                                     </div>
@@ -1531,6 +1532,7 @@
                                                         <%# controllaLunghezzaTesto(Eval("Descrizione1"), 58) %>
                                                     </asp:HyperLink>
                                                     <div class="ks-summary-product-meta body-text-3">
+                                                        <asp:PlaceHolder runat="server" Visible='<%# KeepStoreVariantChoice.LabelFromData(Eval("taglia"), Eval("colore")) <> "" %>'><span><%# Server.HtmlEncode(KeepStoreVariantChoice.LabelFromData(Eval("taglia"), Eval("colore"))) %></span></asp:PlaceHolder>
                                                         <span>Q.tà <strong><%# Eval("Qnt") %></strong></span>
                                                         <span><%# Eval("Codice") %></span>
                                                     </div>

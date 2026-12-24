@@ -165,6 +165,7 @@ End Class
     if($expression.StartsWith('ProductLinkLabelAttr')){return $control.ProductLinkLabelAttr($r.Descrizione1)}
     if($expression.StartsWith('GetProductUrl')){return ('/articolo.aspx?id='+$r.ArticoliId+'&amp;TCid='+$r.TCId)}
     if($expression.StartsWith('GetProductImg')){return '/fixture-product.svg'}
+    if($expression.Contains('KeepStoreVariantChoice')){return ''}
     if($expression.StartsWith('Server.HtmlEncode')){return [Web.HttpUtility]::HtmlEncode($r.Descrizione1)}
     if($expression.StartsWith('GetUnitPriceText')){return $control.GetUnitPriceText($r.Prezzo,$r.PrezzoIvato)}
     if($expression.StartsWith('GetLineTotalText')){return $control.GetLineTotalText($r.Importo,$r.ImportoIvato)}

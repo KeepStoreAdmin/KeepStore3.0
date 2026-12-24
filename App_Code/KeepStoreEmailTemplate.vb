@@ -53,6 +53,7 @@ Public Class KeepStoreEmailProductLine
     Public Property Code As String
     Public Property Ean As String
     Public Property Description As String
+    Public Property VariantLabel As String
     Public Property Quantity As String
     Public Property UnitPrice As String
     Public Property LineTotal As String
@@ -818,6 +819,7 @@ Public NotInheritable Class KeepStoreEmailRenderer
                     AddPlainPart(parts, "Codice", product.Code)
                     AddPlainPart(parts, "EAN", product.Ean)
                     AddPlainPart(parts, "Descrizione", product.Description)
+                    AddPlainPart(parts, "Variante", product.VariantLabel)
                     AddPlainPart(parts, "Q.ta", product.Quantity)
                     AddPlainPart(parts, "Prezzo unit.", product.UnitPrice)
                     AddPlainPart(parts, "Totale", product.LineTotal)
@@ -983,6 +985,9 @@ Public NotInheritable Class KeepStoreEmailRenderer
             End If
             sb.Append("<table role=""presentation"" width=""100%"" cellspacing=""0"" cellpadding=""0"" style=""width:100%;"">")
             AppendProductDetailRow(sb, "Descrizione", product.Description, False, False)
+            If Not String.IsNullOrWhiteSpace(product.VariantLabel) Then
+                AppendProductDetailRow(sb, "Variante", product.VariantLabel, False, False)
+            End If
             AppendProductDetailRow(sb, "Codice", product.Code, False, False)
             If Not String.IsNullOrWhiteSpace(product.Ean) Then
                 AppendProductDetailRow(sb, "EAN", product.Ean, False, False)

@@ -65,6 +65,11 @@ Public NotInheritable Class KeepStoreVariantChoice
         Return "Taglia " & sizeText & If(colorText = String.Empty, String.Empty, ", colore " & colorText)
     End Function
 
+    ' La stessa etichetta dai valori letti dal database; vuota per un articolo senza varianti o una variante cancellata.
+    Public Shared Function LabelFromData(ByVal size As Object, ByVal color As Object) As String
+        Return Label(If(IsDBNull(size), String.Empty, Convert.ToString(size)), If(IsDBNull(color), String.Empty, Convert.ToString(color)))
+    End Function
+
     Private Shared Function LoadArticles() As HashSet(Of Integer)
         Dim articles As New HashSet(Of Integer)()
         Try

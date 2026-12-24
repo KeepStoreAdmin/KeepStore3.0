@@ -177,7 +177,7 @@ End Class
         'App_Code\StorefrontPriceDisplayContext.vb',
         'App_Code\StorefrontCommercialIsolationPolicy.vb') | ForEach-Object { Join-Path $RepositoryRoot $_ }
     # PAYPAL-PAYFIRST-EMAIL-SERVER-1A: composizione e invio dal server (assenti sui sorgenti precedenti: il test li vede rossi nei casi e-mail).
-    $sources += @('App_Code\OrderConfirmationEmail.vb','App_Code\PayPalPayFirstOrderEmail.vb') |
+    $sources += @('App_Code\OrderConfirmationEmail.vb','App_Code\PayPalPayFirstOrderEmail.vb','App_Code\KeepStoreVariantChoice.vb') |
         ForEach-Object { Join-Path $RepositoryRoot $_ } | Where-Object { Test-Path -LiteralPath $_ }
     $imageDirectory = Join-Path $appDirectory 'Public\assets\images\articoli'
     [void](New-Item -ItemType Directory -Path $imageDirectory -Force)
