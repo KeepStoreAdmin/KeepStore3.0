@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-TENANT-ACCENT-PER-SITE-1A — 25/12/2026 — RUNTIME (il colore del negozio non si perde alla pubblicazione)
+
+- **Problema:** segnalato dal PO il 18/12: `tenant-accent.css` fa parte del pacchetto e distingue i negozi col solo numero dell'azienda (taikun e pittureshabby sono entrambi 1), quindi i colori messi a mano sul server tornavano rossi a ogni copia dei file. Misurato il 25/12: su pittureshabby la riga dell'azienda 1 e cambiata a mano.
+- **Fatto:** livello M, PR [#1057](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1057), esecutore Opus 5.6. `App_Code/KeepStoreTenantAccent.vb` legge `KeepStore.Theme.AccentColor` (e la voce della singola azienda, che prevale) da `appSettings.config` e scrive il valore dopo il foglio in `Page.master` e `vetrina_interna.aspx`; voce assente o non valida = colori di oggi. Passi del PO in `docs/decisioni/SITE-TENANT-ACCENT-PER-SITE-1A.md`.
+- **Prove:** `Tools/Test-TenantAccentPerSite.ps1` rosso prima, poi PASS: 20 casi sulla classe vera, browser con i fogli veri, 8 mutazioni su 8. Gate completi con precompilazione PASS. Corretto S02 di `Test-TenantAccent.ps1`, gia rosso.
+- **Revisioni:** ChatGPT Astra xhigh (STOP B, due punti) e Opus high (nessun bloccante), eseguite. Accolti: precedenza unica, richiamo diretto nelle pagine senza toccare i code-behind, ordine di copia, controllo XML. Scartati: collegamento WebForms come bloccante (riguarda `Header.Controls.Add`), colonna `aziende.css`.
+- **Gate di certezza:** PASS. **Limiti:** nessuna prova su IIS o sul LAB (occupato da altro lavoro); colore di NDA Food riferito, non misurato.
+
 ## CART-LOGIN-FOCUS-1A — 25/12/2026 — RUNTIME (carrello: il messaggio di accesso prende sempre il fuoco)
 
 - **Problema:** difetto di `CART-PAGE-CLARITY-1A`: dopo «Continua» da anonimo il messaggio «Accedi per inviare l'ordine» era in vista, ma tastiera e lettore di schermo a volte non ci andavano (T3 verde 2 volte su 6, anche sulla stable). Il segnalibro era uno `span` vuoto: quando il browser ci arrivava dopo lo script toglieva il fuoco al riquadro.
