@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-FILTERS-PANEL-COUNTS-1A — 25/12/2026 — RUNTIME (telefono: gli elenchi del pannello filtri seguono le scelte)
+
+- **Problema:** sotto 1200 px i numeri accanto ai valori restavano quelli dell'apertura mentre il cliente sceglieva piu filtri; solo «Mostra N risultati» era aggiornato. Esempio misurato: «cuffie» con SAMSUNG, i tipi possibili passano da 38 a 2.
+- **Fatto:** livello M, PR [#1051](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1051), esecutore Opus 5.6. In `catalog-ui.js` la risposta gia chiesta per «Mostra N risultati» aggiorna anche i quattro elenchi (Marca, Tipo, Caratteristiche, Altre): stesse voci, ordine e numeri della pagina con quelle scelte. Nessuna richiesta in piu, nessuna modifica al server. La voce toccata resta sotto il dito; una scelta rimasta senza articoli resta con «0»; senza risposta i numeri si nascondono; Annulla e chiusura rimettono l'apertura.
+- **Prove:** sul LAB `Tools/Test-CatalogFiltersPanelCounts.ps1` 27 controlli su 27, di cui 8 mutazioni prese; `Test-CatalogFiltersLive`, `Test-CatalogFiltersLayout`, SitePerf2C; precompilazione PASS.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 (due passaggi, il secondo sulla parte cambiata), eseguite. Accolti: sostituire gli elenchi interi e non i soli numeri, risposta superata ignorata, fuoco e posizione conservati, ripristino su schermo largo. Rimandato: `saveViewState` di `catalog-live.js` usa il titolo come chiave.
+- **Gate di certezza:** PASS. **Limiti:** iOS non provato.
+
 ## CATALOG-CARD-DENSITY-1A — 25/12/2026 — RUNTIME (scheda prodotto del catalogo piu bassa e allineata)
 
 - **Nuova decisione del PO (24/12/2026): «A, soglia 3».** Cuore e confronta sulla foto in alto a destra, vista rapida nascosta al telefono, titolo su 2 righe; quantita, «Seleziona» e carrello invariati; «Venduti negli ultimi 12 mesi» da 3 pezzi in su, 3 compreso. Per la sola griglia del catalogo **supera** la regola «pulsanti sotto il contenuto, mai sopra la foto» (`CATALOG-LIST-UX-2C`) e le tre righe del titolo.
