@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## DOCUMENT-DETAIL-MOBILE-1A — 25/12/2026 — RUNTIME (righe del documento leggibili sul telefono)
+
+- **Origine:** visto sul LAB il 24/12/2026 dopo `VARIANT-LABELS-1B`. Livello S (solo CSS, una classe e tre etichette), ChatGPT Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1047](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1047).
+- **Causa:** `styles.css` dà alla tabella quattro colonne uguali e fisse, senza regole per il telefono; il testo usciva dalla sua cella e finiva sopra il prezzo, anche nelle righe con spedizione gratis.
+- **Fatto:** sotto 768 px prodotto a tutta larghezza e sotto prezzo, quantità e totale con etichetta scritta nel markup. Regola solo per lo schermo, perché un A4 in stampa è più stretto di 768 px.
+- **Prove:** `Tools/Test-DocumentDetailMobile.ps1` (Edge, markup e CSS veri, 320-767 px; 768, 1024, 1280 e stampa identici a prima), rosso sulla base, verde ora, 9 mutazioni su 9. Pagina vera sul LAB (ordine di prova 169858, variante temporanea tolta alla fine, nessun documento modificato): a 360, 390 e 430 px da sovrapposta a pulita con «Taglia L, colore Rosso» visibile; a 768 e 1280 px righe identiche a prima.
+- **Revisioni:** accolti importi lunghi che vanno a capo interi, testo atteso cella per cella, testata nascosta senza `thead`, badge non a tutta larghezza. Scartato: togliere «EAN/GTIN:» quando è vuoto (comportamento di prima, fuori scope). Gate di certezza: PASS.
+- **Limiti:** non provato con un lettore di schermo né su un telefono vero. A 768 px (tablet in verticale) l'EAN esce di poco dalla sua colonna, come prima: il criterio chiedeva di non cambiare nulla da 768 px in su.
+
 ## SITE-SNIPPET-REMOVE-1A — 25/12/2026 — RUNTIME (nessuna chiave o token fra i file del repository e del sito)
 
 - **Richiesta:** domanda del PO del 18/12/2026. Livello S, ChatGPT GPT-6.3 Astra high, revisore Opus high, esecutore Opus 5.6. PR [#1046](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1046).
