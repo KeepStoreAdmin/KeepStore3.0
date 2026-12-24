@@ -1,7 +1,7 @@
 # Progetto GESTIONALE-DISTINTA-BASE-1A — distinta base semplice per la piccola impresa
 
 Progetto, livello L. ChatGPT GPT-6.3 Astra xhigh, revisore Opus 5.5 xhigh; questa fase (progetto e bozza delle maschere) su Opus 5.5, le fasi di codice con Fable 5.2. Data: 24/12/2026.
-**APPROVATO dal PO il 24/12/2026** («Sì, parti»), con le sue decisioni (paragrafo 8). **Fase 1, database: fatta in sorgente e provata sul LAB** (`GESTIONALE-DISTINTA-BASE-DB-1A`, [script e guida](../DISTINTA_BASE_DB_SCRIPTS.md)) ed **eseguita su `taikun` dal PO il 24/12/2026**; **maschere della fase 1 fatte il 24/12/2026** (`GESTIONALE-DISTINTA-BASE-MASCHERE-1A`, gestionale `master` `c5b3b73`, non rilasciato); stampa della distinta e fase 2 non avviate. Il paragrafo 3 riporta la forma decisa dopo le revisioni del database (ChatGPT e Opus sul codice reale). La bozza delle schermate e il dettaglio delle revisioni stanno in `.ai-review/` (locale).
+**APPROVATO dal PO il 24/12/2026** («Sì, parti»), con le sue decisioni (paragrafo 8). **Fase 1, database: fatta in sorgente e provata sul LAB** (`GESTIONALE-DISTINTA-BASE-DB-1A`, [script e guida](../DISTINTA_BASE_DB_SCRIPTS.md)) ed **eseguita su `taikun` dal PO il 24/12/2026**; **maschere della fase 1 fatte il 24/12/2026** (`GESTIONALE-DISTINTA-BASE-MASCHERE-1A`, gestionale `master` `c5b3b73`, non rilasciato); stampa della distinta fatta il 24/12/2026 (`GESTIONALE-DISTINTA-BASE-STAMPA-1A`, `master` `164a803`, non rilasciata); fase 2 non avviata. Il paragrafo 3 riporta la forma decisa dopo le revisioni del database (ChatGPT e Opus sul codice reale). La bozza delle schermate e il dettaglio delle revisioni stanno in `.ai-review/` (locale).
 
 ## Richiesta del PO (24/12/2026)
 Distinta base (DBA) per la piccola impresa, la bottega e il piccolo commerciante, in modalità semplificata.
@@ -54,7 +54,7 @@ Kit e assemblato sono articoli con la loro giacenza: quando li vendi, il documen
   - Una distinta nuova o convertita non si produce con la maschera «Produzione» di oggi: serve la fase 2. Una distinta che ne contiene un'altra la conta al costo salvato, fino a «Ricalcola i costi» o al salvataggio successivo.
   - Nella scheda articolo, la scheda «Distinta base» diventa un riepilogo di sola lettura con «Apri la distinta». Tolta la scelta a mano di Padre/Componente.
   - «Puoi farne» somma prima le quantità dello stesso componente, poi prende il minimo.
-- **Stampa:** la distinta, con o senza costi (non ancora fatta: task a parte).
+- **Stampa (fatta il 24/12/2026, `GESTIONALE-DISTINTA-BASE-STAMPA-1A`):** tasto «Stampa» nell'elenco e nella scheda, anche in sola lettura; si stampa la distinta salvata, comprese quelle vecchie. Domanda «Stampo anche i costi?» (Invio = senza costi), poi l'anteprima di FastReport come per i documenti; modello `Stampe\DistintaBase.frx`, logo e dati dell'azienda come nei documenti. Senza costi gli importi non entrano nei dati della stampa e le voci di costo (manodopera) restano senza importo. Il totale è lo stesso della scheda: somma esatta, arrotondata una volta sola; se un componente non ha costo il foglio lo dice.
 
 ## 4. Fase 2 — produzione e annullo
 - Tabelle `produzione` e `produzione_righe`, con le quantità in decimal(15,3). Le righe copiano la composizione del giorno, quindi una distinta cambiata dopo non tocca le produzioni fatte. Si tolgono i tre trigger vecchi.

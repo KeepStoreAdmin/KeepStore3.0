@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-DISTINTA-BASE-STAMPA-1A — 24/12/2026 — GESTIONALE (stampa della distinta, con o senza costi)
+
+- **Richiesta del PO (24/12/2026):** «Per la stampa della distinta, utilizza lo standard come già esiste il componente FASTREPORT». Livello M, esecutore Opus 5.6 (modello scelto dal PO). PR [#1009](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1009); gestionale `KeepStoreRepo` `master` `164a803`, **non rilasciato**.
+- **Fatto:** tasto «Stampa» nell'elenco e nella scheda, domanda «Stampo anche i costi?», anteprima di FastReport, modello `Stampe\DistintaBase.frx`. Larghezza minima delle due maschere portata a 1190 e 1100: a 1000 l'ultimo tasto dell'elenco («Elimina») era già tagliato.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Accolti: importi tolti dai dati e non solo nascosti, cella ancora aperta scritta prima del controllo, stampa anche in sola lettura, un solo calcolo del costo di riga, messaggio se manca il modello. Scartati con prova: righe a 5 decimali, sottocartella propria. Gate di certezza: PASS.
+- **Prove (banco sul LAB):** rosse sulla versione di prima; dopo, 400 controlli verdi su 405 nel giro completo. I 5 falliti erano casi della procedura dei costi nuova, che sul LAB era tornata a quella vecchia: con quella nuova, gli stessi casi passano (45 su 45). 5 mutazioni su 5 scoperte; dati del LAB identici alla fine. PDF riletti: senza costi nessun importo; modello provato anche con FastReport 2024.2.
+- **Limiti:** con le dll FastReport 2024.2 usate per i rilasci i PDF di prova, anche di un foglio minimo, riportano «DEMO VERSION» (con la 2020.1 no): da controllare dal PO su una fattura del programma installato, la licenza è una sua decisione. Maschere non aperte nel Designer di Visual Studio.
+
 ## CATALOG-FILTERS-LIVE-1A — 24/12/2026 — RUNTIME (filtri del catalogo senza ricarica e senza salto in cima)
 
 - **Richiesta del PO (24/12/2026, tramite la sessione principale):** «Prosegui con il task successivo della roadmap, il n. 2 CATALOG-FILTERS-LIVE-1A» (B3 e G8 della [prova d'acquisto](decisioni/STOREFRONT-UX-AUDIT-1A.md)). Livello L; esecutore Opus 5.5 high al posto di Fable 5.2 (non attivo in questa sessione). PR [#1008](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1008).
@@ -20,7 +28,7 @@
 
 ## GESTIONALE-COSTI-ARTICOLI-1A — 24/12/2026 — DATABASE e GESTIONALE (un solo costo d'acquisto, a 1 mese)
 
-- **Richiesta del PO (24/12/2026):** «Procedi con "il costo unico a 1 mese"». Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR [#1008](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1008); gestionale `KeepStoreRepo` `master` `d0a25ff`, **non rilasciato**; script **da eseguire su `taikun`** a cura del PO.
+- **Richiesta del PO (24/12/2026):** «Procedi con "il costo unico a 1 mese"». Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR [#1006](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1006); gestionale `KeepStoreRepo` `master` `d0a25ff`, **non rilasciato**; script **da eseguire su `taikun`** a cura del PO.
 - **Fatto:** `AggiornaCostiArticoli` usa la regola di `CostomedioAcquistoPeriodo` (media pesata del mese che finisce con l'ultimo acquisto, `DataProtocollo`), in una transazione sua con lo stesso semaforo della distinta; toglie i costi rimasti senza acquisti; non copre più i prodotti con distinta e li rifà sui costi nuovi. Valore Magazzino: domanda se i costi non sono di oggi, esito vero, filtro tenuto. Distinta: «Ricalcola i costi» parte dagli acquisti di adesso. Le due statistiche non cambiano.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: rifiuto dentro una transazione aperta, ricalcolo delle distinte prima della conferma, data del calcolo presa solo dai costi d'acquisto. Corretto grazie al revisore un fatto sbagliato del pacchetto (la funzione la usa anche Statistica Agenti). Scartata con prova la nota di credito nel calcolo (3 voci contabili disattivate, senza giacenza). Gate di certezza: PASS.
 - **Prove:** test sul LAB rosso con la routine di prima, verde dopo; 4 mutazioni sul testo e 6 eseguite, tutte scoperte; su tutti gli articoli stesso costo della funzione delle statistiche (con la routine di prima 197 diversi); durata da 6 a meno di 1 secondo. Banco delle maschere: 337 controlli verdi (compresi i 21 casi della distinta), 3 mutazioni su 3. Dati del LAB identici alla fine.
