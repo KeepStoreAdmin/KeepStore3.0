@@ -10,7 +10,7 @@
 <asp:Content ID="HeadContent1" ContentPlaceHolderID="HeadContent" runat="server">
     <asp:Literal ID="litSeoHead" runat="server" EnableViewState="false" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-ui.css") %>?v=20261224-catalog-filters-layout-1a" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-filters-ui.css") %>?v=20261114-filter-buttons1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-filters-ui.css") %>?v=20261224-filters-panel-counts-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-product-flow.css") %>?v=20261207-catalog-qty-touch-1b" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-compact.css") %>?v=20261224-card-density-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-catalog-unavailable.css") %>?v=20261205-catalog-unavailable-1a" />
@@ -631,7 +631,7 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261224-catalog-filters-live-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261224-filters-panel-counts-1a"></script>
     <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20261224-catalog-filters-live-1a"></script>
     <script src="<%= ThemeManager.Asset("js/catalog-live.js") %>?v=20261224-catalog-filters-live-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261224-variant-choice-1a"></script>

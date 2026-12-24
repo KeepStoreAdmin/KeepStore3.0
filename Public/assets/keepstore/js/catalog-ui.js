@@ -451,12 +451,12 @@
       preview.inFlight = true; preview.pending = false; preview.url = url; preview.result = null;
       preview.promise = live.load(url).then(function (result) {
         preview.inFlight = false;
-        if (gen === preview.gen && batch) { preview.result = result; applyLabel(totalOf(result.doc)); }
+        if (gen === preview.gen && batch) { preview.result = result; applyLabel(totalOf(result.doc)); paintSections(result.doc); }
         if (preview.pending && batch) runPreview();
         return result;
       }, function () {
         preview.inFlight = false;
-        if (gen === preview.gen && batch) applyLabel(null);
+        if (gen === preview.gen && batch) { applyLabel(null); setCounts('off'); }
         if (preview.pending && batch) runPreview();
         return null;
       });
@@ -464,11 +464,131 @@
     function schedulePreview() {
       window.clearTimeout(preview.timer);
       if (!batch) return;
-      if (!dirty()) { preview.gen++; preview.url = ''; preview.result = null; applyLabel(batch.currentTotal); return; }
-      if (priceInvalid()) { preview.gen++; applyLabel(null); return; }
+      // Una risposta gia partita non vale piu: dal tocco in poi conta solo quella delle scelte attuali.
+      preview.gen++; preview.pending = false;
+      if (!dirty()) { preview.url = ''; preview.result = null; keepInPlace(restoreSections); applyLabel(batch.currentTotal); return; }
+      if (priceInvalid()) { applyLabel(null); setCounts('off'); return; }
+      setCounts('wait');
       applyBatch.textContent = 'Mostra risultati';
       preview.timer = window.setTimeout(runPreview, 400);
     }
+    // CATALOG-FILTERS-PANEL-COUNTS-1A: a ogni risposta i quattro elenchi del pannello (marca, tipo, caratteristiche, altre)
+    // diventano quelli della pagina con le scelte del lotto: stesse voci, stesso ordine, stessi numeri. La risposta e quella
+    // gia chiesta per "Mostra N risultati": si copia (importNode), non si modifica. Gli elenchi dell'apertura restano da parte
+    // e tornano al loro posto con Annulla, chiusura, schermo largo o quando le scelte tornano quelle iniziali.
+    function facetSection(root, key) { return root.querySelector('.ks-facet-list[data-ks-facet="' + key + '"]'); }
+    function facetOptions(section) { return Array.prototype.slice.call(section.querySelectorAll('.ks-filter-option[data-ks-batch-value]')); }
+    function facetOption(section, value) {
+      return (section && facetOptions(section).filter(function (node) { return node.getAttribute('data-ks-batch-value') === value; })[0]) || null;
+    }
+    function facetSignature(section) {
+      return facetOptions(section).map(function (node) {
+        var context = node.querySelector('.ks-filter-context');
+        return node.getAttribute('data-ks-batch-value') + (node.classList.contains('ks-filter-parent') ? 'p' : '') + (context ? context.textContent : '');
+      }).join('|');
+    }
+    // 'wait': in attesa della risposta; 'off': numeri non disponibili (rete, nessun risultato); '': numeri buoni.
+    function setCounts(state) {
+      panel.classList.toggle('ks-counts-wait', state === 'wait');
+      panel.classList.toggle('ks-counts-off', state === 'off');
+    }
+    function placeSection(node, key) {
+      var host = panel.querySelector('[id$="ksFilters"]'), index = multi.indexOf(key), i, near;
+      if (!host) return false;
+      for (i = index + 1; i < multi.length; i++) if ((near = facetSection(panel, multi[i]))) { near.parentNode.insertBefore(node, near); return true; }
+      for (i = index - 1; i >= 0; i--) if ((near = facetSection(panel, multi[i]))) { near.parentNode.insertBefore(node, near.nextSibling); return true; }
+      host.insertBefore(node, host.firstChild);
+      return true;
+    }
+    // Il valore appena toccato resta sotto il dito e il fuoco resta sulla stessa voce, anche se il suo elenco e nuovo.
+    function keepInPlace(change) {
+      var body = panel.querySelector('.canvas-body'), host = panel.querySelector('[id$="ksFilters"]');
+      var last = batch.last, node = last ? facetOption(facetSection(panel, last.key), last.value) : null;
+      var top = node ? node.getBoundingClientRect().top : 0;
+      var active = document.activeElement, box = active && panel.contains(active) ? active.closest('.ks-facet-list') : null;
+      var key = box ? box.getAttribute('data-ks-facet') : '', value = box ? active.getAttribute('data-ks-batch-value') : null;
+      var field = !!(box && active.classList.contains('ks-facet-search'));
+      if (host) host.style.minHeight = '';
+      change();
+      if (box && !panel.contains(active)) {
+        box = facetSection(panel, key);
+        var target = box && (value !== null ? facetOption(box, value) : (field && box.querySelector('.ks-facet-search')) || box.querySelector('summary'));
+        (target || panel.querySelector('.close-filter') || panel).focus({ preventScroll: true });
+      }
+      node = last ? facetOption(facetSection(panel, last.key), last.value) : null;
+      if (!node || !body) return;
+      var delta = node.getBoundingClientRect().top - top;
+      if (Math.abs(delta) < 1) return;
+      body.scrollTop += delta;
+      // Elenchi piu corti: senza spazio in fondo lo scorrimento non basterebbe a tenere fermo il valore.
+      delta = node.getBoundingClientRect().top - top;
+      if (delta < 0 || !host) return;
+      host.style.minHeight = Math.ceil(host.getBoundingClientRect().height + delta) + 'px';
+      body.scrollTop += delta;
+    }
+    function restoreSections() {
+      var host = panel.querySelector('[id$="ksFilters"]');
+      if (host) host.style.minHeight = '';
+      batch.sections.forEach(function (saved) {
+        var mine = facetSection(panel, saved.key);
+        if (mine !== saved.node) {
+          if (mine && saved.node) mine.parentNode.replaceChild(saved.node, mine);
+          else if (mine) mine.parentNode.removeChild(mine);
+          else placeSection(saved.node, saved.key);
+        }
+        saved.counts.forEach(function (pair) { if (pair[0].textContent !== pair[1]) pair[0].textContent = pair[1]; });
+        batch.imported[saved.key] = [];
+      });
+      setCounts('');
+    }
+    function paintSection(key, next) {
+      var mine = facetSection(panel, key);
+      // Una scelta rimasta senza articoli nella pagina non c'e: qui resta, con 0, per poterla togliere.
+      var kept = batch.values[key].split('|').filter(Boolean).filter(function (value) { return !facetOption(next, value) && facetOption(mine, value); })
+        .map(function (value) {
+          var item = facetOption(mine, value).closest('.fieldset-item').cloneNode(true), count = item.querySelector('small');
+          item.classList.remove('ks-facet-item-hidden');
+          if (count) count.textContent = '0';
+          return item;
+        });
+      if (next && mine && !kept.length && facetSignature(next) === facetSignature(mine)) {
+        var options = facetOptions(next);
+        facetOptions(mine).forEach(function (node, index) {
+          var count = node.querySelector('small'), text = options[index].querySelector('small').textContent;
+          if (count && count.textContent !== text) count.textContent = text;
+        });
+        return;
+      }
+      if (!next && !mine) return;
+      if (!next && !kept.length) { mine.parentNode.removeChild(mine); batch.imported[key] = []; return; }
+      var section = document.importNode(next || mine, true), list = section.querySelector('.ks-filter-list');
+      if (!next) {
+        section.removeAttribute('data-ks-facet-ready');
+        section.querySelectorAll('.ks-facet-search, .ks-facet-empty, .ks-facet-more').forEach(function (node) { node.parentNode.removeChild(node); });
+        list.textContent = '';
+      }
+      kept.reverse().forEach(function (item) { list.insertBefore(item, list.firstChild); });
+      var search = mine && mine.querySelector('.ks-facet-search'), more = mine && mine.querySelector('.ks-facet-more');
+      if (mine) { section.open = mine.open; mine.parentNode.replaceChild(section, mine); }
+      else if (!placeSection(section, key)) return;
+      setupFacetList(section);
+      var newSearch = section.querySelector('.ks-facet-search'), newMore = section.querySelector('.ks-facet-more');
+      if (newMore && more && more.getAttribute('aria-expanded') === 'true') newMore.click();
+      if (newSearch && search && search.value) { newSearch.value = search.value; newSearch.dispatchEvent(new Event('input')); }
+      batch.imported[key] = facetOptions(section).map(function (node) { return { node: node }; });
+    }
+    function paintSections(doc) {
+      var total = totalOf(doc), from = doc.getElementById('ksCatalogFiltersPanel');
+      if (!total || !from || !multi.some(function (key) { return facetSection(from, key); })) { setCounts('off'); return; }
+      keepInPlace(function () {
+        multi.forEach(function (key) { paintSection(key, facetSection(from, key)); });
+        paintOptions();
+        paintFacetStates(batch.values);
+      });
+      setCounts('');
+      if (batchStatus) batchStatus.textContent = batch.statusText + ' ' + formatCount(total) + (total === 1 ? ' risultato.' : ' risultati.');
+    }
+    function batchNodes() { return multi.reduce(function (all, key) { return all.concat(batch.imported[key]); }, batch.nodes); }
     function readPrice() {
       if (!batch || !priceMin || !priceMax) return;
       var live = window.KeepStoreCatalogLive;
@@ -485,7 +605,22 @@
       });
       if (changed('pmin') || changed('pmax') || (batch.values.pmin || batch.values.pmax)) count += 1;
       schedulePreview();
-      batch.nodes.forEach(function (item) {
+      paintOptions();
+      if (priceHint) priceHint.hidden = true;
+      // "Mostra" fa un postback che invierebbe solo parte delle scelte non applicate: bloccata finche il lotto e sporco.
+      if (batch.rows) {
+        batch.rows.disabled = batch.rowsDisabled || dirty();
+        if (dirty()) batch.rows.setAttribute('aria-describedby', 'ksBatchDisplayHint');
+        else if (batch.rowsDescription === null) batch.rows.removeAttribute('aria-describedby');
+        else batch.rows.setAttribute('aria-describedby', batch.rowsDescription);
+      }
+      if (displayHint) displayHint.hidden = !dirty();
+      batch.statusText = count + ' opzioni selezionate.' + (priceInvalid() ? ' Controlla i prezzi: numeri maggiori di zero, il minimo non oltre il massimo.' : '');
+      if (batchStatus) batchStatus.textContent = batch.statusText;
+      if (typeof paintFacetStates === 'function') paintFacetStates(batch.values);
+    }
+    function paintOptions() {
+      batchNodes().forEach(function (item) {
         var node = item.node, key = node.getAttribute('data-ks-batch-key');
         if (node.tagName === 'A') {
           var value = node.getAttribute('data-ks-batch-value');
@@ -499,17 +634,6 @@
           }
         }
       });
-      if (priceHint) priceHint.hidden = true;
-      // "Mostra" fa un postback che invierebbe solo parte delle scelte non applicate: bloccata finche il lotto e sporco.
-      if (batch.rows) {
-        batch.rows.disabled = batch.rowsDisabled || dirty();
-        if (dirty()) batch.rows.setAttribute('aria-describedby', 'ksBatchDisplayHint');
-        else if (batch.rowsDescription === null) batch.rows.removeAttribute('aria-describedby');
-        else batch.rows.setAttribute('aria-describedby', batch.rowsDescription);
-      }
-      if (displayHint) displayHint.hidden = !dirty();
-      if (batchStatus) batchStatus.textContent = count + ' opzioni selezionate.' + (priceInvalid() ? ' Controlla i prezzi: numeri maggiori di zero, il minimo non oltre il massimo.' : '');
-      if (typeof paintFacetStates === 'function') paintFacetStates(batch.values);
     }
     function startBatch() {
       if (!batchBar || !applyBatch) return;
@@ -539,11 +663,18 @@
         // WebForms inline AutoPostBack is suspended only on these batch controls.
         node.removeAttribute('onclick'); node.removeAttribute('onchange'); node.onclick = null; node.onchange = null;
       });
+      batch.imported = {};
+      batch.sections = multi.map(function (key) {
+        var section = facetSection(panel, key);
+        batch.imported[key] = [];
+        return { key: key, node: section, counts: section ? facetOptions(section).map(function (node) { return node.querySelector('small'); }).filter(Boolean).map(function (node) { return [node, node.textContent]; }) : [] };
+      });
       batchBar.hidden = false;
       paintBatch();
     }
     function stopBatch() {
       if (!batch) return;
+      restoreSections();
       batch.nodes.forEach(function (item) {
         var node = item.node;
         [['class', item.cls], ['role', item.role], ['aria-checked', item.aria], ['aria-current', item.current], ['aria-label', item.label], ['onclick', item.clickAttr], ['onchange', item.changeAttr]].forEach(function (pair) {
@@ -574,7 +705,7 @@
     }
     function batchControl(target) {
       var node = target.closest('[data-ks-batch-key]');
-      return batch && opened && media.matches && node && batch.nodes.some(function (item) { return item.node === node; }) ? node : null;
+      return batch && opened && media.matches && node && batchNodes().some(function (item) { return item.node === node; }) ? node : null;
     }
     function batchPriceInput(ev) {
       if (!batch || !opened || !media.matches) return;
@@ -724,6 +855,7 @@
             ev.preventDefault();
             var key = node.getAttribute('data-ks-batch-key'), value = node.getAttribute('data-ks-batch-value');
             if (!value) return;
+            batch.last = { key: key, value: value };
             if (multi.indexOf(key) >= 0) {
               var values = batch.values[key].split('|').filter(Boolean), index = values.indexOf(value);
               if (index < 0) values.push(value); else values.splice(index, 1);
@@ -1016,7 +1148,8 @@
       var q = String(search.value || '').trim().toLowerCase();
       var shown = 0;
       items.forEach(function (item, index) {
-        var visible = q ? String(item.textContent || '').toLowerCase().indexOf(q) >= 0 : (expanded || index < FACET_SHORT_LIMIT || keep(item));
+        var label = item.querySelector('.ks-filter-option span') || item; // il nome, non il numero accanto
+        var visible = q ? String(label.textContent || '').toLowerCase().indexOf(q) >= 0 : (expanded || index < FACET_SHORT_LIMIT || keep(item));
         item.classList.toggle('ks-facet-item-hidden', !visible);
         if (visible) shown++;
       });

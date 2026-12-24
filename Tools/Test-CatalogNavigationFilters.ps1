@@ -65,7 +65,7 @@ function Test-BatchKeepsAriaState([string]$js) {
 }
 function Test-CacheBusters([string]$aspx, [string]$master) {
     return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=(?:20261114-(?:(?:catalog-nav|dept-nav|cards)1a|deadcode-c1a)|20261115-(?:(?:grey|palette)-aa|focus-fc)1a|20261119-compact-1a|20261203-refurb-badge-1a|20261204-catalog-list-ux-2[abc]|20261224-catalog-filters-layout-1a)' -and
-            $aspx -match 'js/catalog-ui\.js"\) %>\?v=(?:20261114-catalog-nav1a|20261204-catalog-list-ux-2[ab]|20261224-catalog-filters-live-1a)' -and
+            $aspx -match 'js/catalog-ui\.js"\) %>\?v=(?:20261114-catalog-nav1a|20261204-catalog-list-ux-2[ab]|20261224-filters-panel-counts-1a)' -and
             $master -match 'theme-overrides\.css"\) & "\?v=(?:20261114-(catalog-nav1a|dept-nav1a|search-panel1a|home-vetrina[12]a|deadcode-c1a)|20261115-(?:home-cards|palette-aa|focus-fc)1a|20261119-compact-1a|20261204-home-redesign-2c|20261205-home-cart-hover1a)"')
 }
 function Test-AvailabilitySeparator([string]$aspx, [string]$css) {
@@ -111,7 +111,7 @@ $m = Mutate-Text $js " node.removeAttribute('aria-current');" '' 'M09'
 Assert-Detected (Test-BatchKeepsAriaState $m) 'M09_BATCH_LEAVES_STALE_ARIA_CURRENT'
 $m = Mutate-Text $js "['aria-current', item.current], " '' 'M10'
 Assert-Detected (Test-BatchKeepsAriaState $m) 'M10_CANCEL_DOES_NOT_RESTORE_ARIA_CURRENT'
-$m = Mutate-Text $aspx 'js/catalog-ui.js") %>?v=20261224-catalog-filters-live-1a' 'js/catalog-ui.js") %>?v=20261111-catalog-departments1a' 'M11'
+$m = Mutate-Text $aspx 'js/catalog-ui.js") %>?v=20261224-filters-panel-counts-1a' 'js/catalog-ui.js") %>?v=20261111-catalog-departments1a' 'M11'
 Assert-Detected (Test-CacheBusters $m $master) 'M11_JS_CACHE_BUSTER_NOT_UPDATED'
 $m = Mutate-Text $aspx 'widget-facet facet-fieldset ks-facet-availability' 'widget-facet facet-fieldset' 'M12'
 Assert-Detected (Test-AvailabilitySeparator $m $cat) 'M12_AVAILABILITY_SEPARATOR_CLASS_REMOVED'

@@ -321,6 +321,9 @@ body.ks-offcanvas-open .ks-filter-panel{ transform:translateX(0); }
   .ks-filter-footer { flex-direction:column; gap:8px; }
   #ksCatalogFiltersPanel [data-ks-batch-key] { min-height:44px; }
   #ksBatchPriceHint { font-size:13px; margin:0; }
+  /* CATALOG-FILTERS-PANEL-COUNTS-1A: numeri in attesa della risposta, oppure non disponibili (mai numeri falsi). */
+  #ksCatalogFiltersPanel.ks-counts-wait .ks-facet-list .ks-filter-option small { opacity:.45; }
+  #ksCatalogFiltersPanel.ks-counts-off .ks-facet-list .ks-filter-option small { visibility:hidden; }
 }
 
 /* ===== Pulsanti del pannello filtri (KS-A03-FILTER-BUTTONS-1A) =====

@@ -80,7 +80,7 @@ function Test-Style([string]$css) {
 }
 # S06 versioni nuove di foglio e script del catalogo.
 function Test-Versions([string]$aspx) {
-    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=(20261204-catalog-list-ux-2[bc]|20261224-catalog-filters-layout-1a)"' -and $aspx -match 'js/catalog-ui\.js"\) %>\?v=(20261204-catalog-list-ux-2b|20261224-catalog-filters-live-1a)"')
+    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=(20261204-catalog-list-ux-2[bc]|20261224-catalog-filters-layout-1a)"' -and $aspx -match 'js/catalog-ui\.js"\) %>\?v=(20261204-catalog-list-ux-2b|20261224-filters-panel-counts-1a)"')
 }
 
 $vb = Read-Repo 'articoli.aspx.vb'

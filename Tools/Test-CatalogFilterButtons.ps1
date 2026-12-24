@@ -67,7 +67,7 @@ function Test-ScopedAndNoOwnFocusRing([string]$css) {
     return ($bad -eq 0 -and $b -notmatch 'outline')
 }
 function Test-CacheBuster([string]$aspx) {
-    return ($aspx -match 'css/catalog-filters-ui\.css"\) %>\?v=20261114-filter-buttons1a')
+    return ($aspx -match 'css/catalog-filters-ui\.css"\) %>\?v=20261224-filters-panel-counts-1a')
 }
 
 # ---- 1) sorgente reale --------------------------------------------------------
@@ -106,7 +106,7 @@ $m = Mutate-Text $css ".ks-filter-batch-actions [data-ks-batch-cancel]:hover {" 
 Assert-Detected (Test-ScopedAndNoOwnFocusRing $m) 'M11_BLOCK_SETS_ITS_OWN_OUTLINE'
 $m = Mutate-Text $css ".ks-filter-batch-actions [data-ks-batch-apply] {" ".tf-btn {`n  color: #fff;`n}`n`n.ks-filter-batch-actions [data-ks-batch-apply] {" 'M12'
 Assert-Detected (Test-ScopedAndNoOwnFocusRing $m) 'M12_RULE_LEAKS_TO_EVERY_BUTTON'
-$m = Mutate-Text $aspx 'css/catalog-filters-ui.css") %>?v=20261114-filter-buttons1a' 'css/catalog-filters-ui.css") %>?v=20261111-catalog-departments1a' 'M13'
+$m = Mutate-Text $aspx 'css/catalog-filters-ui.css") %>?v=20261224-filters-panel-counts-1a' 'css/catalog-filters-ui.css") %>?v=20261111-catalog-departments1a' 'M13'
 Assert-Detected (Test-CacheBuster $m) 'M13_CACHE_BUSTER_NOT_UPDATED'
 
 Write-Output 'CATALOG_FILTER_BUTTONS_OK'
