@@ -8,7 +8,8 @@ param([switch]$SkipMutants, [switch]$SkipLab, [string]$SitePath = 'C:\Temp\KeepS
 # Se la routine manca (database non ancora allineato) o rifiuta, l'account si crea lo stesso. Tolta la finestra newsletter di Page.master
 # che diceva "Iscrizione completata" senza registrare nulla.
 # (A) controlli del sorgente, (B) mutazioni, (C) prova reale sul sito LAB (https, 127.0.0.1, porta 18843) con il database LAB:
-# applica gli script della newsletter dal documento se mancano e li toglie alla fine; registra clienti sintetici (@example.test) e li cancella.
+# usa gli oggetti newsletter gia presenti e li lascia identici oppure, se mancano, applica gli script dal documento e li toglie alla fine
+# (NEWSLETTER-LAB-TESTS-1A, Tools/KeepStoreLabNewsletterState.ps1); registra clienti sintetici (@example.test) e li cancella.
 # Sulla sola copia LAB il servizio esterno delle citta (CityRegistry) e sostituito da un valore fisso: dal LAB non e raggiungibile.
 # REGISTRATION-EMAIL-TRIM-1A (S10-S12, M15-M21, R11-R16): il controllo "Email gia esistente" cerca l'e-mail come si salva (spazi ai lati tolti,
 # minuscole) anche fra le vecchie salvate con spazi, nella sola azienda; i controlli dei doppioni tolgono i parametri del comando condiviso
@@ -206,7 +207,6 @@ foreach ($k in @('forward', 'rollback')) {
 }
 function Sql-Out([string]$sql, [switch]$Write) { return ((@(Invoke-Sql $sql -Write:$Write) | ForEach-Object { [string]$_ }) -join "`n") }
 function Sql-Failed([string]$o) { return ($o -match '(?m)^stderr:' -or $o -match 'ERROR \d+' -or $o -notmatch 'client exit=0') }
-function Objects { return (Get-Scalar "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('newsletter_iscritti', 'newsletter_conferme')), '/', (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME LIKE 'Newsletter%'), '/', (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME LIKE 'NewsletterUtenti%')) AS ksval;") }
 function Footprint { return (Get-Scalar "SELECT CONCAT(COUNT(*), ':', COALESCE(SUM(CRC32(CONCAT_WS('|', Id, COALESCE(Email, ''), COALESCE(NewsLetter, -1)))), 0)) AS ksval FROM utenti WHERE COALESCE(Email, '') NOT LIKE 'ks.nlweb.%@example.t%';") }
 function Remove-Synthetic {
     # il trigger IndirizziPredefiniti_Del vieta di cancellare l'ultimo indirizzo di un cliente che esiste: prima i clienti, poi i LORO indirizzi (id raccolti prima)
@@ -244,7 +244,8 @@ $stub = $stub.Replace('cityRegistry.GetCitiesFromPostcodeCode(cap)', 'KsLabCityS
 $iEnd = $stub.LastIndexOf('End Class', [StringComparison]::Ordinal)
 $stub = $stub.Substring(0, $iEnd) + "Private Shared Function KsLabCityStub(ByVal col As String, ByVal v As String) As DataSet`r`nDim ds As New DataSet()`r`nDim t As DataTable = ds.Tables.Add()`r`nt.Columns.Add(col)`r`nt.Rows.Add(v)`r`nReturn ds`r`nEnd Function`r`n" + $stub.Substring($iEnd)
 
-$applied = $false
+. (Join-Path $PSScriptRoot 'KeepStoreLabNewsletterState.ps1')
+$nl = $null
 $fp0 = ''
 function Register([string]$tag, [bool]$box, [string]$domain = 'example.test', [string]$mailIn = '', [string]$piva = '', [hashtable]$extra = @{}) {
     $jar = Join-Path $tmp ('r' + $tag + '.txt')
@@ -301,6 +302,7 @@ function Resubmit($r) {
 }
 # REGISTRATION-IP-LENGTH-1A: Newlogin del LAB ricreata con lo stesso testo (impronta del corpo verificata) e il parametro dell'IP a 15 o 45
 $newloginMd5 = 'f895860bf0e5b028f923920a13b5e8e5'
+$newlogin0 = ''   # stato trovato all'inizio: alla fine si rimette quello (NEWSLETTER-LAB-TESTS-1A)
 function Newlogin-State { return (Get-Scalar "SELECT CONCAT(MD5(r.ROUTINE_DEFINITION), '/', p.CHARACTER_MAXIMUM_LENGTH) AS ksval FROM information_schema.ROUTINES r JOIN information_schema.PARAMETERS p ON p.SPECIFIC_SCHEMA = r.ROUTINE_SCHEMA AND p.SPECIFIC_NAME = r.ROUTINE_NAME AND p.PARAMETER_NAME = 'parUltimoIp' WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Newlogin' AND r.ROUTINE_TYPE = 'PROCEDURE';") }
 function Set-NewloginIpLength([int]$len) {
     if (-not ((Newlogin-State) -like ($newloginMd5 + '/*'))) { throw 'Newlogin del LAB diversa da quella attesa: non la tocco' }
@@ -318,22 +320,27 @@ function Set-NewloginIpLength([int]$len) {
 }
 function UltimoIp([string]$user) { return (Get-Scalar ("SELECT COALESCE(l.UltimoIp, '<NULL>') AS ksval FROM login l WHERE l.UserName = '" + $user + "' LIMIT 1;")) }
 function Totals {
-    $parts = foreach ($t in @('utenti', 'login', 'utentiindirizzi', 'utentirapporto', 'logoperazioni', 'newsletter_iscritti')) { $t + '=' + (Get-Scalar ('SELECT COUNT(*) AS ksval FROM ' + $t + ';')) }
-    return ($parts -join '/')
+    # una sola lettura (ogni chiamata aspetta il turno del LAB)
+    $parts = foreach ($t in @('utenti', 'login', 'utentiindirizzi', 'utentirapporto', 'logoperazioni', 'newsletter_iscritti', 'newsletter_conferme')) { "'" + $t + "=', (SELECT COUNT(*) FROM " + $t + ')' }
+    return (Get-Scalar ('SELECT CONCAT(' + ($parts -join ", '/', ") + ') AS ksval;'))
 }
 $regLog = Join-Path $SitePath 'App_Data\Logs\registrazione.log'
 function RegLog { if (Test-Path -LiteralPath $regLog) { return [IO.File]::ReadAllText($regLog) } else { return '' } }
 
 try {
-    $o0 = Objects
-    Check ($o0 -eq '0/0/0') ('C00 LAB senza oggetti newsletter alla partenza (trovati ' + $o0 + ')')
-    if ($o0 -ne '0/0/0') { throw 'precondizione' }
+    $nl = Enter-NewsletterLab 'ks.nlweb.%@example.test'
+    Check ($nl.Mode -ne '') ('C00 oggetti newsletter del LAB tutti presenti o tutti assenti (' + $nl.Objects + ' ' + $nl.Mode + ')')
+    if ($nl.Mode -eq '') { throw 'precondizione' }
     Remove-Synthetic
     $fp0 = Footprint
-    $o = Sql-Out $mig['forward'] -Write
-    $applied = $true
-    $o2 = Sql-Out $mig['opt_forward'] -Write
-    Check (-not (Sql-Failed $o) -and -not (Sql-Failed $o2) -and (Objects) -eq '2/6/5') 'C01 script della newsletter e delle conferme applicati al LAB (dal documento)'
+    if ($nl.Mode -eq 'assenti') {
+        $nl.Applied = $true
+        $o = Sql-Out $mig['forward'] -Write
+        $o2 = Sql-Out $mig['opt_forward'] -Write
+        $okScripts = (-not (Sql-Failed $o) -and -not (Sql-Failed $o2) -and (Get-NlObjects) -eq '2/6/5')
+        Check $okScripts 'C01 script della newsletter e delle conferme applicati al LAB (dal documento)'
+        if (-not $okScripts) { throw 'script non applicati' }
+    }
     foreach ($f in @('registrazione.aspx', 'App_Code\KeepStoreEmailUniqueness.vb', 'App_Code\KeepStoreClientIpFit.vb', 'Page.master', 'App_Code\KeepStoreCookieCatalog.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')) { Put-Site $f (Read-Repo $f) }
     Put-Site 'registrazione.aspx.vb' $stub
 
@@ -385,17 +392,6 @@ try {
     $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
     Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|nessuna' -and (Conf $r.Mail) -eq '') ('R09a e-mail rifiutata dalla routine: account creato, nessuna iscrizione (' + $r.Status + ' ' + (State $r.Mail) + ')')
     Check ($added -match 'result=rejected' -and $added -notmatch '(?i)example|ks\.nlweb|@') 'R09b registro: esito rifiutato, senza indirizzo'
-
-    # R10 routine delle conferme assenti (database con la sola tabella newsletter): l'account si crea, il registro dice il codice
-    $null = Invoke-Sql "DELETE FROM newsletter_conferme WHERE Email LIKE 'ks.nlweb.%';" -Write
-    $o = Sql-Out ("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $mig['opt_rollback']) -Write
-    Check (-not (Sql-Failed $o) -and (Objects) -eq '1/3/5') 'C03 conferme tolte dal LAB (resta la tabella newsletter)'
-    $log0 = Log-Text
-    $t8 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-    $r = Register $t8 $true
-    $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
-    Check ($r.Status -eq 302 -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|1/0/0/0/N/A') ('R10a routine delle conferme assenti: account creato, nessun consenso (' + $r.Status + ' ' + (State $r.Mail) + ')')
-    Check ($added -match 'result=failed code=(1305|0)\s' -and $added -notmatch '(?i)example|@') 'R10b registro: solo il codice dell errore (1305, o 0 dal connettore senza pool: AUTH-EMAIL-UNIQUE-1A)'
 
     # REGISTRATION-EMAIL-TRIM-1A. R11-R16: il controllo "Email gia esistente" vede la stessa e-mail che si salva; chi compila la P.IVA si registra.
     Remove-Synthetic
@@ -452,7 +448,7 @@ try {
     $r = Register ('k' + $g + 'a') $true 'example.test' $m19
     $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestLoginFail;' -Write
     $t1 = Totals; $lg = (RegLog).Substring([Math]::Min($l0, (RegLog).Length))
-    Check ($trg -eq '1' -and $r.Status -eq 200 -and $r.Body -match 'errore durante la registrazione' -and $t1 -eq $t0 -and $t0 -notmatch '=(/|$)') ('R19 accesso non scritto: tutto annullato, messaggio, nessuna conferma (stato ' + $r.Status + ', tabelle ' + $t0 + ' -> ' + $t1 + ')')
+    Check ($trg -eq '1' -and $r.Status -eq 200 -and $r.Body -match 'errore durante la registrazione' -and $t1 -eq $t0 -and $t0 -match '^(\w+=\d+/){6}\w+=\d+$') ('R19 accesso non scritto: tutto annullato, messaggio, nessuna conferma (stato ' + $r.Status + ', tabelle ' + $t0 + ' -> ' + $t1 + ')')
     Check ($lg -match '\| ERROR \|' -and $lg -notmatch 'ks test login fail' -and $lg.IndexOf($m19, [StringComparison]::OrdinalIgnoreCase) -lt 0 -and $lg.IndexOf($r.User, [StringComparison]::OrdinalIgnoreCase) -lt 0) 'R19p errore annotato nel registro del sito senza testo di MySQL, e-mail o nome utente'
     # R19c stessa sessione, stesso modulo, di nuovo (senza guasto): il pulsante c'e ancora e la registrazione riesce
     $r = Resubmit $r
@@ -464,7 +460,7 @@ try {
     $r = Register ('p' + $g) $false 'example.test' $m22
     $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestAddressFail;' -Write
     $t1 = Totals
-    Check ($r.Status -eq 200 -and $r.Body -match 'errore durante la registrazione' -and $t1 -eq $t0 -and $t0 -notmatch '=(/|$)') ('R22 indirizzo non scritto: tutto annullato e messaggio (stato ' + $r.Status + ', tabelle ' + $t0 + ' -> ' + $t1 + ')')
+    Check ($r.Status -eq 200 -and $r.Body -match 'errore durante la registrazione' -and $t1 -eq $t0 -and $t0 -match '^(\w+=\d+/){6}\w+=\d+$') ('R22 indirizzo non scritto: tutto annullato e messaggio (stato ' + $r.Status + ', tabelle ' + $t0 + ' -> ' + $t1 + ')')
     # R20 nome utente di 51 caratteri (il limite di 50 del modulo vale solo nel browser): rifiutato prima di scrivere; R20b 50 caratteri: accettato
     $m20 = 'ks.nlweb.l' + $g + '@example.test'
     $r = Register ('l' + $g + ('x' * 37)) $false 'example.test' $m20
@@ -489,7 +485,8 @@ try {
 
     # REGISTRATION-IP-LENGTH-1A. R24-R25 sulla copia LAB l'indirizzo del visitatore e un IPv6 di documentazione (28 caratteri normalizzato)
     $ip6 = '2001:db8:85a3::8a2e:370:7334'
-    if ((Newlogin-State) -eq ($newloginMd5 + '/45')) { $null = Set-NewloginIpLength 15 }
+    $newlogin0 = Newlogin-State
+    if ($newlogin0 -eq ($newloginMd5 + '/45')) { $null = Set-NewloginIpLength 15 }
     $st = Newlogin-State
     Check ($st -eq ($newloginMd5 + '/15')) ('R24a Newlogin del LAB come attesa, parametro a 15 (' + $st + ')')
     $r = Register ('r' + $g) $false 'example.test' ('ks.nlweb.r' + $g + '@example.test')
@@ -509,32 +506,52 @@ try {
     }
     Remove-Synthetic
 
-    # R07 routine assente (database non allineato): l'account si crea lo stesso
-    Remove-Synthetic
-    $o = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write
-    $applied = -not (-not (Sql-Failed $o) -and (Objects) -eq '0/0/0')
-    Check (-not $applied) 'C02 script della newsletter tolti dal LAB'
-    $t5 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
-    $r = Register $t5 $true
-    Check ($r.Status -eq 302 -and $r.Location -match 'registrazioneok\.aspx' -and (Count-Users $r.Mail) -eq '1') ('R07 routine assente + casella spuntata: account creato e pagina di conferma (' + $r.Status + ')')
+    # R10 routine delle conferme assente (database non allineato): l'account si crea lo stesso, il registro dice il codice. Gli oggetti del LAB non si toccano:
+    # la sola copia LAB del servizio chiama un nome che non esiste, quindi l'errore di MySQL e quello vero (1305).
+    $svc = Read-Repo 'App_Code\NewsletterConfirmationService.vb'
+    $svcAbsent = $svc.Replace('New MySqlCommand("NewsletterConfermaRichiedi"', 'New MySqlCommand("NewsletterConfermaRichiediKsAssente"')
+    Check ($svcAbsent -cne $svc -and (Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'NewsletterConfermaRichiediKsAssente';") -eq '0') 'C03 copia LAB del servizio con una routine che non esiste'
+    Put-Site 'App_Code\NewsletterConfirmationService.vb' $svcAbsent
+    $log0 = Log-Text
+    $t8 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $r = Register $t8 $true
+    $log1 = Log-Text; $added = if ($log1.Length -ge $log0.Length) { $log1.Substring($log0.Length) } else { $log1 }
+    Check ($r.Status -eq 302 -and $r.Location -match 'registrazioneok\.aspx' -and (Count-Users $r.Mail) -eq '1' -and (State $r.Mail) -eq '1|1/0/0/0/N/A' -and (Get-Scalar ("SELECT COUNT(*) AS ksval FROM newsletter_conferme WHERE Email = '" + $r.Mail + "';")) -eq '0') ('R10a routine delle conferme assente: account creato, pagina di conferma, nessuna richiesta ne consenso (' + $r.Status + ' ' + (State $r.Mail) + ')')
+    Check ($added -match 'result=failed code=(1305|0)\s' -and $added -notmatch '(?i)example|@') 'R10b registro: solo il codice dell errore (1305, o 0 dal connettore senza pool: AUTH-EMAIL-UNIQUE-1A)'
+
+    # R07 solo se gli oggetti li ha messi il test: tolti tutti (tabelle, routine, trigger), la registrazione riesce lo stesso
+    if ($nl.Applied) {
+        Remove-Synthetic
+        Put-Site 'App_Code\NewsletterConfirmationService.vb' $svc
+        foreach ($k in @('opt_rollback', 'rollback')) { Invoke-NlWrite ("SET @KeepStoreConfirmDropNewsletterOptin = 1; SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig[$k]) }
+        $nl.Applied = $false
+        Check ((Get-NlObjects) -eq '0/0/0') 'C02 script della newsletter tolti dal LAB'
+        $t5 = [Guid]::NewGuid().ToString('N').Substring(0, 8)
+        $r = Register $t5 $true
+        Check ($r.Status -eq 302 -and $r.Location -match 'registrazioneok\.aspx' -and (Count-Users $r.Mail) -eq '1') ('R07 oggetti newsletter assenti + casella spuntata: account creato e pagina di conferma (' + $r.Status + ')')
+    }
 } catch {
     Write-Host ('  FAIL eccezione: ' + $_.Exception.Message); $e2e.Add('eccezione')
 } finally {
-    try { Remove-Synthetic } catch { $e2e.Add('pulizia') }
-    try { $null = Invoke-Sql 'DROP PROCEDURE IF EXISTS KsTestRicalcolaOrig;' -Write } catch { }
-    try { $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestLoginFail;' -Write } catch { }
-    try { $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestAddressFail;' -Write } catch { }
-    try { if ((Newlogin-State) -eq ($newloginMd5 + '/45')) { $null = Set-NewloginIpLength 15 } } catch { $e2e.Add('ripristino Newlogin') }
-    if ($applied) {
-        $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $mig['opt_rollback']) -Write
-        $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']) -Write
+    try { if ($null -ne $nl -and $nl.Mode -ne '') { Remove-Synthetic } } catch { $e2e.Add('pulizia') }
+    if ($null -ne $nl -and $nl.Mode -ne '') {
+        try { $null = Invoke-Sql 'DROP TRIGGER IF EXISTS KsTestLoginFail; DROP TRIGGER IF EXISTS KsTestAddressFail;' -Write } catch { }
+        try {
+            $len = [regex]::Match($newlogin0, '^' + $newloginMd5 + '/(15|45)$').Groups[1].Value
+            if ($len -ne '' -and (Newlogin-State) -ne $newlogin0) { $null = Set-NewloginIpLength ([int]$len) }
+            if ($newlogin0 -ne '') { Check ((Newlogin-State) -eq $newlogin0) ('C97 Newlogin come all''inizio (' + $newlogin0.Substring($newlogin0.Length - 2) + ')') }
+        } catch { $e2e.Add('ripristino Newlogin') }
     }
-    foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($p, $original[$f]) } elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } }
+    foreach ($f in $siteFiles) { try { $p = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($p, $original[$f]) } elseif (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } } catch { Write-Host ('  FAIL file del sito non rimesso: ' + $f); $e2e.Add('file') } }
     try {
-        $same = ((Objects) -eq '0/0/0') -and ((Get-Scalar "SELECT COUNT(*) AS ksval FROM utenti WHERE Email LIKE 'ks.nlweb.%';") -eq '0')
+        if ($null -ne $nl -and $nl.Before -ne '') {
+            $diff = Exit-NewsletterLab $nl @(("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $mig['opt_rollback']), ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $mig['rollback']))
+            Check ($diff -eq '') ('C98 oggetti e dati newsletter del LAB identici a prima (diversi: ' + $diff + ')')
+        }
+        $same = ((Get-Scalar "SELECT COUNT(*) AS ksval FROM utenti WHERE Email LIKE 'ks.nlweb.%';") -eq '0')
         if ($fp0 -ne '') { $same = $same -and ((Footprint) -eq $fp0) }
-        Check $same 'C99 LAB riportato allo stato di partenza (oggetti newsletter tolti, nessun cliente di prova, clienti come prima, file del sito rimessi)'
-    } catch { $e2e.Add('C99') }
+        Check $same 'C99 nessun cliente di prova, clienti come prima, file del sito rimessi'
+    } catch { Write-Host ('  FAIL C99 ' + $_.Exception.Message); $e2e.Add('C99') }
     Close-LabSite
 }
 if ($e2e.Count -gt 0 -or $sourceFailed) { Write-Host ('NEWSLETTER_REGISTRATION FAIL: ' + $e2e.Count + ' controlli sul LAB' + $(if ($sourceFailed) { ' (e sorgenti)' } else { '' })); exit 1 }

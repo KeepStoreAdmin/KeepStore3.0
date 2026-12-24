@@ -4,7 +4,8 @@ param([switch]$SkipMutants, [switch]$SkipLab, [string]$SitePath = 'C:\Temp\KeepS
 # NEWSLETTER-DOUBLE-OPTIN-1A. Conferma dell'indirizzo via e-mail prima del consenso alla newsletter.
 # (A) sorgente e mutazioni: servizio App_Code/NewsletterConfirmationService.vb, pagina newsletter-conferma.aspx(.vb), liste delle pagine con un segreto nell'indirizzo,
 #     registrazione (azienda dell'host = azienda della registrazione).
-# (B) percorso completo sul LAB: gli script dal documento (tabella newsletter + conferme), il servizio REALE emette con un invio finto in memoria
+# (B) percorso completo sul LAB: oggetti newsletter gia presenti (usati e lasciati identici) oppure, se mancano, script dal documento tolti alla fine
+#     (NEWSLETTER-LAB-TESTS-1A, Tools/KeepStoreLabNewsletterState.ps1); il servizio REALE emette con un invio finto in memoria
 #     (Tools/NewsletterConfirmationLabHarness.vb), il link vero letto dal corpo dell'e-mail si apre (GET: nessuna scrittura) e si conferma (POST)
 #     sul sito LAB (https, 127.0.0.1, porta 18843). Alla fine LAB e file del sito tornano come erano. Indirizzi sintetici. Solo ASCII.
 
@@ -107,14 +108,14 @@ $baseScripts = Get-Scripts 'docs\NEWSLETTER_DB_SCRIPTS.md' '20261129_NEWSLETTER_
 $opt = Get-Scripts 'docs\NEWSLETTER_OPTIN_DB_SCRIPTS.md' '20261130_NEWSLETTER_OPTIN_1A_' @('forward', 'rollback')
 function Sql-Out([string]$sql, [switch]$Write) { return ((@(Invoke-Sql $sql -Write:$Write) | ForEach-Object { [string]$_ }) -join "`n") }
 function Sql-Failed([string]$o) { return ($o -match '(?m)^stderr:' -or $o -match 'ERROR \d+' -or $o -notmatch 'client exit=0') }
-function Objects { return (Get-Scalar "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('newsletter_iscritti', 'newsletter_conferme')), '/', (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME LIKE 'Newsletter%')) AS ksval;") }
 $siteFiles = @('newsletter-conferma.aspx', 'newsletter-conferma.aspx.vb', 'App_Code\NewsletterConfirmationService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb',
     'App_Code\KeepStoreConsent.vb', 'App_Code\KeepStoreContentSecurityPolicy.vb', 'App_Code\StorefrontCanonicalHostPolicy.vb', 'App_Code\StorefrontReturnUrlPolicy.vb')
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
 if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { Close-LabSite; exit 1 }   # LAB-SITE-WRITERS-1A: lucchetto comune e sito allineato prima di ogni accesso al LAB
 $original = @{}
 foreach ($f in $siteFiles) { $pp = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $pp) { [IO.File]::ReadAllBytes($pp) } else { $null } }
-$applied = $false
+. (Join-Path $PSScriptRoot 'KeepStoreLabNewsletterState.ps1')
+$nl = $null
 $labMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLocalLabSql')
 
 function Invoke-Harness([int]$companyId, [string]$tag) {
@@ -164,12 +165,17 @@ function Invoke-Harness([int]$companyId, [string]$tag) {
 function Get-Hdr([string]$headers, [string]$name) { $m = [regex]::Match($headers, '(?im)^' + [regex]::Escape($name) + ':\s*(.+?)\s*$'); if ($m.Success) { return $m.Groups[1].Value } else { return '' } }
 
 try {
-    $o0 = Objects
-    Check ($o0 -eq '0/0') ('C00 LAB senza oggetti newsletter alla partenza (' + $o0 + ')')
-    if ($o0 -ne '0/0') { throw 'precondizione' }
-    $o = Sql-Out $baseScripts['forward'] -Write; $applied = $true
-    $o2 = Sql-Out $opt['forward'] -Write
-    Check (-not (Sql-Failed $o) -and -not (Sql-Failed $o2) -and (Objects) -eq '2/6') 'C01 script newsletter e conferme applicati al LAB (dal documento)'
+    $nl = Enter-NewsletterLab 'ks.optin.web%@example.test'
+    Check ($nl.Mode -ne '') ('C00 oggetti newsletter del LAB tutti presenti o tutti assenti (' + $nl.Objects + ' ' + $nl.Mode + ')')
+    if ($nl.Mode -eq '') { throw 'precondizione' }
+    if ($nl.Mode -eq 'assenti') {
+        $nl.Applied = $true
+        $o = Sql-Out $baseScripts['forward'] -Write
+        $o2 = Sql-Out $opt['forward'] -Write
+        $okScripts = (-not (Sql-Failed $o) -and -not (Sql-Failed $o2) -and (Get-NlObjects) -eq '2/6/5')
+        Check $okScripts 'C01 script newsletter e conferme applicati al LAB (dal documento)'
+        if (-not $okScripts) { throw 'script non applicati' }
+    }
     $companyId = Get-Scalar "SELECT MIN(Id) AS ksval FROM aziende WHERE url1 LIKE '%www.taikun.it%' OR url2 LIKE '%www.taikun.it%' HAVING COUNT(*) = 1;"
     Check ($companyId -match '^\d+$') 'C02 azienda dell''host del sito LAB'
     foreach ($f in $siteFiles) { [IO.File]::WriteAllBytes((Join-Path $SitePath $f), [IO.File]::ReadAllBytes((Join-Path $root $f))) }
@@ -212,14 +218,15 @@ try {
 } catch {
     Write-Host ('  FAIL eccezione: ' + $_.Exception.Message); $e2e.Add('eccezione')
 } finally {
+    foreach ($f in $siteFiles) { try { $pp = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($pp, $original[$f]) } elseif (Test-Path -LiteralPath $pp) { Remove-Item -LiteralPath $pp -Force } } catch { Write-Host ('  FAIL file del sito non rimesso: ' + $f); $e2e.Add('file') } }
     try {
-        if ($applied) {
-            $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $opt['rollback']) -Write
-            $null = Sql-Out ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $baseScripts['rollback']) -Write
+        if ($null -ne $nl -and $nl.Before -ne '') {
+            # con gli oggetti messi dal test l'impronta e diversa comunque: la prova vale solo con gli oggetti presenti
+            if ($nl.Mode -eq 'presenti') { try { Check ((Compare-NlPrint $nl.Before (Get-NlPrint)) -match 'dati') 'C98 l''impronta vede le righe sintetiche del test' } catch { $e2e.Add('C98') } }
+            $diff = Exit-NewsletterLab $nl @(("SET @KeepStoreConfirmDropNewsletterOptin = 1;`n" + $opt['rollback']), ("SET @KeepStoreConfirmDropNewsletter = 1;`n" + $baseScripts['rollback']))
+            Check ($diff -eq '') ('C99 oggetti e dati newsletter del LAB identici a prima, file del sito rimessi (diversi: ' + $diff + ')')
         }
-    } catch { $e2e.Add('rollback') }
-    foreach ($f in $siteFiles) { $pp = Join-Path $SitePath $f; if ($null -ne $original[$f]) { [IO.File]::WriteAllBytes($pp, $original[$f]) } elseif (Test-Path -LiteralPath $pp) { Remove-Item -LiteralPath $pp -Force } }
-    try { Check ((Objects) -eq '0/0') 'C99 LAB riportato allo stato di partenza (oggetti newsletter tolti, file del sito rimessi)' } catch { $e2e.Add('C99') }
+    } catch { Write-Host ('  FAIL C99 ' + $_.Exception.Message); $e2e.Add('C99') }
     Close-LabSite
 }
 if ($e2e.Count -gt 0) { Write-Host ('NEWSLETTER_CONFIRMATION FAIL: ' + $e2e.Count + ' controlli sul LAB'); exit 1 }
