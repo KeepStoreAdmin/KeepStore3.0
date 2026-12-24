@@ -34,8 +34,10 @@ Public Module CatalogBrandFacetSql
         "MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `tipologie`.`Descrizione`) AS `OmonimiNumero`" &
         " from `varticolibase` join `tipologie` on(`varticolibase`.`TipologieId` = `tipologie`.`id`) " &
         " LEFT JOIN `categorie` `ks_contesto` ON `ks_contesto`.`id` = `tipologie`.`CategorieId` "
+    ' CATALOG-FACET-TYPE-ORDER-1A (PO 24/12/2026, "confermo ordine manuale"): il Tipo di prodotto segue l'Ordinamento del gestionale;
+    ' NULL, 0 e negativi valgono "senza ordine" e vanno in fondo, per numero di articoli. A pari Ordinamento prima i piu frequenti.
     Private Const TipologieTail As String =
-        " group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`"
+        " group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by CASE WHEN `tipologie`.`Ordinamento`>0 THEN 0 ELSE 1 END, CASE WHEN `tipologie`.`Ordinamento`>0 THEN `tipologie`.`Ordinamento` ELSE 0 END, `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`"
 
     Private Const GruppiFilter As String = " AND varticolibase.GruppiId in \(([^\)])+\) "
     Private Const GruppiHead As String =
