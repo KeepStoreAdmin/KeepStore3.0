@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-FACET-TYPE-ORDER-1A — 24/12/2026 — RUNTIME (filtro «Tipo di prodotto» nell'ordine del gestionale)
+
+- **Richiesta del PO (24/12/2026):** «confermo ordine manuale»: ripristina cio che `CATALOG-FILTERS-LAYOUT-1A` aveva tolto. Livello S, ChatGPT Astra high, revisore Opus 5.5 high, esecutore Opus 5.5 e poi 5.6.
+- **Fatto:** in `App_Code/CatalogBrandFacetSql.vb` i tipi seguono `tipologie.Ordinamento`; vuoto, 0 o negativo vale «senza ordine» e va in fondo, per numero di articoli; a pari ordine (tipi di categorie diverse) prima i piu numerosi. Marca, Caratteristiche e Altre caratteristiche restano per numero.
+- **Prove:** `Tools/Test-CatalogFiltersLayout.ps1` (LAB 18843, Edge): S01, D17 (due tipi messi a 0 e a vuoto sul LAB per la durata del giro, valori originali riletti alla fine) e D18 (pagina di reparto); rosso sulla stable per S01, ora verde; 8 mutazioni su 8 prese. `Test-CatalogFacetListino`, `Test-CatalogBrandFacet`, `Test-CatalogFacetCache` e `Test-CatalogSearchFacetCount` verdi.
+- **Revisioni:** ChatGPT (STOP B: vuoto ordinato prima di 0, dati del LAB incapaci di mostrarlo) e Opus (SICURO con due consigli). Accolti: seconda chiave normalizzata, dati temporanei sulla pagina di ricerca (mai in cache), mutazione dedicata, negativi come «senza ordine». Scartato: raggruppare per categoria (sarebbe una regola nuova).
+- **Gate di certezza:** PASS. **Limiti:** nelle pagine con piu categorie gli ordini 1..n si alternano, come prima del 24/12; un cambio nel gestionale si vede subito in ricerca, entro 120 secondi nelle pagine di reparto e categoria.
+
 ## VARIANT-PURCHASE-1A — 24/12/2026 — RUNTIME (articoli con taglie e colori: acquisto solo dopo la scelta)
 
 - **Richiesta del PO (24/12/2026):** controllo di taglie e colori prima del cliente del 2027 (`TAGLIE-COLORI-SITO-1A`, parte acquisto). Livello L, ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6 (Fable 5.2 non impostato nella chat). PR [#1029](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1029).
