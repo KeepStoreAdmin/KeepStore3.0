@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## ORDINE-WEB-DUE-MAGAZZINI-1A — 24/12/2026 — DATABASE (ordine web con giacenza in due magazzini)
+
+- **Richiesta del PO (24/12/2026):** «Sì, correggi anche l'ordine web con due magazzini». Livello L, esecutore Opus 5.6. PR [#1035](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1035); blocchi `ORDINE_DUE_MAGAZZINI_1A` **da eseguire su `taikun`** ([guida](ORDINE_DUE_MAGAZZINI_DB_SCRIPTS.md)), prima di accendere taglie e colori.
+- **Causa e correzione:** `varticoligiacenze` univa `articoli_giacenze` senza magazzino, quindi carrello, totali e ordine vedevano la riga due volte (totale doppio, errore 1062). Ora legge solo il magazzino 1, come catalogo, scheda e prenotazione. Con la carta pagata prima, il totale doppio sarebbe stato addebitato senza ordine (letto, `BancaSellaPayFirst.vb:357`).
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: impronta esatta della vista, oracolo che legge anche giacenza e peso, misura dei duplicati. Scartati con prova: impegno parziale (il sito lavora in transazione e annulla). Gate di certezza: PASS.
+- **Prove sul LAB:** 7 casi, 6 rossi sulla vista di prima, 7 su 7 dopo; mutazioni scoperte; 48.180 righe di listino e 127.221 di carrello identiche; stesso tempo, con l'indice `idxTC`; script ripetuto, rifiutato su database, utente o vista diversi, ritorno identico.
+- **Limiti:** vendere dal magazzino 2 resta una scelta del PO. Fuori perimetro: `amazon.aspx.vb:333, 467` aggiorna la giacenza in tutti i magazzini.
+
 ## GESTIONALE-UTENTI-BANCHE-1A — 24/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2c: Banche «elenco e scheda»)
 
 - **Richiesta del PO:** passo 2c della maschera Clienti e Fornitori; decisione del 24/12/2026 «Rifiuta l'IBAN sbagliato». Livello L; esecutore Fable 5.2 fino al primo giro di prove, poi Opus 5.6 (modello scelto dal PO). PR [#1028](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1028); gestionale `KeepStoreRepo` `master` `d83270f`, **non rilasciato**.

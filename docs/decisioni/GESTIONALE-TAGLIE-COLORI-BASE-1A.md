@@ -3,7 +3,7 @@
 Controllo in sola lettura del gestionale e del sito, poi correzione di banco, codice a barre, inventario e cancellazione della variante. Stato nel [registro](../KEEPSTORE_TASK_REGISTER.md), script in [TAGLIE_COLORI_DB_SCRIPTS](../TAGLIE_COLORI_DB_SCRIPTS.md).
 
 ## Prima di accendere taglie e colori per un'azienda
-1. Il PO esegue i blocchi `TAGLIE_COLORI_1A` e `TAGLIE_COLORI_LISTE_1A` ([guida](../TAGLIE_COLORI_LISTE_DB_SCRIPTS.md)) su `taikun` (`VALORE_MAGAZZINO_1B` risulta già eseguito il 24/12/2026); Enzo allinea gli altri database.
+1. Il PO esegue i blocchi `TAGLIE_COLORI_1A`, `TAGLIE_COLORI_LISTE_1A` ([guida](../TAGLIE_COLORI_LISTE_DB_SCRIPTS.md)) e `ORDINE_DUE_MAGAZZINI_1A` ([guida](../ORDINE_DUE_MAGAZZINI_DB_SCRIPTS.md)) su `taikun` (`VALORE_MAGAZZINO_1B` risulta già eseguito il 24/12/2026); Enzo allinea gli altri database.
 2. Versione nuova del gestionale su tutte le postazioni.
 3. Solo dopo si accende «taglie e colori»; per un cliente di abbigliamento `TCInFattura` va a 2.
 
@@ -14,7 +14,7 @@ Controllo in sola lettura del gestionale e del sito, poi correzione di banco, co
 
 ## Resta da fare nel sito (riprodotto sul LAB, salvo dove detto)
 - `TAGLIE-COLORI-SITO-1A`: il catalogo propone la prima variante anche se esaurita (`articoli.aspx.vb`, circa 1441); la wishlist cerca solo `TCId = -1`; e-mail d'ordine, pagina di conferma, MiniCart e checkout non mostrano taglia e colore (letto); in scheda la scelta della variante non è obbligatoria (letto).
-- `ORDINE-WEB-DUE-MAGAZZINI-1A`: con giacenza in due magazzini l'ordine web raddoppia la riga e viene rifiutato, anche senza varianti (`varticoligiacenze`).
+- `ORDINE-WEB-DUE-MAGAZZINI-1A`: chiuso il 24/12/2026 nel database ([guida](../ORDINE_DUE_MAGAZZINI_DB_SCRIPTS.md)). `AggiornaMagazzino` crea la riga del magazzino 2 solo per le varianti; senza variante un documento sul magazzino 2 non muove nessuna giacenza se la riga manca (1.141 righe di documento nel 2026 nella copia di `taikun`).
 
 ## Resta da fare nel gestionale (da decidere col PO)
 - Chiusi con `GESTIONALE-TAGLIE-COLORI-LISTE-1A` (24/12/2026): ricerca F2, storia articolo, fattura elettronica. «Lotto» e «Scadenza» (`TCInFattura` 1) sono un uso voluto dei due campi, non un errore; per l'abbigliamento si usa `2`.
