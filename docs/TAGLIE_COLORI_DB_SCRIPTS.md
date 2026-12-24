@@ -2,7 +2,7 @@
 
 Serve al gestionale con taglie e colori attivi: il codice a barre della variante viene riconosciuto (banco e documenti) e l'inventario tiene un conteggio per ogni variante. Con taglie e colori spenti non cambia niente.
 
-**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026), andata, ripetizione e ritorno. **Da eseguire su `taikun` a cura del PO**; gli altri database li allinea Enzo.
+**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026), andata, ripetizione e ritorno. **Eseguito su `taikun` dal PO il 25/12/2026** (riferito dal PO, verify non riletto); gli altri database li allinea Enzo.
 
 ## 1. Che cosa cambia
 
