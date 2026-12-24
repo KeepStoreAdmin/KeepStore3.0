@@ -878,12 +878,12 @@ body.ks-page-order-detail .ks-doc-section .table-responsive {
     }
 }
 
-/* DOCUMENT-DETAIL-MOBILE-1A - righe del documento sul telefono: prodotto su tutta la larghezza, sotto prezzo, quantita e totale con etichetta. Solo schermo: un A4 in stampa e piu stretto di 768 px. */
+/* DOCUMENT-DETAIL-MOBILE-1A - righe del documento su telefono e tablet in verticale: prodotto su tutta la larghezza, sotto prezzo, quantita e totale con etichetta. Solo schermo: un A4 in stampa e piu stretto di 992 px. */
 .ks-order-lines__label{
     display: none;
 }
 
-@media screen and (max-width: 767.98px){
+@media screen and (max-width: 991.98px){
     .ks-order-detail .ks-order-lines,
     .ks-order-detail .ks-order-lines > tbody{
         display: block;
