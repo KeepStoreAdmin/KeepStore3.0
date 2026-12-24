@@ -282,7 +282,7 @@ Integration usa il DB remoto condiviso Taikun, non un database di test isolato. 
 
 ## Indice ragionato e autorita
 
-Inventario dei documenti di ingresso root e di tutti i file in `docs/` alla base #352; classi per scopo, non nuove attestazioni di completamento. Root `web.config.snippet.txt` e frammento configurativo storico, non manuale operativo ne autorizzazione a sovrascrivere web.config. Licenze, log, dump e documenti sotto `Doc/` non sono nuovi canonici: `Doc/Security/` conserva checklist storiche, `Doc/AI/AGENTS.md` ha scope locale e non sostituisce il root AGENTS.
+Inventario dei documenti di ingresso root e di tutti i file in `docs/` alla base #352; classi per scopo, non nuove attestazioni di completamento. `web.config.snippet.txt` e stato tolto dal repository il 25/12/2026 (SITE-SNIPPET-REMOVE-1A). Licenze, log, dump e documenti sotto `Doc/` non sono nuovi canonici: `Doc/Security/` conserva checklist storiche, `Doc/AI/AGENTS.md` ha scope locale e non sostituisce il root AGENTS.
 
 | Documento | Classe | Scopo e stato |
 | --- | --- | --- |
