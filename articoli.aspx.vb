@@ -1027,6 +1027,26 @@ End Sub
                 catalogSearchIdsCache = If(catalogReady.Ids.Count = 0, "NULL", String.Join(",", catalogReady.Ids))
             Else
                 searchWhereMain = BuildCatalogSearchWhere(searchTokens.Count)
+                ' CATALOG-SEARCH-MATCH-1A: con almeno due parole valgono gli articoli che le contengono tutte (ogni parola con le sue forme,
+                ' mai i sinonimi, che restano nel punteggio). Si decide una volta, qui, sui soli id di listino + ricerca (mai i filtri scelti):
+                ' id trovati -> tutte le parole; zero accertato -> condizione di sempre (qualunque parola); errore di lettura -> tutte le parole
+                ' e filtri nascosti come oggi. Prima del calcolo in coda, che copia i parametri e la condizione scelta.
+                Dim allWordsWhere As String = BuildCatalogAllWordsWhere(KeepStoreSearchHeadRank.Tokens(userCerca),
+                    Function(name As String, value As String) As String
+                        Me.sdsArticoli.SelectParameters.Add(New System.Web.UI.WebControls.Parameter(name, TypeCode.String, value))
+                        Return "?" & name
+                    End Function)
+                If allWordsWhere.Length > 0 Then
+                    Dim allWordsIds As List(Of String) = ReadCatalogSearchIds("SELECT DISTINCT vsuperarticoli.id FROM vsuperarticoli WHERE Nlistino=?NListino " & allWordsWhere)
+                    If allWordsIds Is Nothing Then
+                        searchWhereMain = allWordsWhere
+                        catalogSearchIdsCache = String.Empty
+                    ElseIf allWordsIds.Count > 0 Then
+                        searchWhereMain = allWordsWhere
+                        catalogSearchIdsCount = allWordsIds.Count
+                        catalogSearchIdsCache = String.Join(",", allWordsIds)
+                    End If
+                End If
                 If catalogSearchEligible Then
                     ' Calcolo in coda: stesse espressioni testuali e stesso WHERE di oggi, una riga per articolo (testi uguali su tutte le righe
                     ' della vista), colonne nell'ordine del JSON. Valori dei parametri copiati qui: la coda non tocca la pagina.
@@ -1429,6 +1449,60 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Next
         sb.Append(")")
         Return sb.ToString()
+    End Function
+
+    ' CATALOG-SEARCH-MATCH-1A: condizione "tutte le parole": la frase intera di BuildCatalogSearchWhere(0) OR (gruppo1 AND gruppo2 ...),
+    ' dentro la stessa parentesi esterna. Un gruppo = una parola con le sue forme (KeepStoreSearchHeadRank.WordForms), ognuna sugli stessi
+    ' campi di un token di oggi. Meno di due parole: stringa vuota (resta la condizione di sempre). Valori solo come parametri (bind).
+    Private Shared Function BuildCatalogAllWordsWhere(ByVal words As List(Of String), ByVal bind As Func(Of String, String, String)) As String
+        If words Is Nothing OrElse words.Count < 2 Then Return String.Empty
+        Dim groups As New List(Of String)()
+        For g As Integer = 0 To words.Count - 1
+            Dim forms As New List(Of String)()
+            Dim forms0 As List(Of String) = KeepStoreSearchHeadRank.WordForms(words(g))
+            For k As Integer = 0 To forms0.Count - 1
+                Dim form As String = forms0(k)
+                Dim n As String = "qw" & g.ToString(CultureInfo.InvariantCulture) & "_" & k.ToString(CultureInfo.InvariantCulture)
+                Dim eq As String = bind(n & "e", form)
+                Dim prefix As String = bind(n & "p", KeepStoreSearchHeadRank.EscapeLike(form) & "%")
+                Dim likeTerm As String = bind(n & "f", "%" & KeepStoreSearchHeadRank.EscapeLike(form) & "%")
+                forms.Add("LOWER(Codice)=" & eq & " OR LOWER(Ean)=" & eq & " OR LOWER(Codice) LIKE " & prefix & " OR LOWER(Ean) LIKE " & prefix &
+                          " OR LOWER(Descrizione1) LIKE " & likeTerm & " OR LOWER(Descrizione2) LIKE " & likeTerm & " OR LOWER(DescrizioneLunga) LIKE " & likeTerm &
+                          " OR LOWER(CONCAT(IFNULL(MarcheDescrizione,''),' ',IFNULL(Descrizione1,''))) LIKE " & likeTerm &
+                          " OR LOWER(CONCAT(IFNULL(MarcheDescrizione,''),' ',IFNULL(Descrizione2,''))) LIKE " & likeTerm &
+                          " OR LOWER(CONCAT(IFNULL(SettoriDescrizione,''),' ',IFNULL(CategorieDescrizione,''),' ',IFNULL(TipologieDescrizione,''),' ',IFNULL(GruppiDescrizione,''),' ',IFNULL(SottogruppiDescrizione,''))) LIKE " & likeTerm)
+            Next
+            If forms.Count = 0 Then Return String.Empty
+            groups.Add("(" & String.Join(" OR ", forms) & ")")
+        Next
+        Dim phraseWhere As String = BuildCatalogSearchWhere(0)
+        Return phraseWhere.Substring(0, phraseWhere.Length - 1) & "OR (" & String.Join(" AND ", groups) & "))"
+    End Function
+
+    ' CATALOG-SEARCH-MATCH-1A: id della condizione "tutte le parole" con i parametri gia aggiunti (stessa lettura di CatalogSearchIdList).
+    ' Nothing = errore (mai scambiato per zero risultati); lista vuota = zero accertato.
+    Private Function ReadCatalogSearchIds(ByVal sql As String) As List(Of String)
+        Try
+            Dim ids As New List(Of String)()
+            Dim values As System.Collections.Specialized.IOrderedDictionary = Me.sdsArticoli.SelectParameters.GetValues(HttpContext.Current, Me)
+            Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+                Using cmd As New MySqlCommand(sql, conn)
+                    For Each parameter As System.Web.UI.WebControls.Parameter In Me.sdsArticoli.SelectParameters
+                        cmd.Parameters.AddWithValue("?" & parameter.Name, values(parameter.Name))
+                    Next
+                    conn.Open()
+                    Using reader As MySqlDataReader = cmd.ExecuteReader()
+                        While reader.Read()
+                            ids.Add(Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture))
+                        End While
+                    End Using
+                End Using
+            End Using
+            Return ids
+        Catch ex As Exception
+            KeepStoreLog.Error("catalog-search-match", "Unable to load the ids of the all-words search. Error type: " & ex.GetType().Name & ".", Nothing, HttpContext.Current)
+            Return Nothing
+        End Try
     End Function
 
     Private Shared Function BuildCatalogListingSql(ByVal selectSql As String,

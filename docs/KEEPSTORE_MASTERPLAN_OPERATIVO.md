@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-SEARCH-MATCH-1A — 24/12/2026 — RUNTIME (prima, e di norma solo, i prodotti con tutte le parole cercate)
+
+- **Richiesta del PO (24/12/2026):** «Avvia CATALOG-SEARCH-MATCH-1A» (riga G7 della [prova d'acquisto](decisioni/STOREFRONT-UX-AUDIT-1A.md)). Livello M, esecutore Opus 5.5. PR [#1003](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1003).
+- **Causa:** `BuildCatalogSearchWhere` ammetteva un articolo con una sola parola (OR su parole e sinonimi): «pen drive» 663 risultati (floppy al 12° posto), «cavo hdmi» 1392, filtri laterali pieni di tipologie estranee. L'ordine in testa era gia giusto (Coverage, HOME-TOP-SEARCH-2A).
+- **Fatto:** con almeno due parole (`KeepStoreSearchHeadRank.Tokens`) la condizione e «frase intera OR (parola1 AND parola2 ...)», ogni parola con le sue forme (nuova `WordForms`: radice + a/e/i/o da 5 lettere), mai i sinonimi (restano nel punteggio). Decisione una volta per richiesta sugli id di listino + ricerca, prima del calcolo in coda: id trovati -> tutte le parole; zero accertato -> condizione di sempre; errore -> tutte le parole e filtri nascosti. `BuildCatalogSearchWhere` identica; risultati pronti con chiave `search-ready-2`.
+- **Prove:** nuovo `Tools/Test-CatalogSearchMatch.ps1` (sorgente + GET su Smoke): sulla stable 8 errori su 16, ora 22/22 (pen drive 41, mouse wireless 55, cavo hdmi 70, cuffie bluetooth 47, uguali alle misure sul LAB; «zzqx mouse» = «mouse»; «DTXG2/64GB» 1); 5 mutazioni prese (OR fra i gruppi, ripiego tolto, errore come zero, versione vecchia: Smoke tornava a 663 dai risultati pronti v1, parentesi tolta). LAB «pen drive»: id ~110 ms contro ~180 ms. `Test-SiteSearchReady` aggiornato (chiave v2) e verde sul LAB allineato.
+- **Revisioni:** ChatGPT Astra xhigh (STOP B, senza i sorgenti): accolti errore distinto dallo zero, decisione unica, parentesi esterna, una parola invariata, versione; scartati il rischio sui filtri che riaprono l'OR (gli id non contengono i filtri, r. 1045), le scritture dei GET su Smoke (curl e headless sono automatici), «caricatore usb c» (la «c» e scartata). Opus 5.5 high: accolti tokenizzatore di Coverage (parole vuote come «economico»), forme a/e/i/o (tastiera wireless 49 -> 65), decisione prima di `GetValues`, testo di oggi intatto.
+- **Gate di certezza:** PASS. **Limiti:** il ripiego non avvisa il cliente (proposta); suggerimenti in alto invariati; due scansioni per le frasi senza nessun articolo con tutte le parole; proposta di categoria in `CATALOG-SEARCH-CATEGORY-SUGGEST-1A`. CONSEGNA SERVER: il PO copia i tre file.
+
 ## CATALOG-SEARCH-SCOPE-1A — 24/12/2026 — RUNTIME (la ricerca in alto cerca in tutto il negozio)
 
 - **Richiesta del PO (24/12/2026):** «Avvia CATALOG-SEARCH-SCOPE-1A», primo dei sei task della prova d'acquisto ([STOREFRONT-UX-AUDIT-1A](decisioni/STOREFRONT-UX-AUDIT-1A.md)). Livello M, esecutore Opus 5.5. PR [#1002](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1002).

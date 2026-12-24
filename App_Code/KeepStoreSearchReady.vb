@@ -19,7 +19,7 @@ Imports MySql.Data.MySqlClient
 Public NotInheritable Class KeepStoreSearchReady
 
     ' Da cambiare quando cambiano le espressioni testuali della rilevanza in articoli.aspx.vb o KeepStoreSearchHeadRank: invalida tutto.
-    Public Const AlgorithmVersion As String = "search-ready-1"
+    Public Const AlgorithmVersion As String = "search-ready-2"
     Public Const MaximumArticles As Integer = 5000
     Public Const FirmaSecondi As Integer = 60
     Private Const MaximumPendingJobs As Integer = 4

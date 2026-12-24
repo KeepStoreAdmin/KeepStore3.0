@@ -193,7 +193,7 @@ function Get-View([string]$html) {
     return ('ids=' + ($ids -join ',') + ' tot=' + $tot + ' fac=' + $fac)
 }
 function Sha([string]$s) { $h = [Security.Cryptography.SHA256]::Create(); try { return (-join ($h.ComputeHash($utf8.GetBytes($s)) | ForEach-Object { $_.ToString('x2') })) } finally { $h.Dispose() } }
-function ReadyKey([int]$listino, [string]$phrase) { return (Sha ('search-ready-1|' + $listino + '|' + $phrase)) }
+function ReadyKey([int]$listino, [string]$phrase) { return (Sha ('search-ready-2|' + $listino + '|' + $phrase)) }
 function Ready-Count([string]$key) { return (Get-Scalar ("SELECT COUNT(*) AS ksval FROM ks_ricerche_pronte WHERE Chiave='" + $key + "';")) }
 function Wait-Ready([string]$key) { for ($i = 0; $i -lt 40; $i++) { if ((Ready-Count $key) -eq '1') { return $true }; Start-Sleep -Milliseconds 750 }; return $false }
 function New-Jar([string]$hostName) { $j = Join-Path $tmp ('j' + [Guid]::NewGuid().ToString('N') + '.txt'); [void](Get-Page $hostName '/Default.aspx' $j); return $j }

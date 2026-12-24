@@ -52,6 +52,22 @@ Public NotInheritable Class KeepStoreSearchHeadRank
         Return result
     End Function
 
+    ' CATALOG-SEARCH-MATCH-1A: forme di una parola per la condizione "tutte le parole" della pagina dei risultati: la parola e, se ha
+    ' almeno 5 lettere e finisce in vocale, radice + a/e/i/o ("tastiera" -> "tastiere", "esterno" -> "esterni"). Forms resta invariata.
+    Public Shared Function WordForms(ByVal word As String) As List(Of String)
+        Dim result As New List(Of String)()
+        Dim token As String = NormalizeText(word)
+        If token.Length = 0 Then Return result
+        result.Add(token)
+        If token.Length >= 5 AndAlso "aeio".IndexOf(token(token.Length - 1)) >= 0 Then
+            Dim stem As String = token.Substring(0, token.Length - 1)
+            For Each ending As String In New String() {"a", "e", "i", "o"}
+                If Not result.Contains(stem & ending) Then result.Add(stem & ending)
+            Next
+        End If
+        Return result
+    End Function
+
     Public Shared Function EscapeLike(ByVal value As String) As String
         Return Convert.ToString(value).Replace("\", "\\").Replace("%", "\%").Replace("_", "\_")
     End Function
