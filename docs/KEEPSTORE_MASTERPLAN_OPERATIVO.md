@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PRODUZIONE-1A — 24/12/2026 — DATABASE + GESTIONALE (distinta base, fase 2: produzione e annullo)
+
+- **Richiesta del PO (24/12/2026):** «Sì, parti» alla fase 2 della [distinta base](decisioni/GESTIONALE-DISTINTA-BASE-1A.md#4-fase-2--produzione-e-annullo-fatta-il-24122026-gestionale-produzione-1a). Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR [#1012](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1012); gestionale `KeepStoreRepo` `master` `557ef18`, **non rilasciato**; script **da eseguire su `taikun`** ([guida](PRODUZIONE_DB_SCRIPTS.md)).
+- **Fatto:** `ProduzioneSalva` e `ProduzioneAnnulla` in una transazione sola sul magazzino 1, al posto dei tre trigger e delle sei routine del 2010; «Correggi» conta le produzioni e non perde i movimenti uguali; maschere «Produzione» e «Nuova produzione» rifatte in DESIGN TIME e stile B, tasto «Produci» nella scheda della distinta, foglio con le caselle da spuntare. Se mancano componenti il programma avvisa e lascia proseguire.
+- **Revisioni:** ChatGPT Astra e Opus 5.5, eseguite; punti accolti e scartati con la prova in `decisione.md`. Gate di certezza: PASS.
+- **Prove sul LAB:** `Tools/Test-ProduzioneDb.ps1` PASS; banco delle maschere 530 controlli su 530, rosso sulla versione di prima. Difetti trovati dal banco e corretti: tasto «Annulla produzione» spento dopo un «No», barra della scheda troppo stretta. Mutazioni: 5 su 5 sulle maschere e 5 su 5 sul database; una delle prime era sfuggita per un tempo di attesa troppo corto nel banco, corretto e ripetuta. LAB identico alla fine.
+- **Limiti:** la data è sempre oggi; tolti numero a mano, numeri di serie, «Controllo» e tre stampe del 2010; le produzioni vecchie non si annullano; al primo «Correggi» la giacenza di 21 articoli cambia (copia di `taikun`). Maschere non aperte nel Designer di Visual Studio, schermate approvate dal PO il 24/12/2026. Il foglio è provato anche con FastReport 2024.2.
+
 ## CART-PAGE-CLARITY-1A — 24/12/2026 — RUNTIME (carrello chiaro sul telefono)
 
 - **Richiesta del PO (24/12/2026):** «Vai avanti» sulla coda della [prova d'acquisto](decisioni/STOREFRONT-UX-AUDIT-1A.md) (n. 4, B4 e G1-G3: «anche l'esperienza carrello è confusionaria»). Livello L; esecutore Opus 5.5 (Fable 5.2 non disponibile). PR [#1011](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1011).

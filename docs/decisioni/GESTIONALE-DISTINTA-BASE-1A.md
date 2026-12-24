@@ -1,7 +1,7 @@
 # Progetto GESTIONALE-DISTINTA-BASE-1A — distinta base semplice per la piccola impresa
 
 Progetto, livello L. ChatGPT GPT-6.3 Astra xhigh, revisore Opus 5.5 xhigh; questa fase (progetto e bozza delle maschere) su Opus 5.5, le fasi di codice con Fable 5.2. Data: 24/12/2026.
-**APPROVATO dal PO il 24/12/2026** («Sì, parti»), con le sue decisioni (paragrafo 8). **Fase 1, database: fatta in sorgente e provata sul LAB** (`GESTIONALE-DISTINTA-BASE-DB-1A`, [script e guida](../DISTINTA_BASE_DB_SCRIPTS.md)) ed **eseguita su `taikun` dal PO il 24/12/2026**; **maschere della fase 1 fatte il 24/12/2026** (`GESTIONALE-DISTINTA-BASE-MASCHERE-1A`, gestionale `master` `c5b3b73`, non rilasciato); stampa della distinta fatta il 24/12/2026 (`GESTIONALE-DISTINTA-BASE-STAMPA-1A`, `master` `164a803`, non rilasciata); fase 2 non avviata. Il paragrafo 3 riporta la forma decisa dopo le revisioni del database (ChatGPT e Opus sul codice reale). La bozza delle schermate e il dettaglio delle revisioni stanno in `.ai-review/` (locale).
+**APPROVATO dal PO il 24/12/2026** («Sì, parti»), con le sue decisioni (paragrafo 8). **Fase 1, database: fatta in sorgente e provata sul LAB** (`GESTIONALE-DISTINTA-BASE-DB-1A`, [script e guida](../DISTINTA_BASE_DB_SCRIPTS.md)) ed **eseguita su `taikun` dal PO il 24/12/2026**; **maschere della fase 1 fatte il 24/12/2026** (`GESTIONALE-DISTINTA-BASE-MASCHERE-1A`, gestionale `master` `c5b3b73`); stampa della distinta fatta il 24/12/2026 (`GESTIONALE-DISTINTA-BASE-STAMPA-1A`, `master` `164a803`); le tre parti sono nella versione 2026.12.24.1 del gestionale (`81ff8cc`); **fase 2, produzione e annullo: fatta il 24/12/2026** (`GESTIONALE-PRODUZIONE-1A`, `master` `557ef18`, non rilasciata; script del database da eseguire su `taikun`). Il paragrafo 3 riporta la forma decisa dopo le revisioni del database (ChatGPT e Opus sul codice reale). La bozza delle schermate e il dettaglio delle revisioni stanno in `.ai-review/` (locale).
 
 ## Richiesta del PO (24/12/2026)
 Distinta base (DBA) per la piccola impresa, la bottega e il piccolo commerciante, in modalità semplificata.
@@ -56,14 +56,15 @@ Kit e assemblato sono articoli con la loro giacenza: quando li vendi, il documen
   - «Puoi farne» somma prima le quantità dello stesso componente, poi prende il minimo.
 - **Stampa (fatta il 24/12/2026, `GESTIONALE-DISTINTA-BASE-STAMPA-1A`):** tasto «Stampa» nell'elenco e nella scheda, anche in sola lettura; si stampa la distinta salvata, comprese quelle vecchie. Domanda «Stampo anche i costi?» (Invio = senza costi), poi l'anteprima di FastReport come per i documenti; modello `Stampe\DistintaBase.frx`, logo e dati dell'azienda come nei documenti. Senza costi gli importi non entrano nei dati della stampa e le voci di costo (manodopera) restano senza importo. Il totale è lo stesso della scheda: somma esatta, arrotondata una volta sola; se un componente non ha costo il foglio lo dice.
 
-## 4. Fase 2 — produzione e annullo
-- Tabelle `produzione` e `produzione_righe`, con le quantità in decimal(15,3). Le righe copiano la composizione del giorno, quindi una distinta cambiata dopo non tocca le produzioni fatte. Si tolgono i tre trigger vecchi.
-- Una routine «Produci» lavora in una transazione: blocca le righe di giacenza in ordine di id, carica il prodotto e scarica i componenti sul **magazzino 1** (lo stesso del banco e del sito), crea la riga di giacenza che manca e aggiorna il prezzo d'acquisto del prodotto. Ha un identificativo contro il doppio clic e il tasto resta spento mentre scrive.
-- «Annulla produzione» rimette i componenti e toglie il prodotto, con le quantità salvate. Niente smontaggio separato.
-- «Correggi» deve contare anche la produzione: va adeguato nella stessa release, altrimenti cancella i carichi.
-- Maschere: «Produzione e montaggio» (`frmProduzione`, con le quantità che servono, quelle disponibili, quelle che mancano e «Produci solo N») ed elenco `frmListaProduzione`. I nomi restano gli stessi perché i permessi sono legati al nome.
-- Stampa: foglio di produzione con le caselle da spuntare e i mancanti.
-- Produzione con componenti mancanti: il programma **avvisa** e lascia proseguire (decisione del PO del 24/12/2026). Non serve quindi nessuna impostazione nuova in `aziende`.
+## 4. Fase 2 — produzione e annullo (fatta il 24/12/2026, `GESTIONALE-PRODUZIONE-1A`)
+- **Database** ([script e guida](../PRODUZIONE_DB_SCRIPTS.md), da eseguire su `taikun`): le tabelle `produzione` e `produzione_righe` che c'erano già, con undici colonne in fondo e le quantità a decimali. Tolti i tre trigger e le sei routine del 2010.
+- `ProduzioneSalva` lavora in una transazione sola: blocca le righe di giacenza in ordine di articolo, carica il prodotto e scarica i componenti sul **magazzino 1**, crea la riga di giacenza che manca, copia la composizione e il costo del giorno. **Non scrive `PrezzoAcquisto`**: il costo resta quello della distinta (paragrafo 3). Un identificativo unico impedisce la doppia registrazione.
+- `ProduzioneAnnulla` rimette i componenti e toglie il prodotto con le quantità salvate; la produzione resta fra le annullate. Niente smontaggio separato. Le produzioni del programma vecchio si vedono ma non si annullano.
+- «Correggi» conta anche le produzioni non annullate, e non perde più i movimenti uguali dello stesso documento: sulla copia di `taikun` sono 21 articoli, la cui giacenza cambierà al primo «Correggi».
+- **Maschere:** elenco `frmListaProduzione` («Fatte» e «Annullate»), `frmProduzione` («Nuova produzione»: serve, disponibile, manca, «Produci solo N») e tasto «Produci» nella scheda della distinta. I nomi restano gli stessi perché i permessi sono legati al nome.
+- **Stampa:** un solo foglio con le caselle da spuntare, senza costi, prima di produrre (con i mancanti) e dopo.
+- Componenti mancanti: il programma **avvisa** e lascia proseguire (decisione del PO del 24/12/2026).
+- Tolti rispetto alla maschera del 2010: data a scelta (è sempre oggi), numero scritto a mano, numeri di serie, tasto «Controllo» e tre stampe.
 
 ## 5. Il calcolo dei costi che esiste già (verificato sul LAB il 24/12/2026)
 Le fonti sono due, entrambe solo sulle fatture d'acquisto (`tipodocumenti.Usanelcalcolacosti` = Fattura Immediata ACQ. e Fattura Differita ACQ.; i DDT d'acquisto non contano due volte). Per entrambe `importo` è il netto della riga dopo gli sconti (17.081 righe su 17.083).

@@ -55,7 +55,7 @@ Formato: maschera "titolo" | tabelle principali | **[W]** scrive condivise col s
 - frmDocRapido, frmDocumentoWizard + frmConfiguratoreT/R (OneClick) | documentirapidi, configuratore, configuratoredettaglio, documentiwizard.
 - frmVenditaBanco (56k) | vvenditabancor. frmPrelevaDoc (documentirighe), frmImportRigheDoc, frmCambiaStati (**[W] documenti**, anche stati ordini Amazon), frmRecuperoDoc (**[W] documenti, documentipie**), frmListaDocInterrotti, frmAllineaContabilita, frmTracking, frmStampaListaDocumenti ("Lista Documenti XML"), frmParametriDoc (tipodocumenti, documentistati_contatori), frmContatori / frmContatoriAnno, frmCheckNumerazione, frmImpostazioniOrdiniEsterni (documenti, documentipie, documentirighe).
 - Assistenza: frmSchedaIn (75k), frmListaInterventi, frmTipoBene, frmVarianti, frmTipoDocumentoInt, frmLiquidazioneCollaboratori, frmFirma | schedeinterventoin e simili.
-- Produzione: frmListaProduzione, frmProduzione | produzione, articoli_distinta. Contratti: frmListaContratti, frmContratto | contratto.
+- Produzione: frmListaProduzione, frmProduzione | produzione, produzione_righe, articoli_giacenze, articoli_distinta (rifatte il 24/12/2026 in DESIGN TIME e stile B, `GESTIONALE-PRODUZIONE-1A`; muovono il magazzino solo le routine di [PRODUZIONE_DB_SCRIPTS](PRODUZIONE_DB_SCRIPTS.md)). Contratti: frmListaContratti, frmContratto | contratto.
 
 ### Magazzino
 - frmRettificaInventario (articoli_giacenze, articoli_inventariati), frmManutenzioneArticoli (34k, **[W] articoli**), frmValoreMagazzino, frmArticoloHistory, frmArticoloInDoc, frmSerials / frmSeriali2, frmSpeedSearch / frmSpeedSearch2 / frmNewSpeedSearch (ricerca articolo), frmGeSpe "Gestione Spedizioni" (velencodocumenti, utenti).
