@@ -52,7 +52,7 @@ $expectedWrites = [ordered]@{
     'Page.master.vb' = '2,0'; 'articolo.aspx.vb' = '4,0'; 'listino-catalogo.aspx' = '0,1'; 'listino-catalogo.aspx.vb' = '2,0'; 'login.aspx.vb' = '2,0'
     'Public\assets\keepstore\js\cart-ui.js' = '0,1'; 'Public\assets\keepstore\js\catalog-product-flow.js' = '0,1'; 'Public\assets\keepstore\js\checkout-ui.js' = '0,4'
     'Public\assets\keepstore\js\keepstore-cart-state.js' = '0,2'; 'Public\assets\keepstore\js\keepstore-product.js' = '0,1'; 'Public\assets\keepstore\js\keepstore-recently-viewed.js' = '0,2'
-    'Public\assets\keepstore\js\ks-page-flags.js' = '0,2'; 'Public\assets\keepstore\js\main.js' = '0,1'
+    'Public\assets\keepstore\js\ks-checkout-place.js' = '0,1'; 'Public\assets\keepstore\js\ks-page-flags.js' = '0,2'; 'Public\assets\keepstore\js\main.js' = '0,1'
 }
 $skipDirs = '^(\.claude|Tools|Database Taikun|\.git|bin|obj|App_Data|docs|\.vs|\.ai-review|\.vscode)(\\|$)'
 function Get-SiteSources([string]$root) {
