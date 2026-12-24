@@ -5,7 +5,7 @@
 </asp:Content>
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/order-ui.css") %>?v=20261212-payment-hero-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/order-ui.css") %>?v=20261225-order-lines-mobile-1a" />
     <script src="https://ecomm.sella.it/pagam/JavaScript/js_GestPay.js" type="text/javascript"></script>
 </asp:Content>
 
@@ -197,7 +197,7 @@
                     <p class="body-small ks-muted">Prodotti, quantita e importi del documento.</p>
 
                     <!-- Righe: spedizione gratis (se presenti) -->
-                    <asp:GridView ID="GridView2" runat="server" AutoGenerateColumns="False" CellPadding="0" DataKeyNames="id" DataSourceID="sdsRigheSpedizioneGratis" EmptyDataText="" GridLines="None" PageSize="100" Width="100%" CssClass="tf-table-order-detail" RowStyle-CssClass="tf-order-item">
+                    <asp:GridView ID="GridView2" runat="server" AutoGenerateColumns="False" CellPadding="0" DataKeyNames="id" DataSourceID="sdsRigheSpedizioneGratis" EmptyDataText="" GridLines="None" PageSize="100" Width="100%" CssClass="tf-table-order-detail ks-order-lines" RowStyle-CssClass="tf-order-item">
                         <Columns>
                             <asp:TemplateField HeaderText="Prodotto">
                                 <ItemTemplate>
@@ -221,21 +221,21 @@
 
                             <asp:TemplateField HeaderText="Prezzo">
                                 <ItemTemplate>
-                                    <span class="fw-medium"><%# Eval("PrezzoIvato", "{0:C}") %></span>
+                                    <span class="ks-order-lines__label">Prezzo</span><span class="fw-medium"><%# Eval("PrezzoIvato", "{0:C}") %></span>
                                 </ItemTemplate>
                                 <ItemStyle HorizontalAlign="Right" Wrap="False" />
                             </asp:TemplateField>
 
                             <asp:TemplateField HeaderText="Q.tà">
                                 <ItemTemplate>
-                                    <span class="fw-medium">×<%# Eval("Qnt") %></span>
+                                    <span class="ks-order-lines__label">Q.tà</span><span class="fw-medium">×<%# Eval("Qnt") %></span>
                                 </ItemTemplate>
                                 <ItemStyle HorizontalAlign="Center" Wrap="False" />
                             </asp:TemplateField>
 
                             <asp:TemplateField HeaderText="Totale">
                                 <ItemTemplate>
-                                    <span class="fw-medium"><%# Eval("ImportoIvato", "{0:C}") %></span>
+                                    <span class="ks-order-lines__label">Totale</span><span class="fw-medium"><%# Eval("ImportoIvato", "{0:C}") %></span>
                                 </ItemTemplate>
                                 <ItemStyle HorizontalAlign="Right" Wrap="False" />
                             </asp:TemplateField>
@@ -251,7 +251,7 @@
                     <% End If %>
 
                     <!-- Righe standard -->
-                    <asp:GridView ID="GridView1" runat="server" AutoGenerateColumns="False" CellPadding="0" DataKeyNames="id" DataSourceID="sdsRighe" EmptyDataText="" GridLines="None" PageSize="100" Width="100%" CssClass="tf-table-order-detail" RowStyle-CssClass="tf-order-item">
+                    <asp:GridView ID="GridView1" runat="server" AutoGenerateColumns="False" CellPadding="0" DataKeyNames="id" DataSourceID="sdsRighe" EmptyDataText="" GridLines="None" PageSize="100" Width="100%" CssClass="tf-table-order-detail ks-order-lines" RowStyle-CssClass="tf-order-item">
                         <Columns>
                             <asp:TemplateField HeaderText="Prodotto">
                                 <ItemTemplate>
@@ -276,21 +276,21 @@
 
                             <asp:TemplateField HeaderText="Prezzo">
                                 <ItemTemplate>
-                                    <span class="fw-medium"><%# Eval("PrezzoIvato", "{0:C}") %></span>
+                                    <span class="ks-order-lines__label">Prezzo</span><span class="fw-medium"><%# Eval("PrezzoIvato", "{0:C}") %></span>
                                 </ItemTemplate>
                                 <ItemStyle HorizontalAlign="Right" Wrap="False" />
                             </asp:TemplateField>
 
                             <asp:TemplateField HeaderText="Q.tà">
                                 <ItemTemplate>
-                                    <span class="fw-medium">×<%# Eval("Qnt") %></span>
+                                    <span class="ks-order-lines__label">Q.tà</span><span class="fw-medium">×<%# Eval("Qnt") %></span>
                                 </ItemTemplate>
                                 <ItemStyle HorizontalAlign="Center" Wrap="False" />
                             </asp:TemplateField>
 
                             <asp:TemplateField HeaderText="Totale">
                                 <ItemTemplate>
-                                    <span class="fw-medium"><%# Eval("ImportoIvato", "{0:C}") %></span>
+                                    <span class="ks-order-lines__label">Totale</span><span class="fw-medium"><%# Eval("ImportoIvato", "{0:C}") %></span>
                                 </ItemTemplate>
                                 <ItemStyle HorizontalAlign="Right" Wrap="False" />
                             </asp:TemplateField>

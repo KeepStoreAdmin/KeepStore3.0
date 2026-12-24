@@ -877,3 +877,74 @@ body.ks-page-order-detail .ks-doc-section .table-responsive {
         margin-top: 0;
     }
 }
+
+/* DOCUMENT-DETAIL-MOBILE-1A - righe del documento sul telefono: prodotto su tutta la larghezza, sotto prezzo, quantita e totale con etichetta. Solo schermo: un A4 in stampa e piu stretto di 768 px. */
+.ks-order-lines__label{
+    display: none;
+}
+
+@media screen and (max-width: 767.98px){
+    .ks-order-detail .ks-order-lines,
+    .ks-order-detail .ks-order-lines > tbody{
+        display: block;
+    }
+
+    .ks-order-detail .ks-order-lines tr:not(.tf-order-item){
+        display: none;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 12px;
+        padding: 12px;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item + .tf-order-item{
+        border-top: 1px solid #e0e0e0;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item > td{
+        flex: 1 1 0;
+        min-width: max-content;
+        padding: 0;
+        border: 0;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item > td:first-child{
+        flex: 0 0 100%;
+        min-width: 0;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item > td:nth-child(3){
+        flex-grow: 0;
+        flex-basis: auto;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item > td:last-child{
+        text-align: right;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item > td:first-child > .d-flex{
+        align-items: flex-start !important;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item_product{
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .ks-order-detail .ks-order-lines .tf-order-item_product .body-small > span{
+        display: block;
+        width: fit-content;
+        margin-left: 0 !important;
+    }
+
+    .ks-order-detail .ks-order-lines__label{
+        display: block;
+        color: #595959;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+}
+/* fine DOCUMENT-DETAIL-MOBILE-1A */

@@ -499,7 +499,7 @@ $mutants = @(
     @{ Id = 'U01_LIST_BUTTON_ALWAYS_VISIBLE'; Target = 'listaspx'; Old = "Visible='<%# ListPayNowVisible(Eval(""id"")) %>' Text=""Paga adesso"""; New = 'Text="Paga adesso"' },
     @{ Id = 'U02_LIST_BADGE_REMOVED'; Target = 'listaspx'; Old = 'ID="lblListaDaPagare" runat="server" CssClass="ks-pay-now__badge" Text="Da pagare"'; New = 'ID="lblListaDaPagare" runat="server" CssClass="body-small" Text="Da pagare"' },
     @{ Id = 'U03_DETAIL_CARD_AT_THE_BOTTOM'; Target = 'detailaspx'; Old = '<span id="ksPayNow"></span>'; New = '' },
-    @{ Id = 'U04_DETAIL_CSS_BUSTER_UNCHANGED'; Target = 'detailaspx'; Old = 'order-ui.css") %>?v=20261212-payment-hero-1a"'; New = 'order-ui.css") %>?v=20260609-order-confirmation-1a"' },
+    @{ Id = 'U04_DETAIL_CSS_BUSTER_UNCHANGED'; Target = 'detailaspx'; Old = 'order-ui.css") %>?v=20261225-order-lines-mobile-1a"'; New = 'order-ui.css") %>?v=20260609-order-confirmation-1a"' },
     @{ Id = 'U05_BUTTON_HEIGHT'; Target = 'css'; Old = '    min-height: 44px;
     align-items: center;
     justify-content: center;
