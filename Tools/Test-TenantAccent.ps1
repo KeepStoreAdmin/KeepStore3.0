@@ -27,7 +27,12 @@ $css = Get-Text $repoBytes['Public\assets\keepstore\css\tenant-accent.css']
 # ---------- (A) sorgente ----------
 if ($css -eq '') { $fail.Add('S01 Public/assets/keepstore/css/tenant-accent.css esiste') }
 $links = [regex]::Matches($master, '<link rel="stylesheet" href="<%= ThemeManager\.Asset\("css/([a-z\-\.]+)"\)')
-if ($links.Count -eq 0 -or $links[$links.Count - 1].Groups[1].Value -ne 'tenant-accent.css') { $fail.Add('S02 tenant-accent.css e l''ultimo foglio del punto comune (Page.master)') }
+$after = $false; $linked = $false; $reassigned = $false
+foreach ($l in $links) {
+    if ($after -and (Test-Path -LiteralPath (Join-Path $root ('Public\assets\keepstore\css\' + $l.Groups[1].Value))) -and [IO.File]::ReadAllText((Join-Path $root ('Public\assets\keepstore\css\' + $l.Groups[1].Value))) -match '--ks-accent\s*:') { $reassigned = $true }
+    if ($l.Groups[1].Value -eq 'tenant-accent.css') { $after = $true; $linked = $true }
+}
+if (-not $linked -or $reassigned) { $fail.Add('S02 tenant-accent.css e nel punto comune (Page.master) e nessun foglio successivo riassegna --ks-accent') }
 if ($masterVb -notmatch 'PageBody\.Attributes\("data-ks-company"\)') { $fail.Add('S03 il body porta l''azienda risolta per host (data-ks-company)') }
 $line1 = [regex]::Matches($css, '(?m)^body\[data-ks-company="1"\]\s*\{\s*--ks-accent:\s*(#[0-9A-Fa-f]{6});\s*\}')
 $line2 = [regex]::Matches($css, '(?m)^body\[data-ks-company="2"\]\s*\{\s*--ks-accent:\s*(#[0-9A-Fa-f]{6});\s*\}')
