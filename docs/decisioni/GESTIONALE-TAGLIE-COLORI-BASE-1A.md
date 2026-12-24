@@ -3,9 +3,9 @@
 Controllo in sola lettura del gestionale e del sito, poi correzione di banco, codice a barre, inventario e cancellazione della variante. Stato nel [registro](../KEEPSTORE_TASK_REGISTER.md), script in [TAGLIE_COLORI_DB_SCRIPTS](../TAGLIE_COLORI_DB_SCRIPTS.md).
 
 ## Prima di accendere taglie e colori per un'azienda
-1. Il PO esegue i blocchi `TAGLIE_COLORI_1A` e `VALORE_MAGAZZINO_1B` su `taikun`; Enzo allinea gli altri database.
+1. Il PO esegue i blocchi `TAGLIE_COLORI_1A` e `TAGLIE_COLORI_LISTE_1A` ([guida](../TAGLIE_COLORI_LISTE_DB_SCRIPTS.md)) su `taikun` (`VALORE_MAGAZZINO_1B` risulta già eseguito il 24/12/2026); Enzo allinea gli altri database.
 2. Versione nuova del gestionale su tutte le postazioni.
-3. Solo dopo si accende «taglie e colori».
+3. Solo dopo si accende «taglie e colori»; per un cliente di abbigliamento `TCInFattura` va a 2.
 
 ## Decisioni
 - Il conteggio d'inventario resta uno per articolo o variante, non per magazzino: basta a un piccolo negozio.
@@ -17,7 +17,10 @@ Controllo in sola lettura del gestionale e del sito, poi correzione di banco, co
 - `ORDINE-WEB-DUE-MAGAZZINI-1A`: con giacenza in due magazzini l'ordine web raddoppia la riga e viene rifiutato, anche senza varianti (`varticoligiacenze`).
 
 ## Resta da fare nel gestionale (da decidere col PO)
-- Ricerca F2 di vendita senza taglia e colore nelle righe (`vlistaricercarapida`); Storia articolo con movimenti moltiplicati (`vlogmovimentiarticolitc`); nella fattura elettronica taglia e colore escono come «Lotto» e «Scadenza» (solo con `TCInFattura = 1`: non accenderlo prima).
+- Chiusi con `GESTIONALE-TAGLIE-COLORI-LISTE-1A` (24/12/2026): ricerca F2, storia articolo, fattura elettronica. «Lotto» e «Scadenza» (`TCInFattura` 1) sono un uso voluto dei due campi, non un errore; per l'abbigliamento si usa `2`.
+- Ricerca F2: il clic su un sottogruppo dell'albero non trova niente, anche senza taglie e colori (le viste non hanno `SottoGruppiId`); ora la maschera lo dice. Storia articolo: la ricerca con un apostrofo non funziona (letto).
+- Fattura elettronica: `ForXml` traduce gli accenti minuscoli in sigle che XML non accetta; oggi non succede perché i testi passano in maiuscolo, ma le maiuscole accentate si perdono (letto).
+- Le schede di intervento non tengono la variante (letto).
 - Con taglie e colori attivi la scheda articolo non salva un articolo che non ha varianti (letto).
 - Vendita al banco, anche senza taglie e colori (letto, non riprodotto): un errore sul piede arriva dopo che le righe sono già salvate; una riga omaggio si unisce a quella venduta; la ricerca F2 prende merce del magazzino 2 ma lo scarico è sempre dal magazzino 1; il pulsante «Reso» non ha funzione.
 - SKU composta senza separatori (codice, colore, taglia): due varianti potrebbero avere la stessa.
