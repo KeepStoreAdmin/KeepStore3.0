@@ -17,7 +17,7 @@ UPDATE carrello SET LoginId=2154 WHERE LoginId=2154000 AND @ok=1;
 DELETE FROM wishlist WHERE id_articolo IN (SELECT id FROM ks_ids);
 DELETE FROM articoli_giacenze WHERE ArticoliId IN (SELECT id FROM ks_ids);
 DELETE FROM articoli_listini WHERE ArticoliId IN (SELECT id FROM ks_ids);
-DELETE FROM articoli_tagliecolori WHERE ArticoliId IN (SELECT id FROM ks_ids);
+DELETE FROM articoli_tagliecolori WHERE ArticoliId IN (SELECT id FROM ks_ids) OR (Barcode LIKE 'KSTCS1A%' AND @ok=1);
 DELETE FROM articoli WHERE Codice LIKE '$MARK%' AND @ok=1;
 UPDATE aziende SET TC=0 WHERE id=1 AND @ok=1;
 SELECT CONCAT((SELECT COUNT(*) FROM articoli WHERE Codice LIKE '$MARK%'),'|',(SELECT COUNT(*) FROM articoli_tagliecolori),'|',(SELECT COUNT(*) FROM articoli_giacenze WHERE TCid>0),'|',(SELECT TC FROM aziende WHERE id=1),'|',(SELECT COUNT(*) FROM carrello WHERE LoginId=2154000)) AS ksval;

@@ -34,6 +34,7 @@ Public NotInheritable Class OrderConfirmationEmail
         Public Property Code As String
         Public Property Ean As String
         Public Property Description As String
+        Public Property VariantLabel As String
         Public Property Quantity As String
         Public Property UnitPrice As String
         Public Property LineTotal As String
@@ -262,10 +263,12 @@ Public NotInheritable Class OrderConfirmationEmail
                 cmdRighe.CommandType = CommandType.Text
                 cmdRighe.CommandText = "SELECT vr.*, " &
                                         "img.Immagine1 AS VarianteImmagine1, img.Immagine2 AS VarianteImmagine2, img.Immagine3 AS VarianteImmagine3, img.Immagine4 AS VarianteImmagine4, img.Immagine5 AS VarianteImmagine5, img.Immagine6 AS VarianteImmagine6, " &
-                                        "a.Img1 AS ArticoloImg1, a.Img2 AS ArticoloImg2, a.Img3 AS ArticoloImg3, a.Img4 AS ArticoloImg4, a.Img5 AS ArticoloImg5, a.Img6 AS ArticoloImg6 " &
+                                        "a.Img1 AS ArticoloImg1, a.Img2 AS ArticoloImg2, a.Img3 AS ArticoloImg3, a.Img4 AS ArticoloImg4, a.Img5 AS ArticoloImg5, a.Img6 AS ArticoloImg6, vt.Descrizione AS VarianteTaglia, vc.Descrizione AS VarianteColore " &
                                         "FROM vdocumentirighe vr " &
                                         "LEFT JOIN articoli a ON vr.ArticoliId = a.id " &
-                                        "LEFT JOIN articoli_tagliecolori atc ON atc.id = vr.TCId " &
+                                        "LEFT JOIN articoli_tagliecolori atc ON atc.id = vr.TCId AND atc.ArticoliId = vr.ArticoliId " &
+                                        "LEFT JOIN taglie vt ON vt.id = atc.TagliaId " &
+                                        "LEFT JOIN colori vc ON vc.id = atc.ColoreId " &
                                         "LEFT JOIN immagini img ON img.id = atc.immaginiId " &
                                         "WHERE vr.DocumentiId=?id"
                 cmdRighe.Parameters.AddWithValue("?id", id)
@@ -276,17 +279,20 @@ Public NotInheritable Class OrderConfirmationEmail
                     emailLine.Code = DbText(drRighe, "codice")
                     emailLine.Ean = DbText(drRighe, "ean")
                     emailLine.Description = DbText(drRighe, "descrizione1")
+                    ' TAGLIE-COLORI-SITO-1B: taglia e colore della riga, vuoti per gli articoli senza varianti.
+                    emailLine.VariantLabel = KeepStoreVariantChoice.LabelFromData(drRighe("VarianteTaglia"), drRighe("VarianteColore"))
+                    Dim legacyVariantHtml As String = If(emailLine.VariantLabel = String.Empty, String.Empty, "<br/>" & HttpUtility.HtmlEncode(emailLine.VariantLabel))
                     emailLine.Quantity = FormatQuantity(DbText(drRighe, "qnt"))
                     emailLine.ImageUrl = ResolveOrderProductImageUrl(If(inputs.FromDocument, emailBrand.SiteUrl, ""), BuildOrderProductImageCandidates(drRighe))
                     emailLine.ImageAlt = JoinNonEmpty(" - ", emailLine.Code, emailLine.Description)
                     If IvaTipo = 1 Then
                         emailLine.UnitPrice = String.Format("{0:c}", drRighe.Item("prezzo"))
                         emailLine.LineTotal = String.Format("{0:c}", drRighe.Item("importo"))
-                        StrCarrello &= "<tr><td>" & drRighe.Item("marchedescrizione") & " " & drRighe.Item("codice") & "</td><td>" & drRighe.Item("descrizione1") & "</td><td align=right>" & drRighe.Item("qnt") & "</td><td nowrap align=right>" & String.Format("{0:c}", drRighe.Item("prezzo")) & "</td><td nowrap align=right><b>" & String.Format("{0:c}", drRighe.Item("importo")) & "</td></tr>"
+                        StrCarrello &= "<tr><td>" & drRighe.Item("marchedescrizione") & " " & drRighe.Item("codice") & "</td><td>" & drRighe.Item("descrizione1") & legacyVariantHtml & "</td><td align=right>" & drRighe.Item("qnt") & "</td><td nowrap align=right>" & String.Format("{0:c}", drRighe.Item("prezzo")) & "</td><td nowrap align=right><b>" & String.Format("{0:c}", drRighe.Item("importo")) & "</td></tr>"
                     ElseIf IvaTipo = 2 Then
                         emailLine.UnitPrice = String.Format("{0:c}", drRighe.Item("prezzoivato"))
                         emailLine.LineTotal = String.Format("{0:c}", drRighe.Item("importoivato"))
-                        StrCarrello &= "<tr><td>" & drRighe.Item("marchedescrizione") & " " & drRighe.Item("codice") & "</td><td>" & drRighe.Item("descrizione1") & "</td><td align=right>" & drRighe.Item("qnt") & "</td><td nowrap align=right>" & String.Format("{0:c}", drRighe.Item("prezzoivato")) & "</td><td nowrap align=right><b>" & String.Format("{0:c}", drRighe.Item("importoivato")) & "</td></tr>"
+                        StrCarrello &= "<tr><td>" & drRighe.Item("marchedescrizione") & " " & drRighe.Item("codice") & "</td><td>" & drRighe.Item("descrizione1") & legacyVariantHtml & "</td><td align=right>" & drRighe.Item("qnt") & "</td><td nowrap align=right>" & String.Format("{0:c}", drRighe.Item("prezzoivato")) & "</td><td nowrap align=right><b>" & String.Format("{0:c}", drRighe.Item("importoivato")) & "</td></tr>"
                         StrCarrello &= "<tr><td></td><td colspan=""2"" bgcolor=whitesmoke align=right style=""font-size:7pt;""><span style=""color:red;"">IVA " & drRighe.Item("ValoreIva") & "%</span> - <i>" & drRighe.Item("DescrizioneIva") & "</i></td><td nowrap align=right></td><td nowrap align=right></td></tr>"
                     End If
                     righeOrdine.Add(emailLine)
@@ -514,6 +520,7 @@ Public NotInheritable Class OrderConfirmationEmail
                     product.Code = line.Code
                     product.Ean = line.Ean
                     product.Description = line.Description
+                    product.VariantLabel = line.VariantLabel
                     product.Quantity = line.Quantity
                     product.UnitPrice = line.UnitPrice
                     product.LineTotal = line.LineTotal

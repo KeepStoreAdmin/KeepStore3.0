@@ -1186,7 +1186,9 @@ Public Class WebhookFlowHost
             "7.07 AS Prezzo, 7.07 AS Importo, 12.34 AS PrezzoIvato, 12.34 AS ImportoIvato, 'Marca' AS MarcheDescrizione, 22 AS ValoreIva, 'IVA 22' AS DescrizioneIva, 'ks-lab.jpg' AS Img1 FROM documenti d")
         Sql(connection, "CREATE TABLE articoli (id int PRIMARY KEY, Img1 varchar(100), Img2 varchar(100), Img3 varchar(100), Img4 varchar(100), Img5 varchar(100), Img6 varchar(100)) ENGINE=InnoDB")
         Sql(connection, "INSERT INTO articoli (id,Img1) VALUES (1,'ks-lab.jpg')")
-        Sql(connection, "CREATE TABLE articoli_tagliecolori (id int PRIMARY KEY, immaginiId int) ENGINE=InnoDB")
+        Sql(connection, "CREATE TABLE articoli_tagliecolori (id int PRIMARY KEY, ArticoliId int, TagliaId int, ColoreId int, immaginiId int) ENGINE=InnoDB")
+        Sql(connection, "CREATE TABLE taglie (id int PRIMARY KEY, Descrizione varchar(45)) ENGINE=InnoDB")
+        Sql(connection, "CREATE TABLE colori (id int PRIMARY KEY, Descrizione varchar(45)) ENGINE=InnoDB")
         Sql(connection, "CREATE TABLE immagini (id int PRIMARY KEY, Immagine1 varchar(100), Immagine2 varchar(100), Immagine3 varchar(100), Immagine4 varchar(100), Immagine5 varchar(100), Immagine6 varchar(100)) ENGINE=InnoDB")
     End Sub
 

@@ -43,6 +43,7 @@
                                 <a class="link ks-mini-product-title" href='<%# GetProductUrl(Eval("ArticoliId"), Eval("TCId")) %>'>
                                     <%# Server.HtmlEncode(Convert.ToString(Eval("Descrizione1"))) %>
                                 </a>
+                                <asp:PlaceHolder runat="server" Visible='<%# KeepStoreVariantChoice.LabelFromData(Eval("taglia"), Eval("colore")) <> "" %>'><p class="body-text-3 text-main-2 mb-0"><span><%# Server.HtmlEncode(KeepStoreVariantChoice.LabelFromData(Eval("taglia"), Eval("colore"))) %></span></p></asp:PlaceHolder>
 
                             </div>
 
