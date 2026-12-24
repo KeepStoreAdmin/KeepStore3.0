@@ -2,7 +2,7 @@
 
 Richiesta del PO (24/12/2026): «Voglio che tu faccia un test di acquisto sul sito www.taikun.it [...] Dobbiamo rendere l'esperienza di ricerca articolo e acquisto al 100% wow, semplice e intuibile.» Poi: «Aggiungi i 6 task alla roadmap».
 
-Esito: prova eseguita (mobile 390x844 e desktop 1366x900, browser integrato, produzione taikun, stable 550c6274), nessuna modifica al codice. Ordine di prova n. 384 del 24/12/2026 (bonifico, ritiro in sede) inviato con il sì del PO, da annullare nel gestionale.
+Esito: prova eseguita (mobile 390x844 e desktop 1366x900, browser integrato, produzione taikun, stable 550c6274), nessuna modifica al codice. Ordine di prova n. 384 del 24/12/2026 (bonifico, ritiro in sede) inviato con il sì del PO, annullato dal PO nel gestionale il 24/12/2026.
 
 Prove: le schermate e il confronto completo con il template ONSUS e con MediaWorld ed Euronics restano nella cartella locale `.ai-review/STOREFRONT-UX-AUDIT-1A/` (non versionata: le pagine del checkout contengono dati dell'account). Qui sotto i riferimenti m.. (mobile) e d.. (desktop) indicano quelle schermate.
 
@@ -52,7 +52,7 @@ Stato dei task: solo nel [registro](../KEEPSTORE_TASK_REGISTER.md); elenco e ord
 
 ## Checkout con bonifico (mobile, utente PROVA, listino IVA esclusa)
 Percorso: carrello → «Spedizione e pagamento» → «Rivedi ordine» → «Invia ordine con obbligo di pagamento». Scelti Ritiro in sede (per evitare una spedizione reale) e Bonifico. Totale 38,93 (imponibile 31,91 + IVA 7,02).
-Invio: **ESEGUITO** dopo il sì esplicito del PO. **Ordine n. 384 del 24/12/2026**, 38,93 €, bonifico, ritiro in sede, 4 righe (compreso l'adattatore SIM unito dall'account): **da annullare nel gestionale**. Invio in circa 1 s (TTFB 936 ms). La pagina di conferma è chiara: numero, stato, causale del bonifico e coordinate del bonifico, articoli, importi. Due difetti: mostra l'indirizzo di spedizione anche con il ritiro in sede, e l'etichetta «Fax» contiene un numero di cellulare.
+Invio: **ESEGUITO** dopo il sì esplicito del PO. **Ordine n. 384 del 24/12/2026**, 38,93 €, bonifico, ritiro in sede, 4 righe (compreso l'adattatore SIM unito dall'account): **annullato dal PO nel gestionale il 24/12/2026**. Invio in circa 1 s (TTFB 936 ms). La pagina di conferma è chiara: numero, stato, causale del bonifico e coordinate del bonifico, articoli, importi. Due difetti: mostra l'indirizzo di spedizione anche con il ritiro in sede, e l'etichetta «Fax» contiene un numero di cellulare.
 
 | # | Problema | Prova | Proposta |
 |---|---|---|---|
