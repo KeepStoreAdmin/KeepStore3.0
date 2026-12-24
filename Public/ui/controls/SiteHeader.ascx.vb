@@ -132,10 +132,9 @@ Partial Class SiteHeader
             Return
         End If
 
-        Dim currentScope As CatalogTaxonomyContext = ResolveHeaderSearchScope(sectors, Request.QueryString)
-        _headerCurrentScope = currentScope
-        Dim selectedSectorId As Integer = currentScope.SectorId
-        Dim selectedCategoryId As Integer = currentScope.CategoryId
+        ' Il reparto corrente serve solo ai menu (evidenza). CATALOG-SEARCH-SCOPE-1A: la ricerca parte sempre da "Tutti i settori";
+        ' un ambito vale solo se il cliente lo sceglie nella tendina, e nei risultati diventa il chip "In: ..." (articoli.aspx.vb).
+        _headerCurrentScope = ResolveHeaderSearchScope(sectors, Request.QueryString)
 
         product_cat.Items.Clear()
         product_cat_mobile.Items.Clear()
@@ -143,21 +142,12 @@ Partial Class SiteHeader
         product_cat.Items.Add(New ListItem("Tutti i settori", String.Empty))
         product_cat_mobile.Items.Add(New ListItem("Tutti i settori", String.Empty))
 
-        If selectedSectorId > 0 OrElse selectedCategoryId > 0 Then
-            product_cat.ClearSelection()
-            product_cat_mobile.ClearSelection()
-        End If
-
         For Each sector As CatalogMenuSector In sectors
             Dim text As String = If(String.IsNullOrWhiteSpace(sector.Descrizione), "Settore " & sector.Id.ToString(), sector.Descrizione.Trim())
             Dim value As String = sector.DefaultUrl
 
             Dim desktopItem As New ListItem(text, value)
             Dim mobileItem As New ListItem(text, value)
-            If selectedCategoryId <= 0 AndAlso selectedSectorId > 0 AndAlso sector.Id = selectedSectorId Then
-                desktopItem.Selected = True
-                mobileItem.Selected = True
-            End If
 
             product_cat.Items.Add(desktopItem)
             product_cat_mobile.Items.Add(mobileItem)
@@ -174,11 +164,6 @@ Partial Class SiteHeader
                 Dim categoryText As String = text & " / " & If(String.IsNullOrWhiteSpace(category.Descrizione), "Categoria " & category.Id.ToString(), category.Descrizione.Trim())
                 Dim categoryDesktopItem As New ListItem(categoryText, category.DefaultUrl)
                 Dim categoryMobileItem As New ListItem(categoryText, category.DefaultUrl)
-                If selectedCategoryId > 0 AndAlso category.Id = selectedCategoryId AndAlso
-                   category.SettoriId = selectedSectorId AndAlso sector.Id = selectedSectorId Then
-                    categoryDesktopItem.Selected = True
-                    categoryMobileItem.Selected = True
-                End If
 
                 product_cat.Items.Add(categoryDesktopItem)
                 product_cat_mobile.Items.Add(categoryMobileItem)
