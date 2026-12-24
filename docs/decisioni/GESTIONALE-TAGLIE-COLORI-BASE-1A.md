@@ -13,7 +13,7 @@ Controllo in sola lettura del gestionale e del sito, poi correzione di banco, co
 - Una variante si cancella solo senza pezzi, impegni, arrivi, documenti e carrelli degli ultimi 30 giorni.
 
 ## Resta da fare nel sito (riprodotto sul LAB, salvo dove detto)
-- `TAGLIE-COLORI-SITO-1A` (24/12/2026: parte acquisto fatta con `VARIANT-PURCHASE-1A`; restano le etichette, `VARIANT-LABELS-1B`): il catalogo propone la prima variante anche se esaurita (`articoli.aspx.vb`, circa 1441); la wishlist cerca solo `TCId = -1`; e-mail d'ordine, pagina di conferma, MiniCart e checkout non mostrano taglia e colore (letto); in scheda la scelta della variante non è obbligatoria (letto).
+- `TAGLIE-COLORI-SITO-1A` (fatto il 24/12/2026 con `VARIANT-PURCHASE-1A` e `VARIANT-LABELS-1B`, non pubblicato; quello che segue è lo stato di prima): il catalogo propone la prima variante anche se esaurita (`articoli.aspx.vb`, circa 1441); la wishlist cerca solo `TCId = -1`; e-mail d'ordine, pagina di conferma, MiniCart e checkout non mostrano taglia e colore (letto); in scheda la scelta della variante non è obbligatoria (letto).
 - `ORDINE-WEB-DUE-MAGAZZINI-1A`: chiuso il 24/12/2026 nel database ([guida](../ORDINE_DUE_MAGAZZINI_DB_SCRIPTS.md)). `AggiornaMagazzino` crea la riga del magazzino 2 solo per le varianti; senza variante un documento sul magazzino 2 non muove nessuna giacenza se la riga manca (1.141 righe di documento nel 2026 nella copia di `taikun`).
 
 ## Resta da fare nel gestionale (da decidere col PO)

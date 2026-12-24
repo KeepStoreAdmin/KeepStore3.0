@@ -348,7 +348,7 @@ P0 = gate di affidabilita/rilascio; P1 = outcome cliente core; P2 = evoluzione p
 ### KS-G02 — Collaudo finale varianti e autenticato
 
 - Fonte/data: decisione PO registrata al gate #339 nel Masterplan, riconciliata 2026-10-15. P0 certificazione finale; DIFFERITO / NON AVVIATO, non cancellato dal post-core.
-- CURRENT: `articoli_tagliecolori` disabilitato; 39 simulazioni compare PASS e prove sintetiche commerciali non sostituiscono varianti/autenticato reali.
+- CURRENT: `articoli_tagliecolori` disabilitato; 39 simulazioni compare PASS e prove sintetiche commerciali non sostituiscono varianti/autenticato reali. Dal 24/12/2026 il sito è pronto in sorgente per taglie e colori (`VARIANT-PURCHASE-1A` e `VARIANT-LABELS-1B`, provati sul LAB con articoli di prova): resta il collaudo con gli articoli veri del cliente.
 - TARGET/AC del batch proposto `ECOMMERCE-FINAL-VARIANTS-AUTH-1A`: (1) abilitazione 1 soltanto su target/fixture autorizzati; (2) PDP/catalogo/HOME/search/compare con id+TCId, prezzo/stock distinti e no fallback su variante invalida; (3) carrello/login/quantita/checkout/documenti, anonimo e autenticato, due tenant/listini e mobile/desktop. Pagamenti/e-mail/ordini reali hanno ulteriori autorizzazioni, non ereditate dall'abilitazione varianti.
 - Dipendenze/prove: matrice finale completa nel Masterplan, piano ripristino e gate sicurezza D/C. Lasciare disabilitato nel frattempo; nessun cambiamento flag o fixture DB ora.
 
