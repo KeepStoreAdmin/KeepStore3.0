@@ -2,7 +2,7 @@
 
 «Valore Magazzino» e «Statistica Articoli» usano lo stesso ragionamento per il costo d'acquisto: la media di quanto pagato nel mese che finisce con l'ultimo acquisto. Le due statistiche (Articoli e Agenti) lo fanno già con la funzione `CostomedioAcquistoPeriodo`, che non cambia; questo script porta la stessa regola nella routine `AggiornaCostiArticoli`, che riempie `articoli_costi` per Valore Magazzino e per la Distinta base. Progetto: [Distinta base, sezione 5](decisioni/GESTIONALE-DISTINTA-BASE-1A.md).
 
-**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-CostiArticoliDb.ps1`. **Da eseguire su `taikun` a cura del PO**; gli altri database li allinea Enzo.
+**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-CostiArticoliDb.ps1`. **ESEGUITO dal PO su `taikun` il 24/12/2026** (riferito dal PO, verify non riletto); gli altri database li allinea Enzo.
 
 ## 1. Che cosa cambia
 
@@ -429,7 +429,7 @@ Decisione del PO (24/12/2026): «Per i 121 articoli usa il prezzo d'acquisto del
 
 **Taglie e colori (blocchi `1B`).** La vista `valoremagazzinotc` moltiplicava i pezzi di ogni variante per il numero di righe di giacenza dell'articolo, lasciava fuori la giacenza «Unico» e gli articoli presenti solo nel secondo magazzino. Ora mostra una riga per ogni riga di giacenza, come la vista senza varianti: codice ed EAN della variante, o quelli dell'articolo per «Unico» e per le varianti cancellate. I blocchi `1B` **sostituiscono** gli `1A`: si eseguono anche se gli `1A` sono già stati eseguiti (la vista risulta `INTERMEDIA`), e per un'azienda senza taglie e colori non cambia nessun numero.
 
-**Stato:** provato sul LAB con `Tools/Test-ValoreMagazzinoDb.ps1`. I blocchi `1A` sono già stati eseguiti dal PO su `taikun` (24/12/2026); **restano da eseguire i blocchi `1B` qui sotto**, a cura del PO, dopo i blocchi `COSTI_ARTICOLI_1A`.
+**Stato:** provato sul LAB con `Tools/Test-ValoreMagazzinoDb.ps1`. I blocchi `1A` sono già stati eseguiti dal PO su `taikun` (24/12/2026); i blocchi `1B` qui sotto: **ESEGUITI dal PO il 24/12/2026** (riferito dal PO, verify non riletto).
 
 | Sul LAB (copia del 23/12/2026) | Prima | Dopo |
 |---|---|---|

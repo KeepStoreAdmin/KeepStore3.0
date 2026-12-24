@@ -2,7 +2,7 @@
 
 Seconda fase della «Distinta base» del gestionale ([progetto](decisioni/GESTIONALE-DISTINTA-BASE-1A.md), sezione 4): produrre un prodotto dai suoi componenti e annullare una produzione. Serve prima lo [script della distinta](DISTINTA_BASE_DB_SCRIPTS.md), già eseguito su `taikun`.
 
-**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-ProduzioneDb.ps1`. **Non ancora eseguito su `taikun`**: lo esegue il PO insieme alla versione del programma con le maschere nuove della produzione.
+**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-ProduzioneDb.ps1`. **ESEGUITO dal PO il 24/12/2026** (riferito dal PO, verify non riletto) su `taikun`. Va insieme alla versione del programma con le maschere nuove della produzione.
 
 ## 1. Che cosa cambia
 
