@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CART-LOGIN-FOCUS-1A — 25/12/2026 — RUNTIME (carrello: il messaggio di accesso prende sempre il fuoco)
+
+- **Problema:** difetto di `CART-PAGE-CLARITY-1A`: dopo «Continua» da anonimo il messaggio «Accedi per inviare l'ordine» era in vista, ma tastiera e lettore di schermo a volte non ci andavano (T3 verde 2 volte su 6, anche sulla stable). Il segnalibro era uno `span` vuoto: quando il browser ci arrivava dopo lo script toglieva il fuoco al riquadro.
+- **Fatto:** livello S, PR [#1052](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1052), esecutore Opus 5.6. In `carrello.aspx` il segnalibro `ksCartLoginRequired` e il riquadro stesso (`tabindex="-1"`, `role="group"`, nome dal titolo); lo script di `carrello.aspx.vb` da il fuoco allo stesso elemento e scorre subito (`behavior:'instant'`): con lo scorrimento animato del sito il riquadro poteva restare fuori vista. Indirizzi e controlli del server invariati; l'icona si sposta di 16 px (sparisce lo spazio dello `span`).
+- **Prove:** sul LAB `Tools/Test-CartPageClarity.ps1` 33 controlli su 33 a 390 e 1280 px, con le mutazioni nuove MU5 e MU8 prese (le altre sei prese nel giro precedente, stesso meccanismo); la pagina di prima fallisce su T3 e T3b.
+- **Revisioni:** ChatGPT Astra high (STOP B) e Opus 5.5 high, eseguite. Accolti: segnalibro sul riquadro intero (sul solo contenuto il telefono lo avrebbe coperto con l'intestazione), prova separata dello script senza segnalibro, test anche a 1280 px. Scartato: livello L (il diff non tocca logica di carrello, accesso o ordine).
+- **Gate di certezza:** PASS. **Limiti:** lo script si ripete a ogni postback con `loginrequired=1` (rimandato); iOS e lettori di schermo veri non provati.
+
 ## CATALOG-FILTERS-PANEL-COUNTS-1A — 25/12/2026 — RUNTIME (telefono: gli elenchi del pannello filtri seguono le scelte)
 
 - **Problema:** sotto 1200 px i numeri accanto ai valori restavano quelli dell'apertura mentre il cliente sceglieva piu filtri; solo «Mostra N risultati» era aggiornato. Esempio misurato: «cuffie» con SAMSUNG, i tipi possibili passano da 38 a 2.
