@@ -2,7 +2,7 @@
 
 Quando un articolo ha una riga di giacenza in due magazzini, il carrello del sito lo conta due volte: il totale raddoppia e l'ordine viene rifiutato. Con la carta pagata prima dell'ordine il cliente pagherebbe il doppio senza ricevere l'ordine. Dopo questo script il sito guarda sempre e solo il magazzino 1, quello da cui vende già oggi.
 
-**Stato:** provato sul LAB (copia di `taikun`), andata, ripetizione e ritorno. **Eseguito su `taikun` dal PO il 25/12/2026** (riferito dal PO, verify non riletto); gli altri database li allinea Enzo.
+**Stato:** provato sul LAB (copia di `taikun`), andata, ripetizione e ritorno. **Eseguito su `taikun` dal PO il 25/12/2026** (verify OK riferito dal PO); altri database allineati lo stesso giorno (riferito dal PO).
 
 ## 1. Che cosa cambia
 

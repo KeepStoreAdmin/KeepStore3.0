@@ -3,8 +3,8 @@
 Controllo in sola lettura del gestionale e del sito, poi correzione di banco, codice a barre, inventario e cancellazione della variante. Stato nel [registro](../KEEPSTORE_TASK_REGISTER.md), script in [TAGLIE_COLORI_DB_SCRIPTS](../TAGLIE_COLORI_DB_SCRIPTS.md).
 
 ## Prima di accendere taglie e colori per un'azienda
-1. Il PO esegue i blocchi `TAGLIE_COLORI_1A`, `TAGLIE_COLORI_LISTE_1A` ([guida](../TAGLIE_COLORI_LISTE_DB_SCRIPTS.md)) e `ORDINE_DUE_MAGAZZINI_1A` ([guida](../ORDINE_DUE_MAGAZZINI_DB_SCRIPTS.md)) su `taikun` (`VALORE_MAGAZZINO_1B` risulta già eseguito il 24/12/2026); Enzo allinea gli altri database.
-2. Versione nuova del gestionale su tutte le postazioni.
+1. **Fatto il 25/12/2026** (verify OK e allineamento riferiti dal PO): blocchi `TAGLIE_COLORI_1A`, `TAGLIE_COLORI_LISTE_1A` ([guida](../TAGLIE_COLORI_LISTE_DB_SCRIPTS.md)) e `ORDINE_DUE_MAGAZZINI_1A` ([guida](../ORDINE_DUE_MAGAZZINI_DB_SCRIPTS.md)) su `taikun` (`VALORE_MAGAZZINO_1B` risulta già eseguito il 24/12/2026); altri database allineati.
+2. **Da fare:** versione nuova del gestionale su tutte le postazioni (`v2026.12.24.1` non contiene `3278e82`) e pubblicazione del sito (`VARIANT-PURCHASE-1A` e `VARIANT-LABELS-1B`).
 3. Solo dopo si accende «taglie e colori»; per un cliente di abbigliamento `TCInFattura` va a 2.
 
 ## Decisioni

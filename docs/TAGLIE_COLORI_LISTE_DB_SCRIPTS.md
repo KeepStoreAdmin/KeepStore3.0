@@ -2,7 +2,7 @@
 
 Serve al gestionale con taglie e colori attivi: la ricerca articoli (F2) mostra ogni variante con la sua giacenza e anche gli articoli senza varianti; la storia articolo mostra ogni movimento una volta sola. Con taglie e colori spenti non cambia niente.
 
-**Stato:** provato sul LAB (copia di `taikun`), andata, ripetizione e ritorno. **Eseguito su `taikun` dal PO il 25/12/2026** (riferito dal PO, verify non riletto); gli altri database li allinea Enzo.
+**Stato:** provato sul LAB (copia di `taikun`), andata, ripetizione e ritorno. **Eseguito su `taikun` dal PO il 25/12/2026** (verify OK riferito dal PO); altri database allineati lo stesso giorno (riferito dal PO).
 
 ## 1. Che cosa cambia
 
