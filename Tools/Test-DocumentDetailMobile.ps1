@@ -1,11 +1,11 @@
 [CmdletBinding()]
 param([switch]$SkipMutations, [string]$ScreenshotDir = '')
 
-# DOCUMENT-DETAIL-MOBILE-1A - righe del documento (documentidettaglio.aspx) sul telefono, misurate in Edge headless.
+# DOCUMENT-DETAIL-MOBILE-1A e 1B - righe del documento (documentidettaglio.aspx) su telefono e tablet in verticale, misurate in Edge headless.
 # Il VERO markup delle due griglie (spedizione gratis e righe standard) e reso come lo scrive GridView, con i VERI fogli di Page.master
 # nel loro ordine e order-ui.css. Righe di prova: con variante, senza variante, testi e importi estremi.
-# Sotto 768 px: nessuno scorrimento orizzontale, ogni testo dentro la sua cella, nessun testo sopra quello di un'altra cella, etichette
-# visibili, taglia e colore visibili solo dove ci sono. Da 768 px in su e in stampa: geometria e stile identici a prima, cioe alla stessa
+# Sotto 992 px: nessuno scorrimento orizzontale, ogni testo dentro la sua cella, nessun testo sopra quello di un'altra cella, etichette
+# visibili, taglia e colore visibili solo dove ci sono. Da 992 px in su e in stampa: geometria e stile identici a prima, cioe alla stessa
 # pagina senza il blocco CSS, la classe e le etichette del task. Mutazioni su copie in memoria. NON prova login e ciclo WebForms.
 # Solo ASCII: Windows PowerShell 5.1.
 
@@ -87,7 +87,7 @@ function New-Page([string]$name, [string]$pageAspx, [string]$pageCss) {
 $measureJs = @'
 (function(){
   var want=__WANT__;
-  var out={fails:[],sig:[]}, phone=window.matchMedia('screen and (max-width: 767.98px)').matches;
+  var out={fails:[],sig:[]}, phone=window.matchMedia('screen and (max-width: 991.98px)').matches;
   function add(s){ if(out.fails.indexOf(s)<0) out.fails.push(s); }
   if(document.documentElement.scrollWidth>document.documentElement.clientWidth) add('SCROLL');
   function boxes(td){ var r=[], w=document.createTreeWalker(td,NodeFilter.SHOW_TEXT), n; while(n=w.nextNode()){ if(!n.textContent.trim()) continue; var g=document.createRange(); g.selectNodeContents(n); [].forEach.call(g.getClientRects(),function(q){ if(q.width>0&&q.height>0) r.push(q); }); } [].forEach.call(td.querySelectorAll('img'),function(i){ r.push(i.getBoundingClientRect()); }); return r; }
@@ -96,7 +96,7 @@ $measureJs = @'
   Object.keys(want).forEach(function(id){ var trs=document.querySelectorAll('#'+id+' tr.tf-order-item'); if(trs.length!==want[id].length) add('ROWS '+id+' '+trs.length);
     [].forEach.call(trs,function(tr,n){ if(tr.cells.length!==4) add('CELLS '+id);
       [].forEach.call(tr.cells,function(td,i){ var t=flat(td.innerText); if(want[id][n]) want[id][n][i].forEach(function(x){ if(t.indexOf(flat(x))<0) add('TEXT_MISSING '+id+' '+i); });
-        if(phone&&i>0){ var l=td.querySelector('.ks-order-lines__label'); if(!l||flat(l.innerText).trim()!==['','Prezzo','Q.t\u00e0','Totale'][i]) add('LABEL '+id); } }); }); });
+        if(phone&&i>0){ var l=td.querySelector('.ks-order-lines__label'); if(!l||l.getBoundingClientRect().height<1||flat(l.innerText).trim()!==['','Prezzo','Q.t\u00e0','Totale'][i]) add('LABEL '+id); if(td.getBoundingClientRect().top<tr.cells[0].getBoundingClientRect().bottom-1) add('NOT_BELOW '+id); } }); }); });
   document.querySelectorAll('tr.tf-order-item').forEach(function(tr){
     var id=tr.closest('table').id, tds=[].slice.call(tr.cells), all=tds.map(boxes), row=tr.getBoundingClientRect();
     tds.forEach(function(td,i){ var c=td.getBoundingClientRect(); if(!all[i].length) add('EMPTY_CELL '+id);
@@ -113,11 +113,11 @@ $measureJs = @'
 })()
 '@
 
-$phones = @(320, 360, 390, 430, 576, 767); $wides = @(768, 1024, 1280)
+$phones = @(320, 360, 390, 430, 576, 768, 820, 834, 991); $wides = @(992, 1024, 1280)
 $script:browser = $null
 function Set-Width([int]$w, [string]$media = '') {
     $null = Invoke-KsCdp $script:browser 'Emulation.setEmulatedMedia' @{ media = $media }
-    $null = Invoke-KsCdp $script:browser 'Emulation.setDeviceMetricsOverride' @{ width = $w; height = 900; deviceScaleFactor = 1; mobile = ($w -lt 768) }
+    $null = Invoke-KsCdp $script:browser 'Emulation.setDeviceMetricsOverride' @{ width = $w; height = 900; deviceScaleFactor = 1; mobile = ($w -lt 992) }
 }
 function Measure-Page { return (Invoke-KsJs $script:browser $measureJs.Replace('__WANT__', $expectedJson) | ConvertFrom-Json) }
 function Get-Reference([string]$url) {
@@ -147,18 +147,20 @@ try {
     $oldAspx = [regex]::Replace($aspx, $labelRx, '').Replace(' ks-order-lines"', '"'); $oldCss = [regex]::Replace($css, $blockRx, '')
     $ref = Get-Reference (New-Page 'prima' $oldAspx $oldCss)
     $r = Test-Page (New-Page 'ora' $aspx $css) $ref $ScreenshotDir
-    if ($r.Count) { $failures++; Write-Output ('FAIL righe del documento: ' + ($r -join '; ')) } else { Write-Output 'OK   righe del documento: 320-767 leggibili, da 768 in su e in stampa identiche a prima' }
+    if ($r.Count) { $failures++; Write-Output ('FAIL righe del documento: ' + ($r -join '; ')) } else { Write-Output 'OK   righe del documento: 320-991 leggibili, da 992 in su e in stampa identiche a prima' }
     if (-not $SkipMutations) {
         $muts = @(
             @{ Id = 'M1_senza_blocco'; T = 'css'; Rx = $blockRx; New = ''; Red = 'OVERLAP GridView1' },
             @{ Id = 'M2_prodotto_non_a_tutta_larghezza'; T = 'css'; Rx = 'flex: 0 0 100%;'; New = 'flex: 1 1 0;'; Red = 'PRODUCT_NOT_FULL' },
-            @{ Id = 'M3_soglia_troppo_larga'; T = 'css'; Rx = 'screen and \(max-width: 767\.98px\)'; New = 'screen and (max-width: 1199px)'; Red = '768 WIDE_CHANGED' },
-            @{ Id = 'M4_anche_in_stampa'; T = 'css'; Rx = 'screen and \(max-width: 767\.98px\)'; New = '(max-width: 767.98px)'; Red = 'PRINT_CHANGED' },
+            @{ Id = 'M3_soglia_troppo_larga'; T = 'css'; Rx = 'screen and \(max-width: 991\.98px\)'; New = 'screen and (max-width: 1199px)'; Red = '992 WIDE_CHANGED' },
+            @{ Id = 'M4_anche_in_stampa'; T = 'css'; Rx = 'screen and \(max-width: 991\.98px\)'; New = '(max-width: 991.98px)'; Red = 'PRINT_CHANGED' },
             @{ Id = 'M5_testi_lunghi_senza_a_capo'; T = 'css'; Rx = 'overflow-wrap: anywhere;'; New = ''; Red = '390 SCROLL' },
             @{ Id = 'M6_griglia_spedizione_gratis_esclusa'; T = 'aspx'; Rx = '(?<=ID="GridView2"[^>]*CssClass="[^"]*) ks-order-lines'; New = ''; Red = 'OVERLAP GridView2' },
             @{ Id = 'M7_importo_nascosto'; T = 'css'; Rx = '(?=/\* fine )'; New = '.ks-order-lines td:nth-child(2) .fw-medium { display: none; } '; Red = 'TEXT_MISSING GridView1 1' },
             @{ Id = 'M8_importi_lunghi_senza_a_capo'; T = 'css'; Rx = 'flex-wrap: wrap;'; New = ''; Red = '320 ' },
-            @{ Id = 'M9_testata_visibile'; T = 'css'; Rx = 'tr:not\(\.tf-order-item\)'; New = 'thead'; Red = 'HEAD_SHOWN' }
+            @{ Id = 'M9_testata_visibile'; T = 'css'; Rx = 'tr:not\(\.tf-order-item\)'; New = 'thead'; Red = 'HEAD_SHOWN' },
+            @{ Id = 'M10_solo_telefono'; T = 'css'; Rx = 'max-width: 991\.98px'; New = 'max-width: 767.98px'; Red = '820 TEXT_OUT GridView2' },
+            @{ Id = 'M11_etichette_nascoste_sul_tablet'; T = 'css'; Rx = '(?=/\* fine )'; New = '@media (min-width: 768px) { .ks-order-detail .ks-order-lines .ks-order-lines__label { display: none; } } '; Red = '820 LABEL GridView1' }
         )
         foreach ($mu in $muts) {
             $a = $aspx; $c = $css
