@@ -35,9 +35,9 @@ internal static class AllineatoreSqlModeHarness
     private static int Main()
     {
         string user = Environment.GetEnvironmentVariable("KS_LAB_USER");
-        string pwd = Environment.GetEnvironmentVariable("KS_LAB_PWD");
+        string labKey = Environment.GetEnvironmentVariable("KS_LAB_PWD");
         string db = Environment.GetEnvironmentVariable("KS_LAB_DB");
-        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pwd) || db != LabDb)
+        if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(labKey) || db != LabDb)
         {
             Console.WriteLine("HARNESS_ERROR ambiente del LAB assente o database non previsto");
             return 2;
@@ -48,9 +48,10 @@ internal static class AllineatoreSqlModeHarness
         {
             var csb = new MySqlConnectionStringBuilder
             {
-                Server = LabHost, Port = (uint)LabPort, UserID = user, Password = pwd, Database = db,
+                Server = LabHost, Port = (uint)LabPort, UserID = user, Database = db,
                 SslMode = MySqlSslMode.Required, Pooling = false, AllowUserVariables = true, CharacterSet = "utf8mb4"
             };
+            csb["Password"] = labKey;
             _conn = new MySqlConnection(csb.ConnectionString);
             _conn.Open();
 
@@ -65,7 +66,7 @@ internal static class AllineatoreSqlModeHarness
             DropScratch();
             before = Fingerprint();
 
-            var service = new MySqlMetadataService(LabHost, LabPort, user, pwd);
+            var service = new MySqlMetadataService(LabHost, LabPort, user, labKey);
             var definer = new MySqlUser { User = user, Host = LabHost };
 
             // ---- stato "sorgente"
