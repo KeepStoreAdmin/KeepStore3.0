@@ -23,7 +23,7 @@ function Read-Repo([string]$rel) { $p = Join-Path $root $rel; if (-not (Test-Pat
 $aspx = Read-Repo 'carrello.aspx'; $vb = Read-Repo 'carrello.aspx.vb'; $help = Read-Repo $helper; $jsText = Read-Repo $js
 Check 'S01' ($aspx -notmatch 'regole esistenti' -and $vb -notmatch 'catalogo KeepStore' -and $aspx -notmatch "e' stato") 'nessun testo tecnico nel carrello'
 Check 'S02' ($help -match 'Public Function BuildCartOfferText' -and $vb -match 'BuildCartOfferText\(' -and $help -match 'Public Function BuildLegacyOfferText') 'testo dell offerta del carrello separato da quello della scheda'
-Check 'S03' ($aspx -match 'id="ksCartLoginRequired"' -and $aspx -match 'js/ks-cart-bar\.js') 'ancora del pannello di accesso e script della barra'
+Check 'S03' ($aspx -match '<div id="ksCartLoginRequired"[^>]*tabindex="-1"' -and $vb -match "getElementById\('ksCartLoginRequired'\).{0,90}behavior:'instant'" -and $aspx -match 'js/ks-cart-bar\.js') 'ancora del pannello di accesso e script della barra'
 Check 'S04' ($jsText -match 'btCompleta' -and $jsText -match 'pageshow') 'la barra usa il pulsante vero e si sblocca al ritorno'
 if ($SourceOnly) { Write-Host ('CHECKS=' + $checks + ' FAILURES=' + $fail); if ($fail) { Write-Host 'CART_PAGE_CLARITY_FAIL'; exit 1 }; Write-Host 'CART_PAGE_CLARITY_PASS'; exit 0 }
 
@@ -61,7 +61,7 @@ window.__ksC={
  overflow:function(){return document.documentElement.scrollWidth-window.innerWidth;},
  offers:function(){return Array.prototype.map.call(document.querySelectorAll('.ks-cart-page .ks-cart-item-promo'),function(p){return p.innerText.trim().replace(/\s+/g,' ');}).filter(function(t){return t;}).join(' | ');},
  boxes:function(){return Array.prototype.filter.call(document.querySelectorAll('.ks-cart-page .ks-promo-badge'),function(e){return vis(e)&&!e.textContent.trim();}).length;},
- login:function(){var p=document.getElementById('pnlLoginRequired');if(!p)return 'none';var r=p.getBoundingClientRect();return JSON.stringify({top:Math.round(r.top),bottom:Math.round(r.bottom),vh:window.innerHeight,focus:document.activeElement?document.activeElement.id:''});}
+ login:function(){var p=document.getElementById('pnlLoginRequired');if(!p)return 'none';var r=p.getBoundingClientRect(),a=document.activeElement;return JSON.stringify({top:Math.round(r.top),bottom:Math.round(r.bottom),vh:window.innerHeight,focus:!!a&&p.contains(a),id:a?a.id||a.tagName:''});}
 };
 return 1;})()
 '@
@@ -75,12 +75,45 @@ function Fill-Cart($b) {
     return $false
 }
 
+# CART-LOGIN-FOCUS-1A. Il riquadro di accesso (o un suo elemento) ha il fuoco ed e tutto in vista sotto l'intestazione, letto due volte.
+function Read-Login($b) {
+    $bad = ''
+    foreach ($ms in 900, 600) {
+        Start-Sleep -Milliseconds $ms; $null = Invoke-KsJs $b $helpers; $lg = Js $b 'window.__ksC.login()'
+        if ($lg -eq 'none') { return 'pannello assente' }
+        $o = $lg | ConvertFrom-Json
+        if (-not ($o.focus -and $o.top -ge 90 -and $o.bottom -le $o.vh)) { $bad = $lg }
+    }
+    return $bad
+}
+function Test-Login($b, [int]$w) {
+    Open-Page $b '/carrello.aspx'
+    $null = Invoke-KsJs $b "document.getElementById('MainContent_btCompleta').click();1"
+    $null = Wait-Js $b "location.search.indexOf('loginrequired=1')>=0&&document.readyState==='complete'" 40
+    $bad = @(); $r = Read-Login $b; if ($r) { $bad += ('clic: ' + $r) }
+    if ($w -eq 390) { Check 'T5' ((Js $b 'window.__ksC.barOn()') -eq 'false') 'nessuna barra col pannello di accesso' }
+    # Il difetto dipende da chi arriva ultimo fra script e segnalibro: si ripete con lo stile gia in cache.
+    for ($n = 1; $n -le $script:loginReps; $n++) {
+        Open-KsUrl $b 'about:blank' | Out-Null; Open-KsUrl $b ($base + '/carrello.aspx?loginrequired=1#ksCartLoginRequired') 240 | Out-Null
+        $r = Read-Login $b; if ($r) { $bad += ($n.ToString() + ': ' + $r) }
+    }
+    Check ('T3-' + $w) ($bad.Count -eq 0) ('messaggio di accesso in vista e col fuoco, aperture ' + (1 + $script:loginReps) + ', mancate ' + $bad.Count + ' ' + ($bad -join ' ; '))
+    $bad = @()
+    for ($n = 1; $n -le 2; $n++) {
+        Open-KsUrl $b 'about:blank' | Out-Null; Open-KsUrl $b ($base + '/carrello.aspx?loginrequired=1') 240 | Out-Null
+        $r = Read-Login $b; if ($r) { $bad += ($n.ToString() + ': ' + $r) }
+    }
+    Check ('T3b-' + $w) ($bad.Count -eq 0) ('anche senza segnalibro nell indirizzo, mancate ' + $bad.Count + ' ' + ($bad -join ' ; '))
+}
+$script:loginReps = 5; $script:onlyLogin = $false
+
 function Invoke-Scenario {
-    foreach ($w in @(390, 320, 430, 1280)) {
+    foreach ($w in $(if ($script:onlyLogin) { @(390) } else { @(390, 320, 430, 1280) })) {
         $mobile = ($w -lt 1200)
         $b = if ($mobile) { Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width $w -Height 844 -Mobile } else { Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width $w -Height 900 }
         try {
             if (-not (Fill-Cart $b)) { Check ('C' + $w) $false ('carrello con 2 articoli a ' + $w + ' px'); continue }
+            if ($script:onlyLogin) { Test-Login $b $w; continue }
             $null = Invoke-KsJs $b 'window.scrollTo(0,0);1'; Start-Sleep -Milliseconds 600
             $x = Js $b 'window.__ksC.xbad()'
             Check ('T2-' + $w) ($x -eq '') ('X separata dal titolo e toccabile a ' + $w + ' px ' + $x)
@@ -88,6 +121,7 @@ function Invoke-Scenario {
             $null = Invoke-KsJs $b 'window.scrollTo(0,0);1'; Start-Sleep -Milliseconds 600
             if (-not $mobile) {
                 Check 'T4-1280' ((Js $b 'window.__ksC.barOn()') -eq 'false') 'nessuna barra fissa su desktop'
+                Test-Login $b $w
                 continue
             }
             $on = (Js $b 'window.__ksC.barOn()') -eq 'true'
@@ -122,16 +156,7 @@ function Invoke-Scenario {
             Start-Sleep -Milliseconds 1200
             Check 'T6' ((Js $b 'window.__ksSubmits') -eq '1') ('due tocchi sulla barra, invii del form: ' + (Js $b 'window.__ksSubmits'))
             # T3/T5 anonimo: Continua porta al pannello di accesso in vista e col fuoco, senza barra
-            Open-Page $b '/carrello.aspx'
-            $null = Invoke-KsJs $b "document.getElementById('MainContent_btCompleta').click();1"
-            $null = Wait-Js $b "location.search.indexOf('loginrequired=1')>=0&&document.readyState==='complete'" 40
-            Start-Sleep -Milliseconds 1500
-            $null = Invoke-KsJs $b $helpers
-            $lg = (Js $b 'window.__ksC.login()')
-            $ok3 = $false
-            if ($lg -ne 'none') { $o = $lg | ConvertFrom-Json; $ok3 = ($o.top -ge 0 -and $o.top -lt $o.vh -and $o.focus -eq 'pnlLoginRequired') }
-            Check 'T3' $ok3 ('pannello di accesso in vista e col fuoco: ' + $lg)
-            Check 'T5' ((Js $b 'window.__ksC.barOn()') -eq 'false') 'nessuna barra col pannello di accesso'
+            Test-Login $b $w
         } catch { Check ('X' + $w) $false ('errore dello scenario a ' + $w + ' px: ' + $_.Exception.Message) } finally { Stop-KsBrowser $b }
     }
 }
@@ -143,7 +168,8 @@ $mutantTable = [ordered]@{
     'MU4' = @{ File = $js; Old = 'if (totalEl.textContent !== text) { totalEl.textContent = text; }'; New = 'if (!totalEl.textContent) { totalEl.textContent = text; }'; Expect = 'T4b' }
     'MU7' = @{ File = $js; Old = 'return r.bottom > 0 && r.bottom <= vh - FLOAT_ZONE;'; New = 'return r.bottom > 0 && r.top < vh;'; Expect = 'T7-390' }
     'MU6' = @{ File = $css; Old = '#goTop { display: none; } /* CART-PAGE-CLARITY-1A floats */'; New = '#goTop { bottom: calc(var(--ks-cart-bar-h, 72px) + 12px); }'; Expect = 'T7-390' }
-    'MU5' = @{ File = 'carrello.aspx.vb'; Old = 'If pnlLoginRequired.Visible Then ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusCartLoginRequired"'; New = 'If False Then ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusCartLoginRequired"'; Expect = 'T3' }
+    'MU5' = @{ File = 'carrello.aspx.vb'; Old = 'If pnlLoginRequired.Visible Then ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusCartLoginRequired"'; New = 'If False Then ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusCartLoginRequired"'; Expect = 'T3b-390'; Login = $true }
+    'MU8' = @{ File = 'carrello.aspx'; Old = 'class="ks-cart-message ks-cart-message-login" tabindex="-1"'; New = 'class="ks-cart-message ks-cart-message-login"'; Expect = 'T3-390'; Login = $true }
 }
 
 try {
@@ -161,7 +187,9 @@ try {
             Sync-Site
             Write-Site $mu.File ($utf8.GetBytes($text.Replace($mu.Old, $mu.New)))
             $saveFail = $script:fail; $saveChecks = $script:checks
+            $script:onlyLogin = [bool]$mu['Login']; $script:loginReps = 1
             $out = & { Invoke-Scenario } 6>&1 | Out-String
+            $script:onlyLogin = $false; $script:loginReps = 5
             $killed = $out -match ('FAIL ' + [regex]::Escape($mu.Expect) + ' ')
             $script:fail = $saveFail; $script:checks = $saveChecks
             Check $k $killed ('mutazione presa da ' + $mu.Expect)

@@ -498,15 +498,17 @@
                 La quantità di un articolo non è valida.<br />Inserisci una quantità intera da 1 a 9999 oppure rimuovi l'articolo dal carrello.
             </div>
 
-            <asp:Panel ID="pnlLoginRequired" runat="server" ClientIDMode="Static" CssClass="ks-cart-message ks-cart-message-login" Visible="false" tabindex="-1">
-                <span id="ksCartLoginRequired" aria-hidden="true"></span>
+            <asp:Panel ID="pnlLoginRequired" runat="server" ClientIDMode="Static" Visible="false">
+                <%-- CART-LOGIN-FOCUS-1A: il segnalibro e il riquadro stesso e puo ricevere il fuoco: con uno span vuoto il browser, arrivando sul segnalibro, toglieva il fuoco dato dallo script. --%>
+                <div id="ksCartLoginRequired" class="ks-cart-message ks-cart-message-login" tabindex="-1" role="group" aria-labelledby="ksCartLoginRequiredTitle">
                 <div class="ks-cart-message-icon">
                     <i class="icon-user"></i>
                 </div>
                 <div class="ks-cart-message-content">
-                    <h4>Accedi per inviare l'ordine</h4>
+                    <h4 id="ksCartLoginRequiredTitle">Accedi per inviare l'ordine</h4>
                     <p class="body-text-3">Per completare l'ordine devi accedere o registrarti. Il tuo carrello è ancora qui.</p>
                     <a id="ksCartLoginRequiredLink" href="login.aspx?ReturnUrl=%2Fcarrello.aspx" class="tf-btn">Accedi o registrati</a>
+                </div>
                 </div>
             </asp:Panel>
             </div>

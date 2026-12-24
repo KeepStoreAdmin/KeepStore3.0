@@ -3091,7 +3091,7 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
         pnlLoginRequired.Visible = (Not isLogged AndAlso String.Equals(Request.QueryString("loginrequired"), "1", StringComparison.OrdinalIgnoreCase))
         ' CART-PAGE-CLARITY-1A: dopo "Continua" da anonimo il messaggio di accesso va in vista e prende il fuoco (prima la pagina
         ' restava in cima e il riquadro stava a meta carrello).
-        If pnlLoginRequired.Visible Then ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusCartLoginRequired", "setTimeout(function(){var e=document.getElementById('pnlLoginRequired');if(e){e.focus({preventScroll:true});e.scrollIntoView({block:'start'});}},0);", True)
+        If pnlLoginRequired.Visible Then ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusCartLoginRequired", "setTimeout(function(){var e=document.getElementById('ksCartLoginRequired');if(e){e.focus({preventScroll:true});e.scrollIntoView({block:'start',behavior:'instant'});}},0);", True)
     End If
 
     If txtNoteSpedizione IsNot Nothing Then
