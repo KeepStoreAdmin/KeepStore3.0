@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## VARIANT-PURCHASE-1A — 24/12/2026 — RUNTIME (articoli con taglie e colori: acquisto solo dopo la scelta)
+
+- **Richiesta del PO (24/12/2026):** controllo di taglie e colori prima del cliente del 2027 (`TAGLIE-COLORI-SITO-1A`, parte acquisto). Livello L, ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6 (Fable 5.2 non impostato nella chat). PR [#1036](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1036).
+- **Fatto:** una regola sola, `KeepStoreVariantChoice`: con `aziende.TC=1` un articolo con righe in `articoli_tagliecolori` si compra solo con una variante sua. Il carrello la controlla sul server; una riga vecchia senza variante e bloccata con la spiegazione e si toglie; l'accesso conserva il carrello. Catalogo e HOME propongono una variante con pezzi e, al posto di «Acquista», «Scegli taglia e colore»; la scheda non preseleziona (salvo variante unica) e segna le esaurite; wishlist, confronto, anteprima, suggerimenti e consigli portano alla scheda.
+- **Revisioni:** eseguite. Accolti: controllo sull'anagrafica e non sulla vista, fusione al login senza blocco, ordine delle varianti, HOME e suggerimenti. Scartati con prova: ordine Banca Sella scoperto (accetta solo il carrello gia verificato), togliere la riga -1 dal catalogo (sparirebbero articoli). Gate di certezza: PASS.
+- **Prove sul LAB:** `Tools/Test-VariantPurchase.ps1` rosso prima (12 su 18), poi 21 su 21; 5 mutazioni su 5; browser a 390 e 1280; con taglie e colori spenti pagine uguali a prima.
+- **Limiti:** nessun prezzo per variante (scelta del PO); in catalogo la quantita e quella della variante proposta; un cliente gia collegato quando si accendono taglie e colori vede la regola alla sessione successiva; col filtro «disponibili» puo uscire un articolo con pezzi solo sulla riga senza variante, segnato non disponibile. Trovato e non corretto: `cart_add.aspx.vb` va in errore se manca l'intestazione `Sec-Fetch-Mode`.
+
 ## GESTIONALE-UTENTI-BANCHE-1A — 24/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2c: Banche «elenco e scheda»)
 
 - **Richiesta del PO:** passo 2c della maschera Clienti e Fornitori; decisione del 24/12/2026 «Rifiuta l'IBAN sbagliato». Livello L; esecutore Fable 5.2 fino al primo giro di prove, poi Opus 5.6 (modello scelto dal PO). PR [#1028](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1028); gestionale `KeepStoreRepo` `master` `d83270f`, **non rilasciato**.
