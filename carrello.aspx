@@ -15,6 +15,7 @@
             <script src="<%= ThemeManager.Asset("js/cart-ui.js") & "?v=20260914-cart-history-stockerror-minicart-ux-1a-rev2" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/checkout-ui.js") & "?v=20261001-cart-conversion1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/ks-cart-bar.js") & "?v=20261224-cart-clarity-1a" %>" defer></script>
+    <script src="<%= ThemeManager.Asset("js/ks-checkout-place.js") & "?v=20261224-checkout-steps-1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/banner-click.js") & "?v=20261223-click1a" %>" data-endpoint="<%= ResolveUrl("~/banner-click.ashx") %>" defer></script>
 
 </asp:Content>
@@ -676,6 +677,134 @@
                 <div class="page-checkout">
     <% End If %>
 <asp:Panel ID="tOrdine" runat="server" Visible="false" CssClass="ks-checkout">
+    <asp:Panel ID="PnlSpedizione" runat="server" Width="100%" Visible="true" style="overflow:hidden;"  CssClass="wrap ks-checkout-section ks-delivery-address-section">
+                            <h5 class="title fw-semibold"><i class="icon-location" aria-hidden="true"></i> Dove consegniamo</h5>
+        <div class="ks-address-header">
+            <asp:Label ID="lblAddressSelectionBadge" runat="server" CssClass="ks-address-status-badge" EnableViewState="false" />
+            <p class="body-text-3 text-main-2 ks-section-help">Scegli dove consegnare questo ordine. Puoi verificare tutti i dati prima della conferma.</p>
+        </div>
+        <div class="ks-address-picker-card">
+            <div class="ks-address-picker-copy">
+                <asp:Label ID="lblAddressSelectionHint" runat="server" CssClass="body-md-2 fw-semibold" EnableViewState="false" />
+                <span class="body-text-3 text-main-2">Controlla CAP, citt&agrave; e provincia per evitare ritardi nella consegna.</span>
+            </div>
+            <div class="ks-address-picker-control">
+                <asp:Label ID="lblChooseShippingAddress" runat="server" AssociatedControlID="LstScegliIndirizzo" CssClass="body-text-3 fw-semibold" Text="Cambia indirizzo" />
+                    <asp:DropDownList ID="LstScegliIndirizzo" runat="server" CssClass="form-select ks-form-select" AutoPostBack="true" OnSelectedIndexChanged="LstScegliIndirizzo_SelectedIndexChanged" />
+                    <asp:Label ID="lblAddressSelectionMessage" runat="server" CssClass="body-text-3 text-main-2 d-block mt-2" EnableViewState="false" />
+                    <asp:Label ID="lblAddressSelectionInlineStatus" runat="server" CssClass="ks-address-inline-status" EnableViewState="false" />
+            </div>
+        </div>
+        <div class="ks-info-card-grid ks-address-summary">
+            <div class="ks-info-card ks-info-card-wide">
+                <span class="ks-info-label">Destinatario</span>
+                <strong><asp:Label ID="lblTab_RagioneSocialeSpedizione" runat="server" /></strong>
+                <span><asp:Label ID="lblTab_NomeSpedizione" runat="server" /></span>
+            </div>
+            <div class="ks-info-card ks-info-card-wide">
+                <span class="ks-info-label">Indirizzo</span>
+                <strong><asp:Label ID="lblTab_IndirizzoSpedizione" runat="server" /></strong>
+                <span><asp:Label ID="lblTab_CapSpedizione" runat="server" /> <asp:Label ID="lblTab_CittaSpedizione" runat="server" /> (<asp:Label ID="lblTab_ProvinciaSpedizione" runat="server" />)</span>
+            </div>
+            <div class="ks-info-card">
+                <span class="ks-info-label">Zona</span>
+                <strong><asp:Label ID="lblTab_ZonaSpedizione" runat="server" /></strong>
+            </div>
+            <div class="ks-info-card">
+                <span class="ks-info-label">Telefono</span>
+                <strong><asp:Label ID="lblTab_TelSpedizione" runat="server" /></strong>
+            </div>
+            <div class="ks-info-card ks-info-card-wide">
+                <span class="ks-info-label">Note destinazione</span>
+                <strong><asp:Label ID="lblTab_NotaDestinazione" runat="server" /></strong>
+            </div>
+        </div>
+        <div class="ks-address-smart-notes">
+            <div class="ks-address-smart-note">
+                <i class="icon-delivery-2"></i>
+                <asp:Label ID="lblAddressQualityHint" runat="server" EnableViewState="false" />
+            </div>
+        </div>
+        <div class="ks-address-actions">
+            <asp:LinkButton ID="btnCartAddressAdd" runat="server" CssClass="tf-btn" CausesValidation="false" OnClick="btnCartAddressAdd_Click">Aggiungi nuovo indirizzo</asp:LinkButton>
+            <asp:LinkButton ID="btnCartAddressEdit" runat="server" CssClass="tf-btn btn-gray" CausesValidation="false" OnClick="btnCartAddressEdit_Click">Modifica indirizzo selezionato</asp:LinkButton>
+            <div id="open1" runat="server"><a href="/my-account-address.aspx" class="tf-btn btn-line" rel="nofollow">Gestisci tutti gli indirizzi</a></div>
+        </div>
+        <asp:Panel ID="pnlCartAddressEditor" runat="server" Visible="false" CssClass="ks-cart-address-editor">
+            <asp:HiddenField ID="hfCartAddressMode" runat="server" Value="add" />
+            <asp:HiddenField ID="hfCartAddressId" runat="server" Value="0" />
+            <div class="ks-cart-address-editor-head">
+                <div>
+                    <asp:Literal ID="litCartAddressEditorTitle" runat="server" />
+                    <p class="body-text-3 text-main-2">Compila solo i dati utili alla spedizione. I controlli sono locali e nessun dato viene inviato a servizi esterni.</p>
+                </div>
+                <asp:Label ID="lblCartAddressEditorHint" runat="server" CssClass="ks-address-inline-status" EnableViewState="false" />
+            </div>
+            <asp:Label ID="lblCartAddressEditorMessage" runat="server" CssClass="ks-address-form-message" EnableViewState="false" />
+            <div class="ks-cart-address-form-grid">
+                <div class="ks-form-field">
+                    <label for="<%= tbCartRagioneSocialeA.ClientID %>">Ragione sociale / Cognome</label>
+                    <asp:TextBox ID="tbCartRagioneSocialeA" runat="server" CssClass="form-control ks-form-control" MaxLength="100" />
+                </div>
+                <div class="ks-form-field">
+                    <label for="<%= tbCartNomeA.ClientID %>">Nome</label>
+                    <asp:TextBox ID="tbCartNomeA" runat="server" CssClass="form-control ks-form-control" MaxLength="50" />
+                </div>
+                <div class="ks-form-field ks-form-field-wide">
+                    <label for="<%= tbCartIndirizzoA.ClientID %>">Indirizzo *</label>
+                    <asp:TextBox ID="tbCartIndirizzoA" runat="server" CssClass="form-control ks-form-control" MaxLength="100" />
+                </div>
+                <div class="ks-form-field">
+                    <label for="<%= tbCartCapA.ClientID %>">CAP</label>
+                    <asp:TextBox ID="tbCartCapA" runat="server" CssClass="form-control ks-form-control" MaxLength="5" AutoPostBack="true" OnTextChanged="tbCartCapA_TextChanged" />
+                </div>
+                <div class="ks-form-field">
+                    <label id="ksCartCityLabel" for="<%= tbCartCittaA.ClientID %>">Citta *</label>
+                    <asp:TextBox ID="tbCartCittaA" runat="server" CssClass="form-control ks-form-control" MaxLength="80" ReadOnly="true" />
+                    <asp:DropDownList ID="ddlCartCittaA" runat="server" CssClass="form-select ks-form-select ks-cart-city-select" Visible="false" AutoPostBack="true" OnSelectedIndexChanged="ddlCartCittaA_SelectedIndexChanged" aria-labelledby="ksCartCityLabel" />
+                </div>
+                <div class="ks-form-field">
+                    <label for="<%= tbCartProvinciaA.ClientID %>">Provincia</label>
+                    <asp:TextBox ID="tbCartProvinciaA" runat="server" CssClass="form-control ks-form-control" MaxLength="10" ReadOnly="true" />
+                </div>
+                <asp:HiddenField ID="hfCartResolvedCap" runat="server" />
+                <asp:HiddenField ID="hfCartResolvedCity" runat="server" />
+                <asp:HiddenField ID="hfCartResolvedProvince" runat="server" />
+                <div class="ks-form-field">
+                    <label for="<%= tbCartZona.ClientID %>">Zona</label>
+                    <asp:TextBox ID="tbCartZona" runat="server" CssClass="form-control ks-form-control" MaxLength="100" />
+                </div>
+                <div class="ks-form-field">
+                    <label for="<%= tbCartTelefonoA.ClientID %>">Telefono</label>
+                    <asp:TextBox ID="tbCartTelefonoA" runat="server" CssClass="form-control ks-form-control" MaxLength="30" />
+                </div>
+                <div class="ks-form-field">
+                    <label for="<%= tbCartCellulareA.ClientID %>">Cellulare</label>
+                    <asp:TextBox ID="tbCartCellulareA" runat="server" CssClass="form-control ks-form-control" MaxLength="30" />
+                </div>
+                <div class="ks-form-field">
+                    <label for="<%= tbCartFaxA.ClientID %>">Fax</label>
+                    <asp:TextBox ID="tbCartFaxA" runat="server" CssClass="form-control ks-form-control" MaxLength="30" />
+                </div>
+                <div class="ks-form-field">
+                    <label for="<%= tbCartNazioneA.ClientID %>">Nazione</label>
+                    <asp:TextBox ID="tbCartNazioneA" runat="server" CssClass="form-control ks-form-control" MaxLength="50" />
+                </div>
+                <div class="ks-form-field ks-form-field-wide">
+                    <label for="<%= tbCartNote.ClientID %>">Note per la consegna</label>
+                    <asp:TextBox ID="tbCartNote" runat="server" CssClass="form-control ks-form-control" MaxLength="255" TextMode="MultiLine" Rows="3" />
+                </div>
+            </div>
+            <div class="ks-cart-address-options">
+                <label><asp:CheckBox ID="chkCartAddressUseForOrder" runat="server" Checked="true" /> Usa questo indirizzo per l'ordine corrente</label>
+                <label><asp:CheckBox ID="chkCartAddressSetDefault" runat="server" /> Imposta come predefinito</label>
+            </div>
+            <div class="ks-address-actions">
+                <asp:Button ID="btnCartAddressSave" runat="server" CssClass="tf-btn" Text="Salva indirizzo" CausesValidation="false" OnClick="btnCartAddressSave_Click" />
+                <asp:Button ID="btnCartAddressCancel" runat="server" CssClass="tf-btn btn-gray" Text="Annulla" CausesValidation="false" OnClick="btnCartAddressCancel_Click" />
+            </div>
+        </asp:Panel>
+        </asp:Panel>
     <div id="promo_vettori">
     <asp:Panel ID="pSpedizione" runat="server" Width="100%" Visible="true" style="overflow:hidden;" CssClass="wrap ks-checkout-section ks-shipping-section">
                 <h5 id="ksShippingTitle" class="title fw-semibold"><i class="icon-delivery-2" aria-hidden="true"></i> Scegli la consegna</h5>
@@ -977,6 +1106,7 @@
 			  <asp:Panel ID="pPagamento" runat="server" Width="100%" Visible="true" CssClass="wrap ks-checkout-section ks-payment-section">
                     <h5 id="ksPaymentTitle" class="title fw-semibold"><i class="icon-money-bag" aria-hidden="true"></i> Scegli il pagamento</h5>
                     <p class="body-text-3 text-main-2 ks-section-help">Scegli come pagare. Potrai controllare tutti i dati nel riepilogo prima dell'invio.</p>
+                    <asp:Label ID="lblPaymentSelectionMessage" runat="server" ClientIDMode="Predictable" CssClass="ks-alert ks-alert-danger d-block mb-2" EnableViewState="false" Visible="false" tabindex="-1" />
 					<asp:SqlDataSource ID="sdsPagamento" runat="server" ConnectionString="<%$ ConnectionStrings:EntropicConnectionString %>"
 						ProviderName="<%$ ConnectionStrings:EntropicConnectionString.ProviderName %>"
 						SelectCommand="WITH eligible_payment AS (SELECT p.id, p.AziendeID, p.Descrizione, p.Informazioni, p.Abilitato, p.Web, p.Ordinamento, p.Predefinito, p.CostoPercentuale, p.CostoFisso, p.CostoMassimo, p.NumeroOrdini, p.Contrassegno, p.OnLine, p.img, CASE WHEN EXISTS (SELECT 1 FROM utentirapporto ur WHERE ur.TipoPagamento=p.id AND ur.UtenteId=?UtenteID) THEN ?UtenteID ELSE NULL END AS UtenteId FROM pagamentitipo p WHERE p.Abilitato=1 AND p.CostoMassimo &gt;= ?CostoMassimo AND p.AziendeID=?AziendaID AND (p.Web=1 OR EXISTS (SELECT 1 FROM utentirapporto ur WHERE ur.TipoPagamento=p.id AND ur.UtenteId=?UtenteID)) AND p.OnLine IS NOT NULL AND p.CostoPercentuale IS NOT NULL AND p.CostoFisso IS NOT NULL), bank_config AS (SELECT DISTINCT b.AziendeId, b.PagamentiTipoId, b.URL1, b.URL2, b.Nome, b.shopLogin FROM vbancasella_azienda b INNER JOIN eligible_payment p ON p.id=b.PagamentiTipoId AND p.AziendeID=b.AziendeId WHERE b.Attivo=1 AND b.AziendeId=?AziendaID), bank_choices AS (SELECT b.AziendeId, b.PagamentiTipoId, b.URL1, b.URL2, b.Nome, b.shopLogin, COUNT(1) OVER (PARTITION BY b.AziendeId, b.PagamentiTipoId) AS ConfigCount FROM bank_config b) SELECT p.id, p.AziendeID, p.Descrizione, p.Informazioni, p.Abilitato, p.Web, p.Ordinamento, p.Predefinito, p.CostoPercentuale, p.CostoFisso, p.CostoMassimo, p.NumeroOrdini, p.Contrassegno, p.OnLine, p.img, p.UtenteId, COALESCE(b.URL1,'') AS URL1, COALESCE(b.URL2,'') AS URL2, COALESCE(b.Nome,'') AS Nome, COALESCE(b.shopLogin,'') AS shopLogin FROM eligible_payment p LEFT JOIN bank_choices b ON b.PagamentiTipoId=p.id AND b.AziendeId=p.AziendeID WHERE b.ConfigCount IS NULL OR (b.ConfigCount=1 AND NULLIF(TRIM(b.shopLogin),'') IS NOT NULL) ORDER BY p.Ordinamento, p.Descrizione, p.id">
@@ -993,7 +1123,7 @@
 						<Columns>
 							<asp:TemplateField HeaderText="sel">
 								<ItemTemplate>
-									<ccwc:radiobutton id="rbPagamento" runat="server" checked='<%#: Eval("Predefinito") %>'
+									<ccwc:radiobutton id="rbPagamento" runat="server" checked='false'
 										groupname="pagamento" value='<%# eval("id") %>' AutoPostBack="True" aria-label='<%# Eval("Descrizione") %>'></ccwc:radiobutton>
 								</ItemTemplate>
                                 <ItemStyle CssClass="ks-option-select" />
@@ -1108,134 +1238,6 @@
                 <strong><asp:Label ID="lblTab_Tel" runat="server" /></strong>
             </div>
         </div>
-        </asp:Panel>
-    <asp:Panel ID="PnlSpedizione" runat="server" Width="100%" Visible="true" style="overflow:hidden;"  CssClass="wrap ks-checkout-section ks-delivery-address-section">
-                            <h5 class="title fw-semibold"><i class="icon-location" aria-hidden="true"></i> Dove consegniamo</h5>
-        <div class="ks-address-header">
-            <asp:Label ID="lblAddressSelectionBadge" runat="server" CssClass="ks-address-status-badge" EnableViewState="false" />
-            <p class="body-text-3 text-main-2 ks-section-help">Scegli dove consegnare questo ordine. Puoi verificare tutti i dati prima della conferma.</p>
-        </div>
-        <div class="ks-address-picker-card">
-            <div class="ks-address-picker-copy">
-                <asp:Label ID="lblAddressSelectionHint" runat="server" CssClass="body-md-2 fw-semibold" EnableViewState="false" />
-                <span class="body-text-3 text-main-2">Controlla CAP, citt&agrave; e provincia per evitare ritardi nella consegna.</span>
-            </div>
-            <div class="ks-address-picker-control">
-                <asp:Label ID="lblChooseShippingAddress" runat="server" AssociatedControlID="LstScegliIndirizzo" CssClass="body-text-3 fw-semibold" Text="Cambia indirizzo" />
-                    <asp:DropDownList ID="LstScegliIndirizzo" runat="server" CssClass="form-select ks-form-select" AutoPostBack="true" OnSelectedIndexChanged="LstScegliIndirizzo_SelectedIndexChanged" />
-                    <asp:Label ID="lblAddressSelectionMessage" runat="server" CssClass="body-text-3 text-main-2 d-block mt-2" EnableViewState="false" />
-                    <asp:Label ID="lblAddressSelectionInlineStatus" runat="server" CssClass="ks-address-inline-status" EnableViewState="false" />
-            </div>
-        </div>
-        <div class="ks-info-card-grid ks-address-summary">
-            <div class="ks-info-card ks-info-card-wide">
-                <span class="ks-info-label">Destinatario</span>
-                <strong><asp:Label ID="lblTab_RagioneSocialeSpedizione" runat="server" /></strong>
-                <span><asp:Label ID="lblTab_NomeSpedizione" runat="server" /></span>
-            </div>
-            <div class="ks-info-card ks-info-card-wide">
-                <span class="ks-info-label">Indirizzo</span>
-                <strong><asp:Label ID="lblTab_IndirizzoSpedizione" runat="server" /></strong>
-                <span><asp:Label ID="lblTab_CapSpedizione" runat="server" /> <asp:Label ID="lblTab_CittaSpedizione" runat="server" /> (<asp:Label ID="lblTab_ProvinciaSpedizione" runat="server" />)</span>
-            </div>
-            <div class="ks-info-card">
-                <span class="ks-info-label">Zona</span>
-                <strong><asp:Label ID="lblTab_ZonaSpedizione" runat="server" /></strong>
-            </div>
-            <div class="ks-info-card">
-                <span class="ks-info-label">Telefono</span>
-                <strong><asp:Label ID="lblTab_TelSpedizione" runat="server" /></strong>
-            </div>
-            <div class="ks-info-card ks-info-card-wide">
-                <span class="ks-info-label">Note destinazione</span>
-                <strong><asp:Label ID="lblTab_NotaDestinazione" runat="server" /></strong>
-            </div>
-        </div>
-        <div class="ks-address-smart-notes">
-            <div class="ks-address-smart-note">
-                <i class="icon-delivery-2"></i>
-                <asp:Label ID="lblAddressQualityHint" runat="server" EnableViewState="false" />
-            </div>
-        </div>
-        <div class="ks-address-actions">
-            <asp:LinkButton ID="btnCartAddressAdd" runat="server" CssClass="tf-btn" CausesValidation="false" OnClick="btnCartAddressAdd_Click">Aggiungi nuovo indirizzo</asp:LinkButton>
-            <asp:LinkButton ID="btnCartAddressEdit" runat="server" CssClass="tf-btn btn-gray" CausesValidation="false" OnClick="btnCartAddressEdit_Click">Modifica indirizzo selezionato</asp:LinkButton>
-            <div id="open1" runat="server"><a href="/my-account-address.aspx" class="tf-btn btn-line" rel="nofollow">Gestisci tutti gli indirizzi</a></div>
-        </div>
-        <asp:Panel ID="pnlCartAddressEditor" runat="server" Visible="false" CssClass="ks-cart-address-editor">
-            <asp:HiddenField ID="hfCartAddressMode" runat="server" Value="add" />
-            <asp:HiddenField ID="hfCartAddressId" runat="server" Value="0" />
-            <div class="ks-cart-address-editor-head">
-                <div>
-                    <asp:Literal ID="litCartAddressEditorTitle" runat="server" />
-                    <p class="body-text-3 text-main-2">Compila solo i dati utili alla spedizione. I controlli sono locali e nessun dato viene inviato a servizi esterni.</p>
-                </div>
-                <asp:Label ID="lblCartAddressEditorHint" runat="server" CssClass="ks-address-inline-status" EnableViewState="false" />
-            </div>
-            <asp:Label ID="lblCartAddressEditorMessage" runat="server" CssClass="ks-address-form-message" EnableViewState="false" />
-            <div class="ks-cart-address-form-grid">
-                <div class="ks-form-field">
-                    <label for="<%= tbCartRagioneSocialeA.ClientID %>">Ragione sociale / Cognome</label>
-                    <asp:TextBox ID="tbCartRagioneSocialeA" runat="server" CssClass="form-control ks-form-control" MaxLength="100" />
-                </div>
-                <div class="ks-form-field">
-                    <label for="<%= tbCartNomeA.ClientID %>">Nome</label>
-                    <asp:TextBox ID="tbCartNomeA" runat="server" CssClass="form-control ks-form-control" MaxLength="50" />
-                </div>
-                <div class="ks-form-field ks-form-field-wide">
-                    <label for="<%= tbCartIndirizzoA.ClientID %>">Indirizzo *</label>
-                    <asp:TextBox ID="tbCartIndirizzoA" runat="server" CssClass="form-control ks-form-control" MaxLength="100" />
-                </div>
-                <div class="ks-form-field">
-                    <label for="<%= tbCartCapA.ClientID %>">CAP</label>
-                    <asp:TextBox ID="tbCartCapA" runat="server" CssClass="form-control ks-form-control" MaxLength="5" AutoPostBack="true" OnTextChanged="tbCartCapA_TextChanged" />
-                </div>
-                <div class="ks-form-field">
-                    <label id="ksCartCityLabel" for="<%= tbCartCittaA.ClientID %>">Citta *</label>
-                    <asp:TextBox ID="tbCartCittaA" runat="server" CssClass="form-control ks-form-control" MaxLength="80" ReadOnly="true" />
-                    <asp:DropDownList ID="ddlCartCittaA" runat="server" CssClass="form-select ks-form-select ks-cart-city-select" Visible="false" AutoPostBack="true" OnSelectedIndexChanged="ddlCartCittaA_SelectedIndexChanged" aria-labelledby="ksCartCityLabel" />
-                </div>
-                <div class="ks-form-field">
-                    <label for="<%= tbCartProvinciaA.ClientID %>">Provincia</label>
-                    <asp:TextBox ID="tbCartProvinciaA" runat="server" CssClass="form-control ks-form-control" MaxLength="10" ReadOnly="true" />
-                </div>
-                <asp:HiddenField ID="hfCartResolvedCap" runat="server" />
-                <asp:HiddenField ID="hfCartResolvedCity" runat="server" />
-                <asp:HiddenField ID="hfCartResolvedProvince" runat="server" />
-                <div class="ks-form-field">
-                    <label for="<%= tbCartZona.ClientID %>">Zona</label>
-                    <asp:TextBox ID="tbCartZona" runat="server" CssClass="form-control ks-form-control" MaxLength="100" />
-                </div>
-                <div class="ks-form-field">
-                    <label for="<%= tbCartTelefonoA.ClientID %>">Telefono</label>
-                    <asp:TextBox ID="tbCartTelefonoA" runat="server" CssClass="form-control ks-form-control" MaxLength="30" />
-                </div>
-                <div class="ks-form-field">
-                    <label for="<%= tbCartCellulareA.ClientID %>">Cellulare</label>
-                    <asp:TextBox ID="tbCartCellulareA" runat="server" CssClass="form-control ks-form-control" MaxLength="30" />
-                </div>
-                <div class="ks-form-field">
-                    <label for="<%= tbCartFaxA.ClientID %>">Fax</label>
-                    <asp:TextBox ID="tbCartFaxA" runat="server" CssClass="form-control ks-form-control" MaxLength="30" />
-                </div>
-                <div class="ks-form-field">
-                    <label for="<%= tbCartNazioneA.ClientID %>">Nazione</label>
-                    <asp:TextBox ID="tbCartNazioneA" runat="server" CssClass="form-control ks-form-control" MaxLength="50" />
-                </div>
-                <div class="ks-form-field ks-form-field-wide">
-                    <label for="<%= tbCartNote.ClientID %>">Note per la consegna</label>
-                    <asp:TextBox ID="tbCartNote" runat="server" CssClass="form-control ks-form-control" MaxLength="255" TextMode="MultiLine" Rows="3" />
-                </div>
-            </div>
-            <div class="ks-cart-address-options">
-                <label><asp:CheckBox ID="chkCartAddressUseForOrder" runat="server" Checked="true" /> Usa questo indirizzo per l'ordine corrente</label>
-                <label><asp:CheckBox ID="chkCartAddressSetDefault" runat="server" /> Imposta come predefinito</label>
-            </div>
-            <div class="ks-address-actions">
-                <asp:Button ID="btnCartAddressSave" runat="server" CssClass="tf-btn" Text="Salva indirizzo" CausesValidation="false" OnClick="btnCartAddressSave_Click" />
-                <asp:Button ID="btnCartAddressCancel" runat="server" CssClass="tf-btn btn-gray" Text="Annulla" CausesValidation="false" OnClick="btnCartAddressCancel_Click" />
-            </div>
-        </asp:Panel>
         </asp:Panel>
 		<div id="panel" runat="server" ClientIDMode="Static" style="display:none !important;" aria-hidden="true">
             <asp:Panel ID="PnlDestinazione" runat="server" Width="100%" Visible="False" GroupingText="Inserisci i dati"  CssClass="wrap ks-checkout-section ks-destination-section" style="display:none !important;">

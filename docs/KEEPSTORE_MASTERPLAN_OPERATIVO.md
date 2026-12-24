@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CHECKOUT-STEPS-1A — 24/12/2026 — RUNTIME (checkout: ordine dei passi, nessun pagamento scelto al posto del cliente)
+
+- **Richiesta del PO (24/12/2026):** «Vai avanti» sulla coda della [prova d'acquisto](decisioni/STOREFRONT-UX-AUDIT-1A.md) (n. 5: «le scelte fanno saltare la pagina», pagamento gia scelto). Livello L, ChatGPT Astra xhigh, revisore Opus 5.5 xhigh, esecutore Opus 5.5 (Fable 5.2 non disponibile).
+- **Fatto:** «Dove consegniamo» prima di consegna e pagamento; nessun pagamento preselezionato (tolti il dato `Predefinito` e la scelta automatica della prima riga; senza scelta id e costo restano vuoti anche con zero righe); avviso nella sezione Pagamento con `role=alert`, in vista; nuovo `ks-checkout-place.js`: dopo ogni scelta l'opzione torna allo stesso posto e col fuoco. Causa del salto misurata: il ripristino di ASP.NET usa lo scorrimento animato del tema e si interrompe (riuscito 5 volte su 8, 0 su 10 nel test).
+- **Prove:** nuovo `Tools/Test-CheckoutSteps.ps1` (LAB 18843, PROVA, 390 px): rosso sulla stable (T1-T4, 0 su 10 posizioni), ora verde (15 su 15); 4 mutazioni prese; con `-PlaceLabOrder` ordini di prova sul LAB con Bonifico (384-386, database di prova, nessuna e-mail). `Test-CookieCatalog` riallineato (chiave `ks-checkout-place`).
+- **Revisioni:** ChatGPT (STOP B, 3 bloccanti) e Opus (non SICURO, 5 punti aperti, chiusi con misure). Accolti: tre meccanismi di preselezione, azzeramento con zero righe, avviso nella sezione Pagamento. Scartati con misura: ripristino del pagamento all'invio (l'ordine parte senza), eccezione «un solo pagamento» (non nella roadmap). Rimandati: aggiornamento parziale (UpdatePanel non circoscritto) e conferma aperta con un link (griglie nascoste non caricate, difetto della stable).
+- **Gate di certezza:** PASS. **Limiti:** la pagina si ricarica ancora; misurato a 390 px, iOS non provato; vettore preselezionato e ordine dei vettori sono una scelta commerciale del PO.
+
 ## GESTIONALE-UTENTI-SEDI-1A — 24/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2b: Sedi «elenco e scheda»)
 
 - **Richiesta del PO:** passo 2b della maschera Clienti e Fornitori; decisione del 24/12/2026 «Chiedi prima» (se la sede principale è già in un documento il programma chiede prima di cambiarla). Livello L, esecutore Fable 5.2. PR [#1020](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1020); gestionale `KeepStoreRepo` `master` `88da70c`, **non rilasciato**.
