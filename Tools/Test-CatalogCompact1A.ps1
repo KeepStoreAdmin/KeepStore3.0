@@ -33,7 +33,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($f.ks -notmatch '(?m)^body h1,\s*\nbody \.h1 \{\s*\n\s*background-color: transparent;\s*\n\}') { $fail.Add('A1 regola h1 senza sfondo in ks-ui.css') }
     if ($f.master -notmatch 'css/ks-ui\.css"\) & "\?v=20261118-h1-legacy1a"') { $fail.Add('A1 buster di ks-ui.css') }
     # A2 catalogo: foglio, classi, buster
-    if ($f.catAspx -notmatch 'css/catalog-compact\.css"\) %>\?v=20261119-sales-1b"') { $fail.Add('A2 link del foglio compatto') }
+    if ($f.catAspx -notmatch 'css/catalog-compact\.css"\) %>\?v=20261224-card-density-1a"') { $fail.Add('A2 link del foglio compatto') }
     if ($f.catAspx -notmatch '<asp:Panel ID="ksPageTitle" runat="server" CssClass="py-3 ks-catalog-titlebar">' -or $f.catAspx -notmatch '<h1 class="title h4 mb-0 text-break ks-catalog-heading">') { $fail.Add('A2 classi del titolo') }
     $c = $f.compact
     if ($c -eq '') { $fail.Add('A2 foglio compatto assente') }
@@ -67,7 +67,7 @@ if (-not (Test-Source $files)) { Write-Host 'CATALOG_COMPACT_1A FAIL (sorgenti)'
 # ---------------- (B) browser: pagina di prova con i veri fogli e il foglio del cliente iniettato ----------------
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $names = @('bootstrap.min.css', 'styles.css', 'keepstore.css', 'ks-ui.css', 'theme-overrides.css', 'catalog-ui.css', 'catalog-filters-ui.css', 'catalog-product-flow.css', 'catalog-compact.css')
-function New-Card([string]$id, [string]$title, [string]$extra) {
+function New-Card([string]$id, [string]$title, [string]$extra, [string]$bar = '') {
     return @"
 <article class="card-product ks-catalog-card $extra">
   <div class="card-product-wrapper"><a href="#" class="product-img"><img class="img-product" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" style="width:100%;height:160px;display:block" /></a></div>
@@ -77,6 +77,7 @@ function New-Card([string]$id, [string]$title, [string]$extra) {
         <p class="product-tag caption text-main-2 ks-card-category">Distruggidocumenti</p>
         <a id="t$id" href="#" class="name-product body-md-2 fw-semibold text-secondary link ks-card-title">$title</a>
       </div>
+      $bar
       <div class="price-wrap fw-medium mt-1"><span class="new-price price-text fw-medium">13,72</span></div>
     </div>
     <div class="box-infor-detail"><ul class="list-computer-memory"><li><p class="caption">Cod. 123</p></li></ul></div>
@@ -84,6 +85,8 @@ function New-Card([string]$id, [string]$title, [string]$extra) {
 </article>
 "@
 }
+# Dal 24/12/2026 il titolo occupa sempre 2 righe: la differenza di altezza fra le schede viene dalla barra dei venduti.
+$salesBar = '<div class="ks-card-sales" style="height:33px"></div>'
 function New-Recent([string]$tag, [string]$id, [string]$title) {
     return @"
 <$tag class="card-product ks-catalog-card ks-recent-card">
@@ -115,7 +118,7 @@ $legacy
 <section id="ksCatalogPage"><div class="content-area">
   <div class="gridLayout-wrapper"><div id="gridLayout" class="tf-grid-layout lg-col-4 md-col-3 sm-col-2 flat-grid-product wrapper-shop layout-tabgrid-1">
 $(New-Card 'a' 'DISTRUGGI DOCUMENTI FELLOWES 6C A FRAMMENTO 35mm (P-4) 11LT CON CESTINO DA 11 LITRI E TAGLIO A MICROFRAMMENTO PER USO PROFESSIONALE' '')
-$(New-Card 'b' 'DISTRUGGI DOCUMENTI GEHA S5' '')
+$(New-Card 'b' 'DISTRUGGI DOCUMENTI GEHA S5' '' $salesBar)
 $(New-Card 'c' 'CAVO HDMI' '')
 $(New-Card 'd' 'DISTRUGGI DOCUMENTI GEHA HOME & OFFICE X7 CD CONFORT 18LT A4 EXTRA LARGE CON PORTA CD INTEGRATO E CESTINO' '')
   </div></div>
@@ -194,7 +197,7 @@ $srcMutants = @(
     @{ Id = 'S08_SWIPER_NOT_RESET'; File = 'product'; Old = "    display: block !important;`n    transform: none !important;"; New = '    display: block !important;' },
     @{ Id = 'S09_H1_RED_AGAIN'; File = 'product'; Old = "  background: none;`n  color: #181818;"; New = '  color: #181818;' },
     @{ Id = 'S10_MASTER_BUSTER_OLD'; File = 'master'; Old = '?v=20261118-h1-legacy1a"'; New = '?v=20261118-pdp-tools1a"' },
-    @{ Id = 'S11_LINK_REMOVED'; File = 'catAspx'; Old = '    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-compact.css") %>?v=20261119-sales-1b" />'; New = '' },
+    @{ Id = 'S11_LINK_REMOVED'; File = 'catAspx'; Old = '    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/catalog-compact.css") %>?v=20261224-card-density-1a" />'; New = '' },
     @{ Id = 'S12_TITLE_CLASS_REMOVED'; File = 'catAspx'; Old = ' text-break ks-catalog-heading">'; New = ' text-break">' },
     @{ Id = 'S14_PRICE_GROUP_PRINTED_TWICE'; File = 'product'; Old = '  .ks-pdp-info-group[data-ks-info-group="prezzi"],'; New = '' },
     @{ Id = 'S13_PDP_BUSTER_OLD'; File = 'pdpAspx'; Old = 'product-ui.css") %>?v=20261204-pdp-ux-2c'; New = 'product-ui.css") %>?v=20261118-pdp-tools1a' }

@@ -10,6 +10,8 @@ param(
 # Preferiti, vista rapida e confronta escono dal riquadro della foto e stanno in una fila sotto il contenuto della scheda
 # (ultima figlia di .card-product-info, fuori da .box-infor-detail), sempre visibili anche senza mouse, tondi da 44 px,
 # nessuna azione nascosta per mancanza di spazio; titolo quasi nero. Il carrello resta nella riga della quantita.
+# Dal 24/12/2026 (CATALOG-CARD-DENSITY-1A, PO: "A, soglia 3") nella griglia predefinita (tabgrid-1) cuore e confronta stanno sulla
+# foto in alto a destra e la vista rapida e nascosta sotto 576 px; le altre viste restano con la fila sotto il contenuto.
 # Parte sorgente con mutazioni (sempre); parte -Lab con il browser sulla pagina vera.
 # Solo ASCII: Windows PowerShell 5.1 legge i file senza BOM come ANSI.
 
@@ -93,7 +95,7 @@ if ($Lab) {
     $probe = @'
 (function(){
  var grid=document.getElementById('gridLayout'), cards=[].slice.call(grid.querySelectorAll('article.card-product'));
- var bad=[], n=0;
+ var bad=[], n=0, onPhoto=grid.classList.contains('layout-tabgrid-1'), phone=innerWidth<576;
  cards.forEach(function(c,i){
   var row=c.querySelector('.card-product-info > .ks-card-secondary-actions'), photo=c.querySelector('.card-product-wrapper'), cr=c.getBoundingClientRect(), pr=photo.getBoundingClientRect();
   if(!row){bad.push(i+':norow');return;}
@@ -103,10 +105,12 @@ if ($Lab) {
   if(kinds!=='wqc') bad.push(i+':kinds='+kinds);
   items.forEach(function(li){
    var s=getComputedStyle(li), a=li.firstElementChild, r=a.getBoundingClientRect();
+   if(onPhoto&&phone&&a.classList.contains('js-ks-quickview')){ if(s.display!=='none') bad.push(i+':quickviewphone'); return; }
    if(s.display==='none'||s.visibility!=='visible'||s.opacity!=='1') bad.push(i+':hidden');
    if(r.width<44||r.height<44) bad.push(i+':small'+Math.round(r.width));
    if(r.left<cr.left-0.5||r.right>cr.right+0.5||r.bottom>cr.bottom+0.5) bad.push(i+':outside');
-   if(r.bottom>pr.top&&r.top<pr.bottom&&r.right>pr.left&&r.left<pr.right) bad.push(i+':overphoto');
+   if(onPhoto){ if(r.left<pr.left-0.5||r.right>pr.right+0.5||r.top<pr.top-0.5||r.bottom>pr.bottom+0.5) bad.push(i+':offphoto'); }
+   else if(r.bottom>pr.top&&r.top<pr.bottom&&r.right>pr.left&&r.left<pr.right) bad.push(i+':overphoto');
    n++;
   });
   var first=c.querySelector('[data-ks-id]'), wl=row.querySelector('.js-ks-wishlist-link');
@@ -141,7 +145,7 @@ if ($Lab) {
             $b = if ($s[2]) { Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width $s[0] -Height $s[1] -Mobile } else { Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width $s[0] -Height $s[1] }
             try {
                 $m = Open-Catalog $b $view
-                Check ($m.view -eq $view -and $m.cards -ge 12 -and $m.buttons -eq 3 * $m.cards -and $m.bad.Count -eq 0) "L01 $w $view three actions >= 44 px, visible without mouse, inside the card, none on the photo; cart and title as expected ($($m.buttons) buttons, $($m.bad -join ' '))"
+                Check ($m.view -eq $view -and $m.cards -ge 12 -and $m.buttons -eq $(if ($view -eq 'tabgrid-1' -and $w -lt 576) { 2 } else { 3 }) * $m.cards -and $m.bad.Count -eq 0) "L01 $w $view three actions >= 44 px, visible without mouse, inside the card, on the photo only in the default grid; cart and title as expected ($($m.buttons) buttons, $($m.bad -join ' '))"
                 Check ($m.hit -eq 'ok' -and -not $m.overflowX) "L02 $w $view the compare button receives the click ($($m.hit)), no horizontal scroll"
                 if ($view -eq 'tabgrid-1' -and $limits.ContainsKey($w)) {
                     $lim = $limits[$w]

@@ -49,6 +49,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($iApply -lt 0 -or $iOrder -lt 0 -or $iApply -gt $iOrder) { $fail.Add('S03 venduti letti e occasioni ordinate') }
     # S04 la barra: mai a zero, numeri di disponibilita e percentuale esatta solo con DisplayMode = 2, disponibilita netta
     if (-not $render.Contains('If sold <= 0D Then Return String.Empty')) { $fail.Add('S04 nessuna barra senza venduti') }
+    if (-not $render.Contains('If Not StorefrontSoldUnits.IsShown(sold) Then Return String.Empty')) { $fail.Add('S04 nessuna barra sotto la soglia dei venduti') }
     if (-not $render.Contains('Dim exact As Boolean = model.DisplayMode = 2')) { $fail.Add('S04 numeri solo a chi puo vederli') }
     if (-not $render.Contains('Dim available As Decimal = Math.Max(0D, model.AvailableQty)')) { $fail.Add('S04 disponibilita netta della scheda') }
     if ($render -match '(?i)Giacenza|InOrdine|Impegnat') { $fail.Add('S04 nessuna giacenza lorda nella barra') }
@@ -119,11 +120,11 @@ function Test-Compiled([hashtable]$f, [switch]$Quiet) {
     if ($t::Units([decimal]1234.9) -ne '1.234' -or $t::Units([decimal]0) -ne '0' -or $t::Units([decimal]-3) -ne '0' -or $t::Units([decimal]7) -ne '7') { $fail.Add('C02 quantita intere con separatore italiano') }
     $dt = New-Object Data.DataTable
     $null = $dt.Columns.Add('id', [int]); $null = $dt.Columns.Add('QtaVenduta', [decimal])
-    foreach ($r in @(@(1, 0), @(2, 5), @(3, 0), @(4, 2), @(5, 0.4))) { $null = $dt.Rows.Add($r[0], [decimal]$r[1]) }
+    foreach ($r in @(@(1, 0), @(2, 5), @(3, 0), @(4, 2), @(5, 2.9), @(6, 3))) { $null = $dt.Rows.Add($r[0], [decimal]$r[1]) }
     $out = $t::Order($dt)
     $seq = (@($out.Rows | ForEach-Object { [string]$_['id'] }) -join ',')
-    if ($seq -ne '2,4,5,1,3') { $fail.Add('C03 prima le occasioni con vendite, ordine interno invariato: ' + $seq) }
-    if ($dt.Rows.Count -ne 5) { $fail.Add('C03 la tabella di partenza non cambia') }
+    if ($seq -ne '2,6,1,3,4,5') { $fail.Add('C03 prima le occasioni che mostrano i venduti (da 3 pezzi, CATALOG-CARD-DENSITY-1A), ordine interno invariato: ' + $seq) }
+    if ($dt.Rows.Count -ne 6) { $fail.Add('C03 la tabella di partenza non cambia') }
     $plain = New-Object Data.DataTable; $null = $plain.Columns.Add('id', [int]); $null = $plain.Rows.Add(1)
     if (-not [object]::ReferenceEquals($t::Order($plain), $plain)) { $fail.Add('C03 senza la colonna dei venduti nulla cambia') }
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
@@ -246,8 +247,8 @@ if (-not $SkipLab) {
         $wrong = New-Object Collections.Generic.List[string]
         foreach ($c in $cards) {
             $exp = if ($expected.ContainsKey($c.Id)) { $expected[$c.Id] } else { 0 }
-            if ($exp -gt 0) { if (-not $c.HasBar -or $c.Sold -ne $exp) { $wrong.Add(('{0}: atteso {1}, mostrato {2}' -f $c.Id, $exp, $c.Sold)) } }
-            elseif ($c.HasBar) { $wrong.Add(('{0}: barra senza vendite' -f $c.Id)) }
+            if ($exp -ge 3) { if (-not $c.HasBar -or $c.Sold -ne $exp) { $wrong.Add(('{0}: atteso {1}, mostrato {2}' -f $c.Id, $exp, $c.Sold)) } }
+            elseif ($c.HasBar) { $wrong.Add(('{0}: barra sotto la soglia di 3 venduti' -f $c.Id)) }
         }
         Check ($wrong.Count -eq 0) ('L04 "Venduti" uguale al calcolo indipendente per ogni scheda' + $(if ($wrong.Count) { ' -> ' + ($wrong -join '; ') } else { '' }))
         $seenNoBar = $false; $orderOk = $true

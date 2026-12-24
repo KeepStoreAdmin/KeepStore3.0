@@ -71,7 +71,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ((Count-Of $f.card 'SalesProgressHtml') -ne 1 -or -not $f.cardVb.Contains('Public Property SalesProgressHtml As String')) { $fail.Add('S05 proprieta della scheda') }
     if (-not $f.cardVb.Contains('Return Not String.IsNullOrWhiteSpace(SalesProgressHtml)')) { $fail.Add('S05 nessuna barra se la proprieta e vuota') }
     # S06 stile nel foglio compatto del catalogo
-    if (-not $f.css.Contains('#ksCatalogPage .ks-card-sales__bar {') -or -not $f.css.Contains('background: var(--primary, #D80027);') -or $f.catAspx -notmatch 'css/catalog-compact\.css"\) %>\?v=20261119-sales-1b"') { $fail.Add('S06 stile della barra e sigla del foglio') }
+    if (-not $f.css.Contains('#ksCatalogPage .ks-card-sales__bar {') -or -not $f.css.Contains('background: var(--primary, #D80027);') -or $f.catAspx -notmatch 'css/catalog-compact\.css"\) %>\?v=20261224-card-density-1a"') { $fail.Add('S06 stile della barra e sigla del foglio') }
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
     return ($fail.Count -eq 0)
 }
@@ -101,11 +101,12 @@ function Test-Compiled([hashtable]$f, [switch]$Quiet) {
     $many = New-Object 'Collections.Generic.List[int]'; for ($i = 1; $i -le 450; $i++) { $many.Add($i) }
     if (($t::FormatIdList($many) -split ',').Count -ne 400) { $fail.Add('C03 al massimo 400 articoli per lettura') }
     # resa compatta
-    if ($t::RenderCompact([decimal]0, [decimal]5, $false, 'x') -ne '' -or $t::RenderCompact([decimal]0.4, [decimal]5, $true, 'x') -ne '') { $fail.Add('C04 nessuna barra sotto un pezzo venduto') }
-    $guest = $t::RenderCompact([decimal]2.9, [decimal]1, $false, 'Cavo HDMI')
-    if (-not $guest.Contains("aria-valuenow='70'") -or -not $guest.Contains("style='width:70%'") -or -not $guest.Contains('<strong>2</strong>') -or $guest -match '(?i)disponibil' -or $guest -notmatch "aria-label='Vendite di Cavo HDMI'" -or -not $guest.Contains("role='progressbar'")) { $fail.Add('C05 ospite: gradini di 10, numero dei venduti, nessuna disponibilita, nome accessibile') }
-    $exact = $t::RenderCompact([decimal]2, [decimal]1, $true, 'Cavo')
-    if (-not $exact.Contains("aria-valuenow='66'") -or $exact -match '(?i)disponibil') { $fail.Add('C06 con numeri: percentuale esatta, nessuna disponibilita ripetuta') }
+    if ($t::RenderCompact([decimal]0, [decimal]5, $false, 'x') -ne '' -or $t::RenderCompact([decimal]2.9, [decimal]5, $true, 'x') -ne '' -or $t::RenderCompact([decimal]3, [decimal]5, $true, 'x') -eq '') { $fail.Add('C04 barra solo da 3 pezzi venduti (CATALOG-CARD-DENSITY-1A)') }
+    foreach ($c in @(@(0, $false), @(2, $false), @(2.9, $false), @(3, $true), @(4, $true), @(-5, $false))) { if ($t::IsShown([decimal]$c[0]) -ne $c[1]) { $fail.Add('C04 soglia dei venduti: ' + $c[0]) } }
+    $guest = $t::RenderCompact([decimal]3.9, [decimal]1, $false, 'Cavo HDMI')
+    if (-not $guest.Contains("aria-valuenow='80'") -or -not $guest.Contains("style='width:80%'") -or -not $guest.Contains('<strong>3</strong>') -or $guest -match '(?i)disponibil' -or $guest -notmatch "aria-label='Vendite di Cavo HDMI'" -or -not $guest.Contains("role='progressbar'")) { $fail.Add('C05 ospite: gradini di 10, numero dei venduti, nessuna disponibilita, nome accessibile') }
+    $exact = $t::RenderCompact([decimal]5, [decimal]2, $true, 'Cavo')
+    if (-not $exact.Contains("aria-valuenow='71'") -or $exact -match '(?i)disponibil') { $fail.Add('C06 con numeri: percentuale esatta, nessuna disponibilita ripetuta') }
     $hostile = $t::RenderCompact([decimal]3, [decimal]1, $false, "A'><script>alert(1)</script> &quot;B&quot;")
     if ($hostile -match '(?i)<script' -or $hostile -match "A'>" -or -not $hostile.Contains('&lt;script&gt;')) { $fail.Add('C07 titolo del prodotto codificato') }
     $sql = $t::BuildCommercialActivitySql('7,9'); $sqlAll = $t::BuildCommercialActivitySql('')
@@ -134,7 +135,8 @@ $mutants = @(
     @{ Id = 'M11_NO_TIMEOUT'; F = 'reader'; Old = 'cmd.CommandTimeout = 3'; New = 'cmd.CommandTimeout = 0' },
     @{ Id = 'M12_BAR_AFTER_PRICE'; F = 'card'; Special = 'MoveAfterPrice' },
     @{ Id = 'M13_TITLE_NOT_ENCODED'; F = 'pure'; Old = 'HttpUtility.HtmlEncode("Vendite di " & HttpUtility.HtmlDecode(productName))'; New = '"Vendite di " & productName' },
-    @{ Id = 'M14_BAR_BELOW_ONE'; F = 'pure'; Old = '        Dim whole As Decimal = Math.Floor(sold)' + $nl + '        If whole <= 0D Then Return String.Empty'; New = '        Dim whole As Decimal = Math.Ceiling(sold)' + $nl + '        If whole <= 0D Then Return String.Empty' },
+    @{ Id = 'M14_BAR_BELOW_ONE'; F = 'pure'; Old = '        Dim whole As Decimal = Math.Floor(sold)' + $nl + '        If Not IsShown(whole) Then Return String.Empty'; New = '        Dim whole As Decimal = Math.Ceiling(sold)' + $nl + '        If Not IsShown(whole) Then Return String.Empty' },
+    @{ Id = 'M19_THRESHOLD_ONE'; F = 'pure'; Old = 'Public Const MinShownUnits As Integer = 3'; New = 'Public Const MinShownUnits As Integer = 1' },
     @{ Id = 'M15_STOCK_NUMBER_IN_BAR'; F = 'pure'; Old = '        sb.Append("</div></div>")' + $nl + '        Return sb.ToString()'; New = '        sb.Append("</div><span>Disponibili: ").Append(Units(available)).Append("</span></div>")' + $nl + '        Return sb.ToString()' },
     @{ Id = 'M16_NEGATIVE_IDS'; F = 'pure'; Old = 'If id > 0 AndAlso seen.Add(id) Then'; New = 'If seen.Add(id) Then' },
     @{ Id = 'M17_SECOND_DEFINITION_IN_HOME'; F = 'homeVb'; Old = 'Return StorefrontSoldUnits.BuildCommercialActivitySql(articleIdList)'; New = 'Return "SELECT q.ArticoliId, ' + $signature + ' FROM x q"' },
@@ -232,7 +234,7 @@ if (-not $SkipLab) {
             $wrong = New-Object Collections.Generic.List[string]
             foreach ($c in $cards) {
                 $exp = if ($expected.ContainsKey($c.Id)) { $expected[$c.Id] } else { 0 }
-                $should = ($c.Promo -and $c.Tc -le 0 -and $exp -gt 0)
+                $should = ($c.Promo -and $c.Tc -le 0 -and $exp -ge 3)
                 if ($should -and (-not $c.HasBar -or $c.Sold -ne $exp)) { $wrong.Add(('{0}: atteso {1}, mostrato {2}' -f $c.Id, $exp, $c.Sold)) }
                 if (-not $should -and $c.HasBar) { $wrong.Add(('{0}: barra non prevista (offerta={1}, variante={2}, venduti={3})' -f $c.Id, $c.Promo, $c.Tc, $exp)) }
             }

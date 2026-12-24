@@ -97,11 +97,19 @@ Public NotInheritable Class StorefrontSoldUnits
         Return whole.ToString("#,##0", System.Globalization.CultureInfo.GetCultureInfo("it-IT"))
     End Function
 
+    ' CATALOG-CARD-DENSITY-1A (PO 24/12/2026, "A, soglia 3"): "Venduti negli ultimi 12 mesi" si mostra da questo numero di pezzi in su
+    ' (compreso), nelle schede del catalogo e nelle occasioni della HOME: uno o due pezzi in un anno non aiutano chi compra.
+    Public Const MinShownUnits As Integer = 3
+
+    Public Shared Function IsShown(ByVal sold As Decimal) As Boolean
+        Return Math.Floor(sold) >= MinShownUnits
+    End Function
+
     ' Barra compatta per le schede dell'elenco: etichetta e numero dei venduti su una riga, barra sotto. Nessun numero di
-    ' disponibilita (la scheda lo mostra gia a chi puo vederlo). Sotto un pezzo venduto: nessuna barra.
+    ' disponibilita (la scheda lo mostra gia a chi puo vederlo). Sotto la soglia: nessuna barra.
     Public Shared Function RenderCompact(ByVal sold As Decimal, ByVal available As Decimal, ByVal exact As Boolean, ByVal productName As String) As String
         Dim whole As Decimal = Math.Floor(sold)
-        If whole <= 0D Then Return String.Empty
+        If Not IsShown(whole) Then Return String.Empty
         Dim value As Integer = Percent(whole, available, exact)
         If value <= 0 Then Return String.Empty
         Dim valueText As String = value.ToString(CultureInfo.InvariantCulture)

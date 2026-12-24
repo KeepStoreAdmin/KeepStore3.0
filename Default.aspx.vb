@@ -1153,7 +1153,7 @@ Partial Public Class _Default
         Dim result As DataTable = pool.Clone()
         For Each wanted As Boolean In New Boolean() {True, False}
             For Each row As DataRow In pool.Rows
-                If (ToDecimal(row("QtaVenduta")) > 0D) = wanted Then result.ImportRow(row)
+                If StorefrontSoldUnits.IsShown(ToDecimal(row("QtaVenduta"))) = wanted Then result.ImportRow(row)
             Next
         Next
         Return result
@@ -3247,12 +3247,13 @@ Partial Public Class _Default
     Private Const DealSoldUnitsMaxArticles As Integer = 400
     Private Const DealProgressHeading As String = "Venduti negli ultimi 12 mesi"
 
-    ' Barra delle vendite dell'occasione. Compare SOLO con venduti reali maggiori di zero; i numeri di disponibilita e la percentuale
+    ' Barra delle vendite dell'occasione. Compare SOLO con venduti reali da StorefrontSoldUnits.MinShownUnits in su; i numeri di disponibilita e la percentuale
     ' esatta solo a chi puo vedere i numeri di giacenza (AvailabilityDisplayModel.DisplayMode = 2).
     Private Function RenderDealProgress(ByVal row As DataRow) As String
         If row Is Nothing OrElse Not row.Table.Columns.Contains("QtaVenduta") Then Return String.Empty
         Dim sold As Decimal = Math.Floor(ToDecimal(row("QtaVenduta")))
         If sold <= 0D Then Return String.Empty
+        If Not StorefrontSoldUnits.IsShown(sold) Then Return String.Empty
         Dim model As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(row, HttpContext.Current)
         If model Is Nothing Then Return String.Empty
         Dim exact As Boolean = model.DisplayMode = 2

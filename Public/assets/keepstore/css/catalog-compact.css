@@ -116,3 +116,70 @@
   #ksCatalogPage .ks-card-sales__track { border: 1px solid CanvasText; }
   #ksCatalogPage .ks-card-sales__bar { background: Highlight; }
 }
+
+/* CATALOG-CARD-DENSITY-1A (PO 24/12/2026: "A, soglia 3"). Solo la griglia predefinita (layout-tabgrid-1); viste compatta e a elenco
+   e "visti di recente" restano come sono. Cuore e confronta sulla foto in alto a destra (come il modello del tema), vista rapida
+   nascosta al telefono (la scheda si apre con un tocco), titolo su 2 righe. Quantita, "Seleziona" e carrello invariati.
+   Per questa scheda sostituisce CATALOG-LIST-UX-2C ("mai sopra la foto"). */
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product {
+  position: relative;
+  gap: 8px;
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .card-product-info {
+  position: static;
+  gap: 8px;
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions {
+  position: absolute !important; /* ks-density-actions */
+  top: 4px;
+  right: 4px;
+  z-index: 21;
+  width: 44px;
+  margin: 0;
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions .list-product-btn {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions .box-icon {
+  background: rgba(255, 255, 255, .94);
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 .ks-card-title {
+  -webkit-line-clamp: 2 !important; /* ks-density-title */
+  min-height: 2lh !important;
+  max-height: 2lh !important;
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .box-infor-detail {
+  gap: 8px;
+}
+/* Disponibilita senza riquadro (pallino e testo restano), sopra il codice: 20 px in meno per scheda. */
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-availability--synthetic {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* Suggerimento a sinistra del tondo: sopra uscirebbe dalla scheda. */
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions .hover-tooltip.tooltip-left .tooltip {
+  top: 50%;
+  right: calc(100% + 8px);
+  bottom: auto;
+  left: auto;
+  transform: translateY(-50%);
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions .hover-tooltip.tooltip-left:hover .tooltip {
+  transform: translateY(-50%);
+}
+#ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions .hover-tooltip.tooltip-left .tooltip::before {
+  top: 50%;
+  right: -4px;
+  left: auto;
+  transform: translateY(-50%) rotate(45deg);
+}
+@media (max-width: 575.98px) {
+  #ksCatalogPage #gridLayout.layout-tabgrid-1 article.card-product .ks-card-secondary-actions .list-product-btn > li:has(> .js-ks-quickview) {
+    display: none;
+  }
+}
+/* /CATALOG-CARD-DENSITY-1A */
