@@ -53,7 +53,7 @@ function Test-Context([string]$vb) {
 # S03 sezioni a elenco come <details> del server con titolo invariato (span.facet-title) e stato accanto; limite del tema tolto.
 function Test-Sections([string]$aspx, [string]$vb) {
     $ok = $true
-    foreach ($p in @(@('facetMarche', 'mr', 'Marche', 'Mr'), @('facetTipologie', 'tp', 'Tipologie', 'Tp'), @('facetGruppi', 'gr', 'Gruppi', 'Gr'), @('facetSottogruppi', 'sg', 'Sottogruppi', 'Sg'))) {
+    foreach ($p in @(@('facetMarche', 'mr', 'Marca', 'Mr'), @('facetTipologie', 'tp', 'Tipo di prodotto', 'Tp'), @('facetGruppi', 'gr', 'Caratteristiche', 'Gr'), @('facetSottogruppi', 'sg', 'Altre caratteristiche', 'Sg'))) {  # CATALOG-FILTERS-LAYOUT-1A: nomi per il cliente
         $re = '<details id="' + $p[0] + '" runat="server" class="[^"]*ks-facet-box ks-facet-details ks-facet-list" data-ks-facet="' + $p[1] + '">\n\s*<summary class="ks-facet-summary"><span class="facet-title title-sidebar fw-semibold">' + $p[2] + '</span><asp:Literal ID="litFacetState' + $p[3] + '" runat="server" EnableViewState="false" /></summary>'
         if ($aspx -notmatch $re) { $ok = $false }
     }
@@ -96,7 +96,7 @@ function Test-Style([string]$css) {
 }
 # S08 versioni nuove di foglio e script del catalogo.
 function Test-Versions([string]$aspx) {
-    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=20261204-catalog-list-ux-2[abc]"' -and $aspx -match 'js/catalog-ui\.js"\) %>\?v=(20261204-catalog-list-ux-2[ab]|20261224-catalog-filters-live-1a)"')
+    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=(20261204-catalog-list-ux-2[abc]|20261224-catalog-filters-layout-1a)"' -and $aspx -match 'js/catalog-ui\.js"\) %>\?v=(20261204-catalog-list-ux-2[ab]|20261224-catalog-filters-live-1a)"')
 }
 
 $vb = Read-Repo 'articoli.aspx.vb'

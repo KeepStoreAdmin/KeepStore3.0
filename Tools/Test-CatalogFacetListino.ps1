@@ -24,7 +24,7 @@ $facets = @(
               'MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `tipologie`.`Descrizione`) AS `OmonimiNumero`' +
               ' from `varticolibase` join `tipologie` on(`varticolibase`.`TipologieId` = `tipologie`.`id`) ' +
               ' LEFT JOIN `categorie` `ks_contesto` ON `ks_contesto`.`id` = `tipologie`.`CategorieId` '
-       Tail = ' group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `tipologie`.`Ordinamento`, `tipologie`.`Descrizione`'
+       Tail = ' group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`'
        Cols = 'TipologieId' },
     @{ Name = 'Gruppi'; Fn = 'BuildGruppiCommand'; Own = ' AND varticolibase.GruppiId in \(([^\)])+\) '
        Head = 'select `varticolibase`.`GruppiId` AS `GruppiId`,' +
@@ -33,7 +33,7 @@ $facets = @(
               'MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `Gruppi`.`Descrizione`) AS `OmonimiNumero`' +
               ' from `varticolibase` join `Gruppi` on(`varticolibase`.`GruppiId` = `Gruppi`.`id`) ' +
               ' LEFT JOIN `tipologie` `ks_contesto` ON `ks_contesto`.`id` = `Gruppi`.`IdPadre` '
-       Tail = ' group by `varticolibase`.`GruppiId`, `Gruppi`.`Descrizione`, `Gruppi`.`Ordinamento` order by `Gruppi`.`Ordinamento`, `Gruppi`.`Descrizione`'
+       Tail = ' group by `varticolibase`.`GruppiId`, `Gruppi`.`Descrizione`, `Gruppi`.`Ordinamento` order by `Numero` DESC, `Gruppi`.`Descrizione`, `varticolibase`.`GruppiId`'
        Cols = 'GruppiId' },
     @{ Name = 'Sottogruppi'; Fn = 'BuildSottogruppiCommand'; Own = ' AND varticolibase.SottogruppiId in \(([^\)])+\) '
        Head = 'select `varticolibase`.`SottoGruppiId` AS `SottoGruppiId`,' +
@@ -42,7 +42,7 @@ $facets = @(
               'MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `SottoGruppi`.`Descrizione`) AS `OmonimiNumero`' +
               ' from `varticolibase` join `SottoGruppi` on(`varticolibase`.`SottoGruppiId` = `SottoGruppi`.`id`) ' +
               ' LEFT JOIN `Gruppi` `ks_contesto` ON `ks_contesto`.`id` = `SottoGruppi`.`IdPadre` '
-       Tail = ' group by `varticolibase`.`SottoGruppiId`, `SottoGruppi`.`Descrizione`, `SottoGruppi`.`Ordinamento` order by `SottoGruppi`.`Ordinamento`, `SottoGruppi`.`Descrizione`'
+       Tail = ' group by `varticolibase`.`SottoGruppiId`, `SottoGruppi`.`Descrizione`, `SottoGruppi`.`Ordinamento` order by `Numero` DESC, `SottoGruppi`.`Descrizione`, `varticolibase`.`SottoGruppiId`'
        Cols = 'SottoGruppiId' }
 )
 function Get-LegacySql($f, [string]$body, [string]$pj, [string]$qj) {

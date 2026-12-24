@@ -64,7 +64,7 @@ function Test-Style([string]$css) {
 }
 # S03 versione nuova del foglio del catalogo.
 function Test-Versions([string]$aspx) {
-    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=20261204-catalog-list-ux-2c"')
+    return ($aspx -match 'css/catalog-ui\.css"\) %>\?v=(20261204-catalog-list-ux-2c|20261224-catalog-filters-layout-1a)"')
 }
 
 $card = Read-Repo 'Public\ui\controls\ProductCard.ascx'
@@ -85,7 +85,7 @@ if ($script:failures -eq 0) {
     Detected (Test-Style (Mutate $css "#ksCatalogPage .ks-card-title,`n#ksCatalogPage .ks-card-title:visited {" "#ksCatalogPage article.card-product .ks-card-title,`n#ksCatalogPage .ks-card-title:visited {" 'M05')) 'M05 title rule limited to article (recently viewed JS cards stay blue)'
     Detected (Test-Style ($css + "`n#ksCatalogPage #gridLayout article.card-product .ks-card-secondary-actions li:has(> .js-ks-compare) { display: none; }`n")) 'M06 compare hidden when space is short'
     Detected (Test-Style (Mutate $css "ks-card-secondary-actions .box-icon:hover {`n  color: #fff;" "ks-card-secondary-actions .box-icon:hover {`n  opacity: 1;" 'M08')) 'M08 dark icon on the black hover circle'
-    Detected (Test-Versions (Mutate $aspx 'css/catalog-ui.css") %>?v=20261204-catalog-list-ux-2c"' 'css/catalog-ui.css") %>?v=20261204-catalog-list-ux-2b"' 'M07')) 'M07 stylesheet version unchanged'
+    Detected (Test-Versions (Mutate $aspx 'css/catalog-ui.css") %>?v=20261224-catalog-filters-layout-1a"' 'css/catalog-ui.css") %>?v=20261204-catalog-list-ux-2b"' 'M07')) 'M07 stylesheet version unchanged'
 }
 
 if ($Lab) {

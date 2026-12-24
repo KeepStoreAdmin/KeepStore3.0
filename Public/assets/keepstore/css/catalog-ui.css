@@ -103,9 +103,9 @@
 }
 
 #ksCatalogPage .facet-categories.ks-catalog-category-nav {
-  margin-bottom: 14px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--gray-5, #e5e5e5);
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 #ksCatalogPage .ks-catalog-category-nav .title {
@@ -2336,21 +2336,9 @@
 /* Sezioni dei filtri: titolo, spaziatura e separatori uniformi. */
 #ksCatalogPage .widget-facet .facet-title.title-sidebar {
   margin: 0 0 8px;
-  font-size: 15px;
-  line-height: 20px;
-}
-
-#ksCatalogPage .widget-facet.facet-fieldset:not(:last-child),
-#ksCatalogPage .widget-facet.facet-price {
-  margin-bottom: 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--gray-5, #e5e5e5);
-}
-
-#ksCatalogPage .widget-facet.ks-facet-availability {
-  margin-bottom: 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--gray-5, #e5e5e5);
+  font-size: 16px; /* LAYOUT-1A titolo */
+  font-weight: 600;
+  line-height: 22px;
 }
 
 /* Opzioni dei filtri come righe con casella disegnata (il link resta un link). */
@@ -2680,12 +2668,31 @@
    nel colore d'accento dell'azienda (scelta del PO), nomi ripetuti col genitore accanto, elenchi lunghi accorciati con ricerca. */
 #ksCatalogPage .widget-facet.ks-facet-box,
 #ksCatalogPage .widget-facet.ks-facet-box:not(:last-child),
-#ksCatalogPage .widget-facet.facet-price.ks-facet-box {
-  margin: 0 0 12px;
-  padding: 0 12px;
-  border: 1px solid #E6EAEE;
-  border-radius: 8px;
-  background: #fff;
+#ksCatalogPage .widget-facet.facet-price.ks-facet-box,
+#ksCatalogPage .widget-facet.ks-facet-availability.ks-facet-box,
+#ksCatalogPage .widget-facet.ks-facet-nav {
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--gray-5, #ebebeb);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* CATALOG-FILTERS-LAYOUT-1A: sezioni senza riquadro, separate da una linea come ONSUS; la linea sta sopra ogni sezione
+   tranne la prima della colonna, cosi non dipende dal contenitore (alcune sezioni stanno in ksFilters, altre no). */
+#ksCatalogFiltersPanel .canvas-body > .widget-facet:first-child,
+#ksCatalogFiltersPanel .canvas-body > .ks-catalog-category-nav:first-child > .widget-facet {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Sotto 1200 px i Reparti non sono nel pannello (catalog-filters-ui.css): la prima sezione visibile e quella dopo. */
+@media (max-width: 1199.98px) {
+  #ksCatalogFiltersPanel .canvas-body > .ks-catalog-category-nav:first-child + .widget-facet {
+    border-top: 0;
+    padding-top: 0;
+  }
 }
 
 #ksCatalogPage .ks-facet-details > .ks-facet-summary {

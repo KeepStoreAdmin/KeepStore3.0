@@ -23,7 +23,7 @@ function Get-LegacySql([string]$body, [string]$pj, [string]$qj) {
         '`Marche`.`Ordinamento` AS `Ordinamento`,count(DISTINCT `varticolibase`.`id`) AS `Numero`' +
         ' from `varticolibase` join `Marche` on(`varticolibase`.`MarcheId` = `Marche`.`id`) ' +
         [regex]::Replace($w, $marcheFilter, '', [Text.RegularExpressions.RegexOptions]::IgnoreCase) +
-        ' group by `varticolibase`.`MarcheId`, `Marche`.`Descrizione`, `Marche`.`Ordinamento` order by `Marche`.`Ordinamento`, `Marche`.`Descrizione`'
+        ' group by `varticolibase`.`MarcheId`, `Marche`.`Descrizione`, `Marche`.`Ordinamento` order by `Numero` DESC, `Marche`.`Descrizione`, `varticolibase`.`MarcheId`'  # CATALOG-FILTERS-LAYOUT-1A: per numero
 }
 
 Write-Host '(A) sorgente'

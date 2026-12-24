@@ -47,6 +47,7 @@ Partial Class Articoli
     Private Const ProductCardReplaceMaxCount As Integer = 3
     Private Const CatalogNavInitialSectors As Integer = 12
     Private Const CatalogNavInitialCategories As Integer = 10
+    Private Const CatalogNavColumnCategories As Integer = 6
     Private Const CatalogDepartmentTilesVisible As Integer = 12
     Private Const DefaultCatalogPageSize As Integer = 12
     Private catalogSideFiltersDeferred As Boolean = False
@@ -457,6 +458,10 @@ Partial Class Articoli
 
         Dim sectorItems As New List(Of String)()
         Dim activeSectorIndex As Integer = -1
+        ' CATALOG-FILTERS-LAYOUT-1A: per la colonna dei filtri, i soli link dei settori e le categorie del settore attivo.
+        Dim sectorLinkItems As New List(Of String)()
+        Dim columnCategoryItems As New List(Of String)()
+        Dim columnActiveCategoryIndex As Integer = -1
 
         For Each sector As CatalogMenuSector In sectors
             If sector Is Nothing Then Continue For
@@ -477,6 +482,7 @@ Partial Class Articoli
             html.Append("""><span>")
             html.Append(Server.HtmlEncode(sectorLabel))
             html.Append("</span><i class=""icon-arrow-right"" aria-hidden=""true""></i></a>")
+            sectorLinkItems.Add(html.ToString() & "</li>")
 
             If isActiveSector AndAlso sector.Categories IsNot Nothing AndAlso sector.Categories.Count > 0 Then
                 Dim categoryItems As New List(Of String)()
@@ -505,6 +511,8 @@ Partial Class Articoli
                 Next
 
                 If categoryItems.Count > 0 Then
+                    columnCategoryItems = categoryItems
+                    columnActiveCategoryIndex = activeCategoryIndex
                     html.Append("<ul class=""ks-category-nav-sublist"">")
                     AppendCatalogNavItems(html, categoryItems, CatalogNavInitialCategories, activeCategoryIndex, True)
                     html.Append("</ul>")
@@ -522,8 +530,29 @@ Partial Class Articoli
         AppendCatalogNavItems(navigationHtml, sectorItems, CatalogNavInitialSectors, activeSectorIndex, False)
         navigationHtml.Append("</ul>")
 
-        litCatalogCategoryNav.Text = navigationHtml.ToString()
-        litCatalogCategoryNavMobile.Text = litCatalogCategoryNav.Text
+        ' Il blocco mobile «Esplora i reparti» resta l'albero completo.
+        litCatalogCategoryNavMobile.Text = navigationHtml.ToString()
+
+        ' Colonna dei filtri: prima sezione, a fisarmonica come le altre. Nella pagina di un settore con categorie: «Categorie»
+        ' (6, poi la tendina, aperta se l'attiva e nascosta) e «Altri reparti» chiusi; altrimenti «Reparti». Con una ricerca la
+        ' sezione parte chiusa: i reparti restringono la ricerca e non hanno conteggi.
+        Dim navOpen As Boolean = String.IsNullOrWhiteSpace(Convert.ToString(Request.QueryString("q")))
+        Dim columnHtml As New StringBuilder()
+        columnHtml.Append("<details class=""widget-facet ks-facet-details ks-facet-nav""")
+        If navOpen Then columnHtml.Append(" open")
+        columnHtml.Append("><summary class=""ks-facet-summary""><span class=""facet-title title-sidebar fw-semibold"">")
+        If columnCategoryItems.Count > 0 Then
+            columnHtml.Append("Categorie</span></summary><ul class=""ks-category-nav-list ks-category-nav-column"">")
+            AppendCatalogNavItems(columnHtml, columnCategoryItems, CatalogNavColumnCategories, columnActiveCategoryIndex, True)
+            AppendCatalogNavItems(columnHtml, sectorLinkItems, 0, -1, False, "Altri reparti")
+            columnHtml.Append("</ul>")
+        Else
+            columnHtml.Append("Reparti</span></summary><ul class=""ks-category-nav-list"">")
+            AppendCatalogNavItems(columnHtml, sectorItems, CatalogNavInitialSectors, activeSectorIndex, False)
+            columnHtml.Append("</ul>")
+        End If
+        columnHtml.Append("</details>")
+        litCatalogCategoryNav.Text = columnHtml.ToString()
         pnlCatalogCategoryNav.Visible = True
         pnlCatalogDepartmentsMobile.Visible = True
     End Sub
@@ -609,7 +638,7 @@ Partial Class Articoli
 
     Private Sub AppendCatalogNavItems(ByVal html As StringBuilder, ByVal items As List(Of String),
                                      ByVal initialCount As Integer, ByVal activeIndex As Integer,
-                                     ByVal categories As Boolean)
+                                     ByVal categories As Boolean, Optional ByVal closedLabelOverride As String = Nothing)
         Dim visibleCount As Integer = Math.Min(initialCount, items.Count)
         For index As Integer = 0 To visibleCount - 1
             html.Append(items(index))
@@ -627,6 +656,7 @@ Partial Class Articoli
                              "Mostra altri " & extraCount.ToString(CultureInfo.InvariantCulture) & " settori")
         End If
 
+        If Not String.IsNullOrEmpty(closedLabelOverride) Then closedLabel = closedLabelOverride
         html.Append("<li class=""ks-category-nav-disclosure-item""><details class=""ks-taxonomy-disclosure ")
         html.Append(If(categories, "ks-taxonomy-disclosure-categories", "ks-taxonomy-disclosure-sectors"))
         html.Append("""")
@@ -1626,6 +1656,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
         If Me.dpProdotti IsNot Nothing AndAlso Me.dpProdotti.TotalRowCount >= 0 Then
             SetCatalogCountText(Me.dpProdotti.TotalRowCount)
+            HideUselessSingleValueFacets(Me.dpProdotti.TotalRowCount)
 
             Dim pageIndex As Integer = GetCatalogPageIndex(Me.dpProdotti.PageSize)
             If Not hasItems AndAlso Me.dpProdotti.TotalRowCount > 0 AndAlso pageIndex > 0 Then
@@ -2212,6 +2243,43 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         EnsureFacetParents()
         Return facetParentIds(key).Contains(id)
     End Function
+
+    ' CATALOG-FILTERS-LAYOUT-1A: una sezione con una sola voce che vale tutti i risultati non restringe nulla e non si mostra.
+    ' Si decide qui, dopo il totale dell'elenco prodotti (nei PreRender dei facet, sulle pagine di reparto, non c'e ancora).
+    ' Numero conta articoli distinti e il totale conta le righe (piu righe con le varianti): Numero >= totale vale solo se la
+    ' voce c'e in ogni risultato. Mai una voce scelta o un genitore evidenziato; le Varianti restano (tendine senza conteggi).
+    Private ReadOnly facetFirstNumero As New Dictionary(Of String, Integer)(StringComparer.Ordinal)
+
+    Protected Sub FacetList_ItemDataBound(ByVal sender As Object, ByVal e As DataListItemEventArgs) Handles DataList1.ItemDataBound, DataList2.ItemDataBound, DataList3.ItemDataBound, DataList4.ItemDataBound
+        If e.Item Is Nothing OrElse e.Item.ItemIndex <> 0 Then Exit Sub
+        Dim list As DataList = TryCast(sender, DataList)
+        Dim drv As DataRowView = TryCast(e.Item.DataItem, DataRowView)
+        If list Is Nothing OrElse drv Is Nothing OrElse Not drv.Row.Table.Columns.Contains("Numero") Then Exit Sub
+        Dim numero As Integer
+        If Integer.TryParse(Convert.ToString(drv("Numero"), CultureInfo.InvariantCulture), NumberStyles.Integer, CultureInfo.InvariantCulture, numero) Then
+            facetFirstNumero(list.ID) = numero
+        End If
+    End Sub
+
+    Private Sub HideUselessSingleValueFacets(ByVal total As Integer)
+        If total <= 0 OrElse catalogPromotionTechnicalError OrElse catalogQuantityOnePriceFailed Then Exit Sub
+        HideUselessSingleValueFacet(Me.DataList2, Me.facetMarche, "mr", total)
+        HideUselessSingleValueFacet(Me.DataList3, Me.facetTipologie, "tp", total)
+        HideUselessSingleValueFacet(Me.DataList1, Me.facetGruppi, "gr", total)
+        HideUselessSingleValueFacet(Me.DataList4, Me.facetSottogruppi, "sg", total)
+    End Sub
+
+    Private Sub HideUselessSingleValueFacet(ByVal list As DataList, ByVal section As HtmlGenericControl, ByVal key As String, ByVal total As Integer)
+        If list Is Nothing OrElse section Is Nothing OrElse Not section.Visible OrElse list.Items.Count <> 1 Then Exit Sub
+        If FacetIdsFromQuery(key).Count > 0 Then Exit Sub
+        If key = "tp" OrElse key = "gr" Then
+            EnsureFacetParents()
+            If facetParentIds(key).Count > 0 Then Exit Sub
+        End If
+        Dim numero As Integer
+        If Not facetFirstNumero.TryGetValue(list.ID, numero) OrElse numero < total Then Exit Sub
+        section.Visible = False
+    End Sub
 
     Private Sub EnsureFacetParents()
         If facetParentIds IsNot Nothing Then Exit Sub
@@ -3319,9 +3387,10 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         End If
 
         AddFacetActiveFilters(active, "mr", "Marca", "Marche")
-        AddFacetActiveFilters(active, "tp", "Tipologia", "tipologie")
-        AddFacetActiveFilters(active, "gr", "Gruppo", "Gruppi")
-        AddFacetActiveFilters(active, "sg", "Sottogruppo", "SottoGruppi")
+        ' CATALOG-FILTERS-LAYOUT-1A: nomi per il cliente, come i titoli della colonna.
+        AddFacetActiveFilters(active, "tp", "Tipo di prodotto", "tipologie")
+        AddFacetActiveFilters(active, "gr", "Caratteristica", "Gruppi")
+        AddFacetActiveFilters(active, "sg", "Altra caratteristica", "SottoGruppi")
 
         Dim rawSort As String = Convert.ToString(Request.QueryString("ordinamento"))
         If rawSort <> "" AndAlso Drop_Ordinamento IsNot Nothing AndAlso Drop_Ordinamento.SelectedItem IsNot Nothing AndAlso Drop_Ordinamento.SelectedValue <> "" Then

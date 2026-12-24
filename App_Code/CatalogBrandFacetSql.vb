@@ -19,8 +19,9 @@ Public Module CatalogBrandFacetSql
         "select `varticolibase`.`MarcheId` AS `MarcheId`,`Marche`.`Descrizione` AS `Descrizione`," &
         "`Marche`.`Ordinamento` AS `Ordinamento`,count(DISTINCT `varticolibase`.`id`) AS `Numero`" &
         " from `varticolibase` join `Marche` on(`varticolibase`.`MarcheId` = `Marche`.`id`) "
+    ' CATALOG-FILTERS-LAYOUT-1A: valori ordinati per numero di articoli (i piu frequenti prima), poi nome e id per i pari merito.
     Private Const FacetTail As String =
-        " group by `varticolibase`.`MarcheId`, `Marche`.`Descrizione`, `Marche`.`Ordinamento` order by `Marche`.`Ordinamento`, `Marche`.`Descrizione`"
+        " group by `varticolibase`.`MarcheId`, `Marche`.`Descrizione`, `Marche`.`Ordinamento` order by `Numero` DESC, `Marche`.`Descrizione`, `varticolibase`.`MarcheId`"
     Private Const ListinoJoin As String =
         " JOIN `articoli_listini` `ks_al` ON `ks_al`.`ArticoliId` = `varticolibase`.`id` AND `ks_al`.`NListino`=?NListino "
     Private Const SettoreView As String = " AND (vsuperarticoli.SettoriId=?SettoriId) "
@@ -34,7 +35,7 @@ Public Module CatalogBrandFacetSql
         " from `varticolibase` join `tipologie` on(`varticolibase`.`TipologieId` = `tipologie`.`id`) " &
         " LEFT JOIN `categorie` `ks_contesto` ON `ks_contesto`.`id` = `tipologie`.`CategorieId` "
     Private Const TipologieTail As String =
-        " group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `tipologie`.`Ordinamento`, `tipologie`.`Descrizione`"
+        " group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`"
 
     Private Const GruppiFilter As String = " AND varticolibase.GruppiId in \(([^\)])+\) "
     Private Const GruppiHead As String =
@@ -45,7 +46,7 @@ Public Module CatalogBrandFacetSql
         " from `varticolibase` join `Gruppi` on(`varticolibase`.`GruppiId` = `Gruppi`.`id`) " &
         " LEFT JOIN `tipologie` `ks_contesto` ON `ks_contesto`.`id` = `Gruppi`.`IdPadre` "
     Private Const GruppiTail As String =
-        " group by `varticolibase`.`GruppiId`, `Gruppi`.`Descrizione`, `Gruppi`.`Ordinamento` order by `Gruppi`.`Ordinamento`, `Gruppi`.`Descrizione`"
+        " group by `varticolibase`.`GruppiId`, `Gruppi`.`Descrizione`, `Gruppi`.`Ordinamento` order by `Numero` DESC, `Gruppi`.`Descrizione`, `varticolibase`.`GruppiId`"
 
     Private Const SottogruppiFilter As String = " AND varticolibase.SottogruppiId in \(([^\)])+\) "
     Private Const SottogruppiHead As String =
@@ -56,7 +57,7 @@ Public Module CatalogBrandFacetSql
         " from `varticolibase` join `SottoGruppi` on(`varticolibase`.`SottoGruppiId` = `SottoGruppi`.`id`) " &
         " LEFT JOIN `Gruppi` `ks_contesto` ON `ks_contesto`.`id` = `SottoGruppi`.`IdPadre` "
     Private Const SottogruppiTail As String =
-        " group by `varticolibase`.`SottoGruppiId`, `SottoGruppi`.`Descrizione`, `SottoGruppi`.`Ordinamento` order by `SottoGruppi`.`Ordinamento`, `SottoGruppi`.`Descrizione`"
+        " group by `varticolibase`.`SottoGruppiId`, `SottoGruppi`.`Descrizione`, `SottoGruppi`.`Ordinamento` order by `Numero` DESC, `SottoGruppi`.`Descrizione`, `varticolibase`.`SottoGruppiId`"
 
     ' The whole residue after "WHERE 1=1 " must be made of these exact fragments (written by articoli.aspx.vb), nothing else.
     Private ReadOnly AdmittedResidue As New Regex(
