@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$AlignerRoot, [switch]$AttesoRosso, [switch]$Mutanti, [string]$LibBin = '')
+param([Parameter(Mandatory = $true)][string]$AlignerRoot, [switch]$AttesoRosso, [switch]$Mutanti, [string]$LibBin = '', [string]$OggettiAltrui = '')
 
 # GESTIONALE-ALLINEATORE-SQLMODE-1A. Prova del programma di allineamento dei database (MySqlSchemaAligner, repository del
 # gestionale KeepStoreRepo): ogni procedura, funzione, trigger ed evento ricreato in destinazione deve nascere col modo SQL
@@ -11,6 +11,8 @@ param([Parameter(Mandatory = $true)][string]$AlignerRoot, [switch]$AttesoRosso, 
 #   -AttesoRosso  per provare il codice di PRIMA della correzione: la prova passa se i controlli del meccanismo sono rossi.
 #   -LibBin       cartella con MySql.Data e le sue dipendenze (per esempio bin\Release del programma compilato, 8.4.0);
 #                 senza, si usa la libreria del sito (Bin).
+#   -OggettiAltrui  LAB condiviso: prefissi (separati da virgola) degli oggetti di prova che un'altra sessione sta usando in
+#                  questo momento; restano fuori dal controllo "LAB identico". Il prefisso deve essere di soli oggetti di prova.
 #   -Mutanti      dopo il giro verde esegue le mutazioni del meccanismo su una copia dei sorgenti: ognuna deve dare rosso.
 # La credenziale del LAB passa solo nell'ambiente del processo figlio. Solo ASCII (Windows PowerShell 5.1).
 
@@ -83,6 +85,7 @@ function Run-Harness([string]$exe) {
     $info.EnvironmentVariables['KS_LAB_USER'] = $cred.UserName
     $info.EnvironmentVariables['KS_LAB_PWD'] = $plain
     $info.EnvironmentVariables['KS_LAB_DB'] = $labDb
+    $info.EnvironmentVariables['KS_LAB_ALTRUI'] = $OggettiAltrui
     $p = [Diagnostics.Process]::Start($info)
     $o = $p.StandardOutput.ReadToEnd(); $e = $p.StandardError.ReadToEnd(); $p.WaitForExit()
     if ($plain) { $o = $o.Replace($plain, '<hidden>'); $e = $e.Replace($plain, '<hidden>') }
@@ -102,18 +105,20 @@ try {
     $fails = @(Get-Fails $out)
     $tot = Get-Total $out
     if (-not $tot.Success -or -not (Lab-Same $out)) {
-        $fails | Select-Object -First 12 | ForEach-Object { Write-Host ('       ' + $_.Substring(0, [Math]::Min(300, $_.Length))) }
+        # prima le righe che spiegano perche la prova non vale (errore del banco, LAB diverso), poi i primi controlli rossi
+        @($fails | Where-Object { $_ -notmatch '^FAIL\s+[A-Y]\d' }) + @($fails | Where-Object { $_ -match '^FAIL\s+[A-Y]\d' } | Select-Object -First 12) | ForEach-Object { Write-Host ('       ' + $_.Substring(0, [Math]::Min(400, $_.Length))) }
+        @(($out -split "`n") | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Select-Object -Last 3 | ForEach-Object { Write-Host ('       ultime righe: ' + $_.Substring(0, [Math]::Min(400, $_.Length))) }
         Write-Host "$tag FAIL: la prova non e arrivata in fondo o il LAB non e tornato identico"; exit 1
     }
 
     if ($AttesoRosso) {
         # codice di prima della correzione: i controlli del meccanismo devono essere rossi e la prova deve arrivare in fondo
-        $core = @('A01', 'A03', 'A04', 'A06', 'B02', 'B03', 'U01')
+        $core = @('A11', 'T02', 'T03', 'T04', 'T05', 'T08', 'T10', 'T11', 'T12', 'T16', 'T22')
         $red = @($fails | ForEach-Object { if ($_ -match '^FAIL\s+(\w+)') { $Matches[1] } })
         $missing = @($core | Where-Object { $red -notcontains $_ })
         Write-Host ("  rossi: " + ($red -join ' '))
         if ($missing.Count -eq 0 -and @($fails | Where-Object { $_ -match '^HARNESS_ERROR' }).Count -eq 0) {
-            Write-Host "$tag ROSSO ATTESO: il codice di prima non conserva il modo SQL ($($red.Count) controlli rossi, LAB identico)"; $exit = 0
+            Write-Host "$tag ROSSO ATTESO: il codice di prima non ha il meccanismo ($($red.Count) controlli rossi, LAB identico)"; $exit = 0
         } else {
             $fails | Where-Object { $_ -notmatch '^FAIL' } | Select-Object -First 5 | ForEach-Object { Write-Host ('       ' + $_.Substring(0, [Math]::Min(300, $_.Length))) }
             Write-Host ("$tag FAIL: rosso diverso dall'atteso; non rossi: " + ($missing -join ' '))
@@ -137,7 +142,15 @@ try {
             @{ Name = 'm4'; What = 'nessun ritorno al modo dello script'; File = 'SchemaComparer.cs'; Find = 'item\.ApplyStatements\.Add\(BuildSetSqlMode\(ScriptSqlMode\)\);'; Replace = '' },
             @{ Name = 'm5'; What = 'modo vuoto trattato come non leggibile'; File = 'SchemaComparer.cs'; Find = 'if \(obj\.SqlMode == null\)'; Replace = 'if (string.IsNullOrEmpty(obj.SqlMode))' },
             @{ Name = 'm6'; What = 'script eseguito su una connessione del pool'; File = 'MySqlMetadataService.cs'; Find = 'new MySqlConnection\(_scriptConnectionString\)'; Replace = 'new MySqlConnection(_connectionString)' },
-            @{ Name = 'm7'; What = 'script interrotto dato per riuscito'; File = 'MySqlMetadataService.cs'; Find = 'if \(stopped && !result\.Aborted\)'; Replace = 'if (false)' }
+            @{ Name = 'm7'; What = 'script interrotto dato per riuscito'; File = 'MySqlMetadataService.cs'; Find = 'if \(stopped && !result\.Aborted\)'; Replace = 'if (false)' },
+            @{ Name = 'm8'; What = 'sezione dei trigger non ordinata (ordine della maschera)'; File = 'AlignmentScriptGenerator.cs'; Find = 'items = items\.OrderBy\(i => i\.SortKey \?\? string\.Empty, StringComparer\.Ordinal\)\.ToList\(\);'; Replace = '{ }' },
+            @{ Name = 'm9'; What = 'posizione ordinata come testo (10 prima di 2)'; File = 'SchemaComparer.cs'; Find = 'o\.ActionOrder\.ToString\("D10", System\.Globalization\.CultureInfo\.InvariantCulture\)'; Replace = 'o.ActionOrder.ToString(System.Globalization.CultureInfo.InvariantCulture)' },
+            @{ Name = 'm10'; What = 'si ricrea solo il trigger diverso, non quelli che lo seguono'; File = 'SchemaComparer.cs'; Find = 'var tail = s\.Skip\(keep\)\.ToList\(\);'; Replace = 'var tail = s.Skip(keep).Where(o => !dst.TryGetValue(o.Name, out var dd) || !SameTriggerContent(o, dd)).ToList();' },
+            @{ Name = 'm11'; What = 'trigger in piu contati nell ordine'; File = 'SchemaComparer.cs'; Find = 'string\.Equals\(o\.TriggerGroup, group\.Key, StringComparison\.OrdinalIgnoreCase\) &&\s+names\.Contains\(o\.Name\)\)'; Replace = 'string.Equals(o.TriggerGroup, group.Key, StringComparison.OrdinalIgnoreCase))' },
+            @{ Name = 'm12'; What = 'successivi non aggiunti nella selezione parziale'; File = 'AlignmentScriptGenerator.cs'; Find = 'if \(follower\.OrderOnly && Recreates\(follower\) && present\.Add\(follower\)\)'; Replace = 'if (false)' },
+            @{ Name = 'm13'; What = 'modo SQL dei trigger fuori dal confronto'; File = 'SchemaComparer.cs'; Find = 'SameSqlMode\(s\.SqlMode, d\.SqlMode\);'; Replace = 'true;' },
+            @{ Name = 'm14'; What = 'coda ricreata anche con un trigger non leggibile'; File = 'SchemaComparer.cs'; Find = 'if \(unreadable != null\)'; Replace = 'if (false)' },
+            @{ Name = 'm15'; What = 'successivi aggiunti anche se hanno testo diverso'; File = 'AlignmentScriptGenerator.cs'; Find = 'if \(follower\.OrderOnly && Recreates\(follower\)'; Replace = 'if (Recreates(follower)' }
         )
         $killed = 0
         foreach ($m in $mutants) {
@@ -153,6 +166,7 @@ try {
         if ($killed -ne $mutants.Count) { Write-Host "$tag FAIL: mutazioni rilevate $killed su $($mutants.Count)"; return }
         Write-Host "  mutazioni rilevate: $killed su $($mutants.Count)"
     }
+    if ($OggettiAltrui) { Write-Host "  LAB condiviso: fuori dal controllo 'LAB identico' gli oggetti di prova di altre sessioni ($OggettiAltrui)" }
     Write-Host "$tag PASS"; $exit = 0
 }
 finally {
