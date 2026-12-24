@@ -152,7 +152,17 @@ function Select-Option($browser, [string]$grid, [string]$value) {
     if ($null -eq $o) { throw 'PAGINA_NON_VALIDA: pagina non leggibile dopo la scelta di una opzione' }
     return $o
 }
+# CHECKOUT-STEPS-1A: il sito non sceglie piu il pagamento al posto del cliente. Prima di andare alla conferma, se nessun
+# pagamento e scelto, si sceglie la prima riga disponibile che non e il contrassegno (il caso resta sul vettore).
+function Ensure-Payment($browser) {
+    $o = Read-Options $browser
+    if ([string]$o.tbP -ne '') { return }
+    $alt = @($o.pays | Where-Object { -not $_.cod -and -not $_.disabled })
+    if ($alt.Count -lt 1) { throw 'PAGINA_NON_VALIDA: nessun pagamento disponibile oltre al contrassegno' }
+    $null = Select-Option $browser 'gvPagamento' ([string]$alt[0].v)
+}
 function Go-Confirm($browser, [string]$what) {
+    Ensure-Payment $browser
     Start-Sleep -Milliseconds 1500
     Invoke-KsClick $browser '#MainContent_btnVaiConfermaOrdine'; Start-Sleep -Milliseconds 3500
     if (-not [bool](Invoke-KsJs $browser '!!document.querySelector("#MainContent_btInviaOrdine")')) { throw ('PAGINA_NON_VALIDA: conferma non raggiunta (' + $what + ')') }
@@ -237,6 +247,16 @@ function Open-CodConfirm($browser) {
     if (-not $c.confirm -or $c.total -eq '' -or -not $c.cod) { throw 'PAGINA_NON_VALIDA: la conferma non mostra contrassegno e totale' }
     return $c
 }
+# CHECKOUT-STEPS-1A: assicurazione scelta e pagamento normale (non il contrassegno), conferma aperta.
+function Open-InsConfirm($browser) {
+    Set-Carrier 1.5 4.5 1.6 0 3.5; $s = Read-Step2 $browser
+    if ($s.insDisabled -ne $false) { throw 'PAGINA_NON_VALIDA: assicurazione non disponibile' }
+    if ($s.insChecked -ne $true) { Invoke-KsClick $browser '[id$=cbAssicurazione]'; Start-Sleep -Milliseconds 2000 }
+    Go-Confirm $browser 'conferma con l''assicurazione'
+    $c = Read-Confirm $browser
+    if (-not $c.confirm -or $c.total -eq '' -or $c.cod) { throw 'PAGINA_NON_VALIDA: la conferma con l''assicurazione non e quella attesa' }
+    return $c
+}
 # Spunta le condizioni e invia. sent = il browser e arrivato alla pagina dell'ordine (qui: la pagina di prova).
 function Send-Order($browser) {
     Start-Sleep -Milliseconds 1500
@@ -259,6 +279,23 @@ function Send-Order($browser) {
     $last = Read-Confirm $browser
     if ($last.path -notmatch 'carrello\.aspx') { throw ('PAGINA_NON_VALIDA: dopo l''invio pagina inattesa ' + $last.path) }
     return [pscustomobject]@{ sent = $false; payment = ''; total = ''; alert = $last.alert }
+}
+
+# CHECKOUT-STEPS-1A: dopo il blocco dell'invio perche il contrassegno non e piu offerto, il sito non sceglie un altro pagamento:
+# torna al passo di spedizione e pagamento con l'invito a scegliere; scelto un altro pagamento, conferma e invio vanno.
+function Test-PaymentReselect($browser, [string]$tag, $c, $bad) {
+    $c2 = Read-Confirm $browser
+    if ($c2.confirm) { $bad.Add($tag + ' dopo il blocco si mostra una conferma: il sito ha scelto un pagamento al posto del cliente'); return }
+    if (([string]$c2.alert + ' ' + [string](Invoke-KsJs $browser "document.body.innerText")).ToLower().IndexOf('seleziona un metodo di pagamento') -lt 0) { $bad.Add($tag + ' nessun invito a scegliere un metodo di pagamento dopo il blocco') }
+    $o2 = Read-Options $browser
+    if ([string]$o2.tbP -ne '' -or @($o2.pays | Where-Object { $_.checked }).Count -ne 0) { $bad.Add($tag + ' dopo il blocco resta scelto un pagamento (' + (Format-Options $o2) + ')') }
+    if ($bad.Count -gt 0) { return }
+    Go-Confirm $browser ($tag + ' nuova conferma')
+    $c3 = Read-Confirm $browser
+    if ($c3.cod) { $bad.Add($tag + ' la nuova conferma mostra il contrassegno'); return }
+    $r2 = Send-Order $browser
+    if (-not $r2.sent) { $bad.Add($tag + ' invio dopo la nuova scelta fermato: ' + $r2.alert) }
+    elseif ($r2.payment -eq [string]$payId -or $r2.total -ne $c3.total) { $bad.Add($tag + ' invio dopo la nuova scelta con pagamento ' + $r2.payment + ' e totale ' + $r2.total + ', mostrato totale ' + $c3.total) }
 }
 
 # Ogni caso restituisce l'elenco dei difetti (vuoto = giusto).
@@ -304,6 +341,7 @@ function Test-Case([string]$id, $browser) {
             if ($s.insDisabled -ne $true) { $bad.Add('casella dell''assicurazione attiva con valori NULL') }
             if ($null -eq $s.cod -or $s.cod.disabled -ne $true) { $bad.Add('contrassegno ancora selezionabile') }
             if ([bool](Invoke-KsJs $browser '!!document.querySelector("#MainContent_btnVaiConfermaOrdine")')) {
+                Ensure-Payment $browser
                 Invoke-KsClick $browser '#MainContent_btnVaiConfermaOrdine'; Start-Sleep -Milliseconds 1500
                 if (-not [bool](Invoke-KsJs $browser '!!document.querySelector("#MainContent_btInviaOrdine")')) { $bad.Add('con valori NULL non si arriva alla conferma') }
             } else { $bad.Add('pulsante verso la conferma assente') }
@@ -318,6 +356,7 @@ function Test-Case([string]$id, $browser) {
         }
         'I2' {   # stesso vettore: casella forzata attiva e spuntata nel browser, poi verso la conferma
             Set-Carrier 0 4.125 1.6 0 3.5; $s = Read-Step2 $browser
+            Ensure-Payment $browser; $s = Read-State $browser
             $t0 = if ($s.sum.PSObject.Properties['Totale']) { [string]$s.sum.Totale } else { '' }
             if ($s.insChecked -eq $true) { throw 'PAGINA_NON_VALIDA: casella gia spuntata prima della prova' }
             $null = Invoke-KsJs $browser "(function(){var c=document.querySelector('[id`$=cbAssicurazione]');if(!c)return 0;c.disabled=false;c.removeAttribute('disabled');var p=c.parentElement;if(p&&p.hasAttribute('disabled')){p.removeAttribute('disabled');}c.onclick=null;c.checked=true;return 1;})()"
@@ -340,6 +379,7 @@ function Test-Case([string]$id, $browser) {
                 if (-not $s2.step2) { throw 'PAGINA_NON_VALIDA: dopo la spunta dell''assicurazione nel caso I3' }
                 $sa = if ($s2.sum.PSObject.Properties['Assicurazione']) { [string]$s2.sum.Assicurazione } else { '' }
                 if ($s2.insChecked -ne $true -or $sa -ne $ei) { $bad.Add('I3 dopo la spunta riepilogo Assicurazione "' + $sa + '", atteso "' + $ei + '"') }
+                Ensure-Payment $browser
                 Invoke-KsClick $browser '#MainContent_btnVaiConfermaOrdine'; Start-Sleep -Milliseconds 3000
                 if (-not [bool](Invoke-KsJs $browser '!!document.querySelector("#MainContent_btInviaOrdine")')) { $bad.Add('I3 conferma non raggiunta con l''assicurazione scelta') }
                 else {
@@ -358,6 +398,7 @@ function Test-Case([string]$id, $browser) {
             $s1 = Read-State $browser
             if ($s1.insChecked -ne $true -or -not $s1.sum.PSObject.Properties['IVA']) { throw 'PAGINA_NON_VALIDA: V1 assicurazione non spuntata prima della prova' }
             $ivaBefore = Num ([string]$s1.sum.IVA)
+            Ensure-Payment $browser
             $null = Invoke-Sql ("UPDATE vettori SET Web=0 WHERE id=$script:carrier AND AziendeId=$script:company;") -Write
             try {
                 Invoke-KsClick $browser '#MainContent_btnVaiConfermaOrdine'; Start-Sleep -Milliseconds 3500
@@ -449,12 +490,12 @@ function Test-Case([string]$id, $browser) {
                 elseif ($r.payment -ne [string]$payId -or $r.total -ne $c.total) { $bad.Add('S1 ordine inviato con pagamento ' + $r.payment + ' e totale ' + $r.total + ', mostrati ' + [string]$payId + ' e ' + $c.total) }
             } finally { Restore-OrderPage; Reset-Browser }
         }
-        'S2' {   # tra conferma e invio il vettore non accetta piu il contrassegno: nuova conferma obbligatoria
+        'S2' {   # tra conferma e invio cambia l'assicurazione del vettore (pagamento normale, assicurazione scelta): nuova conferma obbligatoria
             Reset-Browser; $browser = $script:browser
             Install-OrderProbe
             try {
-                $c = Open-CodConfirm $browser
-                Set-Carrier 1.5 4.5 0 0 0
+                $c = Open-InsConfirm $browser
+                Set-Carrier 3 9 1.6 0 3.5
                 $r = Send-Order $browser
                 if ($r.sent) { $bad.Add('S2 ordine inviato senza nuova conferma: pagamento ' + $r.payment + ' e totale ' + $r.total + ', mostrati ' + [string]$payId + ' e ' + $c.total) }
                 else {
@@ -476,14 +517,14 @@ function Test-Case([string]$id, $browser) {
             Reset-Browser; $browser = $script:browser
             Install-OrderProbe
             try {
-                $c = Open-CodConfirm $browser
-                Set-Carrier 1.5 4.5 0 0 0
+                $c = Open-InsConfirm $browser
+                Set-Carrier 3 9 1.6 0 3.5
                 Start-Sleep -Milliseconds 1500
                 # primo invio fatto dalla pagina senza sostituirla (la risposta viene scartata): la pagina mostra ancora la conferma vecchia
                 $first = [string](Invoke-KsJs $browser "(function(){var c=document.getElementById('chkTermsConsent');if(c&&!c.checked){c.click();}var f=document.forms[0];var b=document.querySelector('#MainContent_btInviaOrdine');if(!f||!b)return 'noform';var fd=new FormData(f);fd.append(b.name,b.value);var x=new XMLHttpRequest();x.open('POST',f.action,false);x.send(fd);return String(x.status);})()")
                 if ($first -ne '200') { throw ('PAGINA_NON_VALIDA: S3 primo invio non riuscito (' + $first + ')') }
                 $still = Read-Confirm $browser
-                if (-not $still.confirm -or -not $still.cod -or $still.total -ne $c.total) { throw 'PAGINA_NON_VALIDA: S3 la pagina non mostra piu la conferma vecchia' }
+                if (-not $still.confirm -or $still.total -ne $c.total) { throw 'PAGINA_NON_VALIDA: S3 la pagina non mostra piu la conferma vecchia' }
                 $r = Send-Order $browser
                 if ($r.sent) { $bad.Add('S3 ordine inviato dalla conferma superata: pagamento ' + $r.payment + ' e totale ' + $r.total + ', la pagina mostrava ' + [string]$payId + ' e ' + $c.total) }
                 else {
@@ -498,12 +539,25 @@ function Test-Case([string]$id, $browser) {
                 }
             } finally { Restore-OrderPage; Reset-Browser }
         }
+        'S2R' {  # tra conferma e invio il vettore non accetta piu il contrassegno: l'ordine non parte, il cliente sceglie di nuovo (CHECKOUT-STEPS-1A)
+            Reset-Browser; $browser = $script:browser
+            Install-OrderProbe
+            try {
+                $c = Open-CodConfirm $browser
+                Set-Carrier 1.5 4.5 0 0 0
+                $r = Send-Order $browser
+                if ($r.sent) { $bad.Add('S2R ordine inviato senza nuova conferma: pagamento ' + $r.payment + ' e totale ' + $r.total + ', mostrati ' + [string]$payId + ' e ' + $c.total) }
+                else {
+                    Test-PaymentReselect $browser 'S2R' $c $bad
+                }
+            } finally { Restore-OrderPage; Reset-Browser }
+        }
         { $_ -in @('F1', 'F2', 'F2B', 'F3', 'G1') } {
             # F1: contrassegno PRIMA riga, scelto, poi non piu disponibile col vettore (percentuale 0 = ritiro), altre righe disponibili:
-            #     la conferma mostra il primo pagamento disponibile e l'ordine parte con quello.
+            #     nessun pagamento scelto al posto del cliente (CHECKOUT-STEPS-1A): non si arriva alla conferma, invito a scegliere.
             # F2: contrassegno UNICO pagamento, poi non piu disponibile: non si arriva alla conferma e nessun ordine puo partire.
             # F2B: come F2, ma il vettore di ritiro ha una spesa fissa di contrassegno maggiore di zero.
-            # F3: contrassegno prima riga e disponibile: senza scelta e senza pagamento predefinito la scelta automatica e la prima riga;
+            # F3: contrassegno prima riga e disponibile: all'apertura nessun pagamento e scelto (CHECKOUT-STEPS-1A);
             #     la scelta del cliente su un'altra riga viene conservata fino all'invio.
             # G1: come F2, ma con la difesa della pagina spenta nella SOLA copia LAB: deve fermare il sigillo lato server, col suo messaggio.
             # L'ordine dei pagamenti (e in F2 l'elenco) viene cambiato sul LAB per la durata del caso e rimesso. Nessun ordine creato.
@@ -521,9 +575,9 @@ function Test-Case([string]$id, $browser) {
                 if ($id -eq 'G1') {
                     # si spegne la difesa della pagina sul testo GIA installato (una mutazione in corso resta al suo posto)
                     $installedVb = [IO.File]::ReadAllBytes((Join-Path $SitePath 'carrello.aspx.vb'))
-                    $tv = Get-Text $installedVb; $key = 'ElseIf sel = False AndAlso gvPagamento.Rows.Count > 0 Then'
+                    $tv = Get-Text $installedVb; $key = '    If sel = False Then'
                     if ($tv.IndexOf($key, [StringComparison]::Ordinal) -lt 0) { throw 'PAGINA_NON_VALIDA: G1 punto della difesa della pagina non trovato' }
-                    Write-SiteVb ($tv.Replace($key, 'ElseIf False Then'))
+                    Write-SiteVb ($tv.Replace($key, '    If False Then'))
                 }
                 $null = Invoke-Sql "UPDATE pagamentitipo SET Ordinamento=$ordMin WHERE id=$payId;" -Write
                 if ($others -ne '') { $null = Invoke-Sql "UPDATE pagamentitipo SET Abilitato=0 WHERE AziendeID=$script:company AND id IN ($others);" -Write }
@@ -538,10 +592,9 @@ function Test-Case([string]$id, $browser) {
                 $want = if ($id -eq 'F3') { [string]$alts[1].v } elseif ($id -eq 'F1') { [string]$alts[0].v } else { '' }
                 $wantText = if ($want -ne '') { Get-Scalar "SELECT LOWER(TRIM(Descrizione)) AS ksval FROM pagamentitipo WHERE id=$want;" } else { '' }
                 if ($id -eq 'F3') {
-                    # scelta automatica iniziale: una sola riga disponibile spuntata, uguale al pagamento scelto; senza predefinito e la prima riga
-                    $first = @($pays | Where-Object { $_.checked -and -not $_.disabled })
-                    if ($first.Count -ne 1 -or [string]$first[0].v -ne [string]$o.tbP) { $bad.Add('scelta automatica iniziale incoerente (' + (Format-Options $o) + ')') }
-                    elseif ((Get-Scalar "SELECT COUNT(*) AS ksval FROM pagamentitipo WHERE AziendeID=$script:company AND Abilitato=1 AND COALESCE(Predefinito,0)=1;") -eq '0' -and [string]$o.tbP -ne [string]$payId) { $bad.Add('senza pagamento predefinito la scelta automatica non e la prima riga disponibile (' + [string]$o.tbP + ')') }
+                    # all'apertura nessun pagamento scelto: nessuna riga spuntata e nessun id registrato
+                    $first = @($pays | Where-Object { $_.checked })
+                    if ($first.Count -ne 0 -or [string]$o.tbP -ne '') { $bad.Add('pagamento preselezionato all''apertura (' + (Format-Options $o) + ')') }
                     $o = Select-Option $script:browser 'gvPagamento' $want
                     if ([string]$o.tbP -ne $want) { $bad.Add('la scelta del cliente non viene conservata: pagamento scelto [' + [string]$o.tbP + '] invece di ' + $want) }
                 } else {
@@ -565,7 +618,7 @@ function Test-Case([string]$id, $browser) {
                         elseif (([string]$note.c) -notmatch 'ks-alert-danger' -or [string]$note.r -ne 'alert') { $bad.Add('il messaggio del contrassegno non e mostrato come errore (classe [' + [string]$note.c + '], ruolo [' + [string]$note.r + '])') }
                         if ($body.IndexOf('non accetta ordini dal sito') -ge 0) { $bad.Add('compare ancora il messaggio generico del pagamento') }
                     }
-                } elseif ($id -like 'F2*') {
+                } elseif ($id -like 'F2*' -or $id -eq 'F1') {
                     if ($cf.confirm) {
                         $bad.Add('si arriva alla conferma senza un pagamento disponibile')
                         Install-OrderProbe
@@ -766,7 +819,7 @@ try {
     if ($e2e.Count -eq 0) {
         # V1 per primo: dopo un passaggio dalla conferma la bozza valida rimette il vettore di prima a ogni richiesta (difetto noto, in coda
         # come CART-DRAFT-RESTORE-OVERRIDES-CARRIER-1A) e la parte finale di V1 non potrebbe scegliere un altro vettore.
-        $caseList = @('V1', 'C1', 'C2', 'C2B', 'C4', 'C5', 'C3', 'I1', 'I2', 'I3', 'D1', 'S1', 'S2', 'S3', 'F1', 'F2', 'F2B', 'F3', 'G1', 'G2', 'G2N', 'G2M', 'G3', 'G3P', 'G4', 'G5', 'H1')
+        $caseList = @('V1', 'C1', 'C2', 'C2B', 'C4', 'C5', 'C3', 'I1', 'I2', 'I3', 'D1', 'S1', 'S2', 'S3', 'S2R', 'F1', 'F2', 'F2B', 'F3', 'G1', 'G2', 'G2N', 'G2M', 'G3', 'G3P', 'G4', 'G5', 'H1')
         if ($Cases -ne '') { $caseList = @($Cases.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }); $SkipMutants = ($MutantFilter -eq '') }   # esecuzione parziale (messa a punto, o mutazioni in piu passate con -MutantFilter)
         foreach ($c in $caseList) {
             $bad = @(Test-Case $c $script:browser)
@@ -801,11 +854,9 @@ try {
             @{ Id = 'M21_SEND_WITHOUT_RECONFIRM'; Case = 'S2'; Expect = 'S2 ordine inviato senza nuova conferma'; Old = 'If Not shownIsCurrent OrElse Not HasSameCheckoutConditions(shownDraft, draft) Then'; New = 'If False Then' },
             @{ Id = 'M22_SEND_ALWAYS_BLOCKED'; Case = 'S1'; Expect = 'S1 invio normale fermato'; Old = 'If Not shownIsCurrent OrElse Not HasSameCheckoutConditions(shownDraft, draft) Then'; New = 'If True Then' },
             @{ Id = 'M23_SHOWN_PAGE_NOT_BOUND'; Case = 'S3'; Expect = 'S3 ordine inviato dalla conferma superata'; Old = 'String.Equals(shownDraft.Fingerprint, shownKey, StringComparison.Ordinal)'; New = 'True' },
-            @{ Id = 'M24_COD_ALWAYS_CANDIDATE'; Case = 'F1'; Old = 'If firstSelectableIndex = -1 AndAlso rb IsNot Nothing AndAlso RbGetEnabled(rb) Then'; New = 'If firstSelectableIndex = -1 AndAlso rb IsNot Nothing AndAlso (RbGetEnabled(rb) OrElse (lblContrassegno IsNot Nothing AndAlso Val(lblContrassegno.Text) = 1)) Then' },
-            @{ Id = 'M25_LAST_CANDIDATE_WINS'; Case = 'F1'; Old = 'If firstSelectableIndex = -1 AndAlso rb IsNot Nothing AndAlso RbGetEnabled(rb) Then'; New = 'If rb IsNot Nothing AndAlso RbGetEnabled(rb) Then' },
-            @{ Id = 'M26_STALE_PAYMENT_KEPT'; Case = 'F2'; Old = 'ElseIf sel = False AndAlso gvPagamento.Rows.Count > 0 Then'; New = 'ElseIf False Then' },
+            @{ Id = 'M26_STALE_PAYMENT_KEPT'; Case = 'F2'; Old = '    If sel = False Then'; New = '    If False Then' },
             @{ Id = 'M27_ONLY_COST_CLEARED'; Case = 'F2B'; Old = '        Me.tbPagamenti.Text = String.Empty'; New = '        Me.tbPagamenti.Text = Me.tbPagamenti.Text' },
-            @{ Id = 'M28_VALID_CHOICE_CLEARED'; Case = 'F3'; Old = 'ElseIf sel = False AndAlso gvPagamento.Rows.Count > 0 Then'; New = 'ElseIf gvPagamento.Rows.Count > 0 Then' },
+            @{ Id = 'M28_VALID_CHOICE_CLEARED'; Case = 'F3'; Old = '    If sel = False Then'; New = '    If True Then' },
             @{ Id = 'M29_SERVICE_ALWAYS_COMPATIBLE'; Case = 'G2'; File = $svcRel; Old = 'Return offerRows = 1'; New = 'Return True' },
             @{ Id = 'M30_ORDER_TIME_CHECK_REMOVED'; Case = 'G2N'; File = $svcRel; Old = 'If Not IsCashOnDeliveryCompatible(connection, transaction, identity.CompanyId, draft.PaymentMethodId, draft.DeliveryMethodId) Then'; New = 'If False Then' },
             @{ Id = 'M31_SEALING_CHECK_REMOVED'; Case = 'G1'; Old = 'If Not CheckoutDraftService.IsCashOnDeliveryCompatible(connection, Nothing, identity.CompanyId, paymentId, deliveryId) Then'; New = 'If False Then' },
