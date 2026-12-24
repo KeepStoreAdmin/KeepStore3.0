@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ALLINEATORE-SQLMODE-1A — 24/12/2026 — GESTIONALE (il programma di allineamento conserva il modo SQL di ogni routine)
+
+- **Richiesta del PO (24/12/2026):** «Sì, correggilo». Livello L, esecutore Fable 5.2. PR [#1005](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1005) (banco e documenti); correzione nel gestionale `KeepStoreRepo` `master` `392cfc9`, cartella `MySqlSchemaAligner/`, **da ricompilare** (PO ed Enzo). Nessun file del sito, nessun database toccato.
+- **Causa (misurata):** il programma confrontava solo il testo, buttava via il modo SQL in lettura e ricreava tutto con `NO_AUTO_VALUE_ON_ZERO`: nelle destinazioni una routine rigorosa su `taikun` nasceva non rigorosa e risultava «identica». Una routine scritta con le virgolette ANSI non si ricreava affatto (`DROP` riuscito, `CREATE` fallito).
+- **Fatto:** modo letto da `SHOW CREATE` (`RoutineObject.SqlMode`; vuoto = valido); procedure, funzioni ed eventi con stesso testo e modo diverso = «Differente»; `SET SESSION sql_mode` del modo della sorgente davanti a ogni `DROP` e ritorno al modo dello script dopo il `CREATE`. Due difetti trovati con le misure e corretti: uno script fermato su un errore risultava «OK»; la connessione riusata ereditava il modo della sessione interrotta.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: vuoto diverso da non leggibile, connessione fuori dal pool, esito fallito, rinvio dei trigger, casi in più nel banco. Scartati con prova: «`DROP` riuscito e `CREATE` fallito» come difetto nuovo (col modo d'origine fallisce meno di prima), stato «escluso» nell'albero (tocca `MainForm`). Rimandati: oggetto con definizione non leggibile invisibile nell'albero, ordine e modo dei trigger, permessi sulle singole routine.
+- **Prove:** `Tools/Test-AllineatoreSqlMode.ps1` sul LAB con i file veri e MySql.Data 8.4.0: 31 controlli rossi sul codice di prima, 44 verdi dopo, 7 mutazioni su 7, LAB identico a ogni giro; MSBuild Release 0 errori e 0 avvisi; copia pulita del commit ricompilata e riprovata.
+- **Gate di certezza:** PASS. **Limiti:** provato solo sul LAB (uno schema letto due volte, più due schemi in memoria); interfaccia non provata a mano (non cambia); `taikun` e i database dei clienti non misurati: quanti oggetti cambieranno al primo uso lo dice una lettura del PO. Un trigger con solo il modo diverso non viene toccato. Ricreare una routine toglie i permessi dati su quella singola routine.
+
 ## GESTIONALE-DISTINTA-BASE-MASCHERE-1A — 24/12/2026 — GESTIONALE (Distinta Base rifatta: elenco, scheda, prezzi di vendita, scheda articolo)
 
 - **Richiesta del PO (24/12/2026):** «Ora procedi con le maschere (elenco, scheda della distinta, dialogo dei prezzi, scheda articolo).» Livello L, esecutore Fable 5.2. Gestionale `KeepStoreRepo` `master` `c5b3b73` (ramo `lavoro-claude`), **non rilasciato**. Nessun file del sito, nessun oggetto del database.
