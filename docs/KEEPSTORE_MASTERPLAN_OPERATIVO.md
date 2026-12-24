@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A — 24/12/2026 — DATABASE (Valore Magazzino: prezzo della scheda per chi non ha fatture)
+
+- **Richiesta del PO (24/12/2026):** «Per i 121 articoli usa il prezzo d'acquisto della scheda». Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR @PR@; script **da eseguire su `taikun`** ([guida](COSTI_ARTICOLI_DB_SCRIPTS.md), sezione 4).
+- **Fatto:** nelle viste `valoremagazzino` e `valoremagazzinotc` un articolo senza riga in `articoli_costi` vale `articoli.PrezzoAcquisto`, letto al momento. Nessun cambio a dati, routine o programma. Scartata la copia del prezzo in `articoli_costi`: la Distinta base avrebbe usato la copia ferma al posto del prezzo corrente.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Accolti: ripiego solo se il costo manca del tutto (uno storno a zero resta a zero), raggruppamento di taglie e colori invariato, proprietario mostrato nel preflight. Scartato con la misura: escludere la vista con taglie. Gate di certezza: PASS.
+- **Prove sul LAB:** `Tools/Test-ValoreMagazzinoDb.ps1` PASS, rosso sulle viste di prima, 5 mutazioni su 5 prese, LAB identico. Magazzino a costi ricalcolati da 100.514,29 a 105.877,69 euro.
+- **Limiti:** 5 articoli senza nessun prezzo restano a zero; Statistica Articoli e Agenti danno ancora costo 0 a chi non ha fatture; finché non si aggiornano i costi usano la scheda anche 175 articoli con fatture. Il prezzo della scheda è scritto a mano: su 1.581 articoli confrontabili 1.324 stanno entro il 20% del costo da fatture.
+
 ## GESTIONALE-PRODUZIONE-1A — 24/12/2026 — DATABASE + GESTIONALE (distinta base, fase 2: produzione e annullo)
 
 - **Richiesta del PO (24/12/2026):** «Sì, parti» alla fase 2 della [distinta base](decisioni/GESTIONALE-DISTINTA-BASE-1A.md#4-fase-2--produzione-e-annullo-fatta-il-24122026-gestionale-produzione-1a). Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR [#1012](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1012); gestionale `KeepStoreRepo` `master` `557ef18`, **non rilasciato**; script **da eseguire su `taikun`** ([guida](PRODUZIONE_DB_SCRIPTS.md)).

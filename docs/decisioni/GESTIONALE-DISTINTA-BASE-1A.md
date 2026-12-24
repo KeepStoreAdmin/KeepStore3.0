@@ -82,7 +82,7 @@ Il calcolo è giusto nell'impostazione, ma ha difetti da correggere in un task a
 
 **Fatto il 24/12/2026 (`GESTIONALE-COSTI-ARTICOLI-1A`, da eseguire su `taikun`):** `AggiornaCostiArticoli` calcola con la regola di `CostomedioAcquistoPeriodo` (media pesata del mese che finisce con l'ultimo acquisto, `DataProtocollo`); costo usato = media; niente costo per chi non ha più acquisti validi; un prodotto con distinta tiene il costo della distinta, rifatto sui costi nuovi nella stessa transazione. Le statistiche non cambiano. «Valore Magazzino» chiede se aggiornare i costi quando non sono di oggi; «Ricalcola i costi» della distinta rifà prima gli acquisti, poi le distinte. [Script](../COSTI_ARTICOLI_DB_SCRIPTS.md).
 
-Resta com'era: la distinta salta i costi minori o uguali a zero e usa il `PrezzoAcquisto`. Finché lo script non è eseguito, dopo «Aggiorna costi» un prodotto con distinta che ha anche fatture d'acquisto torna al costo d'acquisto fino al ricalcolo successivo.
+Resta com'era: la distinta salta i costi minori o uguali a zero e usa il `PrezzoAcquisto`. Dal task `GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A` (24/12/2026) anche Valore Magazzino usa il `PrezzoAcquisto` per gli articoli senza nessun costo calcolato. Finché lo script non è eseguito, dopo «Aggiorna costi» un prodotto con distinta che ha anche fatture d'acquisto torna al costo d'acquisto fino al ricalcolo successivo.
 
 ## 6. Che cosa si è tolto perché da grande impresa
 - scarto;

@@ -29,7 +29,7 @@ Ogni blocco controlla da solo database e utente (confronto esatto) e si ferma se
 ## 3. Limiti dichiarati
 
 - Un prodotto con distinta in Statistica mostra il costo d'acquisto (zero, se non è mai stato comprato) e in Valore Magazzino il costo della distinta. Al 24/12/2026 non ne esiste nessuno.
-- Gli articoli senza fatture d'acquisto restano a costo zero in tutte e due le schermate.
+- Gli articoli senza fatture d'acquisto restano senza costo in `articoli_costi` e a zero nelle statistiche. In Valore Magazzino valgono il prezzo d'acquisto della scheda dopo lo script della sezione 4.
 - La routine rifiuta di partire dentro un salvataggio aperto (errore 1568) e aspetta al massimo 10 secondi un altro calcolo (`KEEPSTORE_COSTI_OCCUPATI_RIPROVARE`). Se qualcosa va storto non scrive niente.
 
 ## 20261224_COSTI_ARTICOLI_1A_preflight.sql
@@ -421,4 +421,190 @@ SET @ks_stato = NULL;
 SET @ks_modo = NULL;
 SET @ks_sql_mode_prima = NULL;
 SET @KeepStoreConfirmCostiArticoliRollback = NULL;
+```
+
+## 4. Articoli in magazzino senza fatture: prezzo della scheda (GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A)
+
+Decisione del PO (24/12/2026): «Per i 121 articoli usa il prezzo d'acquisto della scheda». Le due viste di Valore Magazzino (`valoremagazzino`, `valoremagazzinotc`) danno a chi **non ha nessun costo calcolato** il «Prezzo acquisto» della scheda articolo. Il prezzo si legge al momento, senza copie: se cambia in scheda, il valore cambia; quando arriva la prima fattura e si aggiornano i costi, vince il costo a 1 mese. Non cambiano dati, routine o programma.
+
+**Stato:** provato sul LAB con `Tools/Test-ValoreMagazzinoDb.ps1`. **Da eseguire su `taikun` a cura del PO**, dopo i blocchi `COSTI_ARTICOLI_1A`.
+
+| Sul LAB (copia del 23/12/2026) | Prima | Dopo |
+|---|---|---|
+| Articoli in magazzino senza fatture | 121 a zero | 116 col prezzo della scheda, 5 a zero (nessun prezzo) |
+| Valore del magazzino, costi ricalcolati | 100.514,29 | 105.877,69 |
+
+**Come si riconoscono nella schermata:** «Costo medio» e «Ultimo costo» a zero, data del calcolo vuota, costo di valorizzazione pieno.
+
+**Come si esegue:** come alla sezione 2, collegati come `ks_taikun`: **preflight**, **viste**, **verify**; poi «Valore Magazzino» e «Aggiorna». Ogni blocco si ferma se database, utente o testo delle viste non sono quelli attesi; se ci si ferma a metà si rilancia. Il **rollback** rimette le viste di prima e chiede `SET @KeepStoreConfirmValoreMagazzinoRollback = 1;`.
+
+**Limiti.** Finché i costi non vengono aggiornati, anche gli articoli con fatture ma senza costo calcolato (175 sulla copia) usano il prezzo della scheda. Un articolo comprato e poi stornato del tutto resta a zero. Il prezzo della scheda è quello scritto a mano: il programma non può sapere se è vecchio.
+
+## 20261224_VALORE_MAGAZZINO_1A_preflight.sql
+
+```sql
+-- GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A (preflight, SOLA LETTURA). Esito atteso: VALORE_MAGAZZINO_DB_PREFLIGHT_OK.
+-- Con STOP o con un errore KEEPSTORE_STOP: fermarsi e mandare a Claude le tabelle mostrate.
+
+-- PARAMETRI: database e account con cui si esegue (regola del 30/11/2026: solo taikun, solo ks_taikun, mai ADMINROOT).
+-- Collegati in SQLyog con l'utente ks_taikun: lo script NON puo cambiare utente. Se utente o database sono diversi (confronto esatto) si ferma.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SELECT DATABASE() AS BaseDati, CURRENT_USER() AS AccountCheEsegue, VERSION() AS Versione, IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY), 1, 0) AS DatabaseOk, IF(CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 1, 0) AS AccountOk;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'CREATE VIEW', 'SHOW VIEW', 'DROP'));
+-- le viste di partenza devono essere quelle lette da taikun il 23/12/2026 (o quelle nuove, se il blocco e gia stato eseguito)
+SET @ks_vm = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('1b4f95e6fc94d51775c7e765ed0ec171a7a7e57f2105bfd97b061c9a9289c571' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('340264656f927d8ff79cb238702ec879ca7c2eb6ba105892aea8a21efc2d7f7f' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzino');
+SET @ks_vt = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('ef6d5ae56b6ae9ac04432454e862e4ad31a2147a988eda023e5a91c932fae559' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('33edbea07b4b3077423cfe7005e12ea9afaed3c8f313079c64b31ae4ef57bc55' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzinotc');
+SET @ks_pre = IF(@ks_priv = 4 AND @ks_vm IN ('VECCHIA', 'NUOVA') AND @ks_vt IN ('VECCHIA', 'NUOVA'), 1, 0);
+SELECT @ks_priv AS Permessi_su_4, @ks_vm AS VistaValoreMagazzino, @ks_vt AS VistaTaglieColori;
+SELECT v.TABLE_NAME AS Vista, v.DEFINER AS Proprietario, v.SECURITY_TYPE AS Sicurezza FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME IN ('valoremagazzino', 'valoremagazzinotc');
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT COUNT(*) AS ArticoliInMagazzino, SUM(c.ArticoliId IS NULL AND a.PrezzoAcquisto > 0) AS SenzaCostoConPrezzoInScheda, ROUND(SUM(IF(c.ArticoliId IS NULL AND a.PrezzoAcquisto > 0, g.Giacenza * a.PrezzoAcquisto, 0)), 2) AS ValoreDaScheda, SUM(c.ArticoliId IS NULL AND COALESCE(a.PrezzoAcquisto, 0) <= 0) AS SenzaCostoESenzaPrezzo, (SELECT ROUND(SUM(m.TotaleMagazzino), 2) FROM valoremagazzino m WHERE m.Abilitato = 1) AS ValoreMostratoDallaSchermata FROM articoli a JOIN articoli_giacenze g ON g.ArticoliId = a.id LEFT JOIN articoli_costi c ON c.ArticoliId = a.id WHERE g.Giacenza > 0 AND a.Abilitato = 1', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1, 'VALORE_MAGAZZINO_DB_PREFLIGHT_OK', 'STOP: precondizioni non soddisfatte') AS Esito, @ks_vm AS VistaValoreMagazzino, @ks_vt AS VistaTaglieColori;
+SET @ks_s = NULL;
+SET @ks_pre = NULL;
+SET @ks_priv = NULL;
+SET @ks_grantee = NULL;
+SET @ks_vm = NULL;
+SET @ks_vt = NULL;
+```
+
+## 20261224_VALORE_MAGAZZINO_1A_viste.sql
+
+```sql
+-- GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A (viste): gli articoli in magazzino senza costo valgono il prezzo di acquisto della scheda, come nella Distinta base.
+-- Cambia solo le due viste di Valore Magazzino; nessun dato. Ripetibile. Esito atteso: VALORE_MAGAZZINO_DB_VISTE_OK.
+
+-- PARAMETRI: database e account con cui si esegue (regola del 30/11/2026: solo taikun, solo ks_taikun, mai ADMINROOT).
+-- Collegati in SQLyog con l'utente ks_taikun: lo script NON puo cambiare utente. Se utente o database sono diversi (confronto esatto) si ferma.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'CREATE VIEW', 'SHOW VIEW', 'DROP'));
+-- le viste di partenza devono essere quelle lette da taikun il 23/12/2026 (o quelle nuove, se il blocco e gia stato eseguito)
+SET @ks_vm = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('1b4f95e6fc94d51775c7e765ed0ec171a7a7e57f2105bfd97b061c9a9289c571' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('340264656f927d8ff79cb238702ec879ca7c2eb6ba105892aea8a21efc2d7f7f' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzino');
+SET @ks_vt = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('ef6d5ae56b6ae9ac04432454e862e4ad31a2147a988eda023e5a91c932fae559' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('33edbea07b4b3077423cfe7005e12ea9afaed3c8f313079c64b31ae4ef57bc55' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzinotc');
+SET @ks_pre = IF(@ks_priv = 4 AND @ks_vm IN ('VECCHIA', 'NUOVA') AND @ks_vt IN ('VECCHIA', 'NUOVA'), 1, 0);
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, 'SELECT ''PRECONDIZIONI_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_PRECONDIZIONI_NON_SODDISFATTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, 'CREATE OR REPLACE VIEW valoremagazzino AS SELECT a.Codice AS Codice, a.Ean AS Ean, a.Descrizione1 AS Descrizione1, a.Abilitato AS Abilitato, a.MarcheId AS Marcheid, a.SettoriId AS Settoriid, a.CategorieId AS CategorieId, a.TipologieId AS Tipologieid, a.GruppiId AS GruppiId, a.SottoGruppiId AS SottogruppiId, g.Giacenza AS Giacenza, IFNULL(c.CostoMedio, 0) AS CostoMedio, IFNULL(c.UltimoCosto, 0) AS UltimoCosto, IFNULL(c.CostoValorizzazione, IF(a.PrezzoAcquisto > 0, ROUND(CAST(a.PrezzoAcquisto AS DECIMAL(20,8)), 5), 0)) AS CostoValorizzazione, c.DataCalcolo AS DataCalcolo, CASE WHEN g.Giacenza * IFNULL(c.CostoValorizzazione, IF(a.PrezzoAcquisto > 0, ROUND(CAST(a.PrezzoAcquisto AS DECIMAL(20,8)), 5), 0)) <= 0 THEN 0 ELSE g.Giacenza * IFNULL(c.CostoValorizzazione, IF(a.PrezzoAcquisto > 0, ROUND(CAST(a.PrezzoAcquisto AS DECIMAL(20,8)), 5), 0)) END AS TotaleMagazzino FROM articoli a JOIN articoli_giacenze g ON g.ArticoliId = a.id LEFT JOIN articoli_costi c ON c.ArticoliId = a.id WHERE g.Giacenza > 0', 'SELECT * FROM information_schema.KEEPSTORE_STOP_PRECONDIZIONI_NON_SODDISFATTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, 'CREATE OR REPLACE VIEW valoremagazzinotc AS SELECT v.Sku AS Codice, v.Barcode AS Ean, a.Descrizione1 AS Descrizione1, a.Abilitato AS Abilitato, a.MarcheId AS Marcheid, a.SettoriId AS Settoriid, a.CategorieId AS CategorieId, a.TipologieId AS Tipologieid, a.GruppiId AS GruppiId, a.SottoGruppiId AS SottogruppiId, SUM(v.Giacenza) AS Giacenza, IFNULL(c.CostoMedio, 0) AS CostoMedio, IFNULL(c.UltimoCosto, 0) AS UltimoCosto, IFNULL(c.CostoValorizzazione, IF(MAX(a.PrezzoAcquisto) > 0, ROUND(CAST(MAX(a.PrezzoAcquisto) AS DECIMAL(20,8)), 5), 0)) AS CostoValorizzazione, c.DataCalcolo AS DataCalcolo, CASE WHEN SUM(v.Giacenza) * IFNULL(c.CostoValorizzazione, IF(MAX(a.PrezzoAcquisto) > 0, ROUND(CAST(MAX(a.PrezzoAcquisto) AS DECIMAL(20,8)), 5), 0)) <= 0 THEN 0 ELSE SUM(v.Giacenza) * IFNULL(c.CostoValorizzazione, IF(MAX(a.PrezzoAcquisto) > 0, ROUND(CAST(MAX(a.PrezzoAcquisto) AS DECIMAL(20,8)), 5), 0)) END AS TotaleMagazzino FROM articoli a LEFT JOIN articoli_giacenze g ON a.id = g.ArticoliId LEFT JOIN articoli_costi c ON a.id = c.ArticoliId LEFT JOIN varticoli_tagliacolore_giacenza v ON a.id = v.ArticoliId WHERE g.MagazziniId = 1 GROUP BY v.Sku, v.Barcode, a.Descrizione1, a.Abilitato, a.MarcheId, a.SettoriId, a.CategorieId, a.TipologieId, a.GruppiId, a.SottoGruppiId, c.CostoMedio, c.UltimoCosto, c.CostoValorizzazione, c.DataCalcolo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_PRECONDIZIONI_NON_SODDISFATTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'CREATE VIEW', 'SHOW VIEW', 'DROP'));
+-- le viste di partenza devono essere quelle lette da taikun il 23/12/2026 (o quelle nuove, se il blocco e gia stato eseguito)
+SET @ks_vm = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('1b4f95e6fc94d51775c7e765ed0ec171a7a7e57f2105bfd97b061c9a9289c571' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('340264656f927d8ff79cb238702ec879ca7c2eb6ba105892aea8a21efc2d7f7f' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzino');
+SET @ks_vt = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('ef6d5ae56b6ae9ac04432454e862e4ad31a2147a988eda023e5a91c932fae559' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('33edbea07b4b3077423cfe7005e12ea9afaed3c8f313079c64b31ae4ef57bc55' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzinotc');
+SET @ks_pre = IF(@ks_priv = 4 AND @ks_vm IN ('VECCHIA', 'NUOVA') AND @ks_vt IN ('VECCHIA', 'NUOVA'), 1, 0);
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT COUNT(*) AS ArticoliInMagazzino, SUM(c.ArticoliId IS NULL AND a.PrezzoAcquisto > 0) AS SenzaCostoConPrezzoInScheda, ROUND(SUM(IF(c.ArticoliId IS NULL AND a.PrezzoAcquisto > 0, g.Giacenza * a.PrezzoAcquisto, 0)), 2) AS ValoreDaScheda, SUM(c.ArticoliId IS NULL AND COALESCE(a.PrezzoAcquisto, 0) <= 0) AS SenzaCostoESenzaPrezzo, (SELECT ROUND(SUM(m.TotaleMagazzino), 2) FROM valoremagazzino m WHERE m.Abilitato = 1) AS ValoreMostratoDallaSchermata FROM articoli a JOIN articoli_giacenze g ON g.ArticoliId = a.id LEFT JOIN articoli_costi c ON c.ArticoliId = a.id WHERE g.Giacenza > 0 AND a.Abilitato = 1', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_vm = 'NUOVA' AND @ks_vt = 'NUOVA', 'VALORE_MAGAZZINO_DB_VISTE_OK', 'STOP: viste non aggiornate') AS Esito, @ks_vm AS VistaValoreMagazzino, @ks_vt AS VistaTaglieColori;
+SET @ks_s = NULL;
+SET @ks_pre = NULL;
+SET @ks_priv = NULL;
+SET @ks_grantee = NULL;
+SET @ks_vm = NULL;
+SET @ks_vt = NULL;
+```
+
+## 20261224_VALORE_MAGAZZINO_1A_verify.sql
+
+```sql
+-- GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A (verify, SOLA LETTURA). Esito atteso: VALORE_MAGAZZINO_DB_VERIFY_OK.
+
+-- PARAMETRI: database e account con cui si esegue (regola del 30/11/2026: solo taikun, solo ks_taikun, mai ADMINROOT).
+-- Collegati in SQLyog con l'utente ks_taikun: lo script NON puo cambiare utente. Se utente o database sono diversi (confronto esatto) si ferma.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'CREATE VIEW', 'SHOW VIEW', 'DROP'));
+-- le viste di partenza devono essere quelle lette da taikun il 23/12/2026 (o quelle nuove, se il blocco e gia stato eseguito)
+SET @ks_vm = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('1b4f95e6fc94d51775c7e765ed0ec171a7a7e57f2105bfd97b061c9a9289c571' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('340264656f927d8ff79cb238702ec879ca7c2eb6ba105892aea8a21efc2d7f7f' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzino');
+SET @ks_vt = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('ef6d5ae56b6ae9ac04432454e862e4ad31a2147a988eda023e5a91c932fae559' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('33edbea07b4b3077423cfe7005e12ea9afaed3c8f313079c64b31ae4ef57bc55' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzinotc');
+SET @ks_pre = IF(@ks_priv = 4 AND @ks_vm IN ('VECCHIA', 'NUOVA') AND @ks_vt IN ('VECCHIA', 'NUOVA'), 1, 0);
+SELECT @ks_priv AS Permessi_su_4, @ks_vm AS VistaValoreMagazzino, @ks_vt AS VistaTaglieColori;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT COUNT(*) AS ArticoliInMagazzino, SUM(c.ArticoliId IS NULL AND a.PrezzoAcquisto > 0) AS SenzaCostoConPrezzoInScheda, ROUND(SUM(IF(c.ArticoliId IS NULL AND a.PrezzoAcquisto > 0, g.Giacenza * a.PrezzoAcquisto, 0)), 2) AS ValoreDaScheda, SUM(c.ArticoliId IS NULL AND COALESCE(a.PrezzoAcquisto, 0) <= 0) AS SenzaCostoESenzaPrezzo, (SELECT ROUND(SUM(m.TotaleMagazzino), 2) FROM valoremagazzino m WHERE m.Abilitato = 1) AS ValoreMostratoDallaSchermata FROM articoli a JOIN articoli_giacenze g ON g.ArticoliId = a.id LEFT JOIN articoli_costi c ON c.ArticoliId = a.id WHERE g.Giacenza > 0 AND a.Abilitato = 1', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_vm = 'NUOVA' AND @ks_vt = 'NUOVA', 'VALORE_MAGAZZINO_DB_VERIFY_OK', 'STOP: viste non aggiornate') AS Esito, @ks_vm AS VistaValoreMagazzino, @ks_vt AS VistaTaglieColori;
+SET @ks_s = NULL;
+SET @ks_pre = NULL;
+SET @ks_priv = NULL;
+SET @ks_grantee = NULL;
+SET @ks_vm = NULL;
+SET @ks_vt = NULL;
+```
+
+## 20261224_VALORE_MAGAZZINO_1A_rollback.sql
+
+```sql
+-- GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A (rollback): rimette le due viste com erano. Serve la conferma, eseguita prima nella stessa sessione:
+--   SET @KeepStoreConfirmValoreMagazzinoRollback = 1;
+-- Esito atteso: VALORE_MAGAZZINO_DB_ROLLBACK_OK.
+
+-- PARAMETRI: database e account con cui si esegue (regola del 30/11/2026: solo taikun, solo ks_taikun, mai ADMINROOT).
+-- Collegati in SQLyog con l'utente ks_taikun: lo script NON puo cambiare utente. Se utente o database sono diversi (confronto esatto) si ferma.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 'SELECT ''DATABASE_E_ACCOUNT_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(COALESCE(@KeepStoreConfirmValoreMagazzinoRollback, 0) = 1, 'SELECT ''CONFERMA_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_CONFERMA_MANCANTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'CREATE VIEW', 'SHOW VIEW', 'DROP'));
+-- le viste di partenza devono essere quelle lette da taikun il 23/12/2026 (o quelle nuove, se il blocco e gia stato eseguito)
+SET @ks_vm = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('1b4f95e6fc94d51775c7e765ed0ec171a7a7e57f2105bfd97b061c9a9289c571' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('340264656f927d8ff79cb238702ec879ca7c2eb6ba105892aea8a21efc2d7f7f' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzino');
+SET @ks_vt = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('ef6d5ae56b6ae9ac04432454e862e4ad31a2147a988eda023e5a91c932fae559' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('33edbea07b4b3077423cfe7005e12ea9afaed3c8f313079c64b31ae4ef57bc55' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzinotc');
+SET @ks_pre = IF(@ks_priv = 4 AND @ks_vm IN ('VECCHIA', 'NUOVA') AND @ks_vt IN ('VECCHIA', 'NUOVA'), 1, 0);
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(COALESCE(@KeepStoreConfirmValoreMagazzinoRollback, 0) = 1, IF(@ks_pre = 1, 'CREATE OR REPLACE VIEW valoremagazzino AS select `a`.`Codice` AS `Codice`,`a`.`Ean` AS `Ean`,`a`.`Descrizione1` AS `Descrizione1`,`a`.`Abilitato` AS `Abilitato`,`a`.`MarcheId` AS `Marcheid`,`a`.`SettoriId` AS `Settoriid`,`a`.`CategorieId` AS `CategorieId`,`a`.`TipologieId` AS `Tipologieid`,`a`.`GruppiId` AS `GruppiId`,`a`.`SottoGruppiId` AS `SottogruppiId`,`g`.`Giacenza` AS `Giacenza`,ifnull(`c`.`CostoMedio`,0) AS `CostoMedio`,ifnull(`c`.`UltimoCosto`,0) AS `UltimoCosto`,ifnull(`c`.`CostoValorizzazione`,0) AS `CostoValorizzazione`,`c`.`DataCalcolo` AS `DataCalcolo`,(case when ((`g`.`Giacenza` * ifnull(`c`.`CostoValorizzazione`,0)) <= 0) then 0 else (`g`.`Giacenza` * ifnull(`c`.`CostoValorizzazione`,0)) end) AS `TotaleMagazzino` from ((`articoli` `a` join `articoli_giacenze` `g` on((`g`.`ArticoliId` = `a`.`id`))) left join `articoli_costi` `c` on((`c`.`ArticoliId` = `a`.`id`))) where (`g`.`Giacenza` > 0)', 'SELECT * FROM information_schema.KEEPSTORE_STOP_PRECONDIZIONI_NON_SODDISFATTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_CONFERMA_MANCANTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(COALESCE(@KeepStoreConfirmValoreMagazzinoRollback, 0) = 1, IF(@ks_pre = 1, 'CREATE OR REPLACE VIEW valoremagazzinotc AS select `vtg`.`Sku` AS `Codice`,`vtg`.`Barcode` AS `Ean`,`articoli`.`Descrizione1` AS `Descrizione1`,`articoli`.`Abilitato` AS `Abilitato`,`articoli`.`MarcheId` AS `Marcheid`,`articoli`.`SettoriId` AS `Settoriid`,`articoli`.`CategorieId` AS `CategorieId`,`articoli`.`TipologieId` AS `Tipologieid`,`articoli`.`GruppiId` AS `GruppiId`,`articoli`.`SottoGruppiId` AS `SottogruppiId`,sum(`vtg`.`Giacenza`) AS `Giacenza`,ifnull(`c`.`CostoMedio`,0) AS `CostoMedio`,ifnull(`c`.`UltimoCosto`,0) AS `UltimoCosto`,ifnull(`c`.`CostoValorizzazione`,0) AS `CostoValorizzazione`,`c`.`DataCalcolo` AS `DataCalcolo`,(case when ((sum(`vtg`.`Giacenza`) * ifnull(`c`.`CostoValorizzazione`,0)) <= 0) then 0 else (sum(`vtg`.`Giacenza`) * ifnull(`c`.`CostoValorizzazione`,0)) end) AS `TotaleMagazzino` from (((`articoli` left join `articoli_giacenze` on((`articoli`.`id` = `articoli_giacenze`.`ArticoliId`))) left join `articoli_costi` `c` on((`articoli`.`id` = `c`.`ArticoliId`))) left join `varticoli_tagliacolore_giacenza` `vtg` on((`articoli`.`id` = `vtg`.`ArticoliId`))) where (`articoli_giacenze`.`MagazziniId` = 1) group by `vtg`.`Sku`,`vtg`.`Barcode`,`articoli`.`Descrizione1`,`articoli`.`Abilitato`,`articoli`.`MarcheId`,`articoli`.`SettoriId`,`articoli`.`CategorieId`,`articoli`.`TipologieId`,`articoli`.`GruppiId`,`articoli`.`SottoGruppiId`,`c`.`CostoMedio`,`c`.`UltimoCosto`,`c`.`CostoValorizzazione`,`c`.`DataCalcolo`', 'SELECT * FROM information_schema.KEEPSTORE_STOP_PRECONDIZIONI_NON_SODDISFATTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_CONFERMA_MANCANTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'CREATE VIEW', 'SHOW VIEW', 'DROP'));
+-- le viste di partenza devono essere quelle lette da taikun il 23/12/2026 (o quelle nuove, se il blocco e gia stato eseguito)
+SET @ks_vm = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('1b4f95e6fc94d51775c7e765ed0ec171a7a7e57f2105bfd97b061c9a9289c571' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('340264656f927d8ff79cb238702ec879ca7c2eb6ba105892aea8a21efc2d7f7f' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzino');
+SET @ks_vt = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(COALESCE(v.VIEW_DEFINITION, '')) = '' THEN 'NON_LEGGIBILE' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('ef6d5ae56b6ae9ac04432454e862e4ad31a2147a988eda023e5a91c932fae559' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(LOWER(REGEXP_REPLACE(REPLACE(CONVERT(v.VIEW_DEFINITION USING utf8mb4), CONCAT('`', DATABASE(), '`.'), ''), '[[:space:]]+', '')), 256)) = CONVERT('33edbea07b4b3077423cfe7005e12ea9afaed3c8f313079c64b31ae4ef57bc55' USING utf8mb4) THEN 'NUOVA' ELSE 'DIVERSA' END FROM information_schema.VIEWS v WHERE v.TABLE_SCHEMA = DATABASE() AND v.TABLE_NAME = 'valoremagazzinotc');
+SET @ks_pre = IF(@ks_priv = 4 AND @ks_vm IN ('VECCHIA', 'NUOVA') AND @ks_vt IN ('VECCHIA', 'NUOVA'), 1, 0);
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_vm = 'VECCHIA' AND @ks_vt = 'VECCHIA', 'VALORE_MAGAZZINO_DB_ROLLBACK_OK', 'STOP: viste non ripristinate') AS Esito, @ks_vm AS VistaValoreMagazzino, @ks_vt AS VistaTaglieColori;
+SET @ks_s = NULL;
+SET @ks_pre = NULL;
+SET @ks_priv = NULL;
+SET @ks_grantee = NULL;
+SET @ks_vm = NULL;
+SET @ks_vt = NULL;
+SET @KeepStoreConfirmValoreMagazzinoRollback = NULL;
 ```
