@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## CART-ADD-FETCH-HEADER-1A — 25/12/2026 — RUNTIME (niente pagina d'errore dopo l'aggiunta al carrello)
+
+- **Origine:** trovato il 24/12/2026 durante `VARIANT-PURCHASE-1A`. Livello L (carrello), ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6 (Fable 5.2 non impostato nella chat). PR [#1049](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1049).
+- **Causa:** `cart_add.aspx.vb:408`, `Convert.ToString` di un'intestazione assente è Nothing e `.Trim()` va in errore, dopo la scrittura del carrello e prima del ritorno alla pagina. Colpiva i browser che non inviano `Sec-Fetch-Mode` (Safari non recenti): articolo aggiunto, pagina d'errore.
+- **Fatto:** una riga, l'assenza vale come navigazione normale. `cart_state_async.aspx.vb` non ha il difetto (solo `String.Equals`) e non è toccato.
+- **Prove sul LAB:** `Tools/Test-CartAddFetchHeader.ps1` con intestazione assente, `navigate` e `cors`: rosso sulla stable nei soli casi con intestazione assente, poi 28 su 28 con 4 mutazioni su 4; la stessa richiesta ripetuta non aggiunge un secondo pezzo.
+- **Revisioni:** accolti ritorno esatto anche nella ripetizione, mutazione che toglie la chiusura dell'intento, ogni mutazione presa solo dai suoi controlli, titolo e pezzi del messaggio. Scartato: provare altri valori dell'intestazione (codice non cambiato). Gate di certezza: PASS.
+- **Limiti:** browser vecchio simulato con curl, non provato su un Safari vero. Su questi browser, dopo «+» o «-» nel carrello laterale, il messaggio (e sulla scheda il carrello laterale) può comparire alla pagina successiva entro 2 minuti, con la quantità vera. Non corretto: riga 48, stessa forma, solo con richieste costruite a mano senza `operation` e prima di scrivere nel carrello.
+
 ## DOCUMENT-DETAIL-MOBILE-1A — 25/12/2026 — RUNTIME (righe del documento leggibili sul telefono)
 
 - **Origine:** visto sul LAB il 24/12/2026 dopo `VARIANT-LABELS-1B`. Livello S (solo CSS, una classe e tre etichette), ChatGPT Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1047](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1047).
