@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$SkipLab, [switch]$SkipMutants, [string]$DocPath = '', [switch]$LabAnyway, [string]$SitePath = '', [string]$GestionaleBin = '')
 
-# GESTIONALE-UTENTI-DB-1B. Database dell'anagrafica internazionale di clienti e fornitori SENZA tabelle nuove: tre colonne in
+# GESTIONALE-UTENTI-DB-1B, corretto da GESTIONALE-UTENTI-DB-1C. Database dell'anagrafica internazionale di clienti e fornitori SENZA tabelle nuove: tre colonne in
 # coda alle tabelle esistenti (utenti.Lingua, utenti.Eori, utentiindirizzi.Sospesa), sei colonne allargate (partita IVA 20,
 # CAP delle sedi 10, zona 100, IBAN 34), dieci routine (le nove di salvataggio piu utente) con i parametri delle colonne nuove
 # nella stessa posizione delle colonne, perche il gestionale installato passa i valori nell'ordine delle colonne.
@@ -11,6 +11,9 @@ param([switch]$SkipLab, [switch]$SkipMutants, [string]$DocPath = '', [switch]$La
 #     (registro riscritto come all'avvio, registro vecchio, stato a meta); la registrazione del sito con i parametri letti dal
 #     sorgente (Tools/UtentiInternazionaliSitoHarness.vb) sulle routine di oggi e su quelle nuove; misure nuove e oltre misura;
 #     ripresa a meta, oggetti estranei, rollback rifiutato e rollback con conferma identico alla partenza.
+#     1C: ogni routine deve restare nel modo SQL che ha su taikun (le due dei documenti rigorose, le altre otto no). Il LAB,
+#     caricato dal backup, le ha tutte nello stesso modo: la prova legge le dieci routine dal LAB, mette le due dei documenti
+#     nel modo di taikun, esegue il ciclo e alla fine rimette le dieci routine lette (ripristino che non usa il documento in prova).
 #     Le prove di salvataggio stanno in transazioni annullate. Se il LAB ha gia lo schema applicato il ciclo forward/rollback si
 #     salta. Il LAB e condiviso: si cercano solo le righe di questa prova.
 # -DocPath, -SitePath e -LabAnyway servono alle mutazioni eseguite sul LAB (documento o sorgente alternativi).
@@ -35,10 +38,21 @@ $lockOk = 'SET @ks_s = IF(' + $guard + ', ' + $rw
 $lockPre = 'SET @ks_s = IF(' + $guard + ' AND @ks_pre = 1, ' + $rw
 $lockConf = 'SET @ks_s = IF(' + $guard + ' AND ' + $conf + ', ' + $rw
 $lockConfPre = 'SET @ks_s = IF(' + $guard + ' AND ' + $conf + ' AND @ks_pre = 1, ' + $rw
+$confFold = "SET @ks_conf = IF(COALESCE(@KeepStoreConfirmUtentiInternazionaliRilascio, 0) = 1, 1, 0);`nSET @ks_pre = IF(@ks_pre = 1 AND @ks_conf = 1, 1, 0);`n"
 $names = @('preflight', 'forward', 'routine', 'verify', 'rollback')
 $ten = @('ControllaUtente', 'Newutenti', 'Modutenti', 'Newutentiindirizzi', 'Modutentiindirizzi', 'Newutenticontabili', 'Modutenticontabili', 'Newdocumenti', 'Moddocumenti', 'utente')
 $tenRx = ($ten -join '|')
 $cs = ' CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci'
+# modo SQL di ogni routine su taikun (preflight del 24/12/2026): dentro il corpo vale il modo con cui la routine e stata creata
+$modeLax = 'NO_AUTO_VALUE_ON_ZERO'
+$modeStrict = 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'
+function Get-Mode([string]$n) { if ($n -ceq 'Newdocumenti' -or $n -ceq 'Moddocumenti') { return $modeStrict } else { return $modeLax } }
+function Test-Modes([string]$t, [int]$extra) {
+    # ogni routine: SET del SUO modo, poi DROP, poi CREATE; nessun altro SET del modo oltre a quelli previsti
+    if ([regex]::Matches($t, "(?m)^SET SESSION sql_mode = '").Count -ne (10 + $extra)) { return $false }
+    foreach ($n in $ten) { if (-not $t.Contains("SET SESSION sql_mode = '" + (Get-Mode $n) + "';`nDROP PROCEDURE IF EXISTS " + $n + ";`nDELIMITER `$`$`nCREATE PROCEDURE " + $n + '(')) { return $false } }
+    return $true
+}
 # colonne allargate: tabella, colonna, misura di prima, misura nuova, coda della definizione nel testo SQL, clausola dell'ALTER in avanti
 $cols = @(@('utenti', 'Piva', 12, 20, ' NULL DEFAULT NULL', ', ALGORITHM=INPLACE, LOCK=NONE'), @('documenti', 'Piva', 11, 20, ' NULL DEFAULT NULL', ', ALGORITHM=INPLACE, LOCK=NONE'),
     @('utenticontabili', 'Iban', 27, 34, ' NULL DEFAULT NULL', ', ALGORITHM=INPLACE, LOCK=NONE'), @('utentiindirizzi', 'CapA', 7, 10, ' NULL DEFAULT NULL', ', ALGORITHM=INPLACE, LOCK=NONE'),
@@ -53,7 +67,7 @@ $wider = @(@('ControllaUtente', 'pPiva', 11, 20), @('ControllaUtente', 'pCodiceF
 $newPar = @{ 'Newutenti' = @('parRetVal', @('parLingua varchar(5)', 'parEori varchar(17)')); 'Modutenti' = @('parId', @('parLingua varchar(5)', 'parEori varchar(17)'));
     'Newutentiindirizzi' = @('parRetVal', @('parSospesa int')); 'Modutentiindirizzi' = @('parId', @('parSospesa int')) }
 function Get-Script([string]$d, [string]$k) {
-    $m = [regex]::Match($d, '(?s)## 20261224_UTENTI_INTERNAZIONALI_DB_1B_' + $k + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
+    $m = [regex]::Match($d, '(?s)## 20261224_UTENTI_INTERNAZIONALI_DB_1C_' + $k + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
     if ($m.Success) { return ($m.Groups[1].Value -replace '\r\n', "`n") } else { return $null }
 }
 function Get-Sha([string]$s) {
@@ -120,7 +134,7 @@ function Test-Static([string]$d, [string]$src, [switch]$Quiet) {
         T ($s.Contains("SET @ks_database_atteso = 'taikun';") -and $s.Contains("SET @ks_account_atteso = 'ks_taikun';") -and $s.Contains("SET @ks_corpi_letti_fino_al = '2026-12-24 00:00:00';")) ('D02 parametri ' + $k)
         T ($s.Contains($guard) -and $s.Contains('KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI')) ('D03 controllo ' + $k)
         $code = (@($s -split "`n" | Where-Object { -not $_.TrimStart().StartsWith('--') }) -join "`n")
-        T (-not ($code -match '(?i)DEFINER|(^|\n)\s*USE\s|\bTRIGGER\b|CREATE TABLE (?!keepstore_prova_utenti )')) ('D04 niente DEFINER, USE, trigger, tabelle nuove ' + $k)
+        T (-not ($code -match '(?i)CREATE\s+DEFINER|\bDEFINER\s*=\s*[`''"]|SQL\s+SECURITY|(^|\n)\s*USE\s|\bTRIGGER\b|CREATE TABLE (?!keepstore_prova_utenti )')) ('D04 niente DEFINER ne SQL SECURITY nella creazione, niente USE, trigger, tabelle nuove ' + $k)
         T (-not ($s -match '[^\x00-\x7F]') -and -not ($s -match '[ \t]+\n') -and -not $s.Contains("`t")) ('D05 solo ASCII, niente tabulazioni ne spazi finali ' + $k)
         $states[$k] = Get-StateBlock $s
         T ($states[$k].Length -gt 1000) ('D06 blocco dello stato presente ' + $k)
@@ -150,6 +164,11 @@ function Test-Static([string]$d, [string]$src, [switch]$Quiet) {
     T ($st.Contains("'DROP', 'CREATE ROUTINE', 'ALTER ROUTINE'))") -and $st.Contains('@ks_priv = 9 AND') -and $st.Contains('@ks_ord1 = 1 AND @ks_ord2 = 1') -and $st.Contains('@ks_x1 = @ks_a1 AND @ks_x2 = @ks_a2 AND @ks_x3 = @ks_a3') -and $st.Contains('(@ks_rp = 10 OR (' + $allNew + ')) AND @ks_ro + @ks_rn = @ks_rp') -and $st.Contains('r.LAST_ALTERED < CAST(@ks_corpi_letti_fino_al AS DATETIME)') -and
        ($st -match "SET @ks_ord1 = IF\(\(SELECT SHA2\(GROUP_CONCAT\(LOWER\(c\.COLUMN_NAME\) ORDER BY c\.ORDINAL_POSITION SEPARATOR ','\), 256\) FROM information_schema\.COLUMNS c WHERE c\.TABLE_SCHEMA = DATABASE\(\) AND c\.TABLE_NAME = 'utenti'\) IN \('[0-9a-f]{64}'(, '[0-9a-f]{64}')+\), 1, 0\);") -and
        ($st -match "SET @ks_ord2 = IF\(\(SELECT SHA2\([^\n]*AND c\.TABLE_NAME = 'utentiindirizzi'\) IN \('[0-9a-f]{64}'(, '[0-9a-f]{64}')+\), 1, 0\);")) 'S01 stato: privilegi, ordine delle colonne delle due tabelle, colonne nuove assenti o giuste, routine di partenza o nuove'
+    T ([regex]::Matches($st, [regex]::Escape("SHA2(CONCAT_WS('|', r.SQL_MODE, r.SECURITY_TYPE, (SELECT GROUP_CONCAT(")).Count -eq 3 -and [regex]::Matches($st, 'SHA2\(CONCAT_WS\(').Count -eq 3) 'S02 impronta di ogni routine: modo SQL, tipo di sicurezza, parametri (partenza, corpo non leggibile, nuove)'
+    $pfs = Get-Script $d 'preflight'
+    if ($null -ne $pfs) {
+        T ($pfs.Contains("IF(r.ROUTINE_NAME IN ('Moddocumenti', 'Newdocumenti'), '" + $modeStrict + "', '" + $modeLax + "') AS BINARY), 1, 0) AS ModoOk") -and $pfs.Contains('r.SECURITY_TYPE AS Sicurezza') -and $pfs.Contains("'DIVERSA')) AS Riconosciuta")) 'P01 preflight: per ogni routine dice se modo e sicurezza sono quelli attesi e se e riconosciuta'
+    }
     if ($null -ne $f) {
         $firstTrial = $f.IndexOf("'DROP TABLE IF EXISTS keepstore_prova_utenti'")
         $firstReal = $f.IndexOf("'ALTER TABLE utenti ADD COLUMN Lingua ")
@@ -174,6 +193,8 @@ function Test-Static([string]$d, [string]$src, [switch]$Quiet) {
         }
         T ($modOk -and [regex]::Matches($f, "'ALTER TABLE (?!keepstore_prova_utenti )\w+ MODIFY COLUMN ").Count -eq 6 -and [regex]::Matches($f, "(?m)^SET @ks_s = [^\n]*'ALTER TABLE (?!keepstore_prova_utenti )[^\n]*ALGORITHM=INPLACE, LOCK=NONE'").Count -eq 5) 'F05 sei colonne allargate: definizione completa; Zona senza INPLACE (MySQL la rifiuta, errore 1846)'
         T ($f -match ("IF\(.*@ks_pre = 1 AND " + [regex]::Escape($allNew) + ", 'UTENTI_INTERNAZIONALI_DB_FORWARD_OK'")) 'F06 esito del forward da una verifica'
+        $iConf = $f.IndexOf($confFold)
+        T ($iConf -gt 0 -and $iConf -lt $p1 -and $f.Contains('KEEPSTORE_STOP_CONFERMA_MANCANTE') -and $f -match ("IF\(" + [regex]::Escape($guard) + " AND @ks_conf = 1 AND @ks_pre = 1 AND ")) 'F07 forward: senza la conferma di rilascio la sessione resta in sola lettura e l esito non e OK'
     }
     $newB = @{}; $oldB = @{}
     if ($null -ne $r) { $newB = Get-Blocks $r }
@@ -183,9 +204,9 @@ function Test-Static([string]$d, [string]$src, [switch]$Quiet) {
         $gate = $r.IndexOf('SET @ks_pre = IF(@ks_pre = 1 AND ' + $allNew + ', 1, 0);')
         $p = if ($gate -ge 0) { $r.IndexOf($lockPre + $run, $gate) } else { -1 }
         T ($r.Contains($lockOk + $run) -and $gate -ge 0 -and $p -gt $gate -and $firstDrop -gt $p) 'R01 sessione bloccata prima delle routine, che partono solo a colonne complete'
-        $iMode = $r.IndexOf("SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';")
+        $iSave = $r.IndexOf('SET @ks_sql_mode_prima = @@session.sql_mode;')
         $iBack = $r.IndexOf('SET SESSION sql_mode = @ks_sql_mode_prima;')
-        T ($iMode -gt $p -and $iMode -lt $firstDrop -and $r.IndexOf('SET @ks_sql_mode_prima = @@session.sql_mode;') -lt $iMode -and $iBack -gt $r.LastIndexOf('DELIMITER ;')) 'R02 sql_mode delle routine di oggi fissata prima e rimessa dopo'
+        T ($iSave -gt $p -and $iSave -lt $firstDrop -and $iBack -gt $r.LastIndexOf('DELIMITER ;') -and (Test-Modes $r 0)) 'R02 ogni routine ricreata con il SUO modo SQL (documenti rigoroso, le altre otto come oggi); modo della sessione rimesso dopo'
         T ($newB.Count -eq 10 -and $oldB.Count -eq 10 -and [regex]::Matches($r, '(?m)^DROP PROCEDURE IF EXISTS ').Count -eq 10) 'R03 dieci routine, ognuna con il suo DROP'
         $sigOk = $true; $csOk = $true; $wideOk = $true; $fpOk = $true
         foreach ($n in $ten) {
@@ -204,7 +225,7 @@ function Test-Static([string]$d, [string]$src, [switch]$Quiet) {
             $got = @($pn | ForEach-Object { $_.Mode + ' ' + $_.Name + ' ' + $_.Type })
             if (($got -join ',') -cne (@($exp) -join ',')) { $sigOk = $false }
             foreach ($x in $pn) { if (($x.Type -match '^(varchar|text|char|longtext|mediumtext|tinytext)') -ne $x.Text) { $csOk = $false } }
-            $sn = Get-Sha ('NO_AUTO_VALUE_ON_ZERO|' + (@($pn | ForEach-Object { $_.Mode + ' ' + $_.Name + ' ' + $_.Type + ' ' + $(if ($_.Text) { 'utf8mb4_0900_ai_ci' } else { '-' }) }) -join ','))
+            $sn = Get-Sha ((Get-Mode $n) + '|DEFINER|' + (@($pn | ForEach-Object { $_.Mode + ' ' + $_.Name + ' ' + $_.Type + ' ' + $(if ($_.Text) { 'utf8mb4_0900_ai_ci' } else { '-' }) }) -join ','))
             $bn = Get-Sha ($newB[$n].Body -replace '\s+', '')
             if (-not $st.Contains("'" + $n + '|' + $sn + '|' + $bn + "'")) { $fpOk = $false }
             # di partenza: valgono il corpo letto, quello senza commenti (lo strumento che salva il database puo toglierli) e il corpo non leggibile
@@ -232,6 +253,8 @@ function Test-Static([string]$d, [string]$src, [switch]$Quiet) {
         if ($ordOk) { foreach ($n in $ten) { if ($n -ne 'utente' -and ($newB[$n].At -gt $newB['utente'].At -or $oldB[$n].At -lt $oldB['utente'].At)) { $ordOk = $false } } }
         T $ordOk 'R10 la routine utente (scheda del cliente) cambia per ultima in avanti e per prima nel ritorno indietro'
         T ($r -match ("IF\(.*@ks_pre = 1 AND " + [regex]::Escape($allNew) + " AND @ks_rn = 10, 'UTENTI_INTERNAZIONALI_DB_ROUTINE_OK'")) 'R11 esito delle routine da una verifica'
+        $iConf = $r.IndexOf($confFold)
+        T ($iConf -gt $gate -and $iConf -lt $p -and $r.Contains('KEEPSTORE_STOP_CONFERMA_MANCANTE') -and $r -match ("IF\(" + [regex]::Escape($guard) + " AND @ks_conf = 1 AND @ks_pre = 1 AND ") -and $r.TrimEnd().EndsWith('SET @KeepStoreConfirmUtentiInternazionaliRilascio = NULL;')) 'R12 routine: senza la conferma di rilascio la sessione resta in sola lettura; la conferma si azzera alla fine'
     }
     if ($null -ne $v) {
         T ($v -match ("IF\(.*@ks_pre = 1 AND " + [regex]::Escape($allNew) + " AND @ks_rn = 10, 'UTENTI_INTERNAZIONALI_DB_VERIFY_OK'") -and $v.Contains('RoutineColRegistroAllineato_su_10')) 'V01 verify: colonne, dieci routine nuove, registro del gestionale confrontato'
@@ -251,6 +274,12 @@ function Test-Static([string]$d, [string]$src, [switch]$Quiet) {
             $i++
         }
         T $backOk 'B03 rollback: colonne alle misure di prima in modo rigoroso (errore, mai taglio)'
+        T (Test-Modes $b 1) 'B05 rollback: ogni routine di prima ricreata con il SUO modo SQL'
+        $lastCreate = $b.LastIndexOf('DELIMITER ;')
+        $iRo = $b.IndexOf("SET @ks_ro = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE", [Math]::Max(0, $lastCreate))
+        $iGate = $b.IndexOf('SET @ks_pre = IF(@ks_pre = 1 AND @ks_ro = 10, 1, 0);', [Math]::Max(0, $lastCreate))
+        $iLock = if ($iGate -ge 0) { $b.IndexOf($lockConfPre + $run, $iGate) } else { -1 }
+        T ($lastCreate -gt 0 -and $iRo -gt $lastCreate -and $iGate -gt $iRo -and $iLock -gt $iGate -and $firstAlter -gt $iLock) 'B06 rollback: le colonne si restringono solo se tutte e dieci le routine di prima sono tornate (altrimenti sessione in sola lettura)'
         $i3 = $b.IndexOf("IF(@ks_a3 = 1, 'ALTER TABLE utentiindirizzi DROP COLUMN Sospesa', "); $i2 = $b.IndexOf("IF(@ks_a2 = 1, 'ALTER TABLE utenti DROP COLUMN Eori', "); $i1 = $b.IndexOf("IF(@ks_a1 = 1, 'ALTER TABLE utenti DROP COLUMN Lingua', ")
         T ($i3 -gt $firstDrop -and $i2 -gt $i3 -and $i1 -gt $i2 -and [regex]::Matches($b, ' DROP COLUMN ').Count -eq 3 -and [regex]::Matches($b, '(?m)^Select max\(id\) into parRetVal from (utenti|utenticontabili|utentiindirizzi);$').Count -eq 3 -and $b -match "IF\(.*@ks_x1 = 0 AND @ks_x2 = 0 AND @ks_x3 = 0 AND @ks_ro = 10, 'UTENTI_INTERNAZIONALI_DB_ROLLBACK_OK'") 'B04 rollback: routine di prima, poi colonne nuove tolte solo se sono quelle dello script, esito da una verifica'
     }
@@ -284,10 +313,21 @@ if (-not $SkipMutants -and $staticFails.Count -eq 0) {
         @{ Id = 'M11 Zona allargata con INPLACE'; Old = ('MODIFY COLUMN Zona varchar(100)' + $cs + " NULL DEFAULT ''''', "); New = ('MODIFY COLUMN Zona varchar(100)' + $cs + " NULL DEFAULT '''', ALGORITHM=INPLACE, LOCK=NONE', ") },
         @{ Id = 'M12 la scheda del cliente cambiata per prima'; Old = 'DROP PROCEDURE IF EXISTS ControllaUtente;'; New = "DROP PROCEDURE IF EXISTS utente;`r`nDELIMITER `$`$`r`nCREATE PROCEDURE utente(IN idUtente int)`r`nBEGIN`r`nSELECT 1;`r`nEND`$`$`r`nDELIMITER ;`r`nDROP PROCEDURE IF EXISTS ControllaUtente;" }
     )
+    $mutants += @(
+        @{ Id = 'M16 documenti ricreati col modo delle altre routine'; Old = ("SET SESSION sql_mode = '" + $modeStrict + "';`r`nDROP PROCEDURE IF EXISTS Newdocumenti;"); New = ("SET SESSION sql_mode = '" + $modeLax + "';`r`nDROP PROCEDURE IF EXISTS Newdocumenti;") },
+        @{ Id = 'M17 modo non impostato davanti a una routine'; Old = ("SET SESSION sql_mode = '" + $modeLax + "';`r`nDROP PROCEDURE IF EXISTS Modutenti;"); New = 'DROP PROCEDURE IF EXISTS Modutenti;' },
+        @{ Id = 'M18 modo dei documenti perso nel ritorno indietro'; From = '_rollback.sql'; Old = ("SET SESSION sql_mode = '" + $modeStrict + "';`r`nDROP PROCEDURE IF EXISTS Moddocumenti;"); New = ("SET SESSION sql_mode = '" + $modeLax + "';`r`nDROP PROCEDURE IF EXISTS Moddocumenti;") },
+        @{ Id = 'M19 ritorno indietro che restringe le colonne senza guardare le routine'; Old = "SET @ks_pre = IF(@ks_pre = 1 AND @ks_ro = 10, 1, 0);`r`n"; New = '' },
+        @{ Id = 'M20 impronta senza il modo SQL'; Old = "SHA2(CONCAT_WS('|', r.SQL_MODE, r.SECURITY_TYPE, "; New = "SHA2(CONCAT_WS('|', r.SECURITY_TYPE, " },
+        @{ Id = 'M22 forward senza la conferma di rilascio'; Old = "SET @ks_pre = IF(@ks_pre = 1 AND @ks_conf = 1, 1, 0);`r`n"; New = '' },
+        @{ Id = 'M23 routine senza la conferma di rilascio'; From = '_routine.sql'; Old = "SET @ks_pre = IF(@ks_pre = 1 AND @ks_conf = 1, 1, 0);`r`n"; New = '' },
+        @{ Id = 'M21 una routine dei clienti resa rigorosa'; Old = ("SET SESSION sql_mode = '" + $modeLax + "';`r`nDROP PROCEDURE IF EXISTS Newutenti;"); New = ("SET SESSION sql_mode = '" + $modeStrict + "';`r`nDROP PROCEDURE IF EXISTS Newutenti;") }
+    )
     $survived = @()
     foreach ($mu in $mutants) {
-        if ([string]::IsNullOrEmpty($mu.Old) -or -not $doc.Contains($mu.Old)) { $survived += ($mu.Id + ' (testo non trovato)'); continue }
-        $i = $doc.IndexOf($mu.Old)
+        $from = if ($mu.ContainsKey('From')) { [Math]::Max(0, $doc.IndexOf($mu.From)) } else { 0 }
+        if ([string]::IsNullOrEmpty($mu.Old) -or $doc.IndexOf($mu.Old, $from) -lt 0) { $survived += ($mu.Id + ' (testo non trovato)'); continue }
+        $i = $doc.IndexOf($mu.Old, $from)
         if ((Test-Static ($doc.Substring(0, $i) + $mu.New + $doc.Substring($i + $mu.Old.Length)) $site -Quiet).Count -eq 0) { $survived += $mu.Id }
     }
     $siteMutants = @(
@@ -326,10 +366,13 @@ function Get-Value([string]$out, [string]$label) {
     for ($i = 0; $i -lt $lines.Count - 1; $i++) { if ($lines[$i].Trim() -eq $label) { return $lines[$i + 1].Trim() } }
     return ''
 }
-function Lab-Script([string]$k, [string]$db, [string]$acct) {
+function Lab-Script([string]$k, [string]$db, [string]$acct, [switch]$NoConf) {
     $s = Get-Script $doc $k
     $s = [regex]::Replace($s, "(?m)^SET @ks_database_atteso = 'taikun';$", "SET @ks_database_atteso = '" + $db + "';")
-    return [regex]::Replace($s, "(?m)^SET @ks_account_atteso = 'ks_taikun';$", "SET @ks_account_atteso = '" + $acct + "';")
+    $s = [regex]::Replace($s, "(?m)^SET @ks_account_atteso = 'ks_taikun';$", "SET @ks_account_atteso = '" + $acct + "';")
+    # forward e routine chiedono la conferma di rilascio, data prima nella stessa sessione
+    if (($k -eq 'forward' -or $k -eq 'routine') -and -not $NoConf) { $s = "SET @KeepStoreConfirmUtentiInternazionaliRilascio = 1;`n" + $s } elseif ($k -eq 'forward' -or $k -eq 'routine') { $s = "SET @KeepStoreConfirmUtentiInternazionaliRilascio = NULL;`n" + $s }
+    return $s
 }
 $labDb = 'keepstore_regorder_lab_20261025'
 $me = 'ks_claude_lab'
@@ -440,19 +483,61 @@ SELECT CONCAT_WS('/',
 function Get-Order { return (Get-Value (Invoke-Sql $orderSql) 'ksval') }
 function Get-Leftover { return (Get-Value (Invoke-Sql "SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'keepstore\_prova\_utenti%') + (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'KsProva') + (SELECT COUNT(*) FROM utenti WHERE RagioneSociale LIKE 'ks prova utenti%' OR RagioneSociale LIKE 'KS PROVA UTENTI%' OR Email LIKE 'ks-sito-%@example.invalid') + (SELECT COUNT(*) FROM utentiindirizzi WHERE RagioneSocialeA LIKE 'ks prova sede%' OR RagioneSocialeA LIKE 'KS PROVA UTENTI%') + (SELECT COUNT(*) FROM documenti WHERE Utente = 'ks prova utenti doc') + (SELECT COUNT(*) FROM utenticontabili WHERE Banca = 'ks prova banca') AS ksval;") 'ksval') }
 
-$pristine = Get-State
-$pristineCreate = Get-Create
-$applied = $pristine.StartsWith('3|6|')
-if (-not $applied -and -not $pristine.StartsWith('0|0|')) { Write-Host ('UTENTI_INTERNAZIONALI_DB STOP: LAB in uno stato parziale (' + $pristine.Substring(0, [Math]::Min(3, $pristine.Length)) + ')'); exit 1 }
+# identita esatta delle dieci routine (modo, sicurezza, proprietario, set di caratteri alla creazione, corpo byte per byte): solo inizio e fine
+function Get-Meta { return (Get-Value (Invoke-Sql ("SET SESSION group_concat_max_len = 4000000;`nSELECT MD5(GROUP_CONCAT(CONCAT_WS(',', ROUTINE_NAME, SQL_MODE, SECURITY_TYPE, DEFINER, SQL_DATA_ACCESS, IS_DETERMINISTIC, ROUTINE_COMMENT, CHARACTER_SET_CLIENT, COLLATION_CONNECTION, DATABASE_COLLATION, SHA2(ROUTINE_DEFINITION, 256)) ORDER BY ROUTINE_NAME SEPARATOR ';')) AS ksval FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN (" + $in10 + ');')) 'ksval') }
+function Get-Modes {
+    $v = Get-Value (Invoke-Sql ("SELECT GROUP_CONCAT(CONCAT(ROUTINE_NAME, '=', IF(SQL_MODE = '" + $modeStrict + "', 'R', IF(SQL_MODE = '" + $modeLax + "', 'L', '?'))) SEPARATOR ',') AS ksval FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN (" + $in10 + ');')) 'ksval'
+    return ((@($v -split ',' | Sort-Object)) -join ',')
+}
+$modesTaikun = ((@($ten | ForEach-Object { $_ + '=' + $(if ((Get-Mode $_) -eq $modeStrict) { 'R' } else { 'L' }) } | Sort-Object)) -join ',')
+# le dieci routine come sono sul LAB, lette dal LAB (non dal documento in prova): servono a preparare i modi e a rimettere tutto alla fine
+function Get-LabRoutines {
+    $o = Invoke-Sql ("SET SESSION group_concat_max_len = 4000000;`nSELECT CONCAT_WS('|', 'KSR', r.ROUTINE_NAME, r.SQL_MODE, r.CHARACTER_SET_CLIENT, r.COLLATION_CONNECTION, CONCAT_WS(',', r.ROUTINE_TYPE, r.SECURITY_TYPE, r.SQL_DATA_ACCESS, r.IS_DETERMINISTIC, CHAR_LENGTH(r.ROUTINE_COMMENT)), (SELECT GROUP_CONCAT(CONCAT_WS(' ', p.PARAMETER_MODE, p.PARAMETER_NAME, p.DTD_IDENTIFIER) ORDER BY p.ORDINAL_POSITION SEPARATOR ', ') FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = r.ROUTINE_SCHEMA AND p.SPECIFIC_NAME = r.ROUTINE_NAME AND p.ORDINAL_POSITION > 0), HEX(r.ROUTINE_DEFINITION)) AS riga FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME IN (" + $in10 + ');')
+    $r = @{}
+    foreach ($l in ($o -split "`n")) {
+        $x = $l.Trim().Split('|')
+        if ($x.Count -ne 8 -or $x[0] -ne 'KSR') { continue }
+        if ($x[5] -ne 'PROCEDURE,DEFINER,CONTAINS SQL,NO,0' -or $x[7] -notmatch '^([0-9A-F]{2})+$' -or $x[6] -notmatch '^[A-Za-z0-9_ ,()]+$') { return @{} }
+        $bytes = New-Object byte[] ($x[7].Length / 2)
+        for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = [Convert]::ToByte($x[7].Substring(2 * $i, 2), 16) }
+        $body = $utf8.GetString($bytes)
+        if ($body.Contains('$$')) { return @{} }
+        $r[$x[1]] = @{ Mode = $x[2]; Cs = $x[3]; Coll = $x[4]; Params = $x[6]; Body = $body }
+    }
+    return $r
+}
+function Get-RoutineSql($row, [string]$n, [string]$mode) {
+    return ('SET NAMES ' + $row.Cs + ' COLLATE ' + $row.Coll + ";`nSET SESSION sql_mode = '" + $mode + "';`nDROP PROCEDURE IF EXISTS " + $n + ";`nDELIMITER `$`$`nCREATE PROCEDURE " + $n + '(' + $row.Params + ")`n" + $row.Body + "`$`$`nDELIMITER ;`n")
+}
+
+$labOrig = Get-State
+$labOrigMeta = Get-Meta
+$labOrigCreate = Get-Create
+$applied = $labOrig.StartsWith('3|6|')
+if (-not $applied -and -not $labOrig.StartsWith('0|0|')) { Write-Host ('UTENTI_INTERNAZIONALI_DB STOP: LAB in uno stato parziale (' + $labOrig.Substring(0, [Math]::Min(3, $labOrig.Length)) + ')'); exit 1 }
 if ((Get-Leftover) -ne '0') { Write-Host 'UTENTI_INTERNAZIONALI_DB STOP: sul LAB ci sono righe o oggetti di prova di un giro precedente'; exit 1 }
 Write-Host ('  ...  LAB di partenza: ' + $(if ($applied) { 'schema gia applicato (ciclo forward/rollback saltato)' } else { 'senza lo schema nuovo' }))
-
-# routine di prima rimessa a mano (serve alla prova della routine modificata da altri e al ripristino di emergenza)
-$oldBlocks = Get-Blocks (Get-Script $doc 'rollback')
-$origAll = "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';`n"
-foreach ($n in @('utente') + @($ten | Where-Object { $_ -ne 'utente' })) { if ($oldBlocks.ContainsKey($n)) { $origAll += 'DROP PROCEDURE IF EXISTS ' + $n + ";`nDELIMITER `$`$`nCREATE PROCEDURE " + $n + $oldBlocks[$n].Head + "`n" + $oldBlocks[$n].Body + "`$`$`nDELIMITER ;`n" } }
-$origAll += "SELECT 'ok' AS ksval;"
-$origMuc = "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';`nDROP PROCEDURE IF EXISTS Modutenticontabili;`nDELIMITER `$`$`nCREATE PROCEDURE Modutenticontabili" + $oldBlocks['Modutenticontabili'].Head + "`n" + $oldBlocks['Modutenticontabili'].Body + "`$`$`nDELIMITER ;`nSELECT 'ok' AS ksval;"
+$labRoutines = Get-LabRoutines
+if (-not $applied -and $labRoutines.Count -ne 10) { Write-Host 'UTENTI_INTERNAZIONALI_DB STOP: le dieci routine del LAB non si leggono nella forma attesa (procedure senza caratteristiche particolari)'; exit 1 }
+# ripristino indipendente: le dieci routine lette dal LAB, ognuna col modo e col set di caratteri che aveva
+$restoreLab = ''
+$fixtureSql = ''
+$origMuc = ''
+if ($labRoutines.Count -eq 10) {
+    foreach ($n in @('utente') + @($ten | Where-Object { $_ -ne 'utente' })) { $restoreLab += Get-RoutineSql $labRoutines[$n] $n $labRoutines[$n].Mode }
+    $restoreLab += "SELECT 'ok' AS ksval;"
+    foreach ($n in $ten) { if ($labRoutines[$n].Mode -ne (Get-Mode $n)) { $fixtureSql += Get-RoutineSql $labRoutines[$n] $n (Get-Mode $n) } }
+    # routine di prima rimessa a mano (serve alla prova della routine modificata da altri)
+    $origMuc = (Get-RoutineSql $labRoutines['Modutenticontabili'] 'Modutenticontabili' (Get-Mode 'Modutenticontabili')) + "SELECT 'ok' AS ksval;"
+}
+# le sei colonne e le tre colonne nuove rimesse com erano senza usare il documento in prova (ripristino di emergenza)
+$restoreCols = "SET SESSION sql_mode = 'STRICT_TRANS_TABLES';`n"
+foreach ($c in $cols) { $restoreCols += "SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" + $c[0] + "' AND COLUMN_NAME = '" + $c[1] + "' AND COLUMN_TYPE = 'varchar(" + $c[3] + ")') = 1, 'ALTER TABLE " + $c[0] + ' MODIFY COLUMN ' + $c[1] + ' varchar(' + $c[2] + ')' + $cs + $c[4] + "', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`n" }
+foreach ($c in @($added[2], $added[1], $added[0])) { $restoreCols += "SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" + $c[0] + "' AND COLUMN_NAME = '" + $c[1] + "') = 1, 'ALTER TABLE " + $c[0] + ' DROP COLUMN ' + $c[1] + "', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`n" }
+$restoreCols += "SELECT 'ok' AS ksval;"
+$pristine = $labOrig
+$pristineCreate = $labOrigCreate
+$fixtureApplied = $false
 
 # misure nuove: tutto in una transazione annullata, sessione in modo rigoroso
 $behaviour = @'
@@ -511,10 +596,34 @@ CALL Newutenticontabili(1, 'GB82WEST12345698765432GB82WEST12345', '12345', '5432
 SELECT (SELECT COUNT(*) FROM utenti WHERE RagioneSociale LIKE 'ks prova utenti%') + (SELECT COUNT(*) FROM utentiindirizzi WHERE RagioneSocialeA LIKE 'ks prova sede%') + (SELECT COUNT(*) FROM utenticontabili WHERE Banca = 'ks prova banca') AS neg_righe;
 ROLLBACK;
 '@
+# i documenti restano rigorosi: una data a zero (Newdocumenti) e un valore obbligatorio mancante (Moddocumenti) danno errore DENTRO la routine
+# anche se la sessione che chiama non e rigorosa; con le routine non rigorose (misurato sul LAB) i due documenti verrebbero salvati
+$strictBody = @'
+SET SESSION sql_mode = '';
+START TRANSACTION;
+SELECT TipoDocumentiId, PagamentiTipoId, Listino, StatiId, UtentiId INTO @td, @pg, @dl, @st, @ut FROM documenti ORDER BY id DESC LIMIT 1;
+CALL Newdocumenti(1, @td, 0, 0, CURDATE(), @ut, 'ks prova utenti doc', 0, 0, 0, 0, 'sede legale', 'dest', '12345678901', '', 0, 0, @pg, @dl, 0, 'ni', 'ne', '', NULL, @st, 0, '', '', 0, 0, 0, '', 0, '', 0, YEAR(CURDATE()), 0, 0, NULL, '', @d1);
+SET @nd = (SELECT NDocumento FROM documenti WHERE id = @d1);
+CALL Newdocumenti(1, @td, 0, 0, '0000-00-00', @ut, 'ks prova utenti doc', 0, 0, 0, 0, 'sede legale', 'dest', '12345678901', '', 0, 0, @pg, @dl, 0, 'ni', 'ne', '', NULL, @st, 0, '', '', 0, 0, 0, '', 0, '', 0, YEAR(CURDATE()), 0, 0, NULL, '', @d2);
+CALL Moddocumenti(1, @td, @nd, 0, CURDATE(), @ut, 'ks prova utenti doc', 0, 0, 0, 0, 'sede legale 2', 'dest', '12345678901', '', 0, 0, @pg, @dl, 0, 'ni', 'ne', '', NULL, @st, 0, '', '', 0, 0, 0, '', 0, '', 0, YEAR(CURDATE()), 0, NULL, NULL, '', @d1, @r4);
+SELECT CONCAT_WS(',', (SELECT COUNT(*) FROM documenti WHERE Utente = 'ks prova utenti doc'), (SELECT SedeLegale FROM documenti WHERE id = @d1)) AS doc_rig;
+ROLLBACK;
+'@
 
 try {
+    if (-not $applied -and $fixtureSql -ne '') {
+        $o = Invoke-Sql (Lab-Script 'preflight' $labDb $me)
+        Check (-not $o.Contains('UTENTI_INTERNAZIONALI_DB_PREFLIGHT_OK') -and $labOrig -eq (Get-State)) 'L00 routine con un modo SQL diverso da quello di taikun (LAB caricato dal backup): il preflight dice STOP'
+        $o = Invoke-Sql ($confSql + (Lab-Script 'routine' $labDb $me) + "`n" + (Lab-Script 'rollback' $labDb $me)) -Write -Force
+        Check ($labOrig -eq (Get-State) -and $labOrigMeta -eq (Get-Meta) -and -not $o.Contains('UTENTI_INTERNAZIONALI_DB_R')) 'L00b nello stesso stato routine e rollback in --force non ricreano nulla'
+        $fixtureApplied = $true
+        [void](Invoke-Sql ($fixtureSql + "SELECT 'ok' AS ksval;") -Write)
+        $pristine = Get-State
+        $pristineCreate = Get-Create
+    }
+    if (-not $applied -and (Get-Modes) -ne $modesTaikun) { throw 'KS_MODI: le dieci routine del LAB non sono nei modi di taikun dopo la preparazione' }
     $o = Invoke-Sql (Lab-Script 'preflight' $labDb $me)
-    Check ($o.Contains('UTENTI_INTERNAZIONALI_DB_PREFLIGHT_OK') -and $o.Contains('mode=READ-ONLY')) 'L01 preflight OK sul LAB, in sola lettura'
+    Check ($o.Contains('UTENTI_INTERNAZIONALI_DB_PREFLIGHT_OK') -and $o.Contains('mode=READ-ONLY')) 'L01 preflight OK sul LAB con i modi di taikun, in sola lettura'
     Check ($pristine -eq (Get-State)) 'L02 preflight non scrive'
     foreach ($k in @('forward', 'routine', 'rollback')) {
         $o = Invoke-Sql ($confSql + (Lab-Script $k 'taikun' $me)) -Write -Force
@@ -526,6 +635,8 @@ try {
     Check ($pristine -eq (Get-State) -and -not $o.Contains('UTENTI_INTERNAZIONALI_DB_ROLLBACK_OK')) 'L05 rollback senza conferma in --force: nessuna scrittura'
 
     if (-not $applied) {
+        $o = Invoke-Sql ((Lab-Script 'forward' $labDb $me -NoConf) + "`n" + (Lab-Script 'routine' $labDb $me -NoConf)) -Write -Force
+        Check ($pristine -eq (Get-State) -and -not $o.Contains('UTENTI_INTERNAZIONALI_DB_') -and $o.Contains('KEEPSTORE_STOP_CONFERMA_MANCANTE') -and (Get-Leftover) -eq '0') 'L05b forward e routine senza la conferma di rilascio in --force: nessuna scrittura, nessun esito OK'
         Check (Gest-Ok (Gest 'fresco' 'True') 'fresco' 20) 'G01 schema di oggi: l imitazione del gestionale installato salva come oggi (clienti, sedi dalla scheda, dall elenco e dal documento)'
         Check (Sito-Ok (Sito) 7) 'W10 schema di oggi: la registrazione del sito (con i tre parametri in piu) salva cliente e sedi, ogni valore nella sua colonna'
         $o = Invoke-Sql (Lab-Script 'routine' $labDb $me) -Write -Force
@@ -543,6 +654,7 @@ try {
         Check (Sito-Ok (Sito) 7) 'W11 stato a meta: la registrazione del sito salva'
         $o = Invoke-Sql (Lab-Script 'routine' $labDb $me) -Write
         Check ($o.Contains('UTENTI_INTERNAZIONALI_DB_ROUTINE_OK')) 'L11 routine OK (dieci routine con le impronte attese)'
+        Check ((Get-Modes) -eq $modesTaikun) 'L11b dopo le routine nuove ogni routine ha il modo SQL che aveva (documenti rigoroso, le altre otto no)'
         $afterR = Get-State
         $o = Invoke-Sql (Lab-Script 'routine' $labDb $me) -Write
         Check ($o.Contains('UTENTI_INTERNAZIONALI_DB_ROUTINE_OK') -and $afterR -eq (Get-State)) 'L12 routine ripetute: stesso risultato'
@@ -567,16 +679,18 @@ try {
     Check ((Get-Value $o 'doc') -eq '1,12345678901234567890,CF345678901234567890,sede legale,dest,ni,ne,1,EC1A 1BB12|1,123456789012345,sede legale 2') 'L23 documento: partita IVA di 20 salvata, CAP di 10 copiato nella destinazione, modifica'
     $o = Invoke-Sql $negative -Write -Force
     Check ([regex]::Matches($o, 'ERROR 1406').Count -eq 7 -and (Get-Value $o 'neg_righe') -eq '0') 'L24 sessione rigorosa: partita IVA di 21, lingua di 6, EORI di 18, CAP di 11, zona di 101, IBAN di 35 danno errore, mai taglio'
+    $o = Invoke-Sql $strictBody -Write -Force
+    Check ([regex]::Matches($o, 'ERROR 1292').Count -eq 1 -and [regex]::Matches($o, 'ERROR 1048').Count -eq 1 -and (Get-Value $o 'doc_rig') -eq '1,sede legale') 'L34 i documenti restano rigorosi: data a zero in Newdocumenti e valore obbligatorio mancante in Moddocumenti danno errore anche da una sessione non rigorosa, nulla salvato'
     Check ($before -eq (Get-State) -and (Get-Leftover) -eq '0') 'L25 dopo le prove di salvataggio nessuna riga rimasta sul LAB'
 
     $cycleOk = ((Get-State).StartsWith('3|6|') -and (Invoke-Sql (Lab-Script 'verify' $labDb $me)).Contains('UTENTI_INTERNAZIONALI_DB_VERIFY_OK'))
     if (-not $applied -and -not $cycleOk) { Check $false 'L26-L32 non eseguiti: lo schema nuovo non e completo (si rimette il LAB com era)' }
     if (-not $applied -and $cycleOk) {
         # ripresa a meta: una routine cancellata come se lo script si fosse fermato fra DROP e CREATE
-        [void](Invoke-Sql "DROP PROCEDURE Modutenti; SELECT 'ok' AS ksval;" -Write)
+        [void](Invoke-Sql "DROP PROCEDURE Modutenti; DROP PROCEDURE Newdocumenti; SELECT 'ok' AS ksval;" -Write)
         $o = Invoke-Sql (Lab-Script 'verify' $labDb $me)
         $o2 = Invoke-Sql (Lab-Script 'routine' $labDb $me) -Write
-        Check (-not $o.Contains('UTENTI_INTERNAZIONALI_DB_VERIFY_OK') -and $o2.Contains('UTENTI_INTERNAZIONALI_DB_ROUTINE_OK') -and $afterR -eq (Get-State)) 'L26 ripresa a meta: verify dice STOP, il blocco routine rieseguito rimette tutto'
+        Check (-not $o.Contains('UTENTI_INTERNAZIONALI_DB_VERIFY_OK') -and $o2.Contains('UTENTI_INTERNAZIONALI_DB_ROUTINE_OK') -and $afterR -eq (Get-State)) 'L26 ripresa a meta (una routine dei clienti e una dei documenti cancellate): verify dice STOP, il blocco routine rieseguito rimette tutto, modi compresi'
         # rollback rifiutato: un valore che non sta nelle misure di prima, poi una colonna nuova compilata
         [void](Invoke-Sql "INSERT INTO utenticontabili (UtenteId, Iban, Banca) VALUES (0, REPEAT('X', 34), 'ks prova banca'); SELECT 'ok' AS ksval;" -Write)
         $mid = Get-State
@@ -588,8 +702,13 @@ try {
         $left = Get-Value (Invoke-Sql "SELECT COUNT(*) AS ksval FROM utenti WHERE Eori = 'KSPROVA';") 'ksval'
         Check ((Get-State).StartsWith('3|6|') -and $left -eq '1' -and -not $o.Contains('UTENTI_INTERNAZIONALI_DB_ROLLBACK_OK')) 'L28 rollback con un EORI compilato: STOP senza scritture'
         [void](Invoke-Sql "UPDATE utenti SET Eori = NULL WHERE Eori = 'KSPROVA'; SELECT 'ok' AS ksval;" -Write)
-        $o = Invoke-Sql ($confSql + (Lab-Script 'rollback' $labDb $me)) -Write
-        Check ($o.Contains('UTENTI_INTERNAZIONALI_DB_ROLLBACK_OK') -and $pristine -eq (Get-State) -and $pristineCreate -eq (Get-Create)) 'L29 rollback con conferma: colonne, routine, parametri, registro e dati come all inizio'
+        # ritorno interrotto: una routine non si ricrea e il programma prosegue (come SQLyog senza Halt on error)
+        $rbSql = Lab-Script 'rollback' $labDb $me
+        $broken = $rbSql.Replace('CREATE PROCEDURE Newutentiindirizzi(', 'CREATE PROCEDURE Newutentiindirizzi(( ')
+        $o = Invoke-Sql ($confSql + $broken) -Write -Force
+        Check ($broken -ne $rbSql -and (Get-State).StartsWith('3|6|') -and -not $o.Contains('UTENTI_INTERNAZIONALI_DB_ROLLBACK_OK')) 'L35 rollback interrotto (una routine non si ricrea, il programma prosegue): le colonne restano larghe, nessun esito OK'
+        $o = Invoke-Sql ($confSql + $rbSql) -Write
+        Check ($o.Contains('UTENTI_INTERNAZIONALI_DB_ROLLBACK_OK') -and $pristine -eq (Get-State) -and $pristineCreate -eq (Get-Create) -and (Get-Modes) -eq $modesTaikun) 'L29 rollback rieseguito con conferma: colonne, routine (ognuna col suo modo), parametri, registro e dati come all inizio'
         Check (Gest-Ok (Gest 'fresco' 'True') 'fresco' 20) 'G06 dopo il rollback il gestionale riavviato salva come prima'
         # oggetto estraneo: una colonna con un altra misura
         [void](Invoke-Sql "ALTER TABLE utenti MODIFY COLUMN Piva varchar(15) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL; SELECT 'ok' AS ksval;" -Write)
@@ -612,26 +731,24 @@ try {
         Check ($changed -ne $origMuc -and $mid -eq (Get-State) -and $mid -ne $pristine -and -not $o.Contains('UTENTI_INTERNAZIONALI_DB_FORWARD_OK') -and (Get-Leftover) -eq '0') 'L32 routine con un corpo diverso da quello letto: forward in --force senza scritture'
         [void](Invoke-Sql $origMuc -Write)
     }
+} catch {
+    Check $false ('L99 prova interrotta: ' + $_.Exception.Message.Substring(0, [Math]::Min(200, $_.Exception.Message.Length)))
 } finally {
     if (-not $applied) {
         if ((Get-State) -ne $pristine) {
-            Write-Host '  ...  ripristino di emergenza'
+            Write-Host '  ...  ripristino di emergenza (non usa il documento in prova)'
             [void](Invoke-Sql "DELETE FROM utenticontabili WHERE Banca = 'ks prova banca'; SELECT 'ok' AS ksval;" -Write -Force)
             [void](Invoke-Sql "SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND COLUMN_NAME = 'Eori') = 1, 'UPDATE utenti SET Eori = NULL WHERE Eori = ''KSPROVA''', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`nSELECT 'ok' AS ksval;" -Write -Force)
             [void](Invoke-Sql "DROP TABLE IF EXISTS keepstore_prova_utenti; SELECT 'ok' AS ksval;" -Write -Force)
             [void](Invoke-Sql "SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utentiindirizzi' AND COLUMN_NAME = 'KsProva') = 1, 'ALTER TABLE utentiindirizzi DROP COLUMN KsProva', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`nSELECT 'ok' AS ksval;" -Write -Force)
             [void](Invoke-Sql "SET @ks_c = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'utenti' AND COLUMN_NAME = 'Piva' AND COLUMN_TYPE = 'varchar(15)') = 1, 'ALTER TABLE utenti MODIFY COLUMN Piva varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL', 'SELECT 1');`nPREPARE ks_cs FROM @ks_c;`nEXECUTE ks_cs;`nDEALLOCATE PREPARE ks_cs;`nSELECT 'ok' AS ksval;" -Write -Force)
-            $now = Get-State
-            if ($now.StartsWith('0|0|')) { [void](Invoke-Sql $origAll -Write -Force) }
-            if (-not $now.StartsWith('0|0|')) {
-                if (-not $now.StartsWith('3|6|')) { [void](Invoke-Sql (Lab-Script 'forward' $labDb $me) -Write -Force) }
-                [void](Invoke-Sql (Lab-Script 'routine' $labDb $me) -Write -Force)
-                [void](Invoke-Sql ($confSql + (Lab-Script 'rollback' $labDb $me)) -Write -Force)
-            }
+            [void](Invoke-Sql $restoreCols -Write -Force)
         }
+        # le dieci routine tornano quelle lette dal LAB all inizio (anche i modi che la prova aveva cambiato)
+        if ($restoreLab -ne '' -and ($fixtureApplied -or (Get-State) -ne $labOrig -or (Get-Meta) -ne $labOrigMeta)) { [void](Invoke-Sql $restoreLab -Write -Force) }
     }
-    $endOk = ((Get-State) -eq $pristine -and (Get-Create) -eq $pristineCreate -and (Get-Leftover) -eq '0')
-    Check $endOk 'L33 LAB come all inizio (colonne, routine, registro, dati, SHOW CREATE TABLE, nessun oggetto di prova)'
+    $endOk = ((Get-State) -eq $labOrig -and (Get-Meta) -eq $labOrigMeta -and (Get-Create) -eq $labOrigCreate -and (Get-Leftover) -eq '0')
+    Check $endOk 'L33 LAB come all inizio (colonne, dieci routine byte per byte con modo e set di caratteri, registro, dati, SHOW CREATE TABLE, nessun oggetto di prova)'
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 if ($labFails.Count -gt 0) { Write-Host ('UTENTI_INTERNAZIONALI_DB FAIL (LAB): ' + $labFails.Count); exit 1 }
