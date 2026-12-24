@@ -10,6 +10,7 @@
          VETRINA-INTERNA-DESIGN-1A: colore dell'azienda (tenant-accent.css, come Page.master) e versione nuova per il TV. --%>
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/vetrina-interna.css") %>?v=20261203d" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/tenant-accent.css") & "?v=20261120-accent-1b" %>" />
+    <%= KeepStoreTenantAccent.StyleTag(Context) %>
 </head>
 <body class="ks-vetrina-pagina" data-ks-company="<%= CompanyAttribute %>">
     <form id="form1" runat="server" class="ks-vetrina-form">
