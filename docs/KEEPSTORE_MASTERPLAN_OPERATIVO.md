@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-SNIPPET-REMOVE-1A — 25/12/2026 — RUNTIME (nessuna chiave o token fra i file del repository e del sito)
+
+- **Richiesta:** domanda del PO del 18/12/2026. Livello S, ChatGPT GPT-6.3 Astra high, revisore Opus high, esecutore Opus 5.6. PR [#1045](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1045).
+- **Trovato:** la chiave dell'appunto `web.config.snippet.txt` non era d'esempio ma la vecchia chiave vera (stessa impronta di 8 commit); in piu `output.xml`, con un token eBay scaduto nel 2020, si apriva da internet su tre negozi; un terzo token, di prova, era in `ebay.aspx.vb`.
+- **Fatto:** tolti i due file, che nessuna pagina legge o scrive; svuotata la costante in `ebay.aspx.vb`, che resta ferma (503). Nuovo `Tools/Test-RepoNoSecretFiles.ps1`, nei gate della CI: controlla tutti i file versionati, disco e indice, e non stampa mai il valore.
+- **Prove:** rosso sulla base sui tre file, verde dopo; 5 mutazioni su 5 (token rimesso, file tornato, segreto solo nell'indice, nome accentato, UTF-16); gate completi su copia pulita.
+- **Revisioni:** ChatGPT (accolto il controllo dell'indice; scartate con prova le dipendenze indirette e l'elenco chiuso di Marketplace); Opus (accolti: la bozza sarebbe stata respinta dal gate SECRETS, file saltati in silenzio, tre forme in piu).
+- **Gate di certezza:** PASS. **Limiti:** archivi e binari non controllati; la storia Git conserva i valori vecchi; scadenza del token di prova eBay sconosciuta; la cancellazione dai siti la fa il PO.
+
 ## VARIANT-LABELS-1B — 24/12/2026 — RUNTIME (taglia e colore scritti dove il cliente controlla l'ordine)
 
 - **Richiesta del PO (24/12/2026):** seconda parte di `TAGLIE-COLORI-SITO-1A`, che si chiude. Livello L, stessa catena e stessa decisione di `VARIANT-PURCHASE-1A` (ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6). PR [#1041](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1041).
