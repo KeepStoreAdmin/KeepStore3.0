@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-COSTO-SCHEDA-E-TAGLIE-1A — 24/12/2026 — DATABASE + GESTIONALE (Valore Magazzino con taglie e colori, prezzo della scheda nelle statistiche)
+
+- **Richiesta del PO (24/12/2026):** «Devi sistemare anche in taglie e colori, ho un nuovo cliente che userà taglie e colori nel 2027» e «Usa il prezzo della scheda anche in Statistica Articoli e Agenti». Livello L, esecutore Opus 5.6. PR [#PRN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRN); gestionale `KeepStoreRepo` `master` `683747f`, **non rilasciato**; blocchi `VALORE_MAGAZZINO_1B` **da eseguire su `taikun`** ([guida](COSTI_ARTICOLI_DB_SCRIPTS.md), sezione 4).
+- **Fatto:** `valoremagazzinotc` parte dalle righe di giacenza (prima moltiplicava, 2 pezzi diventavano 6, e lasciava fuori «Unico» e gli articoli solo nel magazzino 2). Statistiche: una sola query in `Moduli/StatisticaVendite.vb`; il costo si calcola una volta per riga: fatture a 1 mese, altrimenti costo salvato, altrimenti scheda.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Accolti: variante agganciata per id e articolo (il caso di una giacenza con la variante di un altro articolo raddoppiava ancora), blocchi `1B` al posto degli `1A` con rollback alla coppia `1A`. Scartati con prova: `LIMIT` di protezione (inutile nel piano), vista unica del costo. Gate di certezza: PASS.
+- **Prove sul LAB:** `Tools/Test-ValoreMagazzinoDb.ps1` PASS partendo dalle viste `1A`, rosso sulle `1A`, 3 mutazioni su 3 prese; senza varianti le due viste danno righe identiche. Banco sulle due maschere vere 47 su 47, rosso sulla versione di prima (63 righe col costo a zero), 3 mutazioni su 3. Vendite 2026: 62 articoli prendono il prezzo della scheda, nessun costo già presente cambia, tempo da 10,0 a 2,1 secondi. LAB identico alla fine.
+- **Limiti:** Statistica Agenti non ha le colonne di costo e guadagno, quindi lì cambia solo la velocità. Le altre schermate con taglie e colori sono da controllare prima del 2027: la vista `statistica1` non ha la colonna `TagliaColoreId` usata dal filtro delle statistiche, produzione e distinta leggono solo la giacenza «Unico».
+
 ## GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A — 24/12/2026 — DATABASE (Valore Magazzino: prezzo della scheda per chi non ha fatture)
 
 - **Richiesta del PO (24/12/2026):** «Per i 121 articoli usa il prezzo d'acquisto della scheda». Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR [#1014](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1014); script **da eseguire su `taikun`** ([guida](COSTI_ARTICOLI_DB_SCRIPTS.md), sezione 4).
