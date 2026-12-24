@@ -216,6 +216,11 @@ function Invoke-Scenario([string]$Name) {
 if ($Group) { Invoke-Scenario $Group; if ($fail) { exit 1 }; exit 0 }
 
 # Ogni gruppo e un processo a parte con il suo browser; al massimo quattro insieme.
+# Il file di uscita puo essere ancora tenuto aperto dal browser figlio che si sta chiudendo: si legge in condivisione.
+function Read-Shared([string]$path) {
+    $s = New-Object IO.FileStream($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite,Delete')
+    try { return (New-Object IO.StreamReader($s)).ReadToEnd() } finally { $s.Dispose() }
+}
 function Invoke-Groups([object[]]$jobs) {
     $queue = New-Object Collections.Queue; foreach ($j in $jobs) { $queue.Enqueue($j) }
     $running = @(); $done = @()
@@ -231,8 +236,8 @@ function Invoke-Groups([object[]]$jobs) {
         }
         Start-Sleep -Milliseconds 300
         foreach ($r in @($running | Where-Object { $_.p.HasExited })) {
-            $done += @{ job = $r.job; code = $r.p.ExitCode; text = [IO.File]::ReadAllText($r.out) }
-            Remove-Item -LiteralPath $r.out -Force
+            $done += @{ job = $r.job; code = $r.p.ExitCode; text = (Read-Shared $r.out) }
+            Remove-Item -LiteralPath $r.out -Force -ErrorAction SilentlyContinue
         }
         $running = @($running | Where-Object { -not $_.p.HasExited -or (Test-Path -LiteralPath $_.out) })
     }
