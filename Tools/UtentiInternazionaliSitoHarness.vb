@@ -121,7 +121,7 @@ Module UtentiInternazionaliSitoHarness
             Dim csb As New MySqlConnectionStringBuilder()
             csb.Server = "127.0.0.1" : csb.Port = 13317UI
             csb.UserID = Environment.GetEnvironmentVariable("KS_LAB_USER")
-            csb.Password = Environment.GetEnvironmentVariable("KS_LAB_PWD")
+            csb("Password") = Environment.GetEnvironmentVariable("KS_LAB_PWD")
             csb.Database = Environment.GetEnvironmentVariable("KS_LAB_DB")
             csb.SslMode = MySqlSslMode.Required
             csb.Pooling = False
