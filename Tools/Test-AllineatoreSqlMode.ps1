@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$AlignerRoot, [switch]$AttesoRosso, [switch]$Mutanti, [string]$LibBin = '', [string]$OggettiAltrui = '')
 
-# GESTIONALE-ALLINEATORE-SQLMODE-1A. Prova del programma di allineamento dei database (MySqlSchemaAligner, repository del
+# GESTIONALE-ALLINEATORE-SQLMODE-1A e GESTIONALE-ALLINEATORE-TRIGGER-1A (ordine di esecuzione e modo SQL dei trigger). Prova del programma di allineamento dei database (MySqlSchemaAligner, repository del
 # gestionale KeepStoreRepo): ogni procedura, funzione, trigger ed evento ricreato in destinazione deve nascere col modo SQL
 # che ha nella sorgente, e una procedura, funzione o evento con lo stesso testo ma modo diverso deve risultare differente.
 # Compila con il compilatore C# di Visual Studio i file VERI Models\*.cs e Services\*.cs del programma insieme a
