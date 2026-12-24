@@ -283,7 +283,8 @@ foreach ($k in $siteWriters.Keys) { $accountWriters[$k] = $siteWriters[$k] }
 $tkd = $null; $erd = $null
 $driverAst = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1'), [ref]$tkd, [ref]$erd)
 $labBase = @('Invoke-Sql', 'Invoke-Http', 'Invoke-Login', 'Get-Scalar', 'Send-AccountEdit', 'Invoke-Lab', 'curl', 'curl.exe', 'Invoke-WebRequest',
-    'Invoke-RestMethod', 'Stop-Process', 'Get-CimInstance') + @($driverAst.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $_.Name })
+    'Invoke-RestMethod', 'Stop-Process', 'Get-CimInstance',
+    'Enter-NewsletterLab', 'Exit-NewsletterLab', 'Get-NlObjects', 'Get-NlPrint', 'Get-NlTableBirth', 'Invoke-NlWrite', 'Remove-NlSynthetic', 'Restore-NlSnapshot', 'Test-NlTable') + @($driverAst.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $_.Name })
 $siteIo = '\[IO\.File\]::(ReadAllBytes|ReadAllText|WriteAllBytes|WriteAllText|Copy|Delete|Move)\b|\b(Copy-Item|Remove-Item|Move-Item|Set-Content|Get-Content)\b'
 function Test-InFunctionOrTry($node, [bool]$alsoTry) {
     for ($p = $node.Parent; $null -ne $p; $p = $p.Parent) {
