@@ -3,7 +3,7 @@
 ## VARIANT-LABELS-1B — 24/12/2026 — RUNTIME (taglia e colore scritti dove il cliente controlla l'ordine)
 
 - **Richiesta del PO (24/12/2026):** seconda parte di `TAGLIE-COLORI-SITO-1A`, che si chiude. Livello L, stessa catena e stessa decisione di `VARIANT-PURCHASE-1A` (ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6). PR [#1041](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1041).
-- **Fatto:** «Taglia L, colore Rosso» nel mini carrello, nel riepilogo del checkout, nella conferma, nell'e-mail d'ordine (HTML e solo testo, anche quella inviata dopo l'incasso) e nel dettaglio del documento. L'unione controlla anche l'articolo: una variante cancellata o di un altro articolo non scrive nulla.
+- **Fatto:** «Taglia L, colore Rosso» nel mini carrello, nel riepilogo del checkout, nella conferma, nell'e-mail d'ordine (HTML e solo testo, anche quella inviata dopo l'incasso) e nel dettaglio del documento. In e-mail, conferma e dettaglio l'unione controlla anche l'articolo: una variante cancellata o di un altro articolo non scrive nulla. Il carrello usa i dati che ha già, con la variante controllata all'aggiunta.
 - **Prove sul LAB:** `Tools/Test-VariantLabels.ps1` (e-mail composta senza invio, mini carrello, riepilogo, conferma e dettaglio di due ordini di prova esistenti, nessun documento modificato) con 5 mutazioni su 5; test di e-mail, PayPal e mini carrello verdi. Gate di certezza: PASS.
 - **Limiti:** nessuna e-mail vera inviata; la scelta della variante resta possibile solo dalla scheda.
 
