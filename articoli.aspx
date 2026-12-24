@@ -628,8 +628,9 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261204-catalog-list-ux-2b"></script>
-    <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20261206-catalog-qty-enter-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261224-catalog-filters-live-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20261224-catalog-filters-live-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/catalog-live.js") %>?v=20261224-catalog-filters-live-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20261206-carousel-keys1a"></script>
 </asp:Content>

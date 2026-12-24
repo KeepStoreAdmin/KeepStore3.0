@@ -1553,7 +1553,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
                 Exit Sub
             End If
             catalogPromotionTechnicalError = True
-            SetCatalogCountText(0)
+            SetCatalogCountText(0, False)
             ShowPromotionCatalogMessage("Le offerte non sono temporaneamente disponibili. Riprova tra poco.")
             Exit Sub
         End If
@@ -3215,7 +3215,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Return changeUrlGetParam(GetSafeReturnUrl(), "pg", (pageIndex + 1).ToString())
     End Function
 
-    Private Sub SetCatalogCountText(ByVal total As Integer)
+    Private Sub SetCatalogCountText(ByVal total As Integer, Optional ByVal reliable As Boolean = True)
         If total < 0 Then total = 0
 
         Dim label As String = If(total = 1, "1 prodotto trovato", total.ToString() & " prodotti trovati")
@@ -3242,6 +3242,13 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             End If
 
             Me.lblCatalogSummary.Text = Server.HtmlEncode(summary)
+            ' CATALOG-FILTERS-LIVE-1A: totale numerico per "Mostra N risultati", solo quando il conteggio e affidabile
+            ' (sugli errori tecnici il testo dice "0 risultati" ma il pulsante non deve prometterlo).
+            If reliable AndAlso Not catalogPromotionTechnicalError AndAlso Not catalogQuantityOnePriceFailed Then
+                Me.lblCatalogSummary.Attributes("data-ks-result-total") = total.ToString(CultureInfo.InvariantCulture)
+            Else
+                Me.lblCatalogSummary.Attributes.Remove("data-ks-result-total")
+            End If
         End If
     End Sub
 
@@ -5073,7 +5080,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
     Private Sub FailCatalogQuantityOnePrices()
         catalogQuantityOnePriceFailed = True
-        SetCatalogCountText(0)
+        SetCatalogCountText(0, False)
         lvProdotti.Visible = False
         ksMultiFooter.Visible = False
         DataList1.Visible = False

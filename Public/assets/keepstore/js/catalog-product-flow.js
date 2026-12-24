@@ -167,6 +167,9 @@
     applyCatalogLayout(root, readCatalogLayout(), false);
   }
 
+  var activeSortOutside = null;
+  var sortOutsideBound = false;
+
   function initializeCatalogSort() {
     var root = document.getElementById('ksCatalogPage');
     if (!root) return;
@@ -317,9 +320,12 @@
       });
     }
 
-    document.addEventListener('click', function (event) {
-      if (!control.contains(event.target)) closeMenu(false);
-    });
+    // Un solo ascoltatore su document anche dopo gli aggiornamenti parziali del catalogo: chiude il menu attuale.
+    activeSortOutside = function (event) { if (!control.contains(event.target)) closeMenu(false); };
+    if (!sortOutsideBound) {
+      sortOutsideBound = true;
+      document.addEventListener('click', function (event) { if (activeSortOutside) activeSortOutside(event); });
+    }
 
     nativeSelect.addEventListener('change', syncVisualState);
     syncVisualState();
@@ -372,11 +378,18 @@
     } catch (e) {}
   }
 
-  onReady(function () {
+  function initCatalogProductFlow() {
     ensureQtyEnhancement(document);
     initializeCatalogLayout();
     initializeCatalogSort();
     initializeCatalogEnterGuard();
+  }
+
+  // CATALOG-FILTERS-LIVE-1A: richiamato da catalog-live.js dopo l'aggiornamento parziale della sezione.
+  window.KeepStoreCatalogProductFlow = { init: initCatalogProductFlow };
+
+  onReady(function () {
+    initCatalogProductFlow();
     wireUpdatePanel();
   });
 })();

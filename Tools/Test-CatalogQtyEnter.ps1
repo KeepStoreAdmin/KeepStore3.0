@@ -34,7 +34,7 @@ function Get-Block([string]$text, [string]$header, [string]$end) {
     return $text.Substring($i, $j - $i)
 }
 
-$version = '20261206-catalog-qty-enter-1a'
+$version = '20261224-catalog-filters-live-1a'   # CATALOG-FILTERS-LIVE-1A: versione successiva a 20261206-catalog-qty-enter-1a
 
 # ---- Controlli di sorgente ----
 function Test-Source([string]$js, [string]$aspx) {
@@ -63,9 +63,10 @@ function Test-Source([string]$js, [string]$aspx) {
     if (-not $fn.Contains("if (target.classList.contains('ks-qty')) normalizeQty(target);")) { $errors.Add('S02 quantita non normalizzata') }
     if ($fn.Contains('requestSubmit') -or $fn.Contains('.click(') -or $fn.Contains('__doPostBack') -or $fn.Contains('sessionStorage')) { $errors.Add('S02 Invio con un effetto') }
     # S03: agganciato una volta al caricamento, non a ogni UpdatePanel; versione nuova dello script.
-    $ready = Get-Block $js '  onReady(function () {' '  });'
+    # CATALOG-FILTERS-LIVE-1A: il caricamento chiama initCatalogProductFlow (richiamata anche dopo l'aggiornamento parziale), che aggancia la guardia.
+    $ready = (Get-Block $js '  onReady(function () {' '  });') + (Get-Block $js '  function initCatalogProductFlow() {' '  }')
     $panel = Get-Block $js '  function wireUpdatePanel() {' "`n  }`n"
-    if (-not $ready.Contains('    initializeCatalogEnterGuard();') -or $panel.Contains('initializeCatalogEnterGuard')) { $errors.Add('S03 aggancio') }
+    if (-not $ready.Contains('    initCatalogProductFlow();') -or -not $ready.Contains('    initializeCatalogEnterGuard();') -or $panel.Contains('initializeCatalogEnterGuard')) { $errors.Add('S03 aggancio') }
     if (-not $aspx.Contains('js/catalog-product-flow.js") %>?v=' + $version + '"')) { $errors.Add('S03 versione dello script') }
     return $errors
 }

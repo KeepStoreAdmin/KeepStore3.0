@@ -355,6 +355,7 @@
     if (!bar || !slot) return;
     var previous = window.__ksCatalogDisplayOptions;
     if (previous && previous.slot === slot) { previous.place(); return; }
+    if (previous && previous.dispose) previous.dispose();
     var hint = slot.querySelector('[data-ks-batch-display-hint]');
     var media = window.matchMedia('(max-width: 1199.98px)');
     var items = [bar.querySelector('.tf-control-layout'), bar.querySelector('.type-sort-quatity'), bar.querySelector('.ks-catalog-guide-link')]
@@ -374,7 +375,9 @@
     }
     if (media.addEventListener) media.addEventListener('change', place);
     else media.addListener(place);
-    window.__ksCatalogDisplayOptions = { slot: slot, place: place };
+    window.__ksCatalogDisplayOptions = { slot: slot, place: place, dispose: function () {
+      if (media.removeEventListener) media.removeEventListener('change', place); else media.removeListener(place);
+    } };
     place();
   }
 
@@ -403,7 +406,11 @@
     var priceHint = panel.querySelector('[data-ks-batch-price-hint]');
     var batchStatus = panel.querySelector('#ksBatchStatus');
     var displayHint = panel.querySelector('[data-ks-batch-display-hint]');
-    var keys = ['mr', 'tp', 'gr', 'sg', 'inpromo', 'ricondizionato', 'disponibile', 'taglia', 'colore'];
+    var keys = ['mr', 'tp', 'gr', 'sg', 'inpromo', 'ricondizionato', 'disponibile', 'taglia', 'colore', 'pmin', 'pmax'];
+    var priceMin = panel.querySelector('#txtCatalogPriceMin');
+    var priceMax = panel.querySelector('#txtCatalogPriceMax');
+    // CATALOG-FILTERS-LIVE-1A: anteprima del numero di risultati del lotto (una richiesta alla volta, vince l'ultima).
+    var preview = { timer: 0, gen: 0, url: '', result: null, pending: null, inFlight: false };
     var multi = ['mr', 'tp', 'gr', 'sg'];
     function signature(value, key) {
       if ((key === 'taglia' || key === 'colore') && value === '0|0') return '';
@@ -411,10 +418,73 @@
     }
     function changed(key) { return signature(batch.values[key], key) !== signature(batch.initial[key], key); }
     function dirty() { return keys.some(changed); }
+    function priceInvalid() { return !!(batch && batch.priceInvalid); }
+    function formatCount(n) { try { return Number(n).toLocaleString('it-IT'); } catch (e) { return String(n); } }
+    function totalOf(doc) {
+      var node = doc.querySelector('#ksCatalogPage .ks-catalog-result-summary [data-ks-result-total]');
+      var raw = node ? node.getAttribute('data-ks-result-total') : '';
+      return /^[0-9]+$/.test(raw || '') ? parseInt(raw, 10) : null;
+    }
+    function applyLabel(total) {
+      applyBatch.disabled = false;
+      if (priceInvalid()) { applyBatch.textContent = 'Controlla i prezzi'; applyBatch.disabled = true; return; }
+      if (total === null || total === undefined) { applyBatch.textContent = 'Mostra risultati'; return; }
+      if (total === 0) { applyBatch.textContent = 'Nessun risultato'; applyBatch.disabled = true; return; }
+      applyBatch.textContent = 'Mostra ' + formatCount(total) + (total === 1 ? ' risultato' : ' risultati');
+    }
+    function pendingUrl() {
+      var url = new URL(window.location.href);
+      keys.forEach(function (key) {
+        if (!changed(key)) return;
+        if (batch.values[key]) url.searchParams.set(key, batch.values[key]); else url.searchParams.delete(key);
+      });
+      if (changed('inpromo') && !batch.values.inpromo) url.searchParams.delete('pid');
+      ['pg', 'page', 'p', 'rimuovi'].forEach(function (key) { url.searchParams.delete(key); });
+      url.hash = '';
+      return url.href;
+    }
+    function runPreview() {
+      var live = window.KeepStoreCatalogLive;
+      if (!batch || !live || !live.load) return;
+      if (preview.inFlight) { preview.pending = true; return; }
+      var url = pendingUrl(), gen = ++preview.gen;
+      preview.inFlight = true; preview.pending = false; preview.url = url; preview.result = null;
+      preview.promise = live.load(url).then(function (result) {
+        preview.inFlight = false;
+        if (gen === preview.gen && batch) { preview.result = result; applyLabel(totalOf(result.doc)); }
+        if (preview.pending && batch) runPreview();
+        return result;
+      }, function () {
+        preview.inFlight = false;
+        if (gen === preview.gen && batch) applyLabel(null);
+        if (preview.pending && batch) runPreview();
+        return null;
+      });
+    }
+    function schedulePreview() {
+      window.clearTimeout(preview.timer);
+      if (!batch) return;
+      if (!dirty()) { preview.gen++; preview.url = ''; preview.result = null; applyLabel(batch.currentTotal); return; }
+      if (priceInvalid()) { preview.gen++; applyLabel(null); return; }
+      applyBatch.textContent = 'Mostra risultati';
+      preview.timer = window.setTimeout(runPreview, 400);
+    }
+    function readPrice() {
+      if (!batch || !priceMin || !priceMax) return;
+      var live = window.KeepStoreCatalogLive;
+      var bound = live && live.priceBound ? live.priceBound : function (raw) { raw = String(raw || '').trim(); return raw; };
+      var a = bound(priceMin.value), c = bound(priceMax.value);
+      batch.priceInvalid = a === null || c === null || (!!a && !!c && Number(a) > Number(c));
+      if (!batch.priceInvalid) { batch.values.pmin = a; batch.values.pmax = c; }
+    }
     function paintBatch() {
       var count = 0;
-      keys.forEach(function (key) { count += multi.indexOf(key) >= 0 ? batch.values[key].split('|').filter(Boolean).length : (signature(batch.values[key], key) ? 1 : 0); });
-      applyBatch.textContent = 'Applica filtri (' + count + ')';
+      keys.forEach(function (key) {
+        if (key === 'pmin' || key === 'pmax') return;
+        count += multi.indexOf(key) >= 0 ? batch.values[key].split('|').filter(Boolean).length : (signature(batch.values[key], key) ? 1 : 0);
+      });
+      if (changed('pmin') || changed('pmax') || (batch.values.pmin || batch.values.pmax)) count += 1;
+      schedulePreview();
       batch.nodes.forEach(function (item) {
         var node = item.node, key = node.getAttribute('data-ks-batch-key');
         if (node.tagName === 'A') {
@@ -429,13 +499,7 @@
           }
         }
       });
-      if (price) {
-        price.disabled = batch.priceDisabled || dirty();
-        if (dirty()) price.setAttribute('aria-describedby', (batch.priceDescription || '') + ' ksBatchPriceHint');
-        else if (batch.priceDescription === null) price.removeAttribute('aria-describedby');
-        else price.setAttribute('aria-describedby', batch.priceDescription);
-      }
-      if (priceHint) priceHint.hidden = !dirty();
+      if (priceHint) priceHint.hidden = true;
       // "Mostra" fa un postback che invierebbe solo parte delle scelte non applicate: bloccata finche il lotto e sporco.
       if (batch.rows) {
         batch.rows.disabled = batch.rowsDisabled || dirty();
@@ -444,7 +508,7 @@
         else batch.rows.setAttribute('aria-describedby', batch.rowsDescription);
       }
       if (displayHint) displayHint.hidden = !dirty();
-      if (batchStatus) batchStatus.textContent = count + ' opzioni selezionate.' + (dirty() ? ' Applica o annulla le selezioni prima di modificare il prezzo.' : '');
+      if (batchStatus) batchStatus.textContent = count + ' opzioni selezionate.' + (priceInvalid() ? ' Controlla i prezzi: numeri maggiori di zero, il minimo non oltre il massimo.' : '');
       if (typeof paintFacetStates === 'function') paintFacetStates(batch.values);
     }
     function startBatch() {
@@ -455,6 +519,9 @@
       batch.rowsDisabled = batch.rows ? batch.rows.disabled : false;
       batch.rowsDescription = batch.rows ? batch.rows.getAttribute('aria-describedby') : null;
       keys.forEach(function (key) { batch.initial[key] = batch.values[key] = params.get(key) || ''; });
+      batch.currentTotal = totalOf(document);
+      batch.priceInvalid = false;
+      if (price) { batch.priceHidden = price.hidden; price.hidden = true; }
       panel.querySelectorAll('[data-ks-batch-key]').forEach(function (node) {
         if (keys.indexOf(node.getAttribute('data-ks-batch-key')) < 0) return;
         var wrapper = node;
@@ -490,8 +557,11 @@
       });
       if (price) {
         price.disabled = batch.priceDisabled;
+        price.hidden = !!batch.priceHidden;
         if (batch.priceDescription === null) price.removeAttribute('aria-describedby'); else price.setAttribute('aria-describedby', batch.priceDescription);
       }
+      window.clearTimeout(preview.timer); preview.gen++; preview.result = null; preview.url = ''; preview.pending = false;
+      applyBatch.disabled = false; applyBatch.textContent = 'Applica filtri';
       if (priceHint) priceHint.hidden = true;
       if (batch.rows) {
         batch.rows.disabled = batch.rowsDisabled;
@@ -506,7 +576,14 @@
       var node = target.closest('[data-ks-batch-key]');
       return batch && opened && media.matches && node && batch.nodes.some(function (item) { return item.node === node; }) ? node : null;
     }
+    function batchPriceInput(ev) {
+      if (!batch || !opened || !media.matches) return;
+      if (ev.target !== priceMin && ev.target !== priceMax) return;
+      readPrice();
+      paintBatch();
+    }
     function batchChange(ev) {
+      if (batch && opened && media.matches && (ev.target === priceMin || ev.target === priceMax)) { ev.stopImmediatePropagation(); batchPriceInput(ev); return; }
       var node = batchControl(ev.target);
       if (!node) return;
       ev.stopImmediatePropagation();
@@ -517,15 +594,22 @@
     }
     function submitBatch() {
       if (!dirty()) { close(); return; }
-      var url = new URL(window.location.href);
-      keys.forEach(function (key) {
-        if (!changed(key)) return;
-        if (batch.values[key]) url.searchParams.set(key, batch.values[key]); else url.searchParams.delete(key);
-      });
-      if (changed('inpromo') && !batch.values.inpromo) url.searchParams.delete('pid');
-      ['pg', 'page', 'p', 'rimuovi'].forEach(function (key) { url.searchParams.delete(key); });
-      url.hash = 'ksCatalogResults';
-      window.location.assign(url.pathname + url.search + url.hash);
+      if (priceInvalid()) { if (priceMin) priceMin.focus(); return; }
+      var target = pendingUrl();
+      var live = window.KeepStoreCatalogLive;
+      var ready = preview.url === target ? preview.result : null;
+      var waiting = preview.url === target && preview.inFlight ? preview.promise : null;
+      if (!live) {
+        var url = new URL(target);
+        url.hash = 'ksCatalogResults';
+        window.location.assign(url.pathname + url.search + url.hash);
+        return;
+      }
+      close();
+      // Stessa risposta gia mostrata nel conteggio: nessuna seconda richiesta.
+      if (ready) { live.show(ready, true); return; }
+      if (waiting) { waiting.then(function (result) { if (result) live.show(result, true); else live.navigate(target, true); }); return; }
+      live.navigate(target, true);
     }
     panel.setAttribute('data-ks-filter-dialog', '1');
     overlay.setAttribute('data-ks-filter-backdrop', '1');
@@ -598,6 +682,12 @@
       else panel.removeAttribute('role');
     }
 
+    // Il pannello si apre sempre dall'inizio (prima restava allo scorrimento della volta precedente).
+    function resetPanelScroll() {
+      var body = panel.querySelector('.canvas-body');
+      if (body) body.scrollTop = 0;
+      panel.scrollTop = 0;
+    }
     function open() {
       if (!media.matches || opened) return;
       if (document.querySelector('.offcanvas.show, .modal.show')) return;
@@ -610,6 +700,7 @@
       document.body.classList.add('ks-catalog-filters-open');
       trigger.setAttribute('aria-expanded', 'true');
       opened = true;
+      resetPanelScroll();
       startBatch();
       isolateBackground();
       (focusable()[0] || panel).focus();
@@ -624,6 +715,8 @@
       if (batch && opened && media.matches && panel.contains(ev.target)) {
         if (ev.target.closest('[data-ks-batch-apply]')) { ev.preventDefault(); ev.stopImmediatePropagation(); submitBatch(); return; }
         if (ev.target.closest('[data-ks-batch-cancel]')) { ev.preventDefault(); ev.stopImmediatePropagation(); close(); return; }
+        // Invio nei prezzi (DefaultButton del pannello) o il loro pulsante: un solo invio per tutto il lotto.
+        if (ev.target.closest('.ks-catalog-price-apply')) { ev.preventDefault(); ev.stopImmediatePropagation(); submitBatch(); return; }
         var node = batchControl(ev.target);
         if (node) {
           ev.stopImmediatePropagation();
@@ -676,6 +769,7 @@
     panel.addEventListener('transitionend', afterTransition);
     document.addEventListener('click', click, true);
     document.addEventListener('change', batchChange, true);
+    document.addEventListener('input', batchPriceInput, true);
     document.addEventListener('keydown', keydown, true);
     document.addEventListener('focusin', focusin);
     document.addEventListener('show.bs.offcanvas', otherOverlay);
@@ -687,6 +781,7 @@
       panel.removeEventListener('transitionend', afterTransition);
       document.removeEventListener('click', click, true);
       document.removeEventListener('change', batchChange, true);
+      document.removeEventListener('input', batchPriceInput, true);
       document.removeEventListener('keydown', keydown, true);
       document.removeEventListener('focusin', focusin);
       document.removeEventListener('show.bs.offcanvas', otherOverlay);
@@ -1013,6 +1108,9 @@
   function initAll() {
     initCatalogUi();
   }
+
+  // CATALOG-FILTERS-LIVE-1A: dopo l'aggiornamento parziale della sezione (catalog-live.js) si riavvia sui nodi nuovi.
+  window.KeepStoreCatalogUi = { init: initAll };
 
   onReady(initAll);
 
