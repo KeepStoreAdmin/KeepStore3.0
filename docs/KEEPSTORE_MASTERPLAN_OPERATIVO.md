@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-COSTI-ARTICOLI-1A — 24/12/2026 — DATABASE e GESTIONALE (un solo costo d'acquisto, a 1 mese)
+
+- **Richiesta del PO (24/12/2026):** «Procedi con "il costo unico a 1 mese"». Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR [#1006](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1006); gestionale `KeepStoreRepo` `master` `d0a25ff`, **non rilasciato**; script **da eseguire su `taikun`** a cura del PO.
+- **Fatto:** `AggiornaCostiArticoli` usa la regola di `CostomedioAcquistoPeriodo` (media pesata del mese che finisce con l'ultimo acquisto, `DataProtocollo`), in una transazione sua con lo stesso semaforo della distinta; toglie i costi rimasti senza acquisti; non copre più i prodotti con distinta e li rifà sui costi nuovi. Valore Magazzino: domanda se i costi non sono di oggi, esito vero, filtro tenuto. Distinta: «Ricalcola i costi» parte dagli acquisti di adesso. Le due statistiche non cambiano.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: rifiuto dentro una transazione aperta, ricalcolo delle distinte prima della conferma, data del calcolo presa solo dai costi d'acquisto. Corretto grazie al revisore un fatto sbagliato del pacchetto (la funzione la usa anche Statistica Agenti). Scartata con prova la nota di credito nel calcolo (3 voci contabili disattivate, senza giacenza). Gate di certezza: PASS.
+- **Prove:** test sul LAB rosso con la routine di prima, verde dopo; 4 mutazioni sul testo e 6 eseguite, tutte scoperte; su tutti gli articoli stesso costo della funzione delle statistiche (con la routine di prima 197 diversi); durata da 6 a meno di 1 secondo. Banco delle maschere: 337 controlli verdi (compresi i 21 casi della distinta), 3 mutazioni su 3. Dati del LAB identici alla fine.
+- **Effetto misurato sul LAB:** valore di magazzino degli articoli attivi da 71.846,74 a 100.514,29 euro. La differenza viene quasi tutta dai costi fermi al 17/03/2026: con la regola di prima, ricalcolata oggi, sarebbe 100.287,58.
+- **Limiti:** 121 giacenze senza fatture d'acquisto valgono zero (116 hanno un `PrezzoAcquisto`, circa 5.363 euro: usarlo è una scelta del PO). Un prodotto con distinta mostra in Statistica il costo d'acquisto e in Valore Magazzino quello della distinta (oggi non ce ne sono).
+
 ## GESTIONALE-ALLINEATORE-SQLMODE-1A — 24/12/2026 — GESTIONALE (il programma di allineamento conserva il modo SQL di ogni routine)
 
 - **Richiesta del PO (24/12/2026):** «Sì, correggilo». Livello L, esecutore Fable 5.2. PR [#1005](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1005) (banco e documenti); correzione nel gestionale `KeepStoreRepo` `master` `392cfc9`, cartella `MySqlSchemaAligner/`, **da ricompilare** (PO ed Enzo). Nessun file del sito, nessun database toccato.
