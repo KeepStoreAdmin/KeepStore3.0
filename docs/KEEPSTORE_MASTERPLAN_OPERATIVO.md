@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-TENANT-ACCENT-PER-SITE-1A — 25/12/2026 — RUNTIME (il colore del negozio non si perde alla pubblicazione)
+
+- **Problema:** segnalato dal PO il 18/12: `tenant-accent.css` fa parte del pacchetto e distingue i negozi col solo numero dell'azienda (taikun e pittureshabby sono entrambi 1), quindi i colori messi a mano sul server tornavano rossi a ogni copia dei file. Misurato il 25/12: su pittureshabby la riga dell'azienda 1 e cambiata a mano.
+- **Fatto:** livello M, PR [#1060](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1060), esecutore Opus 5.6. `App_Code/KeepStoreTenantAccent.vb` legge `KeepStore.Theme.AccentColor` (e la voce della singola azienda, che prevale) da `appSettings.config` e scrive il valore dopo il foglio in `Page.master` e `vetrina_interna.aspx`; voce assente o non valida = colori di oggi. Passi del PO in `docs/decisioni/SITE-TENANT-ACCENT-PER-SITE-1A.md`.
+- **Prove:** `Tools/Test-TenantAccentPerSite.ps1` rosso prima, poi PASS: 20 casi sulla classe vera, browser con i fogli veri, 8 mutazioni su 8. Gate completi con precompilazione PASS. Corretto S02 di `Test-TenantAccent.ps1`, gia rosso.
+- **Revisioni:** ChatGPT Astra xhigh (STOP B, due punti) e Opus high (nessun bloccante), eseguite. Accolti: precedenza unica, richiamo diretto nelle pagine senza toccare i code-behind, ordine di copia, controllo XML. Scartati: collegamento WebForms come bloccante (riguarda `Header.Controls.Add`), colonna `aziende.css`.
+- **Gate di certezza:** PASS. **Limiti:** nessuna prova su IIS o sul LAB (occupato da altro lavoro); colore di NDA Food riferito, non misurato.
 ## NEWSLETTER-LAB-TESTS-1A — 25/12/2026 — STRUMENTI (prove di iscrizione e conferma newsletter di nuovo eseguite sul LAB)
 
 - **Richiesta:** difetto emerso in VARIANT-LABELS-1B. Livello S, ChatGPT GPT-6.3 Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1058](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1058). [Decisione](decisioni/NEWSLETTER-LAB-TESTS-1A.md).
