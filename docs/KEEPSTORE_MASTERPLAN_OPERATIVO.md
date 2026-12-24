@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## NEWSLETTER-LAB-TESTS-1A — 25/12/2026 — STRUMENTI (prove di iscrizione e conferma newsletter di nuovo eseguite sul LAB)
+
+- **Richiesta:** difetto emerso in VARIANT-LABELS-1B. Livello S, ChatGPT GPT-6.3 Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1056](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1056). [Decisione](decisioni/NEWSLETTER-LAB-TESTS-1A.md).
+- **Trovato:** dal 23/12/2026 il LAB e la copia di `taikun` e ha gia gli oggetti newsletter (2 tabelle, 6 routine, 5 trigger); i due test volevano un LAB vuoto, si fermavano a C00 e, se partiti, li avrebbero cancellati.
+- **Fatto:** `Tools/KeepStoreLabNewsletterState.ps1`: oggetti presenti usati, mai cancellati ne ricreati, oggetti assenti messi e tolti dal test, stato a meta = fermo. Si tolgono le sole righe sintetiche e si rimettono le righe vere pulite dalla routine e i contatori. Codice del sito invariato.
+- **Prove:** Confirmation e Registration PASS sul LAB; una mutazione per test vista (P1/P2, R10a/R10b); istantanea prima e dopo identica; `Tools/Test-NewsletterLabState.ps1` su MySQL privato, 14 controlli e 4 mutazioni su 4.
+- **Revisioni:** ChatGPT (accolti: `Newlogin` alla lunghezza trovata, resti di indice o viste, errori indipendenti; scartato il registro persistente delle fasi); Opus (accolti: file bloccato, copia di un LAB ricaricato, C98).
+- **Gate di certezza:** PASS. **Limiti:** cambia solo la data di creazione delle due tabelle; percorso senza oggetti provato sull'aiuto, non sul giro completo; i test newsletter del solo database hanno lo stesso presupposto (NON AVVIATO).
+
 ## CART-LOGIN-FOCUS-1A — 25/12/2026 — RUNTIME (carrello: il messaggio di accesso prende sempre il fuoco)
 
 - **Problema:** difetto di `CART-PAGE-CLARITY-1A`: dopo «Continua» da anonimo il messaggio «Accedi per inviare l'ordine» era in vista, ma tastiera e lettore di schermo a volte non ci andavano (T3 verde 2 volte su 6, anche sulla stable). Il segnalibro era uno `span` vuoto: quando il browser ci arrivava dopo lo script toglieva il fuoco al riquadro.
