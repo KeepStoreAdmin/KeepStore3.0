@@ -2,11 +2,11 @@
 
 ## GESTIONALE-STATISTICA-AGENTI-COSTI-1A — 24/12/2026 — GESTIONALE (Statistica Agenti: costo e guadagno)
 
-- **Richiesta del PO (24/12/2026):** «Sì, aggiungi» a «Aggiungo costo e guadagno anche in Statistica Agenti?». Livello S, esecutore Opus 5.6. PR [#1018](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1018); gestionale `KeepStoreRepo` `master` `06c28bd`, **non rilasciato**.
-- **Fatto:** quattro caselle nuove in «Valori da visualizzare» (Designer), con gli stessi nomi e testi di Statistica Articoli; la query le calcolava già. Corretto «Totale Imponibile», che non mostrava la colonna (nella griglia si chiama `TImporto`).
+- **Richiesta del PO (24/12/2026):** «Sì, aggiungi» a «Aggiungo costo e guadagno anche in Statistica Agenti?». Livello S, esecutore Opus 5.6. PR [#1018](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1018); gestionale `KeepStoreRepo` `master` `06c28bd` e `eda9943`, **non rilasciato**.
+- **Fatto:** quattro caselle nuove in «Valori da visualizzare» (Designer), con gli stessi nomi e testi di Statistica Articoli; la query le calcolava già. Corretto «Totale Imponibile», che non mostrava la colonna (nella griglia si chiama `TImporto`); lo stesso in Statistica Articoli e titolo «Statistica agenti», dopo il «Sì, correggi» del PO (24/12/2026).
 - **Revisioni:** ChatGPT Astra high e Opus 5.5 high, eseguite. Accolti: esportazione, campi sotto le colonne e ordine nel banco. Scartati con prova: contatore negativo, colonna EAN nascosta. Gate di certezza: PASS.
-- **Prove (banco sul LAB):** 149 controlli su 149 sulle due maschere vere (ogni casella da sola, dati sotto le colonne, totali, esportazione, testi interi), rosso sulla versione di prima (13 errori), 3 mutazioni su 3; LAB identico alla fine.
-- **Limiti:** in Statistica Articoli «Totale Imponibile» resta senza colonna finché il PO non dà il sì per quella maschera. Chi può aprire Statistica Agenti vede i costi (nessun permesso registrato per le statistiche nella copia di `taikun`). Stampa e Designer di Visual Studio non provati.
+- **Prove (banco sul LAB):** 149 controlli su 149 sulle due maschere vere (ogni casella da sola, dati sotto le colonne, totali, esportazione, testi interi), rosso sulla versione di prima (13 errori), 3 mutazioni su 3; seconda parte 151 su 151, rosso su `06c28bd` (6 errori); LAB identico alla fine.
+- **Limiti:** chi può aprire Statistica Agenti vede i costi (nessun permesso registrato per le statistiche nella copia di `taikun`). Stampa e Designer di Visual Studio non provati.
 
 ## GESTIONALE-COSTO-SCHEDA-E-TAGLIE-1A — 24/12/2026 — DATABASE + GESTIONALE (Valore Magazzino con taglie e colori, prezzo della scheda nelle statistiche)
 
