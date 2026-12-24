@@ -1,7 +1,7 @@
 # Contratto GESTIONALE-UTENTI-MASCHERA-1A — Clienti e Fornitori, maschera nuova (P2)
 
 Livello L. ChatGPT GPT-6.3 Astra xhigh, revisore Opus 5.5 xhigh, esecutore Fable 5.2. Data: 24/12/2026. Bozza v6 approvata dal PO il 23/12/2026.
-**Passo 2a FATTO** (gestionale `KeepStoreRepo` `master` `b6e681f`, non rilasciato). Passi 2b-2f NON AVVIATI: ognuno passa dalla catena completa.
+**Passi 2a e 2b FATTI** (gestionale `KeepStoreRepo` `master` `88da70c`, non rilasciato). Passi 2c-2f NON AVVIATI: ognuno passa dalla catena completa.
 
 ## Come è fatta (passo 2a)
 - `frmListaUtenti2` resta la finestra aperta dal menu; col profilo «Clienti e Fornitori» ospita `ElencoClientiFornitori` (pannello). Agenti, Operatori e Corrispettivi restano sulla maschera di prima; `frmUtente` non è toccata.
@@ -11,12 +11,12 @@ Livello L. ChatGPT GPT-6.3 Astra xhigh, revisore Opus 5.5 xhigh, esecutore Fable
 - Lingua, EORI e `Sospesa` si leggono e si scrivono solo se la tabella e la routine li hanno (script di P1); senza, la scheda funziona con lo schema di oggi.
 - Azienda: scelta obbligatoria in «Nuovo», mai presa dal valore globale. «Nessuna esenzione» = -1.
 - Paesi: ricerca del CAP solo per Italia e San Marino; SDI `XXXXXXX` per l'estero, `2R4GTO8` per San Marino, tolto quando la nazione torna Italia; VIES solo nell'Unione Europea, riempie solo i campi vuoti, scarta le risposte arrivate tardi.
-- Concorrenza: prima di `ModUtenti` la riga si rilegge e si confronta con quella aperta; le tabelle collegate no (limite dichiarato fino al passo 2b).
+- Concorrenza: prima di `ModUtenti` la riga si rilegge e si confronta con quella aperta; dal passo 2b anche tutte le sedi si rileggono e si bloccano quando una sede cambia o la principale segue; banche, rapporto e agenti no (passi 2c e 2d).
 
 ## Passi che restano
 | Passo | Che cosa | Note |
 |---|---|---|
-| 2b | Sedi «elenco e scheda», «Non usare più» (`Sospesa`), sede principale che segue l'anagrafica | decisione del PO aperta: seguire da sola con avviso, oppure chiedere quando la sede è già in un documento (23.361 documenti citano 2.492 sedi) |
+| 2b | **FATTO** (`GESTIONALE-UTENTI-SEDI-1A`, 24/12/2026): Sedi «elenco e scheda», sede principale che segue l'Anagrafica | decisione del PO «Chiedi prima»: se la sede principale è in un documento o ha un altro nome il programma chiede Aggiorna la sede, Crea una sede nuova o Annulla; sede principale = l'unica sede con indirizzo, CAP e città uguali all'Anagrafica; una sede usata nei documenti non si elimina. **«Non usare più» (`Sospesa`) passa a P3**, insieme al filtro nei documenti e sul sito, alla protezione nel database contro i documenti con una sede appena eliminata e al sito che cambia l'Anagrafica senza toccare la sede |
 | 2c | Banche «elenco e scheda», controllo dell'IBAN | |
 | 2d | Rapporto e Agenti a campi | con P4 (sconto extra, fine di `ConOfferta`) e P5 (sub agente); decisione del PO aperta: agenti anche per i fornitori |
 | 2e | Accesso web e Situazione | unicità delle credenziali e invito: oggi `NewLogin` resta com'è |
