@@ -2520,7 +2520,7 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
         If cards.Length = 0 Then Return ""
 
         Dim subtitle As String = If(String.Equals(title, "Potrebbe interessarti anche", StringComparison.OrdinalIgnoreCase), _
-                                    "Suggerimenti selezionati dal catalogo KeepStore.", _
+                                    "Altri prodotti del negozio.", _
                                     "Prodotti che hai consultato di recente.")
 
         Dim sb As New StringBuilder()
@@ -3077,6 +3077,9 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
     Dim isLogged As Boolean = (loginId > 0)
     If pnlLoginRequired IsNot Nothing Then
         pnlLoginRequired.Visible = (Not isLogged AndAlso String.Equals(Request.QueryString("loginrequired"), "1", StringComparison.OrdinalIgnoreCase))
+        ' CART-PAGE-CLARITY-1A: dopo "Continua" da anonimo il messaggio di accesso va in vista e prende il fuoco (prima la pagina
+        ' restava in cima e il riquadro stava a meta carrello).
+        If pnlLoginRequired.Visible Then ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusCartLoginRequired", "setTimeout(function(){var e=document.getElementById('pnlLoginRequired');if(e){e.focus({preventScroll:true});e.scrollIntoView({block:'start'});}},0);", True)
     End If
 
     If txtNoteSpedizione IsNot Nothing Then
@@ -6862,12 +6865,10 @@ End Sub
         MidpointRounding.AwayFromZero)
     If discountPercent < 1D OrElse discountPercent > 99D Then Exit Sub
 
-    lblOfferta.Text = ProductPromotionDisplayHelper.BuildLegacyOfferText(
+    lblOfferta.Text = ProductPromotionDisplayHelper.BuildCartOfferText(
         authorizedOffer.QntMinima,
         authorizedOffer.Multipli,
-        promoPrice,
-        basePrice,
-        authorizedOffer.StartsOn,
+        discountPercent,
         authorizedOffer.EndsOn)
     lblOfferta.Visible = Not String.IsNullOrWhiteSpace(lblOfferta.Text)
 

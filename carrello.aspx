@@ -10,10 +10,11 @@
 </asp:Content>
 
 <asp:Content ID="ContentHead" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/cart-ui.css") & "?v=20261120-recent-1b" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/cart-ui.css") & "?v=20261224-cart-clarity-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/banner-site.css") & "?v=20261223-cart1a" %>" />
             <script src="<%= ThemeManager.Asset("js/cart-ui.js") & "?v=20260914-cart-history-stockerror-minicart-ux-1a-rev2" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/checkout-ui.js") & "?v=20261001-cart-conversion1a" %>" defer></script>
+    <script src="<%= ThemeManager.Asset("js/ks-cart-bar.js") & "?v=20261224-cart-clarity-1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/banner-click.js") & "?v=20261223-click1a" %>" data-endpoint="<%= ResolveUrl("~/banner-click.ashx") %>" defer></script>
 
 </asp:Content>
@@ -337,9 +338,7 @@
                                                     <asp:Label ID="lblValoreIvaRC" runat="server" Text='<%#: Eval("ValoreIvaRC") %>' Visible="False"></asp:Label>
                                                 </div>
                                                 <div style="<%# iif(Eval("InOfferta")=1,"","display:none;") %>">
-                                                    <span class="ks-promo-badge">
-                                                        <asp:Label ID="lblOfferta" runat="server" Visible="false" Text="PROMO"></asp:Label>
-                                                    </span>
+                                                    <asp:Label ID="lblOfferta" runat="server" Visible="false" Text="PROMO" CssClass="ks-promo-badge ks-cart-offer-text"></asp:Label>
                                                 </div>
                                             </ItemTemplate>
                                         </asp:Repeater>
@@ -458,9 +457,7 @@
                                                     <asp:Label ID="lblValoreIvaRC" runat="server" Text='<%#: Eval("ValoreIvaRC") %>' Visible="False"></asp:Label>
                                                 </div>
                                                 <div style="<%# iif(Eval("InOfferta")=1,"","display:none;") %>">
-                                                    <span class="ks-promo-badge">
-                                                        <asp:Label ID="lblOfferta" runat="server" Visible="false" Text="PROMO"></asp:Label>
-                                                    </span>
+                                                    <asp:Label ID="lblOfferta" runat="server" Visible="false" Text="PROMO" CssClass="ks-promo-badge ks-cart-offer-text"></asp:Label>
                                                 </div>
                                             </ItemTemplate>
                                         </asp:Repeater>
@@ -501,12 +498,13 @@
             </div>
 
             <asp:Panel ID="pnlLoginRequired" runat="server" ClientIDMode="Static" CssClass="ks-cart-message ks-cart-message-login" Visible="false" tabindex="-1">
+                <span id="ksCartLoginRequired" aria-hidden="true"></span>
                 <div class="ks-cart-message-icon">
                     <i class="icon-user"></i>
                 </div>
                 <div class="ks-cart-message-content">
                     <h4>Accedi per inviare l'ordine</h4>
-                    <p class="body-text-3">Per completare l'ordine devi accedere o registrarti. Il carrello e' stato mantenuto.</p>
+                    <p class="body-text-3">Per completare l'ordine devi accedere o registrarti. Il tuo carrello è ancora qui.</p>
                     <a id="ksCartLoginRequiredLink" href="login.aspx?ReturnUrl=%2Fcarrello.aspx" class="tf-btn">Accedi o registrati</a>
                 </div>
             </asp:Panel>
@@ -634,10 +632,6 @@
                             <div class="ks-cart-trust-item">
                                 <i class="icon-shop-cart-2"></i>
                                 <span>Potrai ricontrollare spedizione, pagamento e note prima della conferma.</span>
-                            </div>
-                            <div class="ks-cart-trust-item">
-                                <i class="icon-delivery-2"></i>
-                                <span>Spese e totali restano calcolati dalle regole esistenti del carrello.</span>
                             </div>
                         </div>
                         </div>

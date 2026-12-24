@@ -73,18 +73,17 @@
     padding-bottom: 10px;
 }
 
+/* CART-PAGE-CLARITY-1A: la riga dell'offerta e una frase per il cliente in verde, senza riquadro (prima maiuscolo in un riquadro rosa). */
 .ks-cart-page .ks-promo-badge{
-    display: inline-flex;
+    display: inline-block;
     max-width: 100%;
-    align-items: center;
-    padding: 6px 10px;
-    border: 1px solid rgba(180,35,24,.16);
-    border-radius: 8px;
-    background: #fff7f6;
-    color: #7a271a;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.35;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #146c2e;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
 }
 
 .ks-cart-page .ks-summary-table tr:last-child td,
@@ -3834,6 +3833,12 @@
         padding-right: 36px;
     }
 
+    /* CART-PAGE-CLARITY-1A: la regola "td { padding: 0 }" qui sopra pesa di piu e annullava lo spazio della X, che sta in
+       posizione assoluta (44 px a 8 px dal bordo della riga, misurata: 52 px dal bordo del contenuto) e copriva il titolo. */
+    .ks-cart-page.ks-cart-modern .tf-table-page-cart .tf-cart-item > td.tf-cart-item_product {
+        padding-right: 56px; /* CART-PAGE-CLARITY-1A X */
+    }
+
     .ks-cart-page.ks-cart-modern .tf-table-page-cart .tf-cart-item_total {
         padding: 14px 0;
         border-top-color: var(--ks-checkout-border);
@@ -4083,4 +4088,89 @@
 
 .ks-cart-page .ks-cart-price-note:empty{
     display: none;
+}
+
+/* CART-PAGE-CLARITY-1A: dopo "Continua" da anonimo il messaggio di accesso va in vista sotto l'intestazione. */
+#pnlLoginRequired,
+#ksCartLoginRequired { scroll-margin-top: 96px; }
+
+/* CART-PAGE-CLARITY-1A: barra fissa del carrello (ks-cart-bar.js), sotto 1200 px, quando "Continua" non e in vista. */
+.ks-cart-bar { display: none; }
+
+@media (max-width: 1199.98px) {
+    .ks-cart-bar {
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 1020;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        box-sizing: border-box;
+        padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+        background: #fff;
+        border-top: 1px solid var(--line, #e1e1e1);
+        box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.1);
+    }
+
+    .ks-cart-bar[hidden] { display: none; }
+
+    .ks-cart-bar__summary {
+        display: flex;
+        flex: 0 1 auto;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .ks-cart-bar__label {
+        color: #4b5563;
+        font-size: 12px;
+        line-height: 16px;
+    }
+
+    .ks-cart-bar__total {
+        color: var(--black, #121212);
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 26px;
+        white-space: nowrap;
+    }
+
+    .ks-cart-bar__cta {
+        flex: 1 1 auto;
+        max-width: 260px;
+        min-height: 48px;
+        margin-inline-start: auto;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--primary-2, #D80027);
+        color: #fff;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 24px;
+        cursor: pointer;
+    }
+
+    .ks-cart-bar__cta:hover { background: #b90021; }
+
+    .ks-cart-bar__cta:focus-visible {
+        outline: 3px solid #40484E;
+        outline-offset: 2px;
+    }
+
+    .ks-cart-bar__cta[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+
+    /* spazio in fondo pagina e messaggi seguono l'altezza reale della barra. Contatti e "torna su" spariscono mentre la barra
+       e visibile (alzati sopra la barra coprivano il "+" della quantita scorrendo l'elenco) e tornano col pulsante vero in vista. */
+    body.ks-cart-bar-on { padding-bottom: var(--ks-cart-bar-h, calc(72px + env(safe-area-inset-bottom, 0px))); }
+
+    body.ks-cart-bar-on .ks-wa-contact,
+    body.ks-cart-bar-on #goTop { display: none; } /* CART-PAGE-CLARITY-1A floats */
+
+    body.ks-cart-bar-on .ks-cart-feedback-toast { bottom: calc(var(--ks-cart-bar-h, 72px) + 16px); }
+
+    /* WCAG 2.4.11: con Tab l'elemento col fuoco resta sopra la barra */
+    html:has(body.ks-cart-bar-on) { scroll-padding-bottom: calc(var(--ks-cart-bar-h, 72px) + 88px); }
 }

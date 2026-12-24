@@ -16,7 +16,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
-$token = '20261120-recent-1b'
+$token = '20261224-cart-clarity-1a'  # CART-PAGE-CLARITY-1A: sigla aggiornata (prima 20261120-recent-1b)
 $fail = New-Object Collections.Generic.List[string]
 
 # ---------- (A) sorgente ----------

@@ -429,6 +429,27 @@ Public Module ProductPromotionDisplayHelper
         Return text
     End Function
 
+    ' CART-PAGE-CLARITY-1A: riga dell'offerta nel carrello, scritta per il cliente: percentuale, condizione di quantita e
+    ' scadenza, senza prezzi (il prezzo della riga e gia quello giusto per listino e IVA del cliente; il lordo dell'offerta
+    ' qui non tiene conto dell'IVA personalizzata). BuildLegacyOfferText resta per compatibilita.
+    Public Function BuildCartOfferText(ByVal qntMinimaValue As Object,
+                                       ByVal multipliValue As Object,
+                                       ByVal discountPercent As Decimal,
+                                       ByVal endDateValue As Object) As String
+        If discountPercent < 1D OrElse discountPercent > 99D Then Return String.Empty
+        Dim qntMinima As Decimal = ParseDecimal(promoValue:=qntMinimaValue)
+        Dim multipli As Decimal = ParseDecimal(promoValue:=multipliValue)
+        Dim text As String = "Offerta -" & FormatQuantity(discountPercent) & "%"
+        If qntMinima > 1D Then
+            text &= " da " & FormatQuantity(qntMinima) & " pz."
+        ElseIf qntMinima <= 0D AndAlso multipli > 1D Then
+            text &= " a multipli di " & FormatQuantity(multipli) & " pz."
+        End If
+        Dim endDate As Nullable(Of Date) = ParseDate(endDateValue)
+        If endDate.HasValue Then text &= ", fino al " & endDate.Value.ToString("dd/MM/yyyy", ItCulture)
+        Return text
+    End Function
+
     Private Function FormatMoney(ByVal value As Decimal) As String
         Return UiPriceFormatter.FormatStorefrontAmount(value)
     End Function
