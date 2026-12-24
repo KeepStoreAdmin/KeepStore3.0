@@ -41,7 +41,7 @@ Formato: maschera "titolo" | tabelle principali | **[W]** scrive condivise col s
 ### Articoli, listini, promozioni
 - frmListaArticoli (19k) e **frmArticoli2 "Scheda Articolo" (140k)** | articoli, articoli_giacenze, articoli_listini, articoli_correlati, articoli_padcom, articoli_provvigioni, articoli_tagliecolori, categorie, colori | **[W] articoli** (e foto via FTP, `HelpMe.FtpFoto`).
 - frmSettori2 (41k) Settori/Categorie/Tipologie/Gruppi/Sottogruppi/Marche | settori, categorie, tipologie, gruppi, marche, trmacro | tassonomia del catalogo web.
-- frmTaglieColori | taglie, colori. frmDistinta / frmListaDistinta | articoli_distinta, articoli_padcom (da rifare: progetto [GESTIONALE-DISTINTA-BASE-1A](decisioni/GESTIONALE-DISTINTA-BASE-1A.md), proposta del 24/12/2026).
+- frmTaglieColori | taglie, colori. frmDistinta / frmListaDistinta | articoli_distinta, articoli_padcom (da rifare: progetto [GESTIONALE-DISTINTA-BASE-1A](decisioni/GESTIONALE-DISTINTA-BASE-1A.md), approvato dal PO il 24/12/2026; database pronto in [DISTINTA_BASE_DB_SCRIPTS](DISTINTA_BASE_DB_SCRIPTS.md), maschere da fare).
 - frmListaOfferte "Gestione Offerte" (33k) + frmOfferta2 (36k) + frmPeriodoOfferte | offerte, offertadettaglio, voffertearticoli | promozioni del sito (la tabella si chiama `offerte`).
 - frmBuoniSconto / frmBSconto (38k) | buoni_sconti, buoni_sconti_righe | buoni sconto condivisi col sito. frmCreaBuonoSconto (48k) pare una versione piu nuova non collegata.
 - frmListaSpedizioniGratis / frmSpedizioneGratis (22k) | articoli, articoli_listini_descrizione, vettori_operazioni | **[W] articoli**.

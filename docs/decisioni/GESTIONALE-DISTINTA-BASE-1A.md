@@ -1,7 +1,7 @@
 # Progetto GESTIONALE-DISTINTA-BASE-1A — distinta base semplice per la piccola impresa
 
 Progetto, livello L. ChatGPT GPT-6.3 Astra xhigh, revisore Opus 5.5 xhigh; questa fase (progetto e bozza delle maschere) su Opus 5.5, le fasi di codice con Fable 5.2. Data: 24/12/2026.
-**PROPOSTA in attesa del sì del PO** e delle sue tre decisioni (paragrafo 7). Rivista il 24/12/2026 con le indicazioni del PO: i movimenti li decide già «Impostazione Documenti», il costo si prende dal calcolo che esiste già, la distinta resta semplice. Nessun codice, nessuno script, nessuna maschera modificata. Il dettaglio delle revisioni e la bozza delle schermate stanno in `.ai-review/GESTIONALE-DISTINTA-BASE-1A/` (locale).
+**APPROVATO dal PO il 24/12/2026** («Sì, parti»), con le sue decisioni (paragrafo 8). **Fase 1, database: fatta in sorgente e provata sul LAB** (`GESTIONALE-DISTINTA-BASE-DB-1A`, [script e guida](../DISTINTA_BASE_DB_SCRIPTS.md)), **non eseguita su `taikun`**; maschere della fase 1 e fase 2 non avviate. Il paragrafo 3 riporta la forma decisa dopo le revisioni del database (ChatGPT e Opus sul codice reale). La bozza delle schermate e il dettaglio delle revisioni stanno in `.ai-review/` (locale).
 
 ## Richiesta del PO (24/12/2026)
 Distinta base (DBA) per la piccola impresa, la bottega e il piccolo commerciante, in modalità semplificata.
@@ -34,14 +34,14 @@ Distinta base (DBA) per la piccola impresa, la bottega e il piccolo commerciante
 Kit e assemblato sono articoli con la loro giacenza: quando li vendi, il documento scarica, impegna o non muove secondo il suo tipo, come già deciso in **Impostazione Documenti** (`tipodocumenti`: Movimento, Segno, Impegna Scarico, Impegna Arrivo). La distinta **non aggiunge regole ai documenti** e non ha un kit «virtuale» che scarica i componenti alla vendita (indicazione del PO del 24/12/2026). Documenti, vendita al banco, prelievo e sito non cambiano.
 
 ## 3. Fase 1 — distinta, costo e prezzi
-- **Testata:** `articoli_padcom`, con la colonna nuova `TipoDistinta` char(1) NULL (K/A/S; NULL vuol dire nessuna distinta). `Tipo` C/P resta del programma vecchio e non si legge più. Prima si tolgono i doppioni, poi si mette UNIQUE(`ArticoliId`). Colonna nuova perché `Tipo` lo riscrive la scheda articolo.
-- **Righe:** `articoli_distinta`, con quattro colonne nuove: `Ordine` int, `Note` varchar(200) utf8mb4, `Descrizione` varchar(100) utf8mb4 e `Costo` decimal(15,4). Le ultime due servono solo alla riga di costo, che non ha un articolo. `Qnt` diventa decimal(15,3). Si aggiunge UNIQUE(`pArticoliId`,`ArticoliId`) per le righe con articolo. La **riga di costo** (manodopera, imballo) ha `ArticoliId` = 0, una descrizione e un costo, e non muove mai il magazzino. Niente scarto.
-- **Costo di 1 pezzo:** somma di quantità × costo di ogni componente, più le righe di costo. Il costo del componente è **lo stesso di «Valore Magazzino»**: `articoli_costi.CostoValorizzazione` (ultimo costo delle fatture d'acquisto, o costo medio se manca), scritto dalla routine esistente `AggiornaCostiArticoli`; per un articolo senza riga in `articoli_costi`, o con costo minore o uguale a zero, si usa `articoli.PrezzoAcquisto`. «Ricalcola i costi» chiama la stessa `AggiornaCostiArticoli`. La schermata mostra la data del calcolo. Quando si produce, il `PrezzoAcquisto` del prodotto diventa il costo della distinta: un prodotto fatto in casa non ha fatture d'acquisto, quindi dentro un'altra distinta porta il suo costo giusto, senza calcolo ricorsivo.
-- **Salvataggio:** una routine fa tutto in una transazione: controlla i cicli (A dentro B dentro A, con WITH RECURSIVE e profondità massima 5), riscrive le righe e la testata. Niente trigger.
-- **Aggiorna i prezzi:** una routine nuova mostra prima l'anteprima per listino (prezzo attuale, nuovo prezzo, differenza, con IVA, margine), poi scrive solo i listini spuntati.
+- **Testata:** `articoli_padcom`, con la colonna nuova `TipoDistinta` char(1) NULL (K/A/S; NULL vuol dire nessuna distinta nuova) e un indice non unico sull'articolo. Le distinte nuove hanno sempre `Tipo` = C: così un PC col programma vecchio non le mostra nelle sue liste, e le due routine vecchie (`Newarticoli_distinta`, `DelDistinta`) rifiutano di toccarle. Niente UNIQUE e nessuna pulizia dei doppioni (5 articoli): il salvataggio aggiorna tutte le righe dell'articolo, quindi i doppioni restano innocui e non si cancella nessun dato.
+- **Righe:** `articoli_distinta`, con tre colonne nuove: `Descrizione` varchar(100) utf8mb4 e `Costo` decimal(15,5), che servono solo alla riga di costo, e `Note` varchar(200) utf8mb4; un indice non unico sul componente per «Dove è usato». Niente colonna `Ordine`: le righe si riscrivono a ogni salvataggio nell'ordine della griglia, quindi l'ordine è l'`id`. `Qnt` resta com'è (3 decimali; nessuna riga ne ha di più). Niente UNIQUE: il componente ripetuto lo rifiuta il salvataggio. La **riga di costo** (manodopera, imballo) ha `ArticoliId` = 0, una descrizione e un costo, e non muove mai il magazzino. Niente scarto.
+- **Costo di 1 pezzo:** somma di quantità × costo di ogni componente, più le righe di costo. Il costo del componente è **lo stesso di «Valore Magazzino»**: `articoli_costi.CostoValorizzazione` (ultimo costo delle fatture d'acquisto, o costo medio se manca), scritto dalla routine esistente `AggiornaCostiArticoli`; per un articolo senza riga in `articoli_costi`, o con costo minore o uguale a zero, si usa `articoli.PrezzoAcquisto`. La schermata mostra la data del calcolo. **Il costo del prodotto con distinta va in `articoli_costi`** (la stessa tabella, con la data dell'ultimo acquisto vuota) a ogni salvataggio, per tutte le distinte nuove e fino a 5 livelli: così «Valore Magazzino», le statistiche e una distinta che contiene quel prodotto leggono lo stesso costo, con una regola sola. `articoli.PrezzoAcquisto` non si scrive.
+- **Salvataggio:** `DistintaBaseSalva` fa tutto in una transazione sua (mai dentro una transazione del programma): controlli, cicli (A dentro B dentro A) e livelli (massimo 5), righe, testata, costi. `DistintaBaseElimina` elimina una distinta. Un blocco con nome impedisce due salvataggi insieme. Niente trigger e niente funzioni.
+- **Aggiorna i prezzi:** la routine `DistintaBasePrezzi` mostra prima l'anteprima per listino (prezzo attuale, nuovo prezzo, differenza, con IVA, margine), poi scrive solo i listini spuntati.
   - *Ricarico*: costo × (1 + ricarico/100).
   - *Somma*: somma dei prezzi netti dei componenti (dopo i loro sconti) dello stesso listino, meno uno sconto kit facoltativo; gli sconti del prodotto su quel listino tornano a zero.
-  - *A mano*: il prezzo lo scrive l'utente.
+  - *A mano*: il prezzo netto lo scrive l'utente; gli sconti del prodotto su quel listino tornano a zero.
   - `Ricarico` = (prezzo − costo)/costo × 100, oppure 0 se il costo è 0.
   - IVA da `iva.valore`; `PrezzoRC` uguale alla scheda articolo; prezzi a 8 decimali come la scheda, arrotondamento al centesimo (regola dello Stato) solo nei riepiloghi.
   - Le offerte e le promozioni non si toccano. `AggiornaListini` non si usa più.
@@ -60,7 +60,7 @@ Kit e assemblato sono articoli con la loro giacenza: quando li vendi, il documen
 - «Correggi» deve contare anche la produzione: va adeguato nella stessa release, altrimenti cancella i carichi.
 - Maschere: «Produzione e montaggio» (`frmProduzione`, con le quantità che servono, quelle disponibili, quelle che mancano e «Produci solo N») ed elenco `frmListaProduzione`. I nomi restano gli stessi perché i permessi sono legati al nome.
 - Stampa: foglio di produzione con le caselle da spuntare e i mancanti.
-- Unica impostazione nuova: produzione con componenti mancanti, «blocca» oppure «avvisa» (decisione del PO). Non va in `aziende` senza rigenerare `ModAziende` nello stesso script e provare il salvataggio delle due aziende sul LAB.
+- Produzione con componenti mancanti: il programma **avvisa** e lascia proseguire (decisione del PO del 24/12/2026). Non serve quindi nessuna impostazione nuova in `aziende`.
 
 ## 5. Il calcolo dei costi che esiste già (verificato sul LAB il 24/12/2026)
 Le fonti sono due, entrambe solo sulle fatture d'acquisto (`tipodocumenti.Usanelcalcolacosti` = Fattura Immediata ACQ. e Fattura Differita ACQ.; i DDT d'acquisto non contano due volte). Per entrambe `importo` è il netto della riga dopo gli sconti (17.081 righe su 17.083).
@@ -74,7 +74,9 @@ Il calcolo è giusto nell'impostazione, ma ha difetti da correggere in un task a
 4. **1.829 articoli attivi non hanno costi:** per questi vale il `PrezzoAcquisto`.
 5. **Le due schermate danno due costi medi diversi per lo stesso articolo:** 6 mesi sulla `DataDocumento` contro 1 mese sulla `DataProtocollo`.
 
-Finché il task non c'è, la distinta salta i costi minori o uguali a zero e usa il `PrezzoAcquisto`, e mostra la data del calcolo.
+**Decisione del PO (24/12/2026):** «Statistica Articoli» si adegua a «Valore Magazzino»: un solo calcolo del costo d'acquisto, quello di `articoli_costi`. Lo fa il task `GESTIONALE-COSTI-ARTICOLI-1A` (in coda), che corregge `AggiornaCostiArticoli` (punti 1-3), le fa richiamare `DistintaBaseRicalcolaCosti` e porta le statistiche sulla stessa fonte.
+
+Finché il task non c'è, la distinta salta i costi minori o uguali a zero e usa il `PrezzoAcquisto`, e mostra la data del calcolo; dopo «Aggiorna costi» un prodotto con distinta che ha anche fatture d'acquisto torna al costo d'acquisto fino al salvataggio successivo di una distinta.
 
 ## 6. Che cosa si è tolto perché da grande impresa
 - scarto;
@@ -95,9 +97,10 @@ Finché il task non c'è, la distinta salta i costi minori o uguali a zero e usa
 - Rilascio del PO ed Enzo.
 - Toccare `frmArticoli2` e togliere i controlli della vecchia scheda richiede il sì del PO per quella maschera (sezione 6).
 
-## 8. Decisioni del PO prima della fase 1
-1. Produzione con componenti che mancano: blocca oppure avvisa?
-2. Sì a toccare `frmArticoli2` (scheda «Distinta base» e Tipo Padre/Componente)?
-3. In «Somma dei componenti» gli sconti del prodotto si azzerano?
+## 8. Decisioni del PO (24/12/2026)
+1. Produzione con componenti che mancano: il programma **avvisa**, non blocca.
+2. **Sì** a toccare `frmArticoli2` (scheda «Distinta base» e scelta Padre/Componente).
+3. «Somma dei componenti»: il PO ha chiesto un consiglio. Applicato: gli sconti del prodotto su quel listino vanno a zero, perché i componenti entrano già al loro prezzo netto e tenerli vorrebbe dire scontare due volte; lo sconto del kit è il campo «sconto kit». Il PO può cambiarlo prima delle maschere.
+4. «Statistica Articoli» si adegua a «Valore Magazzino» per il costo (paragrafo 5).
 
 Già decise dal PO il 24/12/2026: niente kit virtuale (i movimenti li governa «Impostazione Documenti»); costo dal calcolo di Valore Magazzino; distinta semplice.
