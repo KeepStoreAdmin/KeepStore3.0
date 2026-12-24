@@ -2,7 +2,7 @@
 
 ## GESTIONALE-VALORE-MAGAZZINO-PREZZO-1A — 24/12/2026 — DATABASE (Valore Magazzino: prezzo della scheda per chi non ha fatture)
 
-- **Richiesta del PO (24/12/2026):** «Per i 121 articoli usa il prezzo d'acquisto della scheda». Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR @PR@; script **da eseguire su `taikun`** ([guida](COSTI_ARTICOLI_DB_SCRIPTS.md), sezione 4).
+- **Richiesta del PO (24/12/2026):** «Per i 121 articoli usa il prezzo d'acquisto della scheda». Livello L, esecutore Opus 5.6 (modello scelto dal PO). PR [#1014](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1014); script **da eseguire su `taikun`** ([guida](COSTI_ARTICOLI_DB_SCRIPTS.md), sezione 4).
 - **Fatto:** nelle viste `valoremagazzino` e `valoremagazzinotc` un articolo senza riga in `articoli_costi` vale `articoli.PrezzoAcquisto`, letto al momento. Nessun cambio a dati, routine o programma. Scartata la copia del prezzo in `articoli_costi`: la Distinta base avrebbe usato la copia ferma al posto del prezzo corrente.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Accolti: ripiego solo se il costo manca del tutto (uno storno a zero resta a zero), raggruppamento di taglie e colori invariato, proprietario mostrato nel preflight. Scartato con la misura: escludere la vista con taglie. Gate di certezza: PASS.
 - **Prove sul LAB:** `Tools/Test-ValoreMagazzinoDb.ps1` PASS, rosso sulle viste di prima, 5 mutazioni su 5 prese, LAB identico. Magazzino a costi ricalcolati da 100.514,29 a 105.877,69 euro.
