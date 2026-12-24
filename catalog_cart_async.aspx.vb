@@ -14,6 +14,7 @@ Partial Class CatalogCartAsync
     Private _success As Boolean
     Private _duplicate As Boolean
     Private _refreshRequired As Boolean
+    Private _productUrl As String = String.Empty
     Private _message As String = "Non è stato possibile aggiornare il carrello. Riprova."
     Private _requestedDelta As Decimal
     Private _articleId As Integer
@@ -117,6 +118,10 @@ Partial Class CatalogCartAsync
                 CartMutationIdempotencyService.AbandonIntent(HttpContext.Current, _requestId)
                 If result IsNot Nothing AndAlso result.FailureKind = CartMutationFailureKind.StockInsufficient Then
                     Reject(422, "Disponibilità insufficiente per la quantità richiesta. Controlla il carrello o prova con una quantità inferiore.")
+                ElseIf result IsNot Nothing AndAlso result.FailureKind = CartMutationFailureKind.Commercial AndAlso
+                       _tcId <= 0 AndAlso KeepStoreVariantChoice.Required(_articleId) Then
+                    _productUrl = KeepStoreVariantChoice.ProductUrl(_articleId)
+                    Reject(422, "Scegli taglia e colore nella scheda dell'articolo.")
                 ElseIf result IsNot Nothing AndAlso result.FailureKind = CartMutationFailureKind.Commercial Then
                     Reject(422, "Il prodotto non è stato aggiunto. Verifica disponibilità e prezzo.")
                 Else
@@ -150,6 +155,7 @@ Partial Class CatalogCartAsync
             {"duplicate", _duplicate},
             {"refreshRequired", _refreshRequired}
         }
+        If _productUrl <> String.Empty Then payload("productUrl") = _productUrl
 
         Try
             If _success Then

@@ -220,6 +220,7 @@
                                     <asp:ImageButton ID="ImageButton1" runat="server" EnableViewState="false" ImageUrl="Images/cart.png" ToolTip="Aggiungi al Carrello" OnClick="ImageButton1_Click"
                                         CssClass="ks-btn-image" CausesValidation="false" />
                                     <asp:Label ID="lblWishlistUnavailable" runat="server" Visible="false" CssClass="ks-wl-unavailable" Text="Non disponibile" />
+                                    <asp:HyperLink ID="lnkWishlistChoose" runat="server" Visible="false" EnableViewState="false" CssClass="tf-btn btn-line ks-wl-choose" Text="Scegli taglia e colore" />
 
                                     <asp:RequiredFieldValidator ID="RequiredFieldValidator2" runat="server" ControlToValidate="tbQuantita" Display="Dynamic" ErrorMessage="!" SetFocusOnError="True"></asp:RequiredFieldValidator>
                                     <asp:CompareValidator ID="CompareValidator2" runat="server" ControlToValidate="tbQuantita" Display="Dynamic" ErrorMessage="!" Operator="GreaterThan" SetFocusOnError="True" Type="Integer" ValueToCompare="0"></asp:CompareValidator>
