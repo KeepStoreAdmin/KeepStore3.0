@@ -24,7 +24,7 @@ $facets = @(
               'MIN(`ks_contesto`.`Descrizione`) AS `ContestoDescrizione`,COUNT(*) OVER (PARTITION BY `tipologie`.`Descrizione`) AS `OmonimiNumero`' +
               ' from `varticolibase` join `tipologie` on(`varticolibase`.`TipologieId` = `tipologie`.`id`) ' +
               ' LEFT JOIN `categorie` `ks_contesto` ON `ks_contesto`.`id` = `tipologie`.`CategorieId` '
-       Tail = ' group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`'
+       Tail = ' group by `varticolibase`.`TipologieId`, `tipologie`.`Descrizione`, `tipologie`.`Ordinamento` order by CASE WHEN `tipologie`.`Ordinamento`>0 THEN 0 ELSE 1 END, CASE WHEN `tipologie`.`Ordinamento`>0 THEN `tipologie`.`Ordinamento` ELSE 0 END, `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`'
        Cols = 'TipologieId' },
     @{ Name = 'Gruppi'; Fn = 'BuildGruppiCommand'; Own = ' AND varticolibase.GruppiId in \(([^\)])+\) '
        Head = 'select `varticolibase`.`GruppiId` AS `GruppiId`,' +
