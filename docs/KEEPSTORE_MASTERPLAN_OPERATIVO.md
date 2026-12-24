@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## DOCUMENT-DETAIL-MOBILE-1B — 25/12/2026 — RUNTIME (righe del documento leggibili anche sul tablet in verticale)
+
+- **Richiesta del PO (25/12/2026):** «Sì, anche tablet». Livello S, ChatGPT Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1054](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1054).
+- **Fatto:** la soglia della resa del telefono passa da 768 a 992 px. Misurato: con testi normali la tabella a quattro colonne è difettosa da 768 a 834 px e pulita da 900 in su.
+- **Prove:** `Tools/Test-DocumentDetailMobile.ps1` verde da 320 a 991 px, 11 mutazioni su 11; pagina vera sul LAB pulita a 390, 768, 820, 834 e 991 px, identica a prima a 992 e 1280 px; dati di prova tolti.
+- **Correzione della 1A:** `Test-OrderRemotePayment` era rimasto rosso (versione del foglio fissata in un secondo punto) e non era stato visto perché il lancio in parallelo leggeva l'esito sbagliato. Era solo il test, ora verde.
+- **Revisioni:** accolti etichetta nascosta vista dal test, 834 px, mutazione legata a una riga normale. Smentita dalla lettura dei fogli la cascata contraria sul tablet. Gate di certezza: PASS.
+- **Limiti:** non provato su un tablet vero né con un lettore di schermo.
+
 ## CART-ADD-FETCH-HEADER-1A — 25/12/2026 — RUNTIME (niente pagina d'errore dopo l'aggiunta al carrello)
 
 - **Origine:** trovato il 24/12/2026 durante `VARIANT-PURCHASE-1A`. Livello L (carrello), ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6 (Fable 5.2 non impostato nella chat). PR [#1049](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1049).
@@ -16,7 +25,7 @@
 - **Fatto:** sotto 768 px prodotto a tutta larghezza e sotto prezzo, quantità e totale con etichetta scritta nel markup. Regola solo per lo schermo, perché un A4 in stampa è più stretto di 768 px.
 - **Prove:** `Tools/Test-DocumentDetailMobile.ps1` (Edge, markup e CSS veri, 320-767 px; 768, 1024, 1280 e stampa identici a prima), rosso sulla base, verde ora, 9 mutazioni su 9. Pagina vera sul LAB (ordine di prova 169858, variante temporanea tolta alla fine, nessun documento modificato): a 360, 390 e 430 px da sovrapposta a pulita con «Taglia L, colore Rosso» visibile; a 768 e 1280 px righe identiche a prima.
 - **Revisioni:** accolti importi lunghi che vanno a capo interi, testo atteso cella per cella, testata nascosta senza `thead`, badge non a tutta larghezza. Scartato: togliere «EAN/GTIN:» quando è vuoto (comportamento di prima, fuori scope). Gate di certezza: PASS.
-- **Limiti:** non provato con un lettore di schermo né su un telefono vero. A 768 px (tablet in verticale) l'EAN esce di poco dalla sua colonna, come prima: il criterio chiedeva di non cambiare nulla da 768 px in su.
+- **Limiti:** non provato con un lettore di schermo né su un telefono vero. Tablet in verticale: chiuso da `DOCUMENT-DETAIL-MOBILE-1B`.
 
 ## SITE-SNIPPET-REMOVE-1A — 25/12/2026 — RUNTIME (nessuna chiave o token fra i file del repository e del sito)
 
