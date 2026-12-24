@@ -11,7 +11,7 @@ Imports MySql.Data.MySqlClient
 ' Un solo punto, nessun calcolo nuovo: il prezzo e quello che il carrello applichera a UN pezzo aggiunto dai Preferiti,
 ' cioe la stessa routine di prezzo del carrello (IVA dell'utente, override anche a zero, reverse charge, promo a livello
 ' articolo, date e proprietario dell'offerta) chiamata in sola lettura, senza transazione e senza blocchi, con la variante -1
-' come fa l'acquisto dai Preferiti. Il contesto prezzi viene dal fornitore comune; se il contesto non e valido, se il listino
+' come fa l'acquisto dai Preferiti (con taglie e colori la variante si sceglie nella scheda, il prezzo e lo stesso). Il contesto prezzi viene dal fornitore comune; se il contesto non e valido, se il listino
 ' della sessione non coincide, se il prezzo non e risolvibile o se qualsiasi cosa va storta, la scheda mostra "Prezzo su richiesta"
 ' e mai un numero. Le promozioni non producono barrato ne stato sconto: si mostra l'unico prezzo pagabile.
 Public NotInheritable Class WishlistPriceDisplay
@@ -39,7 +39,7 @@ Public NotInheritable Class WishlistPriceDisplay
             Dim resolved As CartResolvedPrice
             Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
                 conn.Open()
-                resolved = CartPriceRevalidationHelper.ResolveStandardPrice(ctx, conn, Nothing, eligibility, articleId, -1, 1D, listino, False)
+                resolved = CartPriceRevalidationHelper.ResolveStandardPrice(ctx, conn, Nothing, eligibility, articleId, -1, 1D, listino, False, False, False)
             End Using
             If resolved Is Nothing OrElse Not resolved.IsValid OrElse resolved.HasTechnicalError OrElse resolved.HasCommercialRuleError Then
                 Return UiPriceFormatter.PriceOnRequestHtml()

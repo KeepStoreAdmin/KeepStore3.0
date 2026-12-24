@@ -70,6 +70,14 @@
                          <span class="ks-card-buy-cta__icon icon-cart-2" aria-hidden="true"></span>
                          <span class="ks-compact-buy-cta__tooltip" aria-hidden="true">Non disponibile</span>
                     </button>
+                    <% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>
+                    <a href="<%= SafeProductUrl %>"
+                       class="ks-card-buy-cta ks-compact-buy-cta ks-card-choose-variant"
+                       aria-label="Scegli taglia e colore: <%= SafeProductName %>"
+                       title="Scegli taglia e colore">
+                         <span class="ks-card-buy-cta__icon icon-cart-2" aria-hidden="true"></span>
+                         <span class="ks-compact-buy-cta__tooltip" aria-hidden="true">Scegli taglia e colore</span>
+                    </a>
                     <% ElseIf RenderAddToCart Then %>
                     <button type="submit"
                        form="ksNativeCartForm"
@@ -148,6 +156,10 @@
         <button type="button" class="tf-btn btn-line w-100 js-ks-cart-link ks-card-buy-unavailable" disabled="disabled" aria-disabled="true">
             <span>Non disponibile</span>
         </button>
+        <% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>
+        <a href="<%= SafeProductUrl %>" class="tf-btn btn-line w-100 ks-card-choose-variant" aria-label="Scegli taglia e colore: <%= SafeProductName %>">
+            <span>Scegli taglia e colore</span>
+        </a>
         <% ElseIf RenderAddToCart Then %>
         <button type="submit" form="ksNativeCartForm" name="ksCartAction" value="<%= SafePrimaryNativeCartActionValue %>" class="<%= PrimaryButtonClass %>" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello" data-ks-cart-url="<%= SafeCartUrl %>" data-ks-request-id="<%= PrimaryNativeCartRequestId %>"<%= SafeActionDataAttributes %>>
             <span><%= CartButtonText %></span>

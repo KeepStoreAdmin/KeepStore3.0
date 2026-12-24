@@ -209,15 +209,53 @@ Partial Class articolo
         _listino = _priceDisplayContext.PriceListId
         _tcEnabled = (GetSessionInt("TC", 0) = 1)
 
+        ResolveVariantSelection()
         If Not IsPostBack Then LoadPage()
         BindPdpCartFailure()
     End Sub
+
+    ' TAGLIE-COLORI-SITO-1A: con taglie e colori accesi un articolo con varianti si compra solo dopo la scelta. Una variante sola e gia
+    ' scelta; senza scelta _tcid resta -1 (il carrello la rifiuta) e la scheda si carica con una variante che ha pezzi, se c'e.
+    Private _variantOptions As New List(Of PdpVariantOption)()
+    Private _variantChoicePending As Boolean
+
+    Private Class PdpVariantOption
+        Public Property TCId As Integer
+        Public Property Label As String
+        Public Property NetQty As Decimal
+    End Class
+
+    Private Sub ResolveVariantSelection()
+        If Not _tcEnabled OrElse Not KeepStoreVariantChoice.Required(_id) Then Return
+        _variantOptions = LoadVariantOptions(_id, _listino)
+        If _tcid > 0 Then Return
+        _tcid = -1
+        If _variantOptions.Count = 1 Then
+            _tcid = _variantOptions(0).TCId
+        Else
+            _variantChoicePending = True
+        End If
+    End Sub
+
+    ' Riga da mostrare quando manca la scelta: prezzo, foto e testi sono dell'articolo. La variante della riga non arriva al carrello.
+    Private Function GetVariantArticleRow() As DataRow
+        If _variantOptions.Count = 0 Then Return GetProductRow(_id, -1, includeTcidFilter:=False)
+        Dim shown As PdpVariantOption = _variantOptions.Find(Function(x) x.NetQty >= 1D)
+        If shown Is Nothing Then shown = _variantOptions(0)
+        Return GetProductRow(_id, shown.TCId, includeTcidFilter:=True)
+    End Function
 
     Private Sub BindPdpCartFailure()
         pnlPdpCartFailure.Visible = False
         If Not String.Equals(Convert.ToString(Request.QueryString("cartfeedback")),
                              "not-added",
                              StringComparison.Ordinal) Then Return
+
+        If _variantChoicePending AndAlso Not PdpBuyUnavailable Then
+            litPdpCartFailure.Text = " " & KeepStoreVariantChoice.ChooseText & " prima di acquistare."
+            pnlPdpCartFailure.Visible = True
+            Return
+        End If
 
         Dim commercialCode As String = Convert.ToString(_pdpCommercialCode, CultureInfo.InvariantCulture).Trim()
         If commercialCode <> String.Empty Then
@@ -273,7 +311,18 @@ Partial Class articolo
     End Function
 
     Private Sub LoadPage()
-        Dim row As DataRow = GetProductRow(_id, _tcid, includeTcidFilter:=(_tcidPresent AndAlso _tcEnabled AndAlso _tcid > 0))
+        Dim row As DataRow = If(_variantChoicePending, GetVariantArticleRow(),
+                                GetProductRow(_id, _tcid, includeTcidFilter:=((_tcidPresent OrElse _variantOptions.Count > 0) AndAlso _tcEnabled AndAlso _tcid > 0)))
+        If _variantChoicePending AndAlso row IsNot Nothing Then
+            row.Table.Columns("TCid").ReadOnly = False
+            row("TCid") = -1
+        End If
+
+        ' Variante inesistente o tolta dal listino: si torna alla scheda dell'articolo a scegliere, mai a un'altra variante.
+        If row Is Nothing AndAlso _tcidPresent AndAlso _tcid > 0 AndAlso KeepStoreVariantChoice.Required(_id) Then
+            Response.Redirect(BuildProductUrl(_id, 0, includeTcid:=False), True)
+            Return
+        End If
 
         ' Un TCid non trovato puo solo portare a un redirect esplicito verso una riga del listino corrente.
         If row Is Nothing AndAlso _tcEnabled AndAlso _tcidPresent Then
@@ -522,6 +571,8 @@ Partial Class articolo
     End Function
 
     Private Shared Function IsBundlePurchasable(it As RelatedItem, cartQuantity As Decimal) As Boolean
+        ' TAGLIE-COLORI-SITO-1A: un articolo con varianti entra nel gruppo solo se e questo, con la variante scelta nella scheda.
+        If it IsNot Nothing AndAlso Not (it.IsCurrent AndAlso it.Tcid > 0) AndAlso KeepStoreVariantChoice.Required(it.Id) Then Return False
         Return it IsNot Nothing AndAlso it.Id > 0 AndAlso
                it.PriceValue.HasValue AndAlso it.PriceValue.Value > 0D AndAlso
                it.PromotionResolved AndAlso
@@ -1341,6 +1392,9 @@ Partial Class articolo
             While rdr.Read() AndAlso results.Count < maxItems
                 Dim idVal As Integer = SafeInt(rdr("id"), 0)
                 If idVal <= 0 Then Continue While
+                ' TAGLIE-COLORI-SITO-1A: una scheda per articolo; le altre varianti di questo si scelgono qui sopra.
+                Dim hasVariants As Boolean = KeepStoreVariantChoice.Required(idVal)
+                If hasVariants AndAlso idVal = _id Then Continue While
 
                 Dim tcidVal As Integer = SafeInt(rdr("TCid"), -1)
                 Dim codiceVal As String = Convert.ToString(rdr("Codice"))
@@ -1372,7 +1426,7 @@ Partial Class articolo
                 item.Nome = nameVal
                 item.Img = imgVal
                 item.ImgHover = imgHover
-                item.Url = BuildProductUrl(idVal, tcidVal, includeTcid:=(_tcEnabled AndAlso tcidVal <> -1))
+                item.Url = BuildProductUrl(idVal, tcidVal, includeTcid:=(_tcEnabled AndAlso tcidVal <> -1 AndAlso Not hasVariants))
                 item.PrezzoHtml = BuildPriceHtml(price.CurrentPrice, price.OldPrice, price.IsPromo)
                 item.InOfferta = price.IsPromo
                 item.PromotionBadgeHtml = If(price.IsPromo, BuildRelatedPromotionBadgeHtml(promotionModel), String.Empty)
@@ -1423,17 +1477,24 @@ Partial Class articolo
 
         item.BusinessKey = RelatedBusinessKey(item)
         item.AddToCartUrl = BuildCartAddUrl(item.Id, item.Tcid)
-        Dim cartUnavailable As Boolean = RelatedCartUnavailable(item.Tcid, item.AvailableQty)
+        Dim hasVariants As Boolean = KeepStoreVariantChoice.Required(item.Id)
+        Dim cartUnavailable As Boolean = RelatedCartUnavailable(item.Tcid, item.AvailableQty) OrElse (hasVariants AndAlso item.Tcid <= 0)
         item.QuickNativeCartAttributes = If(cartUnavailable,
                                             "type='button' disabled='disabled' aria-disabled='true'",
                                             "type='submit' " & BuildNativeCartButtonAttributes(item.Id, item.Tcid, item.AddToCartUrl))
         item.CartButtonClass = "box-icon add-to-cart btn-icon-action hover-tooltip js-ks-cart-link" & If(cartUnavailable, " ks-card-buy-unavailable", "")
         item.CartButtonLabel = If(cartUnavailable, "Non disponibile", "Acquista: aggiungi al carrello")
         item.CartButtonTooltip = If(cartUnavailable, "Non disponibile", "Acquista")
+        If hasVariants AndAlso Not cartUnavailable Then
+            item.QuickNativeCartAttributes = "type='button' data-ks-choose-url='" & EncodeAttr(item.Url) & "'"
+            item.CartButtonLabel = KeepStoreVariantChoice.ChooseText
+            item.CartButtonTooltip = KeepStoreVariantChoice.ChooseText
+        End If
         item.PrimaryNativeCartAttributes = BuildNativeCartButtonAttributes(item.Id, item.Tcid, item.AddToCartUrl)
         item.WishlistUrl = BuildWishlistAddUrl(item.Id, item.Tcid)
         item.QuickViewAttrs = BuildActionDataAttributes(item)
         If cartUnavailable Then item.QuickViewAttrs &= " data-ks-purchasable='0'"
+        If hasVariants Then item.QuickViewAttrs &= " data-ks-choose='1'"
         item.CompareAttrs = item.QuickViewAttrs
     End Sub
 
@@ -1449,7 +1510,7 @@ Partial Class articolo
         If Not String.IsNullOrWhiteSpace(item.BusinessKey) Then Return item.BusinessKey
 
         Dim variantSuffix As String = ""
-        If item.Tcid >= 0 Then
+        If item.Tcid >= 0 AndAlso Not KeepStoreVariantChoice.Required(item.Id) Then
             variantSuffix = ":TC:" & item.Tcid.ToString(CultureInfo.InvariantCulture)
         End If
 
@@ -1883,6 +1944,15 @@ Partial Class articolo
         Dim availabilityText As String = availabilityModel.Text
         Dim availabilityHtml As String = availabilityModel.Html
         phAvailabilityInfo.Visible = Not String.IsNullOrEmpty(availabilityText)
+        If _variantChoicePending Then
+            If _variantOptions.Count = 0 Then
+                ' Pezzi solo sulla riga senza variante, che non si vende.
+                _pdpStructuredAvailability = AvailabilityDisplayHelper.BuildFromValues(0D, 0D, 0D, 0D, 0D, HttpContext.Current)
+                availabilityHtml = _pdpStructuredAvailability.Html
+            ElseIf Not PdpBuyUnavailable Then
+                availabilityHtml = Server.HtmlEncode(KeepStoreVariantChoice.ChooseText & " per vedere la disponibilità.")
+            End If
+        End If
         litBuyBoxAvailability.Text = availabilityHtml
         litAvailabilityInfo.Text = availabilityHtml
 
@@ -2281,45 +2351,48 @@ Partial Class articolo
     End Function
 
     Private Sub BindVariantsIfNeeded(id As Integer, currentTcid As Integer)
-        If Not _tcEnabled Then
-            pnlVariants.Visible = False
+        pnlVariants.Visible = (_variantOptions.Count > 0)
+        If _variantOptions.Count = 0 Then Return
+
+        ' Variante unica: gia scelta, si scrive e basta.
+        phVariantMenu.Visible = (_variantOptions.Count > 1)
+        phVariantSingle.Visible = (_variantOptions.Count = 1)
+        If _variantOptions.Count = 1 Then
+            litVariantSingle.Text = _variantOptions(0).Label
             Return
         End If
 
-        Dim options As List(Of KeyValuePair(Of Integer, String)) = LoadVariantOptions(id, _listino)
-        If options Is Nothing OrElse options.Count <= 1 Then
-            pnlVariants.Visible = False
-            Return
-        End If
-
-        pnlVariants.Visible = True
         ddlTc.Items.Clear()
-
-        For Each kv As KeyValuePair(Of Integer, String) In options
-            ddlTc.Items.Add(New ListItem(kv.Value, kv.Key.ToString()))
+        If _variantChoicePending Then ddlTc.Items.Add(New ListItem(KeepStoreVariantChoice.ChooseText, String.Empty))
+        For Each variantOption As PdpVariantOption In _variantOptions
+            ddlTc.Items.Add(New ListItem(variantOption.Label & If(variantOption.NetQty < 1D, " - esaurita", String.Empty),
+                                         variantOption.TCId.ToString(CultureInfo.InvariantCulture)))
         Next
 
-        Dim sel As ListItem = ddlTc.Items.FindByValue(currentTcid.ToString())
+        Dim sel As ListItem = ddlTc.Items.FindByValue(If(_variantChoicePending, String.Empty, currentTcid.ToString(CultureInfo.InvariantCulture)))
         If sel IsNot Nothing Then
             ddlTc.ClearSelection()
             sel.Selected = True
         End If
     End Sub
 
-    Private Function LoadVariantOptions(id As Integer, listino As Integer) As List(Of KeyValuePair(Of Integer, String))
-        Dim results As New List(Of KeyValuePair(Of Integer, String))()
+    Private Function LoadVariantOptions(id As Integer, listino As Integer) As List(Of PdpVariantOption)
+        Dim results As New List(Of PdpVariantOption)()
         If id <= 0 OrElse listino <= 0 Then Return results
 
         Try
             Using cn As New MySqlConnection(GetConnectionString())
                 cn.Open()
 
-                Dim sql As String = "SELECT atc.id AS tcid, TRIM(CONCAT(IFNULL(c.Descrizione,''), ' ', IFNULL(t.Descrizione,''), ' ', IFNULL(atc.Barcode,''))) AS descrizione " &
+                ' Quantita netta come nel carrello; una variante che non sta nel listino corrente non compare.
+                Dim sql As String = "SELECT atc.id AS tcid, IFNULL(t.Descrizione,'') AS taglia, IFNULL(c.Descrizione,'') AS colore, " &
+                                    "MAX(ROUND(COALESCE(v.Giacenza,0)-COALESCE(v.Impegnata,0),5)) AS netto " &
                                     "FROM articoli_tagliecolori atc " &
+                                    "INNER JOIN vsuperarticoli v ON v.ID=atc.ArticoliId AND v.TCid=atc.id " &
                                     "LEFT JOIN colori c ON c.id=atc.ColoreId " &
                                     "LEFT JOIN taglie t ON t.id=atc.TagliaId " &
-                                    "WHERE atc.ArticoliId=@idarticolo " &
-                                    "AND EXISTS (SELECT 1 FROM vsuperarticoli v WHERE v.ID=atc.ArticoliId AND v.TCid=atc.id AND v.NListino=@nlistino) " &
+                                    "WHERE atc.ArticoliId=@idarticolo AND v.ID=@idarticolo AND v.NListino=@nlistino " &
+                                    "GROUP BY atc.id, t.Descrizione, c.Descrizione " &
                                     "ORDER BY c.Descrizione, t.Descrizione, atc.id"
 
                 Using cmd As New MySqlCommand(sql, cn)
@@ -2333,12 +2406,9 @@ Partial Class articolo
                                 Continue While
                             End If
 
-                            Dim descr As String = Convert.ToString(r.GetValue(1))
-                            If String.IsNullOrEmpty(descr) Then
-                                descr = "Variante " & tcid.ToString()
-                            End If
-
-                            results.Add(New KeyValuePair(Of Integer, String)(tcid, descr.Trim()))
+                            Dim descr As String = KeepStoreVariantChoice.Label(Convert.ToString(r.GetValue(1)), Convert.ToString(r.GetValue(2)))
+                            If descr = String.Empty Then descr = "Variante " & tcid.ToString(CultureInfo.InvariantCulture)
+                            results.Add(New PdpVariantOption() With {.TCId = tcid, .Label = descr, .NetQty = SafeDec(r.GetValue(3), 0D)})
                         End While
                     End Using
                 End Using
@@ -2351,7 +2421,7 @@ Partial Class articolo
     End Function
 
     Private Function LoadVariantInfo(id As Integer, tcid As Integer) As VariantInfo
-        If id <= 0 Then Return Nothing
+        If id <= 0 OrElse (_variantChoicePending AndAlso id = _id) Then Return Nothing
 
         Try
             Using cn As New MySqlConnection(GetConnectionString())
@@ -3078,7 +3148,7 @@ Partial Class articolo
             selected = 0
         End If
 
-        Response.Redirect(BuildProductUrl(_id, selected, includeTcid:=True), True)
+        Response.Redirect(BuildProductUrl(_id, selected, includeTcid:=(selected > 0)), True)
     End Sub
 
     Private Function BuildNativeCartButtonAttributes(ByVal articleId As Integer,
@@ -3100,13 +3170,20 @@ Partial Class articolo
         End Get
     End Property
 
+    Protected ReadOnly Property PdpChoosePending As Boolean
+        Get
+            Return _variantChoicePending
+        End Get
+    End Property
+
     Protected Function PdpQtyButtonAttributes(ByVal mode As String) As String
         If PdpBuyUnavailable Then Return "disabled='disabled' aria-disabled='true'"
+        If PdpChoosePending Then Return "disabled='disabled' aria-disabled='true'"
         Return "data-ks-qty='" & If(mode = "minus", "minus", "plus") & "'"
     End Function
 
     Protected Sub Page_PreRender(sender As Object, e As EventArgs) Handles Me.PreRender
-        txtQty.Enabled = Not PdpBuyUnavailable
+        txtQty.Enabled = Not PdpBuyUnavailable AndAlso Not PdpChoosePending
     End Sub
 
     Protected ReadOnly Property PdpMainNativeCartAttributes As String

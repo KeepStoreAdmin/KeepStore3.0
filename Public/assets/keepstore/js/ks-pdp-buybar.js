@@ -67,8 +67,10 @@
     cta = document.createElement('button');
     cta.type = 'button';
     cta.className = 'ks-pdp-buybar__cta';
-    cta.textContent = 'Acquista';
-    cta.setAttribute('aria-label', 'Acquista: aggiungi al carrello');
+    // con le varianti da scegliere il pulsante principale e un collegamento al menu e la barra porta il suo testo
+    var chooseText = main.getAttribute('data-ks-choose') === '1' ? clean(main) : '';
+    cta.textContent = chooseText || 'Acquista';
+    cta.setAttribute('aria-label', chooseText || 'Acquista: aggiungi al carrello');
 
     bar.appendChild(summary);
     bar.appendChild(cta);
