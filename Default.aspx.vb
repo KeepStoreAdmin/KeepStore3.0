@@ -1650,6 +1650,10 @@ Partial Public Class _Default
         sql.Append("AND COALESCE(v.Vetrina,0)=1 ")
         ' Only identities the cart button sends (RenderActionButtons maps TCid <= 0 to -1): TCid 0 or below -1 never qualifies.
         sql.Append("AND (COALESCE(v.TCid,-1)=-1 OR v.TCid>0) ")
+        ' TAGLIE-COLORI-SITO-1A: di un articolo con varianti contano solo le varianti, non i pezzi rimasti sulla riga senza variante.
+        If KeepStoreVariantChoice.Enabled(HttpContext.Current) Then
+            sql.Append("AND (v.TCid>0 OR NOT EXISTS (SELECT 1 FROM articoli_tagliecolori homeVariant WHERE homeVariant.ArticoliId=v.id)) ")
+        End If
         If catalogDiscovery Then
             sql.Append("AND ").Append(availableSql).Append(">=1 ")
         ElseIf allowIncoming Then
@@ -3106,6 +3110,8 @@ Partial Public Class _Default
         sb.Append(" data-ks-price='").Append(EncodeAttr(priceText)).Append("'")
         If oldPriceText.Length > 0 Then sb.Append(" data-ks-old-price='").Append(EncodeAttr(oldPriceText)).Append("'")
         sb.Append(" data-ks-available='").Append(EncodeAttr(availableText)).Append("'")
+        Dim chooseId As Integer = 0
+        If Integer.TryParse(idText, chooseId) AndAlso KeepStoreVariantChoice.Required(chooseId) Then sb.Append(" data-ks-choose='1'")
         sb.Append(" data-ks-cart-url='").Append(EncodeAttr(CartAddUrl(row))).Append("'")
         sb.Append(" data-ks-description='").Append(EncodeAttr(description)).Append("'")
         Return sb.ToString()
@@ -3128,7 +3134,11 @@ Partial Public Class _Default
 
         Dim sb As New StringBuilder()
         sb.Append("<ul class='").Append(buttonClass).Append("'>")
-        sb.Append("<li><button type='submit' form='ksNativeCartForm' name='ksCartAction' value='").Append(EncodeAttr(nativeAction)).Append("' class='box-icon add-to-cart btn-icon-action ").Append(tooltipClass).Append(" ks-home-top-buy-action js-ks-cart-link'").Append(quickViewAttrs).Append(" data-ks-request-id='").Append(EncodeAttr(requestId)).Append("' aria-label='Acquista: aggiungi al carrello' title='Acquista: aggiungi al carrello'><span class='icon icon-cart-2' aria-hidden='true'></span><span class='tooltip d-none d-lg-block'>Acquista</span></button></li>")
+        If KeepStoreVariantChoice.Required(articleId) Then
+            sb.Append("<li><a href='").Append(EncodeAttr(ProductUrl(articleId))).Append("' class='box-icon btn-icon-action ").Append(tooltipClass).Append(" ks-home-top-buy-action ks-card-choose-variant' aria-label='Scegli taglia e colore: ").Append(EncodeAttr(HttpUtility.HtmlDecode(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))))).Append("' title='Scegli taglia e colore'><span class='icon icon-cart-2' aria-hidden='true'></span><span class='tooltip d-none d-lg-block'>Scegli taglia e colore</span></a></li>")
+        Else
+            sb.Append("<li><button type='submit' form='ksNativeCartForm' name='ksCartAction' value='").Append(EncodeAttr(nativeAction)).Append("' class='box-icon add-to-cart btn-icon-action ").Append(tooltipClass).Append(" ks-home-top-buy-action js-ks-cart-link'").Append(quickViewAttrs).Append(" data-ks-request-id='").Append(EncodeAttr(requestId)).Append("' aria-label='Acquista: aggiungi al carrello' title='Acquista: aggiungi al carrello'><span class='icon icon-cart-2' aria-hidden='true'></span><span class='tooltip d-none d-lg-block'>Acquista</span></button></li>")
+        End If
         sb.Append("<li class='wishlist'><a href='").Append(WishlistAddUrl(row("id"))).Append("' class='box-icon btn-icon-action ").Append(tooltipClass).Append(" js-ks-wishlist-link'").Append(quickViewAttrs).Append(" aria-label='Wishlist'><i class='icon icon-heart2'></i><span class='tooltip'>Wishlist</span></a></li>")
         sb.Append("<li><a href='#quickView' data-bs-toggle='modal' class='box-icon quickview btn-icon-action ").Append(tooltipClass).Append(" js-ks-quickview'").Append(quickViewAttrs).Append(" aria-label='Vedi prodotto'><i class='icon icon-view'></i><span class='tooltip'>Vedi prodotto</span></a></li>")
         sb.Append("<li><a href='#compare' data-bs-toggle='offcanvas' data-bs-target='#compare' aria-controls='compare' class='box-icon btn-icon-action ").Append(tooltipClass).Append(" js-ks-compare'").Append(compareAttrs).Append(" aria-label='Confronta'><i class='icon icon-compare1'></i><span class='tooltip'>Confronta</span></a></li>")

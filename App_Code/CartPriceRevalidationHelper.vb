@@ -63,6 +63,7 @@ Friend Class CartResolvedPrice
     Public Property IsValid As Boolean
     Public Property HasTechnicalError As Boolean
     Public Property HasCommercialRuleError As Boolean
+    Public Property RequiresVariantChoice As Boolean
     Public Property ArticleId As Integer
     Public Property EffectiveTCId As Integer
     Public Property Code As String
@@ -174,9 +175,15 @@ Public Module CartPriceRevalidationHelper
 
                 Dim resolved As CartResolvedPrice = ResolveStandardPrice(
                     ctx, conn, transaction, eligibilityContext, row.ArticleId, row.TCId, row.Quantity,
-                    listino, lockRows, propagateTransactionTransientErrors)
+                    listino, lockRows, propagateTransactionTransientErrors, enforceLineQuantityRule)
                 If resolved.HasTechnicalError Then Return TechnicalFailureResult()
                 If resolved.HasCommercialRuleError Then Return CommercialRuleFailureResult()
+                ' TAGLIE-COLORI-SITO-1A: riga salvata senza taglia e colore; si toglie dal carrello e si sceglie nella scheda.
+                If resolved.RequiresVariantChoice Then
+                    result.HasBlockingError = True
+                    result.ErrorMessage = "Per «" & If(row.Description, String.Empty).Trim() & "» manca la taglia o il colore: togli la riga dal carrello e scegli di nuovo dalla scheda dell'articolo."
+                    Return result
+                End If
                 If Not resolved.IsValid Then
                     result.HasBlockingError = True
                     result.ErrorMessage = "Prezzo prodotto non disponibile. Ricontrolla il carrello prima di confermare l'ordine."
@@ -354,6 +361,8 @@ Public Module CartPriceRevalidationHelper
         End Using
     End Sub
 
+    ' requireVariantChoice=False solo dove non si compra: fusione al login (la riga resta e si corregge nel carrello) e prezzo della
+    ' wishlist. Il prezzo e uno per articolo: senza riga -1 vale quello di una variante, e la riga resta senza variante.
     Friend Function ResolveStandardPrice(ByVal ctx As HttpContext,
                                          ByVal conn As MySqlConnection,
                                          ByVal transaction As MySqlTransaction,
@@ -363,13 +372,19 @@ Public Module CartPriceRevalidationHelper
                                          ByVal quantity As Decimal,
                                          ByVal listino As Integer,
                                          ByVal lockCommercialRows As Boolean,
-                                         Optional ByVal propagateTransactionTransientErrors As Boolean = False) As CartResolvedPrice
+                                         Optional ByVal propagateTransactionTransientErrors As Boolean = False,
+                                         Optional ByVal requireVariantChoice As Boolean = True) As CartResolvedPrice
         Dim resolved As New CartResolvedPrice()
+        If requireVariantChoice AndAlso Not KeepStoreVariantChoice.SelectionAllowed(ctx, conn, transaction, articleId, tcId) Then
+            resolved.RequiresVariantChoice = True
+            Return resolved
+        End If
         Dim allCandidates As List(Of CartPriceCandidate) = LoadCandidates(conn, transaction, articleId, listino, lockCommercialRows)
         If allCandidates Is Nothing OrElse allCandidates.Count = 0 Then Return resolved
 
         Dim candidates As List(Of CartPriceCandidate) = allCandidates.FindAll(Function(x) x.TCId = tcId)
         If candidates.Count = 0 AndAlso tcId <= 0 Then candidates = allCandidates.FindAll(Function(x) x.TCId <= 0)
+        If candidates.Count = 0 AndAlso tcId <= 0 AndAlso Not requireVariantChoice AndAlso KeepStoreVariantChoice.Enabled(ctx) Then candidates = allCandidates
         If candidates.Count = 0 Then Return resolved
 
         Dim baseRow As CartPriceCandidate = candidates(0)
@@ -420,7 +435,7 @@ Public Module CartPriceRevalidationHelper
 
         resolved.IsValid = True
         resolved.ArticleId = articleId
-        resolved.EffectiveTCId = If(baseRow.TCId > 0, baseRow.TCId, -1)
+        resolved.EffectiveTCId = If(tcId > 0 AndAlso baseRow.TCId > 0, baseRow.TCId, -1)
         resolved.Code = baseRow.Code
         resolved.Description = baseRow.Description
         resolved.Price = price

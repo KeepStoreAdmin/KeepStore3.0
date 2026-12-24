@@ -165,6 +165,7 @@ Partial Class Articoli
         Public Property ActionDataAttributes As String
         Public Property Availability As AvailabilityDisplayModel
         Public Property IsArticleLevelRow As Boolean
+        Public Property ChooseVariant As Boolean
         Public Property Purchasable As Boolean = True
     End Class
 
@@ -1124,7 +1125,7 @@ End Sub
             " IF(vsuperarticoli.PrezzoPromoIvato IS NULL," & effectiveBaseGrossSql & "," & effectivePromoGrossSql & ") AS PrezzoOldIvato," &
             " " & searchScoreSql & ",vsuperarticoli.visite,vsuperarticoli.Vetrina," &
             " tc_lookup.TagliaId AS CatalogTagliaId,tc_lookup.ColoreId AS CatalogColoreId," &
-            BuildCatalogRowRankSql() &
+            CatalogVariantRankSql(BuildCatalogRowRankSql(), "vsuperarticoli") &
             " FROM vsuperarticoli " & If(catalogReady IsNot Nothing, KeepStoreSearchReady.ReadyJoinSql, String.Empty) &
             " LEFT JOIN (SELECT id AS ImageArticleId, Img5, Img6 FROM articoli) extraImages ON extraImages.ImageArticleId=vsuperarticoli.id " &
             " LEFT OUTER JOIN (SELECT ArticoliId, MIN(id) AS DefaultTCid FROM articoli_tagliecolori GROUP BY ArticoliId) atc_default ON atc_default.ArticoliId=vsuperarticoli.id" &
@@ -1391,7 +1392,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             "vsuperarticoli.DataCreazione AS CatalogCreatedDate, Codice, Descrizione1, Prezzo, " & effectiveBaseGrossSql & " AS PrezzoIvato," &
             " Giacenza, Impegnata, InOfferta, PrezzoPromo, " & effectivePromoGrossSql & " AS PrezzoPromoIvato, " & searchScoreSql & "," &
             " vsuperarticoli.visite, vsuperarticoli.Vetrina, tc_lookup.TagliaId AS CatalogTagliaId, tc_lookup.ColoreId AS CatalogColoreId," &
-            BuildCatalogRowRankSql()
+            CatalogVariantRankSql(BuildCatalogRowRankSql(), "vsuperarticoli")
         ' Offers page and price range: measured no faster on the LAB (the promotion and quantity-one joins run twice): full SQL.
         If Not (promoActive OrElse hasPriceRange) Then
             catalogPagedListingSql = CatalogListingPageSql.Build(strSelect, listingKeysSql, strWhere, sortSql)
@@ -1445,6 +1446,15 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
                " CASE WHEN COALESCE(vsuperarticoli.TCid,0)>0 THEN 0 ELSE 1 END," &
                " COALESCE(vsuperarticoli.TCid,-1),COALESCE(vsuperarticoli.ArticoliListiniId,0)," &
                " COALESCE(vsuperarticoli.OfferteDettagliId,0)) AS CatalogRowRank"
+    End Function
+
+    ' TAGLIE-COLORI-SITO-1A: con taglie e colori l'elenco mostra per prima una variante con almeno un pezzo netto, poi le varianti
+    ' esaurite, poi la riga senza variante. Con taglie e colori spenti il criterio di sempre, senza modifiche.
+    Private Function CatalogVariantRankSql(ByVal rankSql As String, ByVal tableName As String) As String
+        If Not IsTcEnabled() Then Return rankSql
+        Return rankSql.Replace("CASE WHEN COALESCE(" & tableName & ".TCid,0)>0 THEN 0 ELSE 1 END",
+                               "CASE WHEN COALESCE(" & tableName & ".TCid,0)<=0 THEN 2 WHEN ROUND(COALESCE(" & tableName & ".Giacenza,0)-COALESCE(" &
+                               tableName & ".Impegnata,0),5)>=1 THEN 0 ELSE 1 END")
     End Function
 
     ' CATALOG-SEARCH-FACET-COUNT-1A: condizione della ricerca dei risultati (colonne di vsuperarticoli, il FROM), usata anche per
@@ -1931,6 +1941,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         card.ShowQuickView = model.ShowQuickView
         card.ShowAddToCart = model.ShowAddToCart
         card.Purchasable = model.Purchasable
+        card.ChooseVariant = model.ChooseVariant
         card.ShowMultiSelect = model.ShowMultiSelect
         card.QuantityText = model.QuantityText
         Dim cartQty As Decimal = GetCatalogCartQuantity(model.ProductId, model.TCId)
@@ -4309,7 +4320,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
                 " COALESCE(NULLIF(v.TCid,0),atc_default.DefaultTCid,-1) AS TCId," &
                 " IF(COALESCE(v.TCid,0)>0 OR atc_default.DefaultTCid IS NULL,1,0) AS StockIdentityExact,COALESCE(v.Ricondizionato,0) AS Ricondizionato," &
                 " ROW_NUMBER() OVER (PARTITION BY v.id ORDER BY" &
-                "   CASE WHEN COALESCE(v.TCid,0)>0 THEN 0 ELSE 1 END," &
+                "   " & CatalogVariantRankSql("CASE WHEN COALESCE(v.TCid,0)>0 THEN 0 ELSE 1 END", "v") & "," &
                 "   COALESCE(v.TCid,-1),COALESCE(v.ArticoliListiniId,0)) AS RecentRank" &
                 " FROM vsuperarticoli v" &
                 " LEFT JOIN (SELECT id AS ImageArticleId, Img5, Img6 FROM articoli) extraImages ON extraImages.ImageArticleId=v.id" &
@@ -4549,20 +4560,20 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Function
 
     Protected Function CatalogAvailabilityText(ByVal dataItem As Object) As String
-        Return AvailabilityDisplayHelper.BuildText(dataItem, HttpContext.Current)
+        Return CatalogAvailabilityModel(dataItem).Text
     End Function
 
     Protected Function CatalogAvailabilityCss(ByVal dataItem As Object) As String
-        Return AvailabilityDisplayHelper.BuildCssClass(dataItem, HttpContext.Current)
+        Return CatalogAvailabilityModel(dataItem).StatusCssClass
     End Function
 
     Protected Function CatalogAvailabilityHtml(ByVal dataItem As Object) As String
-        Return AvailabilityDisplayHelper.BuildHtml(dataItem, HttpContext.Current)
+        Return CatalogAvailabilityModel(dataItem).Html
     End Function
 
     Protected Function CatalogProductUrl(ByVal dataItem As Object) As String
         Dim id As Integer = UiData.Int(dataItem, "id")
-        Dim tcId As Integer = CatalogTcId(dataItem, False)
+        Dim tcId As Integer = If(CatalogNeedsChoice(dataItem), 0, CatalogTcId(dataItem, False))
 
         Dim url As String = "articolo.aspx?id=" & HttpUtility.UrlEncode(id.ToString())
         If tcId > 0 Then url &= "&TCid=" & HttpUtility.UrlEncode(tcId.ToString())
@@ -4581,6 +4592,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
     Protected Function CatalogNativeCartButtonAttributes(ByVal dataItem As Object) As String
         If Not CatalogPurchasable(dataItem) Then Return " disabled=""disabled"" aria-disabled=""true"""
+        If CatalogNeedsChoice(dataItem) Then Return " disabled=""disabled"" aria-disabled=""true"""
         Dim articleId As Integer = UiData.Int(dataItem, "id")
         Dim tcId As Integer = CatalogTcId(dataItem, True)
         Dim existingQuantity As Decimal = GetCatalogCartQuantity(articleId, tcId)
@@ -4599,10 +4611,30 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         If dataItem Is Nothing Then Return True
         If Not (UiData.HasColumn(dataItem, "Giacenza") AndAlso UiData.HasColumn(dataItem, "Impegnata") AndAlso
                 UiData.HasColumn(dataItem, "StockIdentityExact")) Then Return True
+        ' TAGLIE-COLORI-SITO-1A: articolo con varianti di cui nessuna ha una riga di giacenza: non c'e una variante da comprare.
+        If CatalogNeedsChoice(dataItem) AndAlso UiData.Int(dataItem, "StockIdentityExact") <> 1 Then Return False
         If UiData.Int(dataItem, "StockIdentityExact") <> 1 Then Return True
         Dim giacenza As Decimal = KeepStoreSecurity.SqlCleanDecimal(UiData.Get(dataItem, "Giacenza"), 0D)
         Dim impegnata As Decimal = KeepStoreSecurity.SqlCleanDecimal(UiData.Get(dataItem, "Impegnata"), 0D)
         Return OrderInventoryAvailabilityService.CalculateNetAvailableQuantity(giacenza, impegnata) >= 1D
+    End Function
+
+    Protected Function CatalogNeedsChoice(ByVal dataItem As Object) As Boolean
+        Return dataItem IsNot Nothing AndAlso KeepStoreVariantChoice.Required(UiData.Int(dataItem, "id"))
+    End Function
+
+    ' Acquistabile, ma solo dopo la scelta di taglia e colore nella scheda.
+    Protected Function CatalogChooses(ByVal dataItem As Object) As Boolean
+        Return CatalogNeedsChoice(dataItem) AndAlso CatalogPurchasable(dataItem)
+    End Function
+
+    Private Function CatalogAvailabilityModel(ByVal dataItem As Object) As AvailabilityDisplayModel
+        If CatalogNeedsChoice(dataItem) AndAlso Not CatalogPurchasable(dataItem) AndAlso
+           UiData.HasColumn(dataItem, "StockIdentityExact") AndAlso UiData.Int(dataItem, "StockIdentityExact") <> 1 Then
+            ' I pezzi sono sulla riga senza variante, che non si vende.
+            Return AvailabilityDisplayHelper.BuildFromValues(0D, 0D, 0D, 0D, 0D, HttpContext.Current)
+        End If
+        Return AvailabilityDisplayHelper.BuildFromDataItem(dataItem, HttpContext.Current)
     End Function
 
     Protected Function CatalogBuyButtonClass(ByVal dataItem As Object, ByVal baseClass As String) As String
@@ -4686,7 +4718,10 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     Private Function GetCatalogCartQuantity(ByVal articleId As Integer, ByVal tcId As Integer) As Decimal
         If articleId <= 0 Then Return 0D
         Try
-            Return CartStateSnapshotProvider.GetCurrent(HttpContext.Current).GetQuantity(articleId, tcId)
+            Dim cartState As CartStateSnapshotProvider = CartStateSnapshotProvider.GetCurrent(HttpContext.Current)
+            ' Con le varianti la scheda e dell'articolo: nel carrello contano tutte le taglie e i colori.
+            If KeepStoreVariantChoice.Required(articleId) Then Return cartState.GetArticleQuantity(articleId)
+            Return cartState.GetQuantity(articleId, tcId)
         Catch
             Return 0D
         End Try
@@ -4802,7 +4837,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
         Dim isRefurbished As Boolean = UiData.Int(dataItem, "Ricondizionato") = 1
 
-        Dim availability As AvailabilityDisplayModel = AvailabilityDisplayHelper.BuildFromDataItem(dataItem, HttpContext.Current)
+        Dim availability As AvailabilityDisplayModel = CatalogAvailabilityModel(dataItem)
 
         Dim model As New ProductCardModel()
         model.ProductId = UiData.Int(dataItem, "id")
@@ -4841,6 +4876,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         model.ShowQuickView = True
         model.ShowAddToCart = True
         model.Purchasable = CatalogPurchasable(dataItem)
+        model.ChooseVariant = CatalogChooses(dataItem)
         model.ShowMultiSelect = False
         model.QuantityText = "1"
         ' Anteprima rapida: gli stessi testi (prezzo e prezzo precedente) appena assegnati alla scheda, senza una seconda lettura.
@@ -4984,6 +5020,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         If Not String.IsNullOrEmpty(oldPriceText) Then attrs.Append(" data-ks-old-price=""").Append(HA(oldPriceText)).Append("""")
         attrs.Append(" data-ks-available=""").Append(HA(CatalogAvailabilityText(dataItem))).Append("""")
         If Not CatalogPurchasable(dataItem) Then attrs.Append(" data-ks-purchasable=""0""")
+        If CatalogNeedsChoice(dataItem) Then attrs.Append(" data-ks-choose=""1""")
         attrs.Append(" data-ks-cart-url=""").Append(HA(CatalogCartAddUrl(dataItem))).Append("""")
         Dim cartQty As Decimal = GetCatalogCartQuantity(UiData.Int(dataItem, "id"), CatalogTcId(dataItem, True))
         If cartQty > 0D Then attrs.Append(" data-ks-existing-cart-qty=""").Append(HA(FormatCatalogCartQuantity(cartQty))).Append("""")

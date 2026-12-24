@@ -1307,7 +1307,8 @@ Private Function CartRecommendationUrl(ByVal row As DataRow) As String
     Dim id As Integer = SafeInt(row("id"), 0)
     Dim tcid As Integer = SafeInt(row("TCid"), -1)
     Dim url As String = "articolo.aspx?id=" & id.ToString(CultureInfo.InvariantCulture)
-    If tcid > 0 Then url &= "&TCid=" & tcid.ToString(CultureInfo.InvariantCulture)
+    ' TAGLIE-COLORI-SITO-1A: con le varianti il consiglio porta alla scheda dell'articolo, dove si sceglie.
+    If tcid > 0 AndAlso Not KeepStoreVariantChoice.Required(id) Then url &= "&TCid=" & tcid.ToString(CultureInfo.InvariantCulture)
     Return url
 End Function
 
