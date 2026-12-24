@@ -2,7 +2,8 @@
 param([switch]$Mutants, [switch]$SourceOnly, [string]$MutantFilter = '', [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
 
 # CATALOG-FILTERS-LAYOUT-1A. Colonna dei filtri a sezioni chiare: Reparti/Categorie, Prezzo, "Disponibilita e offerte", Marca,
-# Tipo di prodotto, Caratteristiche, Altre caratteristiche, Varianti; valori ordinati per numero; una sezione a una sola voce
+# Tipo di prodotto, Caratteristiche, Altre caratteristiche, Varianti; valori ordinati per numero (il Tipo di prodotto per l'ordine
+# manuale del gestionale, CATALOG-FACET-TYPE-ORDER-1A); una sezione a una sola voce
 # che vale tutti i risultati non si mostra (anche sulle pagine di reparto); nomi per il cliente; separatori come ONSUS.
 # Prova sul sito LAB (https, 127.0.0.1, porta 18843), sola lettura. Mutazioni (-Mutants) sulla copia LAB, file rimessi alla fine.
 # Solo ASCII.
@@ -12,6 +13,38 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 $sqlVb = 'App_Code\CatalogBrandFacetSql.vb'
+# CATALOG-FACET-TYPE-ORDER-1A (PO, 24/12/2026: "confermo ordine manuale"): il Tipo di prodotto segue l'Ordinamento del gestionale
+# (0 o NULL = nessun ordine: in fondo, per numero); a parita di Ordinamento (tipi di categorie diverse) prima i piu frequenti.
+# NULL, 0 e negativi valgono "senza ordine" (NULL>0 e NULL, quindi ELSE).
+$manualTail = 'order by CASE WHEN `tipologie`.`Ordinamento`>0 THEN 0 ELSE 1 END, CASE WHEN `tipologie`.`Ordinamento`>0 THEN `tipologie`.`Ordinamento` ELSE 0 END, `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`'
+$tmp = [IO.Path]::GetTempPath()
+$labSql = Join-Path $root 'Tools\Invoke-KeepStoreLabSql.ps1'
+function Invoke-Sql([string]$sql, [switch]$Write) {
+    $f = Join-Path $tmp ('q' + [Guid]::NewGuid().ToString('N') + '.sql')
+    [IO.File]::WriteAllText($f, $sql, $utf8)
+    try {
+        if ($Write) { return @(& powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write) }
+        return @(& powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f)
+    } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+}
+# Fixture temporanea sul LAB (solo la pagina di ricerca, che non va in cache): valori originali di tipologie.Ordinamento salvati qui,
+# NULL distinto da 0, e rimessi identici nel finally o all'avvio successivo se un giro si e interrotto.
+$fixtureFile = Join-Path $tmp 'ks-facet-type-order-fixture.txt'
+function Restore-TypeFixture {
+    if (-not (Test-Path -LiteralPath $fixtureFile)) { return }
+    $sets = @()
+    foreach ($line in [IO.File]::ReadAllLines($fixtureFile)) { if ($line -match '^([0-9]+)=(NULL|-?[0-9]+)$') { $sets += ('UPDATE tipologie SET Ordinamento=' + $matches[2] + ' WHERE id=' + $matches[1] + ';') } }
+    if ($sets.Count) { $null = Invoke-Sql ($sets -join "`n") -Write }
+    Remove-Item -LiteralPath $fixtureFile -Force
+}
+function Set-TypeFixture([string]$bigId, [string]$smallId) {
+    $saved = @()
+    foreach ($line in (Invoke-Sql ('SELECT id, COALESCE(CAST(Ordinamento AS CHAR),''NULL'') AS o FROM tipologie WHERE id IN (' + $bigId + ',' + $smallId + ');'))) { if ([string]$line -match '^([0-9]+)\s+(NULL|-?[0-9]+)$') { $saved += ($matches[1] + '=' + $matches[2]) } }
+    if ($saved.Count -ne 2) { return $false }
+    [IO.File]::WriteAllLines($fixtureFile, $saved)
+    $null = Invoke-Sql ('UPDATE tipologie SET Ordinamento=0 WHERE id=' + $bigId + '; UPDATE tipologie SET Ordinamento=NULL WHERE id=' + $smallId + ';') -Write
+    return $true
+}
 $css = 'Public\assets\keepstore\css\catalog-ui.css'
 $files = @('articoli.aspx', 'articoli.aspx.vb', $sqlVb, $css)
 $fail = 0; $checks = 0
@@ -20,7 +53,7 @@ function Read-Repo([string]$rel) { $p = Join-Path $root $rel; if (-not (Test-Pat
 
 # ---------------- sorgente ----------------
 $vb = Read-Repo 'articoli.aspx.vb'; $aspx = Read-Repo 'articoli.aspx'; $sql = Read-Repo $sqlVb; $cssText = Read-Repo $css
-Check 'S01' (([regex]::Matches($sql, 'order by `Numero` DESC')).Count -eq 4) 'le quattro query ordinano per numero'
+Check 'S01' (([regex]::Matches($sql, ' order by `Numero` DESC')).Count -eq 3 -and $sql.Contains($manualTail)) 'Marca, Caratteristiche e Altre caratteristiche per numero; Tipo di prodotto per ordine manuale (CATALOG-FACET-TYPE-ORDER-1A)'
 Check 'S02' ($vb -match 'HideUselessSingleValueFacets\(Me\.dpProdotti\.TotalRowCount\)' -and $vb -match 'Handles DataList1\.ItemDataBound') 'regola della voce unica dopo il totale'
 $iPrice = $aspx.IndexOf('ID="pnlCatalogPriceFilter"'); $iAvail = $aspx.IndexOf('ks-facet-availability'); $iFilters = $aspx.IndexOf('ID="ksFilters"')
 Check 'S03' ($iPrice -gt 0 -and $iAvail -gt $iPrice -and $iFilters -gt $iAvail) 'Prezzo e Disponibilita prima di ksFilters nel DOM'
@@ -32,6 +65,7 @@ $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = [IO.File]::ReadAllBy
 $siteBytes = @{}; foreach ($f in $files) { $siteBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $SitePath $f)) }
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
 if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }
+Restore-TypeFixture
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $base = 'https://www.taikun.it:18843'
 function Write-Site([string]$rel, [byte[]]$bytes) {
@@ -47,8 +81,9 @@ window.__ksL={
  title:function(s){var t=s.querySelector('.facet-title');return t?t.textContent.trim().replace(/\s+/g,' '):'';},
  titles:function(){return this.secs().map(this.title).join('|');},
  total:function(){var n=document.querySelector('#ksCatalogPage [data-ks-result-total]');return n?parseInt(n.getAttribute('data-ks-result-total'),10):-1;},
+ tpItems:function(){return Array.prototype.map.call(document.querySelectorAll('#ksCatalogFiltersPanel [data-ks-facet=tp] .ks-filter-option'),function(a){var m=/[?&]tp=([0-9]+)/.exec(a.getAttribute('href')||'');var n=a.querySelector('small');return (m?m[1]:'?')+':'+(n?(parseInt(n.textContent,10)||0):0);}).join(',');},
  lists:function(){return Array.prototype.map.call(document.querySelectorAll('#ksCatalogFiltersPanel [data-ks-facet]'),function(s){var nums=Array.prototype.map.call(s.querySelectorAll('.ks-filter-option small'),function(m){return parseInt(m.textContent,10)||0;});return {key:s.getAttribute('data-ks-facet'),nums:nums,active:s.querySelectorAll('.ks-filter-option.active').length,parent:s.querySelectorAll('.ks-filter-parent').length};});},
- sorted:function(){return this.lists().every(function(l){for(var i=1;i<l.nums.length;i++){if(l.nums[i]>l.nums[i-1])return false;}return true;});},
+ sorted:function(){return this.lists().filter(function(l){return l.key!=='tp';}).every(function(l){for(var i=1;i<l.nums.length;i++){if(l.nums[i]>l.nums[i-1])return false;}return true;});},
  useless:function(){var t=this.total();return this.lists().filter(function(l){return l.nums.length===1&&l.nums[0]>=t&&l.active===0&&l.parent===0;}).map(function(l){return l.key;}).join(',');},
  nav:function(){var d=document.querySelector('#ksCatalogFiltersPanel .ks-facet-nav');if(!d)return 'none';return this.title(d)+':'+(d.hasAttribute('open')?'open':'closed')+':'+(/Altri reparti/.test(d.textContent)?'altri':'')+':'+(d.querySelector('.ks-taxonomy-disclosure-sectors[open]')?'altriopen':'');}
 };
@@ -74,6 +109,28 @@ function Test-Order([string]$titles, [switch]$Phone) {
     return $true
 }
 
+# Tipo di prodotto: ogni voce non precede la successiva secondo (ordine manuale presente, Ordinamento, -numero). Ordinamento letto
+# dal database LAB (sola lettura). Servono almeno 4 voci e almeno due Ordinamento diversi, altrimenti la prova non dice nulla.
+function Test-TypeOrder([string]$id, [string]$items, [string]$where) {
+    $list = @($items -split ',' | Where-Object { $_ -match '^[0-9]+:[0-9]+$' })
+    if ($list.Count -lt 4) { Check $id $false ('Tipo di prodotto con almeno 4 voci (' + $where + '): ' + $items); return }
+    $ids = ($list | ForEach-Object { $_.Split(':')[0] }) -join ','
+    $ord = @{}
+    foreach ($line in (Invoke-Sql ('SELECT id, COALESCE(Ordinamento,0) AS o FROM tipologie WHERE id IN (' + $ids + ');'))) { if ([string]$line -match '^([0-9]+)\s+(-?[0-9]+)$') { $ord[$matches[1]] = [int]$matches[2] } }
+    $keys = @($list | ForEach-Object { $p = $_.Split(':'); $o = if ($ord.ContainsKey($p[0])) { $ord[$p[0]] } else { -999 }; ,@($(if ($o -gt 0) { 0 } else { 1 }), $(if ($o -gt 0) { $o } else { 0 }), - [int]$p[1], $o) })
+    $bad = @(); $distinct = @{}
+    for ($i = 0; $i -lt $keys.Count; $i++) {
+        $distinct[[string]$keys[$i][3]] = 1
+        if ($keys[$i][3] -eq -999) { $bad += ('id ' + $list[$i] + ' senza Ordinamento letto') }
+        if ($i -gt 0) {
+            $a = $keys[$i - 1]; $c = $keys[$i]
+            $le = ($a[0] -lt $c[0]) -or ($a[0] -eq $c[0] -and ($a[1] -lt $c[1] -or ($a[1] -eq $c[1] -and $a[2] -le $c[2])))
+            if (-not $le) { $bad += ($list[$i - 1] + '(o' + $a[3] + ') prima di ' + $list[$i] + '(o' + $c[3] + ')') }
+        }
+    }
+    Check $id ($bad.Count -eq 0 -and $distinct.Count -ge 2) ('Tipo di prodotto nell ordine manuale (' + $where + ', ' + $list.Count + ' voci, ' + $distinct.Count + ' valori di Ordinamento): ' + (($bad | Select-Object -First 3) -join '; '))
+}
+
 function Invoke-Scenario {
     $b = Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width 1280 -Height 900
     try {
@@ -81,7 +138,23 @@ function Invoke-Scenario {
         $t = Js $b 'window.__ksL.titles()'
         Check 'D01' (Test-Order $t) ('ordine delle sezioni con q=mouse: ' + $t)
         Check 'D02' ((Js $b "(function(){var s=window.__ksL.secs().filter(function(x){return window.__ksL.title(x)==='Prezzo'})[0];return !!s&&s.querySelector('.facet-title').getBoundingClientRect().top<900;})()") -eq 'true') 'Prezzo nella prima schermata (q=mouse)'
-        Check 'D03' ((Js $b 'window.__ksL.sorted()') -eq 'true') 'valori dei quattro elenchi ordinati per numero (q=mouse)'
+        Check 'D03' ((Js $b 'window.__ksL.sorted()') -eq 'true') 'valori di Marca, Caratteristiche e Altre caratteristiche ordinati per numero (q=mouse)'
+        # D17: il tipo piu numeroso a 0 e uno con pochi articoli a NULL: devono andare in fondo, prima quello con piu articoli.
+        $items = @((Js $b 'window.__ksL.tpItems()') -split ',' | Where-Object { $_ -match '^[0-9]+:[0-9]+$' })
+        $byCount = @($items | Sort-Object { [int]$_.Split(':')[1] } -Descending)
+        if ($byCount.Count -ge 4) {
+            $bigId = $byCount[0].Split(':')[0]; $smallId = $byCount[$byCount.Count - 1].Split(':')[0]
+            Restore-TypeFixture
+            try {
+                Check 'D17a' (Set-TypeFixture $bigId $smallId) ('fixture sul LAB: tipo ' + $bigId + ' a 0, tipo ' + $smallId + ' a NULL')
+                Open-Catalog $b '/articoli.aspx?q=mouse'
+                $after = Js $b 'window.__ksL.tpItems()'
+                $list = @($after -split ',' | Where-Object { $_ })
+                $tail = ($list | Select-Object -Last 2 | ForEach-Object { $_.Split(':')[0] }) -join ','
+                Check 'D17b' ($tail -eq ($bigId + ',' + $smallId)) ('tipi senza ordine in fondo, prima il piu numeroso: ' + $tail + ' atteso ' + $bigId + ',' + $smallId)
+                Test-TypeOrder 'D17' $after 'q=mouse con fixture'
+            } finally { Restore-TypeFixture }
+        } else { Check 'D17' $false ('q=mouse: Tipo di prodotto con almeno 4 voci: ' + ($items -join ',')) }
         Check 'D04' ((Js $b 'window.__ksL.nav()').StartsWith('Reparti:closed:')) ('Reparti chiusi in una ricerca: ' + (Js $b 'window.__ksL.nav()'))
         Check 'D05' ((Js $b "(function(){var t=document.querySelector('#ksCatalogFiltersPanel [data-ks-facet] .facet-title');var cs=getComputedStyle(t);var s=t.closest('.widget-facet');var ss=getComputedStyle(s);return cs.fontSize==='16px'&&cs.fontWeight==='600'&&ss.borderLeftWidth==='0px'&&ss.borderTopWidth==='1px';})()") -eq 'true') 'titolo 16 px/600, nessun riquadro, linea di separazione'
         Check 'D06' ((Js $b 'window.__ksL.useless()') -eq '') 'nessuna sezione a voce unica che vale tutto (q=mouse)'
@@ -103,6 +176,7 @@ function Invoke-Scenario {
         $nav = Js $b 'window.__ksL.nav()'
         Check 'D09' ((Test-Order (Js $b 'window.__ksL.titles()')) -and $nav -eq 'Categorie:open:altri:') ('reparto: Categorie aperte, Altri reparti chiusi: ' + $nav)
         Check 'D10' ((Js $b 'window.__ksL.sorted()') -eq 'true' -and (Js $b 'window.__ksL.useless()') -eq '') 'reparto: valori per numero, nessuna voce unica inutile'
+        Test-TypeOrder 'D18' (Js $b 'window.__ksL.tpItems()') 'st=1'
         $cts = @((Js $b "Array.prototype.map.call(document.querySelectorAll('#ksCatalogFiltersPanel .ks-facet-nav .ks-category-nav-sublink'),function(a){return a.getAttribute('href')}).join(' ')") -split ' ' | Where-Object { $_ })
         Check 'D11' ($cts.Count -gt 0 -and $cts[0] -match 'ct=') ('link alle categorie nella sezione: ' + $cts.Count)
         # Pagina del reparto: le marche da un solo articolo portano a pagine con un risultato, dove le sezioni a voce unica
@@ -141,6 +215,9 @@ function Invoke-Scenario {
 
 $mutantTable = [ordered]@{
     'MU1' = @{ File = $sqlVb; Old = 'order by `Numero` DESC, `Marche`.`Descrizione`'; New = 'order by `Marche`.`Ordinamento`, `Marche`.`Descrizione`'; Expect = 'D03' }
+    'MU6' = @{ File = $sqlVb; Old = $manualTail; New = 'order by `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`'; Expect = 'D17' }
+    'MU7' = @{ File = $sqlVb; Old = $manualTail; New = 'order by CASE WHEN `tipologie`.`Ordinamento`>0 THEN `tipologie`.`Ordinamento` ELSE 0 END, `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`'; Expect = 'D17' }
+    'MU8' = @{ File = $sqlVb; Old = $manualTail; New = 'order by CASE WHEN `tipologie`.`Ordinamento`>0 THEN 0 ELSE 1 END, `tipologie`.`Ordinamento`, `Numero` DESC, `tipologie`.`Descrizione`, `varticolibase`.`TipologieId`'; Expect = 'D17' }
     'MU2' = @{ File = 'articoli.aspx.vb'; Old = 'HideUselessSingleValueFacets(Me.dpProdotti.TotalRowCount)'; New = 'Dim ksNoHide As Integer = Me.dpProdotti.TotalRowCount'; Expect = 'D13' }
     'MU3' = @{ File = 'articoli.aspx.vb'; Old = 'If FacetIdsFromQuery(key).Count > 0 Then Exit Sub'; New = 'If False Then Exit Sub'; Expect = 'D15' }
     'MU4' = @{ File = 'articoli.aspx.vb'; Old = 'Dim navOpen As Boolean = String.IsNullOrWhiteSpace(Convert.ToString(Request.QueryString("q")))'; New = 'Dim navOpen As Boolean = True'; Expect = 'D04' }
