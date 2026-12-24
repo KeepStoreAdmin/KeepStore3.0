@@ -41,6 +41,7 @@ function Get-Block([string]$text, [string]$start, [string]$end) {
 }
 
 $ver = '20261205-catalog-unavailable-1a'
+$prodVer = '20261224-variant-choice-1a'
 $files = @{
     vb = 'articoli.aspx.vb'; aspx = 'articoli.aspx'; card = 'Public\ui\controls\ProductCard.ascx'; cardVb = 'Public\ui\controls\ProductCard.ascx.vb'
     prod = 'Public\assets\keepstore\js\keepstore-product.js'; flow = 'Public\assets\keepstore\js\catalog-product-flow.js'
@@ -70,11 +71,11 @@ function Test-Aspx([string]$aspx) {
         $recent.Contains('<span class="tooltip"><%# CatalogBuyButtonLabel(Container.DataItem, "Aggiungi al carrello") %></span>') -and
         $recent.Contains('<span class="ks-home-buy-cta__text"><%# CatalogBuyButtonLabel(Container.DataItem, "Acquista") %></span>') -and
         $aspx.Contains('css/ks-catalog-unavailable.css") %>?v=' + $ver + '"') -and
-        $aspx -match 'js/catalog-product-flow\.js"\) %>\?v=\d{8}-[a-z0-9-]+"' -and $aspx.Contains('js/keepstore-product.js") %>?v=' + $ver + '"'))
+        $aspx -match 'js/catalog-product-flow\.js"\) %>\?v=\d{8}-[a-z0-9-]+"' -and $aspx.Contains('js/keepstore-product.js") %>?v=' + $prodVer + '"'))
 }
 function Test-Card([string]$card, [string]$cardVb) {
-    $compact = Get-Block $card '<% If RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart Then %>'
-    $primary = Get-Block $card '<% ElseIf RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart Then %>'
+    $compact = Get-Block $card '<% If RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>'
+    $primary = Get-Block $card '<% ElseIf RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>'
     $sync = Get-Block $cardVb 'Private Sub SyncLegacyServerControls()' 'End Sub'
     $ok = $true
     foreach ($b in @($compact, $primary)) {
@@ -109,7 +110,7 @@ Check (Test-Aspx $src.aspx) 'S02 catalogo: due pulsanti dei recenti, foglio di s
 Check (Test-Card $src.card $src.cardVb) 'S03 scheda: due pulsanti senza invio "Non disponibile", casella e quantita disabilitate'
 Check (Test-Js $src.prod $src.flow) 'S04 script: anteprima riscritta a ogni apertura, guardia sui clic, - e + disabilitati'
 Check (Test-Css $src.css) 'S05 stile: selettori piu specifici del tema e dell''accento'
-foreach ($p in @('home', 'pdp', 'compare')) { Check ($src[$p].Contains('js/keepstore-product.js") %>?v=' + $ver + '"')) ('S06 versione di keepstore-product.js in ' + $files[$p]) }
+foreach ($p in @('home', 'pdp', 'compare')) { Check ($src[$p].Contains('js/keepstore-product.js") %>?v=' + $prodVer + '"')) ('S06 versione di keepstore-product.js in ' + $files[$p]) }
 
 if ($failures.Count -eq 0) {
     function Detected([bool]$stillPasses, [string]$code) { Check (-not $stillPasses) ('MUTATION_DETECTED ' + $code) }

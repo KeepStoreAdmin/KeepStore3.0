@@ -48,6 +48,10 @@ $unavailableButton = "<% If PdpBuyUnavailable Then %>`n" +
     "                                            <button type=`"submit`" id=`"MainContent_btnAddToCart`" <%= PdpMainNativeCartAttributes %>"
 
 function Test-Aspx([string]$aspx) {
+    # TAGLIE-COLORI-SITO-1A: ramo in mezzo per la variante da scegliere, un collegamento al menu senza invio; il resto come prima.
+    $choose = Get-Block $aspx "                                            <% ElseIf PdpChoosePending Then %>`n" "</a>`n"
+    if ($choose -eq '' -or $choose.Contains('form=') -or $choose.Contains('name=') -or $choose.Contains('<button')) { return $false }
+    $aspx = $aspx.Replace($choose, '')
     $box = Get-Block $aspx '<div class="product-box-btn">' '<% End If %>'
     $quantity = Get-Block $aspx '<div class="wg-quantity">' '</div>'
     $disabledBranch = Get-Block $box '<% If PdpBuyUnavailable Then %>' '<% Else %>'

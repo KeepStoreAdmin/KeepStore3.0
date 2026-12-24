@@ -185,10 +185,15 @@
                                         </div>
 
                                         <asp:Panel ID="pnlVariants" runat="server" Visible="false" CssClass="product-color">
-                                            <p class="title body-text-3">Variante</p>
+                                            <asp:PlaceHolder ID="phVariantMenu" runat="server">
+                                            <asp:Label runat="server" AssociatedControlID="ddlTc" CssClass="title body-text-3 d-block">Taglia e colore</asp:Label>
                                             <div class="tf-select-color">
                                                 <asp:DropDownList ID="ddlTc" runat="server" CssClass="select-color" AutoPostBack="true" OnSelectedIndexChanged="ddlTc_SelectedIndexChanged" />
                                             </div>
+                                            </asp:PlaceHolder>
+                                            <asp:PlaceHolder ID="phVariantSingle" runat="server" Visible="false">
+                                            <p class="title body-text-3"><asp:Literal ID="litVariantSingle" runat="server" Mode="Encode" /></p>
+                                            </asp:PlaceHolder>
                                         </asp:Panel>
 
                                         <div class="product-quantity">
@@ -220,6 +225,10 @@
                                             <button type="button" id="MainContent_btnAddToCart" class="tf-btn ks-pdp-buy-unavailable" disabled="disabled" aria-disabled="true">
                                                 <span>Non disponibile</span>
                                             </button>
+                                            <% ElseIf PdpChoosePending Then %>
+                                            <a href="#<%= ddlTc.ClientID %>" id="MainContent_btnAddToCart" class="tf-btn text-white" data-ks-choose="1">
+                                                <span>Scegli taglia e colore</span>
+                                            </a>
                                             <% Else %>
                                             <button type="submit" id="MainContent_btnAddToCart" <%= PdpMainNativeCartAttributes %> class="tf-btn text-white js-ks-cart-context" aria-label="Acquista: aggiungi al carrello" title="Acquista: aggiungi al carrello">
                                                 <span>Acquista</span>
@@ -874,8 +883,8 @@
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
     <script src="<%= ThemeManager.Asset("js/product-ui.js") %>?v=20261217-static-cache-1a" defer></script>
-    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261205-catalog-unavailable-1a"></script>
-    <script src="<%= ThemeManager.Asset("js/ks-pdp-buybar.js") %>?v=20261114-pdp-buybar1a"></script>
+    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261224-variant-choice-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/ks-pdp-buybar.js") %>?v=20261224-variant-choice-1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-sections.js") %>?v=20261118-pdp-sections1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-collapsible.js") %>?v=20261121-pdp-collapsible-1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-tools.js") %>?v=20261118-pdp-tools1a"></script>

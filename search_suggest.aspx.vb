@@ -920,7 +920,8 @@ Partial Public Class search_suggest
             item.IsRefurbished = ReadInt(row("Ricondizionato"), 0) = 1
             item.FreeShipping = If(row.Table.Columns.Contains("SpeditoGratis"), ReadInt(row("SpeditoGratis"), 0) <> 0, False)
             item.TcId = If(row.Table.Columns.Contains("TCid"), SafeString(row("TCid")), String.Empty)
-            If ReadInt(item.TcId, -1) > 0 Then item.Url &= "&TCId=" & ReadInt(item.TcId, -1).ToString(CultureInfo.InvariantCulture)
+            ' TAGLIE-COLORI-SITO-1A: con le varianti il suggerimento porta alla scheda dell'articolo, dove si sceglie.
+            If ReadInt(item.TcId, -1) > 0 AndAlso Not KeepStoreVariantChoice.Required(item.Id) Then item.Url &= "&TCId=" & ReadInt(item.TcId, -1).ToString(CultureInfo.InvariantCulture)
             Dim images As List(Of String) = CollectImages(row)
             item.ImageFallback = If(images.Count > 0, images(0), String.Empty)
             item.Image = BuildPreviewVariant(item.ImageFallback)

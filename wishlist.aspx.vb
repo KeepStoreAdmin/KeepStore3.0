@@ -263,7 +263,13 @@ Public Sub CaricaArticoli()
     ' della riga scelta dal rank puo essere una variante o un altro magazzino, quindi la riga canonica si legge a parte (indice unico
     ' idxTC: al massimo una riga; il conteggio resta per chiudere in sicurezza se mancasse o fosse doppia).
     ' WISHLIST-STOCK-DISPLAY-1A: dalla stessa riga anche giacenza, impegnata e in arrivo mostrati nella colonna della disponibilita.
-    Sqlstring = Sqlstring + " LEFT OUTER JOIN (SELECT ArticoliId, COUNT(*) AS KsStockRows, GREATEST(0, SUM(COALESCE(Giacenza,0)) - SUM(COALESCE(Impegnata,0))) AS KsStockNet, SUM(COALESCE(Giacenza,0)) AS KsStockGiacenza, SUM(COALESCE(Impegnata,0)) AS KsStockImpegnata, SUM(COALESCE(InOrdine,0)) AS KsStockInOrdine FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) GROUP BY ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo"
+    Dim stockJoin As String = " LEFT OUTER JOIN (SELECT ArticoliId, COUNT(*) AS KsStockRows, GREATEST(0, SUM(COALESCE(Giacenza,0)) - SUM(COALESCE(Impegnata,0))) AS KsStockNet, SUM(COALESCE(Giacenza,0)) AS KsStockGiacenza, SUM(COALESCE(Impegnata,0)) AS KsStockImpegnata, SUM(COALESCE(InOrdine,0)) AS KsStockInOrdine FROM articoli_giacenze WHERE MagazziniId = 1 AND TCId = -1 AND ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) GROUP BY ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo"
+    ' TAGLIE-COLORI-SITO-1A: di un articolo con varianti contano le sue varianti (somma per i numeri mostrati, la migliore per dire se
+    ' c'e qualcosa da scegliere), mai i pezzi rimasti sulla riga senza variante.
+    If KeepStoreVariantChoice.Enabled(HttpContext.Current) Then
+        stockJoin = " LEFT OUTER JOIN (SELECT g.ArticoliId, IF(MAX(g.TCId)>0, 1, COUNT(*)) AS KsStockRows, MAX(GREATEST(0, COALESCE(g.Giacenza,0) - COALESCE(g.Impegnata,0))) AS KsStockNet, SUM(COALESCE(g.Giacenza,0)) AS KsStockGiacenza, SUM(COALESCE(g.Impegnata,0)) AS KsStockImpegnata, SUM(COALESCE(g.InOrdine,0)) AS KsStockInOrdine FROM articoli_giacenze g LEFT JOIN articoli_tagliecolori gv ON gv.id = g.TCId AND gv.ArticoliId = g.ArticoliId WHERE g.MagazziniId = 1 AND g.ArticoliId IN (SELECT id_articolo FROM wishlist WHERE id_utente=@id) AND (gv.id IS NOT NULL OR (g.TCId = -1 AND NOT EXISTS (SELECT 1 FROM articoli_tagliecolori av WHERE av.ArticoliId = g.ArticoliId))) GROUP BY g.ArticoliId) ks_g ON ks_g.ArticoliId = wishlist.id_articolo"
+    End If
+    Sqlstring = Sqlstring + stockJoin
     Sqlstring = Sqlstring + " WHERE (wishlist.id_utente=@id) AND (vsuperarticoli.NListino=@listino)) ks_w WHERE ks_w.WishlistRowRank=1 ORDER BY ks_w.id"
 
     sdsArticoli.SelectParameters.Clear()
@@ -403,6 +409,18 @@ End Sub
         If qty IsNot Nothing Then qty.Attributes("aria-label") = "Quantità di " & name
         If pick IsNot Nothing Then pick.InputAttributes("aria-label") = "Seleziona " & name
         If buy IsNot Nothing Then buy.AlternateText = "Aggiungi " & name & " al carrello"
+        ' TAGLIE-COLORI-SITO-1A: con le varianti si va alla scheda a scegliere; niente acquisto diretto ne selezione multipla.
+        Dim articleId As Integer = UiData.Int(e.Row.DataItem, "id")
+        Dim choose As HyperLink = TryCast(e.Row.FindControl("lnkWishlistChoose"), HyperLink)
+        If choose IsNot Nothing AndAlso KeepStoreVariantChoice.Required(articleId) AndAlso IsWishlistRowPurchasable(e.Row.DataItem) Then
+            choose.Visible = True
+            choose.NavigateUrl = KeepStoreVariantChoice.ProductUrl(articleId)
+            choose.Attributes("aria-label") = KeepStoreVariantChoice.ChooseText & ": " & name
+            If buy IsNot Nothing Then buy.Visible = False
+            If pick IsNot Nothing Then pick.Enabled = False
+            If qty IsNot Nothing Then qty.Enabled = False
+            Return
+        End If
         If IsWishlistRowPurchasable(e.Row.DataItem) Then
             RestoreWishlistPostedState(e.Row.DataItem, qty, pick)
             Return
