@@ -116,7 +116,8 @@ if ($Lab) {
   var first=c.querySelector('[data-ks-id]'), wl=row.querySelector('.js-ks-wishlist-link');
   if(!first||!wl||first.getAttribute('data-ks-id')!==wl.getAttribute('data-ks-id')) bad.push(i+':dataid');
   var cart=c.querySelector('.box-infor-detail .ks-card-purchase-actions .ks-compact-buy-cta');
-  if(!cart||cart.getAttribute('form')!=='ksNativeCartForm'||getComputedStyle(cart).backgroundColor!=='rgb(216, 0, 39)') bad.push(i+':cart');
+  var off=cart&&cart.disabled&&cart.classList.contains('ks-card-buy-unavailable'); /* CATALOG-UNAVAILABLE-BUY-1A: grigio e spento se non disponibile */
+  if(!cart||(!off&&cart.getAttribute('form')!=='ksNativeCartForm')||getComputedStyle(cart).backgroundColor!==(off?'rgb(233, 236, 239)':'rgb(216, 0, 39)')) bad.push(i+':cart');
   var t=getComputedStyle(c.querySelector('.ks-card-title')).color; if(t!=='rgb(31, 41, 51)') bad.push(i+':title='+t);
  });
  var c0=cards[0], hit='none';

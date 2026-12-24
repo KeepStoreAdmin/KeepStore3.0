@@ -55,7 +55,7 @@ $measureJs = @'
  function vis(e){var r=e.getBoundingClientRect();var s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&parseFloat(s.opacity||'1')>0.05;}
  var cards=[].slice.call(document.querySelectorAll('#gridLayout article.card-product')).filter(vis).slice(0,12);
  var out=cards.map(function(c){
-  var r=c.getBoundingClientRect(); var t=c.querySelector('.ks-card-title'); var p=c.querySelector('.new-price');
+  var r=c.getBoundingClientRect(), y=Math.round(r.top+scrollY); /* prima di scorrere */ var t=c.querySelector('.ks-card-title'); var p=c.querySelector('.new-price');
   var lh=t?parseFloat(getComputedStyle(t).lineHeight)||1:1;
   var ctr=[].slice.call(c.querySelectorAll('a[href],button,input:not([type=hidden]),select')).filter(vis).filter(function(e){return !e.disabled||e.classList.contains('ks-card-buy-unavailable');});
   var small=[],covered=[];
@@ -75,7 +75,7 @@ $measureJs = @'
    if(q.width<44||q.height<44)out.push(n+' '+Math.round(q.width)+'x'+Math.round(q.height));
    if(bd){var z=bd.getBoundingClientRect();if(q.left<z.right&&q.right>z.left&&q.top<z.bottom&&q.bottom>z.top)out.push(n+' sul bollino');}});
   var cart=c.querySelector('.ks-card-buy-cta,.js-ks-cart-link'); var cq=cart&&vis(cart)?cart.getBoundingClientRect():null;
-  return {row:location.search+'|'+Math.round(r.top+scrollY),h:Math.round(r.height),top:Math.round(r.top+scrollY),priceTop:p?Math.round(p.getBoundingClientRect().top+scrollY):-1,
+  return {row:location.search+'|'+y,h:Math.round(r.height),top:y,priceTop:p?Math.round(p.getBoundingClientRect().top+scrollY):-1,
    lines:t?Math.round(t.getBoundingClientRect().height/lh*100)/100:0,controls:ctr.length,small:small,out:out,icons:ico.map(function(e){return e.classList.contains('js-ks-compare')?'c':e.classList.contains('js-ks-quickview')?'q':'w'}).join(''),covered:covered,
    cart:cq?Math.round(cq.width)+'x'+Math.round(cq.height):'',heart:!!c.querySelector('a[aria-label="Aggiungi a wishlist"]')&&vis(c.querySelector('a[aria-label="Aggiungi a wishlist"]')),
    select:!!c.querySelector('.ks-card-purchase-actions input[type=checkbox]')&&vis(c.querySelector('.ks-card-purchase-actions input[type=checkbox]')),
