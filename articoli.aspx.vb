@@ -363,7 +363,9 @@ Partial Class Articoli
         End If
 
         SyncCatalogSessionFromQuery()
-        litCatalogHeading.Text = GetCatalogTaxonomyContext().MostSpecificName
+        ' CATALOG-SEARCH-SCOPE-1A: con una ricerca il titolo dice che cosa si e cercato; senza, resta il nome del reparto.
+        Dim searchHeadingText As String = CatalogSearchDisplayText()
+        litCatalogHeading.Text = If(searchHeadingText.Length > 0, CatalogSearchHeading(searchHeadingText), GetCatalogTaxonomyContext().MostSpecificName)
         Breadcrumb1.Bind(GetCatalogTaxonomyContext().BreadcrumbItems())
 
         If Me.IsPostBack = False Then
@@ -1279,7 +1281,6 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             strWhere2 &= searchWhereFilters
             Me.lblRicerca.Visible = True
             Me.lblRisultati.Text = H(userCerca)
-            Me.Title = Me.Title & " > " & lblRicerca.Text & userCerca
         End If
 
         ' Basi alternative per richiesta: niente rank=1, ordine o paginazione.
@@ -3204,6 +3205,11 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
 
         Dim q As String = QS("q", 80)
         If q <> "" Then AddActiveFilter(active, "q=", "Ricerca: " & q)
+        ' CATALOG-SEARCH-SCOPE-1A: una ricerca dentro un reparto lo dice con un chip; toglierlo cerca in tutto il negozio.
+        If q <> "" Then
+            Dim scopeName As String = CatalogSearchScopeName()
+            If Not String.IsNullOrEmpty(scopeName) Then AddActiveFilter(active, CatalogSearchScopeKey, "In: " & scopeName)
+        End If
 
         If Request.QueryString("disponibile") = "1" Then
             AddActiveFilter(active, "disponibile=", "Solo disponibili")
@@ -3255,7 +3261,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         ' Numero sul pulsante "Filtri" (telefono e tablet): i chip attivi tranne ricerca e ordinamento, che non sono filtri del pannello.
         Dim filterCount As Integer = 0
         For Each item As ActiveFilterItem In active
-            If item.Key <> "q=" AndAlso item.Key <> "ordinamento=" Then filterCount += 1
+            If item.Key <> "q=" AndAlso item.Key <> "ordinamento=" AndAlso item.Key <> CatalogSearchScopeKey Then filterCount += 1
         Next
         If litFilterCount IsNot Nothing Then
             Dim countText As String = filterCount.ToString(CultureInfo.InvariantCulture)
@@ -3375,6 +3381,11 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         If String.Equals(paramName, "price-range", StringComparison.Ordinal) Then
             qs.Remove("pmin")
             qs.Remove("pmax")
+        ElseIf String.Equals(paramName & "=", CatalogSearchScopeKey, StringComparison.Ordinal) Then
+            ' Anche tp: da sola ricostruisce settore e categoria (CatalogTaxonomyResolver) e filtra ancora la query.
+            qs.Remove("st")
+            qs.Remove("ct")
+            qs.Remove("tp")
         ElseIf String.IsNullOrEmpty(paramValue) Then
             qs.Remove(paramName)
         Else
@@ -3826,6 +3837,27 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         Return sb.ToString()
     End Function
 
+    ' CATALOG-SEARCH-SCOPE-1A: chiave del chip dell'ambito (non e un filtro del pannello: il pulsante "Filtri" non la conta).
+    Private Const CatalogSearchScopeKey As String = "ambito="
+
+    ' Testo cercato come lo vede il cliente: lo stesso del chip "Ricerca:", senza il segnaposto #up.
+    Private Function CatalogSearchDisplayText() As String
+        Return QS("q", 80).Replace("%23up", "").Replace("#up", "").Trim()
+    End Function
+
+    Private Shared Function CatalogSearchHeading(ByVal text As String) As String
+        Return "Risultati per " & ChrW(171) & text & ChrW(187)
+    End Function
+
+    ' Reparto in cui si cerca: settore o categoria chiesti nell'URL e riconosciuti dal menu; Nothing se non c'e.
+    Private Function CatalogSearchScopeName() As String
+        Dim ctx As CatalogTaxonomyContext = GetCatalogTaxonomyContext()
+        If ctx Is Nothing OrElse (ctx.RequestedSectorId <= 0 AndAlso ctx.RequestedCategoryId <= 0) Then Return Nothing
+        If ctx.HasCategory AndAlso Not String.IsNullOrWhiteSpace(ctx.CategoryName) Then Return ctx.CategoryName
+        If ctx.HasSector AndAlso Not String.IsNullOrWhiteSpace(ctx.SectorName) Then Return ctx.SectorName
+        Return Nothing
+    End Function
+
     Private Function GetCatalogTaxonomyContext() As CatalogTaxonomyContext
         If _catalogTaxonomyContext Is Nothing Then
             Dim st As Integer = 0
@@ -4191,8 +4223,10 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     Private Sub EnsureCatalogSeo()
         Dim brandName As String = StorefrontSeoTenantContext.BrandName(HttpContext.Current)
         Dim catalogPageTitle As String = "Catalogo prodotti " & brandName
-        Page.Title = catalogPageTitle
-        litCatalogTitle.Text = catalogPageTitle
+        Dim searchTitleText As String = CatalogSearchDisplayText()
+        Dim pageTitle As String = If(searchTitleText.Length > 0, CatalogSearchHeading(searchTitleText) & " - " & brandName, catalogPageTitle)
+        Page.Title = pageTitle
+        litCatalogTitle.Text = pageTitle
         SeoBuilder.AddOrReplaceMeta(Me.Page, "description", catalogPageTitle & " — cerca articoli, marche e categorie disponibili online.")
 
         Dim canonical As String = Convert.ToString(Context.Items("KeepStore.CatalogCanonical"))

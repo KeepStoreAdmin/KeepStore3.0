@@ -45,7 +45,8 @@ function Test-Markup([string]$aspx) {
 # S02 numero dei filtri: lista dei chip senza ricerca e ordinamento, testo per i lettori senza doppioni.
 function Test-Count([string]$vb) {
     $f = Get-Block $vb 'Private Sub BindActiveFilters()' 'End Sub'
-    return ($f.Contains('If item.Key <> "q=" AndAlso item.Key <> "ordinamento=" Then filterCount += 1') -and
+    # CATALOG-SEARCH-SCOPE-1A: anche il chip dell'ambito ("In: ...") non e un filtro del pannello.
+    return ($f.Contains('If item.Key <> "q=" AndAlso item.Key <> "ordinamento=" AndAlso item.Key <> CatalogSearchScopeKey Then filterCount += 1') -and
             $f.Contains('litFilterCount.Text = If(filterCount > 0,') -and $f.Contains('class=""visually-hidden"">, ') -and $f.Contains('" filtri attivi"'))
 }
 # S03 script: stessi nodi spostati nel pannello sotto 1200 e rimessi al loro posto sopra; avvio prima del dialogo e protetto.
@@ -98,7 +99,7 @@ if ($script:failures -eq 0) {
     Detected (Test-Markup (Mutate $aspx 'class="ks-filter-display tf-control-view d-xl-none"' 'class="ks-filter-display d-xl-none"' 'M01')) 'M01 display section without the bar rules (page size loses its layout)'
     Detected (Test-Lock (Mutate $js 'batch.rows.disabled = batch.rowsDisabled || dirty();' 'batch.rows.disabled = batch.rowsDisabled;' 'M02')) 'M02 page size not locked with unapplied choices'
     Detected (Test-Style (Mutate $css '.tf-control-view { display: contents !important; }' '.tf-control-view { display: flex; }' 'M03')) 'M03 containers not transparent (no single row)'
-    Detected (Test-Count (Mutate $vb 'If item.Key <> "q=" AndAlso item.Key <> "ordinamento=" Then filterCount += 1' 'If item.Key <> "ordinamento=" Then filterCount += 1' 'M04')) 'M04 search counted as a filter'
+    Detected (Test-Count (Mutate $vb 'If item.Key <> "q=" AndAlso item.Key <> "ordinamento=" AndAlso item.Key <> CatalogSearchScopeKey Then filterCount += 1' 'If item.Key <> "ordinamento=" AndAlso item.Key <> CatalogSearchScopeKey Then filterCount += 1' 'M04')) 'M04 search counted as a filter'
     Detected (Test-Move (Mutate $js 'else item.mark.parentNode.insertBefore(item.node, item.mark.nextSibling);' 'else { }' 'M05')) 'M05 nodes not put back above 1200'
     Detected (Test-Markup (Mutate $aspx '<noscript><style>@media (max-width: 1199.98px)' '<style>@media (max-width: 1px)' 'M06')) 'M06 guide lost without script'
 }

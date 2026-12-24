@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-SEARCH-SCOPE-1A — 24/12/2026 — RUNTIME (la ricerca in alto cerca in tutto il negozio)
+
+- **Richiesta del PO (24/12/2026):** «Avvia CATALOG-SEARCH-SCOPE-1A», primo dei sei task della prova d'acquisto ([STOREFRONT-UX-AUDIT-1A](decisioni/STOREFRONT-UX-AUDIT-1A.md)). Livello M, esecutore Opus 5.5. PR [#1002](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1002).
+- **Causa:** `BindSearchCategories` (`SiteHeader.ascx.vb`) preselezionava nelle due tendine il reparto della pagina (`st`/`ct`/`tp`, da `HEADER-CURRENT-SCOPE-1A`): da «Cuffie» la ricerca «mouse wireless» dava 6 cuffie invece di 542 articoli; i risultati dicevano «Catalogo» o il nome del reparto.
+- **Fatto:** tendine sempre su «Tutti i settori» (il reparto corrente resta solo per l'evidenza nei menu; la scelta esplicita della tendina vale ancora). In `articoli.aspx.vb`, con una ricerca: `<h1>` e `<title>` «Risultati per «q»», chip «In: <categoria o settore>» il cui link toglie `st`, `ct` e `tp` (da sola `tp` ricostruisce la categoria) e tiene `q` e gli altri filtri; il chip non conta nel pulsante «Filtri»; tolta la concatenazione del titolo sovrascritta dopo.
+- **Prove:** nuovo `Tools/Test-CatalogSearchScope.ps1` (GET reali su Smoke): sulla stable 8 errori su 17, ora 29/29; 5 mutazioni prese (preselezione, `tp` conservato, chip senza ricerca, contatore, titolo; la prima sopravviveva e ha aggiunto il caso del solo settore). `Test-CatalogListUx2B` aggiornato (riga del contatore). Correlati: 58, nessun errore nuovo dovuto al task (LAB riallineato per i test LAB; `Test-AvailabilityFilterWholePiece` S14 fallisce gia sulla stable, ora nei fallimenti noti).
+- **Revisioni:** ChatGPT Astra xhigh: accolti tendine senza preselezione, chip che toglie l'ambito, contatore, titolo unico, prova dell'invio reale; scartati «A smentito dopo un postback» (`LoadPostData` riapplica solo la scelta inviata) e il bloccante su `Cerca(True)` (il controllo resta). Opus 5.5 high: accolti la rimozione di `tp`, il testo da `QS("q")`, la prova del modulo del telefono (`ksms=1`), l'etichetta presa dall'h1; scartata la rimozione della tendina del telefono (spegne i chip «Reparto» dei suggerimenti e rompe tre test). Rimandati: «Rimuovi tutto» invariato (torna al reparto), «prima tutte le parole» in `CATALOG-SEARCH-MATCH-1A`.
+- **Gate di certezza:** PASS. **Limiti:** prova su Smoke (database condiviso, solo letture) e sul LAB; nessuna prova in produzione prima della copia. CONSEGNA SERVER: il PO copia i due file.
+
 ## GESTIONALE-UTENTI-DB-1C — 24/12/2026 — DATABASE (ogni routine dell'anagrafica resta nel modo SQL che ha su taikun)
 
 - **Richiesta PO:** il 24/12/2026 il PO ha lanciato su `taikun` il forward di 1B e ha incollato l'esito: STOP, nessuna scrittura. Livello L, esecutore Fable 5.2. PR [#1000](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1000).
