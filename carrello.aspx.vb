@@ -1666,6 +1666,17 @@ Private Const InvalidShippingAddressMessage As String = "L'indirizzo di spedizio
         Return value.ToString()
     End Function
 
+    ' CHECKOUT-STEPS-1A: il pagamento mancante si segnala nella sezione Pagamento, come avviso letto subito, in vista e col fuoco.
+    Private Sub SetPaymentSelectionMessage(ByVal message As String)
+        If lblPaymentSelectionMessage Is Nothing Then Return
+        lblPaymentSelectionMessage.Text = Server.HtmlEncode(message)
+        lblPaymentSelectionMessage.Visible = True
+        lblPaymentSelectionMessage.Attributes("role") = "alert"
+        ScriptManager.RegisterStartupScript(Me, Me.GetType(), "focusPaymentSelectionMessage",
+            "(function(){var f=function(){var e=document.getElementById('" & lblPaymentSelectionMessage.ClientID & "');if(e){document.documentElement.style.scrollBehavior='auto';e.scrollIntoView({block:'center'});e.focus({preventScroll:true});}};" &
+            "var g=function(){setTimeout(f,0);setTimeout(f,300);};if(document.readyState==='complete'){g();}else{window.addEventListener('load',g);}})();", True)
+    End Sub
+
     Private Sub SetAddressSelectionMessage(ByVal message As String, Optional ByVal isError As Boolean = False)
         If lblAddressSelectionMessage IsNot Nothing Then
             lblAddressSelectionMessage.Text = message
@@ -2784,7 +2795,7 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
         End If
 
         If tbPagamenti IsNot Nothing AndAlso CleanCartAddressInput(tbPagamenti.Text) = "" Then
-            SetAddressSelectionMessage("Seleziona un metodo di pagamento prima di rivedere l'ordine.")
+            SetPaymentSelectionMessage("Seleziona un metodo di pagamento prima di rivedere l'ordine.")
             Return False
         End If
 
@@ -3880,7 +3891,6 @@ End Sub
     Dim lbl As Label
     Dim lblContrassegno As Label
     Dim sel As Boolean = False
-    Dim firstSelectableIndex As Integer = -1
 
     ' Leggo importi in modo safe (le Label contengono spesso il simbolo euro)
     Dim impD As Double = SafeMoney(Me.lblImponibile.Text, 0)
@@ -3938,12 +3948,6 @@ End Sub
 
         End If
 
-        ' CHECKOUT-PAYMENT-FALLBACK-ORDER-1A: il candidato della scelta automatica si valuta sullo stato FINALE della riga,
-        ' cioe dopo l'eventuale disattivazione del contrassegno (prima si valutava lo stato d'ingresso).
-        If firstSelectableIndex = -1 AndAlso rb IsNot Nothing AndAlso RbGetEnabled(rb) Then
-            firstSelectableIndex = i
-        End If
-
         totPagamento = (totBase * (Percentuale / 100)) + Fisso
         If totPagamento < Minimo Then
             totPagamento = Minimo
@@ -3970,33 +3974,13 @@ End Sub
 
     Next
 
-    If sel = False AndAlso firstSelectableIndex > -1 Then
-
-        rb = TryCast(gvPagamento.Rows(firstSelectableIndex).FindControl("rbPagamento"), Control)
-        If rb IsNot Nothing Then RbSetChecked(rb, True)
-
-        lbl = TryCast(gvPagamento.Rows(firstSelectableIndex).FindControl("lblId"), Label)
-        If lbl IsNot Nothing Then Me.tbPagamenti.Text = lbl.Text
-
-        lbl = TryCast(gvPagamento.Rows(firstSelectableIndex).FindControl("lblShopLogin"), Label)
-        If lbl IsNot Nothing Then Me.tbShopIdGestPay.Text = lbl.Text
-
-        lbl = TryCast(gvPagamento.Rows(firstSelectableIndex).FindControl("lblCosto"), Label)
-        If lbl IsNot Nothing Then
-            Me.lblPagamento.Text = lbl.Text
-        Else
-            Me.lblPagamento.Text = FormatCurrencyIt(0D)
-        End If
-
-    ElseIf sel = False AndAlso gvPagamento.Rows.Count > 0 Then
-
-        ' Nessuna delle righe mostrate e disponibile: nessun pagamento scelto. Prima restavano l'id e il costo vecchi e
-        ' l'ordine poteva partire con un pagamento che il vettore non offre. Il controllo prima della conferma
-        ' ("Seleziona un metodo di pagamento") e quello autorevole (id non valido) fermano conferma e invio.
+    If sel = False Then
+        ' CHECKOUT-STEPS-1A: il pagamento lo sceglie sempre il cliente. Nessuna scelta automatica (ne il dato Predefinito
+        ' ne la prima riga disponibile): senza una scelta valida id, codice del negozio e costo restano vuoti, anche con
+        ' zero righe, e il controllo prima della conferma ("Seleziona un metodo di pagamento") ferma conferma e invio.
         Me.tbPagamenti.Text = String.Empty
         Me.tbShopIdGestPay.Text = String.Empty
         Me.lblPagamento.Text = FormatCurrencyIt(0D)
-
     End If
 
     ' IVA e totale mostrati: dal database con il costo di pagamento scelto, il buono e l'arrotondamento.
