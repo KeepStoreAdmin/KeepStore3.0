@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-TAGLIE-COLORI-BASE-1A — 24/12/2026 — DATABASE + GESTIONALE (taglie e colori: banco, codice a barre, inventario)
+
+- **Richiesta del PO (24/12/2026):** «Sì, prepara» a «Parto dalla correzione di banco, codice a barre e inventario?», per il cliente con taglie e colori del 2027. Livello L, esecutore Opus 5.6. PR [#1021](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1021); gestionale `KeepStoreRepo` `master` `3b73410`, **non rilasciato**; blocchi `TAGLIE_COLORI_1A` **da eseguire su `taikun`** ([guida](TAGLIE_COLORI_DB_SCRIPTS.md)).
+- **Fatto:** il banco riconosce codice a barre e SKU della variante, scarica e impegna solo quella, e non salva una riga senza taglia/colore. Rettifica Inventario scrive solo il magazzino della riga (anche senza varianti) e tiene un conteggio per variante (`articoli_inventariati.TCid`). Una variante cancellata toglie la sua giacenza; non si cancella con pezzi, documenti o carrelli. Le varianti nuove non riusano numeri di documenti del 2017-2019.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Accolti: esito dell'impegno al banco, chiave tolta e messa in una sola `ALTER` (errore 1553), finestra del banco che restava spenta, controllo dei carrelli. Scartato con prova: cambiare le routine di magazzino con `TCid=-1`. Gate di certezza: PASS.
+- **Prove sul LAB:** banco sulle tre maschere vere 113 controlli su 113, rosso sulla versione di prima (31 errori su 86), 5 mutazioni su 5; con taglie e colori spenti e database non aggiornato 20 su 20; script ripetuti, rifiuto su database o utente diversi, ritorno indietro provato; LAB identico alla fine. Release con FastReport 2024.2 compilata.
+- **Limiti:** la lettura del codice a barre dentro i documenti è provata sulla routine, non aprendo le maschere dei documenti. Con la stessa merce in due magazzini «Aggiorna tutte» salta quelle righe e lo dice. Sito e altri punti nella [decisione](decisioni/GESTIONALE-TAGLIE-COLORI-BASE-1A.md).
+
 ## GESTIONALE-UTENTI-SEDI-1A — 24/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2b: Sedi «elenco e scheda»)
 
 - **Richiesta del PO:** passo 2b della maschera Clienti e Fornitori; decisione del 24/12/2026 «Chiedi prima» (se la sede principale è già in un documento il programma chiede prima di cambiarla). Livello L, esecutore Fable 5.2. PR [#1020](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1020); gestionale `KeepStoreRepo` `master` `88da70c`, **non rilasciato**.
