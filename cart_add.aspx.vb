@@ -405,7 +405,7 @@ Partial Class cart_add
     End Sub
 
     Private Function IsNavigationRequest() As Boolean
-        Dim mode As String = Convert.ToString(Request.Headers("Sec-Fetch-Mode")).Trim()
+        Dim mode As String = If(Request.Headers("Sec-Fetch-Mode"), String.Empty).Trim()
         Return mode = String.Empty OrElse String.Equals(mode, "navigate", StringComparison.OrdinalIgnoreCase)
     End Function
 
