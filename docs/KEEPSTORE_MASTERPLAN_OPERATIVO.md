@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CATALOG-CARD-DENSITY-1A — 25/12/2026 — RUNTIME (scheda prodotto del catalogo piu bassa e allineata)
+
+- **Nuova decisione del PO (24/12/2026): «A, soglia 3».** Cuore e confronta sulla foto in alto a destra, vista rapida nascosta al telefono, titolo su 2 righe; quantita, «Seleziona» e carrello invariati; «Venduti negli ultimi 12 mesi» da 3 pezzi in su, 3 compreso. Per la sola griglia del catalogo **supera** la regola «pulsanti sotto il contenuto, mai sopra la foto» (`CATALOG-LIST-UX-2C`) e le tre righe del titolo.
+- **Fatto:** livello M, PR [#1050](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1050), esecutore Opus 5.6. Blocco in fondo a `catalog-compact.css` limitato a `layout-tabgrid-1` (viste compatta, a elenco e «visti di recente» invariate); disponibilita senza riquadro; soglia unica `StorefrontSoldUnits.MinShownUnits`, usata da catalogo e HOME (barra e precedenza delle occasioni). Scheda a 390 px da 547-580 a 440-473 px, a 1366 px da 634 a 527 px.
+- **Prove:** sul LAB `Tools/Test-CatalogCardDensity.ps1` 26 controlli su 26 piu 5 mutazioni prese; `Test-CatalogListUx2C -Lab` (aggiornato: pulsante grigio degli articoli non disponibili), FiltersLive, FiltersLayout, DealProgress, HomeDealProgress, QtyEnter, SitePerf2C; precompilazione PASS.
+- **Revisioni:** ChatGPT Astra xhigh (STOP B) e Opus 5.5 high (non SICURO finche mancava la scelta del PO), eseguite. Accolti: confronta resta visibile al telefono, riga d'acquisto su due righe da 44 px, regole solo per la griglia predefinita, misure a 360 e 375 px, casi positivi sui venduti.
+- **Gate di certezza:** PASS. **Limiti:** i circa 400 px stimati al PO non si raggiungono lasciando invariati quantita, «Seleziona» e carrello; sul LAB mancano molte foto vere; iOS non provato.
+
 ## CART-ADD-FETCH-HEADER-1A — 25/12/2026 — RUNTIME (niente pagina d'errore dopo l'aggiunta al carrello)
 
 - **Origine:** trovato il 24/12/2026 durante `VARIANT-PURCHASE-1A`. Livello L (carrello), ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6 (Fable 5.2 non impostato nella chat). PR [#1049](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1049).
