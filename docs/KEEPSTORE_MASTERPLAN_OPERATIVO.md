@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-UTENTI-DB-1B — 24/12/2026 — DATABASE + RUNTIME (anagrafica internazionale senza tabelle nuove; sostituisce 1A)
+
+- **Richiesta PO:** niente tabelle sparse: usare e modificare le tabelle che esistono, campi nuovi solo senza alternative; poi «Tre colonne subito». Livello L, esecutore Fable 5.2. PR (numero nel commit successivo).
+- **Fatto:** `utenti.Lingua`, `utenti.Eori` e `utentiindirizzi.Sospesa` in coda alle tabelle; partita IVA 20, CAP delle sedi 10, zona 100, IBAN 34; dieci routine (le nove di salvataggio più `utente`) con i parametri nuovi nella posizione delle colonne; referente in `Msn`, seconda riga nello stesso campo dell'indirizzo. `registrazione.aspx.vb` passa sempre `parLingua` e `parEori` (vuoti) e `parSospesa` (0). Gli script di 1A (due tabelle collegate) sono sostituiti: non erano mai stati eseguiti.
+- **Fatti misurati (LAB):** il gestionale installato passa i valori per posizione, nell'ordine delle colonne e del registro `sysparametristored` che riscrive a ogni avvio: riavviato salva giusto e conserva lingua, EORI e sede sospesa; rimasto aperto rifiuta ogni salvataggio di clienti e sedi senza scrivere nulla. Il connettore del sito ignora un parametro in più e rifiuta un parametro dichiarato e non passato.
+- **Revisioni:** ChatGPT Astra xhigh (STOP B sulla compatibilità di rilascio) e Opus 5.5 xhigh, eseguite. Accolti: stato a metà provato, un solo parametro nuovo nella sede (con due il cliente nuovo resterebbe senza sede), `utente` ultima in avanti e prima nel ritorno, `Zona` con ricostruzione e `lock_wait_timeout`, il troncamento di `Carrello_Documento` come vincolo di rilascio. Scartato con prova: la memoria del connettore come blocco (chiamata con i parametri in più misurata prima, durante e dopo il cambio di firma). Gate di certezza: PASS.
+- **Prove:** rosso prima (la registrazione di oggi sulle routine nuove: «Parameter 'parLingua' not found»; ripresa dello script con una routine cancellata rifiutata, corretta nel generatore), poi verde: 46 controlli sul LAB, 15 mutazioni sul testo e 6 eseguite sul LAB, tutte rosse; LAB rimesso identico; precompilazione e test correlati senza fallimenti nuovi.
+- **Limiti e ordine obbligato:** **non eseguito su `taikun`**: 1) la registrazione pubblicata su tutti i siti; 2) gli script insieme al passo 3, a gestionali chiusi (un gestionale rimasto aperto rifiuta i salvataggi di clienti e sedi finché non lo si riapre); 3) verify. Non provabili sul LAB: privilegi reali di `ks_taikun`, log binario, il gestionale vero (la prova ne imita il salvataggio). Residuo NON AVVIATO: passi 2-5. CONSEGNA SERVER SOSPESA.
+
 ## SITE-ERROR-STATUS-1A — 23/12/2026 — RUNTIME (pagine inesistenti con 404 vero)
 
 - **Richiesta del PO (23/12/2026):** «Sì, correggi» (pagine inesistenti che rispondono 200 invece di 404, trovate con la pubblicazione su taikun). Livello M, esecutore Opus 5.5.
@@ -18,7 +27,7 @@
 - **Prove:** `Tools/Test-HtmlWishlistEbayRetire.ps1` rosso sulla stable (20 errori, 4 di comportamento), verde dopo con la colonna presente e assente (modulo vero compilato due volte), 9 mutazioni bocciate; precompilazione PASS; test correlati senza fallimenti nuovi.
 - **Limiti e ordine obbligato:** **le colonne non si cancellano prima che questo lavoro sia pubblicato su ogni sito**, altrimenti accesso e registrazione si fermano; poi il gestionale, viste e routine, e solo alla fine le colonne ([contratto e ordine di copia](decisioni/SITE-HTML-WISHLIST-EBAY-RETIRE-1A.md)). CONSEGNA SERVER SOSPESA.
 
-## GESTIONALE-UTENTI-DB-1A — 23/12/2026 — DATABASE (anagrafica internazionale: campi nuovi, primo passo di cinque)
+## GESTIONALE-UTENTI-DB-1A — 23/12/2026 — DATABASE (anagrafica internazionale: campi nuovi, primo passo di cinque) — SOSTITUITO il 24/12/2026 da GESTIONALE-UTENTI-DB-1B, mai eseguito
 
 - **Richiesta PO:** «Bozza approvata» (Clienti e Fornitori, anche fuori dall'Unione Europea) e «per i campi aggiunti, vanno anche inseriti nel database questi campi con un tuo script». Livello L, esecutore Fable 5.2. PR [#982](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/982).
 - **Fatto:** `docs/UTENTI_INTERNAZIONALI_DB_SCRIPTS.md` (preflight, forward, routine, verify, rollback) e `Tools/Test-UtentiInternazionaliDb.ps1`: due tabelle uno a uno con cascata (`utentidettagli`, `utentiindirizzidettagli`), partita IVA 20 (`utenti`, `documenti`), CAP delle sedi 10, IBAN 34, nove routine di salvataggio con gli stessi nomi e parametri ma più larghi e in `utf8mb4_0900_ai_ci`, `LAST_INSERT_ID()` al posto di `max(id)`, due trigger che svuotano seconda riga e quartiere quando l'indirizzo cambia davvero.
@@ -1362,7 +1371,7 @@
 
 ## GUARD-QUOTED-PATHS-1A — 03/12/2026 — STRUMENTI (guardia dei segreti)
 
-**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `Tools/Test-DatabaseSecretsGuard.ps1` saltava le righe aggiunte in tre modi riprodotti: nomi tra virgolette (`caffè.txt`, `"`, tab), una riga di contenuto `++ ...` presa per intestazione (spegneva il resto; `++ b/fake.ps1` spostava il contenuto su un `.ps1` con l'esenzione delle prove), configurazione di git dell'utente (`diff.noprefix`, `mnemonicPrefix`, prefissi: PASS su qualunque diff). Ora lettore a stati con i conteggi di `@@`, nome decodificato (stringa C, ottali, UTF-8 stretto, TAB finale), formato fissato (`core.quotePath`, `--src/dst-prefix`, `--inter-hunk-context=0`, `--no-textconv`, `--no-relative`, `--no-renames`), controllo incrociato con `--numstat -z`, file di testo trattati come binari (`-diff`, NUL) rifiutati con `BINARY_CONTENT_UNCHECKED` (immagini, font, office, archivi, dll ammessi).
+**Esito: A. Livello M, ChatGPT xhigh, revisore Opus, esecutore Opus 5.5.** `Tools/Test-DatabaseSecretsGuard.ps1` saltava le righe aggiunte in tre modi riprodotti: nomi tra virgolette (`caffè.txt`, `"`, tab), una riga di contenuto `++ ...` presa per intestazione (spegneva il resto; `++ b/fake.ps1` spostava il contenuto su un `.ps1` con l'esenzione delle prove), configurazione di git dell'utente (`diff.noprefix`, `mnemonicPrefix`, prefissi: PASS su qualunque diff). Ora lettore a stati con i conteggi di `@@`, nome decodificato (stringa C, ottali, UTF-8 stretto, TAB finale), formato fissato (`core.quotePath`, `--src/dst-prefix`, `--inter-hunk-context=0`, `--no-textconv`, `--no-relative`, `--no-renames`), controllo incrociato con `--numstat -z`, file di testo trattati come binari (`-diff`, NUL) rifiutati con `BINARY_CONTENT_U46ED` (immagini, font, office, archivi, dll ammessi).
 **Revisioni.** Accolti da ChatGPT: contesto fra i blocchi, prefissi, textconv, oracolo con percorso esatto. Accolti da Opus: noprefix come bypass gia attivo, binari nello stesso task, numstat, TAB dopo le virgolette, hook pre-push che non chiama la guardia (fatto del pacchetto smentito). Rimandato: contenuto staged diverso dalla copia di lavoro (solo in locale). **Prove:** 12 casi nuovi nell'autoprova con la riga esatta (8 rossi prima), 5 mutanti uccisi, guardia PASS sul diff reale di 60 commit (170 file).
 
 ## VETRINA-INTERNA-DESIGN-1A — 03/12/2026 — SOURCE (vetrina per TV e totem nello stile del negozio)
@@ -2280,7 +2289,7 @@
 
 ## CART-SUMMARY-AFTER-INVALID-DELIVERY-1A — 20/11/2026 — SOURCE (riepilogo senza gli importi del vettore non più valido)
 
-**Esito: A (SOURCE, non pubblicato). Livello L (checkout). PR [#611](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/611), stable `1d04071f`.** Task in coda da `CART-INSURANCE-UNCHECK-ORDER-1A`; avvio confermato dal PO il 20/11/2026 («ok procedi»).
+**Esito: A (SOURCE, non pubblicato). Livello L (checkout). PR [#611](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/611), stable `1d04071f`.** Task in coda da `CART-INSURANCE-U46-ORDER-1A`; avvio confermato dal PO il 20/11/2026 («ok procedi»).
 
 **Difetto riprodotto (sito LAB).** Vettore scelto con assicurazione spuntata, poi tolto dal Web: «Vai alla conferma» non prosegue (giusto) ma il riepilogo mostra ancora Spedizione 6,56, Assicurazione 4,50, Totale 14,49, con la casella spuntata e attiva. Causa: `ClearCurrentDeliverySelection` azzera la selezione ma non le etichette, e dopo il rebuild fallito le routine dei vettori non girano più nella richiesta. Nessun ordine viene creato.
 
@@ -2292,7 +2301,7 @@
 
 **Limiti e coda (NON AVVIATI).** **`CART-DRAFT-RESTORE-OVERRIDES-CARRIER-1A` (L, difetto preesistente riprodotto durante la prova):** dopo un passaggio dalla conferma, la bozza valida (30 minuti) rimette il vettore di prima a ogni richiesta e il cliente non riesce a cambiare vettore. La deselezione dell'assicurazione vale anche per i fallimenti temporanei. Costo del pagamento residuo non provato con mutazione. **Alla consegna futura:** `carrello.aspx`, `carrello.aspx.vb`. CONSEGNA SERVER SOSPESA.
 
-## CART-INSURANCE-UNCHECK-ORDER-1A — 20/11/2026 — SOURCE (nessun importo di assicurazione per un vettore che non la offre)
+## CART-INSURANCE-U46-ORDER-1A — 20/11/2026 — SOURCE (nessun importo di assicurazione per un vettore che non la offre)
 
 **Esito: A (SOURCE, non pubblicato). Livello L (importi del checkout). PR [#609](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/609), stable `9fd36912`.** Task in coda da `CART-SHIPPING-NUMERIC-READ-1A`; avvio confermato dal PO il 20/11/2026 («OK PROCEDI»).
 
@@ -2346,7 +2355,7 @@
 
 **Prove.** Nuovo `Tools/Test-CartShippingNumericRead.ps1`, visto rosso prima: sito LAB, browser, 6 casi, 8 mutazioni uccise ciascuna dal proprio caso (il test rientra da solo se il sito si riavvia). Collegati senza fallimenti nuovi; precompile, segreti e CI verdi.
 
-**Limiti e coda (NON AVVIATI).** Percorso speciale provato come sorgente. Percentuali sotto 0,005 ora valgono il loro valore (oggi nessun caso). `CART-INSURANCE-UNCHECK-ORDER-1A` (S): la casella dell'assicurazione viene riattivata dal blocco/sblocco della pagina e le spese si aggiornano prima della deselezione. Contrassegno spento se la percentuale e 0 anche con fisso > 0 (preesistente). `export_amazon.aspx.vb` r. 47-55. **Alla consegna futura:** `carrello.aspx`, `carrello.aspx.vb`. CONSEGNA SERVER SOSPESA.
+**Limiti e coda (NON AVVIATI).** Percorso speciale provato come sorgente. Percentuali sotto 0,005 ora valgono il loro valore (oggi nessun caso). `CART-INSURANCE-U46-ORDER-1A` (S): la casella dell'assicurazione viene riattivata dal blocco/sblocco della pagina e le spese si aggiornano prima della deselezione. Contrassegno spento se la percentuale e 0 anche con fisso > 0 (preesistente). `export_amazon.aspx.vb` r. 47-55. **Alla consegna futura:** `carrello.aspx`, `carrello.aspx.vb`. CONSEGNA SERVER SOSPESA.
 
 ## CART-RECENT-LAYOUT-1B — 20/11/2026 — SOURCE (schede dei «Visti di recente» del carrello allineate)
 

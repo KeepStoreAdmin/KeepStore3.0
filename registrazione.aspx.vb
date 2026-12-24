@@ -739,6 +739,10 @@ Partial Class registrazione
             cmd.Parameters.AddWithValue("?parNazione", "IT")
 			cmd.Parameters.AddWithValue("?parPrivato", parPrivato)
 			cmd.Parameters.AddWithValue("?parEsigibilita", "I")
+            ' GESTIONALE-UTENTI-DB-1B: lingua ed EORI del cliente, vuoti alla registrazione. Si passano SEMPRE: la routine di oggi
+            ' li ignora (non li dichiara), quella nuova li dichiara e senza di essi rifiuterebbe la chiamata.
+            cmd.Parameters.AddWithValue("?parLingua", DBNull.Value)
+            cmd.Parameters.AddWithValue("?parEori", DBNull.Value)
             cmd.Parameters.AddWithValue("?parRetVal", "0")
 			
             cmd.Parameters("?parRetVal").Direction = ParameterDirection.Output
@@ -968,6 +972,8 @@ Partial Class registrazione
             End If
 
             cmd.Parameters.AddWithValue("?parPredefinito", "1")
+            ' GESTIONALE-UTENTI-DB-1B: la sede nasce attiva (non sospesa). Si passa SEMPRE, come lingua ed EORI del cliente.
+            cmd.Parameters.AddWithValue("?parSospesa", 0)
             cmd.Parameters.AddWithValue("?parRetVal", "0")
             cmd.Parameters("?parRetVal").Direction = ParameterDirection.Output
 
