@@ -27,22 +27,30 @@ function Invoke-Sql([string]$sql, [switch]$Write) {
         return @(& powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f)
     } finally { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
 }
-# Fixture temporanea sul LAB (solo la pagina di ricerca, che non va in cache): valori originali di tipologie.Ordinamento salvati qui,
-# NULL distinto da 0, e rimessi identici nel finally o all'avvio successivo se un giro si e interrotto.
+# Fixture temporanea sul LAB (due tipi, provati nella pagina di ricerca, che non va in cache): messa una volta per giro e tolta alla fine
+# (il client SQL del LAB ha un solo lucchetto per tutte le sessioni: poche chiamate). Valori originali salvati qui, NULL distinto da 0;
+# rimessi alla fine o all'avvio successivo se un giro si e interrotto. Il file si cancella solo dopo averli riletti dal database.
 $fixtureFile = Join-Path $tmp 'ks-facet-type-order-fixture.txt'
+$script:typeOrd = @{}; $script:fxBig = ''; $script:fxSmall = ''
+function Read-TypeRows([object[]]$lines) { $h = @{}; foreach ($line in $lines) { if ([string]$line -match '^([0-9]+)\s+(NULL|-?[0-9]+)$') { $h[$matches[1]] = $matches[2] } }; return $h }
+$typeSelect = 'SELECT id, COALESCE(CAST(Ordinamento AS CHAR),''NULL'') AS o FROM tipologie'
 function Restore-TypeFixture {
-    if (-not (Test-Path -LiteralPath $fixtureFile)) { return }
-    $sets = @()
-    foreach ($line in [IO.File]::ReadAllLines($fixtureFile)) { if ($line -match '^([0-9]+)=(NULL|-?[0-9]+)$') { $sets += ('UPDATE tipologie SET Ordinamento=' + $matches[2] + ' WHERE id=' + $matches[1] + ';') } }
-    if ($sets.Count) { $null = Invoke-Sql ($sets -join "`n") -Write }
+    if (-not (Test-Path -LiteralPath $fixtureFile)) { return $true }
+    $want = @{}
+    foreach ($line in [IO.File]::ReadAllLines($fixtureFile)) { if ($line -match '^([0-9]+)=(NULL|-?[0-9]+)$') { $want[$matches[1]] = $matches[2] } }
+    $sql = (@($want.Keys | ForEach-Object { 'UPDATE tipologie SET Ordinamento=' + $want[$_] + ' WHERE id=' + $_ + ';' }) -join "`n") + "`n" + $typeSelect + ' WHERE id IN (' + (@($want.Keys) -join ',') + ');'
+    $got = Read-TypeRows (Invoke-Sql $sql -Write)
+    foreach ($k in $want.Keys) { if (-not $got.ContainsKey($k) -or $got[$k] -ne $want[$k]) { return $false } }
     Remove-Item -LiteralPath $fixtureFile -Force
+    return $true
 }
 function Set-TypeFixture([string]$bigId, [string]$smallId) {
-    $saved = @()
-    foreach ($line in (Invoke-Sql ('SELECT id, COALESCE(CAST(Ordinamento AS CHAR),''NULL'') AS o FROM tipologie WHERE id IN (' + $bigId + ',' + $smallId + ');'))) { if ([string]$line -match '^([0-9]+)\s+(NULL|-?[0-9]+)$') { $saved += ($matches[1] + '=' + $matches[2]) } }
-    if ($saved.Count -ne 2) { return $false }
-    [IO.File]::WriteAllLines($fixtureFile, $saved)
-    $null = Invoke-Sql ('UPDATE tipologie SET Ordinamento=0 WHERE id=' + $bigId + '; UPDATE tipologie SET Ordinamento=NULL WHERE id=' + $smallId + ';') -Write
+    if ($script:fxBig) { return $true }
+    if (-not ($script:typeOrd.ContainsKey($bigId) -and $script:typeOrd.ContainsKey($smallId))) { return $false }
+    [IO.File]::WriteAllLines($fixtureFile, [string[]]@(($bigId + '=' + $script:typeOrd[$bigId]), ($smallId + '=' + $script:typeOrd[$smallId])))
+    $got = Read-TypeRows (Invoke-Sql ('UPDATE tipologie SET Ordinamento=0 WHERE id=' + $bigId + '; UPDATE tipologie SET Ordinamento=NULL WHERE id=' + $smallId + '; ' + $typeSelect + ' WHERE id IN (' + $bigId + ',' + $smallId + ');') -Write)
+    if ($got[$bigId] -ne '0' -or $got[$smallId] -ne 'NULL') { return $false }
+    $script:typeOrd[$bigId] = '0'; $script:typeOrd[$smallId] = 'NULL'; $script:fxBig = $bigId; $script:fxSmall = $smallId
     return $true
 }
 $css = 'Public\assets\keepstore\css\catalog-ui.css'
@@ -65,7 +73,8 @@ $repoBytes = @{}; foreach ($f in $files) { $repoBytes[$f] = [IO.File]::ReadAllBy
 $siteBytes = @{}; foreach ($f in $files) { $siteBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $SitePath $f)) }
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
 if (-not (Enter-LabSiteTest -OwnFiles $files -SiteRoot $SitePath)) { exit 1 }
-Restore-TypeFixture
+if (-not (Restore-TypeFixture)) { Write-Host ('FIXTURE_NON_RIPRISTINATA: valori originali in ' + $fixtureFile); exit 1 }
+$script:typeOrd = Read-TypeRows (Invoke-Sql ($typeSelect + ';'))
 . (Join-Path $PSScriptRoot 'KeepStoreBrowserDriver.ps1')
 $base = 'https://www.taikun.it:18843'
 function Write-Site([string]$rel, [byte[]]$bytes) {
@@ -114,9 +123,8 @@ function Test-Order([string]$titles, [switch]$Phone) {
 function Test-TypeOrder([string]$id, [string]$items, [string]$where) {
     $list = @($items -split ',' | Where-Object { $_ -match '^[0-9]+:[0-9]+$' })
     if ($list.Count -lt 4) { Check $id $false ('Tipo di prodotto con almeno 4 voci (' + $where + '): ' + $items); return }
-    $ids = ($list | ForEach-Object { $_.Split(':')[0] }) -join ','
     $ord = @{}
-    foreach ($line in (Invoke-Sql ('SELECT id, COALESCE(Ordinamento,0) AS o FROM tipologie WHERE id IN (' + $ids + ');'))) { if ([string]$line -match '^([0-9]+)\s+(-?[0-9]+)$') { $ord[$matches[1]] = [int]$matches[2] } }
+    foreach ($it in $list) { $k = $it.Split(':')[0]; if ($script:typeOrd.ContainsKey($k)) { $v = $script:typeOrd[$k]; $ord[$k] = $(if ($v -eq 'NULL') { 0 } else { [int]$v }) } }
     $keys = @($list | ForEach-Object { $p = $_.Split(':'); $o = if ($ord.ContainsKey($p[0])) { $ord[$p[0]] } else { -999 }; ,@($(if ($o -gt 0) { 0 } else { 1 }), $(if ($o -gt 0) { $o } else { 0 }), - [int]$p[1], $o) })
     $bad = @(); $distinct = @{}
     for ($i = 0; $i -lt $keys.Count; $i++) {
@@ -131,7 +139,8 @@ function Test-TypeOrder([string]$id, [string]$items, [string]$where) {
     Check $id ($bad.Count -eq 0 -and $distinct.Count -ge 2) ('Tipo di prodotto nell ordine manuale (' + $where + ', ' + $list.Count + ' voci, ' + $distinct.Count + ' valori di Ordinamento): ' + (($bad | Select-Object -First 3) -join '; '))
 }
 
-function Invoke-Scenario {
+# -Only: per una mutazione basta arrivare al controllo che la prende (stesse pagine e stessi controlli fino a li).
+function Invoke-Scenario([string]$Only = '') {
     $b = Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width 1280 -Height 900
     try {
         Open-Catalog $b '/articoli.aspx?q=mouse'
@@ -143,20 +152,18 @@ function Invoke-Scenario {
         $items = @((Js $b 'window.__ksL.tpItems()') -split ',' | Where-Object { $_ -match '^[0-9]+:[0-9]+$' })
         $byCount = @($items | Sort-Object { [int]$_.Split(':')[1] } -Descending)
         if ($byCount.Count -ge 4) {
-            $bigId = $byCount[0].Split(':')[0]; $smallId = $byCount[$byCount.Count - 1].Split(':')[0]
-            Restore-TypeFixture
-            try {
-                Check 'D17a' (Set-TypeFixture $bigId $smallId) ('fixture sul LAB: tipo ' + $bigId + ' a 0, tipo ' + $smallId + ' a NULL')
-                Open-Catalog $b '/articoli.aspx?q=mouse'
-                $after = Js $b 'window.__ksL.tpItems()'
-                $list = @($after -split ',' | Where-Object { $_ })
-                $tail = ($list | Select-Object -Last 2 | ForEach-Object { $_.Split(':')[0] }) -join ','
-                Check 'D17b' ($tail -eq ($bigId + ',' + $smallId)) ('tipi senza ordine in fondo, prima il piu numeroso: ' + $tail + ' atteso ' + $bigId + ',' + $smallId)
-                Test-TypeOrder 'D17' $after 'q=mouse con fixture'
-            } finally { Restore-TypeFixture }
+            $bigId = $(if ($script:fxBig) { $script:fxBig } else { $byCount[0].Split(':')[0] }); $smallId = $(if ($script:fxSmall) { $script:fxSmall } else { $byCount[$byCount.Count - 1].Split(':')[0] })
+            Check 'D17a' (Set-TypeFixture $bigId $smallId) ('fixture sul LAB: tipo ' + $bigId + ' a 0, tipo ' + $smallId + ' a NULL')
+            Open-Catalog $b '/articoli.aspx?q=mouse'
+            $after = Js $b 'window.__ksL.tpItems()'
+            $list = @($after -split ',' | Where-Object { $_ })
+            $tail = ($list | Select-Object -Last 2 | ForEach-Object { $_.Split(':')[0] }) -join ','
+            Check 'D17b' ($tail -eq ($bigId + ',' + $smallId)) ('tipi senza ordine in fondo, prima il piu numeroso: ' + $tail + ' atteso ' + $bigId + ',' + $smallId)
+            Test-TypeOrder 'D17' $after 'q=mouse con fixture'
         } else { Check 'D17' $false ('q=mouse: Tipo di prodotto con almeno 4 voci: ' + ($items -join ',')) }
         Check 'D04' ((Js $b 'window.__ksL.nav()').StartsWith('Reparti:closed:')) ('Reparti chiusi in una ricerca: ' + (Js $b 'window.__ksL.nav()'))
         Check 'D05' ((Js $b "(function(){var t=document.querySelector('#ksCatalogFiltersPanel [data-ks-facet] .facet-title');var cs=getComputedStyle(t);var s=t.closest('.widget-facet');var ss=getComputedStyle(s);return cs.fontSize==='16px'&&cs.fontWeight==='600'&&ss.borderLeftWidth==='0px'&&ss.borderTopWidth==='1px';})()") -eq 'true') 'titolo 16 px/600, nessun riquadro, linea di separazione'
+        if ($Only -in @('D03', 'D04', 'D05', 'D17')) { return }
         Check 'D06' ((Js $b 'window.__ksL.useless()') -eq '') 'nessuna sezione a voce unica che vale tutto (q=mouse)'
         $tp = Js $b "(function(){var a=document.querySelector('#ksCatalogFiltersPanel [data-ks-facet=tp] .ks-filter-option');return a?a.getAttribute('href'):''})()"
         Open-Catalog $b '/articoli.aspx?q=pen+drive'
@@ -172,11 +179,14 @@ function Invoke-Scenario {
             Open-Catalog $b ('/articoli.aspx?q=mouse&mr=19&tp=' + $tpId)
             Check 'D15' ((Js $b 'window.__ksL.total()') -eq '1' -and (Js $b "!!document.querySelector('#ksCatalogFiltersPanel [data-ks-facet=tp] .ks-filter-option.active')") -eq 'true') 'tipo scelto visibile anche se e l unica voce'
         }
+        if ($Only -eq 'D15') { return }
         Open-Catalog $b '/articoli.aspx?st=1'
         $nav = Js $b 'window.__ksL.nav()'
         Check 'D09' ((Test-Order (Js $b 'window.__ksL.titles()')) -and $nav -eq 'Categorie:open:altri:') ('reparto: Categorie aperte, Altri reparti chiusi: ' + $nav)
         Check 'D10' ((Js $b 'window.__ksL.sorted()') -eq 'true' -and (Js $b 'window.__ksL.useless()') -eq '') 'reparto: valori per numero, nessuna voce unica inutile'
-        Test-TypeOrder 'D18' (Js $b 'window.__ksL.tpItems()') 'st=1'
+        # I due tipi della fixture esclusi: questa pagina puo rispondere dalla cache (120 s) con i valori di prima.
+        $real = @((Js $b 'window.__ksL.tpItems()') -split ',' | Where-Object { $_ -and $_.Split(':')[0] -notin @($script:fxBig, $script:fxSmall) }) -join ','
+        Test-TypeOrder 'D18' $real 'st=1'
         $cts = @((Js $b "Array.prototype.map.call(document.querySelectorAll('#ksCatalogFiltersPanel .ks-facet-nav .ks-category-nav-sublink'),function(a){return a.getAttribute('href')}).join(' ')") -split ' ' | Where-Object { $_ })
         Check 'D11' ($cts.Count -gt 0 -and $cts[0] -match 'ct=') ('link alle categorie nella sezione: ' + $cts.Count)
         # Pagina del reparto: le marche da un solo articolo portano a pagine con un risultato, dove le sezioni a voce unica
@@ -191,6 +201,7 @@ function Invoke-Scenario {
             if ((Js $b 'window.__ksL.total()') -ne '1' -or $u -ne '') { $bad += ($one + ' ' + $u) }
         }
         if ($ones.Count -gt 0) { Check 'D13' ($bad.Count -eq 0) ('reparto con un risultato: voci uniche nascoste ' + ($bad -join '; ')) }
+        if ($Only -eq 'D13') { return }
         # Chip con il nome per il cliente.
         if ($tp) {
             Open-Catalog $b ('/' + ($tp -replace '#.*$', '').TrimStart('/'))
@@ -239,7 +250,7 @@ try {
             Sync-Site
             Write-Site $mu.File ($utf8.GetBytes($text.Replace($mu.Old, $mu.New)))
             $saveFail = $script:fail; $saveChecks = $script:checks
-            $out = & { Invoke-Scenario } 6>&1 | Out-String
+            $out = & { Invoke-Scenario -Only $mu.Expect } 6>&1 | Out-String
             $killed = $out -match ('FAIL ' + $mu.Expect + ' ')
             $script:fail = $saveFail; $script:checks = $saveChecks
             Check $k $killed ('mutazione presa da ' + $mu.Expect)
@@ -247,6 +258,7 @@ try {
     }
 } finally {
     foreach ($f in $files) { Write-Site $f $siteBytes[$f] }
+    Check 'X01' (Restore-TypeFixture) 'fixture tolta: Ordinamento riletto uguale all originale'
     if (Get-Command Exit-LabSiteTest -ErrorAction SilentlyContinue) { Exit-LabSiteTest }
 }
 Write-Host ('CHECKS=' + $checks + ' FAILURES=' + $fail)
