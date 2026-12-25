@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-UTENTI-ACCESSO-1A — 25/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2e: Accesso web e Situazione)
+
+- **Richiesta del PO:** passo 2e dopo il 2d. Livello L; esecutore Opus 5.6 (la regola indica Fable 5.2: sostituzione annotata). PR [#1074](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1074); gestionale `KeepStoreRepo` `master` `083c7d4`, **non rilasciato**.
+- **Fatto:** pannelli `AccessoCliente` (solo clienti) e `SituazioneCliente` in DESIGN TIME. Accesso: stato in parole, spunta, «Crea l'accesso», avvisi su nome utente doppio ed e-mail mancante. Situazione: ultimi 20 documenti e scadenze non segnate come pagate o incassate, col totale su tutte.
+- **Corretto:** ogni Salva riscriveva l'e-mail dell'accesso con quella dell'anagrafica (nel LAB 78 accessi l'avrebbero avuta cambiata e 137 vuotata): ora solo se è cambiata in quella scheda, e i codici per la password già spediti si annullano. La password iniziale era «U-» più un numero fino a 99.999: ora 24 caratteri casuali mai mostrati. Spegnere un accesso annulla anche codici e dispositivi ricordati.
+- **Revisioni:** ChatGPT Astra e Opus 5.5 xhigh, eseguite. Accolti: nome utente doppio, revoca dei codici al cambio di e-mail, dispositivi ricordati validi alla riaccensione, tipo di documento con due righe di segno. Scartato: «l'importo non è mai negativo» (le note di credito lo sono). Gate di certezza: PASS.
+- **Prove (banco sul LAB):** casi rossi sulla base e verdi sul candidato per l'e-mail dell'accesso; spunta, codici e dispositivi, creazione, permessi, stati e conti della Situazione (230 intestatari contro un conto rifatto a parte) verdi con lo schema di oggi e dopo P1; regressione 2b-2d verde; 10 mutazioni su 10 uccise; LAB ripristinato identico. Il primo giro aveva trovato quattro difetti (avviso coperto dalle linguette, riquadro tagliato, due frasi troncate, errore del database in inglese quando due postazioni salvano insieme): corretti e riprovati. Non provato su uno schermo vero ne' col database vero.
+- **Limiti:** non provato col programma vero né nel Designer. L'invito manca per scelta del PO: lo spedirà il sito, in un lavoro a parte (nel registro). Nome utente senza chiave unica nel database: due postazioni che creano nello stesso istante sono fermate solo dai blocchi del salvataggio; pulizia dei doppi e chiave in P3. Le password in chiaro nella tabella `login` restano un lavoro proprio.
+
 ## SITE-CONTROL-PANEL-2A — 25/12/2026 — SOLO DOCUMENTI (mappa dei campi e regole dei prezzi, proposta)
 
 - **Richiesta del PO (25/12):** prima del pannello, capire e mappare tutto; prezzi subito o solo dopo l'accesso, IVA e listino per visitatore e nuovo iscritto, funzioni nuove utili.
