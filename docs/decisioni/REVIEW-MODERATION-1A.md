@@ -12,7 +12,7 @@
 
 1. Copiare prima `App_Code/KeepStoreReviewModeration.vb`, poi `articolo.aspx.vb` e `articolo.aspx`. Senza la classe la scheda prodotto da errore.
 2. **Non accendere l'interruttore** finche il gestionale non e rilasciato con la schermata «Recensioni articoli»: le recensioni resterebbero in attesa senza un posto dove approvarle.
-3. Quando la schermata c'e: `<add key="KeepStore.ReviewModeration.Enabled" value="true" />` in `appSettings.config`, con **lo stesso valore su tutti i siti dello stesso database**. Le recensioni sono dell'articolo, non dell'azienda: un sito spento pubblicherebbe anche per gli altri. Poi riciclo del pool e controllo che sotto «Scrivi una recensione» compaia la frase sulle recensioni con 1 o 2 stelle.
+3. La schermata e pronta in `KeepStoreRepo` `master` `bb643bf` (`GESTIONALE-RECENSIONI-1A`, tasto «Recensioni» in Lista articoli), **non ancora rilasciata**. Dopo il rilascio: `<add key="KeepStore.ReviewModeration.Enabled" value="true" />` in `appSettings.config`, con **lo stesso valore su tutti i siti dello stesso database**. Le recensioni sono dell'articolo, non dell'azienda: un sito spento pubblicherebbe anche per gli altri. Poi riciclo del pool e controllo che sotto «Scrivi una recensione» compaia la frase sulle recensioni con 1 o 2 stelle.
 4. Per spegnere: valore vuoto. Quelle gia in attesa restano in attesa finche non si approvano.
 
 ## Rischio da verificare prima di accendere

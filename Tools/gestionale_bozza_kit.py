@@ -13,7 +13,8 @@ MASCHERE = ("Forms/Anagrafica/frmListaArticoli.Designer.vb", "Forms/Anagrafica/f
             "Forms/Utility/frmBannerV2.Designer.vb")
 # Tasti che le maschere rifatte non hanno ancora: prendono la tinta di un tasto approvato.
 PROPOSTI = {"stampa": ("Anteprima", 0xE749), "raggruppa": ("Modifica", 0xE8FD), "permessi": ("Modifica", 0xE72E),
-            "invia": ("Modifica", 0xE715), "sospendi": ("Elimina", 0xE711)}
+            "invia": ("Modifica", 0xE715), "sospendi": ("Elimina", 0xE711), "pubblica": ("Salva", 0xE73E),
+            "nascondi": ("Riattiva", 0xED1A), "apri": ("Modifica", 0xE8A7)}
 # Segnali gia approvati fuori da StileCarta.vb: "i", avvisi, stato, riga selezionata.
 SEGNALI = {"rosso": "#B5302A", "selezione": "#EFD674", "info": "#1F5FA8", "info-fondo": "#E8F0FA", "avviso": "#C06A00",
            "avviso-fondo": "#FFF3DF", "avviso-testo": "#6B3A00", "ok": "#2E7D32", "ok-testo": "#1B5E20", "ok-fondo": "#E3F1E3",

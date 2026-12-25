@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RECENSIONI-1A — 25/12/2026 — GESTIONALE (schermata «Recensioni articoli»)
+
+- **Richiesta del PO (25/12):** «Sì, parti»; bozza approvata il 25/12 col tasto in Lista articoli. Livello L; esecutore Opus 5.6 (la regola indica Fable 5.2: sostituzione annotata). PR [#1086](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1086) (documenti); gestionale `KeepStoreRepo` `master` `bb643bf`, **non rilasciato**.
+- **Fatto:** elenco delle recensioni con quelle in attesa per prime, testo intero a destra, Pubblica, Nascondi, Elimina (solo se già nascosta, con conferma e traccia senza dati del cliente). Ogni scrittura vale solo se la recensione ha ancora lo stato visto e rilegge il permesso. Voto, testo e nome non si modificano; IP e programma del cliente non si leggono, l'e-mail non si esporta.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: scrittura legata allo stato visto, permesso riletto al clic, tabella che può mancare, recensione pubblicata ma non visibile. Scartati: blocco su `locktable` e difesa dal doppio cambio di stato fra due letture (lo stato visto basta). Gate di certezza: PASS.
+- **Prove:** banco sul solo LAB, giro completo 350 controlli, 0 rossi, ripristino identico; 11 mutazioni, tutte scoperte. Prima delle correzioni il banco aveva trovato testo illeggibile alla misura minima, stato tagliato e permesso non riletto dopo la domanda di Elimina: corretti.
+- **Limiti:** nessuna prova col programma e col database veri; «Acquisto» si basa sull'e-mail scritta dal cliente, non controllata; elenco fino a 5.000 recensioni; con Lista articoli in sola lettura il tasto «Recensioni» è spento; nome ed e-mail molto lunghi si leggono scorrendo nel campo.
+- **Da fare a parte:** il sito non registra il cliente collegato (`UtentiId` sempre 0, `articolo.aspx.vb` `GetCurrentUserId`); in Lista articoli «Elimina» resta bloccato se manca la tabella `articoli_recensioni`.
+
 ## MISSING-PARAM-PAGES-1A — 25/12/2026 — RUNTIME (pagine senza parametri, quantità con decimali, indirizzo della carta)
 
 - **Richiesta del PO (25/12):** «Sì, correggili», sui quattro difetti trovati durante `BANCASELLA-PAYNOW-START-1A`. Livello L, PR [#1083](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1083); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
