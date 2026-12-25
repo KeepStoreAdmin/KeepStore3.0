@@ -80,6 +80,8 @@ function Test-All([string]$module, [string]$page) {
     $allowed = @('"Pagamento non disponibile."', 'UnavailableMessage', '"Il pagamento con carta per questo ordine risulta gia avviato oppure non e disponibile ora. Se non lo hai completato potrai riprovare tra circa un''ora."')
     foreach ($m in [regex]::Matches($page, '(?m)\bresult = (.+?)(\s*:\s*Exit Sub)?\s*$')) { if ($allowed -notcontains $m.Groups[1].Value.Trim()) { $fail.Add('B08 technical detail shown to the customer: ' + $m.Groups[1].Value.Trim()) } }
     if ($page -notmatch 'If String\.IsNullOrWhiteSpace\(encryptedData\) Then') { $fail.Add('B09 empty token refused') }
+    # B11 (BANCASELLA-PAYNOW-START-1A): pf is missing when an existing order is paid; the value is Nothing and no member may be read before the guard
+    if ($page -notmatch 'Dim payFirstKey As String = Convert\.ToString\(Request\.QueryString\("pf"\)\)\s+If Not String\.IsNullOrEmpty\(payFirstKey\) Then\s+StartPayFirstPayment\(payFirstKey\)\s+Exit Sub\s+End If' -or $page -match 'payFirstKey\.') { $fail.Add('B11 missing pf handled before any use') }
     return $fail
 }
 
@@ -107,6 +109,7 @@ if (-not $SkipMutations) {
     Invoke-Mutation 'M9 attempt stores another amount' 'page' 'shopLogin, sentAmount, CurrencyEuro)' 'shopLogin, requestedAmount, CurrencyEuro)'
     Invoke-Mutation 'M10 launch without an attempt' 'page' 'If attemptId <= 0 Then' 'If attemptId < -1 Then'
     Invoke-Mutation 'M11 attempt never released' 'page' 'If attemptId > 0 AndAlso Not sellaRedirected Then KeepStoreRemotePaymentStore.ReleaseSellaAttempt(attemptId, documentId, owner.UtentiId, owner.CompanyId)' ''
+    Invoke-Mutation 'M12 missing pf read without a guard' 'page' 'If Not String.IsNullOrEmpty(payFirstKey) Then' 'If payFirstKey.Length > 0 Then'
 }
 Write-Host 'RESULT=PASS'
 exit 0

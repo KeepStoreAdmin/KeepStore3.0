@@ -18,7 +18,7 @@ Partial Class BancaSella
 
         ' BANCASELLA-PAY-FIRST-S2S-1A: pagamento prima dell'ordine (nessun documento): importo e negozio vengono dal tentativo salvato.
         Dim payFirstKey As String = Convert.ToString(Request.QueryString("pf"))
-        If payFirstKey.Length > 0 Then
+        If Not String.IsNullOrEmpty(payFirstKey) Then
             StartPayFirstPayment(payFirstKey)
             Exit Sub
         End If

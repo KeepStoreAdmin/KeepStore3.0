@@ -788,6 +788,9 @@ Partial Class documentidettaglio
     Private Function SafeDecimal(ByVal value As Object, ByVal fallback As Decimal) As Decimal
         Try
             If value Is Nothing OrElse IsDBNull(value) Then Return fallback
+            ' BANCASELLA-PAYNOW-START-1A: un numero non passa dal testo; con la virgola italiana 35,45 riletto come invariante diventava 3545.
+            If TypeOf value Is Decimal OrElse TypeOf value Is Double OrElse TypeOf value Is Single OrElse
+               TypeOf value Is Integer OrElse TypeOf value Is Long Then Return Convert.ToDecimal(value, CultureInfo.InvariantCulture)
             Dim parsed As Decimal = fallback
             If Decimal.TryParse(Convert.ToString(value), NumberStyles.Any, CultureInfo.InvariantCulture, parsed) Then Return parsed
             If Decimal.TryParse(Convert.ToString(value), NumberStyles.Any, CultureInfo.GetCultureInfo("it-IT"), parsed) Then Return parsed

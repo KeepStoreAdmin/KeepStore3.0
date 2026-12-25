@@ -262,6 +262,7 @@ $accountWriters = [ordered]@{
 # Global\KeepStoreLabSite18843 (si aspettano fra loro) e lo prendono prima della guardia. Test-ExportFeedExamples.Site.ps1 non e un test
 # autonomo (lo include Test-ExportFeedExamples dopo la guardia): controllo testuale a parte.
 $siteWriters = [ordered]@{
+    'Test-BancaSellaPayNowSite.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-CartRecentLayout.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartRecentPrice.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartShippingEstimate.ps1' = @{ Args = @(); Own = 'files' }
