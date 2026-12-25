@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## REVIEW-MODERATION-1A — 25/12/2026 — RUNTIME (recensioni con 1 o 2 stelle in attesa di approvazione, interruttore spento)
+
+- **Richiesta:** il PO vuole approvare le recensioni con voto basso prima che escano («solo quelle con voto basso», «va bene 1 e 2 stelle») e un interruttore spento all'inizio. Prima ogni recensione usciva subito.
+- **Fatto:** livello S, PR [#1067](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1067), esecutore Opus 5.6. `App_Code/KeepStoreReviewModeration.vb` decide lo stato da interruttore e voto nella colonna esistente `Approvata` (0 in attesa, 1 pubblicata, 2 nascosta dal gestionale); la pagina dichiara la regola. Nessuno script. Passi in `docs/decisioni/REVIEW-MODERATION-1A.md`.
+- **Prove:** `Tools/Test-ReviewModeration.ps1` rosso prima, poi PASS con 10 mutazioni; `-Lab`: invii veri con interruttore spento e acceso (1, 2, 3 e 5 stelle), approvazione e nascosta, media e conteggio, LAB rimesso com'era. Precompilazione e test della scheda prodotto PASS.
+- **Revisioni:** ChatGPT Astra high e Opus 5.5 high, eseguite. Accolti: un valore scritto male trattiene, testi che non promettono la pubblicazione, messaggio dallo stato scritto, stesso valore sui siti dello stesso database. Scartati: avviso nel registro come bloccante, livello M, nota generica. Rimandati: messaggio legato all'articolo, doppioni concorrenti.
+- **Gate di certezza:** PASS. **Limiti:** da accendere solo con la schermata «Recensioni articoli» del gestionale rilasciata; il PO e avvisato del rischio legale di trattenere solo i voti bassi. NON PUBBLICATO.
 ## CART-ADD-MISSING-OPERATION-1A — 25/12/2026 — RUNTIME (azione del carrello incompleta: rifiuto, non pagina d'errore)
 
 - **Richiesta del PO (25/12/2026):** «correggi anche la riga 48 di cart_add.aspx.vb», seguito di `CART-ADD-FETCH-HEADER-1A`. Livello L (carrello), ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6. PR [#1063](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1063).
