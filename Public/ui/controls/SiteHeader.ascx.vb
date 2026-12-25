@@ -502,13 +502,24 @@ Partial Class SiteHeader
         If lnkAccountMobile IsNot Nothing Then
             lnkAccountMobile.HRef = accountUrl
             lnkAccountMobile.Attributes("href") = accountUrl
+            lnkAccountMobile.Attributes("aria-label") = If(isLogged, "La tua Dashboard", "Accedi")
         End If
 
         If lnkAccountMobileButton IsNot Nothing Then
             lnkAccountMobileButton.HRef = accountUrl
             lnkAccountMobileButton.Attributes("href") = accountUrl
         End If
+
+        If lblAccountMobileButton IsNot Nothing Then lblAccountMobileButton.InnerText = If(isLogged, "Account", "Accedi")
     End Sub
+
+    ' STOREFRONT-HEADER-ANON-1A: a zero il cerchio del contatore non si mostra. Si legge al disegno, quando il numero e definitivo;
+    ' quando il numero cambia nella pagina lo aggiorna keepstore-cart-state.js.
+    Protected Function CountZeroAttr(ByVal counter As Label) As String
+        Dim quantity As Integer = 0
+        If counter IsNot Nothing Then Integer.TryParse(counter.Text, quantity)
+        Return If(quantity > 0, String.Empty, " data-ks-count-zero")
+    End Function
 
     Private Sub BindLogo()
         Dim logoInfo As HeaderLogoInfo = LoadHeaderLogoInfo()

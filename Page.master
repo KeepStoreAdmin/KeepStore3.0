@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/account-ui.css") & "?v=20261209-logout-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/documents-ui.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/auth-ui.css") & "?v=20261119-compact-1a" %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-ui.css") & "?v=20261118-h1-legacy1a" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-ui.css") & "?v=20261225-header-anon-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/nice-select.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/swiper-bundle.min.css") %>?v=20261217-static-cache-1a" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/animate.css") %>?v=20261217-static-cache-1a" />
@@ -232,7 +232,7 @@
         <script src="<%= ThemeManager.Asset("js/ks-departments-bar.js") %>?v=20261114-dept-nav1a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-footer-accordion.js") %>?v=20261116-footer-accordion1a"></script>
         <asp:Literal ID="litCartStateScript" runat="server" EnableViewState="false" />
-        <script src="<%= ThemeManager.Asset("js/keepstore-cart-state.js") %>?v=20261205-pdp-minicart-1a"></script>
+        <script src="<%= ThemeManager.Asset("js/keepstore-cart-state.js") %>?v=20261225-header-anon-1a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-minicart-quantity.js") %>?v=20261205-qty-stepper-1b"></script>
         <asp:ContentPlaceHolder ID="ScriptsContent" runat="server" />
 

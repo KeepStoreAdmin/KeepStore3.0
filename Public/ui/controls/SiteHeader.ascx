@@ -42,7 +42,7 @@
                             <span class="body-small">
                                 <asp:MultiView ID="mvLogin" runat="server">
                                     <asp:View ID="vwLoginOff" runat="server">
-                                        <span id="lblLogin" runat="server">La tua Dashboard</span>
+                                        <span id="lblLogin" runat="server">Accedi</span>
                                     </asp:View>
                                     <asp:View ID="vwLoginOn" runat="server">
                                         <span><span>Ciao</span>, <asp:Label ID="lblUtente" runat="server" /></span>
@@ -115,7 +115,7 @@
                             </li>
                             <li class="nav-cart">
                                 <a href="carrello.aspx" class="link nav-icon-item" aria-label="Apri carrello" data-ks-mobile-cart data-bs-toggle="offcanvas" data-bs-target="#ksMiniCartCanvas" aria-controls="ksMiniCartCanvas">
-                                    <span class="relative"><i class="icon icon-cart"></i><span class="count-box style-pst-2" data-ks-cart-count><asp:Label ID="lblCarrelloCountMobile" runat="server" Text="0" /></span></span>
+                                    <span class="relative"><i class="icon icon-cart"></i><span class="count-box style-pst-2" data-ks-cart-count<%= CountZeroAttr(lblCarrelloCountMobile) %>><asp:Label ID="lblCarrelloCountMobile" runat="server" Text="0" /></span></span>
                                     <p class="body-small">Carrello</p>
                                 </a>
                             </li>
@@ -186,19 +186,21 @@
                             <li>
                                 <a href="#compare" class="link link-fill nav-icon-item relative" id="ksCompareHeaderLink" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare">
                                     <i class="icon-compare1 text-main fs-26 link"></i>
-                                    <span class="count-box style-pst-2 d-none d-xxl-flex" id="ksCompareCount">0</span>
+                                    <span class="visually-hidden">Confronta</span>
+                                    <span class="count-box style-pst-2 d-none d-xxl-flex" id="ksCompareCount" data-ks-count-zero>0</span>
                                 </a>
                             </li>
                             <li>
                                 <a href="wishlist.aspx" class="link link-fill nav-icon-item relative">
                                     <i class="icon-hearth text-main fs-26 link"></i>
-                                    <span class="count-box style-pst-2"><asp:Label ID="lblWishlistCount" runat="server" Text="0" Visible="true" /></span>
+                                    <span class="visually-hidden">Wishlist</span>
+                                    <span class="count-box style-pst-2"<%= CountZeroAttr(lblWishlistCount) %>><asp:Label ID="lblWishlistCount" runat="server" Text="0" Visible="true" /></span>
                                 </a>
                             </li>
                             <li class="nav-shop-cart">
                                 <a href="carrello.aspx" class="link link-fill nav-icon-item relative" data-bs-toggle="offcanvas" data-bs-target="#ksMiniCartCanvas" aria-controls="ksMiniCartCanvas" aria-label="Apri carrello">
                                     <i class="icon-cart text-main fs-26 link"></i>
-                                    <span class="count-box style-pst-2" data-ks-cart-count><asp:Label ID="lblCarrelloCount" runat="server" Text="0" /></span>
+                                    <span class="count-box style-pst-2" data-ks-cart-count<%= CountZeroAttr(lblCarrelloCount) %>><asp:Label ID="lblCarrelloCount" runat="server" Text="0" /></span>
                                 </a>
                             </li>
                             <li class="d-none"><asp:Label ID="lblCarrelloTotale" runat="server" Text="0,00" /></li>
@@ -258,7 +260,7 @@
         <!-- ks-mobile-services -->
         <ul class="nav-ul-mb ks-mobile-utility-nav" aria-label="Servizi">
             <li class="nav-mb-item"><a href="articoli.aspx?inpromo=1" class="mb-menu-link"<%= MainNavCurrent("offers") %>><i class="icon-fire" aria-hidden="true"></i><span>Offerte</span></a></li>
-            <li class="nav-mb-item"><a id="lnkAccountMobileButton" href="myaccount.aspx" runat="server" class="mb-menu-link"><i class="icon-user" aria-hidden="true"></i><span>Account</span></a></li>
+            <li class="nav-mb-item"><a id="lnkAccountMobileButton" href="myaccount.aspx" runat="server" class="mb-menu-link"><i class="icon-user" aria-hidden="true"></i><span id="lblAccountMobileButton" runat="server">Account</span></a></li>
             <li class="nav-mb-item"><a href="wishlist.aspx" class="mb-menu-link"><i class="icon-hearth" aria-hidden="true"></i><span>Wishlist</span></a></li>
             <li class="nav-mb-item"><a href="#compare" data-bs-toggle="offcanvas" data-bs-target="#compare" aria-controls="compare" class="mb-menu-link"><i class="icon-compare1" aria-hidden="true"></i><span>Confronta</span></a></li>
         </ul>

@@ -131,6 +131,9 @@ html:has(.ks-wa-contact) {
   .ks-wa-contact { display: none !important; }
 }
 
+/* STOREFRONT-HEADER-ANON-1A: nessun cerchio quando il contatore dell'intestazione e zero. !important: il confronta usa d-xxl-flex. */
+.tf-header .count-box[data-ks-count-zero] { display: none !important; }
+
 /* KS-CATALOG-COMPACT-1A: i fogli di stile dei singoli clienti (Public/style/*.css) possono colorare ogni h1 con uno sfondo pieno; i titoli del negozio sono titoli, senza sfondo. */
 body h1,
 body .h1 {

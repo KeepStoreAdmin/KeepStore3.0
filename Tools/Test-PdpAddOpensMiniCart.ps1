@@ -120,7 +120,7 @@ Check (Test-CartAdd $cartAdd) 'S01 cart_add: segnale main solo per aumento con q
 Check (Test-Helpers $cartAdd) 'S02 WithoutCartFailureFlag e IsPdpReturnUrl: casi esatti'
 Check (Test-Master $master) 'S03 master: attributo tolto a ogni richiesta, scritto solo per main+single o bundle+multi su articolo.aspx'
 Check (Test-Js $js) 'S04 script: niente apertura dalla cronologia, gestore shown prima di show(), messaggio chiuso solo a cassetto aperto, apertura dopo lo scroll'
-Check ($masterPage.Contains('keepstore-cart-state.js") %>?v=20261205-pdp-minicart-1a"')) 'S05 versione dello script nel master'
+Check ($masterPage.Contains('keepstore-cart-state.js") %>?v=20261225-header-anon-1a"')) 'S05 versione dello script nel master'
 
 if ($failures.Count -eq 0) {
     function Detected([bool]$stillPasses, [string]$code) { Check (-not $stillPasses) ('MUTATION_DETECTED ' + $code) }

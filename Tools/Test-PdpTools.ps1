@@ -146,7 +146,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if ($j -match 'fetch\(|XMLHttpRequest|sendBeacon|document\.write|innerHTML') { $fail.Add('A12 script con rete o HTML dinamico') }
     if ($a -notmatch 'js/ks-pdp-tools\.js"\) %>\?v=20261118-pdp-tools1a"') { $fail.Add('A12 script non caricato') }
     if ($a -notmatch 'css/product-ui\.css"\) %>\?v=(?:20261203-refurb-badge-1a|20261204-pdp-ux-2a|20261204-pdp-ux-2b|20261204-pdp-ux-2c)"') { $fail.Add('A12 sigla del foglio di stile') }
-    if ($m -notmatch 'css/ks-ui\.css"\) & "\?v=20261118-h1-legacy1a"') { $fail.Add('A12 sigla di ks-ui.css') }
+    if ($m -notmatch 'css/ks-ui\.css"\) & "\?v=20261225-header-anon-1a"') { $fail.Add('A12 sigla di ks-ui.css') }
 
     if (-not $Quiet) { foreach ($x in $fail) { Write-Host ('  FAIL ' + $x) } }
     return ($fail.Count -eq 0)

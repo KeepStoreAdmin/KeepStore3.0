@@ -564,7 +564,35 @@
     }
   }
 
+  // STOREFRONT-HEADER-ANON-1A: contatori dell'intestazione. Il cerchio segue il numero, chiunque lo scriva; il confronta sta
+  // nel browser e si rilegge in ogni pagina.
+  function syncHeaderCount(badge) {
+    if (parseFloat(badge.textContent.replace(',', '.')) > 0) badge.removeAttribute('data-ks-count-zero');
+    else badge.setAttribute('data-ks-count-zero', '');
+  }
+
+  function syncCompareCount() {
+    var badge = document.getElementById('ksCompareCount');
+    var list = [];
+    if (!badge) return;
+    try { list = JSON.parse(window.localStorage.getItem('ks_compare_products') || '[]'); } catch (e) { list = []; }
+    badge.textContent = String(Array.isArray(list) ? list.length : 0);
+  }
+
+  function initHeaderCounts() {
+    Array.prototype.slice.call(document.querySelectorAll('.tf-header .count-box')).forEach(function (badge) {
+      new MutationObserver(function () { syncHeaderCount(badge); })
+        .observe(badge, { childList: true, characterData: true, subtree: true });
+      syncHeaderCount(badge);
+    });
+    syncCompareCount();
+    window.addEventListener('storage', function (event) {
+      if (event.key === 'ks_compare_products' || event.key === null) syncCompareCount();
+    });
+  }
+
   function initialize() {
+    initHeaderCounts();
     refreshBadges();
     initCartFeedbackToast();
   }
@@ -577,6 +605,7 @@
     initialize();
   }
   window.addEventListener('pageshow', function (event) {
+    syncCompareCount();
     if (historyRestored(event)) {
       reconcileHistory(event);
     } else {

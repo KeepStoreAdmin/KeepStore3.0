@@ -28,12 +28,12 @@ function Test-Contract([hashtable]$f, [switch]$Quiet) {
     $fail = New-Object Collections.Generic.List[string]
 
     # (1) contatore in alto: il segnaposto desktop non e nascosto da classi di larghezza, e resta agganciato allo script.
-    $m = [regex]::Match($f.header, '<span class="([^"]*)" data-ks-cart-count><asp:Label ID="lblCarrelloCount" runat="server" Text="0" /></span>')
+    $m = [regex]::Match($f.header, '<span class="([^"]*)" data-ks-cart-count<%= CountZeroAttr\(lblCarrelloCount\) %>><asp:Label ID="lblCarrelloCount" runat="server" Text="0" /></span>')
     if (-not $m.Success) { $fail.Add('B01 contatore desktop non trovato') }
     elseif ($m.Groups[1].Value -match '(^|\s)d-none(\s|$)') { $fail.Add('B02 contatore desktop nascosto da d-none') }
     elseif ($m.Groups[1].Value -notmatch '(^|\s)count-box(\s|$)') { $fail.Add('B03 contatore desktop senza count-box') }
-    if ($f.header -notmatch '<span class="count-box style-pst-2" data-ks-cart-count><asp:Label ID="lblCarrelloCountMobile"') { $fail.Add('B04 contatore telefono cambiato') }
-    $w = [regex]::Match($f.header, '<span class="([^"]*)"><asp:Label ID="lblWishlistCount"')
+    if ($f.header -notmatch '<span class="count-box style-pst-2" data-ks-cart-count<%= CountZeroAttr\(lblCarrelloCountMobile\) %>><asp:Label ID="lblCarrelloCountMobile"') { $fail.Add('B04 contatore telefono cambiato') }
+    $w = [regex]::Match($f.header, '<span class="([^"]*)"<%= CountZeroAttr\(lblWishlistCount\) %>><asp:Label ID="lblWishlistCount"')
     if (-not $w.Success -or $w.Groups[1].Value -match '(^|\s)d-none(\s|$)') { $fail.Add('B05 contatore preferiti nascosto') }
 
     # (2) giacenza doppia: il campo tecnico resta invisibile, nel markup e nel code-behind.
@@ -64,9 +64,10 @@ function Test-Contract([hashtable]$f, [switch]$Quiet) {
     if ($f.css -notmatch '\.ks-cart-page\.ks-cart-is-empty \.ks-cart-price-note\s*\{\s*display:\s*none') { $fail.Add('V11 nota IVA visibile a carrello vuoto') }
     if ($f.aspx -match 'cart-ui\.css"\)\s*&\s*"\?v=20261117-pay-guide-2a"') { $fail.Add('V12 cache buster del CSS non aggiornato') }
 
-    # (4) nome dell'area cliente: "La tua Dashboard" (decisione PO 2026-11-18) in intestazione, menu, pie di pagina e pannello.
-    if ($f.header -notmatch '<span id="lblLogin" runat="server">La tua Dashboard</span>') { $fail.Add('D01 etichetta intestazione') }
-    if ($f.header -notmatch 'class="mb-menu-link"><i class="icon-user" aria-hidden="true"></i><span>Account</span>') { $fail.Add('D02 etichetta menu telefono') }
+    # (4) nome dell'area cliente: "La tua Dashboard" (decisione PO 2026-11-18); il visitatore legge "Accedi" (STOREFRONT-HEADER-ANON-1A).
+    if ($f.header -notmatch '<span id="lblLogin" runat="server">Accedi</span>') { $fail.Add('D01 etichetta intestazione') }
+    if ($f.header -notmatch 'class="mb-menu-link"><i class="icon-user" aria-hidden="true"></i><span id="lblAccountMobileButton" runat="server">Account</span>') { $fail.Add('D02 etichetta menu telefono') }
+    if ($f.header -notmatch 'id="lnkAccountMobile"[^>]*aria-label="La tua Dashboard"') { $fail.Add('D06 nome dell''icona del telefono') }
     if ($f.footer -notmatch '<a class="link" href="myaccount\.aspx">La tua Dashboard</a>') { $fail.Add('D03 etichetta pie di pagina') }
     if ($f.dash -notmatch '(?s)ContentPlaceHolderID="TitleContent"[^>]*>\s*La tua Dashboard\s*</asp:Content>') { $fail.Add('D04 titolo del pannello') }
     if (($f.header + $f.footer + $f.dash) -match 'Il mio account|Area personale|area personale') { $fail.Add('D05 vecchio nome rimasto') }
@@ -86,15 +87,15 @@ if (-not (Test-Contract $files)) { Write-Host 'QA_BROWSER_1B FAIL'; exit 1 }
 
 # Mutazioni: ognuna deve far fallire il contratto.
 $mutants = @(
-    @{ Id = 'M01_BADGE_HIDDEN'; File = 'header'; Old = 'class="count-box style-pst-2" data-ks-cart-count><asp:Label ID="lblCarrelloCount"'; New = 'class="count-box style-pst-2 d-none d-xxl-flex" data-ks-cart-count><asp:Label ID="lblCarrelloCount"' },
-    @{ Id = 'M02_BADGE_UNHOOKED'; File = 'header'; Old = 'class="count-box style-pst-2" data-ks-cart-count><asp:Label ID="lblCarrelloCount"'; New = 'class="count-box style-pst-2"><asp:Label ID="lblCarrelloCount"' },
-    @{ Id = 'M03_WISHLIST_HIDDEN'; File = 'header'; Old = 'class="count-box style-pst-2"><asp:Label ID="lblWishlistCount"'; New = 'class="count-box style-pst-2 d-none d-xxl-flex"><asp:Label ID="lblWishlistCount"' },
+    @{ Id = 'M01_BADGE_HIDDEN'; File = 'header'; Old = 'class="count-box style-pst-2" data-ks-cart-count<%= CountZeroAttr(lblCarrelloCount) %>><asp:Label ID="lblCarrelloCount"'; New = 'class="count-box style-pst-2 d-none d-xxl-flex" data-ks-cart-count<%= CountZeroAttr(lblCarrelloCount) %>><asp:Label ID="lblCarrelloCount"' },
+    @{ Id = 'M02_BADGE_UNHOOKED'; File = 'header'; Old = 'class="count-box style-pst-2" data-ks-cart-count<%= CountZeroAttr(lblCarrelloCount) %>><asp:Label ID="lblCarrelloCount"'; New = 'class="count-box style-pst-2"<%= CountZeroAttr(lblCarrelloCount) %>><asp:Label ID="lblCarrelloCount"' },
+    @{ Id = 'M03_WISHLIST_HIDDEN'; File = 'header'; Old = 'class="count-box style-pst-2"<%= CountZeroAttr(lblWishlistCount) %>><asp:Label ID="lblWishlistCount"'; New = 'class="count-box style-pst-2 d-none d-xxl-flex"<%= CountZeroAttr(lblWishlistCount) %>><asp:Label ID="lblWishlistCount"' },
     @{ Id = 'M04_STOCK_VISIBLE_CODE'; File = 'vb'; Old = 'ElseIf DispoTipo = 2 Then' + "`r`n" + '        img.Visible = False'; New = 'ElseIf DispoTipo = 2 Then' + "`r`n" + '        img.Visible = False' + "`r`n" + '        dispo.Visible = True' },
     @{ Id = 'M05_STOCK_VISIBLE_MARKUP'; File = 'aspx'; Old = '<asp:Label ID="lblDispo" runat="server" Text=''<%#: Eval("giacenza") %>'' Visible="False">'; New = '<asp:Label ID="lblDispo" runat="server" Text=''<%#: Eval("giacenza") %>''>' },
     @{ Id = 'M06_NOTE_TINY'; File = 'aspx'; Old = '<asp:Label ID="lblPrezzi" runat="server" Text="" CssClass="ks-cart-price-note">'; New = '<asp:Label ID="lblPrezzi" runat="server" Text="" Font-Size="7pt" CssClass="ks-cart-price-note">' },
     @{ Id = 'M07_NOTE_ASTERISK'; File = 'vb'; Old = 'lblPrezzi.Text = "Prezzi IVA esclusa"'; New = 'lblPrezzi.Text = "*Prezzi Iva Esclusa"' },
     @{ Id = 'M08_NOTE_SMALL_CSS'; File = 'css'; Old = '.ks-cart-page .ks-cart-price-note{'; New = '.ks-cart-page .ks-cart-price-note-off{' },
-    @{ Id = 'M10_OLD_NAME_HEADER'; File = 'header'; Old = '<span id="lblLogin" runat="server">La tua Dashboard</span>'; New = '<span id="lblLogin" runat="server">Il mio account</span>' },
+    @{ Id = 'M10_OLD_NAME_HEADER'; File = 'header'; Old = '<span id="lblLogin" runat="server">Accedi</span>'; New = '<span id="lblLogin" runat="server">Il mio account</span>' },
     @{ Id = 'M11_OLD_NAME_FOOTER'; File = 'footer'; Old = 'href="myaccount.aspx">La tua Dashboard</a>'; New = 'href="myaccount.aspx">Il mio account</a>' },
     @{ Id = 'M12_LOGOUT_NO_TITLE'; File = 'logout'; Old = '<h1 class="ks-logout__title">'; New = '<h2 class="ks-logout__title">' },
     @{ Id = 'M13_LOGOUT_NO_ABANDON'; File = 'logoutVb'; Old = 'session.Abandon()'; New = '' },
