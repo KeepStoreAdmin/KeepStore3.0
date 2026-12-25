@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## BANCASELLA-PAYNOW-START-1A — 25/12/2026 — RUNTIME («Paga ora» con carta di un ordine già creato)
+
+- **Richiesta del PO (25/12):** «Sì, prima la carta». Livello L, PR [#1082](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1082); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** due difetti sullo stesso percorso. `bancasella.aspx` andava in errore quando manca `pf` (dal 17/12): «Paga ora» e checkout con ordine creato prima del pagamento. Il link del dettaglio ordine portava l'importo moltiplicato per cento (35,45 riletto come 3545): la pagina lo rifiutava, nessun addebito sbagliato.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: precedenza di `pf`, firma nel registro, confronto fra link e documento (che ha trovato il secondo difetto). Scartati con prova: sessione e controlli già protetti. Gate di certezza: PASS.
+- **Prove:** `Tools/Test-BancaSellaPayNowSite.ps1` segue il link vero sul LAB, 5 mutazioni prese, banca mai chiamata; `Test-BancaSellaStart`, test collegati e precompilazione PASS; `Test-PrivatePagesNoStore` di nuovo verde.
+- **Limiti:** chiamata vera alla banca non provata: dopo la pubblicazione serve una prova del PO con un ordine piccolo. File non pubblicati.
+
 ## STOREFRONT-PHONE-MENU-1A — 25/12/2026 — RUNTIME (menu del telefono più leggero e più ordinato)
 
 - **Richiesta:** voci M4 e M9 della prova d'acquisto; «Avvia» del PO il 25/12. Livello M, PR [#1081](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1081), esecutore Opus 5.6.
