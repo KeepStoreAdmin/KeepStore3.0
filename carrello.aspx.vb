@@ -726,58 +726,19 @@ Private Function IsAuthoritativeDeliveryValid(ByVal connection As MySqlConnectio
     End Using
 End Function
 
-Private Function TryBuildCurrentCartShippingSnapshot(ByRef snapshot As CurrentCartShippingSnapshot) As Boolean
+Private Function TryBuildCurrentCartShippingSnapshot(ByRef snapshot As CartShippingTotals) As Boolean
     snapshot = Nothing
     _shippingSnapshotReadAttemptedThisRequest = True
     ' Revalidation can have populated the request cache before the shipping gate.
     CartAuthoritativeReadModel.Invalidate(HttpContext.Current)
-    Dim cart As CartAuthoritativeReadModel = CartAuthoritativeReadModel.GetCurrent(HttpContext.Current)
-    If cart Is Nothing OrElse Not cart.HasOwner OrElse Not cart.LoadSucceeded Then Return False
-    Dim items As DataTable = cart.GetAllItems()
-    Dim freeItems As DataTable = cart.GetFreeShippingItems()
-    Dim standardItems As DataTable = cart.GetStandardItems()
-    If items Is Nothing OrElse freeItems Is Nothing OrElse standardItems Is Nothing OrElse
-       items.Rows.Count = 0 Then Return False
-    Dim current As New CurrentCartShippingSnapshot() With {
-        .HasItems = True, .AllItemsFreeShipping = standardItems.Rows.Count = 0
-    }
-    Dim checkedNet As Decimal = 0D
-    Dim checkedGross As Decimal = 0D
-    For Each row As DataRow In items.Rows
-        Dim quantity As Decimal
-        Dim amount As Decimal
-        Dim grossAmount As Decimal
-        Dim weight As Decimal
-        If Not TryReadShippingColumn(row, "Qnt", quantity) OrElse quantity <= 0D OrElse
-           Not TryReadShippingLineValue(row, "Importo", "Prezzo", amount) OrElse
-           Not TryReadShippingLineValue(row, "ImportoIvato", "PrezzoIvato", grossAmount) OrElse
-           Not TryReadShippingLineValue(row, "PesoRiga", "Peso", weight) OrElse weight < 0D Then Return False
-        checkedNet += amount
-        checkedGross += grossAmount
-        current.TotalWeight += weight
-    Next
-    current.TotalNet = cart.TotalNet
-    current.TotalGross = cart.TotalGross
-    If current.TotalNet <> checkedNet OrElse current.TotalGross <> checkedGross Then Return False
-    For Each row As DataRow In freeItems.Rows
-        Dim amount As Decimal
-        Dim grossAmount As Decimal
-        If Not TryReadShippingLineValue(row, "Importo", "Prezzo", amount) OrElse
-           Not TryReadShippingLineValue(row, "ImportoIvato", "PrezzoIvato", grossAmount) Then Return False
-        current.FreeShippingNet += amount
-        current.FreeShippingGross += grossAmount
-    Next
-    current.QualifyingNet = current.TotalNet - current.FreeShippingNet
-    current.QualifyingGross = RoundShippingMoney(current.TotalGross - current.FreeShippingGross)
-    snapshot = current
-    Return True
+    Return CartShippingRules.TryBuildTotals(CartAuthoritativeReadModel.GetCurrent(HttpContext.Current), snapshot)
 End Function
 
 Private Shared Function RoundShippingMoney(ByVal value As Decimal) As Decimal
-    Return Math.Round(value, 2, MidpointRounding.AwayFromZero)
+    Return CartShippingRules.RoundMoney(value)
 End Function
 
-Private Function TryGetCurrentShippingSnapshot(ByRef snapshot As CurrentCartShippingSnapshot) As Boolean
+Private Function TryGetCurrentShippingSnapshot(ByRef snapshot As CartShippingTotals) As Boolean
     If _currentShippingSnapshot Is Nothing AndAlso Not _shippingSnapshotReadAttemptedThisRequest Then
         Try
             If Not TryBuildCurrentCartShippingSnapshot(_currentShippingSnapshot) Then Return False
@@ -788,32 +749,6 @@ Private Function TryGetCurrentShippingSnapshot(ByRef snapshot As CurrentCartShip
     End If
     snapshot = _currentShippingSnapshot
     Return snapshot IsNot Nothing AndAlso snapshot.HasItems
-End Function
-
-Private Function TryReadShippingColumn(ByVal row As DataRow, ByVal column As String,
-                                       ByRef value As Decimal) As Boolean
-    value = 0D
-    If row Is Nothing OrElse row.Table Is Nothing OrElse Not row.Table.Columns.Contains(column) Then Return False
-    Dim raw As Object = row(column)
-    If TryReadDatabaseDecimal(raw, value) Then Return True
-    If raw Is Nothing OrElse raw Is DBNull.Value Then Return False
-    Return Decimal.TryParse(Convert.ToString(raw, CultureInfo.InvariantCulture),
-                            NumberStyles.Float, CultureInfo.InvariantCulture, value)
-End Function
-
-Private Function TryReadShippingLineValue(ByVal row As DataRow, ByVal amountColumn As String,
-                                          ByVal unitColumn As String, ByRef value As Decimal) As Boolean
-    value = 0D
-    If row Is Nothing OrElse row.Table Is Nothing Then Return False
-    If row.Table.Columns.Contains(amountColumn) AndAlso Not row.IsNull(amountColumn) Then
-        Return TryReadShippingColumn(row, amountColumn, value)
-    End If
-    Dim quantity As Decimal
-    Dim unitValue As Decimal
-    If Not TryReadShippingColumn(row, "Qnt", quantity) OrElse
-       Not TryReadShippingColumn(row, unitColumn, unitValue) Then Return False
-    value = quantity * unitValue
-    Return True
 End Function
 
 Private Function IsCheckedDeliveryRow(ByVal grid As GridView, ByVal deliveryId As Integer,
@@ -1186,7 +1121,7 @@ Protected Function mancano_ancora(ByVal managedThreshold As Object, ByVal fixedC
                                  ByVal percentage As Object, ByVal maxWeight As Object) As String
     Dim threshold As Decimal
     Dim weight As Decimal
-    Dim snapshot As CurrentCartShippingSnapshot = Nothing
+    Dim snapshot As CartShippingTotals = Nothing
     If Not TryReadDatabaseDecimal(managedThreshold, threshold) OrElse threshold <= 0D Then
         Return "Tariffa legacy: disponibilità verificata sul valore netto degli articoli idonei e sul peso del carrello."
     End If
@@ -1211,26 +1146,15 @@ Protected Sub gvVettoriPromo_DataBinding(ByVal sender As Object, ByVal e As Even
     If litFreeShippingGoal IsNot Nothing Then litFreeShippingGoal.Text = String.Empty
 End Sub
 
-Private Sub TrackFreeShippingGoal(ByVal row As DataRow, ByVal snapshot As CurrentCartShippingSnapshot)
-    Dim threshold As Decimal
-    Dim fixed As Decimal
-    Dim percent As Decimal
-    Dim maxWeight As Decimal
-    Dim deliveryId As Decimal
-    If row Is Nothing OrElse snapshot Is Nothing OrElse
-       Not TryReadShippingColumn(row, "id", deliveryId) OrElse deliveryId = 0D OrElse
-       Not TryReadShippingColumn(row, "CostoMinimo", threshold) OrElse threshold <= 0D OrElse
-       Not TryReadShippingColumn(row, "CostoFisso", fixed) OrElse fixed <> 0D OrElse
-       Not TryReadShippingColumn(row, "Costo_Percentuale", percent) OrElse percent <> 0D OrElse
-       Not TryReadShippingColumn(row, "PesoMax", maxWeight) OrElse maxWeight < snapshot.TotalWeight Then Return
-    threshold = RoundShippingMoney(threshold)
-    If threshold <= 0D Then Return
-    If Not _minimumFreeShippingThreshold.HasValue OrElse threshold < _minimumFreeShippingThreshold.Value Then
+Private Sub TrackFreeShippingGoal(ByVal row As DataRow, ByVal snapshot As CartShippingTotals)
+    Dim threshold As Nullable(Of Decimal) = CartShippingRules.FreeGoalThreshold(row, snapshot)
+    If threshold.HasValue AndAlso
+       (Not _minimumFreeShippingThreshold.HasValue OrElse threshold.Value < _minimumFreeShippingThreshold.Value) Then
         _minimumFreeShippingThreshold = threshold
     End If
 End Sub
 
-Private Sub RefreshFreeShippingGoalCandidates(ByVal snapshot As CurrentCartShippingSnapshot)
+Private Sub RefreshFreeShippingGoalCandidates(ByVal snapshot As CartShippingTotals)
     If _shippingGoalCandidatesReadThisRequest Then Return
     _shippingGoalCandidatesReadThisRequest = True
     _minimumFreeShippingThreshold = Nothing
@@ -1251,7 +1175,7 @@ Private Sub UpdateFreeShippingGoalNotice()
     If phFreeShippingGoal Is Nothing OrElse litFreeShippingGoal Is Nothing Then Return
     phFreeShippingGoal.Visible = False
     litFreeShippingGoal.Text = String.Empty
-    Dim snapshot As CurrentCartShippingSnapshot = Nothing
+    Dim snapshot As CartShippingTotals = Nothing
     If Not TryGetCurrentShippingSnapshot(snapshot) OrElse snapshot.AllItemsFreeShipping Then Return
     RefreshFreeShippingGoalCandidates(snapshot)
     If Not _minimumFreeShippingThreshold.HasValue Then Return
@@ -1430,18 +1354,6 @@ Private cont_indice_riga As Integer = 0
 Private costo_promo_minimo As Double = 0
 Private Selezionato_Vettore_Promo As Integer = 0
 
-Private Class CurrentCartShippingSnapshot
-    Public HasItems As Boolean
-    Public TotalNet As Decimal
-    Public TotalGross As Decimal
-    Public FreeShippingNet As Decimal
-    Public FreeShippingGross As Decimal
-    Public QualifyingNet As Decimal
-    Public QualifyingGross As Decimal
-    Public TotalWeight As Decimal
-    Public AllItemsFreeShipping As Boolean
-End Class
-
 Private _shippingRebuildAttemptedThisRequest As Boolean
 ' Assicurazione del vettore letto in questa richiesta: offerta solo se la lettura e riuscita e la percentuale non e zero.
 Private _insuranceKnown As Boolean
@@ -1449,7 +1361,7 @@ Private _insuranceAvailable As Boolean
 Private _shippingEligibilityRebuiltThisRequest As Boolean
 Private _shippingSelectionValidatedThisRequest As Boolean
 Private _validatedDeliveryIdThisRequest As Integer
-Private _currentShippingSnapshot As CurrentCartShippingSnapshot
+Private _currentShippingSnapshot As CartShippingTotals
 Private _shippingSnapshotReadAttemptedThisRequest As Boolean
 Private _minimumFreeShippingThreshold As Nullable(Of Decimal)
 Private _shippingGoalCandidatesReadThisRequest As Boolean
@@ -3057,6 +2969,12 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
     Return r
     End Function
 
+    ' Le query dei vettori hanno una sola copia, usata anche dalla stima nel carrello.
+    Protected Sub Page_Init(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.Init
+        sdsVettori.SelectCommand = CartShippingRules.StandardRatesSql
+        sdsVettoriPromo.SelectCommand = CartShippingRules.PromoRatesSql
+    End Sub
+
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.Load
         ApplyCartNoStoreHeaders()
         If Not Page.IsPostBack Then CaptureContinueShoppingUrl()
@@ -3717,6 +3635,15 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
         Next
     End Sub
 
+    Private Function PreferredCarrierRowIndex() As Integer
+        Dim flags As New List(Of Boolean)()
+        For Each row As GridViewRow In gvVettori.Rows
+            Dim flag As Label = TryCast(row.FindControl("lblPredefinito"), Label)
+            flags.Add(flag IsNot Nothing AndAlso SafeIntFromDb(flag.Text, 0) = 1)
+        Next
+        Return CartShippingRules.PreferredStandardIndex(flags)
+    End Function
+
     Public Sub LeggiVettori(Optional ByVal allowAutomaticSelection As Boolean = True)
 
     Dim i As Integer
@@ -3786,7 +3713,8 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
 
         If sel = False AndAlso allowAutomaticSelection Then
             If (gvVettori.Rows.Count > 0) And (Selezionato_Vettore_Promo = 0) Then
-                rb = TryCast(gvVettori.Rows(0).FindControl("rbSpedizione"), Control)
+                ' Decisione PO 25/12/2026: si propone il vettore Predefinito fra quelli offerti, altrimenti il primo.
+                rb = TryCast(gvVettori.Rows(PreferredCarrierRowIndex()).FindControl("rbSpedizione"), Control)
                 If rb IsNot Nothing Then
                     RbSetChecked(rb, True)
                     LeggiVettori(allowAutomaticSelection)
@@ -3997,30 +3925,12 @@ End Sub
         RbSetEnabled(selection, False)
         RbSetChecked(selection, False)
         Dim data As DataRowView = TryCast(e.Row.DataItem, DataRowView)
-        Dim snapshot As CurrentCartShippingSnapshot = Nothing
+        Dim snapshot As CartShippingTotals = Nothing
         If data Is Nothing OrElse Not TryGetCurrentShippingSnapshot(snapshot) Then Return
         Dim row As DataRow = data.Row
-        Dim deliveryId As Decimal
-        Dim managedThreshold As Decimal = 0D
-        Dim maxWeight As Decimal
         Dim percent As Decimal
-        If Not TryReadShippingColumn(row, "id", deliveryId) OrElse deliveryId = 0D OrElse
-           Not row.Table.Columns.Contains("CostoMinimo") OrElse
-           Not TryReadShippingColumn(row, "PesoMax", maxWeight) OrElse
-           Not TryReadShippingColumn(row, "Costo_Percentuale", percent) Then Return
-        If Not row.IsNull("CostoMinimo") AndAlso
-           Not TryReadShippingColumn(row, "CostoMinimo", managedThreshold) Then Return
         TrackFreeShippingGoal(row, snapshot)
-        Dim thresholdEligible As Boolean
-        If managedThreshold > 0D Then
-            Dim threshold As Decimal = RoundShippingMoney(managedThreshold)
-            thresholdEligible = threshold > 0D AndAlso snapshot.QualifyingGross >= threshold
-        Else
-            Dim legacyThreshold As Decimal
-            If Not TryReadShippingColumn(row, "Soglia_Minima", legacyThreshold) Then Return
-            thresholdEligible = legacyThreshold <= snapshot.QualifyingNet
-        End If
-        If Not thresholdEligible OrElse maxWeight < snapshot.TotalWeight Then Return
+        If Not CartShippingRules.IsPromoEligible(row, snapshot, percent) Then Return
         Dim cost As Label = TryCast(e.Row.FindControl("lblCosto"), Label)
         ' Preserve the existing percentage-cost base: qualifying merchandise net.
         If percent > 0D AndAlso cost IsNot Nothing Then
@@ -4825,7 +4735,7 @@ End Sub
 
 Private Function GetConfiguredSpecialFreeShippingCarrierId() As Integer
     ' Preserve the existing legacy mapping; it is not a new tenant policy.
-    Return If(GetSessionInt("AziendaID", 0) = 1, -1, -2)
+    Return CartShippingRules.SpecialFreeCarrierId(GetSessionInt("AziendaID", 0))
 End Function
 
     Protected Sub rbSpedizioneGratis_PreRender(ByVal sender As Object, ByVal e As System.EventArgs) Handles rbSpedizioneGratis.PreRender
@@ -5008,7 +4918,29 @@ AddOrReplaceMeta(Me.Page, "robots", "noindex, nofollow")
         ' Reassert after child PreRender and address-editor UI can change controls.
         ApplyCartReadAvailabilityUi()
         BindCartBanner()
+        BindCartShippingEstimate()
     End Sub
+
+    Protected _cartShippingEstimate As CartShippingEstimate
+
+    ' Stima della spedizione nel riepilogo, solo nel passo carrello. Sola lettura: non tocca griglie, totali, bozza o sessione.
+    ' Senza un importo certo il riquadro resta nascosto (lo script lo riapre se un cambio di quantita da una stima).
+    Private Sub BindCartShippingEstimate()
+        If _cartReadUnavailable OrElse IsCheckoutStepVisible() OrElse IsCartEmptyState() Then Return
+        If Response.IsRequestBeingRedirected Then Return
+        phCartShippingEstimate.Visible = True
+        _cartShippingEstimate = CartShippingRules.TryLoadEstimate(HttpContext.Current)
+    End Sub
+
+    Protected Function CartShippingEstimateText(ByVal part As String) As String
+        If _cartShippingEstimate Is Nothing Then Return String.Empty
+        Select Case part
+            Case "amount" : Return HttpUtility.HtmlEncode(_cartShippingEstimate.AmountText)
+            Case "detail" : Return HttpUtility.HtmlEncode(_cartShippingEstimate.DetailText)
+            Case "goal" : Return HttpUtility.HtmlEncode(_cartShippingEstimate.GoalText)
+        End Select
+        Return String.Empty
+    End Function
 
     'Restituisce 1, se il controllo Ã¨ andato a buon fine, altrimenti 0
     Function controlla_articoli_quantita_zero() As Integer

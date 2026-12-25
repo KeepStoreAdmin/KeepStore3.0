@@ -10,10 +10,10 @@
 </asp:Content>
 
 <asp:Content ID="ContentHead" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/cart-ui.css") & "?v=20261224-cart-clarity-1a" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/cart-ui.css") & "?v=20261225-shipping-estimate-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/banner-site.css") & "?v=20261223-cart1a" %>" />
             <script src="<%= ThemeManager.Asset("js/cart-ui.js") & "?v=20260914-cart-history-stockerror-minicart-ux-1a-rev2" %>" defer></script>
-    <script src="<%= ThemeManager.Asset("js/checkout-ui.js") & "?v=20261001-cart-conversion1a" %>" defer></script>
+    <script src="<%= ThemeManager.Asset("js/checkout-ui.js") & "?v=20261225-shipping-estimate-1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/ks-cart-bar.js") & "?v=20261224-cart-clarity-1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/ks-checkout-place.js") & "?v=20261224-checkout-steps-1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/banner-click.js") & "?v=20261223-click1a" %>" data-endpoint="<%= ResolveUrl("~/banner-click.ashx") %>" defer></script>
@@ -591,7 +591,17 @@
                             <div class="ks-cart-subtotal-card">
                                 <span class="ks-info-label">Totale articoli</span>
                                 <strong><asp:Label ID="lblCartSubtotalOnly" runat="server" Text="0,00" CssClass="ks-cart-subtotal-value" data-ks-cart-subtotal="true"></asp:Label></strong>
-                                <p class="body-text-3">Consegna e costi del pagamento vengono indicati nel prossimo passaggio, prima di inviare l'ordine.</p>
+                                <asp:PlaceHolder ID="phCartShippingEstimate" runat="server" Visible="false">
+                                <div class="ks-cart-shipping-estimate" data-ks-cart-shipping role="status" aria-live="polite" aria-atomic="true"<%= If(_cartShippingEstimate Is Nothing, " hidden=""hidden""", "") %>>
+                                    <div class="ks-cart-shipping-line">
+                                        <span class="ks-info-label">Spedizione stimata</span>
+                                        <span class="ks-cart-shipping-amount" data-ks-cart-shipping-amount><%= CartShippingEstimateText("amount") %></span>
+                                    </div>
+                                    <p class="body-text-3" data-ks-cart-shipping-detail><%= CartShippingEstimateText("detail") %></p>
+                                    <p class="body-text-3 ks-cart-shipping-goal" data-ks-cart-shipping-goal<%= If(CartShippingEstimateText("goal") = "", " hidden=""hidden""", "") %>><%= CartShippingEstimateText("goal") %></p>
+                                </div>
+                                </asp:PlaceHolder>
+                                <p class="body-text-3">Il totale con consegna e pagamento è nel prossimo passaggio, prima di inviare l'ordine.</p>
                             </div>
                         <table width="100%" id="TableConteggi" runat="server" visible="false" class="ks-summary-table">
                             <tr>
@@ -964,6 +974,7 @@
                     </EditItemTemplate>
                     <ItemTemplate>
                         <asp:Label ID="lblId" runat="server" Text='<%# Bind("id") %>'></asp:Label>
+                        <asp:Label ID="lblPredefinito" runat="server" Text='<%# Eval("Predefinito") %>'></asp:Label>
                     </ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField InsertVisible="False" ShowHeader="False" Visible="False">
@@ -1070,16 +1081,14 @@
     </asp:Panel>   
     </div>
         <asp:SqlDataSource ID="sdsVettori" runat="server" ConnectionString="<%$ ConnectionStrings:EntropicConnectionString %>"
-            ProviderName="<%$ ConnectionStrings:EntropicConnectionString.ProviderName %>"
-            SelectCommand="SELECT vvettoricosti.Ordinamento, vvettoricosti.Informazioni, vvettoricosti.Descrizione, vvettoricosti.id, vvettoricosti.Abilitato, vvettoricosti.Web, vvettoricosti.Predefinito, vvettoricosti.AssicurazionePercentuale, vvettoricosti.AssicurazioneMinimo, vvettoricosti.ContrassegnoPercentuale, vvettoricosti.ContrassegnoFisso, vvettoricosti.ContrassegnoMinimo, vvettoricosti.Img, MIN(vvettoricosti.PesoMax) AS PesoMax, MIN(vvettoricosti.CostoFisso) AS CostoFisso FROM vvettoricosti INNER JOIN vettoricosti ON vvettoricosti.id = vettoricosti.VettoriId WHERE (vvettoricosti.Abilitato = 1) AND (vvettoricosti.Web = 1) AND (vvettoricosti.PesoMax >= @Peso) AND (vvettoricosti.AziendeId = @AziendaId) AND (vettoricosti.Soglia_Minima <= 0) GROUP BY vvettoricosti.Ordinamento, vvettoricosti.Descrizione, vvettoricosti.id, vvettoricosti.Abilitato, vvettoricosti.Web, vvettoricosti.Predefinito, vvettoricosti.AssicurazionePercentuale, vvettoricosti.ContrassegnoPercentuale, vvettoricosti.ContrassegnoFisso HAVING (vvettoricosti.id >= 0)">
+            ProviderName="<%$ ConnectionStrings:EntropicConnectionString.ProviderName %>">
             <SelectParameters>
                 <asp:ControlParameter ControlID="tbPeso" Name="Peso" PropertyName="Text" Type="Decimal" />
                 <asp:SessionParameter Name="AziendaID" SessionField="AziendaID" Type="Int32" />
             </SelectParameters>
         </asp:SqlDataSource>
         <asp:SqlDataSource ID="sdsVettoriPromo" runat="server" ConnectionString="<%$ ConnectionStrings:EntropicConnectionString %>"
-            ProviderName="<%$ ConnectionStrings:EntropicConnectionString.ProviderName %>"
-            SelectCommand="SELECT vettori.id, vettori.CostoMinimo, vettori.Descrizione, vettori.Informazioni, vettori.Ordinamento, vettori.Predefinito, vettori.AssicurazionePercentuale, vettori.AssicurazioneMinimo, vettori.ContrassegnoPercentuale, vettori.ContrassegnoFisso, vettori.ContrassegnoMinimo, vettori.Promo_Data_Fine, vettori.Promo_Data_Inizio, vettori.Img, vettoricosti.CostoFisso, vettoricosti.Costo_Percentuale, vettoricosti.Soglia_Minima, vettoricosti.PesoMax FROM vettoricosti INNER JOIN vettori ON vettoricosti.VettoriId = vettori.id WHERE (vettori.Abilitato = 1) AND (vettori.Web = 1) AND (vettori.AziendeId = @AziendaId) AND (vettori.Promo = 1) AND (vettori.Promo_Data_Inizio <= CURDATE()) AND (vettori.Promo_Data_Fine >= CURDATE()) AND (LOCATE(CONCAT(';', @Param1, ';'), CONCAT(';', COALESCE(vettori.Listini_Abilitati,''), ';')) > 0) GROUP BY vettori.id, vettori.CostoMinimo, vettori.Descrizione, vettori.Informazioni, vettori.Ordinamento, vettori.Predefinito, vettori.AssicurazionePercentuale, vettori.AssicurazioneMinimo, vettori.ContrassegnoPercentuale, vettori.ContrassegnoFisso, vettori.ContrassegnoMinimo, vettori.Img, vettoricosti.CostoFisso, vettoricosti.Costo_Percentuale, vettoricosti.PesoMax, vettoricosti.Soglia_Minima, vettori.Listini_Abilitati, vettori.Promo_Data_Inizio, vettori.Promo_Data_Fine ORDER BY vettoricosti.Soglia_Minima">
+            ProviderName="<%$ ConnectionStrings:EntropicConnectionString.ProviderName %>">
             <SelectParameters>
                 <asp:SessionParameter Name="Param1" SessionField="Listino" />
                 <asp:SessionParameter Name="AziendaId" SessionField="AziendaId" />
