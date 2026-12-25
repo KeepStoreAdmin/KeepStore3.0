@@ -52,6 +52,10 @@ function Test-Aspx([string]$aspx) {
     $choose = Get-Block $aspx "                                            <% ElseIf PdpChoosePending Then %>`n" "</a>`n"
     if ($choose -eq '' -or $choose.Contains('form=') -or $choose.Contains('name=') -or $choose.Contains('<button')) { return $false }
     $aspx = $aspx.Replace($choose, '')
+    # SITE-HIDDEN-PRICES-1A: ramo davanti per chi non puo ancora vedere i prezzi, un collegamento all'accesso senza invio.
+    $login = Get-Block $aspx ('<% If PdpPricesReserved Then %>' + "`n                                            " + '<a href="<%= PdpLoginUrl %>"') '<% ElseIf PdpBuyUnavailable Then %>'
+    if ($login -eq '' -or $login.Contains('form=') -or $login.Contains('name=') -or $login.Contains('<button')) { return $false }
+    $aspx = $aspx.Replace($login, '<% If PdpBuyUnavailable Then %>')
     $box = Get-Block $aspx '<div class="product-box-btn">' '<% End If %>'
     $quantity = Get-Block $aspx '<div class="wg-quantity">' '</div>'
     $disabledBranch = Get-Block $box '<% If PdpBuyUnavailable Then %>' '<% Else %>'

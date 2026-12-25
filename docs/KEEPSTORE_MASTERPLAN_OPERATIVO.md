@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-HIDDEN-PRICES-1A — 25/12/2026 — RUNTIME (prezzi solo dopo l'accesso)
+
+- **Richiesta del PO (25/12):** «non vuole subito far vedere i prezzi, ma solo gli articoli, e vuole far comparire una scritta che indica che deve registrarsi o loggarsi»; regole approvate con «Sì, B2C e B2B», avvio con «Sì, parti». Livello L, PR [#__PR__](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/__PR__); esecutore Opus 5.6, revisione finale del diff Fable 5.2.
+- **Fatto:** `KeepStorePriceVisibility` decide sul server, per azienda, con `aziende_ecommerce.PrezziSoloDopoAccesso` e `TestoPrezziNascosti`. Con l'opzione accesa il visitatore non riceve importi in nessuna risposta (pagine, ricerca, confronto, carrello, dati per i motori, pixel, cataloghi, vetrina interna senza chiave); il carrello è chiuso anche sul server; filtro e ordine per prezzo tolti e ignorati nell'indirizzo; i cataloghi rispondono 404 e i file già scritti si cancellano. Senza scelta, o senza colonne, tutto resta com'era.
+- **Guasti:** azienda o database non leggibili senza una lettura buona precedente = prezzi nascosti; colonne assenti o account senza permesso sulla tabella = opzione senza effetto.
+- **Revisioni:** ChatGPT Astra e Opus 5.5 xhigh sul pacchetto, Fable 5.2 sul diff, eseguite. Accolti: permesso mancante, file dei cataloghi già generati, minicarrello dopo un postback, tasto senza destinazione nella pagina iniziale. Scartato con prova: coupon (pagine ferme). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-HiddenPrices.ps1` sul LAB: prezzi noti cercati in tutte le risposte al visitatore, zero trovati; cliente entrato, seconda azienda e opzione spenta come prima; 12 mutazioni prese; foto a 320, 390 e 1366 px; test collegati, precompilazione, copia pulita.
+- **Limiti:** nessun telefono vero; file non pubblicati; l'anteprima del catalogo nel gestionale dà 404 finché l'opzione è accesa.
+
 ## GESTIONALE-SOLA-LETTURA-ELENCO-1A — 26/12/2026 — GESTIONALE (elenco consultabile in sola lettura in Settori e Canali social)
 
 - **Richiesta del PO (26/12):** «Sì, rendilo consultabile». Livello M; ChatGPT Astra xhigh, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1099](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1099); gestionale `KeepStoreRepo` `master` `068746607f3d918a58523bf1a8c5bd58980b392f`, **non rilasciato**.

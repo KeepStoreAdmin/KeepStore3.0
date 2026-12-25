@@ -356,6 +356,13 @@ Partial Class SiteHeader
         SetMailLink(hlSupportEmailHeader, litSupportEmailHeader, email)
     End Sub
 
+    ' SITE-HIDDEN-PRICES-1A: la guida confronta e filtra sui prezzi, quindi a chi non li vede non si propone.
+    Protected ReadOnly Property ShoppingGuideOffered As Boolean
+        Get
+            Return Not KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current)
+        End Get
+    End Property
+
     Private Sub BindFreeShippingPromo()
         If phFreeShippingTop Is Nothing OrElse litFreeShippingTop Is Nothing Then
             Return
@@ -363,6 +370,7 @@ Partial Class SiteHeader
 
         phFreeShippingTop.Visible = False
         litFreeShippingTop.Text = String.Empty
+        If KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then Return
 
         Dim minAmount As Decimal = 0D
         Dim hasPromo As Boolean = False

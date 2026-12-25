@@ -44,11 +44,16 @@ Partial Class MiniCart
         litMiniCartCount.Text = "0"
         litMiniVatNote.Text = String.Empty
         If Not cart.HasOwner Then
+            Dim pricesReserved As Boolean = KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current)
+            phMiniCartEmptyStandard.Visible = Not pricesReserved
+            phMiniCartLogin.Visible = pricesReserved
             phMiniCartEmpty.Visible = True
             phMiniCartList.Visible = False
             lblMiniCartTotale.Text = "0,00"
             Return
         End If
+        phMiniCartEmptyStandard.Visible = True
+        phMiniCartLogin.Visible = False
         _ivaTipo = GetIvaTipoSafe()
 
         Dim dt As DataTable = cart.GetMiniCartItems(10)

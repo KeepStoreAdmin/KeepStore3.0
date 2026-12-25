@@ -577,7 +577,7 @@
                 <div class="box-btn ks-home-intro-actions">
                     <a href="articoli.aspx" class="tf-btn btn-large"><span>Esplora il catalogo</span><i class="icon-arrow-right-lg" aria-hidden="true"></i></a>
                     <a id="HomeIntroBrowseLink" runat="server" visible="false" class="tf-btn btn-line"><span id="HomeIntroBrowseLabel" runat="server"></span><i class="icon-arrow-right-lg" aria-hidden="true"></i></a>
-                    <a href="#KsLocalAiSearch130" class="tf-btn btn-line"><span>Guida agli acquisti</span><i class="icon-arrow-right-lg" aria-hidden="true"></i></a>
+                    <% If Not PricesReserved Then %><a href="#KsLocalAiSearch130" class="tf-btn btn-line"><span>Guida agli acquisti</span><i class="icon-arrow-right-lg" aria-hidden="true"></i></a><% End If %>
                 </div>
             </div>
         </div>
@@ -710,6 +710,7 @@
         </div>
     </section>
 
+    <% If Not PricesReserved Then %>
     <section id="KsLocalAiSearch130" class="ks-ai130-section ks-home-section ks-home-ai-search ks-guide-premium" aria-labelledby="ksGuideTitle" tabindex="-1" data-ks-guide-endpoint="<%= ResolveUrl("~/search_suggest.aspx") %>" data-ks-guide-base="<%= ResolveUrl("~/") %>">
         <div class="container">
             <div class="ks-ai130-shell">
@@ -823,6 +824,7 @@
             </div>
         </div>
     </section>
+    <% End If %>
 
     <section id="HomeFeaturedProductsSection" runat="server" class="ks-home-section ks-home-featured">
         <div class="container">
@@ -974,7 +976,7 @@
 </asp:Content>
 
 <asp:Content ID="cntScripts" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261225-qty-comma-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261225-hidden-prices-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20261206-carousel-keys1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-shopping-guide.js") & "?v=20261208-low-stock-text" %>"></script>
     <script src="<%= ThemeManager.Asset("js/home-default.js") & "?v=20261208-hero-rotation1a" %>"></script>

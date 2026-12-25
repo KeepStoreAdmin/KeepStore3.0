@@ -43,7 +43,7 @@ $renew = @'
 '@ -replace "`r`n", "`n"
 $footer = @'
         Dim hasItems As Boolean = (Me.lvProdotti.Items.Count > 0)
-        If Me.ksMultiFooter IsNot Nothing Then Me.ksMultiFooter.Visible = hasItems OrElse multiSelectFeedbackShown
+        If Me.ksMultiFooter IsNot Nothing Then Me.ksMultiFooter.Visible = (hasItems OrElse multiSelectFeedbackShown) AndAlso Not CatalogPricesReserved
         If Me.phMultiFooterIntro IsNot Nothing Then Me.phMultiFooterIntro.Visible = hasItems
         If Me.btnAggiungiSelezionati IsNot Nothing Then Me.btnAggiungiSelezionati.Visible = hasItems
 '@ -replace "`r`n", "`n"

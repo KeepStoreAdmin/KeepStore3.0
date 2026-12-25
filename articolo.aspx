@@ -196,6 +196,7 @@
                                             </asp:PlaceHolder>
                                         </asp:Panel>
 
+                                        <% If Not PdpPricesReserved Then %>
                                         <div class="product-quantity">
                                             <p class="title body-text-3">
                                                 <span>Quantità</span>
@@ -219,9 +220,14 @@
                                                 <asp:Literal ID="litQtyHelp" runat="server" />
                                             </div>
                                         </div>
+                                        <% End If %>
 
                                         <div class="product-box-btn">
-                                            <% If PdpBuyUnavailable Then %>
+                                            <% If PdpPricesReserved Then %>
+                                            <a href="<%= PdpLoginUrl %>" id="MainContent_btnAddToCart" class="tf-btn text-white" rel="nofollow" data-ks-choose="1">
+                                                <span><%= KeepStorePriceVisibility.LoginActionText %></span>
+                                            </a>
+                                            <% ElseIf PdpBuyUnavailable Then %>
                                             <button type="button" id="MainContent_btnAddToCart" class="tf-btn ks-pdp-buy-unavailable" disabled="disabled" aria-disabled="true">
                                                 <span>Non disponibile</span>
                                             </button>
@@ -235,7 +241,7 @@
                                                 <i class="icon-cart-2" aria-hidden="true"></i>
                                             </button>
                                             <% End If %>
-                                            <a class="tf-btn btn-line ks-pdp-cart-link" href="/carrello.aspx">Vai al carrello</a>
+                                            <% If Not PdpPricesReserved Then %><a class="tf-btn btn-line ks-pdp-cart-link" href="/carrello.aspx">Vai al carrello</a><% End If %>
                                         </div>
 
                                         <asp:PlaceHolder ID="phPromotionOffers" runat="server" Visible="false">
@@ -283,7 +289,7 @@
                                                         </div>
                                                     </asp:PlaceHolder>
                                                     <asp:PlaceHolder ID="phShippingRatesFallback" runat="server" Visible="false">
-                                                        <p class="ks-pdp-shipping-status fw-semibold">Tariffe non disponibili per questo articolo.</p>
+                                                        <p class="ks-pdp-shipping-status fw-semibold"><%= If(PdpPricesReserved, "Accedi per vedere le tariffe di spedizione.", "Tariffe non disponibili per questo articolo.") %></p>
                                                     </asp:PlaceHolder>
                                                 </asp:PlaceHolder>
                                             </div>
@@ -439,6 +445,7 @@
                                         <p class="name-feature">Prezzo</p>
                                         <p class="property ks-pdp-info-price"><asp:Literal ID="litPriceInfo" runat="server" /></p>
                                     </li>
+                                    <% If Not PdpPricesReserved Then %>
                                     <li>
                                         <p class="name-feature">Prezzo di listino</p>
                                         <p class="property"><asp:Literal ID="litOfficialListPrice" runat="server" Mode="Encode" /></p>
@@ -447,6 +454,7 @@
                                         <p class="name-feature">IVA</p>
                                         <p class="property"><asp:Literal ID="litIvaInfo" runat="server" /></p>
                                     </li>
+                                    <% End If %>
                                     <asp:Literal ID="litPromotionInfo" runat="server" EnableViewState="false" />
                                 </ul>
                             </div>
@@ -642,7 +650,7 @@
                                         <ul class="list-product-btn" aria-label="Azioni prodotto">
                                             <li class="ks-pdp-cart-action">
                                                 <button <%# Eval("QuickNativeCartAttributes") %> class='<%# Eval("CartButtonClass") %>' aria-label='<%# Eval("CartButtonLabel") %>' title='<%# Eval("CartButtonLabel") %>'>
-                                                    <span class="icon icon-cart-2" aria-hidden="true"></span>
+                                                    <span class="icon <%# PdpCardIcon %>" aria-hidden="true"></span>
                                                     <span class="tooltip"><%# Eval("CartButtonTooltip") %></span>
                                                 </button>
                                             </li>
@@ -733,7 +741,7 @@
                                         <ul class="list-product-btn" aria-label="Azioni prodotto">
                                             <li class="ks-pdp-cart-action">
                                                 <button <%# Eval("QuickNativeCartAttributes") %> class='<%# Eval("CartButtonClass") %>' aria-label='<%# Eval("CartButtonLabel") %>' title='<%# Eval("CartButtonLabel") %>'>
-                                                    <span class="icon icon-cart-2" aria-hidden="true"></span>
+                                                    <span class="icon <%# PdpCardIcon %>" aria-hidden="true"></span>
                                                     <span class="tooltip"><%# Eval("CartButtonTooltip") %></span>
                                                 </button>
                                             </li>
@@ -844,7 +852,7 @@
                                         <ul class="list-product-btn" aria-label="Azioni prodotto">
                                             <li class="ks-pdp-cart-action">
                                                 <button <%# Eval("QuickNativeCartAttributes") %> class='<%# Eval("CartButtonClass") %>' aria-label='<%# Eval("CartButtonLabel") %>' title='<%# Eval("CartButtonLabel") %>'>
-                                                    <span class="icon icon-cart-2" aria-hidden="true"></span>
+                                                    <span class="icon <%# PdpCardIcon %>" aria-hidden="true"></span>
                                                     <span class="tooltip"><%# Eval("CartButtonTooltip") %></span>
                                                 </button>
                                             </li>
@@ -883,8 +891,8 @@
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
     <script src="<%= ThemeManager.Asset("js/product-ui.js") %>?v=20261225-qty-comma-1a" defer></script>
-    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261225-qty-comma-1a"></script>
-    <script src="<%= ThemeManager.Asset("js/ks-pdp-buybar.js") %>?v=20261224-variant-choice-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261225-hidden-prices-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/ks-pdp-buybar.js") %>?v=20261225-hidden-prices-1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-sections.js") %>?v=20261118-pdp-sections1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-collapsible.js") %>?v=20261121-pdp-collapsible-1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-tools.js") %>?v=20261118-pdp-tools1a"></script>

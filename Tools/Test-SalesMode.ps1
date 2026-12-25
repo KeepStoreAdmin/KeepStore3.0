@@ -270,7 +270,7 @@ finally {
             $null = Out-Sql ("UPDATE articoli_giacenze g JOIN (SELECT r.MagazziniId m, r.ArticoliId a, r.TCid t, SUM(r.Qnt) q FROM documentirighe r WHERE r.DocumentiId IN ($docsOf) GROUP BY 1, 2, 3) x ON x.m = g.MagazziniId AND x.a = g.ArticoliId AND x.t = g.TCId SET g.Impegnata = g.Impegnata - x.q;")
             Remove-Synthetic
         }
-        if ((Columns) -eq '12') { $null = Out-Sql ("UPDATE aziende_ecommerce SET VenditaA = NULL, ListinoNuovaAzienda = NULL, IvaNuovaAzienda = NULL, OrdinaNuovaAzienda = NULL WHERE AziendeId = 1; SET @KeepStoreConfirmPannelloRollback = 1;`n" + (Mig 'rollback')) }
+        if ($cols0 -ne '' -and $cols0 -ne '12' -and (Columns) -eq '12') { $null = Out-Sql ("UPDATE aziende_ecommerce SET VenditaA = NULL, ListinoNuovaAzienda = NULL, IvaNuovaAzienda = NULL, OrdinaNuovaAzienda = NULL WHERE AziendeId = 1; SET @KeepStoreConfirmPannelloRollback = 1;`n" + (Mig 'rollback')) }
         if ($cols0 -eq '5' -and (Columns) -eq '6') { $null = Out-Sql 'ALTER TABLE aziende_ecommerce DROP COLUMN ColoreAccento;' }
         if ($rows0 -ne '') { $d = [regex]::Match($rows0, '(?:^|,)\d+/1/1/[^/]*/([^,]*)').Groups[1].Value; $null = Out-Sql "UPDATE aziende_ecommerce SET DataModifica = '$d' WHERE AziendeId = 1;" }
         Check ((Columns) -eq $cols0 -and (Rows0) -eq $rows0) 'L98 tabella delle impostazioni come prima'

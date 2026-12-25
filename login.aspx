@@ -307,7 +307,7 @@
                         <li>Paghi online gli ordini in sospeso</li>
                         <li>Salvi indirizzi e prodotti preferiti</li>
                     </ul>
-                    <a id="hlRegistrati" href="registrazione.aspx" class="tf-btn btn-line ks-login__register">Crea un account</a>
+                    <a id="hlRegistrati" href="<%= RegisterUrl %>" class="tf-btn btn-line ks-login__register">Crea un account</a>
                 </aside>
 
             </div>

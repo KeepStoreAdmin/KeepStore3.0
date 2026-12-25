@@ -153,6 +153,15 @@ End Function
             Return
         End If
 
+        ' SITE-HIDDEN-PRICES-1A: con i prezzi visibili solo dopo l'accesso il visitatore non ha carrello.
+        If KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then
+            Dim wantedArticleId As Integer = 0
+            If Not Integer.TryParse(idParam, wantedArticleId) Then Integer.TryParse(Convert.ToString(Session("Carrello_ArticoloId")), wantedArticleId)
+            ClearTemporaryCartSession()
+            SafeRedirect(KeepStorePriceVisibility.LoginUrlForArticle(HttpContext.Current, wantedArticleId))
+            Return
+        End If
+
         ' 2) Buono sconto (placeholder, come in origine)
         If String.Equals(idParam, "BuonoSconto", StringComparison.OrdinalIgnoreCase) Then
             ' Codice per il Buono Sconto (lasciato vuoto come nel codice originale)

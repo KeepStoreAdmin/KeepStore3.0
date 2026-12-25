@@ -45,10 +45,11 @@ Partial Class vetrina_interna
         Dim publicPriceListId As Integer = StorefrontCommercialIsolationPolicy.ResolveAnonymousPriceList(tenant.CompanyId, tenant.DefaultPriceListId)
         Dim requested As Integer = KeepStoreVetrinaInterna.ParsePriceList(Request.QueryString.GetValues("n"))
         If publicPriceListId <= 0 OrElse requested < 0 Then Return 0
-        If requested = 0 OrElse requested = publicPriceListId Then Return publicPriceListId
+        Dim keyRequired As Boolean = KeepStorePriceVisibility.HiddenForCompany(tenant.CompanyId)
+        If Not keyRequired AndAlso (requested = 0 OrElse requested = publicPriceListId) Then Return publicPriceListId
         Dim keyGiven As String = KeepStoreVetrinaInterna.ParseKey(Request.QueryString.GetValues("k"))
         If keyGiven Is Nothing Then Return 0
-        Return KeepStoreVetrinaInterna.AllowedPriceList(requested, publicPriceListId, keyGiven, ReadCompanyKey(tenant.CompanyId))
+        Return KeepStoreVetrinaInterna.AllowedPriceList(requested, publicPriceListId, keyGiven, ReadCompanyKey(tenant.CompanyId), keyRequired)
     End Function
 
     ' Chiave dell'azienda; tabella assente (database non ancora allineato), riga assente o errore = Nothing (solo il listino pubblico).

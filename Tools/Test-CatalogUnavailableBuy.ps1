@@ -41,7 +41,7 @@ function Get-Block([string]$text, [string]$start, [string]$end) {
 }
 
 $ver = '20261205-catalog-unavailable-1a'
-$prodVer = '20261225-qty-comma-1a'
+$prodVer = '20261225-hidden-prices-1a'
 $files = @{
     vb = 'articoli.aspx.vb'; aspx = 'articoli.aspx'; card = 'Public\ui\controls\ProductCard.ascx'; cardVb = 'Public\ui\controls\ProductCard.ascx.vb'
     prod = 'Public\assets\keepstore\js\keepstore-product.js'; flow = 'Public\assets\keepstore\js\catalog-product-flow.js'
@@ -74,8 +74,8 @@ function Test-Aspx([string]$aspx) {
         $aspx -match 'js/catalog-product-flow\.js"\) %>\?v=\d{8}-[a-z0-9-]+"' -and $aspx.Contains('js/keepstore-product.js") %>?v=' + $prodVer + '"'))
 }
 function Test-Card([string]$card, [string]$cardVb) {
-    $compact = Get-Block $card '<% If RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>'
-    $primary = Get-Block $card '<% ElseIf RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>'
+    $compact = Get-Block $card '<% ElseIf RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>'
+    $primary = Get-Block $card.Substring([Math]::Max(0, $card.IndexOf('<div class="card-product-btn">'))) '<% ElseIf RenderAddToCart AndAlso Not Purchasable Then %>' '<% ElseIf RenderAddToCart AndAlso ChooseVariant Then %>'
     $sync = Get-Block $cardVb 'Private Sub SyncLegacyServerControls()' 'End Sub'
     $ok = $true
     foreach ($b in @($compact, $primary)) {

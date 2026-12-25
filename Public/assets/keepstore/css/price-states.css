@@ -9,6 +9,17 @@
   color: var(--ks-price-normal, #000000) !important;
 }
 
+/* SITE-HIDDEN-PRICES-1A: prezzo riservato a chi e entrato. Al posto dell'importo c'e la scritta dell'azienda (fino a 200 caratteri):
+   corpo da testo e a capo, anche dove il prezzo sta su una riga sola. L'attributo sul body lo mette Page.master. */
+body[data-ks-prices-login="1"] .ks-price-state--ask,
+.ks-price-reserved {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 20px !important;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
+}
+
 .ks-price-state--sale {
   color: var(--ks-price-accent, #D80027) !important;
 }

@@ -91,6 +91,44 @@ Partial Class Articoli
 
     Protected ClearCatalogFiltersUrl As String = "articoli.aspx"
 
+    ' SITE-HIDDEN-PRICES-1A: chi guarda non e entrato e l'azienda mostra i prezzi solo dopo l'accesso. Una sola lettura per richiesta.
+    Private _catalogPricesReserved As Nullable(Of Boolean)
+    Protected ReadOnly Property CatalogPricesReserved As Boolean
+        Get
+            If Not _catalogPricesReserved.HasValue Then _catalogPricesReserved = KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current)
+            Return _catalogPricesReserved.Value
+        End Get
+    End Property
+
+    ' Filtro e ordinamenti che direbbero qualcosa sui prezzi: tolti al visitatore e ignorati se scritti nell'indirizzo.
+    Private Sub HidePriceControls()
+        If Not CatalogPricesReserved Then Return
+        pnlCatalogPriceFilter.Visible = False
+        For Each value As String In New String() {"P_basso", "P_alto", "P_offerta"}
+            Drop_Ordinamento.Items.Remove(Drop_Ordinamento.Items.FindByValue(value))
+        Next
+    End Sub
+
+    Protected Function CatalogLoginUrl(ByVal dataItem As Object) As String
+        Return HA(KeepStorePriceVisibility.LoginUrlForArticle(HttpContext.Current, UiData.Int(dataItem, "id"),
+                                                              If(CatalogNeedsChoice(dataItem), -1, CatalogTcId(dataItem, False))))
+    End Function
+
+    ' Al posto del pulsante «Acquista» c'e un collegamento: all'accesso se i prezzi sono riservati, alla scheda se si sceglie taglia e colore.
+    Protected Function CatalogBuyLinks(ByVal dataItem As Object) As Boolean
+        Return CatalogPricesReserved OrElse CatalogChooses(dataItem)
+    End Function
+
+    Protected Function CatalogBuyLinkUrl(ByVal dataItem As Object) As String
+        Return If(CatalogPricesReserved, CatalogLoginUrl(dataItem), CatalogProductUrl(dataItem))
+    End Function
+
+    Protected ReadOnly Property CatalogBuyLinkText As String
+        Get
+            Return If(CatalogPricesReserved, KeepStorePriceVisibility.LoginActionText, "Scegli taglia e colore")
+        End Get
+    End Property
+
     Protected ReadOnly Property CatalogShoppingGuideUrl As String
         Get
             Dim taxonomy As CatalogTaxonomyContext = GetCatalogTaxonomyContext()
@@ -166,6 +204,7 @@ Partial Class Articoli
         Public Property Availability As AvailabilityDisplayModel
         Public Property IsArticleLevelRow As Boolean
         Public Property ChooseVariant As Boolean
+        Public Property LoginUrl As String
         Public Property Purchasable As Boolean = True
     End Class
 
@@ -364,6 +403,7 @@ Partial Class Articoli
             EnsureCatalogQueryDefaults()
         End If
 
+        HidePriceControls()
         SyncCatalogSessionFromQuery()
         ' CATALOG-SEARCH-SCOPE-1A: con una ricerca il titolo dice che cosa si e cercato; senza, resta il nome del reparto.
         Dim searchHeadingText As String = CatalogSearchDisplayText()
@@ -704,6 +744,7 @@ Partial Class Articoli
         If catalogCartRedirected Then Return
         If Not EnsureCatalogPriceDisplayContext() Then Return
         Me.lblPrezzi.Text = _priceDisplayContext.DisplayLabel
+        If CatalogPricesReserved Then Me.lblPrezzi.Visible = False
 
         ' Page.master puo aggiornare valori legacy durante Load: riallineo il mirror
         ' alla QueryString corrente prima del binding effettivo del catalogo.
@@ -1361,7 +1402,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
             Case "p_alto"
                 sortSql &= " ORDER BY CASE WHEN CatalogDisplayPrice>0 THEN 0 ELSE 1 END ASC, CatalogDisplayPrice DESC, (Giacenza-Impegnata) DESC, id ASC"
             Case "p_popolarita"
-                sortSql &= " ORDER BY visite DESC, PrezzoPromo ASC, PrezzoPromoIvato ASC, PrezzoIvato ASC, Prezzo ASC, (Giacenza-Impegnata) DESC, id DESC"
+                sortSql &= " ORDER BY visite DESC, " & If(CatalogPricesReserved, "", "PrezzoPromo ASC, PrezzoPromoIvato ASC, PrezzoIvato ASC, Prezzo ASC, ") & "(Giacenza-Impegnata) DESC, id DESC"
             Case "p_recenti"
                 sortSql &= " ORDER BY (CatalogCreatedDate IS NULL OR CatalogCreatedDate > CURDATE()) ASC, CatalogCreatedDate DESC, id DESC"
             Case "p_codice"
@@ -1651,7 +1692,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         ' Footer multi-selezione: con risultati completo; senza risultati solo il messaggio di "Aggiungi selezionati", se c'e
         ' (CATALOG-MULTISELECT-REST-1A; mai lblMultiSelectFeedback.Visible, che e False quando il pannello e nascosto).
         Dim hasItems As Boolean = (Me.lvProdotti.Items.Count > 0)
-        If Me.ksMultiFooter IsNot Nothing Then Me.ksMultiFooter.Visible = hasItems OrElse multiSelectFeedbackShown
+        If Me.ksMultiFooter IsNot Nothing Then Me.ksMultiFooter.Visible = (hasItems OrElse multiSelectFeedbackShown) AndAlso Not CatalogPricesReserved
         If Me.phMultiFooterIntro IsNot Nothing Then Me.phMultiFooterIntro.Visible = hasItems
         If Me.btnAggiungiSelezionati IsNot Nothing Then Me.btnAggiungiSelezionati.Visible = hasItems
         If catalogSideFiltersDeferred Then
@@ -1942,6 +1983,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         card.ShowAddToCart = model.ShowAddToCart
         card.Purchasable = model.Purchasable
         card.ChooseVariant = model.ChooseVariant
+        card.LoginUrl = model.LoginUrl
         card.ShowMultiSelect = model.ShowMultiSelect
         card.QuantityText = model.QuantityText
         Dim cartQty As Decimal = GetCatalogCartQuantity(model.ProductId, model.TCId)
@@ -3098,6 +3140,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Function
 
     Private Function ReadCatalogPriceBound(ByVal key As String) As String
+        If CatalogPricesReserved Then Return String.Empty
         Dim values As String() = Request.QueryString.GetValues(key)
         If values Is Nothing OrElse values.Length <> 1 Then Return String.Empty
         Return NormalizeCatalogPriceBound(values(0))
@@ -3123,7 +3166,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
     End Function
 
     Protected Sub btnCatalogPriceApply_Click(ByVal sender As Object, ByVal e As EventArgs)
-        If Not EnsureCatalogPriceDisplayContext() Then Return
+        If Not EnsureCatalogPriceDisplayContext() OrElse CatalogPricesReserved Then Return
         Dim minValues As String() = Request.Form.GetValues(txtCatalogPriceMin.UniqueID)
         Dim maxValues As String() = Request.Form.GetValues(txtCatalogPriceMax.UniqueID)
         Dim minimum As String = String.Empty
@@ -3166,7 +3209,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         ' search_complete resta il bridge one-shot; la listing legge solo la request.
         Dim pendingMin As String = Convert.ToString(Session("Prezzo_MIN"))
         Dim pendingMax As String = Convert.ToString(Session("Prezzo_MAX"))
-        Dim hasPendingRange As Boolean = pendingMin <> "" OrElse pendingMax <> ""
+        Dim hasPendingRange As Boolean = Not CatalogPricesReserved AndAlso (pendingMin <> "" OrElse pendingMax <> "")
         Session("Prezzo_MIN") = String.Empty
         Session("Prezzo_MAX") = String.Empty
         Session("Valore_Prezzo_MIN") = String.Empty
@@ -4852,7 +4895,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         model.PriceText = CatalogPriceText(dataItem)
         model.OldPriceText = oldPriceText
         model.PriceStateClass = StorefrontPriceState.CssClass(
-            Not String.Equals(model.PriceText, UiPriceFormatter.PriceOnRequestText, StringComparison.Ordinal), showsDiscount)
+            Not CatalogPricesReserved AndAlso Not String.Equals(model.PriceText, UiPriceFormatter.PriceOnRequestText, StringComparison.Ordinal), showsDiscount)
         model.BadgeText = badgeText
         model.PromoSummaryHtml = promoSummaryHtml
         model.IsOnSale = hasPromotion
@@ -4877,6 +4920,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         model.ShowAddToCart = True
         model.Purchasable = CatalogPurchasable(dataItem)
         model.ChooseVariant = CatalogChooses(dataItem)
+        If CatalogPricesReserved Then model.LoginUrl = HttpUtility.HtmlDecode(CatalogLoginUrl(dataItem))
         model.ShowMultiSelect = False
         model.QuantityText = "1"
         ' Anteprima rapida: gli stessi testi (prezzo e prezzo precedente) appena assegnati alla scheda, senza una seconda lettura.
@@ -4933,6 +4977,7 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
                                                                   If(restrictToCatalogCampaign AndAlso catalogPromotionActive, catalogPromotionCampaignId, 0))
             Dim baseNet As Decimal = KeepStoreSecurity.SqlCleanDecimal(UiData.Get(dataItem, "Prezzo"), 0D)
             Dim effectiveGross As Decimal = KeepStoreSecurity.SqlCleanDecimal(UiData.Get(dataItem, "PrezzoIvato"), 0D)
+            If CatalogPricesReserved OrElse _priceDisplayContext.PricesHidden Then Return ProductPromotionDisplayHelper.BuildWithoutOffers(baseNet, effectiveGross, _priceDisplayContext.IsVatExcluded)
             Dim cacheKey As String = articleId.ToString(CultureInfo.InvariantCulture) & ":" &
                 tcId.ToString(CultureInfo.InvariantCulture) & ":" & eligibilityContext.CacheKey & ":" &
                 baseNet.ToString(CultureInfo.InvariantCulture) & ":" & effectiveGross.ToString(CultureInfo.InvariantCulture) & ":" &
@@ -5019,9 +5064,13 @@ If hasPmax Then sdsArticoli.SelectParameters.Add(New Parameter("Pmax", TypeCode.
         attrs.Append(" data-ks-price=""").Append(HA(priceText)).Append("""")
         If Not String.IsNullOrEmpty(oldPriceText) Then attrs.Append(" data-ks-old-price=""").Append(HA(oldPriceText)).Append("""")
         attrs.Append(" data-ks-available=""").Append(HA(CatalogAvailabilityText(dataItem))).Append("""")
-        If Not CatalogPurchasable(dataItem) Then attrs.Append(" data-ks-purchasable=""0""")
+        If CatalogPricesReserved Then
+            attrs.Append(" data-ks-purchasable=""login""")
+        Else
+            If Not CatalogPurchasable(dataItem) Then attrs.Append(" data-ks-purchasable=""0""")
+        End If
         If CatalogNeedsChoice(dataItem) Then attrs.Append(" data-ks-choose=""1""")
-        attrs.Append(" data-ks-cart-url=""").Append(HA(CatalogCartAddUrl(dataItem))).Append("""")
+        If Not CatalogPricesReserved Then attrs.Append(" data-ks-cart-url=""").Append(HA(CatalogCartAddUrl(dataItem))).Append("""")
         Dim cartQty As Decimal = GetCatalogCartQuantity(UiData.Int(dataItem, "id"), CatalogTcId(dataItem, True))
         If cartQty > 0D Then attrs.Append(" data-ks-existing-cart-qty=""").Append(HA(FormatCatalogCartQuantity(cartQty))).Append("""")
         attrs.Append(" data-ks-description=""").Append(HA(ThemeManager.CompactText(descr, 180))).Append("""")

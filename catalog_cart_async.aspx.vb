@@ -49,6 +49,12 @@ Partial Class CatalogCartAsync
             Return
         End If
 
+        ' SITE-HIDDEN-PRICES-1A: con i prezzi visibili solo dopo l'accesso il visitatore non ha carrello.
+        If KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then
+            Reject(403, "Accedi o registrati per acquistare.")
+            Return
+        End If
+
         Dim quantity As Decimal = 0D
         If Not TryReadParameters(_articleId, _tcId, quantity, _requestId) Then
             Reject(400, "Parametri carrello non validi.")
