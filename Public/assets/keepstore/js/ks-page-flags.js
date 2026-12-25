@@ -121,6 +121,7 @@
       '.ks-suggest-tag{padding:1px 8px;border-radius:999px;background:#fff3cd;color:#7a5b00;font-weight:800;}',
       '.ks-suggest-side{display:grid;justify-items:end;align-content:center;gap:4px;}',
       '.ks-suggest-price{font-size:15px;font-weight:900;color:var(--ks-price-normal,#000);white-space:nowrap;}',
+      '.ks-suggest-price.ks-price-reserved{font-size:12px;font-weight:700;white-space:normal;text-align:right;max-width:120px;}',
       '.ks-suggest-badge{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef1f4;color:#475569;font-size:11px;font-weight:800;line-height:1.4;white-space:nowrap;}',
       '.ks-suggest-badge.is-promo{background:#fde8ec;color:#b0001f;}',
       '.ks-suggest-badge.is-ok{background:#e4f5ea;color:#116533;}',
@@ -635,7 +636,7 @@
       html.push('<li role="presentation"><a class="ks-suggest-item" role="option" aria-selected="false" tabindex="-1" id="' + esc(box.id + '-option-' + i) + '" href="' + esc(safeSearchUrl(item.url, '/articolo.aspx')) + '" data-idx="' + i + '">' +
         '<span class="ks-suggest-thumb">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : '') + '</span>' +
         '<span class="ks-suggest-meta"><span class="ks-suggest-title">' + esc(item.title || '') + '</span><span class="ks-suggest-sub">' + meta.join('') + '</span></span>' +
-        '<span class="ks-suggest-side"><span class="ks-suggest-price">' + priceText(item.price) + '</span>' + badgesHtml(item) + '</span></a></li>');
+        '<span class="ks-suggest-side"><span class="ks-suggest-price' + (item.priceReserved ? ' ks-price-reserved' : '') + '">' + priceText(item.price) + '</span>' + badgesHtml(item) + '</span></a></li>');
     });
     var catalog = safeSearchUrl(data && data.catalogUrl, '/articoli.aspx') || buildCatalogUrl(root).toString();
     var note = data && typeof data.displayLabel === 'string' ? data.displayLabel : '';

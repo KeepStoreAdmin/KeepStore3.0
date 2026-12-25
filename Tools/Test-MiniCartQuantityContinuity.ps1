@@ -62,9 +62,16 @@ Imports System.Data
 Imports System.Collections.Generic
 Imports System.Web
 Imports System.Web.UI.WebControls
+Public Class KeepStorePriceVisibility
+    Public Shared Function HiddenForVisitor(context As HttpContext) As Boolean
+        Return False
+    End Function
+End Class
 Partial Public Class MiniCart
     Protected lblMiniCartTotale As New Label()
     Protected phMiniCartEmpty As New PlaceHolder()
+    Protected phMiniCartEmptyStandard As New PlaceHolder()
+    Protected phMiniCartLogin As New PlaceHolder()
     Protected phMiniCartList As New PlaceHolder()
     Protected phMiniMoreItems As New PlaceHolder()
     Protected litMiniMoreItems As New Literal()
@@ -173,6 +180,7 @@ End Class
    });$parts.Add($item)
   }
   $shell=[regex]::Replace($markup,'(?s)<%@.*?%>','')
+  $shell=[regex]::Replace($shell,'(?s)<asp:PlaceHolder ID="phMiniCart(?:EmptyStandard|Login)".*?</asp:PlaceHolder>','')
   $shell=[regex]::Replace($shell,'(?s)<asp:PlaceHolder ID="phMiniCartEmpty".*?</asp:PlaceHolder>','')
   $shell=[regex]::Replace($shell,'(?s)<asp:Repeater\b.*?</asp:Repeater>',($parts-join "`n"))
   $shell=$shell.Replace('<asp:Literal ID="litMiniClearCart" runat="server" />',$control.FixtureClear())

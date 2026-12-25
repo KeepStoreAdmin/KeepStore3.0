@@ -97,6 +97,25 @@ Partial Public Class search_suggest
         Public Property TaxonomyTree As IList(Of CatalogMenuSector)
     End Class
 
+    Private ReadOnly Property PricesReserved As Boolean
+        Get
+            Return _commercial IsNot Nothing AndAlso _commercial.PriceContext IsNot Nothing AndAlso _commercial.PriceContext.PricesHidden
+        End Get
+    End Property
+
+    ' Nota «IVA inclusa/esclusa»: senza prezzi non ha senso.
+    Private ReadOnly Property PriceLabel As String
+        Get
+            Return If(PricesReserved, String.Empty, _commercial.PriceContext.DisplayLabel)
+        End Get
+    End Property
+
+    Private Shared Sub IgnorePriceCriteria(ByVal filters As SearchFilters)
+        filters.MinPrice = 0D
+        filters.MaxPrice = 0D
+        If filters.Sort = "p_basso" OrElse filters.Sort = "p_alto" OrElse filters.Sort = "p_offerta" Then filters.Sort = String.Empty
+    End Sub
+
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As EventArgs) Handles Me.Load
         Response.Clear()
         Response.Charset = "utf-8"
@@ -116,12 +135,18 @@ Partial Public Class search_suggest
             If IsGuided2Request() Then
                 Dim request As Guided2Request = ReadGuided2Filters()
                 _commercial = New SearchSuggestCommercialSupport(Context)
+                If PricesReserved Then Throw New SearchSuggestCommercialException("prices_reserved", 403)
                 payload = BuildGuided2Result(request)
                 payload("ok") = True
             Else
             _commercial = New SearchSuggestCommercialSupport(Context)
             Dim filters As SearchFilters = ReadFilters()
             Dim guided As Boolean = filters.Mode = "guided"
+            If PricesReserved Then
+                ' SITE-HIDDEN-PRICES-1A: la guida confronta e filtra sui prezzi; per chi non li vede non risponde. Filtri e ordini di prezzo ignorati.
+                If guided Then Throw New SearchSuggestCommercialException("prices_reserved", 403)
+                IgnorePriceCriteria(filters)
+            End If
             Dim query As String = If(guided, ReadGuidedQuery(), NormalizeQuery(SafeRequestValue("q")))
             Dim limit As Integer = If(guided, ReadGuidedLimit(), Math.Max(1, Math.Min(MaxLimit, ReadInt(SafeRequestValue("limit"), DefaultLimit))))
             Dim recentIds As New List(Of Integer)()
@@ -343,7 +368,7 @@ Partial Public Class search_suggest
             {"version", 2}, {"policyVersion", KeepStoreShoppingKnowledge.CurrentPolicyVersion & "/" & KeepStoreShoppingDecisionPolicy.PolicyVersion},
             {"scope", scope}, {"selectionScope", "bounded-catalog-candidates"}, {"exhaustive", Not truncated AndAlso Not corpus.ProcessingLimited}, {"poolLimit", 96}, {"knowledgeLimited", corpus.ProcessingLimited}, {"taxonomyRequired", decision.TaxonomyRequired},
             {"analyzedCount", corpus.Products.Count}, {"eligibleCount", decision.Products.Count}, {"returnedCount", products.Count}, {"selectionLimited", True},
-            {"limit", request.Limit}, {"displayLabel", _commercial.PriceContext.DisplayLabel}, {"summary", summary},
+            {"limit", request.Limit}, {"displayLabel", PriceLabel}, {"summary", summary},
             {"criteria", New Dictionary(Of String, Object) From {
                 {"q", query}, {"st", filters.SettoreId}, {"ct", filters.CategoriaId}, {"tp", filters.TipologiaId},
                 {"pmin", filters.MinPrice.ToString("0.############################", CultureInfo.InvariantCulture)}, {"pmax", filters.MaxPrice.ToString("0.############################", CultureInfo.InvariantCulture)},
@@ -472,7 +497,7 @@ Partial Public Class search_suggest
         output("intelligence") = New Dictionary(Of String, Object) From {{"summary", "Mostro gli ultimi articoli visitati o il fallback catalogo."}}
         output("catalogUrl") = BuildCatalogUrl(String.Empty, filters)
         output("total") = 0
-        output("displayLabel") = _commercial.PriceContext.DisplayLabel
+        output("displayLabel") = PriceLabel
         output("quickLinks") = BuildQuickLinks(String.Empty, New List(Of SuggestItem)(), Nothing)
 
         If recentIds Is Nothing OrElse recentIds.Count = 0 Then Return output
@@ -508,6 +533,11 @@ Partial Public Class search_suggest
             New QueryIntent With {.Original = query, .SearchText = query, .Tokens = ExtractTokens(query), .IntentName = "guided", .Summary = String.Empty},
             InterpretQuery(query))
         Dim aiMode As Boolean = String.Equals(Convert.ToString(filters.Mode), "ai", StringComparison.OrdinalIgnoreCase)
+        ' Un budget scritto nel testo ("entro 200 euro") direbbe quali articoli costano meno: senza prezzi visibili non conta.
+        If PricesReserved Then
+            intent.MaxPrice = 0D
+            intent.MinPrice = 0D
+        End If
         If filters.MaxPrice <= 0D AndAlso intent.MaxPrice > 0D Then filters.MaxPrice = intent.MaxPrice
         If filters.MinPrice <= 0D AndAlso intent.MinPrice > 0D Then filters.MinPrice = intent.MinPrice
         If intent.WantsAvailable Then filters.SoloDisponibili = True
@@ -621,13 +651,13 @@ Partial Public Class search_suggest
             {"expanded_tokens", scoringTokens},
             {"minimumScore", If(aiMode, AiScoreThreshold, 0)},
             {"total", mapped.Count},
-            {"displayLabel", _commercial.PriceContext.DisplayLabel},
+            {"displayLabel", PriceLabel},
             {"catalogUrl", BuildCatalogUrl(If(String.IsNullOrWhiteSpace(intent.SearchText), query, intent.SearchText), filters)},
             {"quickLinks", BuildQuickLinks(query, mapped, intent)}
         }
         If guided Then
             result("guided") = New Dictionary(Of String, Object) From {
-                {"version", 1}, {"displayLabel", _commercial.PriceContext.DisplayLabel},
+                {"version", 1}, {"displayLabel", PriceLabel},
                 {"returnedCount", mapped.Count}, {"selectionLimited", True}, {"limit", limit},
                 {"criteria", New Dictionary(Of String, Object) From {
                     {"q", query}, {"st", filters.SettoreId},
@@ -830,6 +860,11 @@ Partial Public Class search_suggest
     End Function
 
     Private Function BuildSourceOrderBy(ByVal filters As SearchFilters) As String
+        Dim orderBy As String = BuildCommercialOrderBy(filters)
+        Return If(PricesReserved, orderBy.Replace(" PrezzoFinale ASC,", String.Empty), orderBy)
+    End Function
+
+    Private Function BuildCommercialOrderBy(ByVal filters As SearchFilters) As String
         Dim sort As String = Convert.ToString(If(filters Is Nothing, String.Empty, filters.Sort)).ToLowerInvariant()
         Select Case sort
             Case "price-asc", "prezzo-asc", "p_basso"
@@ -912,11 +947,15 @@ Partial Public Class search_suggest
             item.Department = SafeString(row("SettoriDescrizione"))
             item.PriceValue = ReadDec(row("PrezzoFinale"), 0D)
             item.Price = FormatPrice(item.PriceValue)
+            If PricesReserved Then
+                item.PriceValue = 0D
+                item.Price = _commercial.PriceContext.HiddenPriceText
+            End If
             item.Score = If(row.Table.Columns.Contains("RankScore"), ReadInt(row("RankScore"), 0), 0)
             item.MatchKind = DetectMatchKind(code, ean, title, brand, query)
             item.Availability = ReadDec(row("Disponibilita"), 0D)
             item.LowStock = AvailabilityDisplayHelper.IsLowStock(item.Availability, lowStockThreshold)
-            item.IsOffer = ReadInt(row("InOfferta"), 0) <> 0
+            item.IsOffer = ReadInt(row("InOfferta"), 0) <> 0 AndAlso Not PricesReserved
             item.IsRefurbished = ReadInt(row("Ricondizionato"), 0) = 1
             item.FreeShipping = If(row.Table.Columns.Contains("SpeditoGratis"), ReadInt(row("SpeditoGratis"), 0) <> 0, False)
             item.TcId = If(row.Table.Columns.Contains("TCid"), SafeString(row("TCid")), String.Empty)
@@ -938,6 +977,7 @@ Partial Public Class search_suggest
         Dim output As Dictionary(Of String, Object) = SerializeItemFields(item)
         ' HOME-AI-GUIDE-REQ-1A: solo la guida porta la prova dei requisiti; header e altre modalita restano come prima.
         If item.Requirements IsNot Nothing Then output("requirements") = item.Requirements
+        If PricesReserved Then output("priceReserved") = True
         Return output
     End Function
 

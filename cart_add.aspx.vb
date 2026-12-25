@@ -45,6 +45,18 @@ Partial Class cart_add
         Dim packedAction As String = Convert.ToString(Request.Form("ksCartAction"))
         If Not String.IsNullOrWhiteSpace(packedAction) Then actionValues = HttpUtility.ParseQueryString(packedAction)
 
+        ' SITE-HIDDEN-PRICES-1A: con i prezzi visibili solo dopo l'accesso il visitatore non ha carrello: va ad accedere e torna all'articolo.
+        If KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then
+            Dim wantedArticleId As Integer = 0
+            Dim wantedTcId As Integer = -1
+            Integer.TryParse(ReadActionValue(actionValues, "id"), wantedArticleId)
+            Integer.TryParse(ReadActionValue(actionValues, "TCid"), wantedTcId)
+            RedirectAfterPost(If(wantedArticleId > 0,
+                                 KeepStorePriceVisibility.LoginUrlForArticle(HttpContext.Current, wantedArticleId, wantedTcId),
+                                 PostLoginReturnUrlPolicy.BuildLoginUrl(HttpContext.Current, cartReturnUrl)))
+            Return
+        End If
+
         Dim operation As String = If(ReadActionValue(actionValues, "operation"), "missing").Trim().ToLowerInvariant()
         If operation = String.Empty Then operation = "cart-add"
 

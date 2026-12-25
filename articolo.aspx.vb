@@ -680,6 +680,7 @@ Partial Class articolo
     End Function
 
     Private Function FormatBundleTotal(items As List(Of RelatedItem)) As String
+        If PdpPricesReserved Then Return String.Empty
         If items Is Nothing OrElse items.Count = 0 Then
             Return "Prezzo su richiesta"
         End If
@@ -1496,10 +1497,20 @@ Partial Class articolo
             item.CartButtonLabel = KeepStoreVariantChoice.ChooseText
             item.CartButtonTooltip = KeepStoreVariantChoice.ChooseText
         End If
-        item.PrimaryNativeCartAttributes = BuildNativeCartButtonAttributes(item.Id, item.Tcid, item.AddToCartUrl)
+        If PdpPricesReserved Then
+            item.QuickNativeCartAttributes = "type='button' data-ks-choose-url='" & EncodeAttr(KeepStorePriceVisibility.LoginUrlForArticle(HttpContext.Current, item.Id, If(hasVariants, -1, item.Tcid))) & "'"
+            item.CartButtonClass = "box-icon add-to-cart btn-icon-action hover-tooltip ks-card-login"
+            item.CartButtonLabel = KeepStorePriceVisibility.LoginActionText
+            item.CartButtonTooltip = KeepStorePriceVisibility.LoginActionText
+        End If
+        item.PrimaryNativeCartAttributes = If(PdpPricesReserved, item.QuickNativeCartAttributes, BuildNativeCartButtonAttributes(item.Id, item.Tcid, item.AddToCartUrl))
         item.WishlistUrl = BuildWishlistAddUrl(item.Id, item.Tcid)
         item.QuickViewAttrs = BuildActionDataAttributes(item)
-        If cartUnavailable Then item.QuickViewAttrs &= " data-ks-purchasable='0'"
+        If PdpPricesReserved Then
+            item.QuickViewAttrs &= " data-ks-purchasable='login'"
+        ElseIf cartUnavailable Then
+            item.QuickViewAttrs &= " data-ks-purchasable='0'"
+        End If
         If hasVariants Then item.QuickViewAttrs &= " data-ks-choose='1'"
         item.CompareAttrs = item.QuickViewAttrs
     End Sub
@@ -1550,7 +1561,7 @@ Partial Class articolo
         ' Prezzo precedente solo con lo sconto mostrato: OldPrice e gia deciso dalla regola unica in BuildAuthorizedPriceContext.
         If item.OldPriceValue.HasValue AndAlso item.OldPriceValue.Value > 0D Then sb.Append("data-ks-old-price='").Append(EncodeAttr(FormatMoney(item.OldPriceValue.Value))).Append("' ")
         sb.Append("data-ks-available='").Append(EncodeAttr(item.AvailabilityText)).Append("' ")
-        sb.Append("data-ks-cart-url='").Append(EncodeAttr(item.AddToCartUrl)).Append("' ")
+        If Not PdpPricesReserved Then sb.Append("data-ks-cart-url='").Append(EncodeAttr(item.AddToCartUrl)).Append("' ")
         sb.Append("data-ks-description='").Append(EncodeAttr(ThemeManager.CompactText(descriptionText, 140))).Append("'")
         Return sb.ToString()
     End Function
@@ -1877,9 +1888,9 @@ Partial Class articolo
 
         ' Prezzo nel riquadro di acquisto (unico punto in cui il prezzo e mostrato in alto)
         litPriceHtml2.Text = BuildPriceHtml(price.CurrentPrice, price.OldPrice, price.IsPromo)
-        litPriceDisplayLabel.Text = _priceDisplayContext.DisplayLabel
+        litPriceDisplayLabel.Text = If(PdpPricesReserved, String.Empty, _priceDisplayContext.DisplayLabel)
         litPriceInfo.Text = BuildPriceText(price.CurrentPrice)
-        litIvaInfo.Text = Server.HtmlEncode(price.IvaLabel)
+        litIvaInfo.Text = If(PdpPricesReserved, String.Empty, Server.HtmlEncode(price.IvaLabel))
         BindCommercialProductInfo(row)
 
         ' Riga dell'offerta sotto il prezzo: risparmio e percentuale sono la differenza fra i due prezzi stampati (regola unica dello sconto
@@ -2128,6 +2139,10 @@ Partial Class articolo
         End If
 
         If shippingInfo.IsFreeShipping Then Return
+        If PdpPricesReserved Then
+            phShippingRatesFallback.Visible = True
+            Return
+        End If
 
         Dim rates As New List(Of ProductShippingRate)()
         If showWeight Then
@@ -2319,6 +2334,10 @@ Partial Class articolo
         phWarrantyDetails.Visible = Not String.IsNullOrWhiteSpace(warrantyDetails)
         litWarrantyDetails.Text = If(phWarrantyDetails.Visible, warrantyDetails, String.Empty)
 
+        If PdpPricesReserved Then
+            litOfficialListPrice.Text = String.Empty
+            Return
+        End If
         Dim officialPrice As Nullable(Of Decimal) = ResolveOfficialListPrice(row)
         litOfficialListPrice.Text = If(officialPrice.HasValue AndAlso officialPrice.Value > 0D,
                                        FormatMoney(officialPrice.Value),
@@ -2553,7 +2572,9 @@ Partial Class articolo
 
             ' Machine-readable offers are anonymous, on the public tenant listino.
             ' Never publish the visitor's account price, exemption or private offer.
-            Dim publicPromotion As ProductPromotionEligibilityResult = GetPublicPromotionOnce(row, tenant)
+            ' SITE-HIDDEN-PRICES-1A: la scelta e dell'azienda, non del visitatore: con i prezzi riservati l'articolo si descrive senza offerta, anche a chi e entrato.
+            Dim priceReserved As Boolean = KeepStorePriceVisibility.HiddenForCompany(tenant.CompanyId)
+            Dim publicPromotion As ProductPromotionEligibilityResult = If(priceReserved, Nothing, GetPublicPromotionOnce(row, tenant))
             Dim publicResolved As Boolean = (publicPromotion IsNot Nothing AndAlso
                 publicPromotion.Status = ProductPromotionEligibilityLoadStatus.Success)
             Dim publicGross As Nullable(Of Decimal) = Nothing
@@ -2590,6 +2611,7 @@ Partial Class articolo
                 .CurrencyCode = "EUR",
                 .IsAvailable = _pdpStructuredAvailability.IsAvailable,
                 .PriceValidUntil = validUntil,
+                .PriceReserved = priceReserved,
                 .CommercialResolutionSucceeded = publicResolved
             }
 
@@ -2707,7 +2729,7 @@ Partial Class articolo
 
     Private Function BuildPriceHtml(prezzo As Nullable(Of Decimal), prezzoOld As Nullable(Of Decimal), inOfferta As Boolean) As String
         If Not prezzo.HasValue OrElse prezzo.Value <= 0D Then
-            Return "<span class=""new-price price-text fw-medium mb-0 " & StorefrontPriceState.AskClass & """>" & UiPriceFormatter.PriceOnRequestText & "</span>"
+            Return "<span class=""new-price price-text fw-medium mb-0 " & StorefrontPriceState.AskClass & If(PdpPricesReserved, " ks-price-reserved", String.Empty) & """>" & Server.HtmlEncode(UiPriceFormatter.MissingPriceText(_priceDisplayContext)) & "</span>"
         End If
 
         Dim priceText As String = FormatMoney(prezzo.Value)
@@ -2725,7 +2747,7 @@ Partial Class articolo
         If prezzo.HasValue AndAlso prezzo.Value > 0D Then
             Return Server.HtmlEncode(FormatMoney(prezzo.Value))
         End If
-        Return "Prezzo su richiesta"
+        Return Server.HtmlEncode(UiPriceFormatter.MissingPriceText(_priceDisplayContext))
     End Function
 
     ' Una riga per richiesta: il risultato resta in un campo della pagina e vale per la riga e il tenant della PRIMA chiamata (LoadPage lavora su una sola riga).
@@ -2746,6 +2768,10 @@ Partial Class articolo
             If row Is Nothing OrElse _id <= 0 Then Return
             Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
             If tenant Is Nothing Then Return
+            If KeepStorePriceVisibility.HiddenForCompany(tenant.CompanyId) Then
+                KeepStoreMetaPixel.DepositViewContentWithoutPrice(HttpContext.Current.Items, _id)
+                Return
+            End If
             Dim publicPromotion As ProductPromotionEligibilityResult = GetPublicPromotionOnce(row, tenant)
             If publicPromotion Is Nothing OrElse publicPromotion.Status <> ProductPromotionEligibilityLoadStatus.Success Then Return
             KeepStoreMetaPixel.DepositViewContent(HttpContext.Current.Items, _id, publicPromotion.EffectivePriceGross)
@@ -2803,6 +2829,7 @@ Partial Class articolo
             ProductPromotionEligibilityResolver.CreateContext(HttpContext.Current, GetCurrentAziendaId(), _listino)
         Dim netValue As Decimal = baseNet.GetValueOrDefault(0D)
         Dim grossValue As Decimal = baseGross.GetValueOrDefault(0D)
+        If PdpPricesReserved Then Return ProductPromotionDisplayHelper.BuildWithoutOffers(netValue, grossValue, _priceDisplayContext.IsVatExcluded)
         Dim cacheKey As String = articleId.ToString(CultureInfo.InvariantCulture) & ":" &
                                  tcId.ToString(CultureInfo.InvariantCulture) & ":" &
                                  context.CacheKey & ":" &
@@ -3173,6 +3200,25 @@ Partial Class articolo
     Protected ReadOnly Property PdpBuyUnavailable As Boolean
         Get
             Return _pdpStructuredAvailability IsNot Nothing AndAlso _pdpStructuredAvailability.AvailableQty < 1D
+        End Get
+    End Property
+
+    ' SITE-HIDDEN-PRICES-1A: questo visitatore vede l'articolo ma non i prezzi: al posto di «Acquista» c'e «Accedi o registrati», con ritorno a questa scheda.
+    Protected ReadOnly Property PdpPricesReserved As Boolean
+        Get
+            Return _priceDisplayContext IsNot Nothing AndAlso _priceDisplayContext.PricesHidden
+        End Get
+    End Property
+
+    Protected ReadOnly Property PdpLoginUrl As String
+        Get
+            Return EncodeAttr(KeepStorePriceVisibility.LoginUrlForArticle(HttpContext.Current, _id, _tcid))
+        End Get
+    End Property
+
+    Protected ReadOnly Property PdpCardIcon As String
+        Get
+            Return If(PdpPricesReserved, "icon-user", "icon-cart-2")
         End Get
     End Property
 

@@ -123,6 +123,11 @@ Public Module ProductPromotionDisplayHelper
         Return BuildFromEligibility(eligibility, baseNetPrice, baseGrossPrice, useNetPrices)
     End Function
 
+    ' SITE-HIDDEN-PRICES-1A: a chi non puo vedere i prezzi nessuna offerta. Non e un errore: lo stato resta "risolto, senza offerte".
+    Public Function BuildWithoutOffers(ByVal baseNetPrice As Decimal, ByVal baseGrossPrice As Decimal, ByVal useNetPrices As Boolean) As ProductPromotionDisplayModel
+        Return BuildFromEligibility(New ProductPromotionEligibilityResult() With {.BasePriceNet = baseNetPrice, .BasePriceGross = baseGrossPrice}, baseNetPrice, baseGrossPrice, useNetPrices)
+    End Function
+
     Private Function BuildFromEligibility(ByVal eligibility As ProductPromotionEligibilityResult,
                                           ByVal baseNetPrice As Decimal,
                                           ByVal baseGrossPrice As Decimal,

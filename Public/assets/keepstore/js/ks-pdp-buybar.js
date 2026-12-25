@@ -27,6 +27,8 @@
     if (!box) { return { price: '', note: '' }; }
     var price = box.querySelector('.new-price') || box.querySelector('.price-text');
     var note = box.querySelector('.price-text + p.body-text-3');
+    // prezzo riservato a chi e entrato: la barra porta solo il pulsante di accesso
+    if (price && price.classList.contains('ks-price-reserved')) { return { price: '', note: '' }; }
     return { price: clean(price), note: clean(note) };
   }
 

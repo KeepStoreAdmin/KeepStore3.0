@@ -914,6 +914,13 @@ Public NotInheritable Class KeepStoreFeedService
         Catch
         End Try
 
+        ' SITE-HIDDEN-PRICES-1A: l'azienda mostra i prezzi solo dopo l'accesso: il catalogo e fermo, anche il file gia pronto e l'anteprima.
+        If KeepStorePriceVisibility.HiddenForCompany(cfg.CompanyId) Then
+            RemoveFeedFiles(cfg)
+            Plain(context, 404, "Feed non disponibile")
+            Return
+        End If
+
         Dim preview As Boolean = String.Equals(context.Request.Unvalidated.QueryString("anteprima"), "1", StringComparison.Ordinal)
         Dim path As String = FinalPath(cfg)
         If Not isHead Then

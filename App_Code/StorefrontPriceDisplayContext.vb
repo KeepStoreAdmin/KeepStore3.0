@@ -19,6 +19,7 @@ Public NotInheritable Class StorefrontPriceDisplayContext
     Private ReadOnly _exemptionId As Integer
     Private ReadOnly _exemptionDescription As String
     Private ReadOnly _reverseChargeEnabled As Boolean
+    Private ReadOnly _hiddenPriceText As String
 
     Public Sub New(ByVal companyId As Integer,
                    ByVal priceListId As Integer,
@@ -27,7 +28,8 @@ Public NotInheritable Class StorefrontPriceDisplayContext
                    ByVal vatOverride As Nullable(Of Decimal),
                    ByVal exemptionId As Integer,
                    ByVal exemptionDescription As String,
-                   ByVal reverseChargeEnabled As Boolean)
+                   ByVal reverseChargeEnabled As Boolean,
+                   Optional ByVal companyHiddenPriceText As String = Nothing)
         If companyId <= 0 Then Throw New ArgumentOutOfRangeException("companyId")
         If priceListId <= 0 Then Throw New ArgumentOutOfRangeException("priceListId")
         If displayMode <> StorefrontVatDisplayMode.VatExcluded AndAlso
@@ -45,6 +47,7 @@ Public NotInheritable Class StorefrontPriceDisplayContext
         _exemptionId = If(isAuthenticated, exemptionId, -1)
         _exemptionDescription = If(isAuthenticated, If(exemptionDescription, String.Empty), String.Empty)
         _reverseChargeEnabled = isAuthenticated AndAlso reverseChargeEnabled
+        _hiddenPriceText = If(isAuthenticated, Nothing, companyHiddenPriceText)
     End Sub
 
     Public ReadOnly Property CompanyId As Integer
@@ -113,10 +116,31 @@ Public NotInheritable Class StorefrontPriceDisplayContext
         End Get
     End Property
 
+    ' SITE-HIDDEN-PRICES-1A: l'azienda mostra i prezzi solo dopo l'accesso e chi guarda non e entrato. SelectPrice allora non da nessun prezzo.
+    Public ReadOnly Property PricesHidden As Boolean
+        Get
+            Return _hiddenPriceText IsNot Nothing
+        End Get
+    End Property
+
+    ' Testo semplice scelto dall'azienda: va codificato da chi lo scrive in pagina.
+    Public ReadOnly Property HiddenPriceText As String
+        Get
+            Return If(_hiddenPriceText, String.Empty)
+        End Get
+    End Property
+
     ' A missing/non-positive selected product price stays unavailable. Never
     ' substitute the opposite VAT mode or reconstruct gross from an override.
     Public Function SelectPrice(ByVal netValue As Nullable(Of Decimal),
                                 ByVal grossValue As Nullable(Of Decimal)) As Nullable(Of Decimal)
+        If PricesHidden Then Return Nothing
+        Return SelectInternalPrice(netValue, grossValue)
+    End Function
+
+    ' Solo per i controlli interni (per esempio la verifica del prezzo letto dalla query): il valore non deve mai uscire nella risposta.
+    Public Function SelectInternalPrice(ByVal netValue As Nullable(Of Decimal),
+                                        ByVal grossValue As Nullable(Of Decimal)) As Nullable(Of Decimal)
         Dim selected As Nullable(Of Decimal) = If(IsVatIncluded, grossValue, netValue)
         If Not selected.HasValue OrElse selected.Value <= 0D Then Return Nothing
         Return selected

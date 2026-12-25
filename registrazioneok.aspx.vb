@@ -3,6 +3,7 @@ Partial Class registrazioneok
     Inherits System.Web.UI.Page
 
     Private _isCouponConfirmation As Boolean
+    Private _returnsToLogin As Boolean
     Private _confirmationTargetUrl As String = "Default.aspx"
     ' SITE-SALES-MODE-1A: il negozio abilita agli ordini dopo aver visto la registrazione. Si dice una volta, con il tempo di leggerlo.
     Protected AwaitingApproval As Boolean = False
@@ -21,13 +22,13 @@ Partial Class registrazioneok
 
     Protected ReadOnly Property ConfirmationActionText As String
         Get
-            Return If(_isCouponConfirmation, "Vai al login", "Vai allo shop")
+            Return If(_isCouponConfirmation OrElse _returnsToLogin, "Vai al login", "Vai allo shop")
         End Get
     End Property
 
     Protected ReadOnly Property ConfirmationRedirectMessage As String
         Get
-            Return If(_isCouponConfirmation,
+            Return If(_isCouponConfirmation OrElse _returnsToLogin,
                       "Tra pochi secondi verrai reindirizzato al login per accedere.",
                       "Tra pochi secondi verrai reindirizzato allo shop.")
         End Get
@@ -54,6 +55,13 @@ Partial Class registrazioneok
             _confirmationTargetUrl = PostLoginReturnUrlPolicy.BuildLoginUrl(Context, safeReturnUrl)
         Else
             _confirmationTargetUrl = ResolveUrl("~/Default.aspx")
+            ' SITE-HIDDEN-PRICES-1A: prezzi visibili solo dopo l'accesso: si torna ad accedere, e poi all'articolo da cui si era partiti.
+            If KeepStorePriceVisibility.HiddenForVisitor(Context) Then
+                _returnsToLogin = True
+                Dim wantedValues() As String = Request.QueryString.GetValues("redirect")
+                Dim wanted As String = If(wantedValues IsNot Nothing AndAlso wantedValues.Length = 1, wantedValues(0), String.Empty)
+                _confirmationTargetUrl = PostLoginReturnUrlPolicy.BuildLoginUrl(Context, wanted)
+            End If
         End If
     End Sub
 

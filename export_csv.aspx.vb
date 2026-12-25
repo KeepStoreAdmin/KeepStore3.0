@@ -219,6 +219,11 @@ Partial Class export
 
             Nome = row("descrizione").ToString.Replace(" ", "")
             Dominio = row("Azienda")
+            ' SITE-HIDDEN-PRICES-1A: l'azienda mostra i prezzi solo dopo l'accesso: il catalogo coi prezzi non si consegna.
+            If KeepStorePriceVisibility.HiddenForDomain(Dominio) Then
+                KeepStorePriceVisibility.WriteCatalogUnavailable(Response)
+                Return
+            End If
             ' FEED-DESCRIPTION-IMAGES-1A: base assoluta delle icone si/no delle descrizioni (stessa costruzione delle immagini dei prodotti).
             IconeBase = KeepStoreFeedEngine.IconSiteBase(Dominio, VirtualPathUtility.ToAbsolute("~/"))
             Listino = row("nlistino")

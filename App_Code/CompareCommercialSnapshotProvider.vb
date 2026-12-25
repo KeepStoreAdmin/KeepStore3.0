@@ -320,7 +320,8 @@ Public NotInheritable Class CompareCommercialSnapshotProvider
             If promotion Is Nothing OrElse promotion.Status <> ProductPromotionEligibilityLoadStatus.Success Then
                 Return New CompareCommercialSnapshotItem(key, CompareCommercialFailure.TechnicalError)
             End If
-            Dim price As Nullable(Of Decimal) = priceContext.SelectPrice(promotion.EffectivePriceNet, promotion.EffectivePriceGross)
+            ' Prezzo interno per il controllo: se e riservato a chi e entrato, BuildPayload non lo scrive nella risposta.
+            Dim price As Nullable(Of Decimal) = priceContext.SelectInternalPrice(promotion.EffectivePriceNet, promotion.EffectivePriceGross)
             If Not price.HasValue Then Return New CompareCommercialSnapshotItem(key, CompareCommercialFailure.InvalidCommercialData)
             ' The authoritative view already normalizes these three stock facts
             ' to zero. A residual NULL cannot certify their availability semantics.

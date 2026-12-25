@@ -236,7 +236,7 @@
                                 <asp:Label ID="lblLinee" runat="server" Text="" Visible="false" />
                                 <asp:Label ID="lblCatalogSummary" runat="server" Text="Sfoglia il catalogo" />
                             </p>
-                            <a class="tf-btn btn-line ks-catalog-guide-link" href="<%= Server.HtmlEncode(CatalogShoppingGuideUrl) %>">Guida agli acquisti</a>
+                            <% If Not CatalogPricesReserved Then %><a class="tf-btn btn-line ks-catalog-guide-link" href="<%= Server.HtmlEncode(CatalogShoppingGuideUrl) %>">Guida agli acquisti</a><% End If %>
                         </div>
 
                         <div class="tf-control-view flat-title-tab-product flex-wrap">
@@ -301,9 +301,11 @@
                                     </button>
                                     <div id="ksCatalogSortMenu" class="dropdown-menu ks-sort-menu" role="listbox" aria-label="Criterio di ordinamento">
                                         <button type="button" class="ks-sort-option" role="option" aria-selected="true" data-ks-sort-value="" data-ks-sort-icon="icon-sort"><i class="icon-sort" aria-hidden="true"></i><span>Consigliati</span></button>
+                                        <% If Not CatalogPricesReserved Then %>
                                         <button type="button" class="ks-sort-option" role="option" aria-selected="false" data-ks-sort-value="P_basso" data-ks-sort-icon="icon-money-bag"><i class="icon-money-bag" aria-hidden="true"></i><span>Prezzo crescente</span></button>
                                         <button type="button" class="ks-sort-option" role="option" aria-selected="false" data-ks-sort-value="P_alto" data-ks-sort-icon="icon-money-bag"><i class="icon-money-bag" aria-hidden="true"></i><span>Prezzo decrescente</span></button>
                                         <button type="button" class="ks-sort-option" role="option" aria-selected="false" data-ks-sort-value="P_offerta" data-ks-sort-icon="icon-fire"><i class="icon-fire" aria-hidden="true"></i><span>Offerte</span></button>
+                                        <% End If %>
                                         <button type="button" class="ks-sort-option" role="option" aria-selected="false" data-ks-sort-value="P_disponibilita" data-ks-sort-icon="icon-check"><i class="icon-check" aria-hidden="true"></i><span>Disponibilità</span></button>
                                         <button type="button" class="ks-sort-option" role="option" aria-selected="false" data-ks-sort-value="P_recenti" data-ks-sort-icon="icon-clock"><i class="icon-clock" aria-hidden="true"></i><span>Inseriti di recente</span></button>
                                         <button type="button" class="ks-sort-option" role="option" aria-selected="false" data-ks-sort-value="P_popolarita" data-ks-sort-icon="icon-star"><i class="icon-star" aria-hidden="true"></i><span>Più visualizzati</span></button>
@@ -436,14 +438,20 @@
                                                 </li>
                                             </ul>
 
+                                            <asp:PlaceHolder runat="server" Visible='<%# Not CatalogPricesReserved %>'>
                                             <div class='<%# CatalogQuantityBoxCss(Container.DataItem) %>' <%# CatalogQuantityBoxAttributes(Container.DataItem) %>>
                                                 <asp:CheckBox ID="CheckBox_SelezioneMultipla" runat="server" CssClass="form-check-input" />
                                                 <asp:TextBox ID="tbQuantita" runat="server" CssClass='<%# CatalogQuantityInputCss(Container.DataItem) %>' Text='<%# CatalogQuantityInputValue(Container.DataItem) %>' Width="70" data-ks-existing-cart-qty='<%# CatalogQuantityInputExistingQty(Container.DataItem) %>' />
                                             </div>
+                                            </asp:PlaceHolder>
                                         </div>
                                     </div>
 
                                     <div class="card-product-btn">
+                                        <asp:PlaceHolder runat="server" Visible='<%# CatalogPricesReserved %>'>
+                                        <a href='<%# CatalogLoginUrl(Container.DataItem) %>' rel="nofollow" class="tf-btn btn-line w-100 ks-card-login"><span>Accedi o registrati</span></a>
+                                        </asp:PlaceHolder>
+                                        <asp:PlaceHolder runat="server" Visible='<%# Not CatalogPricesReserved %>'>
                                         <button type="submit" <%# CatalogNativeCartButtonAttributes(Container.DataItem) %>
                                             class="tf-btn btn-line w-100 js-ks-cart-link"
                                             aria-label="Aggiungi al carrello"
@@ -451,6 +459,7 @@
                                             <span>Aggiungi al carrello</span>
                                             <i class="icon-cart-2"></i>
                                         </button>
+                                        </asp:PlaceHolder>
                                         <div class="box-btn">
                                             <a href='<%# CatalogProductUrl(Container.DataItem) %>' class="tf-btn-icon style-2 type-black" aria-label="Apri dettagli prodotto">
                                                 <i class="icon-view"></i>
@@ -472,7 +481,7 @@
                                     <div class="mt-4 d-flex flex-wrap gap-2 justify-content-center">
                                         <a class="tf-btn btn-fill" href="<%= Server.HtmlEncode(ClearCatalogFiltersUrl) %>">Reset filtri</a>
                                         <a class="tf-btn btn-line" href="articoli.aspx">Vai al catalogo</a>
-                                        <a class="tf-btn btn-line ks-catalog-guide-link" href="<%= Server.HtmlEncode(CatalogShoppingGuideUrl) %>">Aiutami a trovare il prodotto</a>
+                                        <% If Not CatalogPricesReserved Then %><a class="tf-btn btn-line ks-catalog-guide-link" href="<%= Server.HtmlEncode(CatalogShoppingGuideUrl) %>">Aiutami a trovare il prodotto</a><% End If %>
                                     </div>
                                     <div class="mt-3 d-flex flex-wrap gap-2 justify-content-center">
                                         <asp:Literal ID="litEmptySearchLinks" runat="server" />
@@ -545,12 +554,12 @@
                                                     </a>
                                                     <ul class="list-product-btn top-0 end-0">
                                                         <li>
-                                                            <asp:PlaceHolder runat="server" Visible='<%# CatalogChooses(Container.DataItem) %>'>
-                                                            <a href='<%# CatalogProductUrl(Container.DataItem) %>' class="box-icon btn-icon-action hover-tooltip tooltip-left ks-card-choose-variant" aria-label='<%# "Scegli taglia e colore: " & Server.HtmlEncode(UiData.Str(Container.DataItem, "Descrizione1")) %>'>
-                                                                <span class="icon icon-cart2"></span><span class="tooltip">Scegli taglia e colore</span>
+                                                            <asp:PlaceHolder runat="server" Visible='<%# CatalogBuyLinks(Container.DataItem) %>'>
+                                                            <a href='<%# CatalogBuyLinkUrl(Container.DataItem) %>' class="box-icon btn-icon-action hover-tooltip tooltip-left ks-card-choose-variant" aria-label='<%# CatalogBuyLinkText & ": " & Server.HtmlEncode(UiData.Str(Container.DataItem, "Descrizione1")) %>'>
+                                                                <span class="icon icon-cart2"></span><span class="tooltip"><%# CatalogBuyLinkText %></span>
                                                             </a>
                                                             </asp:PlaceHolder>
-                                                            <asp:PlaceHolder runat="server" Visible='<%# Not CatalogChooses(Container.DataItem) %>'>
+                                                            <asp:PlaceHolder runat="server" Visible='<%# Not CatalogBuyLinks(Container.DataItem) %>'>
                                                             <button type="submit" <%# CatalogNativeCartButtonAttributes(Container.DataItem) %>
                                                                 class='<%# CatalogBuyButtonClass(Container.DataItem, "box-icon add-to-cart btn-icon-action hover-tooltip tooltip-left js-ks-cart-link") %>'
                                                                 aria-label='<%# CatalogBuyButtonLabel(Container.DataItem, "Aggiungi al carrello") %>' <%# RecentCatalogActionDataAttributes(Container.DataItem) %>>
@@ -574,12 +583,12 @@
                                                     <div class="price-wrap fw-medium mt-1"><%# RecentCatalogPriceHtml(Container.DataItem) %></div>
                                                     <%# RecentCatalogPromoDetailsHtml(Container.DataItem) %>
                                                     <%# CatalogAvailabilityHtml(Container.DataItem) %>
-                                                    <asp:PlaceHolder runat="server" Visible='<%# CatalogChooses(Container.DataItem) %>'>
-                                                    <a href='<%# CatalogProductUrl(Container.DataItem) %>' class="tf-btn text-white w-100 d-lg-none ks-mobile-card-buy-cta ks-home-buy-cta ks-card-choose-variant" aria-label='<%# "Scegli taglia e colore: " & Server.HtmlEncode(UiData.Str(Container.DataItem, "Descrizione1")) %>'>
-                                                        <span class="ks-home-buy-cta__text">Scegli taglia e colore</span>
+                                                    <asp:PlaceHolder runat="server" Visible='<%# CatalogBuyLinks(Container.DataItem) %>'>
+                                                    <a href='<%# CatalogBuyLinkUrl(Container.DataItem) %>' class="tf-btn text-white w-100 d-lg-none ks-mobile-card-buy-cta ks-home-buy-cta ks-card-choose-variant" aria-label='<%# CatalogBuyLinkText & ": " & Server.HtmlEncode(UiData.Str(Container.DataItem, "Descrizione1")) %>'>
+                                                        <span class="ks-home-buy-cta__text"><%# CatalogBuyLinkText %></span>
                                                     </a>
                                                     </asp:PlaceHolder>
-                                                    <asp:PlaceHolder runat="server" Visible='<%# Not CatalogChooses(Container.DataItem) %>'>
+                                                    <asp:PlaceHolder runat="server" Visible='<%# Not CatalogBuyLinks(Container.DataItem) %>'>
                                                     <button type="submit" <%# CatalogNativeCartButtonAttributes(Container.DataItem) %>
                                                         class='<%# CatalogBuyButtonClass(Container.DataItem, "tf-btn text-white w-100 d-lg-none ks-mobile-card-buy-cta ks-home-buy-cta js-ks-cart-link") %>'
                                                         aria-label='<%# CatalogBuyButtonLabel(Container.DataItem, "Acquista: aggiungi al carrello") %>' <%# RecentCatalogActionDataAttributes(Container.DataItem) %>>
@@ -634,6 +643,6 @@
     <script src="<%= ThemeManager.Asset("js/catalog-ui.js") %>?v=20261224-filters-panel-counts-1a"></script>
     <script src="<%= ThemeManager.Asset("js/catalog-product-flow.js") %>?v=20261225-qty-comma-1a"></script>
     <script src="<%= ThemeManager.Asset("js/catalog-live.js") %>?v=20261225-catalog-load-guard-1a"></script>
-    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261225-qty-comma-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261225-hidden-prices-1a"></script>
     <script src="<%= ThemeManager.Asset("js/keepstore-recently-viewed.js") %>?v=20261206-carousel-keys1a"></script>
 </asp:Content>

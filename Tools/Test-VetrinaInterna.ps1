@@ -149,8 +149,10 @@ function Test-Rules([string]$src) {
     if ($km.Invoke($null, [object[]]@($null, $null))) { $fails.Add('U18 entrambe assenti') }
     if ($km.Invoke($null, [object[]]@($k1.Substring(2), $k1.Substring(2)))) { $fails.Add('U19 lunghezza sbagliata') }
     $alCases = @(@('U20 assente = pubblico', 0, 1, $null, $k1, 1), @('U21 pubblico con chiave sbagliata', 1, 1, $k2, $k1, 1), @('U22 riservato senza chiave', 2, 1, $null, $k1, 0),
-        @('U23 riservato chiave sbagliata', 2, 1, $k2, $k1, 0), @('U24 riservato chiave giusta', 2, 1, $k1, $k1, 2), @('U25 riservato senza chiave in archivio', 2, 1, $k1, $null, 0), @('U26 non valido', -1, 1, $k1, $k1, 0), @('U27 pubblico sconosciuto', 0, 0, $k1, $k1, 0))
-    foreach ($k in $alCases) { $v = $al.Invoke($null, [object[]]@($k[1], $k[2], $k[3], $k[4])); if ($v -ne $k[5]) { $fails.Add($k[0] + ' = ' + $v) } }
+        @('U23 riservato chiave sbagliata', 2, 1, $k2, $k1, 0), @('U24 riservato chiave giusta', 2, 1, $k1, $k1, 2), @('U25 riservato senza chiave in archivio', 2, 1, $k1, $null, 0), @('U26 non valido', -1, 1, $k1, $k1, 0), @('U27 pubblico sconosciuto', 0, 0, $k1, $k1, 0),
+        @('U28 dopo accesso, pubblico senza chiave', 0, 1, $null, $k1, 0, $true), @('U29 dopo accesso, pubblico chiave sbagliata', 1, 1, $k2, $k1, 0, $true),
+        @('U30 dopo accesso, pubblico chiave giusta', 1, 1, $k1, $k1, 1, $true), @('U31 dopo accesso, riservato chiave giusta', 2, 1, $k1, $k1, 2, $true))
+    foreach ($k in $alCases) { $v = $al.Invoke($null, [object[]]@($k[1], $k[2], $k[3], $k[4], ($k.Count -gt 6))); if ($v -ne $k[5]) { $fails.Add($k[0] + ' = ' + $v) } }
     $pc = $t.GetMethod('PriceCents'); $pt = $t.GetMethod('PriceText'); $bf = $t.GetMethod('BollinoFileName'); $eur = [string][char]0x20AC
     $pcCases = @(@('U30 12,99', [decimal]12.99, 1299), @('U31 0,05', [decimal]0.05, 5), @('U32 mezzo centesimo in su', [decimal]1.005, 101), @('U33 99999,99', [decimal]99999.99, 9999999), @('U34 zero', [decimal]0, 0), @('U35 nullo', [DBNull]::Value, 0), @('U36 negativo', [decimal]-3, 0), @('U37 double', [double]8.9, 890), @('U38 0,004', [decimal]0.004, 0), @('U39 testo', 'abc', 0))
     foreach ($k in $pcCases) { $v = $pc.Invoke($null, [object[]]@(,$k[1])); if ($v -ne $k[2]) { $fails.Add($k[0] + ' = ' + $v) } }
@@ -173,7 +175,8 @@ if ($ruleFails.Count -gt 0) { foreach ($x in $ruleFails) { Write-Host ('  FAIL '
 if (-not $SkipMutants -and $ruleFails.Count -eq 0) {
     $ruleMutants = @(
         @{ Id = 'MR1_MATCH_ALWAYS'; Old = 'Return diff = 0'; New = 'Return True' },
-        @{ Id = 'MR2_KEY_IGNORED'; Old = 'If KeysMatch(keyGiven, keyStored) Then Return requested'; New = 'Return requested' },
+        @{ Id = 'MR2_KEY_IGNORED'; Old = 'If KeysMatch(keyGiven, keyStored) Then Return effective'; New = 'Return effective' },
+        @{ Id = 'MR7_PUBLIC_WITHOUT_KEY'; Old = ' AndAlso Not keyRequired Then'; New = ' Then' },
         @{ Id = 'MR3_SIGN_ALLOWED'; Old = 'NumberStyles.None'; New = 'NumberStyles.Integer' },
         @{ Id = 'MR4_BANKER'; Old = 'MidpointRounding.AwayFromZero'; New = 'MidpointRounding.ToEven' },
         @{ Id = 'MR5_SLASH_ALLOWED'; Old = 'If ch = "/"c OrElse '; New = 'If ' },

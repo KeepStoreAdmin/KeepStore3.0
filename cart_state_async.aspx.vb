@@ -14,6 +14,7 @@ Partial Class CartStateAsync
     Private _miniCart As Control
     Private _snapshot As CartStateSnapshotProvider
     Private _cart As CartAuthoritativeReadModel
+    Private _reservedVisitor As Boolean
 
     Protected Overrides Sub OnPreInit(ByVal e As EventArgs)
         KeepStoreSecurity.AddSecurityHeaders(Response)
@@ -49,11 +50,14 @@ Partial Class CartStateAsync
         End If
 
         _cart = CartAuthoritativeReadModel.GetCurrent(HttpContext.Current)
-        If Not _cart.HasOwner Then
+        ' SITE-HIDDEN-PRICES-1A: visitatore senza carrello perche i prezzi si vedono dopo l'accesso: carrello vuoto e valido
+        ' (un rifiuto farebbe ricaricare la pagina a ogni controllo).
+        _reservedVisitor = Not _cart.HasOwner AndAlso KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current)
+        If Not _cart.HasOwner AndAlso Not _reservedVisitor Then
             _statusCode = 403
             Return
         End If
-        If Not _cart.LoadSucceeded Then
+        If Not _reservedVisitor AndAlso Not _cart.LoadSucceeded Then
             _statusCode = 503
             Return
         End If
@@ -92,7 +96,7 @@ Partial Class CartStateAsync
         Dim payload As New Dictionary(Of String, Object) From {{"ok", False}}
         If _statusCode = 200 Then
             Try
-                If _cart Is Nothing OrElse Not _cart.HasOwner OrElse Not _cart.LoadSucceeded OrElse
+                If _cart Is Nothing OrElse (Not _reservedVisitor AndAlso (Not _cart.HasOwner OrElse Not _cart.LoadSucceeded)) OrElse
                    _snapshot Is Nothing OrElse _miniCart Is Nothing Then Throw New InvalidOperationException("Cart state unavailable")
 
                 Dim items As New List(Of Dictionary(Of String, Object))()

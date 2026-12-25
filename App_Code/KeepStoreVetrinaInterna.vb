@@ -42,10 +42,12 @@ Public NotInheritable Class KeepStoreVetrinaInterna
     End Function
 
     ' Listino da mostrare: il pubblico se n e assente o uguale; un altro solo con la chiave giusta; 0 = niente (pagina vuota, 404).
-    Public Shared Function AllowedPriceList(ByVal requested As Integer, ByVal publicPriceListId As Integer, ByVal keyGiven As String, ByVal keyStored As String) As Integer
+    ' keyRequired (SITE-HIDDEN-PRICES-1A): l'azienda mostra i prezzi solo dopo l'accesso, quindi la chiave serve anche per il listino pubblico.
+    Public Shared Function AllowedPriceList(ByVal requested As Integer, ByVal publicPriceListId As Integer, ByVal keyGiven As String, ByVal keyStored As String, Optional ByVal keyRequired As Boolean = False) As Integer
         If publicPriceListId <= 0 OrElse requested < 0 Then Return 0
-        If requested = 0 OrElse requested = publicPriceListId Then Return publicPriceListId
-        If KeysMatch(keyGiven, keyStored) Then Return requested
+        Dim effective As Integer = If(requested = 0, publicPriceListId, requested)
+        If effective = publicPriceListId AndAlso Not keyRequired Then Return publicPriceListId
+        If KeysMatch(keyGiven, keyStored) Then Return effective
         Return 0
     End Function
 

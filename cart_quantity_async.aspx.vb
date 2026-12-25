@@ -60,6 +60,11 @@ Partial Class CartQuantityAsync
             Reject(403, "csrf_invalid", "Sessione non valida. Aggiorna la pagina e riprova.")
             Return
         End If
+        ' SITE-HIDDEN-PRICES-1A: con i prezzi visibili solo dopo l'accesso il visitatore non ha carrello.
+        If KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then
+            Reject(403, "login_required", "Accedi per usare il carrello.")
+            Return
+        End If
         If Not HasOnlyExpectedFormFields() Then
             Reject(400, "bad_request", "Richiesta carrello non valida.")
             Return

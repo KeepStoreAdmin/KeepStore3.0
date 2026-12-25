@@ -6,8 +6,8 @@ Richieste del PO del 25/12/2026: il colore del sito e le regole per privati (B2C
 | --- | --- | --- | --- |
 | `ColoreAccento` | `varchar(7)` | NULL | colore del negozio, cancelletto e sei cifre. NULL = non scelto |
 | `VenditaA` | `tinyint` | NULL | 1 solo privati, 2 privati e aziende, 3 solo aziende. NULL = come sempre: si registrano tutti, senza controlli nuovi |
-| `PrezziSoloDopoAccesso` | `tinyint(1)`, non NULL | 0 | 1 = prezzi solo dopo l'accesso. Lo usa la consegna successiva del sito |
-| `TestoPrezziNascosti` | `varchar(200)` | NULL | scritta al posto del prezzo. Lo usa la consegna successiva del sito |
+| `PrezziSoloDopoAccesso` | `tinyint(1)`, non NULL | 0 | 1 = prezzi solo dopo l'accesso. Lo usa SITE-HIDDEN-PRICES-1A |
+| `TestoPrezziNascosti` | `varchar(200)` | NULL | scritta al posto del prezzo. Lo usa SITE-HIDDEN-PRICES-1A |
 | `ListinoNuovaAzienda` | `int` | NULL | listino di chi si registra come azienda o Pubblica Amministrazione. NULL = `aziende.ListinoUser` |
 | `IvaNuovaAzienda` | `tinyint` | NULL | 1 prezzi senza IVA, 2 prezzi con IVA. NULL = `aziende.IvaTipo` |
 | `OrdinaNuovaAzienda` | `tinyint` | NULL | 1 ordina subito, 0 solo dopo il vostro si nella scheda del cliente. NULL = `aziende.CanOrder` |

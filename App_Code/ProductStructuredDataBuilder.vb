@@ -92,6 +92,8 @@ Public NotInheritable Class ProductStructuredDataInput
     Public Property IsAvailable As Nullable(Of Boolean)
     Public Property PriceValidUntil As Nullable(Of DateTime)
     Public Property CommercialResolutionSucceeded As Boolean
+    ' SITE-HIDDEN-PRICES-1A: l'azienda mostra i prezzi solo dopo l'accesso: l'articolo si descrive senza la parte Offer (ne prezzo ne disponibilita).
+    Public Property PriceReserved As Boolean
     Public Property BreadcrumbItems As IList(Of StorefrontBreadcrumbItem)
 End Class
 
@@ -105,7 +107,7 @@ Public NotInheritable Class ProductStructuredDataBuilder
 
     Public Shared Function BuildJson(ByVal input As ProductStructuredDataInput) As String
         Try
-            If input Is Nothing OrElse Not input.CommercialResolutionSucceeded Then Return String.Empty
+            If input Is Nothing OrElse Not (input.PriceReserved OrElse input.CommercialResolutionSucceeded) Then Return String.Empty
 
             Dim canonicalUri As Uri = Nothing
             Dim homeUri As Uri = Nothing
@@ -121,8 +123,9 @@ Public NotInheritable Class ProductStructuredDataBuilder
             Dim tenantName As String = NormalizePlainText(input.TenantName)
             Dim currency As String = Convert.ToString(input.CurrencyCode, CultureInfo.InvariantCulture).Trim().ToUpperInvariant()
             If String.IsNullOrEmpty(productName) OrElse String.IsNullOrEmpty(tenantName) OrElse
-               Not input.OfferPrice.HasValue OrElse input.OfferPrice.Value <= 0D OrElse
-               Not input.IsAvailable.HasValue OrElse Not CurrencyPattern.IsMatch(currency) Then
+               (Not input.PriceReserved AndAlso
+                (Not input.OfferPrice.HasValue OrElse input.OfferPrice.Value <= 0D OrElse
+                 Not input.IsAvailable.HasValue OrElse Not CurrencyPattern.IsMatch(currency))) Then
                 Return String.Empty
             End If
 
@@ -187,19 +190,21 @@ Public NotInheritable Class ProductStructuredDataBuilder
             Dim images As IList(Of String) = ValidProductImages(input.ProductImages, canonicalUri)
             If images.Count > 0 Then product("image") = New List(Of String)(images).ToArray()
 
-            Dim offer As New Dictionary(Of String, Object)()
-            offer("@type") = "Offer"
-            offer("url") = canonicalUrl
-            offer("price") = input.OfferPrice.Value.ToString("0.00", CultureInfo.InvariantCulture)
-            offer("priceCurrency") = currency
-            offer("availability") = If(input.IsAvailable.Value,
-                                         "https://schema.org/InStock",
-                                         "https://schema.org/OutOfStock")
-            offer("seller") = New Dictionary(Of String, Object) From {{"@id", orgId}}
-            If input.PriceValidUntil.HasValue Then
-                offer("priceValidUntil") = input.PriceValidUntil.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            If Not input.PriceReserved Then
+                Dim offer As New Dictionary(Of String, Object)()
+                offer("@type") = "Offer"
+                offer("url") = canonicalUrl
+                offer("price") = input.OfferPrice.Value.ToString("0.00", CultureInfo.InvariantCulture)
+                offer("priceCurrency") = currency
+                offer("availability") = If(input.IsAvailable.Value,
+                                             "https://schema.org/InStock",
+                                             "https://schema.org/OutOfStock")
+                offer("seller") = New Dictionary(Of String, Object) From {{"@id", orgId}}
+                If input.PriceValidUntil.HasValue Then
+                    offer("priceValidUntil") = input.PriceValidUntil.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                End If
+                product("offers") = offer
             End If
-            product("offers") = offer
 
             Dim breadcrumb As New Dictionary(Of String, Object)()
             breadcrumb("@type") = "BreadcrumbList"
