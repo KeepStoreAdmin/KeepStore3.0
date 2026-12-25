@@ -272,6 +272,7 @@ $siteWriters = [ordered]@{
     'Test-ExportSqlParams.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-MobileHeader.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-MobileMenu.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
+    'Test-AccessInviteSite.ps1' = @{ Args = @(); Own = 'siteFiles' }
     'Test-NewsletterConfirmation.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-PaymentLogos.ps1' = @{ Args = @('-SkipMutants'); Own = 'labOwn' }
     'Test-PdpCollapsible.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
