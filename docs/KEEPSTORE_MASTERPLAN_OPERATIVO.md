@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CART-QUANTITY-COMMA-1A — 25/12/2026 — RUNTIME (quantità con la virgola nel carrello)
+
+- **Richiesta del PO (25/12):** «Prima la virgola». Misurato: «1,5» scritto nella scheda prodotto metteva 15 pezzi nel carrello, per lo script e per il server. Livello L, PR [#1090](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1090); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** una sola lettura della quantità, `CartQuantityRule` (sole cifre, da 1 a 9999), per scheda, aggiunta, pacchetto, catalogo e carrello laterale senza script. Nella scheda un testo non valido resta scritto, il carrello non cambia e il messaggio dice che serve un numero intero; nel catalogo torna la quantità già nel carrello, o 1.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: niente troncamento di «1,5» a 1 (con 2 pezzi nel carrello ne toglieva uno), messaggio nuovo riconosciuto dalla scheda, secondo script (`product-ui.js`), limite 9999 nei pulsanti. Scartati con prova: quantità storica decimale come bloccante. Gate di certezza: PASS.
+- **Prove:** `Tools/Test-CartQuantityComma.ps1` sul LAB (richieste dirette e Edge con clic vero e Invio), 5 mutazioni prese; test collegati, precompilazione, copia pulita.
+- **Limiti:** nessun telefono vero; file non pubblicati.
+
 ## GESTIONALE-RECENSIONI-1A — 25/12/2026 — GESTIONALE (schermata «Recensioni articoli»)
 
 - **Richiesta del PO (25/12):** «Sì, parti»; bozza approvata il 25/12 col tasto in Lista articoli. Livello L; esecutore Opus 5.6 (la regola indica Fable 5.2: sostituzione annotata). PR [#1086](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1086) (documenti); gestionale `KeepStoreRepo` `master` `bb643bf`, **non rilasciato**.
