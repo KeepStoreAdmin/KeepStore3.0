@@ -9,6 +9,15 @@
 - **Limiti:** nessuna prova col programma e col database veri; «Acquisto» si basa sull'e-mail scritta dal cliente, non controllata; elenco fino a 5.000 recensioni; con Lista articoli in sola lettura il tasto «Recensioni» è spento; nome ed e-mail molto lunghi si leggono scorrendo nel campo.
 - **Da fare a parte:** il sito non registra il cliente collegato (`UtentiId` sempre 0, `articolo.aspx.vb` `GetCurrentUserId`); in Lista articoli «Elimina» resta bloccato se manca la tabella `articoli_recensioni`.
 
+## CATALOG-LOAD-GUARD-1A — 25/12/2026 — RUNTIME (il negozio resta aperto durante un'ondata di robot sul catalogo)
+
+- **Richiesta del PO (25/12):** «Sì, preparala», dopo il blocco di taikun, webaffare e pittureshabby dello stesso giorno. Livello M, PR [#1087](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1087), esecutore Opus 5.6.
+- **Fatti:** 53.376 richieste in 15 minuti, 53.285 su `articoli.aspx`, circa 97% da finti Chrome su Mac (versioni 116-146) con indirizzi a rotazione; processore al 100%, 82% di risposte 503. Il PO ha aggiunto in IIS una regola che li interrompe: dalle 18:12 siti di nuovo a 0,2-0,8 s. La regola si aggira cambiando nome.
+- **Fatto:** tetto alle pagine del catalogo elaborate insieme (`Max(6, core)`), metà dei posti riservata a chi ha già una sessione, una sola sessione mai oltre la metà. Oltre il tetto un 503 leggero, senza sessione né database, che riprova da solo e porta alla HOME; i filtri senza ricarica aspettano e riprovano una volta. HOME, scheda, carrello e ordini non sono contati. Chiavi facoltative `KeepStoreCatalogLoadGuardEnabled` e `KeepStoreCatalogLoadMax`.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Accolti: posto sempre restituito, tetto per sessione, POST senza sessione contati, attesa dei filtri, niente noindex sul 503. Scartato: cookie tecnico (la HOME dà già la sessione). Gate di certezza: PASS con limiti.
+- **Prove:** `Tools/Test-CatalogLoadGuard.ps1`: 20 regole compilate, 6 mutazioni prese, carico sul LAB. Con 32 richieste insieme e continue, HOME, carrello e catalogo di chi ha una sessione passano da circa 2-2,7 s a meno di 1 s.
+- **Limiti:** tetto per applicazione; un robot che conserva i cookie arriva al tetto totale; qualche 503 possibile a Googlebot durante un'ondata e nella prima compilazione dopo un riavvio. Aperto: con MySQL saturo l'elenco delle aziende resta vuoto e il sito risponde 421 a tutti (`StorefrontSeoTenantContext.vb`), task proprio. File non pubblicati.
+
 ## MISSING-PARAM-PAGES-1A — 25/12/2026 — RUNTIME (pagine senza parametri, quantità con decimali, indirizzo della carta)
 
 - **Richiesta del PO (25/12):** «Sì, correggili», sui quattro difetti trovati durante `BANCASELLA-PAYNOW-START-1A`. Livello L, PR [#1083](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1083); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
