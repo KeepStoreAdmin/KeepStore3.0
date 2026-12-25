@@ -71,7 +71,8 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | newsletter-conferma.aspx | conferma dell'iscrizione alla newsletter dal link dell'e-mail (pulsante, nessuna scrittura al GET); NEWSLETTER-DOUBLE-OPTIN-1A, nessuna pagina esistente faceva questo | NUOVA | NewsletterConfirmationService.vb | 2026-11-30 | tenere |
 | registrazioneok.aspx | esito registrazione | ATTIVA | registrazione.aspx.vb | 2026-10-16 | tenere |
 | remind.aspx | richiesta recupero password | ATTIVA | login.aspx, resetpassword | 2026-11-22 | tenere |
-| resetpassword.aspx | reimposta password con codice | ATTIVA | PasswordResetTokenService.vb | 2026-06-16 | tenere |
+| resetpassword.aspx | reimposta password con codice; anche scelta della password dall'invito | ATTIVA | PasswordResetTokenService.vb, KeepStoreAccessInvite.vb | 2026-12-25 | tenere |
+| invito-accesso.ashx | spedisce al cliente l'invito a scegliere la password chiesto dal gestionale (solo POST in HTTPS, senza sessione, biglietto usa e getta) | ATTIVA | gestionale, scheda «Accesso web» (`ClientiFornitori.vb`) | 2026-12-25 | tenere |
 | password.aspx | cambio password da collegato | ATTIVA | 9 file | 2026-11-22 | tenere |
 | cambiapassword.aspx | vecchio cambio password, ora ponte | PONTE | cambiapassword.aspx.vb (ProcessRequest, 302 a password.aspx); AccountSidebar.ascx.vb lo riconosce soltanto, il link va gia a password.aspx | 2026-12-08 | fatto: ponte verso password.aspx (QUERY-VALIDATION-OTHER-PAGES-1A) |
 | accessonegato.aspx | sessione scaduta / accesso negato | ATTIVA | 20 file | 2026-11-19 | tenere |
@@ -165,7 +166,7 @@ Nota: per i cinque controlli i "link in ingresso" si basano su registrazione `<%
 
 ## Conteggio per stato
 
-ATTIVA 52, PONTE 7 (search_complete, promozioni, promo, promo_in_scadenza, pay_your_orders, vers_stampabile, art_stampabile; piu export_amazon = 8), DORMIENTE 11 (coupon/Groupon), LEGACY 17, DUPLICATO 4 (cambiapassword, export, export_csv, codebar.ashx), INCERTO 3 (main, datiutente, ProductDetailView) (conteggi arrotondati sulle righe sopra; PONTE = 6 con export_amazon).
+ATTIVA 53, PONTE 7 (search_complete, promozioni, promo, promo_in_scadenza, pay_your_orders, vers_stampabile, art_stampabile; piu export_amazon = 8), DORMIENTE 11 (coupon/Groupon), LEGACY 17, DUPLICATO 4 (cambiapassword, export, export_csv, codebar.ashx), INCERTO 3 (main, datiutente, ProductDetailView) (conteggi arrotondati sulle righe sopra; PONTE = 6 con export_amazon).
 
 ## Duplicati e legacy: proposta
 

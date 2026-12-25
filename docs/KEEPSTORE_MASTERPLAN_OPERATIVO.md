@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## UTENTI-INVITO-ACCESSO-1A — 25/12/2026 — RUNTIME + GESTIONALE (invito al cliente a scegliere la password)
+
+- **Richiesta del PO (25/12):** «Invito al cliente»; alla domanda su chi manda il messaggio: «Lo spedisce il sito». Livello L; esecutore Opus 5.6 (la regola indica Fable 5.2: sostituzione annotata). PR [#1076](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1076) (sito); gestionale `KeepStoreRepo` `master` `0385664`, **non rilasciato**.
+- **Fatto:** il tasto «Invia l'invito» scrive un biglietto casuale di 5 minuti in `login_password_reset_tokens` e chiama `/invito-accesso.ashx`; il sito lo usa una volta sola, rilegge il cliente e spedisce nome utente e link valido 3 giorni. Il gestionale non manda né l'indirizzo né il codice del cliente, e non vede il link. Niente invito con accesso o cliente spenti, più accessi, nome utente di più clienti, listino mancante, e-mail mancante o cambiata, scheda non salvata.
+- **Corretto:** il recupero password che non riusciva a spedire annullava il codice più recente, anche di un'altra richiesta; un link restava valido con l'accesso o il cliente spenti.
+- **Revisioni:** ChatGPT Astra xhigh (senza leggere i sorgenti) e Opus 5.5 xhigh, eseguite. Accolti: conferma del destinatario, revoca del solo proprio codice, prova della spedizione, risposta che non arriva. Scartato: conteggio dei nomi utente su `vlogin` (ripete l'accesso per ogni indirizzo). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-AccessInvite.ps1` (42 controlli, 13 mutazioni) e `Tools/Test-AccessInviteSite.ps1` (giro vero sul sito LAB, posta catturata); recupero password, cambio e-mail, newsletter e precompilazione PASS. Gestionale sul LAB: regole dell'invito e regressione 2e verdi, 6 mutazioni su 6, dati ripristinati identici. Il collaudo ha trovato tre difetti di disposizione (nota tagliata, testo del tasto troppo lungo, ultimo campo irraggiungibile con la finestra piccola e la Guida aperta): corretti e riprovati.
+- **Limiti:** nessuna prova con posta, server e programma veri; «spedito» vuol dire accettato dal server di posta. Prima si pubblica il sito, poi il gestionale. I 3 giorni sono una costante del sito.
+
 ## STOREFRONT-HEADER-ANON-1A — 25/12/2026 — RUNTIME (intestazione per chi non ha fatto l'accesso)
 
 - **Richiesta:** voce M8 della prova d'acquisto approvata dal PO; «Avvia» il 25/12. Livello M, PR [#1079](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1079), esecutore Opus 5.6.
