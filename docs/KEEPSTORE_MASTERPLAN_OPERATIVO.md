@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CART-SHIPPING-ESTIMATE-1A — 25/12/2026 — RUNTIME (spedizione stimata nel carrello, corriere Predefinito proposto alla consegna)
+
+- **Problema:** il costo di spedizione si vedeva solo nel passo di consegna, e la consegna proponeva la prima riga dell'elenco (sempre SDA, a ogni peso e nelle due aziende). Il PO (25/12, riferito): si propone «Il predefinito».
+- **Fatto:** livello L, PR [#1069](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1069), esecutore Opus 5.6 (Fable 5.2 non disponibile). Il riepilogo del carrello mostra importo, corriere, IVA inclusa o esclusa e, se c'e una promozione gratuita attiva, quanto manca; si aggiorna col cambio di quantita senza ricarica. Alla consegna si preseleziona il corriere `Predefinito` fra gli offerti, altrimenti il primo; promozione attiva e scelta del cliente restano come prima. Regole e query in una sola copia, `App_Code/CartShippingRules.vb`. In ogni caso dubbio (articolo senza peso, tariffa a percentuale, errore) nessun importo. Nessuna modifica a ordine, totali o database.
+- **Prove:** `Tools/Test-CartShippingEstimate.ps1`: 18 regole sul codice vero, 12 prove sul LAB (stima = importo della consegna in ogni caso, due aziende, errore della stima che non ferma il salvataggio), 6 mutazioni su 6; altri 7 test del carrello e della consegna PASS (letture numeriche del vettore: 40 mutazioni su 40, una ripetuta a parte per un inciampo noto della prova); precompilazione PASS.
+- **Revisioni:** ChatGPT Astra xhigh (STOP B, 5 bloccanti) e Opus 5.5 xhigh (3 bloccanti), eseguite. Accolti: profilo prezzi nella risposta del salvataggio, IVA come la griglia, stima facoltativa, carrello tutto gratuito, ritiro in sede mai «Gratis». Scartati: rilettura della pagina (rivalida i prezzi), ordinamento delle query come bloccante (misurato stabile).
+- **Gate di certezza:** PASS. **Limiti:** solo LAB; iOS non provato; aliquote diverse fra vettori non presenti nei dati. **Da valutare:** 2 articoli acquistabili senza peso (la consegna non li accetta), listini «1;» trovato dentro «11;», IVA del vettore senza esenzione.
+
 ## REVIEW-MODERATION-1A — 25/12/2026 — RUNTIME (recensioni con 1 o 2 stelle in attesa di approvazione, interruttore spento)
 
 - **Richiesta:** il PO vuole approvare le recensioni con voto basso prima che escano («solo quelle con voto basso», «va bene 1 e 2 stelle») e un interruttore spento all'inizio. Prima ogni recensione usciva subito.
