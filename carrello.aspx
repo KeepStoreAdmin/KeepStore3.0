@@ -657,8 +657,8 @@
                     <i class="icon-info"></i>
                 </div>
                 <div class="ks-cart-message-content">
-                    <h4>Ordine non disponibile per il tuo profilo</h4>
-                    <p class="body-text-3">Non sei un utente abilitato a procedere con l'ordine. Contattaci se desideri procedere comunque.</p>
+                    <h4>Il tuo account non è ancora abilitato a ordinare</h4>
+                    <p class="body-text-3">Il carrello resta salvato: contattaci e ti diciamo quando puoi procedere.</p>
                 </div>
             </div>
 

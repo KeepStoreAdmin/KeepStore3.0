@@ -1,12 +1,12 @@
 # Pannello del sito: mappa dei campi e regole dei prezzi (proposta)
 
-Task `SITE-CONTROL-PANEL-2A`, richiesta del PO del 25/12/2026. **Stato: PROPOSTA, in attesa del sì del PO; nessun codice, database o maschera modificato.** Base letta: sito `21a3efda`, gestionale `f1bce65`, schema del LAB. La lista delle impostazioni resta in [KEEPSTORE_PANNELLO_SITO](../KEEPSTORE_PANNELLO_SITO.md).
+Task `SITE-CONTROL-PANEL-2A`, richiesta del PO del 25/12/2026. **Stato: regole approvate dal PO il 25/12/2026 («Sì, B2C e B2B»), dopo una revisione che ha semplificato la prima proposta; la maschera attende ancora il suo sì.** Base letta: sito `21a3efda`, gestionale `f1bce65`, schema del LAB. La lista delle impostazioni resta in [KEEPSTORE_PANNELLO_SITO](../KEEPSTORE_PANNELLO_SITO.md).
 
 ## 1. Le 107 colonne di `aziende`: chi le usa e dove vanno
 
 | Gruppo | Colonne | Decisione |
 | --- | --- | --- |
-| Prezzi e accesso, usate solo dal sito | `ListinoDefault`, `ListinoUser`, `IvaTipo`, `CanOrder`, `MagazzinoDefault` | si gestiscono nel pannello, valore nuovo in `aziende_ecommerce` |
+| Prezzi e accesso, usate solo dal sito | `ListinoDefault`, `ListinoUser`, `IvaTipo`, `CanOrder`, `MagazzinoDefault` | si gestiscono nel pannello e **restano in `aziende`**; solo i valori delle nuove aziende sono campi nuovi |
 | Catalogo e carrello, solo sito | `DispoTipo`, `DispoMinima`, `RigheArticoli`, `AbilitaBuoniScontiCarrello`, `ScadenzaPassword` | come sopra, passo 3 |
 | Misure e pubblicità, solo sito | `facebook_pixel_id`, `google_merchant_id` | come sopra, passo 2 |
 | Aspetto e testi del sito | `Icona_web`, `Css`, `Condizioni_vendita`, `Descrizione` | pannello, passo 3 |
@@ -22,22 +22,22 @@ Per cliente esistono già `utenti.Listino`, `utenti.IvaTipo`, `utenti.CanOrder`,
 
 Dati Azienda legge `select * from aziende` e salva con `Modaziende` passando i valori **per posizione** (`HelpMe.vb`, `AggiornaDati`; 107 colonne, 107 parametri più uno di ritorno). Una colonna in più o in meno, senza rigenerare la routine, sposta i valori: salvataggio fallito oppure riga sbagliata. Lo stesso vale per i siti non ancora aggiornati, che leggono quelle colonne per nome. Quindi:
 
-1. **Colonne nuove in `aziende_ecommerce`** (tabella che nessuna routine del gestionale scrive), tutte NULL: NULL = vale il campo di `aziende`. Lo script copia i valori di oggi: il giorno dopo il sito mostra gli stessi prezzi.
+1. **Le colonne nuove vanno in `aziende_ecommerce`**, tabella che nessuna routine del gestionale scrive. Vuoto = vale il campo di `aziende`: finché non si sceglie nulla il sito resta com'è.
 2. **Il pannello diventa l'unico posto dove si cambiano.** In Dati Azienda le colonne del sito si nascondono dalla griglia: nascondere non rompe il salvataggio, e nessuno cambia per sbaglio il valore vecchio.
 3. **Le colonne vecchie si tolgono solo alla fine**, quando ogni sito e ogni gestionale è aggiornato, rigenerando `Newaziende` e `Modaziende`. Non è urgente e può non servire mai.
 
 ## 3. Regole dei prezzi
 
-| Impostazione | Colonna proposta in `aziende_ecommerce` | Valori |
-| --- | --- | --- |
-| I prezzi si vedono | `PrezziSoloDopoAccesso` | 0 subito a tutti, 1 solo dopo l'accesso |
-| Scritta al posto del prezzo | `TestoPrezziNascosti` | testo breve, vuoto = «Registrati o accedi per vedere i prezzi» |
-| Si può registrare | `RegistrazioneSoloAziende` | 0 chiunque, 1 solo aziende con partita IVA |
-| Listino del visitatore | `ListinoVisitatore` | numero del listino |
-| Listino dei nuovi iscritti | `ListinoNuovoPrivato`, `ListinoNuovaAzienda` | numero del listino |
-| IVA nei prezzi | `IvaVisitatore`, `IvaNuovoPrivato`, `IvaNuovaAzienda` | 1 esclusa, 2 inclusa (come `IvaTipo`) |
-| Può ordinare | `OrdinaNuovoPrivato`, `OrdinaNuovaAzienda` | 1 subito, 0 dopo l'approvazione |
+Una sola scelta principale per azienda, `aziende_ecommerce.VenditaA`, e sei campi in tutto ([script](../PANNELLO_SITO_DB_SCRIPTS.md)). I valori dei privati restano dove sono in `aziende` (`ListinoUser`, `IvaTipo`, `CanOrder`): non si sposta e non si copia nulla.
 
+| Impostazione | Colonna | Valori |
+| --- | --- | --- |
+| A chi vende il negozio | `VenditaA` | vuoto = come sempre; 1 solo privati (B2C), 2 privati e aziende, 3 solo aziende (B2B) |
+| I prezzi si vedono | `PrezziSoloDopoAccesso` | 0 subito a tutti, 1 solo dopo l'accesso |
+| Scritta al posto del prezzo | `TestoPrezziNascosti` | testo breve, vuoto = scritta predefinita |
+| Condizioni della nuova azienda | `ListinoNuovaAzienda`, `IvaNuovaAzienda`, `OrdinaNuovaAzienda` | vuoto = come il nuovo privato; IVA 1 esclusa, 2 inclusa; ordina 1 subito, 0 dopo il via libera |
+
+- **Chi si registra:** con 1 solo i privati, con 3 solo aziende e Pubblica Amministrazione (trattata come azienda). Con una scelta fatta, la partita IVA si controlla con la cifra di controllo, non con un registro esterno.
 - **Alla registrazione** il sito scrive nell'anagrafica del cliente listino, IVA e permesso di ordinare, scelti in base al tipo di iscritto che il modulo chiede già (Privato, Azienda, Pubblica Amministrazione). Da lì in poi comanda la scheda del cliente.
 - **I clienti già iscritti non cambiano**: listino e IVA sono scritti nella loro scheda. Sul LAB i clienti abilitati dell'azienda 1 sono 3.438 con IVA esclusa e 4.478 con IVA inclusa. Un cambio in blocco è un'azione a parte, con elenco, conteggio e conferma.
 - **Oggi registrarsi non cambia i prezzi**: visitatore e nuovo iscritto hanno lo stesso listino in entrambe le aziende del LAB.
@@ -67,20 +67,15 @@ Il blocco si fa sul server, in un punto unico del contesto dei prezzi, e il prez
 - **Mancano del tutto:** elenco dei nuovi iscritti da approvare, cambio di listino in blocco, recensioni da approvare, impostazioni dei prezzi.
 - Il pannello apre le altre schermate solo con `ApriForm`, che controlla i permessi dell'operatore.
 
-## 5. Funzioni nuove proposte
+## 5. Funzioni nuove
 
 | Funzione | A che serve | Quando |
 | --- | --- | --- |
-| Listino, IVA e ordini diversi per privato e azienda | un sito solo serve B2C e B2B | con i prezzi |
-| Situazione | dice che cosa è acceso e segnala le scelte in contrasto (prezzi nascosti e cataloghi accesi, IVA esclusa ai privati) | con i prezzi |
-| Nuove aziende da approvare | elenco con partita IVA, si sceglie il listino e si approva; il cliente riceve un'e-mail | subito dopo |
-| Vedi il sito come | visitatore, nuovo iscritto o un cliente preciso, in sola lettura | subito dopo |
-| Controllo della partita IVA nel registro europeo VIES | meno iscrizioni finte tra le aziende | dopo |
-| Ordine minimo per le aziende | evita ordini B2B in perdita | dopo |
-| Avviso a tempo (ferie, ritardi) | testo con inizio e fine, si spegne da solo | dopo |
-| Storia delle modifiche | chi, che cosa, quando, e ritorno al valore di prima | dopo |
+| Listino, IVA e ordini diversi per privato e azienda | un sito solo serve B2C e B2B | passo 1 |
+| Controlli | segnala le scelte in contrasto (prezzi nascosti e cataloghi accesi, IVA esclusa ai privati) | passo 2, nel pannello |
+| Aziende già iscritte al listino Pubblico | elenco e cambio di listino in blocco, con conferma | passo 3 |
 
-**Scartate:** prezzi diversi per zona o per ora, effetti stagionali, editor libero della grafica, «chiedi il prezzo» su ogni articolo (con la registrazione aperta è più lento per il cliente). Coupon e Groupon restano in STANDBY.
+**Scartate nella revisione del 25/12/2026:** «Vedi il sito come», ritorno automatico alle impostazioni di prima, ordine minimo, controllo VIES, prezzi per zona o per ora, effetti stagionali, editor libero della grafica, «chiedi il prezzo» su ogni articolo. Coupon e Groupon restano in STANDBY.
 
 **Funzioni future già in roadmap che avranno il loro posto:** recensioni da approvare, newsletter, avviso di ritorno disponibile, carrello abbandonato, assistente AI, eventi TikTok, lingua inglese, sezioni della pagina iniziale.
 
@@ -90,9 +85,9 @@ Il blocco si fa sul server, in un punto unico del contesto dei prezzi, e il prez
 - Con i prezzi nascosti si perdono Google Shopping, comparatori e prezzo nei risultati di ricerca: ha senso per il B2B, non per un negozio al pubblico.
 - Con la registrazione aperta chiunque si iscrive vede i prezzi. Per riservare quelli da rivenditore: listino di partenza prudente e listino giusto all'approvazione.
 
-## 7. Ordine del lavoro dopo il sì
+## 7. Ordine del lavoro
 
-1. Script su `aziende_ecommerce`, regole dei prezzi nel sito e prova sul LAB (livello L, catena completa).
-2. Maschera «Pannello del sito» con Situazione, Prezzi e accesso, Aspetto; colonne del sito nascoste in Dati Azienda.
-3. Nuove aziende da approvare e «Vedi il sito come».
-4. Passi 2-6 della lista esistente.
+1. **Sito e database, B2C e B2B insieme** (sì del PO del 25/12/2026), in due consegne: `SITE-SALES-MODE-1A` (chi si registra, condizioni, permesso di ordinare controllato dal server) e poi i prezzi nascosti prima dell'accesso.
+2. Maschera «Pannello del sito» in tre parti (Prezzi e clienti, Aspetto, Controlli) e correzione di Dati Azienda: prima la bozza, poi il sì del PO.
+3. Aziende già iscritte: elenco e cambio di listino in blocco.
+4. Passi 2-6 della [lista](../KEEPSTORE_PANNELLO_SITO.md).

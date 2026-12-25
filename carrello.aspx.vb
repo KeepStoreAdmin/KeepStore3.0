@@ -3485,7 +3485,8 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
             End If
             Me.btAggiorna.Visible = True
         End If
-		if Me.Session("CanOrder") = 0 Then
+		' SITE-SALES-MODE-1A: solo per chi e collegato (il visitatore viene invitato ad accedere); il controllo vero lo fa ordine.aspx.
+		If GetLoginIdSafe(0) > 0 AndAlso Not OrderStorefrontContext.IsOrderAllowed(Me.Session("CanOrder")) Then
 			Me.btCompleta.Visible = False
 			Me.canorder.Visible = True
 		else

@@ -4,6 +4,14 @@ Partial Class registrazioneok
 
     Private _isCouponConfirmation As Boolean
     Private _confirmationTargetUrl As String = "Default.aspx"
+    ' SITE-SALES-MODE-1A: il negozio abilita agli ordini dopo aver visto la registrazione. Si dice una volta, con il tempo di leggerlo.
+    Protected AwaitingApproval As Boolean = False
+
+    Protected ReadOnly Property RedirectSeconds As Integer
+        Get
+            Return If(AwaitingApproval, 12, 2)
+        End Get
+    End Property
 
     Protected ReadOnly Property ConfirmationTargetUrl As String
         Get
@@ -32,6 +40,8 @@ Partial Class registrazioneok
             If title IsNot Nothing Then title.Controls.Clear()
         Next
         Page.Title = "Registrazione completata"
+        AwaitingApproval = Object.Equals(Session("RegistrationAwaitingApproval"), True)
+        Session.Remove("RegistrationAwaitingApproval")
 
         If _isCouponConfirmation Then
             Dim safeReturnUrl As String = String.Empty

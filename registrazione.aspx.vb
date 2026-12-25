@@ -464,6 +464,7 @@ Partial Class registrazione
 				
 				Me.sceltatipologiacliente.Visible = true
 				Me.tipologiacliente.Visible = false
+				ShowAllowedCustomerTypes()
 				
             End If
 			
@@ -489,6 +490,57 @@ Partial Class registrazione
 		Me.tbCsdi.MaxLength = 7
 		Me.lblPecAndSdi.Text = ""
     End Sub
+
+    ' SITE-SALES-MODE-1A: nella pagina restano solo i tipi di cliente a cui il negozio vende. Se le impostazioni non si leggono si mostrano tutti:
+    ' decide comunque il controllo all'invio.
+    Private Sub ShowAllowedCustomerTypes()
+        Dim settings As KeepStoreSalesSettings = Nothing
+        Dim companyId As Integer = 0
+        Integer.TryParse(Convert.ToString(Session("AziendaID")), companyId)
+        Try
+            settings = KeepStoreSalesMode.Load(companyId)
+        Catch ex As Exception
+            KeepStoreLog.Error("registrazione", "Impostazioni di vendita non leggibili: " & DescribeRegistrationError(ex), Nothing, HttpContext.Current)
+        End Try
+        If settings Is Nothing OrElse Not settings.IsChosen Then Return
+        Me.rowTipoPrivato.Visible = settings.Allows(RegistrationCustomerType.PrivateCustomer)
+        Me.rowTipoAzienda.Visible = settings.Allows(RegistrationCustomerType.Company)
+        If Not Me.rowTipoPrivato.Visible Then
+            Me.rTipoPrivato.Checked = False
+            Me.rTipoAzienda.Checked = True
+            Azienda()
+        End If
+    End Sub
+
+    Private Function SelectedCustomerType() As RegistrationCustomerType
+        Dim selected As RegistrationCustomerType = RegistrationCustomerType.None
+        Dim count As Integer = 0
+        If Me.rTipoPrivato.Checked Then selected = RegistrationCustomerType.PrivateCustomer : count += 1
+        If Me.rTipoAzienda.Checked Then selected = RegistrationCustomerType.Company : count += 1
+        If Me.rTipoPubblicaAmministrazione.Checked Then selected = RegistrationCustomerType.PublicBody : count += 1
+        Return If(count = 1, selected, RegistrationCustomerType.None)
+    End Function
+
+    ' Condizioni del nuovo cliente (listino, IVA, permesso di ordinare), lette dal database all'invio: mai dalla sessione.
+    Private newCustomerTerms As RegistrationTerms = Nothing
+
+    Private Function PrepareRegistrationTerms() As Boolean
+        newCustomerTerms = Nothing
+        Me.lblEmail.Text = ""
+        Dim companyId As Integer = 0
+        Integer.TryParse(Convert.ToString(Session("AziendaID")), companyId)
+        Dim settings As KeepStoreSalesSettings = KeepStoreSalesMode.Load(conn, companyId)
+        If settings Is Nothing Then Throw New InvalidOperationException("azienda non trovata")
+        Dim customerType As RegistrationCustomerType = SelectedCustomerType()
+        Dim problem As String = settings.RegistrationProblem(customerType, Me.tbPartitaIva.Text, Me.tbCodiceFiscale.Text)
+        If problem <> "" Then
+            Me.lblEmail.Text = problem
+            Me.lblEmail.Visible = True
+            Return False
+        End If
+        newCustomerTerms = settings.TermsFor(customerType)
+        Return True
+    End Function
 
     Private Function IsCouponRegistration() As Boolean
         Dim stateValues() As String = Request.QueryString.GetValues("state")
@@ -628,6 +680,7 @@ Partial Class registrazione
             'Setto dove reindirizzare l'uitente
             If Session("StavonelCarrello") IsNot Nothing AndAlso Session("StavonelCarrello") = 1 Then
                 Session("StavonelCarrello") = 0
+                Session.Remove("RegistrationAwaitingApproval") ' dopo l'accesso lo dice il carrello
                 Response.Redirect("carrello.aspx")
             ElseIf IsCouponRegistration() Then
                 Session("Login_User") = tbUsername.Text
@@ -645,7 +698,7 @@ Partial Class registrazione
             Dim companyId As Integer = 0
             Dim initialPriceListId As Integer = 0
             Integer.TryParse(Convert.ToString(Session("AziendaID")), companyId)
-            Integer.TryParse(Convert.ToString(Session("ListinoUser")), initialPriceListId)
+            If newCustomerTerms IsNot Nothing Then initialPriceListId = newCustomerTerms.PriceListId
             Dim assignment As StorefrontRegistrationAssignment = StorefrontCommercialIsolationPolicy.CreateRegistrationAssignment(
                 companyId,
                 initialPriceListId)
@@ -724,8 +777,8 @@ Partial Class registrazione
             cmd.Parameters.AddWithValue("?parUrl", Me.tbSito.Text.ToString.Trim)
             cmd.Parameters.AddWithValue("?parPrivacy", "1")
             cmd.Parameters.AddWithValue("?parAbilitato", "1")
-            cmd.Parameters.AddWithValue("?parCanOrder", Me.Session("CanOrder"))
-            cmd.Parameters.AddWithValue("?parIvaTipo", Me.Session("IvaTipo"))
+            cmd.Parameters.AddWithValue("?parCanOrder", newCustomerTerms.CanOrder)
+            cmd.Parameters.AddWithValue("?parIvaTipo", newCustomerTerms.VatMode)
             cmd.Parameters.AddWithValue("?parMagazziniID", Me.Session("MagazzinoDefault"))
             cmd.Parameters.AddWithValue("?paridEsenzioneIva", "-1")
             cmd.Parameters.AddWithValue("?parinfoNote", Me.TextBoxNote.Text.ToUpper.Trim)
@@ -805,6 +858,7 @@ Partial Class registrazione
             ' NEWSLETTER-WEB-1B: azienda ed e-mail ESATTAMENTE quelle scritte da Newutenti, per il consenso alla newsletter.
             registeredCompanyId = assignment.CompanyId
             registeredEmail = RegistrationEmail()
+            Session("RegistrationAwaitingApproval") = (newCustomerTerms.CanOrder = 0)
 
             Return True
     End Function
@@ -1815,7 +1869,7 @@ REM next
 					' AUTH-CREDENTIALS-OLD-PASSWORD-1A: chi e gia collegato non ha questo pulsante; una richiesta costruita a mano
 					' non aggiorna nulla (prima riscriveva anche l'e-mail di accesso senza chiedere la password).
 					
-				Else
+				ElseIf PrepareRegistrationTerms() Then
 				
 					'Caso di Registrazione
 					Integer.TryParse(Convert.ToString(Session("AziendaID")), registrationLockCompanyId)

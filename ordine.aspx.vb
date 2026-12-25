@@ -252,10 +252,28 @@ Private Function RoutePayFirst(ByVal identity As OrderStorefrontIdentity,
     Return False
 End Function
 
+' SITE-SALES-MODE-1A: il permesso di ordinare si controlla qui, prima di aprire un pagamento o scrivere un documento nuovo; mai per un pagamento gia
+' autorizzato o incassato, che deve sempre arrivare al suo ordine. False = la risposta e gia stata data. Se non si riesce a leggere non si apre nulla.
+Private Function AccountMayOrder(ByVal identity As OrderStorefrontIdentity) As Boolean
+    Dim message As String = "Il tuo account non è ancora abilitato a ordinare. Il carrello resta salvato: contattaci e ti diciamo quando puoi procedere."
+    Try
+        Using connection As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+            connection.Open()
+            If OrderStorefrontContext.CanPlaceOrder(connection, identity) Then Return True
+        End Using
+    Catch ex As Exception
+        KeepStoreLog.Error("checkout", "Permesso di ordinare non leggibile: " & ex.GetType().Name, Nothing, HttpContext.Current)
+        message = "In questo momento non riusciamo a confermare l'ordine. Non è stato creato nessun ordine e nessun pagamento: riprova fra qualche minuto."
+    End Try
+    ReturnToCartWithReviewMessage(message)
+    Return False
+End Function
+
 Private Sub StartPayFirst(ByVal identity As OrderStorefrontIdentity,
                           ByVal requestId As String,
                           ByVal payloadFingerprint As String,
                           ByVal draft As CheckoutDraftState)
+    If Not AccountMayOrder(identity) Then Return
     Dim context As New PayPalPayFirstContext With {
         .DraftRequestId = requestId, .PayloadFingerprint = payloadFingerprint, .CheckoutToken = GetQueryString(CHECKOUT_TOKEN_QS_KEY, 1024),
         .DatabaseScopeKey = identity.DatabaseScopeKey, .AziendeId = identity.CompanyId, .LoginId = identity.LoginId, .UtentiId = identity.UtentiId,
@@ -1146,6 +1164,8 @@ CheckoutFailureRecoveryService.TracePhase(
                     ReturnToCartWithReviewMessage("Abbiamo gia ricevuto il tuo pagamento e stiamo registrando l'ordine. Non pagare di nuovo: ti contattiamo noi.")
                     Exit Sub
                 End If
+
+                If Not payFirst AndAlso Not AccountMayOrder(orderIdentity) Then Exit Sub
 
                 Dim currentCommercialProfile As String = CheckoutDraftService.ComputeCommercialProfileFingerprint(
                     StorefrontPriceDisplayContextProvider.GetCurrent(HttpContext.Current), orderIdentity)

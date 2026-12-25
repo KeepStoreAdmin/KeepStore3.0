@@ -358,11 +358,7 @@ Partial Class Login
                         masterPage.ApplyAuthenticatedPriceDisplayState(dr.Item("IvaTipo"), dr.Item("IdEsenzioneIva"),
                             dr.Item("ValoreEsenzioneIva"), dr.Item("DescrizioneEsenzioneIva"), dr.Item("AbilitatoIvaReverseCharge"))
                         Session("DataPassword") = dr.Item("DataPassword")
-                        Try
-                            Session("CanOrder") = dr.Item("CanOrder")
-                        Catch
-                            Session("CanOrder") = 1
-                        End Try
+                        Session("CanOrder") = If(OrderStorefrontContext.IsOrderAllowed(dr.Item("CanOrder")), 1, 0)
                         Try
                             Session("ScadenzaPassword") = dr.Item("ScadenzaPassword")
                         Catch

@@ -2,7 +2,7 @@
 
 <asp:Content ID="MainContent" ContentPlaceHolderID="MainContent" runat="server">
 
-    <meta http-equiv="refresh" content="<%= System.Web.HttpUtility.HtmlAttributeEncode("2; url=" & ConfirmationTargetUrl) %>" />
+    <meta http-equiv="refresh" content="<%= System.Web.HttpUtility.HtmlAttributeEncode(RedirectSeconds.ToString() & "; url=" & ConfirmationTargetUrl) %>" />
 
     <div class="tf-sp-1 pb-0">
         <div class="container">
@@ -25,6 +25,7 @@
                     <div class="ks-auth-card text-center">
                         <h3 class="fw-semibold mb-10">Registrazione conclusa con successo!</h3>
                         <p class="mb-20">La registrazione &egrave; completata. L'invio dell'e-mail di conferma non &egrave; verificato in questa pagina.</p>
+                        <% If AwaitingApproval Then %><p class="mb-20 fw-semibold">Per ordinare serve ancora il nostro via libera: controlliamo i tuoi dati e ti contattiamo noi.</p><% End If %>
 
                         <div class="d-flex align-items-center justify-content-center gap-2 mb-20">
                             <span class="icon icon-loader"></span>
