@@ -10,11 +10,11 @@
 </asp:Content>
 
 <asp:Content ID="ContentHead" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/cart-ui.css") & "?v=20261225-shipping-estimate-1a" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/cart-ui.css") & "?v=20261225-shipping-bar-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/banner-site.css") & "?v=20261223-cart1a" %>" />
             <script src="<%= ThemeManager.Asset("js/cart-ui.js") & "?v=20260914-cart-history-stockerror-minicart-ux-1a-rev2" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/checkout-ui.js") & "?v=20261225-shipping-estimate-1a" %>" defer></script>
-    <script src="<%= ThemeManager.Asset("js/ks-cart-bar.js") & "?v=20261224-cart-clarity-1a" %>" defer></script>
+    <script src="<%= ThemeManager.Asset("js/ks-cart-bar.js") & "?v=20261225-shipping-bar-1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/ks-checkout-place.js") & "?v=20261224-checkout-steps-1a" %>" defer></script>
     <script src="<%= ThemeManager.Asset("js/banner-click.js") & "?v=20261223-click1a" %>" data-endpoint="<%= ResolveUrl("~/banner-click.ashx") %>" defer></script>
 

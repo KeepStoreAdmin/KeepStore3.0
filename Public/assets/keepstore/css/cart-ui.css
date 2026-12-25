@@ -4141,8 +4141,9 @@
         z-index: 1020;
         display: flex;
         align-items: center;
+        flex-wrap: wrap; /* CART-SHIPPING-ESTIMATE-BAR-1A */
         justify-content: space-between;
-        gap: 12px;
+        gap: 8px 12px;
         box-sizing: border-box;
         padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
         background: #fff;
@@ -4162,19 +4163,30 @@
     .ks-cart-bar__label {
         color: #4b5563;
         font-size: 12px;
-        line-height: 16px;
+        line-height: 1.34;
     }
+
+    /* spedizione stimata copiata dal riepilogo; se con caratteri grandi non ci sta di fianco, "Continua" passa sotto */
+    .ks-cart-bar__shipping {
+        color: #4b5563;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.34;
+        overflow-wrap: anywhere;
+    }
+
+    .ks-cart-bar__shipping[hidden] { display: none; }
 
     .ks-cart-bar__total {
         color: var(--black, #121212);
         font-size: 20px;
         font-weight: 700;
-        line-height: 26px;
+        line-height: 1.3;
         white-space: nowrap;
     }
 
     .ks-cart-bar__cta {
-        flex: 1 1 auto;
+        flex: 1 0 auto;
         max-width: 260px;
         min-height: 48px;
         margin-inline-start: auto;
@@ -4185,7 +4197,8 @@
         color: #fff;
         font-size: 16px;
         font-weight: 700;
-        line-height: 24px;
+        line-height: 1.5;
+        white-space: nowrap;
         cursor: pointer;
     }
 

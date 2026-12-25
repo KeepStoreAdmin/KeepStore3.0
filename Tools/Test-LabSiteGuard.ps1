@@ -265,6 +265,7 @@ $siteWriters = [ordered]@{
     'Test-CartRecentLayout.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartRecentPrice.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartShippingEstimate.ps1' = @{ Args = @(); Own = 'files' }
+    'Test-CartShippingEstimateBar.ps1' = @{ Args = @(); Own = 'files' }
     'Test-ExportAmazonClosed.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-ExportFeedExamples.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-ExportFeedRepair.ps1' = @{ Args = @('-SkipMutants'); Own = 'pages' }
