@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-SALES-MODE-1A — 25/12/2026 — RUNTIME + script del database (a chi vende il negozio, prima consegna del passo 1)
+
+- **Richiesta del PO (25/12):** proposta rivista da zero e approvata con «Sì, B2C e B2B». Livello L, PR [#1078](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1078); esecutore Opus 5.6, revisione finale del diff con Fable 5.2, come concordato col PO.
+- **Fatto:** `aziende_ecommerce.VenditaA` (solo privati, entrambi, solo aziende) decide chi si registra, con controllo anche all'invio; nuove aziende e Pubblica Amministrazione hanno listino, IVA e permesso di ordinare propri; partita IVA con la cifra di controllo. Il permesso di ordinare si rilegge dal database prima di aprire un pagamento o creare un ordine. Finché non si sceglie nulla la registrazione resta com'è. Uno script solo (sei campi) sostituisce quello del solo colore.
+- **Revisioni:** ChatGPT Astra xhigh (senza leggere i sorgenti), Opus 5.5 e Fable 5.2, eseguite. Accolti: due tipi spuntati insieme, codice fiscale obbligatorio per la Pubblica Amministrazione, permesso separato da `VerifyAccount`, tipi riconosciuti anche su MySQL vecchi. Scartato: annullo dell'autorizzazione PayPal se il cliente viene bloccato e cambia il carrello. Gate di certezza: PASS.
+- **Prove:** `Tools/Test-SalesMode.ps1` (19 casi, 8 mutazioni; sul LAB registrazioni vere e un ordine vero con permesso tolto e ridato, dati tolti) e `Tools/Test-PannelloSito.ps1`; test collegati e precompilazione PASS.
+- **Limiti:** script non eseguito su taikun, file non pubblicati, IIS vero non provato. Un pagamento PayPal già autorizzato si completa anche se il permesso viene tolto dopo. Prezzi nascosti prima dell'accesso: consegna successiva.
+
 ## CART-SHIPPING-ESTIMATE-BAR-1A — 25/12/2026 — RUNTIME (spedizione stimata anche nella barra fissa del carrello)
 
 - **Richiesta del PO (25/12, riferita):** sul telefono la stima «non lo vedo» (il riquadro parte a 1111 px dall'alto); alla proposta di metterla nella barra in basso: «Sì, mettila».
