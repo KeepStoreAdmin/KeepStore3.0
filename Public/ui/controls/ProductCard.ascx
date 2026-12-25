@@ -60,7 +60,15 @@
                 <div class="d-flex align-items-center gap-2 mt-2 ks-card-purchase-actions <%= SafeLegacyQuantityStateCssClass %>"<%= SafeLegacyQuantityStateAttributes %>>
                     <asp:CheckBox ID="CheckBox_SelezioneMultipla" runat="server" CssClass="form-check-input" />
                     <asp:TextBox ID="tbQuantita" runat="server" CssClass="form-control form-control-sm ks-qty" Width="70" aria-label="Quantità da acquistare" />
-                    <% If RenderAddToCart AndAlso Not Purchasable Then %>
+                    <% If RenderAddToCart AndAlso RequiresLogin Then %>
+                    <a href="<%= SafeLoginUrl %>" rel="nofollow"
+                       class="ks-card-buy-cta ks-compact-buy-cta ks-card-login"
+                       aria-label="Accedi o registrati: <%= SafeProductName %>"
+                       title="Accedi o registrati">
+                         <span class="ks-card-buy-cta__icon icon-user" aria-hidden="true"></span>
+                         <span class="ks-compact-buy-cta__tooltip" aria-hidden="true">Accedi o registrati</span>
+                    </a>
+                    <% ElseIf RenderAddToCart AndAlso Not Purchasable Then %>
                     <button type="button"
                        class="ks-card-buy-cta ks-compact-buy-cta js-ks-cart-link ks-card-buy-unavailable"
                        disabled="disabled"
@@ -152,6 +160,10 @@
         <button class="tf-btn btn-line w-100" type="button" disabled="disabled">
             <span><%= CartButtonText %></span>
         </button>
+        <% ElseIf RenderAddToCart AndAlso RequiresLogin Then %>
+        <a href="<%= SafeLoginUrl %>" rel="nofollow" class="tf-btn btn-line w-100 ks-card-login" aria-label="Accedi o registrati: <%= SafeProductName %>">
+            <span>Accedi o registrati</span>
+        </a>
         <% ElseIf RenderAddToCart AndAlso Not Purchasable Then %>
         <button type="button" class="tf-btn btn-line w-100 js-ks-cart-link ks-card-buy-unavailable" disabled="disabled" aria-disabled="true">
             <span>Non disponibile</span>

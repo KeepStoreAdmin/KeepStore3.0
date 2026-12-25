@@ -2977,6 +2977,11 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
 
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.Load
         ApplyCartNoStoreHeaders()
+        ' SITE-HIDDEN-PRICES-1A: con i prezzi visibili solo dopo l'accesso il visitatore non ha carrello: accede e torna qui.
+        If KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then
+            Response.Redirect(PostLoginReturnUrlPolicy.BuildLoginUrl(HttpContext.Current, "/carrello.aspx"), True)
+            Return
+        End If
         If Not Page.IsPostBack Then CaptureContinueShoppingUrl()
 
         Dim loginRequiredLoginId As Integer = 0

@@ -28,6 +28,11 @@ Public Module SearchSuggestCommercialContextHarness
     Public Sub Main(ByVal args As String())
         Try
             If args.Length = 0 Then Throw New Exception("HEADER_CALLER_URLS_REQUIRED")
+            ' SITE-HIDDEN-PRICES-1A: qui non c'e un database; nessuna azienda ha scelto i prezzi dopo l'accesso.
+            Dim configPath As String = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "synthetic.config")
+            File.WriteAllText(configPath, "<configuration><connectionStrings><add name=""EntropicConnectionString"" connectionString=""Server=synthetic.invalid;Database=SYNTHETIC_DB"" providerName=""MySql.Data.MySqlClient"" /></connectionStrings></configuration>")
+            AppDomain.CurrentDomain.SetData("APP_CONFIG_FILE", configPath)
+            KeepStorePriceVisibility.TextFor(StorefrontSeoTenantContext.ConfiguredDatabaseScopeKey(), 1, Function(withText) New Dictionary(Of Integer, String)(), DateTime.UtcNow.AddHours(1))
             callerCases = New System.Web.Script.Serialization.JavaScriptSerializer().Deserialize(Of Object())(File.ReadAllText(args(0)))
             Dim candidate As Boolean = args.Length > 1 AndAlso args(1) = "--review-candidate"
             If candidate Then

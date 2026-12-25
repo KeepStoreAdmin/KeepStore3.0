@@ -21,6 +21,17 @@ Public Module UiPriceFormatter
         Return "<span class=""ks-price-ask " & StorefrontPriceState.AskClass & """>" & PriceOnRequestText & "</span>"
     End Function
 
+    ' SITE-HIDDEN-PRICES-1A: testo semplice quando il prezzo non c'e. Con i prezzi riservati a chi e entrato e la scritta dell'azienda (da codificare in pagina).
+    Public Function MissingPriceText(ByVal context As StorefrontPriceDisplayContext) As String
+        If context IsNot Nothing AndAlso context.PricesHidden Then Return context.HiddenPriceText
+        Return PriceOnRequestText
+    End Function
+
+    Public Function MissingPriceHtml(ByVal context As StorefrontPriceDisplayContext) As String
+        If context Is Nothing OrElse Not context.PricesHidden Then Return PriceOnRequestHtml()
+        Return "<span class=""ks-price-ask ks-price-reserved " & StorefrontPriceState.AskClass & """>" & HttpUtility.HtmlEncode(context.HiddenPriceText) & "</span>"
+    End Function
+
     ' Separate adapter names preserve legacy overload resolution, including
     ' Object/Nothing callers. All prices supplied here are already authoritative.
     Public Function RenderContextPriceHtml(ByVal prezzo As Object,
@@ -32,7 +43,7 @@ Public Module UiPriceFormatter
         If context Is Nothing Then Return PriceOnRequestHtml()
         Dim baseValue As Nullable(Of Decimal) = context.SelectPrice(ToDec(prezzo), ToDec(prezzoIvato))
         Dim promoValue As Nullable(Of Decimal) = context.SelectPromoPrice(ToDec(prezzoPromo), ToDec(prezzoPromoIvato))
-        If Not baseValue.HasValue Then Return PriceOnRequestHtml()
+        If Not baseValue.HasValue Then Return MissingPriceHtml(context)
         If ContextHasPromo(baseValue, promoValue, inOfferta) Then
             ' Il prezzo da pagare resta quello promozionale; barrato e rosso solo se lo sconto supera la regola unica di presentazione.
             If StorefrontPriceState.ShowsDiscount(baseValue, promoValue) Then
@@ -53,7 +64,7 @@ Public Module UiPriceFormatter
         If context Is Nothing Then Return PriceOnRequestText
         Dim baseValue As Nullable(Of Decimal) = context.SelectPrice(ToDec(prezzo), ToDec(prezzoIvato))
         Dim promoValue As Nullable(Of Decimal) = context.SelectPromoPrice(ToDec(prezzoPromo), ToDec(prezzoPromoIvato))
-        If Not baseValue.HasValue Then Return PriceOnRequestText
+        If Not baseValue.HasValue Then Return MissingPriceText(context)
         If ContextHasPromo(baseValue, promoValue, inOfferta) Then Return FormatPrice(promoValue.Value)
         Return FormatPrice(baseValue.Value)
     End Function

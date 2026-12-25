@@ -80,12 +80,19 @@ Public NotInheritable Class KeepStoreTikTokPixel
         Return ViewContentPrefix & "contents:[{content_id:'" & articleId.ToString(CultureInfo.InvariantCulture) & "',quantity:1,price:" & price & "}],content_type:'product',value:" & price & ",currency:'EUR'});"
     End Function
 
+    ' SITE-HIDDEN-PRICES-1A: prezzo riservato (0 nel deposito): solo l'articolo visto.
+    Public Shared Function BuildViewContentCallWithoutPrice(ByVal articleId As Integer) As String
+        If articleId <= 0 Then Return String.Empty
+        Return ViewContentPrefix & "contents:[{content_id:'" & articleId.ToString(CultureInfo.InvariantCulture) & "',quantity:1}],content_type:'product'});"
+    End Function
+
     ' Lettura (dal master): solo sulla scheda prodotto e solo un deposito del tipo giusto; il deposito non si consuma (lo legge anche Meta).
     Public Shared Function TakeViewContentCall(ByVal items As System.Collections.IDictionary, ByVal appRelativeVirtualPath As String) As String
         If items Is Nothing OrElse appRelativeVirtualPath Is Nothing Then Return String.Empty
         If Not String.Equals(appRelativeVirtualPath, ProductPage, StringComparison.OrdinalIgnoreCase) Then Return String.Empty
         Dim data As KeepStoreMetaPixel.ViewContentData = TryCast(items(KeepStoreMetaPixel.ViewContentItemsKey), KeepStoreMetaPixel.ViewContentData)
         If data Is Nothing Then Return String.Empty
+        If data.GrossPrice = 0D Then Return BuildViewContentCallWithoutPrice(data.ArticleId)
         Return BuildViewContentCall(data.ArticleId, data.GrossPrice)
     End Function
 

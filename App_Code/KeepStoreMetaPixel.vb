@@ -116,12 +116,24 @@ Public NotInheritable Class KeepStoreMetaPixel
         items(ViewContentItemsKey) = New ViewContentData(articleId, grossPrice)
     End Sub
 
+    ' SITE-HIDDEN-PRICES-1A: azienda con i prezzi visibili solo dopo l'accesso: l'evento dice quale articolo e stato visto, mai il prezzo (0 = prezzo riservato).
+    Public Shared Sub DepositViewContentWithoutPrice(ByVal items As System.Collections.IDictionary, ByVal articleId As Integer)
+        If items Is Nothing OrElse articleId <= 0 Then Return
+        items(ViewContentItemsKey) = New ViewContentData(articleId, 0D)
+    End Sub
+
+    Public Shared Function BuildViewContentCallWithoutPrice(ByVal articleId As Integer) As String
+        If articleId <= 0 Then Return String.Empty
+        Return ViewContentPrefix & "content_ids:['" & articleId.ToString(CultureInfo.InvariantCulture) & "'],content_type:'product'});"
+    End Function
+
     ' Lettura (dal master): solo sulla scheda prodotto e solo un deposito del nostro tipo; altrimenti stringa vuota.
     Public Shared Function TakeViewContentCall(ByVal items As System.Collections.IDictionary, ByVal appRelativeVirtualPath As String) As String
         If items Is Nothing OrElse appRelativeVirtualPath Is Nothing Then Return String.Empty
         If Not String.Equals(appRelativeVirtualPath, ProductPage, StringComparison.OrdinalIgnoreCase) Then Return String.Empty
         Dim data As ViewContentData = TryCast(items(ViewContentItemsKey), ViewContentData)
         If data Is Nothing Then Return String.Empty
+        If data.GrossPrice = 0D Then Return BuildViewContentCallWithoutPrice(data.ArticleId)
         Return BuildViewContentCall(data.ArticleId, data.GrossPrice)
     End Function
 

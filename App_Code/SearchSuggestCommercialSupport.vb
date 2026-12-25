@@ -305,7 +305,8 @@ Public NotInheritable Class SearchSuggestCommercialSupport
             If net <= 0D OrElse Not gross.HasValue OrElse gross.Value <= 0D Then Fail("commercial_unavailable", 503)
             Dim promo As ProductPromotionEligibilityResult = _batch.ResolveForProduct(id, tc, 1D, net, gross.Value)
             If promo Is Nothing OrElse promo.Status <> ProductPromotionEligibilityLoadStatus.Success Then Fail("promotion_unavailable", 503)
-            Dim display As Nullable(Of Decimal) = PriceContext.SelectPrice(promo.EffectivePriceNet, promo.EffectivePriceGross)
+            ' Controllo interno fra due calcoli: il prezzo resta sul server anche quando al visitatore non si mostra.
+            Dim display As Nullable(Of Decimal) = PriceContext.SelectInternalPrice(promo.EffectivePriceNet, promo.EffectivePriceGross)
             If Not display.HasValue OrElse Decimal.Round(display.Value, 2, MidpointRounding.AwayFromZero) <>
                 Convert.ToDecimal(row("PrezzoFinale")) OrElse promo.HasAppliedOffer <> (Convert.ToInt32(row("InOfferta")) = 1) Then
                 Fail("commercial_projection_mismatch", 503)

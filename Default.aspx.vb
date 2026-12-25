@@ -150,6 +150,13 @@ Partial Public Class _Default
         End Try
     End Sub
 
+    ' SITE-HIDDEN-PRICES-1A: questo visitatore vede gli articoli ma non i prezzi (niente offerte, niente guida che confronta i prezzi, "Accedi" al posto di "Acquista").
+    Protected ReadOnly Property PricesReserved As Boolean
+        Get
+            Return _priceDisplayContext IsNot Nothing AndAlso _priceDisplayContext.PricesHidden
+        End Get
+    End Property
+
     Protected ReadOnly Property HomeAsyncCartToken As String
         Get
             Return CatalogAsyncCartSupport.GetOrCreateCsrfToken(HttpContext.Current)
@@ -172,6 +179,7 @@ Partial Public Class _Default
         End If
         If _homeTiming IsNot Nothing Then _homeTiming.SetCompany(_priceDisplayContext.CompanyId)
         litHomePriceDisplayLabel.Text = HttpUtility.HtmlEncode(_priceDisplayContext.DisplayLabel)
+        If _priceDisplayContext.PricesHidden Then litHomePriceDisplayLabel.Text = String.Empty
         ' Con prezzi IVA esclusa la nota in fondo alla HOME e lontana dalle card: le offerte lo dicono anche nel sottotitolo.
         litHomeOffersVatNote.Text = If(_priceDisplayContext.IsVatExcluded, " Prezzi IVA esclusa.", String.Empty)
         MarkBodyAsHome()
@@ -390,7 +398,7 @@ Partial Public Class _Default
         Dim usedDisplayKeys As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Dim dealPool As DataTable
         Using HomeServerStageTiming.Measure(_homeTiming, "pool.deals")
-            dealPool = GetDealOfferPool(96)
+            If PricesReserved Then dealPool = EmptyProductsTable() Else dealPool = GetDealOfferPool(96)
         End Using
         Dim newArrivalsPool As DataTable
         Using HomeServerStageTiming.Measure(_homeTiming, "pool.new_arrivals")
@@ -475,6 +483,7 @@ Partial Public Class _Default
                                        Not IsTableEmpty(discoveryRows)
 
         ApplyHomeComposition(HomePriceDisplayNote.Visible)
+        If PricesReserved Then HomePriceDisplayNote.Visible = False
 
         Dim brandRows As DataTable
         Using HomeServerStageTiming.Measure(_homeTiming, "home.brands.resolve")
@@ -1807,6 +1816,8 @@ Partial Public Class _Default
         Dim cached As ProductPromotionDisplayModel = Nothing
         If _homePromotionModelCache.TryGetValue(cacheKey, cached) Then Return cached
 
+        If PricesReserved Then Return ProductPromotionDisplayHelper.BuildWithoutOffers(baseNetPrice, baseGrossPrice, _priceDisplayContext.IsVatExcluded)
+
         Dim model As ProductPromotionDisplayModel = ProductPromotionDisplayHelper.BuildForProduct(
             ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString,
             articleId,
@@ -3092,7 +3103,7 @@ Partial Public Class _Default
         Dim img As String = StorefrontProductImageSlots.CoverUrl(row)
         Dim current As Decimal = CurrentPrice(row)
         Dim hasPrice As Boolean = StorefrontPromotionDisplayPolicy.RoundMoney(current) > 0D
-        Dim priceText As String = If(hasPrice, FormatMoney(current), UiPriceFormatter.PriceOnRequestText)
+        Dim priceText As String = If(hasPrice, FormatMoney(current), UiPriceFormatter.MissingPriceText(_priceDisplayContext))
         ' Prezzo precedente per l'anteprima rapida: solo con lo sconto mostrato, stessa condizione e stesso testo della scheda (RenderPriceBlock).
         Dim oldPriceText As String = If(hasPrice AndAlso ShowDiscount(row), FormatMoney(GetBasePrice(row)), String.Empty)
         Dim availableText As String = AvailabilityDisplayHelper.BuildText(row, HttpContext.Current)
@@ -3112,7 +3123,11 @@ Partial Public Class _Default
         sb.Append(" data-ks-available='").Append(EncodeAttr(availableText)).Append("'")
         Dim chooseId As Integer = 0
         If Integer.TryParse(idText, chooseId) AndAlso KeepStoreVariantChoice.Required(chooseId) Then sb.Append(" data-ks-choose='1'")
-        sb.Append(" data-ks-cart-url='").Append(EncodeAttr(CartAddUrl(row))).Append("'")
+        If PricesReserved Then
+            sb.Append(" data-ks-purchasable='login'")
+        Else
+            sb.Append(" data-ks-cart-url='").Append(EncodeAttr(CartAddUrl(row))).Append("'")
+        End If
         sb.Append(" data-ks-description='").Append(EncodeAttr(description)).Append("'")
         Return sb.ToString()
     End Function
@@ -3134,7 +3149,10 @@ Partial Public Class _Default
 
         Dim sb As New StringBuilder()
         sb.Append("<ul class='").Append(buttonClass).Append("'>")
-        If KeepStoreVariantChoice.Required(articleId) Then
+        If PricesReserved Then
+            Dim loginTitle As String = HttpUtility.HtmlDecode(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id")))
+            sb.Append("<li><a href='").Append(EncodeAttr(KeepStorePriceVisibility.LoginUrlForArticle(HttpContext.Current, articleId))).Append("' rel='nofollow' class='box-icon btn-icon-action ").Append(tooltipClass).Append(" ks-home-top-buy-action ks-card-login' aria-label='").Append(EncodeAttr(KeepStorePriceVisibility.LoginActionText & ": " & loginTitle)).Append("' title='").Append(KeepStorePriceVisibility.LoginActionText).Append("'><span class='icon icon-user' aria-hidden='true'></span><span class='tooltip d-none d-lg-block'>").Append(KeepStorePriceVisibility.LoginActionText).Append("</span></a></li>")
+        ElseIf KeepStoreVariantChoice.Required(articleId) Then
             sb.Append("<li><a href='").Append(EncodeAttr(ProductUrl(articleId))).Append("' class='box-icon btn-icon-action ").Append(tooltipClass).Append(" ks-home-top-buy-action ks-card-choose-variant' aria-label='Scegli taglia e colore: ").Append(EncodeAttr(HttpUtility.HtmlDecode(ProductTitle(row("Descrizione1"), row("Descrizione2"), row("id"))))).Append("' title='Scegli taglia e colore'><span class='icon icon-cart-2' aria-hidden='true'></span><span class='tooltip d-none d-lg-block'>Scegli taglia e colore</span></a></li>")
         Else
             sb.Append("<li><button type='submit' form='ksNativeCartForm' name='ksCartAction' value='").Append(EncodeAttr(nativeAction)).Append("' class='box-icon add-to-cart btn-icon-action ").Append(tooltipClass).Append(" ks-home-top-buy-action js-ks-cart-link'").Append(quickViewAttrs).Append(" data-ks-request-id='").Append(EncodeAttr(requestId)).Append("' aria-label='Acquista: aggiungi al carrello' title='Acquista: aggiungi al carrello'><span class='icon icon-cart-2' aria-hidden='true'></span><span class='tooltip d-none d-lg-block'>Acquista</span></button></li>")
@@ -3206,7 +3224,7 @@ Partial Public Class _Default
         sb.Append("<div class='ks-home-price-stack ").Append(stackClass).Append("'>")
         If reserveDealSlots Then sb.Append("<div class='ks-deal-price-amount-slot'>")
         sb.Append("<p class='price-wrap fw-medium ks-home-price-slot ").Append(slotClass).Append("'>")
-        sb.Append("<span class='").Append(priceClass).Append("'>").Append(If(hasPrice, FormatMoney(current), UiPriceFormatter.PriceOnRequestText)).Append("</span>")
+        sb.Append("<span class='").Append(priceClass).Append("'>").Append(If(hasPrice, FormatMoney(current), HttpUtility.HtmlEncode(UiPriceFormatter.MissingPriceText(_priceDisplayContext)))).Append("</span>")
         If showsDiscount Then
             sb.Append("<span class='").Append(oldPriceClass).Append("'>").Append(FormatMoney(GetBasePrice(row))).Append("</span>")
         End If

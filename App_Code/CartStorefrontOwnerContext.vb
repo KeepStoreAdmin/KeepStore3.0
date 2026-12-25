@@ -47,6 +47,9 @@ Public NotInheritable Class CartStorefrontOwnerContext
             If Not CartStorefrontScopePolicy.IsAuthenticatedScopeValid(
                    tenant.CompanyId, authenticatedCompanyId, loginId) Then Return Nothing
         Else
+            ' SITE-HIDDEN-PRICES-1A: con i prezzi visibili solo dopo l'accesso il visitatore non ha carrello. Si decide PRIMA di leggere cookie e registro,
+            ' che restano com'erano: il carrello lasciato in sospeso torna con l'accesso (CartOwnershipService lo legge da solo).
+            If KeepStorePriceVisibility.HiddenForCompany(tenant.CompanyId) Then Return Nothing
             Dim committed As CartStorefrontOwnerScope = PersistentAnonymousCartMutationActivation.CommittedOwner(
                 context, databaseScope, tenant.CompanyId)
             If committed IsNot Nothing Then Return committed

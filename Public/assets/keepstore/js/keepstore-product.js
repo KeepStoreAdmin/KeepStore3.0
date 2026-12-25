@@ -270,6 +270,20 @@
     }
   }
 
+  // SITE-HIDDEN-PRICES-1A: il server dichiara che questo visitatore non riceve prezzi; anche il confronto conservato nel browser non li mostra.
+  function pricesNeedLogin() {
+    return !!document.body && document.body.getAttribute('data-ks-prices-login') === '1';
+  }
+
+  function loginUrlFor(url) {
+    var path = '/articoli.aspx';
+    try {
+      var target = new URL(url || '', window.location.href);
+      if (target.origin === window.location.origin) path = target.pathname + target.search;
+    } catch (err) { /* indirizzo non leggibile: si torna al catalogo */ }
+    return '/login.aspx?ReturnUrl=' + encodeURIComponent(path);
+  }
+
   function readActionItem(link) {
     if (!link) return null;
     return {
@@ -287,6 +301,7 @@
       cartUrl: link.getAttribute('data-ks-cart-url') || '',
       description: link.getAttribute('data-ks-description') || '',
       purchasable: link.getAttribute('data-ks-purchasable') !== '0',
+      login: link.getAttribute('data-ks-purchasable') === 'login',
       choose: link.getAttribute('data-ks-choose') === '1'
     };
   }
@@ -782,6 +797,13 @@
     button.removeAttribute('data-ks-choose-url');
     setCartButtonState(button, item.purchasable !== false);
     if (item.purchasable === false) return;
+    if (item.login) {
+      var loginLabel = button.querySelector('span');
+      if (loginLabel) loginLabel.textContent = 'Accedi o registrati';
+      ['form', 'name', 'value'].forEach(function (name) { button.removeAttribute(name); });
+      button.setAttribute('data-ks-choose-url', loginUrlFor(item.url));
+      return;
+    }
     if (item.choose) {
       var chooseLabel = button.querySelector('span');
       if (chooseLabel) chooseLabel.textContent = 'Scegli taglia e colore';
@@ -818,7 +840,7 @@
     var old = document.getElementById('ksQuickViewOldPrice');
     var text = item.price || PRICE_ON_REQUEST;
     var state = 'normal';
-    if (text === PRICE_ON_REQUEST) state = 'ask';
+    if (text === PRICE_ON_REQUEST || item.login) state = 'ask';
     else if (item.oldPrice && wrap && old) state = 'sale';
     price.textContent = text;
     price.className = 'ks-price-state--' + state;
@@ -939,7 +961,7 @@
         '</a>' +
         '<div class="content">' +
         '<a class="link text-secondary body-md-2 fw-semibold" href="' + escapeHtml(item.url || '#') + '">' + escapeHtml(item.title || '') + '</a>' +
-        '<p class="price-wrap fw-medium">' + escapeHtml(item.price || '') + '</p>' +
+        '<p class="price-wrap fw-medium">' + escapeHtml(pricesNeedLogin() ? '' : item.price || '') + '</p>' +
         '</div>' +
         '<button type="button" class="remove link" data-ks-remove-compare="' + idx + '" aria-label="' + escapeHtml('Rimuovi ' + (item.title || 'prodotto')) + '"><i class="icon icon-close"></i></button>' +
         '</div>';
@@ -975,6 +997,8 @@
     if (!data || data.ok !== true || data.state !== 'Ready' || !Array.isArray(data.items) ||
         !data.vat || (data.vat.mode !== 1 && data.vat.mode !== 2) ||
         typeof data.vat.label !== 'string' || !data.vat.label.trim() || data.items.length !== requested.length) throw new Error('Invalid snapshot');
+    var reserved = data.pricesReserved === true;
+    var reservedText = reserved && typeof data.reservedText === 'string' ? data.reservedText : '';
     var expected = Object.create(null);
     requested.forEach(function (item) { expected[compareCommercialKey(item.id, item.TCId)] = true; });
     var result = Object.create(null);
@@ -982,10 +1006,10 @@
       if (!item || !Number.isInteger(item.id) || !Number.isInteger(item.TCId)) throw new Error('Invalid identity');
       var key = compareCommercialKey(item.id, item.TCId);
       if (!expected[key] || result[key] || typeof item.verified !== 'boolean') throw new Error('Unexpected identity');
-      if (item.verified && (typeof item.price !== 'number' || !isFinite(item.price) || item.price <= 0 ||
+      if (item.verified && ((reserved ? item.price !== null : typeof item.price !== 'number' || !isFinite(item.price) || item.price <= 0) ||
           !item.availability || typeof item.availability.available !== 'boolean' ||
           typeof item.availability.text !== 'string' || !item.availability.text.trim())) throw new Error('Invalid commercial data');
-      result[key] = item.verified ? { price: item.price, availability: item.availability, vat: data.vat.label } : null;
+      result[key] = item.verified ? { price: item.price, reserved: reserved, reservedText: reservedText, availability: item.availability, vat: data.vat.label } : null;
       // Mark NotVerified identities as consumed without accepting their commercial fields.
       delete expected[key];
     });
@@ -1046,7 +1070,7 @@
     grid.setAttribute('aria-busy', loading ? 'true' : 'false');
     if (status) status.textContent = !list.length ? '' : loading ? 'Verifica prezzi e disponibilità in corso…' :
       list.every(function (item) { return snapshot && snapshot[compareCommercialKey(item.id, item.TCId)]; }) ?
-        'Prezzi e disponibilità verificati dal server.' : 'Dati non verificabili per alcuni prodotti. Apri la scheda prodotto per verificarli.';
+        (pricesNeedLogin() ? 'Disponibilità verificata dal server.' : 'Prezzi e disponibilità verificati dal server.') : 'Dati non verificabili per alcuni prodotti. Apri la scheda prodotto per verificarli.';
 
     if (!list.length) {
       grid.innerHTML = '';
@@ -1073,12 +1097,14 @@
           '<p class="caption text-main-2 mb-1">' + escapeHtml(item.category || 'Prodotto') + '</p>' +
           '<a class="link text-secondary body-md-2 fw-semibold" href="' + escapeHtml(item.url || '#') + '">' + escapeHtml(title) + '</a>' +
           (meta ? '<p class="caption text-main-2 mt-1">' + escapeHtml(meta) + '</p>' : '') +
-          (current ? '<p class="caption text-main-2 mt-2">' + escapeHtml(current.vat) + '</p>' +
+          (current && current.reserved ? '<p class="price-wrap fw-medium mt-2 ks-price-state--ask">' + escapeHtml(current.reservedText) + '</p>' :
+            current ? '<p class="caption text-main-2 mt-2">' + escapeHtml(current.vat) + '</p>' +
             '<p class="price-wrap fw-medium">' + escapeHtml(current.price.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + '</p>' : '') +
           '<p class="caption text-main-2">' + escapeHtml(availability) + '</p>' +
           '<div class="d-flex gap-2 mt-3 flex-wrap">' +
             '<a class="tf-btn btn-line" href="' + escapeHtml(item.url || '#') + '"><span>Vedi prodotto</span></a>' +
-            (current && current.availability.available ? item.choose ?
+            (current && current.reserved ? '<a class="tf-btn btn-fill" rel="nofollow" href="' + escapeHtml(loginUrlFor(item.url)) + '"><span>Accedi o registrati</span></a>' :
+              current && current.availability.available ? item.choose ?
               '<a class="tf-btn btn-fill" href="' + escapeHtml(item.url || '#') + '"><span>Scegli taglia e colore</span></a>' : '<button type="submit" form="ksNativeCartForm" name="ksCartAction" class="tf-btn btn-fill js-ks-cart-link" data-ks-cart-url="' + escapeHtml(cartUrl) + '" data-ks-id="' + escapeHtml(item.id) + '" data-ks-tcid="' + escapeHtml(item.TCId) + '"><span>Aggiungi</span></button>' : '') +
           '</div>' +
         '</div>' +
@@ -1167,7 +1193,7 @@
         cartUrl: item.cartUrl,
         url: item.url,
         image: item.image,
-        price: item.price
+        price: item.login ? '' : item.price
       });
     }
     saveCompare(list);

@@ -78,7 +78,8 @@ Public NotInheritable Class StorefrontPriceDisplayContextProvider
             reverseChargeEnabled = ParseInteger(context.Session("AbilitatoIvaReverseCharge"), 0) = 1
         End If
         Dim result As New StorefrontPriceDisplayContext(tenant.CompanyId, priceListId, isAuthenticated,
-            mode, vatOverride, exemptionId, exemptionDescription, reverseChargeEnabled)
+            mode, vatOverride, exemptionId, exemptionDescription, reverseChargeEnabled,
+            If(isAuthenticated, Nothing, KeepStorePriceVisibility.HiddenText(tenant.CompanyId)))
         context.Items(ContextKey) = result
         Return result
     End Function

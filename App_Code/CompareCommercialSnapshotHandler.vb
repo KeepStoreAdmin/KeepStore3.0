@@ -183,7 +183,7 @@ Public NotInheritable Class CompareCommercialSnapshotHandler
                 {"verified", item.Status = CompareCommercialVerificationStatus.Verified}
             }
             If item.Status = CompareCommercialVerificationStatus.Verified Then
-                output("price") = item.Price.Value
+                If priceContext.PricesHidden Then output("price") = Nothing Else output("price") = item.Price.Value
                 output("availability") = New Dictionary(Of String, Object) From {
                     {"available", item.IsAvailable.Value}, {"text", item.AvailabilityText}
                 }
@@ -196,6 +196,10 @@ Public NotInheritable Class CompareCommercialSnapshotHandler
             {"ok", snapshot.Status = CompareCommercialSnapshotStatus.Ready},
             {"state", snapshot.Status.ToString()}, {"items", items}
         }
+        If priceContext.PricesHidden Then
+            payload("pricesReserved") = True
+            payload("reservedText") = priceContext.HiddenPriceText
+        End If
         If snapshot.Status = CompareCommercialSnapshotStatus.Ready Then
             payload("vat") = New Dictionary(Of String, Object) From {
                 {"mode", CInt(priceContext.DisplayMode)}, {"label", priceContext.DisplayLabel}

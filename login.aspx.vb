@@ -38,6 +38,18 @@ Partial Class Login
         MyBase.Render(writer)
     End Sub
 
+    ' SITE-HIDDEN-PRICES-1A: chi arriva da «Accedi o registrati» di un articolo e si iscrive, dopo la registrazione torna ad accedere e poi a quell'articolo.
+    ' Vale solo dove i prezzi si vedono dopo l'accesso; il collegamento porta il solo numero dell'articolo.
+    Protected ReadOnly Property RegisterUrl As String
+        Get
+            If Not KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then Return "registrazione.aspx"
+            Dim target As String = PostLoginReturnUrlPolicy.NormalizeReturnUrl(HttpContext.Current, Request.QueryString("ReturnUrl"))
+            Dim wanted As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(target, "^/articolo\.aspx\?id=([0-9]{1,9})(&|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            If Not wanted.Success Then Return "registrazione.aspx"
+            Return "registrazione.aspx?redirect=" & System.Web.HttpUtility.UrlEncode("/articolo.aspx?id=" & wanted.Groups(1).Value)
+        End Get
+    End Property
+
     Private Function ResolveAndConsumePostLoginTarget() As String
         Dim target As String = PostLoginReturnUrlPolicy.ResolvePostLoginTarget(
             HttpContext.Current,

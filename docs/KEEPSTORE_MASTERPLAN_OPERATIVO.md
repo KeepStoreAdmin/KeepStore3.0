@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-HIDDEN-PRICES-1A — 25/12/2026 — RUNTIME (prezzi solo dopo l'accesso)
+
+- **Richiesta del PO (25/12):** «non vuole subito far vedere i prezzi, ma solo gli articoli, e vuole far comparire una scritta che indica che deve registrarsi o loggarsi»; regole approvate con «Sì, B2C e B2B», avvio con «Sì, parti». Livello L, PR [#__PR__](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/__PR__); esecutore Opus 5.6, revisione finale del diff Fable 5.2.
+- **Fatto:** `KeepStorePriceVisibility` decide sul server, per azienda, con `aziende_ecommerce.PrezziSoloDopoAccesso` e `TestoPrezziNascosti`. Con l'opzione accesa il visitatore non riceve importi in nessuna risposta (pagine, ricerca, confronto, carrello, dati per i motori, pixel, cataloghi, vetrina interna senza chiave); il carrello è chiuso anche sul server; filtro e ordine per prezzo tolti e ignorati nell'indirizzo; i cataloghi rispondono 404 e i file già scritti si cancellano. Senza scelta, o senza colonne, tutto resta com'era.
+- **Guasti:** azienda o database non leggibili senza una lettura buona precedente = prezzi nascosti; colonne assenti o account senza permesso sulla tabella = opzione senza effetto.
+- **Revisioni:** ChatGPT Astra e Opus 5.5 xhigh sul pacchetto, Fable 5.2 sul diff, eseguite. Accolti: permesso mancante, file dei cataloghi già generati, minicarrello dopo un postback, tasto senza destinazione nella pagina iniziale. Scartato con prova: coupon (pagine ferme). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-HiddenPrices.ps1` sul LAB: prezzi noti cercati in tutte le risposte al visitatore, zero trovati; cliente entrato, seconda azienda e opzione spenta come prima; 12 mutazioni prese; foto a 320, 390 e 1366 px; test collegati, precompilazione, copia pulita.
+- **Limiti:** nessun telefono vero; file non pubblicati; l'anteprima del catalogo nel gestionale dà 404 finché l'opzione è accesa.
+
 ## GESTIONALE-STANDARD-I-CAMPI-1A — 25/12/2026 — GESTIONALE (lo standard completo in tutte le maschere, con un controllo automatico)
 
 - **Richiesta del PO (25/12):** «lo standard delle schermate che abbiamo stabilito riportava anche le "i" con le varie informazioni dei campi, ora non le vedo più. Perdi sempre il focus , non voglio più che accada. Controlla quali altre cose ti sei dimenticato ed includile.» Livello M; esecutore Opus 5.6. PR [#1093](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1093) (documenti e controllo); gestionale `KeepStoreRepo` `master` `b3f72a3711967045525d50fd487673c1524a0f4a`, **non rilasciato**.

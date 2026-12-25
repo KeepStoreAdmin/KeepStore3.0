@@ -48,6 +48,20 @@ Partial Class Public_ui_controls_ProductCard
     Public Property Purchasable As Boolean = True
     ' TAGLIE-COLORI-SITO-1A: articolo con varianti: al posto di «Acquista» il collegamento alla scheda, dove si sceglie.
     Public Property ChooseVariant As Boolean
+    ' SITE-HIDDEN-PRICES-1A: prezzi riservati a chi entra: al posto di «Acquista» il collegamento all'accesso, con ritorno alla scheda. Vuoto = come sempre.
+    Public Property LoginUrl As String
+
+    Protected ReadOnly Property RequiresLogin As Boolean
+        Get
+            Return Not String.IsNullOrWhiteSpace(LoginUrl)
+        End Get
+    End Property
+
+    Protected ReadOnly Property SafeLoginUrl As String
+        Get
+            Return CleanUrl(LoginUrl)
+        End Get
+    End Property
     ' CATALOG-MULTISELECT-KEEP-1A: stato inviato con «Aggiungi selezionati», riapplicato dal catalogo dopo un rifiuto. Solo per i
     ' controlli della selezione multipla: QuantityText resta quella del carrello (la usano i pulsanti Acquista).
     Public Property LegacyQuantityOverride As String
@@ -414,6 +428,10 @@ Partial Class Public_ui_controls_ProductCard
         CheckBox_SelezioneMultipla.Enabled = Purchasable AndAlso Not ChooseVariant
         If LegacyMultiSelectChecked AndAlso Purchasable Then CheckBox_SelezioneMultipla.Checked = True
         If ChooseVariant Then CheckBox_SelezioneMultipla.Checked = False
+        If RequiresLogin Then
+            tbQuantita.Visible = False
+            CheckBox_SelezioneMultipla.Visible = False
+        End If
     End Sub
 
     Private Function NormalizeQuantityText(ByVal value As String) As String

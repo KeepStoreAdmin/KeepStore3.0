@@ -14,9 +14,16 @@
             <div class="offcanvas-body">
                 <div class="minicart-empty text-center">
                     <span class="ks-mini-empty-icon icon-shop-cart-1" aria-hidden="true"></span>
+                    <asp:PlaceHolder ID="phMiniCartEmptyStandard" runat="server">
                     <h6>Il tuo carrello è vuoto</h6>
                     <p>Scegli i prodotti dal catalogo: li ritroverai qui.</p>
                     <a class="tf-btn btn-fill w-100" href="articoli.aspx">Vai al catalogo</a>
+                    </asp:PlaceHolder>
+                    <asp:PlaceHolder ID="phMiniCartLogin" runat="server" Visible="false">
+                    <h6>Accedi per usare il carrello</h6>
+                    <p>Prezzi e carrello sono riservati ai clienti registrati.</p>
+                    <a class="tf-btn btn-fill w-100" href="/login.aspx?ReturnUrl=%2fcarrello.aspx" rel="nofollow">Accedi o registrati</a>
+                    </asp:PlaceHolder>
                 </div>
             </div>
         </asp:PlaceHolder>

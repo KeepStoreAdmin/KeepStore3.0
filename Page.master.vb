@@ -1566,6 +1566,8 @@ End Function
             If PageBody IsNot Nothing AndAlso accentTenant IsNot Nothing AndAlso accentTenant.CompanyId > 0 Then
                 PageBody.Attributes("data-ks-company") = accentTenant.CompanyId.ToString(System.Globalization.CultureInfo.InvariantCulture)
             End If
+            ' SITE-HIDDEN-PRICES-1A: dice agli script che questo visitatore non riceve prezzi (niente importi conservati, "Accedi" al posto di "Acquista").
+            If PageBody IsNot Nothing AndAlso KeepStorePriceVisibility.HiddenForVisitor(HttpContext.Current) Then PageBody.Attributes("data-ks-prices-login") = "1"
         Catch
             ' no-op
         End Try
