@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-SOLA-LETTURA-ELENCO-1A — 26/12/2026 — GESTIONALE (elenco consultabile in sola lettura in Settori e Canali social)
+
+- **Richiesta del PO (26/12):** «Sì, rendilo consultabile». Livello M; ChatGPT Astra xhigh, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1099](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1099); gestionale `KeepStoreRepo` `master` `068746607f3d918a58523bf1a8c5bd58980b392f`, **non rilasciato**.
+- **Fatto:** con il profilo «tutto in sola lettura» l'elenco si scorre, si filtra e se ne scelgono le colonne, come già nel Banner. Solo `RicercaGriglia.vb`. Un divieto scritto per nome sulla griglia o su un suo contenitore resta valido, anche con righe doppie nel profilo.
+- **Revisioni eseguite.** Accolti: righe doppie, prove su filtri, database e azienda. Scartato, misurato: il filtro su «Predefinito» non cambia nessuna voce. Gate di certezza: PASS.
+- **Prove:** build Release 0 errori; «STANDARD RISPETTATO»; banco 418 su 418 su Settori, Banner e Canali social, con scorrimento, filtri, celle non modificabili e comandi negati richiamati; rosso sul programma di prima. Cinque errori voluti, tutti scoperti; database di prova identico alla fine.
+- **Limiti:** solo LAB; in Canali social la scelta dell'azienda resta spenta in sola lettura (si vede l'azienda di lavoro). Difetto già presente, non toccato: in Settori la griglia nascosta per nome dal profilo (stato -1 su `jDati`) si vede lo stesso, spenta.
+
 ## GESTIONALE-RICERCA-COLONNE-1A — 25/12/2026 — GESTIONALE (ricerca e «Scegli colonne» in Settori, Banner del sito e Canali social)
 
 - **Richiesta del PO (25/12):** «Sì, aggiungile». Livello L (salito da M: cambia quali righe si salvano); ChatGPT Astra xhigh, revisore Opus 5.5 xhigh, esecutore Opus 5.6 scelto dal PO dal menu. PR [#1097](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1097); gestionale `KeepStoreRepo` `master` `fa6c5acf790d575431bc133fece0f9fe1cdb9135`, **non rilasciato**.
