@@ -3,6 +3,8 @@ param([switch]$Mutants, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-202610
 
 # CART-ADD-FETCH-HEADER-1A. Un browser che non invia Sec-Fetch-Mode (Safari non recenti) aggiungeva l'articolo ma vedeva la
 # pagina d'errore: Convert.ToString di un'intestazione assente e Nothing e .Trim() andava in errore dopo la scrittura.
+# CART-ADD-MISSING-OPERATION-1A: stessa causa alla riga 48, ksCartAction senza operation (casi OPERAZIONE): rifiutata, il
+# carrello non cambia.
 # Assenza = navigazione normale: 303 verso la pagina di partenza con il messaggio, come con navigate; con cors nessun messaggio.
 # Sito LAB (https, 127.0.0.1, porta 18843): un carrello anonimo per caso, svuotato alla fine. Il test mette nel LAB il
 # cart_add.aspx.vb della copia di lavoro (e le mutazioni, con -Mutants) e alla fine rimette quello trovato, byte per byte.
@@ -97,10 +99,41 @@ function Invoke-Case([string]$name, [string]$mode, [bool]$message) {
         $n++
     }
 }
+# ksCartAction senza operation: prima errore del server, ora rifiuto controllato e carrello invariato (non diventa un'aggiunta:
+# i campi potrebbero essere di un altro comando). Senza ksCartAction l'operazione vuota resta cart-add.
+function Invoke-MissingOperation {
+    $jar = Join-Path $tmp ('jar' + [Guid]::NewGuid().ToString('N') + '.txt'); $script:jars += $jar
+    $page = (Send-Request $catalog $jar '' 'navigate').Body; $token = Get-Token $page
+    $id = 0
+    foreach ($m in [regex]::Matches($page, 'value="([^"]*operation=cart-add[^"]*)"')) {
+        $v = [Net.WebUtility]::HtmlDecode($m.Groups[1].Value)
+        if ($v -match '(?:^|&)tcid=-1(?:&|$)' -and $v -match '(?:^|&)id=(\d+)') { $id = [int]$Matches[1]; break }
+    }
+    if ($id -le 0) { throw 'NESSUN_ARTICOLO_ACQUISTABILE_IN_CATALOGO' }
+    $item = 'id=' + $id + '&tcid=-1'
+    $r = Send-Request '/cart_add.aspx' $jar (New-Body $token ('&' + $item + '&qty=1') ([Guid]::NewGuid().ToString('N'))) 'navigate'
+    $q = Get-Qty $jar $id; $got = Get-Message $jar
+    Assert-That 'OPERAZIONE1' ((Test-Back $r) -and $q -eq 1 -and $got -eq ($titleAdded + '|1')) ('campi diretti senza operation: aggiunta come sempre (' + $r.Status + ' ' + $r.Location + ', ' + $q + ' pz, [' + $got + '])')
+    $rid = '&requestId='
+    $cases = @(
+        @('OPERAZIONE2', ($item + '&qty=1'), '', 'azione senza operation e senza requestId'),
+        @('OPERAZIONE3', ($item + '&qty=1' + $rid + [Guid]::NewGuid().ToString('N')), '', 'azione senza operation'),
+        @('OPERAZIONE4', ($item + '&qtyField=qty' + $rid + [Guid]::NewGuid().ToString('N')), '&qty=3', 'azione di quantita senza operation'),
+        @('OPERAZIONE5', ($item + '&qty=1&operation=altro' + $rid + [Guid]::NewGuid().ToString('N')), '', 'operation sconosciuta')
+    )
+    foreach ($c in $cases) {
+        $r = Send-Request '/cart_add.aspx' $jar ('csrfToken=' + [Uri]::EscapeDataString($token) + '&ksCartAction=' + [Uri]::EscapeDataString($c[1]) + $c[2]) 'navigate'
+        $q = Get-Qty $jar $id; $got = Get-Message $jar
+        # il rifiuto lascia il suo messaggio nella pagina del carrello
+        $told = [Net.WebUtility]::HtmlDecode((Send-Request '/carrello.aspx' $jar '' 'navigate').Body).Contains('possibile aggiornare il carrello. Riprova')
+        Assert-That $c[0] ((Test-Back $r) -and $q -eq 1 -and $got -eq '' -and $told) ($c[3] + ': rifiutata, carrello invariato (' + $r.Status + ' ' + $r.Location + ', ' + $q + ' pz, [' + $got + '], messaggio ' + $told + ')')
+    }
+}
 function Invoke-Scenario {
     Invoke-Case 'ASSENTE' '' $true
     Invoke-Case 'NAVIGATE' 'navigate' $true
     Invoke-Case 'CORS' 'cors' $false
+    Invoke-MissingOperation
 }
 # Svuota i carrelli di prova dal sito stesso; vero solo se ogni carrello risulta vuoto.
 function Clear-Carts {
@@ -121,12 +154,17 @@ $fixed = 'If(Request.Headers("Sec-Fetch-Mode"), String.Empty).Trim()'
 $complete = "CartMutationIdempotencyService.CompleteIntent(HttpContext.Current, requestId)`n        "
 $next = 'If setAbsoluteQuantity Then CartMutationIdempotencyService.ClearProgressiveRequestIds('
 $rule = 'Return mode = String.Empty OrElse String.Equals(mode, "navigate", StringComparison.OrdinalIgnoreCase)'
+$operation = 'If(ReadActionValue(actionValues, "operation"), "missing").Trim()'
+$default = 'If operation = String.Empty Then operation = "cart-add"'
 # Red = il controllo che deve cadere; Only = gli unici che possono cadere (un guasto generale non promuove il mutante).
 $mutantTable = [ordered]@{
     FormaDiPrima      = @{ Red = 'ASSENTE1'; Only = '^ASSENTE'; Old = $fixed; New = 'Convert.ToString(Request.Headers("Sec-Fetch-Mode")).Trim()' }
     AssenteComeScript = @{ Red = 'ASSENTE3'; Only = '^ASSENTE[3567]$'; Old = $rule; New = 'Return String.Equals(mode, "navigate", StringComparison.OrdinalIgnoreCase)' }
     SempreNavigazione = @{ Red = 'CORS3'; Only = '^CORS[3567]$'; Old = $rule; New = 'Return True' }
-    IntentoNonChiuso  = @{ Red = 'ASSENTE4'; Only = '4$'; Old = $complete + $next; New = $next }
+    OperazioneDiPrima = @{ Red = 'OPERAZIONE3'; Only = '^OPERAZIONE[234]$'; Old = $operation; New = 'ReadActionValue(actionValues, "operation").Trim()' }
+    AssenteAggiunge   = @{ Red = 'OPERAZIONE4'; Only = '^OPERAZIONE[345]$'; Old = $operation; New = 'If(ReadActionValue(actionValues, "operation"), String.Empty).Trim()' }
+    SenzaPredefinita  = @{ Red = 'OPERAZIONE1'; Only = '^OPERAZIONE'; Old = $default; New = '' }
+    IntentoNonChiuso  = @{ Red = 'ASSENTE4'; Only = '^(ASSENTE|NAVIGATE|CORS)4$'; Old = $complete + $next; New = $next }
 }
 $labBytes = [IO.File]::ReadAllBytes($file)
 $siteBytes = [IO.File]::ReadAllBytes((Join-Path $root 'cart_add.aspx.vb'))

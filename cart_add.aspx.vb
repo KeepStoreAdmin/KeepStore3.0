@@ -45,7 +45,7 @@ Partial Class cart_add
         Dim packedAction As String = Convert.ToString(Request.Form("ksCartAction"))
         If Not String.IsNullOrWhiteSpace(packedAction) Then actionValues = HttpUtility.ParseQueryString(packedAction)
 
-        Dim operation As String = ReadActionValue(actionValues, "operation").Trim().ToLowerInvariant()
+        Dim operation As String = If(ReadActionValue(actionValues, "operation"), "missing").Trim().ToLowerInvariant()
         If operation = String.Empty Then operation = "cart-add"
 
         Dim requestId As String = String.Empty
