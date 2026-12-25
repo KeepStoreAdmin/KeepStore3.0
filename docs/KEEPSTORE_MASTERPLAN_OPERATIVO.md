@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CONTROL-PANEL-1A — 25/12/2026 — RUNTIME + script del database (il colore del negozio si sceglie dal gestionale)
+
+- **Richiesta del PO (25/12):** tutte le impostazioni dell'ecommerce si gestiscono dal gestionale, in un pannello unico; «fai un check di tutto, fammi una lista e procedi». Lista e sei passi in [KEEPSTORE_PANNELLO_SITO](KEEPSTORE_PANNELLO_SITO.md).
+- **Fatto:** livello L, PR [#1072](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1072), esecutore Opus 5.6 (Fable 5.2 non attivo). Colonna `aziende_ecommerce.ColoreAccento` (script preflight, forward, verify, dati, rollback); `App_Code/KeepStoreSiteSettings.vb` la legge, 2 minuti in memoria per database, una lettura per volta; ordine: gestionale, `appSettings.config`, foglio.
+- **Revisioni:** ChatGPT Astra xhigh (4 bloccanti) e Opus 5.5 (4 bloccanti), eseguite. Accolti: colonna in coda, ultimo colore buono per 15 minuti al massimo, nessun «ha il sito» implicito, rollback della sola colonna, prove fuori dal LAB condiviso, aprire le maschere solo con `ApriForm`. Scartato: script del 20/12 a sei colonne (così il loro rollback non cancella i colori). Rimandato: contrasto dei colori medi nel foglio. Gate di certezza: PASS.
+- **Prove:** `Tools/Test-PannelloSito.ps1` (classe in un processo solo, script e lettura veri su un MySQL privato, 8 mutazioni) e `Tools/Test-TenantAccentPerSite.ps1` (24 casi, 6 mutazioni della classe).
+- **Limiti:** script non eseguiti su taikun, file non pubblicati, IIS vero non provato. La schermata del gestionale (SITE-CONTROL-PANEL-2A) attende il sì del PO.
+
 ## GESTIONALE-UTENTI-RAPPORTO-1A — 25/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2d: Rapporto e Agenti a campi)
 
 - **Richiesta del PO:** passo 2d, «agenti solo clienti»; tipo di pagamento obbligatorio solo per una scheda nuova o se il Rapporto cambia (24/12/2026). Livello L; esecutore Opus 5.6 (la regola indica Fable 5.2: sostituzione annotata). PR [#1071](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1071); gestionale `KeepStoreRepo` `master` `f1bce65`, **non rilasciato**.
