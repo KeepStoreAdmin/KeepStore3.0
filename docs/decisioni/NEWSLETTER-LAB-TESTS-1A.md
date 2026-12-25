@@ -37,4 +37,4 @@ scelte: livello S | ChatGPT GPT-6.3 Astra effort high | revisore Opus 5.5 effort
 ## Limiti
 - Rimettere il contatore cambia la data di creazione (`CREATE_TIME`) delle due tabelle, non struttura ne dati.
 - Percorso assenti: provato l'aiuto con gli script veri, non il giro completo dei due test sul sito.
-- Stesso presupposto del LAB vuoto nei test del solo database (`Test-NewsletterDb`, `Test-NewsletterOptinDb` verificati; `OriginDb`, `OwnerDb`, `ViewsDb` da controllare): NON AVVIATO.
+- Stesso presupposto del LAB vuoto nei cinque test del solo database: risolto da [NEWSLETTER-DB-TESTS-PRIVATE-1A](NEWSLETTER-DB-TESTS-PRIVATE-1A.md).

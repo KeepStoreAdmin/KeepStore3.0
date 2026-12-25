@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## NEWSLETTER-DB-TESTS-PRIVATE-1A — 25/12/2026 — STRUMENTI (i test che cancellano gli oggetti newsletter non toccano più il LAB condiviso)
+
+- **Richiesta:** «Sì, mettili in sicurezza». Livello S, ChatGPT GPT-6.3 Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1061](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1061). [Decisione](decisioni/NEWSLETTER-DB-TESTS-PRIVATE-1A.md).
+- **Trovato:** `Test-NewsletterDb`, `OriginDb`, `OwnerDb` e `ViewsDb` cominciano con il rollback: sul LAB copia di `taikun` avrebbero cancellato gli oggetti newsletter. `OptinDb` si fermava subito e non provava più nulla.
+- **Fatto:** `Tools/KeepStorePrivateMySql.ps1`: MySQL privato e temporaneo, rete spenta e pipe col nome casuale, 3.000 clienti inventati, account con i permessi di quello del LAB. Lo usano i cinque test e `Test-NewsletterLabState`. Script SQL e sito invariati.
+- **Prove:** cinque test PASS con 9, 6, 9, 7 e 8 mutazioni viste (Db, Optin, Origin, Owner, Views); LAB condiviso identico prima e dopo; `Tools/Test-PrivateMySql.ps1` (test ucciso a metà, server morto, mutazioni), la cui parte sul sorgente è un gate della CI.
+- **Revisioni:** ChatGPT (accolti: pipe, concorrenza vera, account limitato; scartati: controllo AST, `OptinDb` che cancella); Opus (accolti: processo unico di mysqld, base più larga; scartata la password casuale, inutile con la pipe).
+- **Gate di certezza:** PASS. **Limiti:** niente tempi sui 16.000 clienti veri; `EXCEPT` non vede i doppioni identici; il controllo del testo non segue chiamate indirette.
+
 ## SITE-TENANT-ACCENT-PER-SITE-1A — 25/12/2026 — RUNTIME (il colore del negozio non si perde alla pubblicazione)
 
 - **Problema:** segnalato dal PO il 18/12: `tenant-accent.css` fa parte del pacchetto e distingue i negozi col solo numero dell'azienda (taikun e pittureshabby sono entrambi 1), quindi i colori messi a mano sul server tornavano rossi a ogni copia dei file. Misurato il 25/12: su pittureshabby la riga dell'azienda 1 e cambiata a mano.
