@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## MISSING-PARAM-PAGES-1A — 25/12/2026 — RUNTIME (pagine senza parametri, quantità con decimali, indirizzo della carta)
+
+- **Richiesta del PO (25/12):** «Sì, correggili», sui quattro difetti trovati durante `BANCASELLA-PAYNOW-START-1A`. Livello L, PR [#1083](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1083); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** la ricerca da telefono senza testo apre il catalogo e la conferma della newsletter senza codice mostra «link non valido» (prima: pagina di errore). La quantità con decimali è giusta nella mail d'ordine e nel riepilogo della pagina di conferma (1,5 diventava 15). Nome ed e-mail del cliente tolti dall'indirizzo di avvio della carta.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: secondo punto della quantità in `ordine.aspx.vb`, casi in più nella prova. Scartati con prova: tipo della quantità (la vista restituisce un numero) e altri lettori dei due parametri (nessuno). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-MissingParamPages.ps1`, venti casi sul LAB, funzione vera in due lingue, mutazioni prese; test collegati e precompilazione.
+- **Limiti:** nessun ordine vero con carta né con quantità decimale. Aperti: quantità «1,5» scritta a mano nella scheda prodotto (`cart_add.aspx.vb`); stessi dati nel percorso coupon, in STANDBY. File non pubblicati.
+
 ## BANCASELLA-PAYNOW-START-1A — 25/12/2026 — RUNTIME («Paga ora» con carta di un ordine già creato)
 
 - **Richiesta del PO (25/12):** «Sì, prima la carta». Livello L, PR [#1082](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1082); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
