@@ -25,7 +25,7 @@
 - **Fatto:** su una GET mai la conferma: si apre spedizione e pagamento con le scelte della bozza (vettore, pagamento, note, assicurazione, indirizzo) e l'avviso; chi era al carrello ci resta. L'indirizzo principale (id 0) vale come scelta del cliente.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: ripristino di note e assicurazione, indirizzo principale, dispatcher all'invio, prova col prezzo vero. Scartato: passo in sessione come rischio per i dati (sposta solo la pagina). Gate di certezza: PASS.
 - **Prove:** `Tools/Test-CheckoutReturnState.ps1` sul LAB (rosso prima, verde dopo, un ordine di prova, 7 mutazioni prese); test collegati, precompilazione.
-- **Limiti:** un clic in più; bozza oltre 30 minuti senza ripristino; scelte cambiate e non confermate perse se il prezzo cambia in quel momento (come prima). File non pubblicato.
+- **Limiti:** un clic in più; bozza oltre 30 minuti senza ripristino; scelte cambiate e non confermate perse se il prezzo cambia in quel momento (come prima). Pubblicazione: vedi il registro.
 
 ## CART-QUANTITY-COMMA-1A — 25/12/2026 — RUNTIME (quantità con la virgola nel carrello)
 
