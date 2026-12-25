@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-STANDARD-I-CAMPI-1A — 25/12/2026 — GESTIONALE (lo standard completo in tutte le maschere, con un controllo automatico)
+
+- **Richiesta del PO (25/12):** «lo standard delle schermate che abbiamo stabilito riportava anche le "i" con le varie informazioni dei campi, ora non le vedo più. Perdi sempre il focus , non voglio più che accada. Controlla quali altre cose ti sei dimenticato ed includile.» Livello M; esecutore Opus 5.6. PR [#1093](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1093) (documenti e controllo); gestionale `KeepStoreRepo` `master` `b3f72a3711967045525d50fd487673c1524a0f4a`, **non rilasciato**.
+- **Fatto:** «i» sui campi e sui titoli delle colonne (mouse, clic, TAB nella barra di stato, Maiusc+F1); riga scelta gialla e fascia chiara dei gruppi, che i temi di Janus coprivano in quasi tutte le maschere; «Scegli colonne» e «Raggruppa» in Recensioni e Produzioni, «Scegli colonne» in Distinta; freccia dell'ordine scura al posto di quella chiarissima di Janus; conteggi giusti coi gruppi e coi filtri; Esc prima alla cella che si scrive; in Recensioni, con la guida aperta sopra la recensione, non si pubblica né si nasconde alla cieca; titoli e tasti interi a 1280×720.
+- **Perché non si ripeta:** `Tools/gestionale_controlla_maschera.py` legge ogni maschera e fallisce se manca un punto dello standard; una maschera nuova non dichiarata non passa. È obbligatorio prima di ogni consegna (sezione 6 punto 13, sezione 7 punto 37).
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 high, eseguite. Accolti: azioni spente a recensione coperta, un solo gestore dei tasti, «i» leggibile anche in un riquadro spento, RecordCount al posto di RowCount, maniglia rossa in 8 maschere. Scartati: filtro ricordato in Recensioni, passaggio alla seguente anche in «Tutte». Gate di certezza: PASS.
+- **Prove:** build Release 0 errori; controllo automatico «STANDARD RISPETTATO» su 19 maschere e parti comuni (sul programma di prima falliva); banco su tutte le maschere a 1280×720 438 su 439 (il caso rimasto, i Prezzi della distinta, non si apre in quel banco ed è coperto dall'altro), Distinta e Produzione 681 su 681, Clienti e Fornitori oltre 4.000 controlli in due giri, con i soli rossi del nuovo Maiusc+F1 rifatti verdi; 6 errori messi apposta scoperti su 6; LAB tornato identico.
+- **Limiti:** solo LAB; Designer di Visual Studio non aperto; i testi delle «i» di Clienti e Fornitori restano nel codice, perché cambiano col paese.
+
 ## CART-QUANTITY-COMMA-1A — 25/12/2026 — RUNTIME (quantità con la virgola nel carrello)
 
 - **Richiesta del PO (25/12):** «Prima la virgola». Misurato: «1,5» scritto nella scheda prodotto metteva 15 pezzi nel carrello, per lo script e per il server. Livello L, PR [#1090](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1090); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
