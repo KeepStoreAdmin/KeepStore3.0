@@ -63,6 +63,16 @@ Sub Application_BeginRequest(ByVal sender As Object, ByVal e As EventArgs)
     End Try
 End Sub
 
+' CATALOG-LOAD-GUARD-1A: tetto alle pagine del catalogo elaborate insieme. Qui (non in BeginRequest) vale anche in locale, dopo
+' azienda e host canonico e prima della sessione.
+Sub Application_PostResolveRequestCache(ByVal sender As Object, ByVal e As EventArgs)
+    KeepStoreCatalogLoadGuard.Enter(Context)
+End Sub
+
+Sub Application_EndRequest(ByVal sender As Object, ByVal e As EventArgs)
+    KeepStoreCatalogLoadGuard.Leave(Context)
+End Sub
+
 ' SERVER-COMPRESSION-1B: ViewState cifrato su ogni pagina (prima di PreInit) e gzip dell'HTML delle sole pagine anonime, a pagina finita.
 Sub Application_PreRequestHandlerExecute(ByVal sender As Object, ByVal e As EventArgs)
     KeepStoreHtmlCompression.ApplyViewStateEncryption(Context)
@@ -138,7 +148,7 @@ Sub Application_PreSendRequestHeaders(ByVal sender As Object, ByVal e As EventAr
         End If
 
         If Request IsNot Nothing Then
-            Dim shouldNoIndex As Boolean = (Response.StatusCode >= 400) OrElse
+            Dim shouldNoIndex As Boolean = (Response.StatusCode >= 400 AndAlso Not KeepStoreCatalogLoadGuard.IsRejected(Context)) OrElse
                 StorefrontCanonicalHostPolicy.IsNoIndexPath(Request.Url.AbsolutePath) OrElse
                 StorefrontCanonicalHostPolicy.IsNoIndexPath(Request.FilePath)
             If shouldNoIndex Then Response.Headers("X-Robots-Tag") = "noindex, nofollow"
