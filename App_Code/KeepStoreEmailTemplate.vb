@@ -187,6 +187,11 @@ Public NotInheritable Class KeepStoreEmailSubjects
         Return Company(companyName) & " - Reimposta la password"
     End Function
 
+    ' UTENTI-INVITO-ACCESSO-1A
+    Public Shared Function AccessInvite(ByVal companyName As String) As String
+        Return Company(companyName) & " - Il tuo accesso al sito"
+    End Function
+
     ' NEWSLETTER-DOUBLE-OPTIN-1A
     Public Shared Function NewsletterConfirmation(ByVal companyName As String) As String
         Return Company(companyName) & " - Conferma l'iscrizione alla newsletter"
@@ -415,6 +420,38 @@ Public NotInheritable Class KeepStorePasswordEmailMessages
         model.ActionLink = New KeepStoreEmailActionLink()
         model.ActionLink.Text = "Reimposta password"
         model.ActionLink.Url = resetUrl
+        model.LegalTitle = "Avvertenze di sicurezza"
+        model.LegalText = "Questa email non contiene password. L'azienda non chiedera mai la tua password via email."
+        model.FooterNote = "Comunicazione automatica di servizio. Non rispondere con dati sensibili a questa email."
+
+        Return KeepStoreEmailRenderer.Render(model)
+    End Function
+
+    ' UTENTI-INVITO-ACCESSO-1A: invito spedito dal negozio dopo il tasto del gestionale. Dice il nome utente, mai una password.
+    Public Shared Function RenderAccessInvite(ByVal brand As KeepStoreEmailBrandInfo,
+                                              ByVal displayName As String,
+                                              ByVal userName As String,
+                                              ByVal passwordUrl As String,
+                                              ByVal validityDays As Integer) As KeepStoreEmailRenderResult
+        If brand Is Nothing Then
+            brand = New KeepStoreEmailBrandInfo()
+        End If
+
+        Dim cleanName As String = FirstNonEmpty(displayName, "cliente")
+        Dim model As New KeepStoreEmailMessageModel()
+        model.Brand = brand
+        model.Recipient.DisplayName = cleanName
+        model.Title = "Il tuo accesso al sito"
+        model.StatusBadge = "Invito"
+        model.Preheader = "Scegli la password per entrare nel sito."
+        model.Intro = "Gentile " & cleanName & ", puoi entrare nel nostro sito con il tuo account cliente."
+        model.BodyLines.Add("Il tuo nome utente: " & FirstNonEmpty(userName))
+        model.BodyLines.Add("Scegli la password con il pulsante qui sotto. Il link vale " & validityDays.ToString() & " giorni e si usa una volta sola.")
+        model.BodyLines.Add("Se hai una password, continua a valere fino a quando ne scegli una nuova. Se il link scade, chiedici un nuovo invito.")
+        model.ActionIntro = "Per motivi di sicurezza non condividere questo link con nessuno."
+        model.ActionLink = New KeepStoreEmailActionLink()
+        model.ActionLink.Text = "Scegli la password"
+        model.ActionLink.Url = passwordUrl
         model.LegalTitle = "Avvertenze di sicurezza"
         model.LegalText = "Questa email non contiene password. L'azienda non chiedera mai la tua password via email."
         model.FooterNote = "Comunicazione automatica di servizio. Non rispondere con dati sensibili a questa email."

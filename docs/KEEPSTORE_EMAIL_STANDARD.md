@@ -13,6 +13,7 @@ Ultimo aggiornamento: 2026-10-08. La mappa legacy conserva la fotografia dell'au
 | `ORDER_CONFIRMATION` (ordine/preventivo/coupon) | Cliente del documento persistito | Profilo | `ReplyToAddress` del profilo, se valorizzato e non gia destinatario |
 | `ACCOUNT_REGISTRATION` / `ACCOUNT_PROFILE_UPDATED` | Cliente/account | Profilo | Stessa policy ordine |
 | `PASSWORD_RESET` | Solo account deterministico | Profilo | Nessuna; link/token solo al cliente |
+| `ACCOUNT_INVITE` | Solo l'accesso scelto nel gestionale, con l'indirizzo confermato dall'operatore | Profilo | Nessuna; link/token solo al cliente, vale 3 giorni e una volta sola |
 | `CONTACT_REQUEST` moderno/legacy senza TO esplicito | `ReplyToAddress` del profilo | Cliente del form | Nessuna |
 
 Solo `CONTACT_REQUEST` senza TO esplicito abilita nel facade il flag interno `PrimaryRecipientFromProfileReplyTo`; non e un parametro del browser. Il trasporto aggiunge il destinatario dallo stesso profilo gia risolto e lo deduplica case-insensitive rispetto a Cc/Bcc, preservando il Reply-To del cliente. Un TO esplicito invalido viene rifiutato, non sostituito; altre classificazioni senza TO sono invalide. Se il contatto richiede la casella del profilo e Reply-To manca, `PROFILE_REPLY_TO_REQUIRED` fallisce prima della lettura credenziale e di ogni sessione/connessione SMTP. Profilo mancante, disabled, non verificato o credenziale mancante restano fail-closed. Un solo messaggio/Send, nessun retry.

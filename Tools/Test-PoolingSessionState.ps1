@@ -59,7 +59,13 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     $issue = Strip-VbComments ([string]$f['App_Code\PasswordResetTokenIssuance.vb'])
     if ($issue -match 'New MySqlConnection') { $fail.Add('S04 il modulo del reset apre una connessione propria') }
     $callers = @($f.Keys | Where-Object { $_ -ne 'App_Code\PasswordResetTokenIssuance.vb' -and (Strip-VbComments ([string]$f[$_])) -match 'PasswordResetTokenIssuance\.TryIssue\(' })
-    if ($callers.Count -ne 1 -or $callers[0] -ne 'App_Code\PasswordResetTokenService.vb') { $fail.Add('S04 TryIssue chiamato da file diversi dal servizio del reset: ' + ($callers -join ',')) }
+    $strange = @($callers | Where-Object { $_ -ne 'App_Code\PasswordResetTokenService.vb' -and $_ -ne 'App_Code\KeepStoreAccessInvite.vb' })
+    if ($callers -notcontains 'App_Code\PasswordResetTokenService.vb' -or $strange.Count -ne 0) { $fail.Add('S04 TryIssue chiamato da file diversi dal servizio del reset e dall''invito: ' + ($callers -join ',')) }
+    # S04b invito (UTENTI-INVITO-ACCESSO-1A): la classe non apre connessioni; la riceve dal solo gestore, che la apre senza pool
+    $invite = Strip-VbComments ([string]$f['App_Code\KeepStoreAccessInvite.vb'])
+    $handler = Strip-VbComments ([string]$f['App_Code\KeepStoreAccessInviteHandler.vb'])
+    $senders = @($f.Keys | Where-Object { (Strip-VbComments ([string]$f[$_])) -match 'KeepStoreAccessInvite\.Send\(' })
+    if ($invite -match 'New MySqlConnection' -or $senders.Count -ne 1 -or $senders[0] -ne 'App_Code\KeepStoreAccessInviteHandler.vb' -or ([regex]::Matches($handler, 'New MySqlConnection\(')).Count -ne 1 -or $handler -notmatch 'New MySqlConnection\(KeepStoreEmailUniqueness\.WithoutPooling\(') { $fail.Add('S04b invito: connessione dal pool o aperta altrove') }
     $svc = Strip-VbComments ([string]$f['App_Code\PasswordResetTokenService.vb'])
     $r = [regex]::Match($svc, '(?s)Public Sub RequestReset\(.*?End Sub')
     if (-not $r.Success -or $r.Value -notmatch 'Using conn As New MySqlConnection\(WithoutPooling\(GetConnectionString\(\)\)\)' -or $r.Value -notmatch 'PasswordResetTokenIssuance\.TryIssue\(conn,' -or ([regex]::Matches($r.Value, 'New MySqlConnection\(')).Count -ne 1 -or ([regex]::Matches($svc, 'TryIssue\(')).Count -ne 1) { $fail.Add('S04 reset: RequestReset non apre senza pool la connessione passata a TryIssue') }
@@ -89,6 +95,7 @@ $sourceMutants = @(
     @{ Id = 'M06_SET_WITHOUT_SESSION'; File = 'App_Code\CartMutationService.vb'; Old = '"SELECT LAST_INSERT_ID()"'; New = '"SET innodb_lock_wait_timeout = 5"' },
     @{ Id = 'M07_SET_SESSION_IN_UNPOOLED_FILE'; File = 'registrazione.aspx.vb'; Old = 'KeepStoreEmailUniqueness.WithoutPooling('; New = 'KeepStoreEmailUniqueness.WithoutPooling("SET SESSION sql_mode=1" & ' },
     @{ Id = 'M08_EXCLUSION_ON_OTHER_OPEN'; File = 'App_Code\PasswordResetTokenService.vb'; Old = 'Using conn As New MySqlConnection(WithoutPooling(GetConnectionString()))'; New = 'Using conn As New MySqlConnection(GetConnectionString())' + "`r`n" + 'Dim spare As New MySqlConnection(WithoutPooling(GetConnectionString()))' },
+    @{ Id = 'M09B_INVITE_POOLED'; File = 'App_Code\KeepStoreAccessInviteHandler.vb'; Old = 'KeepStoreEmailUniqueness.WithoutPooling('; New = '(' },
     @{ Id = 'M09_SECOND_CALLER'; File = 'App_Code\CartMutationService.vb'; Old = '"SELECT LAST_INSERT_ID()"'; New = '"SELECT LAST_INSERT_ID()" : PasswordResetTokenIssuance.TryIssue(Nothing, 0, "", "", Nothing, Nothing)' }
 )
 $survived = New-Object Collections.Generic.List[string]

@@ -9,6 +9,7 @@ Imports MySql.Data.MySqlClient
 
 Public Class PasswordResetTokenInfo
     Public Property LoginId As Integer
+    Public Property IsInvite As Boolean
 End Class
 
 Public Module PasswordResetTokenService
@@ -16,6 +17,8 @@ Public Module PasswordResetTokenService
     Private Const TokenLifetimeMinutes As Integer = 30
     Private Const MinPasswordLength As Integer = 8
     Private Const MaxPasswordLength As Integer = 25
+    ' Sottoquery e non JOIN: con FOR UPDATE la riga del cliente non viene bloccata.
+    Private Const EnabledAccountCondition As String = "l.Abilitato=1 AND (SELECT u.Abilitato FROM utenti u WHERE u.Id=l.UtentiId)=1"
     Private Const GenericResetMessage As String = "Se i dati inseriti sono corretti riceverai le istruzioni per completare il reset della password."
 
     Private Class PasswordResetCompanyInfo
@@ -68,10 +71,8 @@ Public Module PasswordResetTokenService
                     SendResetEmail(page, destinationEmail, displayName, clearToken, companyInfo)
                 Catch ex As Exception
                     Try
-                        Using tx As MySqlTransaction = conn.BeginTransaction()
-                            RevokeActiveTokens(conn, tx, loginId)
-                            tx.Commit()
-                        End Using
+                        ' UTENTI-INVITO-ACCESSO-1A: solo il codice di questa richiesta; uno piu recente, gia spedito, resta valido.
+                        RevokeToken(conn, tokenHash)
                     Catch
                     End Try
 
@@ -94,19 +95,22 @@ Public Module PasswordResetTokenService
             Using conn As New MySqlConnection(GetConnectionString())
                 conn.Open()
 
-                Using cmd As New MySqlCommand("SELECT LoginId FROM login_password_reset_tokens WHERE TokenHash=@hash AND UsedAt IS NULL AND RevokedAt IS NULL AND ExpiresAt >= NOW() LIMIT 1", conn)
+                ' UTENTI-INVITO-ACCESSO-1A: accesso e cliente devono essere ancora accesi; l'origine sceglie i testi della pagina.
+                Using cmd As New MySqlCommand("SELECT t.LoginId, t.CreatedBy FROM login_password_reset_tokens t INNER JOIN login l ON l.id=t.LoginId WHERE t.TokenHash=@hash AND t.UsedAt IS NULL AND t.RevokedAt IS NULL AND t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " LIMIT 1", conn)
                     cmd.CommandType = CommandType.Text
                     cmd.Parameters.AddWithValue("@hash", tokenHash)
 
-                    Dim result As Object = cmd.ExecuteScalar()
-                    If result Is Nothing OrElse Convert.IsDBNull(result) Then Return False
+                    Using dr As MySqlDataReader = cmd.ExecuteReader()
+                        If Not dr.Read() Then Return False
 
-                    Dim loginId As Integer = 0
-                    If Not Integer.TryParse(Convert.ToString(result), loginId) OrElse loginId <= 0 Then Return False
+                        Dim loginId As Integer = 0
+                        If Not Integer.TryParse(Convert.ToString(dr("LoginId")), loginId) OrElse loginId <= 0 Then Return False
 
-                    info = New PasswordResetTokenInfo()
-                    info.LoginId = loginId
-                    Return True
+                        info = New PasswordResetTokenInfo()
+                        info.LoginId = loginId
+                        info.IsInvite = KeepStoreAccessInvite.IsInviteOrigin(Convert.ToString(dr("CreatedBy")))
+                        Return True
+                    End Using
                 End Using
             End Using
         Catch ex As Exception
@@ -343,6 +347,14 @@ Public Module PasswordResetTokenService
         End Using
     End Sub
 
+    Private Sub RevokeToken(ByVal conn As MySqlConnection, ByVal tokenHash As String)
+        Using cmd As New MySqlCommand("UPDATE login_password_reset_tokens SET RevokedAt=NOW() WHERE TokenHash=@hash AND UsedAt IS NULL AND RevokedAt IS NULL", conn)
+            cmd.CommandType = CommandType.Text
+            cmd.Parameters.AddWithValue("@hash", tokenHash)
+            cmd.ExecuteNonQuery()
+        End Using
+    End Sub
+
     Private Function TryLoadValidTokenForUpdate(ByVal conn As MySqlConnection,
                                                 ByVal tx As MySqlTransaction,
                                                 ByVal tokenHash As String,
@@ -355,7 +367,7 @@ Public Module PasswordResetTokenService
         Const sql As String = "SELECT t.LoginId, l.Password " &
                               "FROM login_password_reset_tokens t " &
                               "INNER JOIN login l ON l.id=t.LoginId " &
-                              "WHERE t.TokenHash=@hash AND t.UsedAt IS NULL AND t.RevokedAt IS NULL AND t.ExpiresAt >= NOW() " &
+                              "WHERE t.TokenHash=@hash AND t.UsedAt IS NULL AND t.RevokedAt IS NULL AND t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " " &
                               "LIMIT 1 FOR UPDATE"
 
         Using cmd As New MySqlCommand(sql, conn, tx)

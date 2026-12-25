@@ -44,6 +44,7 @@ Partial Class resetpassword
 
         Dim info As PasswordResetTokenInfo = Nothing
         If PasswordResetTokenService.TryValidateToken(token, info) Then
+            If info.IsInvite Then ShowInviteTexts()
             ShowForm()
         Else
             ShowInvalid()
@@ -59,6 +60,13 @@ Partial Class resetpassword
         If String.IsNullOrWhiteSpace(rawToken) Then Return ""
         Return rawToken.Trim()
     End Function
+
+    ' UTENTI-INVITO-ACCESSO-1A: chi arriva da un invito non sta "reimpostando" niente. I testi restano nel ViewState dopo l'invio del modulo.
+    Private Sub ShowInviteTexts()
+        litTitle.Text = "Scegli la password"
+        litIntro.Text = "Scegli la password per entrare nel sito con il nome utente scritto nell'invito."
+        btnReset.Text = "Salva la password"
+    End Sub
 
     Private Sub ShowForm()
         pnlInvalid.Visible = False

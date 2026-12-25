@@ -109,12 +109,12 @@
                 <div class="row justify-content-center">
                     <div class="col-xl-6 col-lg-7 col-md-9">
                         <div class="ks-auth-card">
-                            <h5 class="title fw-semibold mb-2">Reset password</h5>
-                            <p class="body-text-3 mb-4">Imposta una nuova password per il tuo account.</p>
+                            <h5 class="title fw-semibold mb-2"><asp:Literal ID="litTitle" runat="server" Text="Reset password" /></h5>
+                            <p class="body-text-3 mb-4"><asp:Literal ID="litIntro" runat="server" Text="Imposta una nuova password per il tuo account." /></p>
 
                             <asp:Panel ID="pnlInvalid" runat="server" Visible="false">
                                 <div class="alert alert-warning">
-                                    Il link per reimpostare la password non e valido o non e piu attivo. Richiedi un nuovo link di reimpostazione password.
+                                    Il link per reimpostare la password non e valido o non e piu attivo. Richiedi un nuovo link di reimpostazione password. Se avevi ricevuto un invito, chiedi al negozio di mandartene un altro.
                                 </div>
                                 <asp:HyperLink ID="hlRemind" runat="server" NavigateUrl="remind.aspx" CssClass="tf-btn w-100 text-white">
                                     Richiedi un nuovo link
