@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RICERCA-COLONNE-1A — 25/12/2026 — GESTIONALE (ricerca e «Scegli colonne» in Settori, Banner del sito e Canali social)
+
+- **Richiesta del PO (25/12):** «Sì, aggiungile». Livello L (salito da M: cambia quali righe si salvano); ChatGPT Astra xhigh, revisore Opus 5.5 xhigh, esecutore Opus 5.6 scelto dal PO dal menu. PR [#1096](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1096); gestionale `KeepStoreRepo` `master` `fa6c5acf790d575431bc133fece0f9fe1cdb9135`, **non rilasciato**.
+- **Fatto:** la casella trova subito, senza badare a maiuscole e accenti, anche per settore, categoria, posizione o azienda; il testo resta dopo Salva e Annulla. La classe comune `RicercaGriglia` filtra per id la vista della tabella: dati, conteggi e salvataggi restano su tutte le righe.
+- **Corretto insieme:** Predefinito resta uno solo anche fra le voci nascoste; Ordina con una ricerca attiva chiede conferma e rinumera tutto l'elenco; nel Banner la «i» di «Testo del pulsante» non copre più il conteggio.
+- **Revisioni eseguite.** Accolti: riga nuova sempre visibile, Predefinito e Ordina, colonne tecniche mai offerte, Esc, tasti dei Canali dal numero vero. Scartato, misurato: canali spuntati e nascosti cancellati per sbaglio. Gate di certezza: PASS.
+- **Prove:** build Release 0 errori; «STANDARD RISPETTATO» senza più deroghe per ricerca e colonne; banco 251 su 251 sulle tre maschere (424 marche filtrate in 27 ms, 769 tipologie in 41), rosso sul programma di prima; altre maschere 194 su 195 (la finestra Prezzi della distinta non si apre in quel banco, come già nel lavoro precedente); errori messi apposta scoperti 4 su 5, il quinto (offrire l'id dell'azienda) non ha effetto perché le colonne nascoste sono già escluse; LAB tornato identico.
+- **Limiti:** solo LAB; il trascinamento col mouse in «Scegli colonne» non è provato dal banco; con il profilo in sola lettura l'elenco di Settori e Canali resta spento come oggi (si cerca, ma non si scorre né si scelgono le colonne).
+
 ## GESTIONALE-STANDARD-I-CAMPI-1A — 25/12/2026 — GESTIONALE (lo standard completo in tutte le maschere, con un controllo automatico)
 
 - **Richiesta del PO (25/12):** «lo standard delle schermate che abbiamo stabilito riportava anche le "i" con le varie informazioni dei campi, ora non le vedo più. Perdi sempre il focus , non voglio più che accada. Controlla quali altre cose ti sei dimenticato ed includile.» Livello M; esecutore Opus 5.6. PR [#1093](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1093) (documenti e controllo); gestionale `KeepStoreRepo` `master` `b3f72a3711967045525d50fd487673c1524a0f4a`, **non rilasciato**.
