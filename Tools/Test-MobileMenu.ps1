@@ -2,7 +2,7 @@
 param([switch]$SkipMutants, [switch]$CatalogOnly, [string]$MutantFilter = '', [string]$ShotDir = '', [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
 
 # HOME-MOBILE-MENU-1A. Menu su telefono (#mobileMenu): pannello stretto con la pagina visibile dietro, testata "Menu" nel flusso,
-# catalogo per primo con righe compatte e freccia, barra dei servizi (Offerte, Account, Wishlist, Confronta) sempre visibile,
+# catalogo per primo con righe compatte e freccia, barra dei servizi (Offerte, Accedi, Wishlist, Confronta) sempre visibile,
 # "Tutto in <nome>" in cima a ogni livello. La logica dei livelli (ks-page-flags.js) non cambia.
 # Prova sul sito LAB (https, 127.0.0.1, porta 18843) a 360 / 390 / 430 px con il menu aperto davvero; a 1280 px le regole non valgono.
 # HOME-MOBILE-MENU-1B: una voce senza sottolivelli e un collegamento diretto (niente livello con la sola riga "Tutto in"), nessuna voce persa
@@ -89,7 +89,7 @@ function Go-Back($browser) {
 function Test-Bar([string]$tag, $s) {
     $bad = New-Object Collections.Generic.List[string]
     $names = (@($s.bar) | ForEach-Object { [string]$_.t }) -join ', '
-    if ($names -ne 'Offerte, Account, Wishlist, Confronta') { $bad.Add($tag + ' barra dei servizi: voci [' + $names + '] invece di Offerte, Account, Wishlist, Confronta') }
+    if ($names -ne 'Offerte, Accedi, Wishlist, Confronta') { $bad.Add($tag + ' barra dei servizi: voci [' + $names + '] invece di Offerte, Accedi, Wishlist, Confronta') }
     if ([bool]$s.barInScroll) { $bad.Add($tag + ' barra dei servizi dentro l''area che scorre') }
     foreach ($l in @($s.bar)) {
         if ([int]$l.b -gt [int]$s.H -or [int]$l.top -lt 0) { $bad.Add($tag + ' barra dei servizi: ' + [string]$l.t + ' fuori dallo schermo') }
