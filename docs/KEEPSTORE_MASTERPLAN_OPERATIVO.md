@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CART-ADD-MISSING-OPERATION-1A — 25/12/2026 — RUNTIME (azione del carrello incompleta: rifiuto, non pagina d'errore)
+
+- **Richiesta del PO (25/12/2026):** «correggi anche la riga 48 di cart_add.aspx.vb», seguito di `CART-ADD-FETCH-HEADER-1A`. Livello L (carrello), ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6. PR [#1062](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1062).
+- **Causa e correzione:** `ksCartAction` senza `operation` dava Nothing e `.Trim()` andava in errore. Una riga: ora l'azione incompleta è rifiutata, il cliente torna alla pagina di partenza e il carrello non cambia. Tutte le pagine del sito mandano `operation`: riguarda solo richieste costruite a mano. Senza `ksCartAction` l'operazione vuota resta un'aggiunta, come prima.
+- **Revisioni:** ChatGPT ha fermato la prima ipotesi (assenza = aggiunta), perché un comando di quantità incompleto sarebbe diventato un'aggiunta; Opus SICURO sul rifiuto. Accolto: verificare anche il messaggio di errore nel carrello. Fuori: `operation=` vuota dentro l'azione, comportamento di prima. Gate di certezza: PASS.
+- **Prove sul LAB:** `Tools/Test-CartAddFetchHeader.ps1`, casi OPERAZIONE: rosso solo nei tre casi incompleti, poi 36 su 36 con 7 mutazioni su 7.
+
 ## SITE-TENANT-ACCENT-PER-SITE-1A — 25/12/2026 — RUNTIME (il colore del negozio non si perde alla pubblicazione)
 
 - **Problema:** segnalato dal PO il 18/12: `tenant-accent.css` fa parte del pacchetto e distingue i negozi col solo numero dell'azienda (taikun e pittureshabby sono entrambi 1), quindi i colori messi a mano sul server tornavano rossi a ogni copia dei file. Misurato il 25/12: su pittureshabby la riga dell'azienda 1 e cambiata a mano.
