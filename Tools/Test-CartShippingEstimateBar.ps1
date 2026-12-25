@@ -57,7 +57,8 @@ return 1;})()
 '@
 function Js($b, [string]$expr) { return [string](Invoke-KsJs $b $expr) }
 function Wait-Js($b, [string]$expr, [int]$sec = 40) { for ($i = 0; $i -lt ($sec * 5); $i++) { try { if ((Js $b $expr) -eq 'true') { return $true } } catch { }; Start-Sleep -Milliseconds 200 }; return $false }
-function Open-Page($b, [string]$path) { Open-KsUrl $b ($base + $path) 300 | Out-Null; $null = Wait-Js $b "document.readyState==='complete'" 90; Start-Sleep -Milliseconds 500; $null = Invoke-KsJs $b $helpers }
+# scheda in primo piano: da nascosta non arrivano scroll, resize e ResizeObserver
+function Open-Page($b, [string]$path) { Open-KsUrl $b ($base + $path) 300 | Out-Null; $null = Invoke-KsCdp $b 'Page.bringToFront' @{}; $null = Invoke-KsCdp $b 'Emulation.setFocusEmulationEnabled' @{ enabled = $true }; $null = Wait-Js $b "document.readyState==='complete'" 90; Start-Sleep -Milliseconds 500; $null = Invoke-KsJs $b $helpers }
 function State($b) { return (ConvertFrom-Json (Js $b 'window.__ksB.state()')) }
 function Set-Box($b, [string]$o) { $null = Invoke-KsJs $b ('window.__ksB.set(' + $o + ')'); Start-Sleep -Milliseconds 250; return (State $b) }
 function Set-Width($b, [int]$w, [int]$h = 844) { $null = Invoke-KsCdp $b 'Emulation.setDeviceMetricsOverride' @{ width = $w; height = $h; deviceScaleFactor = 2; mobile = $true }; $null = Invoke-KsJs $b 'window.scrollTo(0,0);1'; Start-Sleep -Milliseconds 500 }
@@ -67,7 +68,6 @@ function Save-Shot($b, [string]$name) { if ($ShotDir) { Save-KsScreenshot $b (Jo
 function Invoke-Scenario {
     $b = Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width 390 -Height 844 -Mobile
     try {
-        $null = Invoke-KsCdp $b 'Page.bringToFront'   # scheda visibile: senza fotogrammi resize e ResizeObserver non partono
         Open-Page $b '/articoli.aspx?q=mouse'
         $null = Invoke-KsJs $b "(function(){var x=[].filter.call(document.querySelectorAll('button.js-ks-cart-link'),function(e){return e.offsetParent!==null})[0];if(x){x.click()};return 1})()"; Start-Sleep -Seconds 3
         for ($t = 0; $t -lt 5; $t++) { Open-Page $b '/carrello.aspx'; if ((Js $b "document.querySelectorAll('[data-ks-cart-row-id]').length>0") -eq 'true') { break }; Start-Sleep -Seconds 2 }

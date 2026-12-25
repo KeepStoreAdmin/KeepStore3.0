@@ -67,7 +67,8 @@ return 1;})()
 '@
 function Wait-Js($b, [string]$expr, [int]$sec = 40) { for ($i = 0; $i -lt ($sec * 5); $i++) { try { if ([string](Invoke-KsJs $b $expr) -eq 'true') { return $true } } catch { }; Start-Sleep -Milliseconds 200 }; return $false }
 function Js($b, [string]$expr) { return [string](Invoke-KsJs $b $expr) }
-function Open-Page($b, [string]$path) { Open-KsUrl $b ($base + $path) 240 | Out-Null; $null = Wait-Js $b "document.readyState==='complete'" 90; Start-Sleep -Milliseconds 700; $null = Invoke-KsJs $b $helpers }
+# scheda in primo piano: da nascosta non arrivano scroll, resize e ResizeObserver
+function Open-Page($b, [string]$path) { Open-KsUrl $b ($base + $path) 240 | Out-Null; $null = Invoke-KsCdp $b 'Page.bringToFront' @{}; $null = Invoke-KsCdp $b 'Emulation.setFocusEmulationEnabled' @{ enabled = $true }; $null = Wait-Js $b "document.readyState==='complete'" 90; Start-Sleep -Milliseconds 700; $null = Invoke-KsJs $b $helpers }
 function Fill-Cart($b) {
     Open-Page $b '/articoli.aspx?q=mouse'
     for ($k = 0; $k -lt 2; $k++) { $null = Invoke-KsJs $b ("(function(){var seen=[],list=[];document.querySelectorAll('button.js-ks-cart-link').forEach(function(x){var c=x.closest('.card-product')||x.parentElement;if(seen.indexOf(c)<0&&x.offsetParent!==null){seen.push(c);list.push(x);}});var b=list[" + $k + "];if(b){b.click();return 1}return 0})()"); Start-Sleep -Seconds 3 }

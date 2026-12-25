@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CART-SHIPPING-ESTIMATE-BAR-1A — 25/12/2026 — RUNTIME (spedizione stimata anche nella barra fissa del carrello)
+
+- **Richiesta del PO (25/12, riferita):** sul telefono la stima «non lo vedo» (il riquadro parte a 1111 px dall'alto); alla proposta di metterla nella barra in basso: «Sì, mettila».
+- **Fatto:** livello L, PR [#1075](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1075), esecutore Opus 5.6 (Fable 5.2 non disponibile). Sotto «Totale articoli» la riga «Spedizione stimata 6,56», copiata dal riquadro del server: nessun calcolo né somma, nessun annuncio in più. Durante il salvataggio «…»; senza stima, o dopo un errore definitivo, la riga non c'è. «Continua» resta intero da 320 px e con caratteri molto grandi passa sotto.
+- **Revisioni:** ChatGPT Astra xhigh (STOP B, 2 bloccanti) e Opus 5.5 (2 bloccanti), eseguite. Accolti: errore definitivo, larghezza del pulsante, altezza riletta da sola, prova che non passa a vuoto, testo senza «+» (farebbe pensare a una somma). Fuori: coda delle quantità bloccata, registrata come `CART-QTY-QUEUE-STALL-1A`. Gate di certezza: PASS.
+- **Prove:** `Tools/Test-CartShippingEstimateBar.ps1` sul LAB: rosso prima, poi 15 controlli e 6 mutazioni prese (320, 360, 390, 430 px e orizzontale); test correlati e precompilazione PASS. `Test-CartPageClarity` falliva a volte, anche sul codice di prima, con la scheda di prova nascosta: ora la porta in primo piano (31 su 31).
+- **Limiti:** solo LAB; iOS non provato.
+
 ## GESTIONALE-UTENTI-ACCESSO-1A — 25/12/2026 — GESTIONALE (Clienti e Fornitori, passo 2e: Accesso web e Situazione)
 
 - **Richiesta del PO:** passo 2e dopo il 2d. Livello L; esecutore Opus 5.6 (la regola indica Fable 5.2: sostituzione annotata). PR [#1074](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1074); gestionale `KeepStoreRepo` `master` `083c7d4`, **non rilasciato**.
