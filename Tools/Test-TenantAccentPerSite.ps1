@@ -4,6 +4,7 @@ param([switch]$SkipBrowser, [switch]$SkipMutants)
 # SITE-TENANT-ACCENT-PER-SITE-1A. Il colore del negozio sta in appSettings.config (solo sul server), non nel foglio che si pubblica:
 #   KeepStore.Theme.AccentColor               colore del negozio
 #   KeepStore.Theme.AccentColor.<id azienda>  colore di una sola azienda, prevale (siti con piu aziende)
+# SITE-CONTROL-PANEL-1A: sopra tutti vale il colore scelto dal gestionale (qui un doppione; la lettura vera e in Test-PannelloSito.ps1).
 # (a) classe vera compilata con vbc, valori letti da un vero appSettings.config; (b) le due pagine scrivono il tag DOPO il foglio;
 # (c) browser senza sito: i fogli veri nell'ordine vero delle pagine, piu il tag vero, e si leggono i colori calcolati.
 # Non usa il sito LAB. Solo ASCII (Windows PowerShell 5.1).
@@ -42,12 +43,17 @@ $cases = @(
     @{ N = 'host sconosciuto'; K = @{ '' = '#6B3A5E' }; C = 'ignoto'; E = '' },
     @{ N = 'errore nella risoluzione'; K = @{ '' = '#6B3A5E' }; C = 'errore'; E = '' },
     @{ N = 'azienda ignota'; K = @{ '' = '#6B3A5E' }; C = 0; E = '' },
-    @{ N = 'azienda negativa'; K = @{ '' = '#6B3A5E' }; C = -1; E = '' }
+    @{ N = 'azienda negativa'; K = @{ '' = '#6B3A5E' }; C = -1; E = '' },
+    @{ N = 'gestionale senza altre voci'; K = @{}; C = 1; D = '#1F5FA8'; E = '<style>body[data-ks-company="1"]{--ks-accent:#1F5FA8}</style>' },
+    @{ N = 'gestionale prevale su azienda e negozio'; K = @{ '' = '#6B3A5E'; '.1' = '#8C6A2E' }; C = 'host1'; D = '#1f5fa8'; E = '<style>body[data-ks-company="1"]{--ks-accent:#1F5FA8}</style>' },
+    @{ N = 'gestionale non valido: vale il server'; K = @{ '' = '#6B3A5E' }; C = 1; D = '#1F5FA8}</style><b>'; E = $violet },
+    @{ N = 'gestionale di un''altra azienda: vale il server'; K = @{ '' = '#8C6A2E' }; C = 2; D = '#1F5FA8'; E = '<style>body[data-ks-company="2"]{--ks-accent:#8C6A2E}</style>' }
 )
 $harness = @'
 Imports System
 Module Harness
     Function Main(args As String()) As Integer
+        KeepStoreSiteSettings.Color = args(1)
         Dim id As Integer
         If Integer.TryParse(args(0), id) Then
             Console.Write("[" & KeepStoreTenantAccent.StyleTag(id) & "]")
@@ -58,6 +64,13 @@ Module Harness
         Return 0
     End Function
 End Module
+' Doppione del colore scelto dal gestionale: vale per l'azienda 1.
+Public Class KeepStoreSiteSettings
+    Public Shared Color As String
+    Public Shared Function AccentColorForCompany(companyId As Integer) As String
+        Return If(companyId = 1, Color, "")
+    End Function
+End Class
 ' Doppione della sola risoluzione dell'azienda (quella vera legge il database).
 Public Class StorefrontSeoTenantIdentity
     Public CompanyId As Integer = 1
@@ -88,7 +101,7 @@ function Test-Class([string]$classText, [string]$name) {
         $xml = '<?xml version="1.0" encoding="utf-8"?><appSettings>'
         foreach ($k in $case.K.Keys) { $xml += '<add key="KeepStore.Theme.AccentColor' + $k + '" value="' + [Security.SecurityElement]::Escape($case.K[$k]).Replace("`n", '&#10;') + '" />' }
         [IO.File]::WriteAllText((Join-Path $dir 'appSettings.config'), $xml + '</appSettings>')
-        $got = [string](& $exe ([string]$case.C))
+        $got = [string](& $exe ([string]$case.C) $(if ($case.ContainsKey('D')) { $case.D } else { '-' }))
         if ($LASTEXITCODE -ne 0 -or $got -cne ('[' + $case.E + ']')) { $bad.Add($case.N + ': ' + $got) }
     }
     return , $bad
@@ -156,6 +169,8 @@ try {
             @{ N = 'validazione senza fine riga'; O = '\z'; W = '' },
             @{ N = 'cifre non limitate'; O = '{6}'; W = '{3,8}' },
             @{ N = 'chiave dell''azienda ignorata'; O = 'SettingName & "."'; W = 'SettingName & ".off."' },
+            @{ N = 'colore del gestionale ignorato'; O = 'Normalize(KeepStoreSiteSettings.AccentColorForCompany(companyId))'; W = '""' },
+            @{ N = 'il server prevale sul gestionale'; O = 'If color.Length = 0 Then color = ReadColor(SettingName & "." & id)'; W = 'If ReadColor(SettingName & "." & id).Length > 0 Then color = ReadColor(SettingName & "." & id)' },
             @{ N = 'azienda ignota accettata'; O = 'companyId <= 0'; W = 'companyId < -5' }
         )
         $n = 0

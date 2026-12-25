@@ -3,8 +3,8 @@
    Richiesta del PO del 2026-11-20. Caricato per ultimo da Page.master.
    Il body porta data-ks-company = id dell'azienda risolta per host.
 
-   IL COLORE DI UN NEGOZIO NON SI CAMBIA QUI: si scrive in appSettings.config sul server (chiave KeepStore.Theme.AccentColor),
-   cosi non si perde quando si copiano i file. Le tre righe qui sotto valgono solo dove quella chiave manca o non e valida.
+   IL COLORE DI UN NEGOZIO NON SI CAMBIA QUI: si sceglie dal gestionale (aziende_ecommerce.ColoreAccento) oppure, in mancanza, si scrive in
+   appSettings.config sul server (chiave KeepStore.Theme.AccentColor). Le tre righe qui sotto valgono solo dove mancano tutti e due.
    ========================================================================== */
 body { --ks-accent: #D80027; }
 body[data-ks-company="1"] { --ks-accent: #D80027; }

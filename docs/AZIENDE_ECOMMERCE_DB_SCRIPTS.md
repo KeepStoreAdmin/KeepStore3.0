@@ -28,6 +28,8 @@ Motore InnoDB, `utf8mb4_unicode_ci`, nomi e commenti solo ASCII. **Nessuna chiav
 
 **Stato su `taikun`:** forward eseguito dal PO il 20/12/2026 come `ks_taikun` (MySQL 8.4.13, `ECOMMERCE_IMPOSTAZIONI_FORWARD_OK`, tabella vuota); restano verify e lo script dati per ogni azienda.
 
+**Dal 25/12/2026** gli script di questo documento non si usano piu dove e stata aggiunta la colonna del colore: si fermano da soli («tabella DIVERSA»). Valgono quelli di [PANNELLO_SITO_DB_SCRIPTS](PANNELLO_SITO_DB_SCRIPTS.md).
+
 Prova: `Tools/Test-AziendeEcommerce.ps1` (regole degli script, mutanti, LAB MySQL 8.4 con ritorno identico).
 
 ## 20261220_DB_ECOMMERCE_IMPOSTAZIONI_1A_preflight.sql

@@ -10,7 +10,7 @@
   <add key="KeepStore.Theme.AssetsBaseUrl" value="" />
   <add key="KeepStore.Theme.Name" value="" />
   <add key="KeepStore.Theme.Class.body" value="" />
-  <!--Colore del negozio: # e sei cifre, per esempio #1A2B3C; vuoto = colore del foglio tenant-accent.css. Se il sito ha piu aziende, il nome della voce seguito da punto e numero dell'azienda vale solo per quella e prevale. Meglio un colore scuro o chiaro: su un colore medio il testo si legge meno.-->
+  <!--Colore del negozio: # e sei cifre, per esempio #1A2B3C; vuoto = colore del foglio tenant-accent.css. Il colore scelto dal gestionale prevale su questa voce. Se il sito ha piu aziende, il nome della voce seguito da punto e numero dell'azienda vale solo per quella e prevale. Meglio un colore scuro o chiaro: su un colore medio il testo si legge meno.-->
   <add key="KeepStore.Theme.AccentColor" value="" />
   <add key="KeepStore.Site.SupportEmail" value="" />
   <add key="KeepStore.ReviewModeration.Enabled" value="" />

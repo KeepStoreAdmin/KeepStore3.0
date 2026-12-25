@@ -1,0 +1,57 @@
+# Pannello del sito nel gestionale: lista delle impostazioni e passi
+
+Richiesta del PO del 25/12/2026: l'ecommerce non ha un suo pannello, quindi **ogni impostazione, opzione, colore e personalizzazione si gestisce dal gestionale**, in un'area unica. Questo documento è la lista di riferimento (codice del sito `72453a82`, gestionale `f1bce65`). Lo stato dei passi sta solo nel [registro](KEEPSTORE_TASK_REGISTER.md).
+
+**Regole.** (1) Una scelta commerciale o grafica sta nel database, per azienda, e si cambia dal pannello. (2) Restano sul server password, chiavi, sicurezza, percorsi, prestazioni e diagnosi. (3) Prima le tabelle che ci sono: `aziende_ecommerce` per le impostazioni nuove, `aziende` per quelle che ha già. (4) Una schermata che esiste non si rifà: il pannello la apre, con i permessi di sempre. (5) Il pannello mostra solo ciò che funziona davvero.
+
+## 1. Il colore del negozio
+
+Il sito sceglie in quest'ordine: colore salvato dal gestionale (`aziende_ecommerce.ColoreAccento`), voce `KeepStore.Theme.AccentColor` di `appSettings.config`, foglio `tenant-accent.css`. Si salva un colore solo: tonalità più scura, testo sui pulsanti e collegamenti li ricava il foglio. Prezzi, offerte ed errori restano rossi. Il cambio si vede in circa 2 minuti, senza copiare file e senza riavvii. Script: [PANNELLO_SITO_DB_SCRIPTS](PANNELLO_SITO_DB_SCRIPTS.md).
+
+## 2. Già nel gestionale, sparse in più menu: il pannello le apre
+
+| Area | Schermate |
+| --- | --- |
+| Aspetto e pagina iniziale | Banner del sito, SlideShow, Settori, Articoli (spunta Vetrina) |
+| Catalogo | Offerte, Taglie e Colori, Gestione Listini |
+| Carrello e spedizioni | Vettori, Spedizioni Gratis, Buoni Sconto |
+| Pagamenti | Tipi di Pagamenti, Impostazioni PayPal, Impostazioni Banca Sella |
+| Contatti e messaggi | Canali Social, MailingList |
+| Pubblicità | Impostazioni Export (cataloghi Google, Meta, comparatori) |
+| Clienti | Accesso Utenti Web, Vetrina Interna |
+
+## 3. Da portare nel pannello
+
+| Passo | Impostazione | Dove sta oggi |
+| --- | --- | --- |
+| 1 | Colore del negozio | server; dal 25/12 anche database |
+| 1 | L'azienda ha il sito (sì/no) | `aziende_ecommerce.EcommerceAbilitato`, solo con uno script |
+| 2 | Pixel Meta: codice, acceso o spento, invio dal server | codice in `aziende`, interruttori sul server |
+| 2 | Pixel TikTok: codice, acceso o spento | `aziende_tiktok_pixel`, interruttore sul server |
+| 2 | Google: codice Merchant, badge, sondaggio | codice in `aziende`, interruttori sul server |
+| 3 | Logo, icona del browser, telefono, e-mail del sito e di assistenza | `aziende` (griglia con nomi tecnici), e-mail di assistenza sul server |
+| 3 | Disponibilità a parole o numeri, soglia «Pochi pezzi», articoli per pagina, taglie e colori accesi | `aziende`: DispoTipo, DispoMinima, RigheArticoli, TC |
+| 3 | Listino dei visitatori e dei nuovi iscritti, prezzi con o senza IVA, magazzino, chi può ordinare | `aziende`: ListinoDefault, ListinoUser, IvaTipo, MagazzinoDefault, CanOrder |
+| 3 | Campo buono sconto nel carrello, condizioni di vendita, scadenza password | `aziende` |
+| 3 | Tempi di «In arrivo» (7 o 14 giorni), giorni di consegna del sondaggio Google (5) | scritti nel programma |
+| 4 | Pagina iniziale: sezioni accese, ordine, titoli, numero di prodotti, giorni per «novità» (90) | scritti nel programma |
+| 5 | Barra in alto, piede, Chi siamo, Domande frequenti, Privacy | scritti nel programma |
+| 6 | E-mail automatiche (mittente e server, mai la password) | `aziende_email_transport`, nessuna schermata |
+| 6 | Recensioni: attesa per 1 e 2 stelle e schermata per approvarle | interruttore sul server, nessuna schermata |
+
+## 4. Campi che oggi si compilano ma sul sito non fanno nulla
+
+Le nove colonne `Vetrina*` di `aziende` (caricate e mai usate), Popup, Sfondi, `facebookLink`, `ks_fb_pixel`. Partners, `logo_footer`, `copyright`, statistiche e sigilli valgono solo per le pagine coupon, in STANDBY. Non entrano nel pannello: o si collegano al sito con un task proprio, o si tolgono.
+
+## 5. Restano sul server
+
+Password e chiavi (posta, PayPal, Banca Sella, Meta, IndexNow), protezioni e limite dei tentativi, «resta collegato», compressione, cache, mappa del sito, registri e diagnosi, percorsi del tema, Vendite Multicanale, data di validità del consenso Meta.
+
+## 6. Schermata
+
+Bozza del 25/12/2026: scelta del negozio, ricerca per nome («pixel», «spedizione»), nove aree a sinistra, a destra il colore con anteprima e i tasti «Apri». Per farla servono tre sì del PO: la schermata, una parola in `frmMain` (`ApriForm` da `Private` a `Friend`, così il pannello usa gli stessi permessi del menu) e una voce di menu. Regole decise dalla revisione: se l'azienda non ha ancora una riga la schermata chiede se ha il sito, senza un valore già scelto; si scrivono solo i campi cambiati e si rileggono dopo il salvataggio; accanto al colore vuoto è scritto da dove viene quello attuale; avviso se il testo sul colore si legge male.
+
+## 7. Trovati durante il censimento, a parte
+
+- **Contrasto:** con un colore medio (per esempio `#3498DB`) il foglio mette testo bianco con contrasto circa 3,1:1, sotto 4,5:1. Soglia in `tenant-accent.css`.
+- **Vettore «tutto gratis»:** -1 per l'azienda 1 e -2 per tutte le altre, scritto in `CartShippingRules.vb`.

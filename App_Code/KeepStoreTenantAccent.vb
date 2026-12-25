@@ -7,11 +7,12 @@ Imports System.Globalization
 Imports System.Text.RegularExpressions
 Imports System.Web
 
-' SITE-TENANT-ACCENT-PER-SITE-1A. Colore di accento del negozio letto da appSettings.config, che vive solo sul server:
-' copiare i file del sito non lo cambia piu. Il foglio tenant-accent.css resta il ripiego e ricava da --ks-accent tutti gli altri colori.
+' Colore di accento del negozio. Il foglio tenant-accent.css resta l'ultimo ripiego e ricava da --ks-accent tutti gli altri colori.
+' SITE-CONTROL-PANEL-1A: prima vale il colore scelto dal gestionale (aziende_ecommerce.ColoreAccento, KeepStoreSiteSettings).
+' SITE-TENANT-ACCENT-PER-SITE-1A: poi appSettings.config, che vive solo sul server, cosi copiare i file del sito non lo cambia:
 '   KeepStore.Theme.AccentColor                 colore del negozio, per esempio #1A2B3C
 '   KeepStore.Theme.AccentColor.<id azienda>    colore di una sola azienda, per un sito con piu aziende
-' Ordine: colore dell'azienda se valido, poi colore del negozio se valido, poi il foglio. Il tag va scritto dopo il foglio.
+' Ordine: gestionale, colore dell'azienda, colore del negozio, foglio; un valore non valido vale come assente. Il tag va scritto dopo il foglio.
 Public NotInheritable Class KeepStoreTenantAccent
     Private Const SettingName As String = "KeepStore.Theme.AccentColor"
     Private Shared ReadOnly HexColor As New Regex("\A#[0-9A-Fa-f]{6}\z", RegexOptions.CultureInvariant)
@@ -33,15 +34,20 @@ Public NotInheritable Class KeepStoreTenantAccent
     Public Shared Function StyleTag(ByVal companyId As Integer) As String
         If companyId <= 0 Then Return String.Empty
         Dim id As String = companyId.ToString(CultureInfo.InvariantCulture)
-        Dim color As String = ReadColor(SettingName & "." & id)
+        Dim color As String = Normalize(KeepStoreSiteSettings.AccentColorForCompany(companyId))
+        If color.Length = 0 Then color = ReadColor(SettingName & "." & id)
         If color.Length = 0 Then color = ReadColor(SettingName)
         If color.Length = 0 Then Return String.Empty
         Return "<style>body[data-ks-company=""" & id & """]{--ks-accent:" & color & "}</style>"
     End Function
 
-    ' Solo # e sei cifre esadecimali: ogni altro valore vale come assente e non arriva mai nella pagina.
     Private Shared Function ReadColor(ByVal key As String) As String
-        Dim value As String = If(ConfigurationManager.AppSettings(key), String.Empty).Trim()
+        Return Normalize(ConfigurationManager.AppSettings(key))
+    End Function
+
+    ' Solo # e sei cifre esadecimali: ogni altro valore vale come assente e non arriva mai nella pagina.
+    Private Shared Function Normalize(ByVal raw As String) As String
+        Dim value As String = If(raw, String.Empty).Trim()
         If Not HexColor.IsMatch(value) Then Return String.Empty
         Return value.ToUpperInvariant()
     End Function
