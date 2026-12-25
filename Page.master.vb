@@ -547,7 +547,7 @@ Partial Class PageMaster
             Using authenticationConnection As New MySqlConnection(connectionString)
                 authenticationConnection.Open()
                 Const sql As String = "SELECT id, AziendeID, listino, utentiid, utentitipoid, IvaTipo, " &
-                                      "IdEsenzioneIva, ValoreEsenzioneIva, DescrizioneEsenzioneIva, AbilitatoIvaReverseCharge FROM vlogin " &
+                                      "IdEsenzioneIva, ValoreEsenzioneIva, DescrizioneEsenzioneIva, AbilitatoIvaReverseCharge, CanOrder FROM vlogin " &
                                       "WHERE id=@loginId AND AziendeID=@companyId AND Abilitato=1 AND UtentiAbilitato=1 LIMIT 0, 1"
                 Using authenticationCommand As New MySqlCommand(sql, authenticationConnection)
                     authenticationCommand.Parameters.AddWithValue("@loginId", loginId)
@@ -572,6 +572,8 @@ Partial Class PageMaster
                                 End If
                                 Me.Session("Listino") = persistedPriceListId
                                 Me.Session("listino") = persistedPriceListId
+                                ' SITE-SALES-MODE-1A: il permesso di ordinare segue la scheda del cliente anche a sessione aperta.
+                                Me.Session("CanOrder") = If(OrderStorefrontContext.IsOrderAllowed(reader("CanOrder")), 1, 0)
                                 ApplyAuthenticatedPriceDisplayState(reader("IvaTipo"), reader("IdEsenzioneIva"),
                                     reader("ValoreEsenzioneIva"), reader("DescrizioneEsenzioneIva"), reader("AbilitatoIvaReverseCharge"))
                                 requestScope = CurrentAuthenticatedScopeKey(companyId)

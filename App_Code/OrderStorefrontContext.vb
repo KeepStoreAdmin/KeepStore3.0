@@ -72,6 +72,31 @@ Public NotInheritable Class OrderStorefrontContext
         Return identity.IsComplete
     End Function
 
+    ' SITE-SALES-MODE-1A: il permesso di ordinare letto adesso dal database (la sessione puo essere vecchia). Riga assente o doppia = no.
+    ' Separato da VerifyAccount, che serve anche a confermare ordini gia pagati. Un errore esce da qui: chi chiama non apre nulla.
+    Public Shared Function CanPlaceOrder(ByVal connection As MySqlConnection,
+                                         ByVal identity As OrderStorefrontIdentity) As Boolean
+        If connection Is Nothing OrElse identity Is Nothing OrElse
+           identity.CompanyId <= 0 OrElse identity.LoginId <= 0 Then Return False
+        Using command As New MySqlCommand("SELECT DISTINCT CanOrder FROM vlogin WHERE id=?loginId AND AziendeID=?aziendaId LIMIT 2", connection)
+            command.Parameters.Add("?loginId", MySqlDbType.Int64).Value = identity.LoginId
+            command.Parameters.Add("?aziendaId", MySqlDbType.Int32).Value = identity.CompanyId
+            Using reader As MySqlDataReader = command.ExecuteReader()
+                If Not reader.Read() Then Return False
+                Dim allowed As Boolean = IsOrderAllowed(reader(0))
+                Return allowed AndAlso Not reader.Read()
+            End Using
+        End Using
+    End Function
+
+    ' Solo 0 vieta: vuoto o NULL vale si, come nel gestionale e nell'accesso ricordato.
+    Public Shared Function IsOrderAllowed(ByVal value As Object) As Boolean
+        If value Is Nothing OrElse value Is DBNull.Value Then Return True
+        If TypeOf value Is Boolean Then Return DirectCast(value, Boolean)
+        Dim parsed As Decimal
+        Return Not Decimal.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Number, CultureInfo.InvariantCulture, parsed) OrElse parsed <> 0D
+    End Function
+
     Public Shared Function BuildCheckoutFingerprint(ByVal identity As OrderStorefrontIdentity,
                                                     ByVal tipoDocumentiId As Integer,
                                                     ByVal optionsFingerprint As String,

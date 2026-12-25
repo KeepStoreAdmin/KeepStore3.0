@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$SkipMutants)
 
-# SITE-CONTROL-PANEL-1A. Il colore del negozio scelto dal gestionale (aziende_ecommerce.ColoreAccento).
+# SITE-CONTROL-PANEL-1A e SITE-SALES-MODE-1A. Le impostazioni del sito scelte dal gestionale (tabella aziende_ecommerce).
 # (A) classe vera KeepStoreSiteSettings con lettore e orologio finti, tutto in UN processo: due database, scadenza, richieste insieme, errori.
 # (B) script veri di docs/PANNELLO_SITO_DB_SCRIPTS.md su un MySQL privato e temporaneo (KeepStorePrivateMySql.ps1), mai sul LAB condiviso.
 # (C) la stessa classe legge quel MySQL: tabella assente, colonna assente, colore, colonna tolta.
@@ -21,7 +21,7 @@ foreach ($p in @($classPath, $docPath, $dll)) { if (-not (Test-Path -LiteralPath
 $class = [IO.File]::ReadAllText($classPath)
 $doc = [IO.File]::ReadAllText($docPath, $utf8) -replace "`r`n", "`n"
 $names = @('preflight', 'forward', 'verify', 'dati', 'rollback')
-function Get-Script([string]$d, [string]$k) { return [regex]::Match($d, '(?s)## 20261225_SITE_CONTROL_PANEL_1A_' + $k + '\.sql\n\n```sql\n(.*?)```').Groups[1].Value }
+function Get-Script([string]$d, [string]$k) { return [regex]::Match($d, '(?s)## 20261225_SITE_SALES_MODE_1A_' + $k + '\.sql\n\n```sql\n(.*?)```').Groups[1].Value }
 
 $harness = @'
 Imports System
@@ -121,14 +121,20 @@ function Build-Class([string]$text, [string]$name) {
     return $exe
 }
 function Get-Bad([string]$exe) { return @(@(& $exe) | Where-Object { $_ -notlike 'ok|*' }) }
-function Lab([string]$k, [string]$db = 'ks_pannello', [string]$acct = 'ks_prova', [string]$az = '', [string]$col = '', [string]$eco = '', [string]$text = $doc) {
-    $s = (Get-Script $text $k).Replace("SET @ks_database_atteso = 'taikun';", "SET @ks_database_atteso = '$db';").Replace("SET @ks_account_atteso = 'ks_taikun';", "SET @ks_account_atteso = '$acct';")
-    if ($az -ne '') { $s = $s.Replace('SET @ks_azienda_id = 0;', "SET @ks_azienda_id = $az;").Replace("SET @ks_colore = 'DA SCRIVERE';", "SET @ks_colore = '$col';").Replace("SET @ks_ecommerce = '';", "SET @ks_ecommerce = '$eco';") }
+# $set: valori dello script dati, per esempio @{ vendita = '3' }
+function Lab([string]$k, [string]$db = 'ks_pannello', [string]$acct = 'ks_prova', [string]$az = '', [hashtable]$set = @{}) {
+    $s = (Get-Script $doc $k).Replace("SET @ks_database_atteso = 'taikun';", "SET @ks_database_atteso = '$db';").Replace("SET @ks_account_atteso = 'ks_taikun';", "SET @ks_account_atteso = '$acct';")
+    if ($az -ne '') { $s = $s.Replace('SET @ks_azienda_id = 0;', "SET @ks_azienda_id = $az;") }
+    foreach ($n in $set.Keys) {
+        $from = "SET @ks_$n = 'NON TOCCARE';"
+        if (-not $s.Contains($from)) { throw ('voce assente nello script dati: ' + $n) }
+        $s = $s.Replace($from, "SET @ks_$n = '" + $set[$n] + "';")
+    }
     return $s
 }
 function Val([string]$sql) { return (((Invoke-PrivateSql $sql) -split "`n") | Select-Object -Skip 2 -First 1) }
 function Snap { return ((Val "SELECT CONCAT((SELECT GROUP_CONCAT(COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE ORDER BY TABLE_NAME, ORDINAL_POSITION) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()), '|', (SELECT COUNT(*) FROM aziende_ecommerce));") + (Invoke-PrivateSql 'CHECKSUM TABLE aziende, aziende_ecommerce;')) }
-function Rows { return (Val "SELECT COALESCE(GROUP_CONCAT(CONCAT_WS(':', AziendeId, EcommerceAbilitato, COALESCE(ColoreAccento, '-')) ORDER BY AziendeId SEPARATOR ' '), '') FROM aziende_ecommerce;") }
+function Rows { return (Val "SELECT COALESCE(GROUP_CONCAT(CONCAT_WS(':', AziendeId, EcommerceAbilitato, COALESCE(ColoreAccento, '-'), COALESCE(VenditaA, '-'), PrezziSoloDopoAccesso, COALESCE(TestoPrezziNascosti, '-'), COALESCE(ListinoNuovaAzienda, '-'), COALESCE(IvaNuovaAzienda, '-'), COALESCE(OrdinaNuovaAzienda, '-')) ORDER BY AziendeId SEPARATOR ' '), '') FROM aziende_ecommerce;") }
 $table = "CREATE TABLE aziende_ecommerce (id INT NOT NULL AUTO_INCREMENT, AziendeId INT NOT NULL, EcommerceAbilitato TINYINT(1) NOT NULL DEFAULT 0, DataCreazione DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, DataModifica DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (id), UNIQUE KEY UX_aziende_ecommerce_AziendeId (AziendeId)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci; INSERT INTO aziende_ecommerce (AziendeId, EcommerceAbilitato) VALUES (1, 1);"
 
 try {
@@ -149,54 +155,62 @@ try {
     $connection = 'Server=.;Protocol=pipe;Pipe Name=' + $script:PmPipe + ';Uid=ks_prova;Database=ks_pannello;SslMode=Disabled;AllowPublicKeyRetrieval=true'
     [IO.File]::WriteAllText($exe + '.config', '<?xml version="1.0"?><configuration><connectionStrings><add name="EntropicConnectionString" connectionString="' + $connection + '" /></connectionStrings></configuration>')
     function Site { return [string](& $exe 'vero') }
-    [void](Invoke-PrivateSql "CREATE TABLE aziende (id INT NOT NULL, IvaTipo INT NOT NULL, RagioneSociale VARCHAR(100), URL1 VARCHAR(100), PRIMARY KEY (id, IvaTipo)); INSERT INTO aziende VALUES (1, 2, 'Prova Uno', 'uno.test'), (2, 2, 'Prova Due', 'due.test'), (3, 1, 'Doppia', ''), (3, 2, 'Doppia', '');" -Write)
+    [void](Invoke-PrivateSql "CREATE TABLE aziende (id INT NOT NULL, IvaTipo INT NOT NULL, RagioneSociale VARCHAR(100), URL1 VARCHAR(100), ListinoDefault INT, ListinoUser INT, CanOrder INT, PRIMARY KEY (id, IvaTipo)); INSERT INTO aziende VALUES (1,2,'Uno','a',1,1,1),(2,2,'Due','b',1,1,1),(3,1,'Tre','c',1,1,1),(3,2,'Tre','c',1,1,1); CREATE TABLE articoli_listini (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, ArticoliId INT, NListino INT, Prezzo DOUBLE); INSERT INTO articoli_listini (ArticoliId, NListino, Prezzo) VALUES (1,6,10),(1,7,0);" -Write)
     Check ((Site) -eq '[|]') 'sito: tabella assente = nessun colore'
-    $o = Invoke-PrivateSql (Lab 'forward') -Write
-    Check (-not $o.Contains('FORWARD_OK')) 'forward senza tabella: STOP'
-    [void](Invoke-PrivateSql $table -Write)
-    Check ((Site) -eq '[|]') 'sito: colonna assente = nessun colore'
-
-    $before = Snap
-    $o = Invoke-PrivateSql (Lab 'preflight')
-    Check ($o.Contains('PANNELLO_SITO_PREFLIGHT_OK') -and $o.Contains('colonna da aggiungere') -and $before -eq (Snap)) 'preflight OK, non scrive'
-    foreach ($p in @(@('taikun', 'ks_prova', 'database'), @('ks_pannello', 'ks_taikun', 'account'))) {
-        # come SQLyog senza "Halt on error": ogni istruzione parte da sola, anche dopo un errore
-        $o = Invoke-PrivateSql (Lab 'forward' $p[0] $p[1]) -Write
-        Check ($o.Contains('KEEPSTORE_STOP_DATABASE_O_ACCOUNT') -and $before -eq (Snap)) ('forward con ' + $p[2] + ' sbagliato: nessuna scrittura')
+    Check (-not (Invoke-PrivateSql (Lab 'forward') -Write).Contains('FORWARD_OK')) 'forward senza tabella: STOP'
+    $empty = '-:-:0:-:-:-:-'
+    foreach ($start in @(5, 6)) {
+        # da cinque colonne (mai eseguito 1A) e da sei (colore gia scelto): stesso arrivo, dati intatti
+        [void](Invoke-PrivateSql ('DROP TABLE IF EXISTS aziende_ecommerce; ' + $table) -Write)
+        $color = '-'
+        if ($start -eq 6) { $color = '#1F5FA8'; [void](Invoke-PrivateSql "ALTER TABLE aziende_ecommerce ADD COLUMN ColoreAccento VARCHAR(7) NULL DEFAULT NULL; UPDATE aziende_ecommerce SET ColoreAccento = '#1F5FA8';" -Write) }
+        $before = Snap
+        $o = Invoke-PrivateSql (Lab 'preflight')
+        Check ($o.Contains('PANNELLO_SITO_PREFLIGHT_OK') -and $o.Contains($(if ($start -eq 5) { 'sette colonne' } else { 'sei colonne' })) -and $before -eq (Snap)) ("da $start colonne: preflight OK, non scrive")
+        foreach ($p in @(@('taikun', 'ks_prova', 'database'), @('ks_pannello', 'ks_taikun', 'account'))) {
+            $o = Invoke-PrivateSql (Lab 'forward' $p[0] $p[1]) -Write
+            Check ($o.Contains('KEEPSTORE_STOP_DATABASE_O_ACCOUNT') -and $before -eq (Snap)) ("da $start colonne: forward con " + $p[2] + ' sbagliato, nessuna scrittura')
+        }
+        $o = Invoke-PrivateSql (Lab 'forward') -Write
+        Check ($o.Contains('PANNELLO_SITO_FORWARD_OK') -and (Rows) -eq ('1:1:' + $color + ':-:0:-:-:-:-')) ("da $start colonne: forward OK, riga intatta e niente di scelto")
+        $after = Snap
+        $o = Invoke-PrivateSql (Lab 'forward') -Write
+        Check ($o.Contains('PANNELLO_SITO_FORWARD_OK') -and $after -eq (Snap)) ("da $start colonne: forward ripetuto, nessun cambio")
+        Check ((Invoke-PrivateSql (Lab 'verify')).Contains('PANNELLO_SITO_VERIFY_OK')) ("da $start colonne: verify OK")
+        Check ((Site) -eq ('[' + $color.Replace('-', '') + '|]')) ("da $start colonne: il sito legge il colore")
     }
-    $o = Invoke-PrivateSql (Lab 'forward') -Write
-    Check ($o.Contains('PANNELLO_SITO_FORWARD_OK') -and (Rows) -eq '1:1:-') 'forward OK, riga esistente intatta e senza colore'
-    $after = Snap
-    $o = Invoke-PrivateSql (Lab 'forward') -Write
-    Check ($o.Contains('PANNELLO_SITO_FORWARD_OK') -and $after -eq (Snap)) 'forward ripetuto: nessun cambio'
-    Check ((Invoke-PrivateSql (Lab 'verify')).Contains('PANNELLO_SITO_VERIFY_OK')) 'verify OK'
     $old = [IO.File]::ReadAllText((Join-Path $root 'docs\AZIENDE_ECOMMERCE_DB_SCRIPTS.md'), $utf8) -replace "`r`n", "`n"
     $oldRollback = [regex]::Match($old, '(?s)## 20261220_DB_ECOMMERCE_IMPOSTAZIONI_1A_rollback\.sql\n\n```sql\n(.*?)```').Groups[1].Value.Replace("SET @ks_database_atteso = 'taikun';", "SET @ks_database_atteso = 'ks_pannello';").Replace("SET @ks_account_atteso = 'ks_taikun';", "SET @ks_account_atteso = 'ks_prova';")
     [void](Invoke-PrivateSql ("SET @KeepStoreConfirmEcommerceRollback = 1; SET @KeepStoreConfirmEcommerceRighe = 1;`n" + $oldRollback) -Write)
-    Check ($oldRollback -ne '' -and $after -eq (Snap)) 'il vecchio rollback del 20/12, anche confermato, non cancella la tabella con i colori'
-    Check ((Site) -eq '[|]') 'sito: colonna vuota = nessun colore'
+    Check ($oldRollback -ne '' -and $after -eq (Snap)) 'il vecchio rollback del 20/12, anche confermato, non cancella la tabella con le scelte'
 
-    foreach ($b in @(@('0', '#1F5FA8', '1', 'azienda zero'), @('99', '#1F5FA8', '1', 'azienda inesistente'), @('3', '#1F5FA8', '1', 'azienda doppia'), @('1', 'DA SCRIVERE', '', 'colore non scritto'), @('1', '#1F5FA', '', 'cinque cifre'), @('1', '#1F5FAG', '', 'lettera non valida'), @('1', '#1F5FA8', '2', 'ecommerce 2'), @('2', '#1F5FA8', '', 'riga assente senza dire se ha il sito'))) {
-        $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' $b[0] $b[1] $b[2]) -Write
-        Check (-not $o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -eq '1:1:-') ('dati, ' + $b[3] + ': nessuna scrittura')
+    $row1 = '1:1:#1F5FA8:-:0:-:-:-:-'
+    foreach ($b in @(@('0', @{ vendita = '3' }, 'azienda zero'), @('99', @{ vendita = '3' }, 'azienda inesistente'), @('3', @{ vendita = '3'; ecommerce = '1' }, 'azienda doppia'), @('1', @{}, 'niente da cambiare'),
+            @('1', @{ vendita = '4' }, 'vendita fuori elenco'), @('1', @{ colore = 'rosso' }, 'colore non valido'), @('1', @{ iva_azienda = '0' }, 'IVA non valida'), @('1', @{ ordina_azienda = '2' }, 'ordina non valido'),
+            @('1', @{ listino_azienda = '0' }, 'listino zero'), @('1', @{ listino_azienda = '7' }, 'listino senza prezzi'), @('1', @{ listino_azienda = '8' }, 'listino inesistente'), @('1', @{ prezzi_dopo_accesso = '' }, 'prezzi dopo accesso vuoto'),
+            @('1', @{ testo_prezzi = ('x' * 201) }, 'testo troppo lungo'), @('2', @{ vendita = '3' }, 'riga nuova senza dire se ha il sito'))) {
+        $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' $b[0] $b[1]) -Write
+        Check (-not $o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -eq $row1) ('dati, ' + $b[2] + ': nessuna scrittura')
     }
-    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '1' '#1f5fa8' '') -Write
-    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -eq '1:1:#1F5FA8') 'dati: colore scritto, ecommerce non toccato'
-    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '2' '#6B3A5E' '0') -Write
-    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -eq '1:1:#1F5FA8 2:0:#6B3A5E') 'dati: riga nuova col valore scelto'
-    Check ((Site) -eq '[#1F5FA8|#6B3A5E]') 'sito: ogni azienda il suo colore'
-    $o = Invoke-PrivateSql ("SET @KeepStoreConfirmPannelloRollback = 1;`n" + (Lab 'rollback')) -Write
-    Check (-not $o.Contains('ROLLBACK_OK') -and (Rows) -eq '1:1:#1F5FA8 2:0:#6B3A5E') 'rollback senza il numero dei colori: STOP'
-    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '2' '' '') -Write
-    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -eq '1:1:#1F5FA8 2:0:-') 'dati: colore tolto'
-    Check (-not (Invoke-PrivateSql ("SET @KeepStoreConfirmPannelloColori = 1;`n" + (Lab 'rollback')) -Write).Contains('ROLLBACK_OK')) 'rollback senza conferma: STOP'
-    $rb = "SET @KeepStoreConfirmPannelloRollback = 1; SET @KeepStoreConfirmPannelloColori = 1;`n"
+    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '1' @{ vendita = '3'; listino_azienda = '6'; iva_azienda = '1'; ordina_azienda = '0'; prezzi_dopo_accesso = '1'; testo_prezzi = 'Accedi per i prezzi' }) -Write
+    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -eq '1:1:#1F5FA8:3:1:Accedi per i prezzi:6:1:0') 'dati: tutte le scelte scritte, colore non toccato'
+    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '1' @{ vendita = ''; colore = '#6b3a5e' }) -Write
+    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -eq '1:1:#6B3A5E:-:1:Accedi per i prezzi:6:1:0') 'dati: una scelta tolta, le altre restano'
+    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '2' @{ vendita = '1'; ecommerce = '0' }) -Write
+    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -like '* 2:0:-:1:0:-:-:-:-') 'dati: riga nuova per la seconda azienda'
+    Check ((Site) -eq '[#6B3A5E|]') 'sito: ogni azienda il suo colore'
+    [void](Invoke-PrivateSql 'UPDATE aziende_ecommerce SET VenditaA = 9 WHERE AziendeId = 2;' -Write)
+    Check (-not (Invoke-PrivateSql (Lab 'verify')).Contains('VERIFY_OK')) 'verify: vede un valore non valido'
+    $kept = Rows
+    Check (-not (Invoke-PrivateSql ("SET @KeepStoreConfirmPannelloRollback = 1;`n" + (Lab 'rollback')) -Write).Contains('ROLLBACK_OK') -and (Rows) -eq $kept) 'rollback senza il numero delle righe: STOP'
+    Check (-not (Invoke-PrivateSql ("SET @KeepStoreConfirmPannelloScelte = 2;`n" + (Lab 'rollback')) -Write).Contains('ROLLBACK_OK') -and (Rows) -eq $kept) 'rollback senza conferma: STOP'
+    $rb = "SET @KeepStoreConfirmPannelloRollback = 1; SET @KeepStoreConfirmPannelloScelte = 2;`n"
     $o = Invoke-PrivateSql ($rb + (Lab 'rollback')) -Write
-    Check ($o.Contains('PANNELLO_SITO_ROLLBACK_OK') -and (Val "SELECT GROUP_CONCAT(AziendeId, ':', EcommerceAbilitato ORDER BY AziendeId) FROM aziende_ecommerce;") -eq '1:1,2:0') 'rollback: via solo la colonna, righe ed ecommerce restano'
-    Check ((Site) -eq '[|]') 'sito: colonna tolta = nessun colore'
-    [void](Invoke-PrivateSql 'ALTER TABLE aziende_ecommerce ADD COLUMN ColoreAccento VARCHAR(20) NULL;' -Write)
-    Check (-not (Invoke-PrivateSql (Lab 'forward') -Write).Contains('FORWARD_OK') -and -not (Invoke-PrivateSql (Lab 'verify')).Contains('VERIFY_OK')) 'colonna diversa: forward e verify in STOP'
-    [void](Invoke-PrivateSql 'ALTER TABLE aziende_ecommerce DROP COLUMN ColoreAccento;' -Write)
+    Check ($o.Contains('PANNELLO_SITO_ROLLBACK_OK') -and (Site) -eq '[#6B3A5E|]' -and (Val "SELECT CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce'), '/', (SELECT COUNT(*) FROM aziende_ecommerce));") -eq '6/2') 'rollback: tolte solo le sei colonne, colore e righe restano'
+    [void](Invoke-PrivateSql 'ALTER TABLE aziende_ecommerce ADD COLUMN VenditaA INT NULL;' -Write)
+    $partial = Snap
+    Check (-not (Invoke-PrivateSql (Lab 'forward') -Write).Contains('FORWARD_OK') -and -not (Invoke-PrivateSql (Lab 'verify')).Contains('VERIFY_OK') -and $partial -eq (Snap)) 'colonne a meta: forward e verify in STOP, nessun cambio'
+    [void](Invoke-PrivateSql 'ALTER TABLE aziende_ecommerce DROP COLUMN VenditaA;' -Write)
 
     # ---------------- mutanti
     if (-not $SkipMutants -and $fails.Count -eq 0) {
@@ -212,18 +226,17 @@ try {
             $bad = @(Get-Bad (Build-Class ($class.Replace($m[1], $m[2])) ('m' + $n)))
             Check ($bad.Count -gt 0) ('mutazione presa: ' + $m[0])
         }
-        $alter = [regex]::Match((Get-Script $doc 'forward'), "(?m)^SET @ks_s = IF\((.*?) AND @ks_pre = 1 AND @ks_stato = 5, 'ALTER").Groups[1].Value
+        $alter = [regex]::Match((Get-Script $doc 'forward'), "(?m)^SET @ks_s = IF\((.*?) AND @ks_pre = 1 AND @ks_stato = 6, 'ALTER").Groups[1].Value
         $before = Snap
-        [void](Invoke-PrivateSql ((Lab 'forward' 'taikun').Replace($alter + ' AND @ks_pre = 1 AND @ks_stato = 5', '@ks_stato = 5')) -Write)
         # il client si ferma al primo errore: la guardia dell'ALTER si prova togliendo anche il controllo in testa
         $noHead = [regex]::Replace((Lab 'forward' 'taikun'), "information_schema\.KEEPSTORE_STOP_[A-Z_]+", 'aziende')
         [void](Invoke-PrivateSql $noHead -Write)
         Check ($alter -ne '' -and $before -eq (Snap)) 'guardia dell''ALTER: tiene anche se i controlli in testa non fermano'
-        [void](Invoke-PrivateSql ($noHead.Replace($alter + ' AND @ks_pre = 1 AND @ks_stato = 5', '@ks_stato = 5')) -Write)
+        [void](Invoke-PrivateSql ($noHead.Replace($alter + ' AND @ks_pre = 1 AND @ks_stato = 6', '@ks_stato = 6')) -Write)
         Check ($before -ne (Snap)) 'mutazione presa: ALTER senza guardia'
-        [void](Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '1' '#1F5FA8' '') -Write)
-        $loose = (Lab 'rollback').Replace('CAST(COALESCE(@KeepStoreConfirmPannelloColori, -1) AS CHAR) = CAST(@ks_colori AS CHAR)', '1 = 1')
-        Check ((Invoke-PrivateSql ("SET @KeepStoreConfirmPannelloRollback = 1;`n" + $loose) -Write).Contains('ROLLBACK_OK')) 'mutazione presa: rollback senza il numero dei colori'
+        [void](Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '1' @{ vendita = '2' }) -Write)
+        $loose = (Lab 'rollback').Replace('CAST(COALESCE(@KeepStoreConfirmPannelloScelte, -1) AS CHAR) = CAST(@ks_scelte AS CHAR)', '1 = 1')
+        Check ((Invoke-PrivateSql ("SET @KeepStoreConfirmPannelloRollback = 1;`n" + $loose) -Write).Contains('ROLLBACK_OK')) 'mutazione presa: rollback senza il numero delle righe'
     }
 } catch { $fails.Add('errore: ' + $_.Exception.Message); Write-Host ('  FAIL ' + $_.Exception.Message) }
 finally {

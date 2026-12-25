@@ -4,7 +4,7 @@ Richiesta del PO del 25/12/2026: l'ecommerce non ha un suo pannello, quindi **og
 
 **Regole.** (1) Una scelta commerciale o grafica sta nel database, per azienda, e si cambia dal pannello. (2) Restano sul server password, chiavi, sicurezza, percorsi, prestazioni e diagnosi. (3) Prima le tabelle che ci sono: `aziende_ecommerce` per le impostazioni nuove, `aziende` per quelle che ha già. (4) Una schermata che esiste non si rifà: il pannello la apre, con i permessi di sempre. (5) Il pannello mostra solo ciò che funziona davvero.
 
-> **25/12/2026, passo Prezzi e accesso:** mappa delle 107 colonne di `aziende`, regole dei prezzi (visibili subito o dopo l'accesso, listino e IVA per visitatore, privato e azienda), funzioni nuove e ordine del lavoro in [SITE-CONTROL-PANEL-2A](decisioni/SITE-CONTROL-PANEL-2A.md), proposta in attesa del sì del PO. Prevale sulla riga «Listino dei visitatori» della sezione 3.
+> **25/12/2026, passo Prezzi e accesso:** mappa delle 107 colonne di `aziende`, regole dei prezzi (visibili subito o dopo l'accesso, listino e IVA per visitatore, privato e azienda), funzioni nuove e ordine del lavoro in [SITE-CONTROL-PANEL-2A](decisioni/SITE-CONTROL-PANEL-2A.md) (regole approvate dal PO il 25/12/2026, maschera ancora da approvare). Prevale sulla riga «Listino dei visitatori» della sezione 3.
 
 ## 1. Il colore del negozio
 

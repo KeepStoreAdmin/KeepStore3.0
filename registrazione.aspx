@@ -109,6 +109,7 @@
                         <div style="text-transform:uppercase; padding:10px; font-weight:bold; padding-top:20px;">.: TIPOLOGIA CLIENTE :.</div>
 						<div id="sceltatipologiacliente" runat="server">
                         <table style="width:100%; border-style:solid; border-width:2px; border-color:rgb(215, 215, 215); background-color:rgb(250, 250, 250); font-size:9pt;">
+                            <asp:PlaceHolder ID="rowTipoPrivato" runat="server">
                             <tr>
                                 <td style="padding:5px;">
                                     <asp:RadioButton ID="rTipoPrivato" runat="server" GroupName="tipo" Text="Privato" AutoPostBack="True" Checked="True" style="text-transform:uppercase; font-weight:bold; font-size:14pt;" />
@@ -116,6 +117,8 @@
                                     <span style="padding-left:20px;" >Se non si è titolari di partita iva oppure gli articoli acquistti non vengono utilizzati per fini professionali.</span>
                                 </td>
                             </tr>
+                            </asp:PlaceHolder>
+                            <asp:PlaceHolder ID="rowTipoAzienda" runat="server">
                             <tr>
                                 <td style="padding:5px;">
                                     <asp:RadioButton ID="rTipoAzienda" runat="server" GroupName="tipo" Text="Azienda" AutoPostBack="True" style="text-transform:uppercase; font-weight:bold; font-size:14pt;" />
@@ -130,6 +133,7 @@
                                     <span style="padding-left:20px;">Per la pubblica amministrazione.</span>
                                 </td>
                             </tr>
+                            </asp:PlaceHolder>
                         </table>
 						</div>
                         <div id="tipologiacliente" runat="server" style="border-style:solid; border-width:2px; border-color:rgb(215, 215, 215); background-color:rgb(250, 250, 250); font-size:9pt;">
