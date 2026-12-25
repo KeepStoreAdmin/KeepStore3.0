@@ -941,8 +941,9 @@
     else window.addEventListener('load', schedule);
   }
   // SITE-PERF-2B3: below 1200 px the whole phone catalog tree comes from catalog-menu.ashx?m=1 (cacheable, own version),
-  // when idle or when the drawer opens. It replaces the sector links in one step, only if it is a valid tree; the current
-  // path is marked with the same rule as the server (MobilePathState); then the panels are bound. On failure the links stay.
+  // when idle or when the drawer opens. STOREFRONT-PHONE-MENU-1A: it waits, parsed, outside the page and enters it only when
+  // the drawer opens (most pages never open it). It replaces the sector links in one step, only if it is a valid tree; the
+  // current path is marked with the same rule as the server (MobilePathState); then the panels are bound. On failure the links stay.
   function bindMobileMenuLoader() {
     var drawer = document.getElementById('mobileMenu');
     var root = drawer && q(drawer, '#ks-mobile-catalog-root');
@@ -952,7 +953,8 @@
     if (!src) return;
     root.__ksMenuLoaderBound = true;
     var narrow = window.matchMedia('(max-width: 1199px)');
-    var state = 0, waiting = null;
+    var state = 0;   // 0 to ask, 1 on its way, 2 ready outside the page, 3 in the page
+    var ready = null, opened = false, touching = false;
     var scope = { s: list.getAttribute('data-ks-scope-sector'), c: list.getAttribute('data-ks-scope-category'),
       t: list.getAttribute('data-ks-scope-tipology') };
     function num(v) { return /^\d+$/.test(v || '') ? v : null; }
@@ -975,18 +977,16 @@
         if (st === 'current') node.setAttribute('aria-current', 'location');
       });
     }
-    function apply(tree) {
-      if (drawer.classList.contains('show') && root.contains(document.activeElement)) {
-        if (waiting) return;
-        waiting = function () { drawer.removeEventListener('hidden.bs.offcanvas', waiting); waiting = null; apply(tree); };
-        drawer.addEventListener('hidden.bs.offcanvas', waiting);
-        return;
-      }
-      if (!list.parentNode) return;
+    function apply() {
+      // Arrived with the drawer open and a finger or the focus on the list: nothing moves, used at the next opening.
+      if (drawer.classList.contains('show') && (touching || root.contains(document.activeElement))) return;
+      if (!ready || !list.parentNode) return;
+      var tree = ready;
+      ready = null;
       markPath(tree);
       list.parentNode.replaceChild(tree, list);
       root.setAttribute('data-ks-menu-loaded', '1');
-      state = 2;
+      state = 3;
       bindMobileCatalogPanels();
     }
     function load() {
@@ -1002,7 +1002,9 @@
           var tree = tpl.content.firstElementChild;
           if (!tree || tree.nextElementSibling || !tree.matches('ul.ks-mobile-catalog-list[data-ks-mobile-tree]') ||
               !q(tree, ':scope > li.ks-mobile-sector-item')) { state = 0; return; }
-          apply(tree);
+          ready = tree;
+          state = 2;
+          if (opened) apply();
         } catch (err) { state = 0; }
       }, function () { state = 0; });
     }
@@ -1011,7 +1013,15 @@
       if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 3000 });
       else window.setTimeout(load, 1200);
     }
-    drawer.addEventListener('show.bs.offcanvas', load);
+    drawer.addEventListener('show.bs.offcanvas', function () {
+      opened = true;
+      if (state === 2) apply(); else load();
+    });
+    drawer.addEventListener('hide.bs.offcanvas', function () { opened = false; });
+    root.addEventListener('pointerdown', function () { touching = true; });
+    ['pointerup', 'pointercancel'].forEach(function (name) {
+      document.addEventListener(name, function () { if (touching) window.setTimeout(function () { touching = false; }, 300); });
+    });
     if (narrow.addEventListener) narrow.addEventListener('change', schedule);
     else if (narrow.addListener) narrow.addListener(schedule);
     if (document.readyState === 'complete') schedule();
@@ -1055,9 +1065,11 @@
       });
       var parent = records[current.parentId];
       back.hidden = !parent;
-      back.disabled = busy;
+      // Never disabled while a level changes (the click checks "busy"): a disabled button cannot take the focus and it was lost.
       back.setAttribute('aria-label', parent ? 'Torna a ' + parent.title : 'Torna ai settori');
       title.textContent = parent && parent.parentId ? parent.title + ' / ' + current.title : current.title;
+      // STOREFRONT-PHONE-MENU-1A: Home, Contatti, currency and language only at the first level.
+      drawer.classList.toggle('ks-mobile-sublevel', !!parent);
     }
     function restore() {
       window.requestAnimationFrame(function () {
@@ -1066,7 +1078,7 @@
       });
     }
     function fallback() {
-      drawer.classList.remove('ks-mobile-panels-ready');
+      drawer.classList.remove('ks-mobile-panels-ready', 'ks-mobile-sublevel');
       toolbar.hidden = true;
       nodes.slice().reverse().forEach(function (panel) {
         var record = records[panel.id];
@@ -1097,11 +1109,10 @@
       pending = { next: next, previous: current, restore: returning };
       busy = true;
       returning = false;
-      back.disabled = true;
       // Leave the old level visible until Bootstrap confirms the new one.
       Promise.resolve().then(function () {
         if (event.defaultPrevented && pending && pending.next === next) {
-          pending = null; busy = false; back.disabled = false;
+          pending = null; busy = false;
         }
       });
     });
@@ -1117,7 +1128,7 @@
     });
     stage.addEventListener('hidden.bs.collapse', function (event) {
       if (!pending || event.target !== pending.previous.panel) return;
-      pending = null; busy = false; back.disabled = false;
+      pending = null; busy = false;
     });
     back.addEventListener('click', function () {
       var parent = records[current.parentId];

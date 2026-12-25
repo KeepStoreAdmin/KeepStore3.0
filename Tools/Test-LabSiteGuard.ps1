@@ -281,6 +281,7 @@ $siteWriters = [ordered]@{
     'Test-ReviewModeration.ps1' = @{ Args = @('-Lab'); Own = 'siteFiles' }
     'Test-SalesMode.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-StorefrontHeaderAnon.ps1' = @{ Args = @(); Own = 'files' }
+    'Test-StorefrontPhoneMenu.ps1' = @{ Args = @(); Own = 'files' }
     'Test-TikTokPixel.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-VetrinaInterna.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
 }

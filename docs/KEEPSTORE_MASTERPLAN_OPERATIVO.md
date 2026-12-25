@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## STOREFRONT-PHONE-MENU-1A — 25/12/2026 — RUNTIME (menu del telefono più leggero e più ordinato)
+
+- **Richiesta:** voci M4 e M9 della prova d'acquisto; «Avvia» del PO il 25/12. Livello M, PR PRNUM, esecutore Opus 5.6.
+- **Fatto:** l'albero del catalogo si scarica ancora in quiete ma entra nella pagina solo quando il menu si apre: circa 2.060 elementi in meno a pagina (HOME 4.490 → 2.436, Contatti 3.168 → 1.104). Nei livelli interni niente «Home», «Contatti», EUR e Italiano; linea anche sotto «Tutto in». Corretto un difetto già presente: entrando in un livello il fuoco si perdeva in 18 passaggi su 58, ora 0 su 58.
+- **Revisioni:** ChatGPT Astra xhigh (non ha letto i sorgenti) e Opus 5.5, eseguite. Accolti: analisi in anticipo fuori dalla pagina, elenco fermo col dito o il fuoco sopra, bordo a fine livello. Scartati: livelli non pronti se l'albero arriva tardi (si legano da soli), attesa della chiusura in ogni caso (chi apre presto resterebbe senza livelli), scaricamento al primo tocco. Gate di certezza: PASS.
+- **Prove:** `Tools/Test-StorefrontPhoneMenu.ps1` sul LAB a 390 px: 24 controlli e 8 mutazioni prese; 9 controlli rossi sul codice di prima.
+- **Limiti:** solo LAB con Chrome, iPhone non provato. La prima apertura costa circa 45 ms in più con processore rallentato 4 volte (da ~34 a ~79 ms). Maiuscole dei nomi (91 categorie su 135) non toccate: si correggono nel gestionale.
+
 ## UTENTI-INVITO-ACCESSO-1A — 25/12/2026 — RUNTIME + GESTIONALE (invito al cliente a scegliere la password)
 
 - **Richiesta del PO (25/12):** «Invito al cliente»; alla domanda su chi manda il messaggio: «Lo spedisce il sito». Livello L; esecutore Opus 5.6 (la regola indica Fable 5.2: sostituzione annotata). PR [#1076](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1076) (sito); gestionale `KeepStoreRepo` `master` `0385664`, **non rilasciato**.

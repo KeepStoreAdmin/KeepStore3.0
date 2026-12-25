@@ -39,7 +39,7 @@ function Get-Block([string]$text, [string]$start, [string]$end) {
     return $text.Substring($i, $j - $i + $end.Length)
 }
 
-$ver = '20261212-mobile-menu-tree'
+$ver = '20261225-phone-menu-1a'
 $files = @{
     renderer = 'App_Code\CatalogMegaMenuRenderer.vb'; handler = 'App_Code\CatalogMenuFragmentHandler.vb'; ashx = 'catalog-menu.ashx'
     header = 'Public\ui\controls\SiteHeader.ascx'; headerVb = 'Public\ui\controls\SiteHeader.ascx.vb'
@@ -197,14 +197,15 @@ if ($Lab) {
         Check ($state -match '^-\|0\|[1-9][0-9]*$') ('L09 frammento bloccato: settori cliccabili, nessun pannello (' + $state + ')')
     } finally { Stop-KsBrowser $b }
 
-    # Telefono: nessuna richiesta dei pannelli del computer; l'albero del telefono (SITE-PERF-2B3, ?m=1) arriva in quiete.
+    # Telefono: nessuna richiesta dei pannelli del computer; l'albero del telefono (SITE-PERF-2B3, ?m=1) si scarica in quiete
+    # ma entra nella pagina solo all'apertura del menu (STOREFRONT-PHONE-MENU-1A).
     $b = Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width 390 -Height 844 -Mobile
     try {
         Open-Page $b ''
         Start-Sleep -Seconds 5
         $r = [string](Invoke-KsJs $b "(function(){return JSON.stringify(performance.getEntriesByType('resource').filter(function(e){return /catalog-menu\.ashx/.test(e.name)&&!/[?&]m=1(&|$)/.test(e.name)}).map(function(e){return e.transferSize}))})()")
-        $m = [string](Invoke-KsJs $b "(function(){return document.querySelectorAll('#ks-mobile-catalog-root a').length+'|'+(document.getElementById('ksDesktopCategoryMenu').getAttribute('data-ks-menu-loaded')||'-')+'|'+(document.getElementById('ks-mobile-catalog-root').getAttribute('data-ks-menu-loaded')||'-')})()")
-        Check ($r -eq '[]' -and $m -match '^[1-9][0-9]*\|-\|1$') ('L10 390: nessun pannello del computer, albero del telefono caricato (' + $r + ' ' + $m + ')')
+        $m = [string](Invoke-KsJs $b "(function(){return document.querySelectorAll('#ks-mobile-catalog-root a').length+'|'+(document.getElementById('ksDesktopCategoryMenu').getAttribute('data-ks-menu-loaded')||'-')+'|'+(document.getElementById('ks-mobile-catalog-root').getAttribute('data-ks-menu-loaded')||'-')+'|'+performance.getEntriesByType('resource').filter(function(e){return /catalog-menu\.ashx\?m=1(&|$)/.test(e.name)}).length})()")
+        Check ($r -eq '[]' -and $m -match '^[1-9][0-9]*\|-\|-\|1$') ('L10 390: nessun pannello del computer, albero del telefono scaricato e fuori dalla pagina (' + $r + ' ' + $m + ')')
     } finally { Stop-KsBrowser $b }
 }
 

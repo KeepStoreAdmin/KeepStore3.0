@@ -114,10 +114,11 @@ $bind = $js.Substring($js.IndexOf('  function bindMobileCatalogPanels() {'), 900
 Check 'script: i pannelli si legano solo dopo l''arrivo dell''albero' ($bind -match "var lazyList = root && q\(root, ':scope > ul\[data-ks-menu-src\]'\);\s+if \(lazyList && root\.getAttribute\('data-ks-menu-loaded'\) !== '1'\) return;")
 $load = $js.Substring($js.IndexOf('  function bindMobileMenuLoader() {'), $js.IndexOf('  function bindMobileCatalogPanels() {') - $js.IndexOf('  function bindMobileMenuLoader() {'))
 Check 'script: albero accettato solo se valido' ($load.Contains("var tree = tpl.content.firstElementChild;") -and $load.Contains("tree.nextElementSibling || !tree.matches('ul.ks-mobile-catalog-list[data-ks-mobile-tree]')") -and $load.Contains("!q(tree, ':scope > li.ks-mobile-sector-item')) { state = 0; return; }"))
-Check 'script: a cassetto aperto col focus dentro si aspetta la chiusura' ($load.Contains("drawer.classList.contains('show') && root.contains(document.activeElement)") -and $load.Contains("'hidden.bs.offcanvas'"))
-Check 'script: segna il percorso, poi sostituisce, poi lega' ($load -match 'markPath\(tree\);\s+list\.parentNode\.replaceChild\(tree, list\);\s+root\.setAttribute\(''data-ks-menu-loaded'', ''1''\);\s+state = 2;\s+bindMobileCatalogPanels\(\);')
+Check 'script: a cassetto aperto col fuoco o un dito sull''elenco non si sostituisce' ($load.Contains("drawer.classList.contains('show') && (touching || root.contains(document.activeElement))) return;"))
+Check 'script: segna il percorso, poi sostituisce, poi lega' ($load -match 'markPath\(tree\);\s+list\.parentNode\.replaceChild\(tree, list\);\s+root\.setAttribute\(''data-ks-menu-loaded'', ''1''\);\s+state = 3;\s+bindMobileCatalogPanels\(\);')
 Check 'script: errore = si riprova' ($load.Contains('} catch (err) { state = 0; }') -and $load.Contains('}, function () { state = 0; });'))
-Check 'script: caricato all''apertura del cassetto e in quiete sotto 1200' ($load.Contains("drawer.addEventListener('show.bs.offcanvas', load);") -and $load.Contains("window.matchMedia('(max-width: 1199px)')"))
+Check 'script: in quiete solo pronto, nella pagina all''apertura' ($load -match 'ready = tree;\s+state = 2;\s+if \(opened\) apply\(\);' -and $load.Contains('if (state === 2) apply(); else load();'))
+Check 'script: chiesto all''apertura del cassetto e in quiete sotto 1200' ($load.Contains("drawer.addEventListener('show.bs.offcanvas', function () {") -and $load.Contains("window.matchMedia('(max-width: 1199px)')"))
 Check 'script: avviato da boot e dal timer' (([regex]::Matches($js, 'bindMobileMenuLoader\(\);')).Count -ge 2)
 "$n controlli, $fail falliti"
 if ($fail) { exit 1 }

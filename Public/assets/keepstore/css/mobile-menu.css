@@ -89,6 +89,18 @@
     padding: 0;
   }
 
+  /* STOREFRONT-PHONE-MENU-1A: "Tutto in" con la linea come le altre righe; nei livelli interni solo il catalogo */
+  #mobileMenu.ks-mobile-panels-ready .ks-mobile-catalog-stage .sub-nav-menu > li:not(.nav-mb-item):not(:last-child) {
+    border-bottom: 1px solid var(--line, #e5e5e5);
+  }
+  #mobileMenu.ks-mobile-sublevel .ks-mobile-primary-nav > li:not(.ks-mobile-catalog-root),
+  #mobileMenu.ks-mobile-sublevel .mb-bottom {
+    display: none;
+  }
+  #mobileMenu.ks-mobile-sublevel .ks-mobile-primary-nav > .ks-mobile-catalog-root {
+    border-bottom: 0;
+  }
+
   /* freccia "avanti" al posto del "+" quando il tocco cambia livello */
   #mobileMenu.ks-mobile-panels-ready .ks-mobile-catalog-stage .sub-nav-link > .btn-open-sub::before {
     content: none;

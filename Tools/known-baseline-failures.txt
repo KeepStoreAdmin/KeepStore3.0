@@ -75,3 +75,4 @@ Test-StorefrontProductImageSlots # IMAGE_SLOTS_FAIL "PDP Swiper zoom PhotoSwipe 
 Test-KeepStoreTestIsolation # ISOLATION_HARNESS_FAILED: copia Global.asax in un sito finto con segnaposto per le sole classi del 29/11 (mancano KeepStoreRequestCookieFilter, KeepStoreHtmlCompression e successive); fallisce gia sulla stable c83e5d61 (copia canonica, 23/12/2026, SITE-ERROR-STATUS-1A). Richiede -EvidenceDirectory
 Test-AvailabilityFilterWholePiece # S14 (sette ordinamenti dei correlati in articolo.aspx.vb): fallisce gia sulla stable 52e8743f (copia pulita, 24/12/2026, CATALOG-SEARCH-SCOPE-1A); gli altri 17 controlli passano
 Test-HomeRedesign2C # S03 fissa il corpo di RenderActionButtons di allora; identico sulla stable 459356d7 (25/12/2026, STOREFRONT-HEADER-ANON-1A)
+Test-SearchPanel # S11: la versione di theme-overrides.css attesa e di prima del 05/12/2026; identico sulla stable ae74bef0 (25/12/2026)

@@ -152,7 +152,16 @@ function S(e){if(!e)return null;var c=getComputedStyle(e);var l=e.querySelector(
 o.stylePlain=S(plain);o.styleAncestor=S(m.querySelector(".ks-mobile-catalog-root [data-ks-current-path='ancestor']"));o.styleCurrent=S(m.querySelector(".ks-mobile-catalog-root [data-ks-current-path='current']"));
 return JSON.stringify(o);})()
 '@
-function Read-Tree($browser) { return (ConvertFrom-Json ([string](Invoke-KsJs $browser $treeJs))) }
+# STOREFRONT-PHONE-MENU-1A: sotto 1200 px l'albero entra nella pagina solo all'apertura; se non c'e ancora si apre e si richiude il menu.
+function Read-Tree($browser) {
+    if ([bool](Invoke-KsJs $browser "innerWidth<1200&&document.getElementById('ks-mobile-catalog-root').getAttribute('data-ks-menu-loaded')!=='1'")) {
+        $null = Invoke-KsJs $browser "bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('mobileMenu')).show();1"
+        for ($i = 0; $i -lt 40; $i++) { if ([bool](Invoke-KsJs $browser "document.getElementById('ks-mobile-catalog-root').getAttribute('data-ks-menu-loaded')==='1'&&document.getElementById('mobileMenu').classList.contains('show')&&!document.getElementById('mobileMenu').classList.contains('showing')")) { break }; Start-Sleep -Milliseconds 250 }
+        $null = Invoke-KsJs $browser "bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('mobileMenu')).hide();1"
+        for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 250; if ([bool](Invoke-KsJs $browser "!document.getElementById('mobileMenu').classList.contains('show')&&!document.getElementById('mobileMenu').classList.contains('hiding')")) { break } }
+    }
+    return (ConvertFrom-Json ([string](Invoke-KsJs $browser $treeJs)))
+}
 function Get-Set($list) { return (@($list | ForEach-Object { [string]$_ } | Sort-Object -Unique) -join "`n") }
 function Wait-Location($browser, [string]$rel) {
     for ($i = 0; $i -lt 60; $i++) { Start-Sleep -Milliseconds 500; try { if ([string](Invoke-KsJs $browser 'location.pathname.split("/").pop()+location.search') -eq $rel -and [string](Invoke-KsJs $browser 'document.readyState') -ne 'loading') { return $true } } catch { } }

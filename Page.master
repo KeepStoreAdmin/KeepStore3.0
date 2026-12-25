@@ -41,7 +41,7 @@
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/theme-overrides.css") & "?v=20261205-home-cart-hover1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/price-states.css") & "?v=20261121-price-states-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/type-scale.css") & "?v=20261122-heading-levels-1b" %>" />
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/mobile-menu.css") & "?v=20261122-mobile-menu-1b" %>" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/mobile-menu.css") & "?v=20261225-phone-menu-1a" %>" />
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/tenant-accent.css") & "?v=20261209-logout-1a" %>" />
     <%= KeepStoreTenantAccent.StyleTag(Context) %>
     <link rel="stylesheet" href="<%= ThemeManager.Asset("css/ks-footer-social.css") & "?v=20261213-social-2a" %>" />
@@ -228,7 +228,7 @@
         })();
         </script>
         <script src="<%= ThemeManager.Asset("js/drift.min.js") %>?v=20261217-static-cache-1a"></script>
-        <script src="<%= ThemeManager.Asset("js/ks-page-flags.js") %>?v=20261212-mobile-menu-tree"></script>
+        <script src="<%= ThemeManager.Asset("js/ks-page-flags.js") %>?v=20261225-phone-menu-1a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-departments-bar.js") %>?v=20261114-dept-nav1a"></script>
         <script src="<%= ThemeManager.Asset("js/ks-footer-accordion.js") %>?v=20261116-footer-accordion1a"></script>
         <asp:Literal ID="litCartStateScript" runat="server" EnableViewState="false" />

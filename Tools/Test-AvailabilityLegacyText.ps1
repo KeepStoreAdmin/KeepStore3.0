@@ -43,7 +43,7 @@ function Get-SourceFailures([string]$helper, [string]$suggest, [string]$flags, [
     if (-not $suggest.Contains('If item.Availability >= 1D Then badges.Add(If(item.LowStock, "Pochi pezzi", "Disponibile"))')) { $f.Add('S04 distintivo fuori dalla guardia di un pezzo') }
     if (-not $suggest.Contains('{"lowStock", item.LowStock}')) { $f.Add('S05 lowStock non serializzato') }
     if (-not $flags.Contains("label === 'Pochi pezzi' ? ' is-low'") -or -not $flags.Contains("'.ks-suggest-badge.is-low{background:#fff7ed;color:#b45309;}'")) { $f.Add('S06 distintivo Pochi pezzi senza ambra') }
-    if (-not $master.Contains('js/ks-page-flags.js") %>?v=20261212-mobile-menu-tree"')) { $f.Add('S07 versione di ks-page-flags.js non aggiornata') }
+    if (-not $master.Contains('js/ks-page-flags.js") %>?v=20261225-phone-menu-1a"')) { $f.Add('S07 versione di ks-page-flags.js non aggiornata') }
     if (-not $homePage.Contains('js/ks-shopping-guide.js") & "?v=20261208-low-stock-text"')) { $f.Add('S08 versione della guida non aggiornata') }
     return $f.ToArray()
 }
