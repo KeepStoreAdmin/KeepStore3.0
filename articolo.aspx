@@ -524,7 +524,7 @@
                                     <asp:Literal ID="litReviewMessage" runat="server" EnableViewState="false" />
                                     <asp:PlaceHolder ID="phReviewEmpty" runat="server" Visible="false">
                                         <div class="alert alert-light mb-3">
-                                            Non ci sono ancora recensioni per questo prodotto. Puoi essere il primo a lasciare una valutazione utile agli altri clienti.
+                                            <%: KeepStoreReviewModeration.EmptyText(KeepStoreReviewModeration.IsEnabled()) %>
                                         </div>
                                     </asp:PlaceHolder>
                                     <asp:Repeater ID="rptProductReviews" runat="server">
@@ -550,7 +550,7 @@
                                         <h3 class="ks-pdp-review-form-title mb-2">Lascia una recensione</h3>
                                         <details class="ks-review-form-details"<%= ReviewFormOpenAttribute %>>
                                         <summary class="tf-btn btn-line ks-review-form-toggle">Scrivi una recensione</summary>
-                                        <p class="body-text-3 text-main-2 mb-3">La recensione viene salvata su KeepStore, verificata con controlli anti-spam e pubblicata nella scheda prodotto.</p>
+                                        <p class="body-text-3 text-main-2 mb-3"><%: KeepStoreReviewModeration.FormNote(KeepStoreReviewModeration.IsEnabled()) %></p>
                                         <div class="ks-review-form">
                                             <label class="body-text-3 fw-semibold" for="<%= ddlReviewRating.ClientID %>">Valutazione</label>
                                             <asp:DropDownList ID="ddlReviewRating" runat="server" CssClass="form-select">
