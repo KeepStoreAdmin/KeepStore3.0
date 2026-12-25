@@ -9,6 +9,15 @@
 - **Prove:** build Release 0 errori; controllo automatico «STANDARD RISPETTATO» su 19 maschere e parti comuni (sul programma di prima falliva); banco su tutte le maschere a 1280×720 438 su 439 (il caso rimasto, i Prezzi della distinta, non si apre in quel banco ed è coperto dall'altro), Distinta e Produzione 681 su 681, Clienti e Fornitori oltre 4.000 controlli in due giri, con i soli rossi del nuovo Maiusc+F1 rifatti verdi; 6 errori messi apposta scoperti su 6; LAB tornato identico.
 - **Limiti:** solo LAB; Designer di Visual Studio non aperto; i testi delle «i» di Clienti e Fornitori restano nel codice, perché cambiano col paese.
 
+## CHECKOUT-CONFIRM-GET-STATE-1A — 25/12/2026 — RUNTIME (chi torna indietro durante l'ordine ritrova le sue scelte)
+
+- **Richiesta del PO (25/12):** «Sì, comincia», alla conferma d'ordine che blocca il cliente. Livello L, PR [#1095](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1095); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Causa, misurata sul LAB:** la conferma aperta con un collegamento non ha gli elenchi di vettore e pagamento, quindi l'invio si ferma; `?pricechanged=1` relativo rifiutato da `UrlIsLocal` portava alla HOME; il rinvio dentro il `Try` dell'invio diventava un falso errore tecnico; la query valeva a ogni clic.
+- **Fatto:** su una GET mai la conferma: si apre spedizione e pagamento con le scelte della bozza (vettore, pagamento, note, assicurazione, indirizzo) e l'avviso; chi era al carrello ci resta. L'indirizzo principale (id 0) vale come scelta del cliente.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: ripristino di note e assicurazione, indirizzo principale, dispatcher all'invio, prova col prezzo vero. Scartato: passo in sessione come rischio per i dati (sposta solo la pagina). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-CheckoutReturnState.ps1` sul LAB (rosso prima, verde dopo, un ordine di prova, 7 mutazioni prese); test collegati, precompilazione.
+- **Limiti:** un clic in più; bozza oltre 30 minuti senza ripristino; scelte cambiate e non confermate perse se il prezzo cambia in quel momento (come prima). File non pubblicato.
+
 ## CART-QUANTITY-COMMA-1A — 25/12/2026 — RUNTIME (quantità con la virgola nel carrello)
 
 - **Richiesta del PO (25/12):** «Prima la virgola». Misurato: «1,5» scritto nella scheda prodotto metteva 15 pezzi nel carrello, per lo script e per il server. Livello L, PR [#1090](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1090); esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
