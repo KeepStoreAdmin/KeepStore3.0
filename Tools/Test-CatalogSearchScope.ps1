@@ -62,7 +62,7 @@ function Get-Chips([string]$Html) {
 }
 
 function Get-Count([string]$Html) {
-    $m = [regex]::Match($Html, 'lblCatalogSummary">(?:[0-9.]+-[0-9.]+ di )?([0-9.]+) risultat')
+    $m = [regex]::Match($Html, 'lblCatalogSummary"[^>]*>(?:[0-9.]+-[0-9.]+ di )?([0-9.]+) risultat')
     if ($m.Success) { return [int]($m.Groups[1].Value -replace '\.', '') }
     return -1
 }
