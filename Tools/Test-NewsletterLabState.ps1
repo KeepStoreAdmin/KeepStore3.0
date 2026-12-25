@@ -1,35 +1,22 @@
 [CmdletBinding()]
-param([switch]$SkipMutants, [string]$Engine = 'C:\Temp\KeepStoreRegOrderLab-20261025\mysql\engine')
+param([switch]$SkipMutants)
 
 # NEWSLETTER-LAB-TESTS-1A. Prova di Tools/KeepStoreLabNewsletterState.ps1 (stato, istantanea, ripristino, impronta) nei due casi: LAB con gli oggetti
-# newsletter e LAB senza. NON usa il LAB condiviso: avvia un MySQL privato e temporaneo (programmi del LAB, cartella dati nuova sotto TEMP, porta libera
-# su 127.0.0.1), con una tabella utenti minima, gli script veri dai documenti e righe sintetiche; alla fine lo spegne e cancella la cartella.
-# L'identita del LAB (UUID e nome dello schema) e ricopiata solo li dentro, perche l'aiuto rifiuta di scrivere altrove. Solo ASCII. Circa un minuto.
+# newsletter e LAB senza. NON usa il LAB condiviso: avvia un MySQL privato e temporaneo
+# (KeepStorePrivateMySql.ps1), con una tabella utenti minima, gli script veri dai documenti e righe sintetiche; alla fine lo spegne e cancella la cartella.
+# L'identita del LAB (UUID e nome dello schema) e ricopiata solo li dentro, perche l'aiuto rifiuta di scrivere altrove. Solo ASCII. Circa 30 secondi.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
-if (-not (Test-Path -LiteralPath (Join-Path $Engine 'bin\mysqld.exe'))) { Write-Host 'NEWSLETTER_LAB_STATE NON ESEGUITO: programmi MySQL del LAB assenti'; exit 2 }
+. (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')
+if (-not (Test-Path -LiteralPath (Join-Path $script:PmEngine 'bin'))) { Write-Host 'NEWSLETTER_LAB_STATE NON ESEGUITO: programmi MySQL del LAB assenti'; exit 2 }
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')   # Check, Get-Scalar, $tmp, $e2e; Invoke-Sql e sostituita qui sotto
 $helperText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'KeepStoreLabNewsletterState.ps1'))
 . ([ScriptBlock]::Create($helperText))
 $schema = 'keepstore_regorder_lab_20261025'
-$data = Join-Path $tmp 'data'
-$listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
-$script:db = $schema
-function Invoke-Sql([string]$sql, [switch]$Write) {
-    $i = New-Object Diagnostics.ProcessStartInfo
-    $i.FileName = Join-Path $Engine 'bin\mysql.exe'
-    $i.Arguments = '--no-defaults --host=127.0.0.1 --port=' + $port + ' --user=root --batch --raw --default-character-set=utf8mb4 --connect-timeout=3 ' + $script:db
-    $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
-    $p = [Diagnostics.Process]::Start($i)
-    $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
-    $p.StandardInput.Write($(if ($Write) { '' } else { "SET SESSION TRANSACTION READ ONLY;`n" }) + $sql); $p.StandardInput.Close(); $p.WaitForExit()
-    $r = @('client exit=' + $p.ExitCode) + @($o.Result -split "`r?`n")
-    if ($e.Result.Trim()) { $r += ('stderr: ' + $e.Result.Trim()) }
-    return $r
-}
+function Invoke-Sql([string]$sql, [switch]$Write) { return @((Invoke-PrivateSql $sql -Write:$Write) -split "`n") }
 function Get-Script([string]$file, [string]$name) {
     $m = [regex]::Match([IO.File]::ReadAllText((Join-Path $root $file), $utf8), '(?s)## ' + [regex]::Escape($name) + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
     if (-not $m.Success) { throw ('script non trovato: ' + $name) }
@@ -47,23 +34,15 @@ function Invoke-Scenario {
         " CALL NewsletterConfermaRichiedi(1, 'ks.nlweb.c@example.test', '" + (Hash 'c') + "', 'registrazione_web', @r); INSERT INTO utenti (AziendeId, Email, NewsLetter) VALUES (1, 'ks.nlweb.d@example.test', 1); DELETE FROM utenti WHERE Email = 'ks.nlweb.d@example.test';")
 }
 $expired = "SELECT COUNT(*) AS ksval FROM newsletter_conferme WHERE Email = 'vecchia@negozio.test';"
-$proc = $null
 try {
-    $null = New-Item -ItemType Directory -Path $data
-    $init = Start-Process -FilePath (Join-Path $Engine 'bin\mysqld.exe') -ArgumentList ('--no-defaults --initialize-insecure "--basedir=' + $Engine + '" "--datadir=' + $data + '" "--log-error=' + (Join-Path $tmp 'init.log') + '"') -PassThru -WindowStyle Hidden -Wait
-    if ($init.ExitCode -ne 0) { throw ('creazione dei dati fallita, uscita ' + $init.ExitCode) }
-    [IO.File]::WriteAllText((Join-Path $data 'auto.cnf'), "[auto]`nserver-uuid=1167ebae-d0c0-11f1-b348-9c7bef540c10`n", $utf8)
-    $a = '--no-defaults "--basedir=' + $Engine + '" "--datadir=' + $data + '" --port=' + $port + ' --bind-address=127.0.0.1 --mysqlx=OFF --skip-log-bin --innodb-buffer-pool-size=64M --performance-schema=OFF "--log-error=' + (Join-Path $tmp 'err.log') + '"'
-    $proc = Start-Process -FilePath (Join-Path $Engine 'bin\mysqld.exe') -ArgumentList $a -PassThru -WindowStyle Hidden
-    $script:db = ''
-    $ready = $false; for ($k = 0; $k -lt 60 -and -not $ready; $k++) { if ($proc.HasExited) { throw 'MySQL privato non partito' }; $ready = ((Get-Scalar 'SELECT 1 AS ksval;') -eq '1'); if (-not $ready) { Start-Sleep -Milliseconds 500 } }
-    if (-not $ready) { throw 'MySQL privato non pronto' }
-    Invoke-NlWrite ("CREATE DATABASE $schema; CREATE DATABASE altro;")
+    Start-PrivateMySql $schema -ServerUuid '1167ebae-d0c0-11f1-b348-9c7bef540c10'
+    $script:PmUser = 'root'   # serve un secondo database
+    Invoke-NlWrite 'CREATE DATABASE altro;'
 
-    $script:db = 'altro'; $refused = $false
+    $script:PmDatabase = 'altro'; $refused = $false
     try { $null = Enter-NewsletterLab $mail } catch { $refused = ($_.Exception.Message -match 'non e il LAB') }
     Check $refused 'N01 database diverso dal LAB: rifiutato prima di scrivere'
-    $script:db = $schema; $refused = $false
+    $script:PmDatabase = $schema; $refused = $false
     try { $null = Enter-NewsletterLab '%' } catch { $refused = ($_.Exception.Message -match 'sintetici') }
     Check $refused 'N02 modello di indirizzi non sintetico: rifiutato'
     Invoke-NlWrite ("CREATE TABLE utenti (Id int NOT NULL AUTO_INCREMENT PRIMARY KEY, AziendeId int, Email varchar(150) COLLATE utf8mb4_unicode_ci, NewsLetter int, UtentiTipoId int, RagioneSociale varchar(50), Listino int) ENGINE=InnoDB;" +
@@ -138,15 +117,9 @@ try {
 } catch {
     Write-Host ('  FAIL eccezione: ' + $_.Exception.Message); $e2e.Add('eccezione')
 } finally {
-    # mysqld su Windows lavora in un processo figlio: lo spegne il comando SHUTDOWN, non la chiusura del padre
-    if ($null -ne $proc) {
-        $script:db = ''
-        try { $null = Invoke-Sql 'SHUTDOWN;' -Write } catch { }
-        if (-not $proc.WaitForExit(20000)) { Write-Host '  FAIL MySQL privato non spento'; $e2e.Add('spegnimento') }
-    }
+    $left = Stop-PrivateMySql
+    if ($left -ne '') { Write-Host ('  FAIL MySQL privato: ' + $left); $e2e.Add('spegnimento') }
     Close-LabSite
-    if (Test-Path -LiteralPath $data) { Start-Sleep -Seconds 1; Close-LabSite }
-    if (Test-Path -LiteralPath $data) { Write-Host '  FAIL cartella temporanea rimasta'; $e2e.Add('cartella') }
 }
 if ($e2e.Count -gt 0) { Write-Host ('NEWSLETTER_LAB_STATE FAIL: ' + $e2e.Count); exit 1 }
 Write-Host 'NEWSLETTER_LAB_STATE PASS'

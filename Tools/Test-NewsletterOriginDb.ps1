@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$SkipMutants, [string]$MutantFilter = '')
 
-# NEWSLETTER-ORIGIN-1A. Prova degli script di docs/NEWSLETTER_ORIGIN_DB_SCRIPTS.md sul database LAB locale (identita verificata da Tools\Invoke-KeepStoreLabSql.ps1),
+# NEWSLETTER-ORIGIN-1A. Prova degli script di docs/NEWSLETTER_ORIGIN_DB_SCRIPTS.md su un MySQL privato e temporaneo con clienti inventati (KeepStorePrivateMySql.ps1), mai sul LAB condiviso,
 # sopra NEWSLETTER-TABLE-1A, NEWSLETTER-VIEWS-1A e NEWSLETTER-DOUBLE-OPTIN-1A VERI (estratti dai documenti), installati con un sql_mode diverso da quello della sessione:
 #  - controlli sul testo: solo ASCII, nessun DEFINER/USE, nessun nome di database o account, nessuna istruzione vuota, impronte nel testo;
 #  - ROSSO prima: colonna presente e routine vecchia, consenso confermato dal link e-mail = provenienza vuota (il difetto);
@@ -10,16 +10,14 @@ param([switch]$SkipMutants, [string]$MutantFilter = '')
 #  - forward rieseguito, ripresa dopo un'interruzione prima di ogni passo, riparazione con il flag, arresti senza scrivere (routine diversa, colonna diversa,
 #    vista diversa, vista destinatari mancante = OWNER non applicato, routine mancante senza flag); rollback (consenso nuovo = provenienza azzerata) e forward di nuovo;
 #  - mutazioni degli script (una per volta): la prova deve fallire.
-# Limiti dichiarati (LAB: un solo account, log binario spento): non prova un proprietario davvero diverso ne i permessi reali di ks_taikun.
-# Scrive solo righe sintetiche (RagioneSociale KSNLTEST, indirizzi @example.test) e gli oggetti delle migrazioni; alla fine il LAB torna allo stato iniziale. Solo ASCII.
+# Limiti dichiarati (server privato: un solo account, log binario spento): non prova un proprietario davvero diverso ne i permessi reali di ks_taikun.
+# Scrive solo righe sintetiche (RagioneSociale KSNLTEST, indirizzi @example.test) e gli oggetti delle migrazioni; alla fine il server privato torna allo stato iniziale. Solo ASCII.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
-$labSql = Join-Path $root 'Tools\Invoke-KeepStoreLabSql.ps1'
-$tmp = Join-Path $env:TEMP ('ks-newsletterorigin-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+. (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')   # NEWSLETTER-DB-TESTS-PRIVATE-1A: MySQL privato e temporaneo, mai il LAB condiviso
 $failures = New-Object System.Collections.Generic.List[string]
 $script:quiet = $false
 function Check([bool]$ok, [string]$name) {
@@ -46,16 +44,7 @@ $fpTable = 'd305fc676ef2a5aa00b448c252d0d207'
 $fpOrigin = 'cf1ccb3f7f7f50376cdb37b39b7c7775'
 $fpRollback = '05eff1d0f317be7092a2ddd1eebd803e'
 
-function Invoke-Sql([string]$sql, [switch]$Write) {
-    $f = Join-Path $tmp ([Guid]::NewGuid().ToString('N') + '.sql')
-    [IO.File]::WriteAllText($f, "SET SESSION max_execution_time = 120000;`n" + $sql, $utf8)
-    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try {
-        if ($Write) { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write 2>&1 }
-        else { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f 2>&1 }
-    } finally { $ErrorActionPreference = $prev; Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
-    return (@($o | ForEach-Object { [string]$_ }) -join "`n")
-}
+function Invoke-Sql([string]$sql, [switch]$Write) { return (Invoke-PrivateSql ("SET SESSION max_execution_time = 120000;`n" + $sql) -Write:$Write) }
 function Failed([string]$out) { return ($out -match '(?m)^stderr:' -or $out -match 'ERROR \d+' -or $out -notmatch 'client exit=0') }
 function Get-Value([string]$sql, [switch]$Write) {
     if ($Write) { $out = Invoke-Sql $sql -Write } else { $out = Invoke-Sql $sql }
@@ -204,6 +193,8 @@ function Run-Scenarios {
 }
 
 try {
+    Start-PrivateMySql 'ks_newsletter_prova'
+    Initialize-NewsletterBase
     Write-Host '(0) controlli sul testo degli script'
     $all = $org['preflight'] + $org['forward'] + $org['verify'] + $org['rollback']
     Check ($all -notmatch '[^\x09\x0A\x0D\x20-\x7E]') 'script solo ASCII'
@@ -215,7 +206,7 @@ try {
     Check ($org['forward'] -notmatch 'UPDATE newsletter_iscritti SET[^;]*\bOrigine\s*=' -and $org['forward'] -notmatch 'ON DUPLICATE KEY UPDATE Origine') 'Origine mai sovrascritta'
     Check ($org['forward'] -notmatch '(?i)newsletter_conferme') 'nessun recupero dello storico dalle conferme'
 
-    Write-Host 'preparazione: LAB allo stato iniziale, poi TABLE-1A, VIEWS-1A e DOUBLE-OPTIN-1A con sql_mode diverso'
+    Write-Host 'preparazione: database allo stato iniziale, poi TABLE-1A, VIEWS-1A e DOUBLE-OPTIN-1A con sql_mode diverso'
     Remove-Synthetic
     Rollback-All
     $defs = Invoke-Sql "SELECT TABLE_NAME, VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND $isProva ORDER BY TABLE_NAME;"
@@ -229,7 +220,7 @@ try {
     Check ((-not (Failed $o)) -and $o -match 'NEWSLETTER_VIEWS_FORWARD_OK') 'VIEWS-1A installato'
     $o = Invoke-Sql ($setX + $opt['forward']) -Write
     Check ((-not (Failed $o)) -and $o -match 'NEWSLETTER_OPTIN_FORWARD_OK') 'DOUBLE-OPTIN-1A installato'
-    Check ((Get-Fp) -eq $fpTable) ('impronta TABLE-1A sul LAB = costante dello script (' + (Get-Fp) + ')')
+    Check ((Get-Fp) -eq $fpTable) ('impronta TABLE-1A sul server privato = costante dello script (' + (Get-Fp) + ')')
     $script:registro0 = Get-Registro
     Check ($script:registro0 -match '^parAziendeId:') 'registro dei parametri presente'
 
@@ -394,7 +385,8 @@ finally {
             Check ((Get-OldViews) -eq $old0 -and (Get-Has 'newsletter_iscritti') -eq '0' -and (Get-Has 'newsletter_conferme') -eq '0' -and (Get-Has 'ks_origin_mutante') -eq '0') 'stato finale uguale a quello iniziale'
         }
     } catch { $failures.Add('pulizia finale: ' + $_.Exception.Message) }
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    $left = Stop-PrivateMySql
+    if ($left -ne '') { $failures.Add('MySQL privato: ' + $left); Write-Host ('  FAIL MySQL privato: ' + $left) }
 }
 
 if ($failures.Count -gt 0) { Write-Host ('NEWSLETTER_ORIGIN FAIL (' + $failures.Count + ')'); exit 1 }

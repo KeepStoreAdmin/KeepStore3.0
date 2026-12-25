@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$SkipMutants, [string]$MutantFilter = '')
 
-# NEWSLETTER-VIEWS-1A. Prova degli script di docs/NEWSLETTER_VIEWS_DB_SCRIPTS.md sul database LAB locale (identita verificata da Tools\Invoke-KeepStoreLabSql.ps1),
+# NEWSLETTER-VIEWS-1A. Prova degli script di docs/NEWSLETTER_VIEWS_DB_SCRIPTS.md su un MySQL privato e temporaneo con clienti inventati (KeepStorePrivateMySql.ps1), mai sul LAB condiviso,
 # sopra la migrazione NEWSLETTER-TABLE-1A (docs/NEWSLETTER_DB_SCRIPTS.md), con gli script REALI estratti dai documenti:
 #  - preflight: elenca le viste di prova (forma esatta) e lascia fuori due viste esca con nome numerico e forma diversa;
 #  - forward: archivio, cancellazione delle sole viste di prova, vista vnewsletter_destinatari, trigger NewsletterUtenti_au corretto; verify;
@@ -12,15 +12,13 @@ param([switch]$SkipMutants, [string]$MutantFilter = '')
 #  - verify che si ferma con una vista di prova ricreata; forward rieseguito e ripreso prima di OGNI passo; rollback di TABLE-1A rifiutato prima di quello di VIEWS-1A;
 #    rollback di VIEWS-1A = vecchie viste con definizione identica;
 #  - mutazioni del forward (una per volta): la prova deve fallire.
-# Alla fine il LAB torna allo stato iniziale (vecchie viste come prima, nessun oggetto della newsletter). Solo ASCII (Windows PowerShell 5.1).
+# Alla fine il server privato torna allo stato iniziale (vecchie viste come prima, nessun oggetto della newsletter). Solo ASCII (Windows PowerShell 5.1).
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
-$labSql = Join-Path $root 'Tools\Invoke-KeepStoreLabSql.ps1'
-$tmp = Join-Path $env:TEMP ('ks-newsletterviews-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+. (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')   # NEWSLETTER-DB-TESTS-PRIVATE-1A: MySQL privato e temporaneo, mai il LAB condiviso
 function Get-Scripts([string]$docName, [string]$prefix, [string[]]$kinds) {
     $doc = [IO.File]::ReadAllText((Join-Path $root ('docs\' + $docName)), $utf8)
     $r = @{}
@@ -39,16 +37,7 @@ function Check([bool]$ok, [string]$name) {
     if ($ok) { if (-not $script:quiet) { Write-Host ('  ok ' + $name) } }
     else { $failures.Add($name); if (-not $script:quiet) { Write-Host ('  FAIL ' + $name) } }
 }
-function Invoke-Sql([string]$sql, [switch]$Write) {
-    $f = Join-Path $tmp ([Guid]::NewGuid().ToString('N') + '.sql')
-    [IO.File]::WriteAllText($f, "SET SESSION max_execution_time = 120000;`n" + $sql, $utf8)
-    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try {
-        if ($Write) { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write 2>&1 }
-        else { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f 2>&1 }
-    } finally { $ErrorActionPreference = $prev; Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
-    return (@($o | ForEach-Object { [string]$_ }) -join "`n")
-}
+function Invoke-Sql([string]$sql, [switch]$Write) { return (Invoke-PrivateSql ("SET SESSION max_execution_time = 120000;`n" + $sql) -Write:$Write) }
 function Failed([string]$out) { return ($out -match '(?m)^stderr:' -or $out -match 'ERROR \d+' -or $out -notmatch 'client exit=0') }
 function Get-Value([string]$sql) {
     $out = Invoke-Sql $sql
@@ -151,7 +140,9 @@ function Run-Scenarios {
 }
 
 try {
-    Write-Host 'preparazione: LAB allo stato iniziale'
+    Start-PrivateMySql 'ks_newsletter_prova'
+    Initialize-NewsletterBase
+    Write-Host 'preparazione: database allo stato iniziale'
     Remove-Synthetic
     $null = Rollback-Views
     $null = Rollback-Table
@@ -174,7 +165,7 @@ try {
     Check-Structure $n0
     $sw = [Diagnostics.Stopwatch]::StartNew(); $all = Get-Value 'SELECT COUNT(*) FROM vnewsletter_destinatari'; $t1 = $sw.Elapsed.TotalSeconds
     $sw = [Diagnostics.Stopwatch]::StartNew(); $one = Get-Value 'SELECT COUNT(*) FROM vnewsletter_destinatari WHERE AziendeId = 2 AND Listino = 10'; $t2 = $sw.Elapsed.TotalSeconds
-    Check ($all -match '^\d+$' -and $one -match '^\d+$' -and $t1 -lt 10 -and $t2 -lt 10) ('tempi: vista intera ' + [Math]::Round($t1, 1) + ' s, un azienda e un listino ' + [Math]::Round($t2, 1) + ' s (con l avvio del client)')
+    Check ($all -match '^\d+$' -and $one -match '^[1-9]\d*$' -and $t1 -lt 10 -and $t2 -lt 10) ('tempi: vista intera ' + [Math]::Round($t1, 1) + ' s, un azienda e un listino ' + [Math]::Round($t2, 1) + ' s (con l avvio del client)')
 
     Write-Host '(2) sequenze con clienti sintetici'
     $null = Run-Scenarios
@@ -250,7 +241,8 @@ finally {
             Check ((Get-OldViews) -eq $old0 -and (Get-Has 'newsletter_iscritti') -eq '0' -and (Get-Has 'newsletter_viste_archivio') -eq '0' -and (Get-Has '99_ksnltest') -eq '0') 'stato finale uguale a quello iniziale'
         }
     } catch { $failures.Add('pulizia finale: ' + $_.Exception.Message) }
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    $left = Stop-PrivateMySql
+    if ($left -ne '') { $failures.Add('MySQL privato: ' + $left); Write-Host ('  FAIL MySQL privato: ' + $left) }
 }
 
 if ($failures.Count -gt 0) { Write-Host ('NEWSLETTER_VIEWS FAIL (' + $failures.Count + ')'); exit 1 }

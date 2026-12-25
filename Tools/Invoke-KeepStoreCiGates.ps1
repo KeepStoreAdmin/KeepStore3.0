@@ -95,5 +95,7 @@ Invoke-CiGate 'CATALOG_LIST_PAGING' 'Test-CatalogListPaging.ps1' @('-SkipLab')
 Invoke-CiGate 'MARKETPLACE_PAGES_HALTED' 'Test-MarketplacePagesHalted.ps1' @('-RepositoryRoot',$RepositoryRoot)
 # SITE-COUPON-PAGES-HALT-1A: pagine coupon/groupon ferme (503), ingresso di aggiungi fermo, lettori dei buoni sconto con Finally.
 Invoke-CiGate 'COUPON_PAGES_HALTED' 'Test-CouponPagesHalted.ps1' @('-RepositoryRoot',$RepositoryRoot)
+# NEWSLETTER-DB-TESTS-PRIVATE-1A: i test che installano e tolgono gli oggetti newsletter restano sul MySQL privato (solo sorgente, 1 s).
+Invoke-CiGate 'PRIVATE_MYSQL_TESTS' 'Test-PrivateMySql.ps1' @('-SourceOnly')
 Invoke-CiGate 'PRECOMPILE' 'Test-KeepStorePrecompileSafe.ps1' @('-RepositoryRoot',$RepositoryRoot)
 Write-Output 'KEEPSTORE_SOURCE_GATES_PASS'

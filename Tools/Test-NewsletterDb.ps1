@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$SkipMutants, [string]$MutantFilter = '')
 
-# NEWSLETTER-TABLE-1A. Prova degli script di docs/NEWSLETTER_DB_SCRIPTS.md sul database LAB locale (identita verificata da Tools\Invoke-KeepStoreLabSql.ps1):
+# NEWSLETTER-TABLE-1A. Prova degli script di docs/NEWSLETTER_DB_SCRIPTS.md su un MySQL privato e temporaneo con clienti inventati (KeepStorePrivateMySql.ps1), mai sul LAB condiviso:
 #  - preflight, forward, dati, verify, rollback REALI (estratti dal documento, nessuna copia di prova);
 #  - forward e dati non cambiano utenti (impronta di Id, Email, NewsLetter, AziendeId); importazione: un indirizzo per azienda, iscritti come i clienti iscritti di tipo diverso da 5;
 #  - 16 sequenze con clienti SINTETICI (RagioneSociale KSNLTEST, indirizzi @example.test) e risultati attesi scritti a mano: iscrizione, disiscrizione, doppioni, disiscrizione
@@ -11,7 +11,7 @@ param([switch]$SkipMutants, [string]$MutantFilter = '')
 #  - forward rieseguito (idempotente) e ripreso dopo un'interruzione prima di OGNI passo; verify che si ferma se uno stato e corrotto; dati che si ferma senza struttura;
 #    rollback rifiutato senza conferma, con conferma riporta lo stato iniziale;
 #  - mutazioni degli script (una per volta): la prova deve fallire.
-# Scrive solo righe sintetiche e gli oggetti della migrazione; alla fine il LAB torna allo stato iniziale (rollback). Solo ASCII (Windows PowerShell 5.1). Durata circa 10 minuti.
+# Scrive solo righe sintetiche e gli oggetti della migrazione; alla fine il server privato torna allo stato iniziale (rollback). Solo ASCII (Windows PowerShell 5.1). Durata circa 4 minuti (1 con -SkipMutants).
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -19,9 +19,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 $doc = [IO.File]::ReadAllText((Join-Path $root 'docs\NEWSLETTER_DB_SCRIPTS.md'), $utf8)
 $prefix = '20261129_NEWSLETTER_TABLE_1A_'
-$labSql = Join-Path $root 'Tools\Invoke-KeepStoreLabSql.ps1'
-$tmp = Join-Path $env:TEMP ('ks-newsletterdb-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+. (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')   # NEWSLETTER-DB-TESTS-PRIVATE-1A: MySQL privato e temporaneo, mai il LAB condiviso
 $mig = @{}
 foreach ($k in @('preflight', 'forward', 'dati', 'verify', 'rollback')) {
     $m = [regex]::Match($doc, '(?s)## ' + [regex]::Escape($prefix + $k) + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
@@ -35,16 +33,7 @@ function Check([bool]$ok, [string]$name) {
     if ($ok) { if (-not $script:quiet) { Write-Host ('  ok ' + $name) } }
     else { $failures.Add($name); if (-not $script:quiet) { Write-Host ('  FAIL ' + $name) } }
 }
-function Invoke-Sql([string]$sql, [switch]$Write) {
-    $f = Join-Path $tmp ([Guid]::NewGuid().ToString('N') + '.sql')
-    [IO.File]::WriteAllText($f, $sql, $utf8)
-    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try {
-        if ($Write) { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write 2>&1 }
-        else { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f 2>&1 }
-    } finally { $ErrorActionPreference = $prev; Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
-    return (@($o | ForEach-Object { [string]$_ }) -join "`n")
-}
+function Invoke-Sql([string]$sql, [switch]$Write) { return (Invoke-PrivateSql $sql -Write:$Write) }
 function Failed([string]$out) { return ($out -match '(?m)^stderr:' -or $out -match 'ERROR \d+' -or $out -notmatch 'client exit=0') }
 function Get-Value([string]$sql) {
     $out = Invoke-Sql $sql
@@ -155,7 +144,9 @@ function Run-Scenarios([string]$datiText) {
 }
 
 try {
-    Write-Host 'preparazione: LAB allo stato iniziale'
+    Start-PrivateMySql 'ks_newsletter_prova'
+    Initialize-NewsletterBase
+    Write-Host 'preparazione: database allo stato iniziale'
     Remove-Synthetic
     $null = Rollback
     Remove-Synthetic
@@ -180,20 +171,17 @@ try {
     $o = Invoke-Sql $mig['forward'] -Write
     Check ((-not (Failed $o)) -and (Get-Value "SELECT COUNT(*) FROM newsletter_iscritti WHERE Origine = 'import_utenti'") -eq $gotRows -and (Get-Objects) -eq '2/3/5/2/6') 'forward rieseguito: nessuna riga doppia, registro di 6 righe'
     $plan = Invoke-Sql "EXPLAIN SELECT COUNT(*) FROM utenti u WHERE u.AziendeId = 1 AND u.Email = 'mario@example.test';"
-    Check ($plan -match 'ix_utenti_azienda_email') 'piano: la ricerca dei clienti di un indirizzo usa l indice nuovo'
+    Check ($plan -match '\tix_utenti_azienda_email\t\d+\t') 'piano: la ricerca dei clienti di un indirizzo usa l indice nuovo'
 
     Write-Host '(2) sequenze con clienti sintetici'
     $null = Run-Scenarios $mig['dati']
     # due connessioni concorrenti sullo stesso indirizzo
-    $null = Run-Write ((Ins 1 'm1' 's17@example.test' 1) + (Ins 1 'm2' 's17@example.test' 1))
-    $fa = Join-Path $tmp 'cA.sql'; $fb = Join-Path $tmp 'cB.sql'
-    [IO.File]::WriteAllText($fa, "START TRANSACTION; UPDATE utenti SET NewsLetter = 0 WHERE RagioneSociale = 'KSNLTEST' AND CognomeNome = 'm1'; DO SLEEP(2); COMMIT;", $utf8)
-    [IO.File]::WriteAllText($fb, "DO SLEEP(0.5); START TRANSACTION; UPDATE utenti SET NewsLetter = 0 WHERE RagioneSociale = 'KSNLTEST' AND CognomeNome = 'm2'; COMMIT;", $utf8)
-    $oa = Join-Path $tmp 'cA.out'; $ob = Join-Path $tmp 'cB.out'
-    $pa = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', $labSql, '-SqlFile', $fa, '-Write') -RedirectStandardOutput $oa -RedirectStandardError ($oa + '.err') -PassThru -WindowStyle Hidden
-    $pb = Start-Process powershell.exe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', $labSql, '-SqlFile', $fb, '-Write') -RedirectStandardOutput $ob -RedirectStandardError ($ob + '.err') -PassThru -WindowStyle Hidden
-    $pa.WaitForExit(); $pb.WaitForExit()
-    $ta = [IO.File]::ReadAllText($oa) + [IO.File]::ReadAllText($oa + '.err'); $tb = [IO.File]::ReadAllText($ob) + [IO.File]::ReadAllText($ob + '.err')
+    $null = Run-Write ((Ins 1 'conc1' 's17@example.test' 1) + (Ins 1 'conc2' 's17@example.test' 1))
+    $ra = Start-PrivateSql "START TRANSACTION; UPDATE utenti SET NewsLetter = 0 WHERE RagioneSociale = 'KSNLTEST' AND CognomeNome = 'conc1'; DO SLEEP(2); COMMIT;" -Write
+    $rb = Start-PrivateSql "DO SLEEP(0.5); START TRANSACTION; SET @ks_t = SYSDATE(6); UPDATE utenti SET NewsLetter = 0 WHERE RagioneSociale = 'KSNLTEST' AND CognomeNome = 'conc2'; SELECT CONCAT('ATTESA_MS=', TIMESTAMPDIFF(MICROSECOND, @ks_t, SYSDATE(6)) DIV 1000); COMMIT;" -Write
+    $ta = Complete-PrivateSql $ra; $tb = Complete-PrivateSql $rb
+    $wait = [regex]::Match($tb, '(?m)^ATTESA_MS=(\d+)')
+    Check ($wait.Success -and [int]$wait.Groups[1].Value -ge 500) ('le due connessioni si sovrappongono davvero: la seconda ha aspettato la prima (' + $wait.Groups[1].Value + ' ms)')
     Check ((-not (Failed $ta)) -and (-not (Failed $tb)) -and (State 1 's17@example.test') -eq '0/0/0/0/S/utenti') 'due connessioni concorrenti sullo stesso indirizzo: nessun errore ne stallo, stato finale giusto'
     $o = Invoke-Sql $mig['verify']
     Check ($o -match 'NEWSLETTER_DB_VERIFY_OK') 'verify OK dopo le sequenze'
@@ -262,7 +250,8 @@ try {
 finally {
     $script:quiet = $false
     try { Remove-Synthetic; $null = Rollback } catch { }
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    $left = Stop-PrivateMySql
+    if ($left -ne '') { $failures.Add('MySQL privato: ' + $left); Write-Host ('  FAIL MySQL privato: ' + $left) }
 }
 
 if ($failures.Count -gt 0) { Write-Host ('NEWSLETTER_DB FAIL (' + $failures.Count + ')'); exit 1 }

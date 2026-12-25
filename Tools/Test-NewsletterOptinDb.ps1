@@ -1,20 +1,18 @@
 [CmdletBinding()]
 param([switch]$SkipMutants)
 
-# NEWSLETTER-DOUBLE-OPTIN-1A. Prova sul database LAB degli script di docs/NEWSLETTER_OPTIN_DB_SCRIPTS.md (estratti dal documento, nessuna copia):
+# NEWSLETTER-DOUBLE-OPTIN-1A. Prova su un MySQL privato e temporaneo (KeepStorePrivateMySql.ps1), mai sul LAB condiviso, degli script di docs/NEWSLETTER_OPTIN_DB_SCRIPTS.md (estratti dal documento, nessuna copia):
 # tabella newsletter_conferme e routine NewsletterConfermaRichiedi / NewsletterConfermaAnnulla / NewsletterConfermaEsegui.
 # Il consenso nasce solo alla conferma; una richiesta annulla le aperte dello stesso indirizzo e azienda; al massimo 3 richieste in 24 ore;
 # conferma: altra azienda -1, annullata -1, gia usata -2, scaduta -3, limite -4, disiscritto dopo la richiesta -5; con un guasto dentro la
-# transazione nulla resta scritto. Applica prima gli script della tabella newsletter (TABLE-1A) se mancano e alla fine riporta il LAB come era.
+# transazione nulla resta scritto. Applica prima gli script della tabella newsletter (TABLE-1A) se mancano e alla fine riporta il database come era.
 # Righe sintetiche (@example.test). Solo ASCII (Windows PowerShell 5.1).
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
-$labSql = Join-Path $root 'Tools\Invoke-KeepStoreLabSql.ps1'
-$tmp = Join-Path $env:TEMP ('ks-optindb-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+. (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')   # NEWSLETTER-DB-TESTS-PRIVATE-1A: MySQL privato e temporaneo, mai il LAB condiviso
 function Get-Scripts([string]$file, [string]$prefix, [string[]]$names) {
     $doc = [IO.File]::ReadAllText((Join-Path $root $file), $utf8)
     $h = @{}
@@ -29,16 +27,7 @@ $base = Get-Scripts 'docs\NEWSLETTER_DB_SCRIPTS.md' '20261129_NEWSLETTER_TABLE_1
 $opt = $null
 $failures = New-Object System.Collections.Generic.List[string]
 function Check([bool]$ok, [string]$name) { if ($ok) { Write-Host ('  ok   ' + $name) } else { $failures.Add($name); Write-Host ('  FAIL ' + $name) } }
-function Invoke-Sql([string]$sql, [switch]$Write) {
-    $f = Join-Path $tmp ([Guid]::NewGuid().ToString('N') + '.sql')
-    [IO.File]::WriteAllText($f, $sql, $utf8)
-    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try {
-        if ($Write) { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write 2>&1 }
-        else { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f 2>&1 }
-    } finally { $ErrorActionPreference = $prev; Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
-    return (@($o | ForEach-Object { [string]$_ }) -join "`n")
-}
+function Invoke-Sql([string]$sql, [switch]$Write) { return (Invoke-PrivateSql $sql -Write:$Write) }
 function Failed([string]$out) { return ($out -match '(?m)^stderr:' -or $out -match 'ERROR \d+' -or $out -notmatch 'client exit=0') }
 function Get-Value([string]$sql, [switch]$Write) {
     $out = Invoke-Sql $sql -Write:$Write
@@ -68,8 +57,10 @@ $confirmBase = "SET @KeepStoreConfirmDropNewsletter = 1;`n"
 $appliedBase = $false
 
 try {
+    Start-PrivateMySql 'ks_newsletter_prova'
+    Initialize-NewsletterBase
     $o0 = Objects
-    Check ($o0 -eq '0/0') ('D00 LAB senza oggetti newsletter alla partenza (' + $o0 + ')')
+    Check ($o0 -eq '0/0') ('D00 database senza oggetti newsletter alla partenza (' + $o0 + ')')
     if ($o0 -ne '0/0') { throw 'precondizione' }
     $o = Invoke-Sql $base['forward'] -Write; $appliedBase = $true
     Check (-not (Failed $o)) 'D00 tabella newsletter (TABLE-1A) applicata dal documento'
@@ -128,7 +119,7 @@ try {
     $inj = "DELIMITER `$`$`nDROP PROCEDURE IF EXISTS KsTestRicalcolaOrig`$`$`nCREATE PROCEDURE KsTestRicalcolaOrig" + $mm.Groups[1].Value + "`$`$`nDROP PROCEDURE IF EXISTS NewsletterRicalcola`$`$`n" +
            "CREATE PROCEDURE NewsletterRicalcola(IN parAziendeId int, IN parEmail varchar(254))`nBEGIN`n  IF parEmail LIKE 'ks.optin.guasto%' AND EXISTS (SELECT 1 FROM newsletter_iscritti WHERE AziendeId = parAziendeId AND Email = NewsletterEmail(parEmail) AND IscrittoDiretto = 1) THEN`n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ks test guasto';`n  END IF;`n  CALL KsTestRicalcolaOrig(parAziendeId, parEmail);`nEND`$`$`nDELIMITER ;`n"
     $o = Invoke-Sql $inj -Write
-    Check ($mm.Success -and -not (Failed $o)) 'D17 guasto iniettato nel ricalcolo (solo LAB)'
+    Check ($mm.Success -and -not (Failed $o)) 'D17 guasto iniettato nel ricalcolo (solo server privato)'
     $o = Invoke-Sql ("START TRANSACTION; CALL NewsletterConfermaEsegui(1, " + (KsHash 'h1') + ", @r); COMMIT;") -Write
     Check ((Failed $o) -and (Row 'h1') -eq '--' -and (NState 1 'ks.optin.guasto@example.test') -eq 'nessuna') 'D17 guasto a meta dentro la transazione: nessun consenso, codice ancora valido'
     $o = Invoke-Sql ($base['forward']) -Write
@@ -197,9 +188,10 @@ try {
         if ($null -ne $opt) { $null = Invoke-Sql ($confirmOptin + $opt['rollback']) -Write }
         if ($appliedBase) { $null = Invoke-Sql ($confirmBase + $base['rollback']) -Write }
         $o9 = Objects
-        if ($o9 -ne '0/0') { $failures.Add('D99'); Write-Host ('  FAIL D99 LAB non riportato allo stato di partenza (' + $o9 + ')') } else { Write-Host '  ok   D99 LAB riportato allo stato di partenza' }
+        if ($o9 -ne '0/0') { $failures.Add('D99'); Write-Host ('  FAIL D99 database non riportato allo stato di partenza (' + $o9 + ')') } else { Write-Host '  ok   D99 database riportato allo stato di partenza' }
     } catch { $failures.Add('D99') }
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    $left = Stop-PrivateMySql
+    if ($left -ne '') { $failures.Add('MySQL privato: ' + $left); Write-Host ('  FAIL MySQL privato: ' + $left) }
 }
 if ($failures.Count -gt 0) { Write-Host ('NEWSLETTER_OPTIN_DB FAIL: ' + $failures.Count); exit 1 }
 Write-Host 'NEWSLETTER_OPTIN_DB PASS'

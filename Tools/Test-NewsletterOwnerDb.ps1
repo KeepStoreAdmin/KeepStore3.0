@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$SkipMutants, [string]$MutantFilter = '')
 
-# NEWSLETTER-DB-OWNER-1A. Prova degli script di docs/NEWSLETTER_OWNER_DB_SCRIPTS.md sul database LAB locale (identita verificata da Tools\Invoke-KeepStoreLabSql.ps1),
+# NEWSLETTER-DB-OWNER-1A. Prova degli script di docs/NEWSLETTER_OWNER_DB_SCRIPTS.md su un MySQL privato e temporaneo con clienti inventati (KeepStorePrivateMySql.ps1), mai sul LAB condiviso,
 # sopra NEWSLETTER-TABLE-1A e NEWSLETTER-VIEWS-1A installati con un sql_mode DIVERSO da quello della sessione che esegue il forward:
 #  - controlli sul testo: solo ASCII, nessun DEFINER/USE, nomi provvisori fuori dal prefisso NewsletterUtenti_, prova dei permessi prima di ogni DROP,
 #    ogni trigger sostituito con un provvisorio creato PRIMA del DROP, lock_wait_timeout;
@@ -11,16 +11,14 @@ param([switch]$SkipMutants, [string]$MutantFilter = '')
 #  - forward rieseguito; ripresa dopo un'interruzione prima di ogni passo; riparazione (funzione o trigger mancante) solo con il flag;
 #  - STOP senza scrivere con: oggetto mancante senza flag, trigger con corpo diverso, impostazioni miste; verify si ferma con un provvisorio rimasto;
 #  - mutazioni del forward (una per volta): la prova deve fallire.
-# Limiti dichiarati (LAB: log binario spento, un solo account): non prova l'errore 1419, i permessi reali di ks_taikun, ne un proprietario davvero diverso.
-# Alla fine il LAB torna allo stato iniziale (vecchie viste di prova come prima, nessun oggetto della newsletter). Solo ASCII (Windows PowerShell 5.1).
+# Limiti dichiarati (server privato: log binario spento, un solo account): non prova l'errore 1419, i permessi reali di ks_taikun, ne un proprietario davvero diverso.
+# Alla fine il server privato torna allo stato iniziale (vecchie viste di prova come prima, nessun oggetto della newsletter). Solo ASCII (Windows PowerShell 5.1).
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
-$labSql = Join-Path $root 'Tools\Invoke-KeepStoreLabSql.ps1'
-$tmp = Join-Path $env:TEMP ('ks-newsletterowner-' + [Guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+. (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')   # NEWSLETTER-DB-TESTS-PRIVATE-1A: MySQL privato e temporaneo, mai il LAB condiviso
 $failures = New-Object System.Collections.Generic.List[string]
 $script:quiet = $false
 function Check([bool]$ok, [string]$name) {
@@ -45,16 +43,7 @@ $ownDocPath = Join-Path $root 'docs\NEWSLETTER_OWNER_DB_SCRIPTS.md'
 if (-not (Test-Path -LiteralPath $ownDocPath)) { Write-Host 'NEWSLETTER_OWNER FAIL (documento docs/NEWSLETTER_OWNER_DB_SCRIPTS.md assente)'; exit 1 }
 $own = Get-Scripts (Get-Doc 'NEWSLETTER_OWNER_DB_SCRIPTS.md') '20261130_NEWSLETTER_OWNER_1A_' @('preflight', 'forward', 'verify')
 
-function Invoke-Sql([string]$sql, [switch]$Write) {
-    $f = Join-Path $tmp ([Guid]::NewGuid().ToString('N') + '.sql')
-    [IO.File]::WriteAllText($f, "SET SESSION max_execution_time = 120000;`n" + $sql, $utf8)
-    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try {
-        if ($Write) { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f -Write 2>&1 }
-        else { $o = & powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File $labSql -SqlFile $f 2>&1 }
-    } finally { $ErrorActionPreference = $prev; Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
-    return (@($o | ForEach-Object { [string]$_ }) -join "`n")
-}
+function Invoke-Sql([string]$sql, [switch]$Write) { return (Invoke-PrivateSql ("SET SESSION max_execution_time = 120000;`n" + $sql) -Write:$Write) }
 function Failed([string]$out) { return ($out -match '(?m)^stderr:' -or $out -match 'ERROR \d+' -or $out -notmatch 'client exit=0') }
 function Get-Value([string]$sql) {
     $out = Invoke-Sql $sql
@@ -133,7 +122,7 @@ function Get-ViewsMarked { return (Get-Value "SELECT COUNT(*) FROM information_s
 function Get-ViewsCount { return (Get-Value "SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('vnewsletter_iscritti', 'vnewsletter_destinatari')") }
 function Get-AllOwned { return (Get-Value ("SELECT (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN $inRtn AND DEFINER = CURRENT_USER()) + (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME IN $inTrg AND DEFINER = CURRENT_USER()) + (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('vnewsletter_iscritti', 'vnewsletter_destinatari') AND DEFINER = CURRENT_USER())")) }
 
-# Stato "dopo il forward": tutto quello che si puo osservare sul LAB. Restituisce il numero di fallimenti.
+# Stato "dopo il forward": tutto quello che si puo osservare. Restituisce il numero di fallimenti.
 function Check-After([string]$createdBefore, [string]$iscrittiBefore) {
     $before = $failures.Count
     $c = Get-Created
@@ -181,6 +170,8 @@ function Run-Scenarios {
 }
 
 try {
+    Start-PrivateMySql 'ks_newsletter_prova'
+    Initialize-NewsletterBase
     Write-Host '(0) controlli sul testo degli script'
     $all = $own['preflight'] + $own['forward'] + $own['verify']
     Check ($all -notmatch '[^\x09\x0A\x0D\x20-\x7E]') 'script solo ASCII'
@@ -206,7 +197,7 @@ try {
     # un'istruzione vuota (delimitatore doppio o ';' isolato) ferma SQLyog con 'Query was empty' anche se il client mysql la ignora
     Check ($all -notmatch '\$\$\s*\$\$' -and $all -notmatch '(?m)^\s*;\s*$' -and $all -notmatch ';\s*;') 'nessuna istruzione vuota'
 
-    Write-Host 'preparazione: LAB allo stato iniziale, poi TABLE-1A e VIEWS-1A con sql_mode diverso'
+    Write-Host 'preparazione: database allo stato iniziale, poi TABLE-1A e VIEWS-1A con sql_mode diverso'
     Remove-Synthetic
     Rollback-All
     $defs = Invoke-Sql "SELECT TABLE_NAME, VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND $isProva ORDER BY TABLE_NAME;"
@@ -356,7 +347,8 @@ finally {
             Check ((Get-OldViews) -eq $old0 -and (Get-Has 'newsletter_iscritti') -eq '0' -and (Get-Has 'newsletter_viste_archivio') -eq '0' -and (Get-Leftovers) -eq '0') 'stato finale uguale a quello iniziale'
         }
     } catch { $failures.Add('pulizia finale: ' + $_.Exception.Message) }
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    $left = Stop-PrivateMySql
+    if ($left -ne '') { $failures.Add('MySQL privato: ' + $left); Write-Host ('  FAIL MySQL privato: ' + $left) }
 }
 
 if ($failures.Count -gt 0) { Write-Host ('NEWSLETTER_OWNER FAIL (' + $failures.Count + ')'); exit 1 }
