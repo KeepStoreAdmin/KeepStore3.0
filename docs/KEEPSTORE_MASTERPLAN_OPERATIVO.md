@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## CART-ADD-MISSING-OPERATION-1A — 25/12/2026 — RUNTIME (azione del carrello incompleta: rifiuto, non pagina d'errore)
+
+- **Richiesta del PO (25/12/2026):** «correggi anche la riga 48 di cart_add.aspx.vb», seguito di `CART-ADD-FETCH-HEADER-1A`. Livello L (carrello), ChatGPT Astra xhigh, revisore Opus 5.5, esecutore Opus 5.6. PR [#1063](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1063).
+- **Causa e correzione:** `ksCartAction` senza `operation` dava Nothing e `.Trim()` andava in errore. Una riga: ora l'azione incompleta è rifiutata, il cliente torna alla pagina di partenza e il carrello non cambia. Tutte le pagine del sito mandano `operation`: riguarda solo richieste costruite a mano. Senza `ksCartAction` l'operazione vuota resta un'aggiunta, come prima.
+- **Revisioni:** ChatGPT ha fermato la prima ipotesi (assenza = aggiunta), perché un comando di quantità incompleto sarebbe diventato un'aggiunta; Opus SICURO sul rifiuto. Accolto: verificare anche il messaggio di errore nel carrello. Fuori: `operation=` vuota dentro l'azione, comportamento di prima. Gate di certezza: PASS.
+- **Prove sul LAB:** `Tools/Test-CartAddFetchHeader.ps1`, casi OPERAZIONE: rosso solo nei tre casi incompleti, poi 36 su 36 con 7 mutazioni su 7.
+
 ## NEWSLETTER-DB-TESTS-PRIVATE-1A — 25/12/2026 — STRUMENTI (i test che cancellano gli oggetti newsletter non toccano più il LAB condiviso)
 
 - **Richiesta:** «Sì, mettili in sicurezza». Livello S, ChatGPT GPT-6.3 Astra high, revisore Opus 5.5 high, esecutore Opus 5.6. PR [#1061](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1061). [Decisione](decisioni/NEWSLETTER-DB-TESTS-PRIVATE-1A.md).
