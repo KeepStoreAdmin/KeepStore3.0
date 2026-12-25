@@ -1672,8 +1672,6 @@ CheckoutFailureRecoveryService.TracePhase(
                         Dim idDocumento As String = HttpUtility.UrlEncode(id.ToString())
 
                         Dim sitoWeb As String = HttpUtility.UrlEncode(If(TryCast(Me.Session("AziendaUrl"), String), ""))
-                        Dim buyerName As String = HttpUtility.UrlEncode(If(TryCast(Me.Session("LoginNomeCognome"), String), ""))
-                        Dim buyerEmail As String = HttpUtility.UrlEncode(If(TryCast(Me.Session("LoginEmail"), String), ""))
 
                         ' Log diagnostico minimale (no PII): init chiamata GestPay/Banca Sella.
                         ' Salva su DB (bancasella_log) solo dati tecnici utili (idDocumento, shopTransactionId, amount, currency).
@@ -1708,9 +1706,7 @@ CheckoutFailureRecoveryService.TracePhase(
                                    "&amount=" & amount &
                                    "&shopTransactionId=" & shopTransactionId &
                                    "&iddocumento=" & idDocumento &
-                                   "&sitoweb=" & sitoWeb &
-                                   "&buyername=" & buyerName &
-                                   "&buyeremail=" & buyerEmail
+                                   "&sitoweb=" & sitoWeb
                         PayPalWebLaunchContext.Issue(HttpContext.Current, id, orderIdentity, checkoutRequestId, "SELLA", amountVal)
                     Else
                         redirect = ""
@@ -1992,7 +1988,7 @@ CheckoutFailureRecoveryService.TracePhase(
                         line.Ean = DbText(drRighe, "ean")
                         line.Description = DbText(drRighe, "descrizione1")
                         line.VariantLabel = KeepStoreVariantChoice.LabelFromData(drRighe("VarianteTaglia"), drRighe("VarianteColore"))
-                        line.Quantity = FormatQuantity(DbText(drRighe, "qnt"))
+                        line.Quantity = FormatQuantity(drRighe.Item("qnt"))
                         line.ImageUrl = ResolveOrderProductImageUrl("", BuildOrderProductImageCandidates(drRighe))
                         line.ImageAlt = JoinNonEmpty(" - ", line.Code, line.Description)
                         If receiptIvaTipo = 1 Then

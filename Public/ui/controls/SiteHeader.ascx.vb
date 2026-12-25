@@ -99,7 +99,7 @@ Partial Class SiteHeader
             End If
         End If
 
-        Dim text As String = Convert.ToString(Request.QueryString(tbCercaMobile.UniqueID)).Trim()
+        Dim text As String = If(Request.QueryString(tbCercaMobile.UniqueID), String.Empty).Trim()
         If text.Length > 80 Then text = text.Substring(0, 80)
         If text.Length > 0 Then target &= If(target.Contains("?"), "&", "?") & "q=" & HttpUtility.UrlEncode(text)
         ' End the page lifecycle before catalog LoadComplete, not only the HTTP pipeline.

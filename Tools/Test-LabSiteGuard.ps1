@@ -263,6 +263,7 @@ $accountWriters = [ordered]@{
 # autonomo (lo include Test-ExportFeedExamples dopo la guardia): controllo testuale a parte.
 $siteWriters = [ordered]@{
     'Test-BancaSellaPayNowSite.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
+    'Test-MissingParamPages.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-CartRecentLayout.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartRecentPrice.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartShippingEstimate.ps1' = @{ Args = @(); Own = 'files' }

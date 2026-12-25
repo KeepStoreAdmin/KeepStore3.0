@@ -282,7 +282,7 @@ Public NotInheritable Class OrderConfirmationEmail
                     ' TAGLIE-COLORI-SITO-1B: taglia e colore della riga, vuoti per gli articoli senza varianti.
                     emailLine.VariantLabel = KeepStoreVariantChoice.LabelFromData(drRighe("VarianteTaglia"), drRighe("VarianteColore"))
                     Dim legacyVariantHtml As String = If(emailLine.VariantLabel = String.Empty, String.Empty, "<br/>" & HttpUtility.HtmlEncode(emailLine.VariantLabel))
-                    emailLine.Quantity = FormatQuantity(DbText(drRighe, "qnt"))
+                    emailLine.Quantity = FormatQuantity(drRighe.Item("qnt"))
                     emailLine.ImageUrl = ResolveOrderProductImageUrl(If(inputs.FromDocument, emailBrand.SiteUrl, ""), BuildOrderProductImageCandidates(drRighe))
                     emailLine.ImageAlt = JoinNonEmpty(" - ", emailLine.Code, emailLine.Description)
                     If IvaTipo = 1 Then
@@ -798,18 +798,24 @@ Public NotInheritable Class OrderConfirmationEmail
         Return ""
     End Function
 
-    Public Shared Function FormatQuantity(ByVal value As String) As String
-        If String.IsNullOrWhiteSpace(value) Then
-            Return ""
+    Public Shared Function FormatQuantity(ByVal value As Object) As String
+        If value Is Nothing OrElse Convert.IsDBNull(value) Then Return ""
+
+        ' MISSING-PARAM-PAGES-1A: un numero non passa dal testo; con la virgola italiana 1,5 riletto come invariante diventava 15.
+        Dim culture As CultureInfo = CultureInfo.GetCultureInfo("it-IT")
+        If TypeOf value Is Decimal OrElse TypeOf value Is Double OrElse TypeOf value Is Single OrElse
+           TypeOf value Is Integer OrElse TypeOf value Is Long Then
+            Return Convert.ToDecimal(value, CultureInfo.InvariantCulture).ToString("0.#####", culture)
         End If
 
+        Dim text As String = Convert.ToString(value).Trim()
         Dim parsed As Decimal
-        If Decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, parsed) OrElse
-           Decimal.TryParse(value, NumberStyles.Any, CultureInfo.CurrentCulture, parsed) Then
-            Return parsed.ToString("0.#####", CultureInfo.GetCultureInfo("it-IT"))
+        If Decimal.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, parsed) OrElse
+           Decimal.TryParse(text, NumberStyles.Any, CultureInfo.CurrentCulture, parsed) Then
+            Return parsed.ToString("0.#####", culture)
         End If
 
-        Return value.Trim()
+        Return text
     End Function
 
     Public Shared Function CleanJoinedShipping(ByVal carrier As String, ByVal service As String) As String

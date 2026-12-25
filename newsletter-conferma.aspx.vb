@@ -44,8 +44,7 @@ Partial Class newsletter_conferma
     End Sub
 
     Private Function CurrentToken() As String
-        Dim raw As String = Convert.ToString(Request.QueryString(NewsletterConfirmationService.TokenParameter))
-        Return raw.Trim()
+        Return If(Request.QueryString(NewsletterConfirmationService.TokenParameter), String.Empty).Trim()
     End Function
 
     Private Sub ShowOnly(ByVal visible As Panel)
