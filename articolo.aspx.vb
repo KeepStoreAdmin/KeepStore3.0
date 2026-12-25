@@ -247,12 +247,18 @@ Partial Class articolo
 
     Private Sub BindPdpCartFailure()
         pnlPdpCartFailure.Visible = False
-        If Not String.Equals(Convert.ToString(Request.QueryString("cartfeedback")),
-                             "not-added",
-                             StringComparison.Ordinal) Then Return
+        Dim feedback As String = Convert.ToString(Request.QueryString("cartfeedback"))
+        Dim invalidQuantity As Boolean = String.Equals(feedback, "invalid-quantity", StringComparison.Ordinal)
+        If Not invalidQuantity AndAlso Not String.Equals(feedback, "not-added", StringComparison.Ordinal) Then Return
 
         If _variantChoicePending AndAlso Not PdpBuyUnavailable Then
             litPdpCartFailure.Text = " " & KeepStoreVariantChoice.ChooseText & " prima di acquistare."
+            pnlPdpCartFailure.Visible = True
+            Return
+        End If
+
+        If invalidQuantity Then
+            litPdpCartFailure.Text = " " & CartQuantityRule.InvalidLineQuantityMessage
             pnlPdpCartFailure.Visible = True
             Return
         End If

@@ -882,8 +882,8 @@
 </asp:Content>
 
 <asp:Content ID="ScriptsContent1" ContentPlaceHolderID="ScriptsContent" runat="server">
-    <script src="<%= ThemeManager.Asset("js/product-ui.js") %>?v=20261217-static-cache-1a" defer></script>
-    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261224-variant-choice-1a"></script>
+    <script src="<%= ThemeManager.Asset("js/product-ui.js") %>?v=20261225-qty-comma-1a" defer></script>
+    <script src="<%= ThemeManager.Asset("js/keepstore-product.js") %>?v=20261225-qty-comma-1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-buybar.js") %>?v=20261224-variant-choice-1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-sections.js") %>?v=20261118-pdp-sections1a"></script>
     <script src="<%= ThemeManager.Asset("js/ks-pdp-collapsible.js") %>?v=20261121-pdp-collapsible-1a"></script>

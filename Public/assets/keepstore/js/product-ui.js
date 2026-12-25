@@ -28,6 +28,7 @@
 
         function clampAndSet(next) {
           if (next < 1) next = 1;
+          if (next > 9999) next = 9999;
           input.value = String(next);
         }
 
@@ -55,9 +56,10 @@
           }, true);
         }
 
-        // Hardening: se l'utente digita, normalizza
+        // Si riscrive solo una quantita valida (sole cifre): un testo diverso resta com'e e il server lo rifiuta con un messaggio.
         input.addEventListener('blur', function () {
-          clampAndSet(toInt(input.value, 1));
+          var text = input.value.trim();
+          if (/^[0-9]{1,4}$/.test(text) && toInt(text, 0) > 0) input.value = String(toInt(text, 1));
         });
       })(steppers[i]);
     }

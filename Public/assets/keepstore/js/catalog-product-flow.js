@@ -9,8 +9,11 @@
     return isNaN(n) ? def : n;
   }
 
+  // Solo cifre, da 1 a 9999; con un testo diverso ("1,5") torna la quantita gia nel carrello, o 1.
   function normalizeQty(input) {
-    var v = toInt(input.value, 1);
+    var text = input.value.trim();
+    var v = /^[0-9]+$/.test(text) ? toInt(text, 0) : 0;
+    if (v < 1) v = toInt(input.getAttribute('data-ks-existing-cart-qty'), 1);
     if (v < 1) v = 1;
     if (v > 9999) v = 9999;
     input.value = String(v);
@@ -22,7 +25,6 @@
 
     input.setAttribute('data-ks-qty', '1');
     input.setAttribute('inputmode', 'numeric');
-    input.setAttribute('pattern', '[0-9]*');
 
     // Avoid double-wrapping
     if (input.parentElement && input.parentElement.classList.contains('ks-qty-wrap')) return;

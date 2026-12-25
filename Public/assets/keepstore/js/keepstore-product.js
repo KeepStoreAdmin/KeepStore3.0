@@ -28,15 +28,20 @@
     return window.innerWidth >= 1200;
   }
 
+  // Numero intero da 1 a 9999 scritto con sole cifre (come App_Code/CartQuantityRule.vb), altrimenti 0.
+  function parseWholeQty(value) {
+    var text = String(value === null || value === undefined ? '' : value).trim();
+    return /^[0-9]{1,4}$/.test(text) ? parseInt(text, 10) : 0;
+  }
+
   function initQtyButtons() {
     qsa('.wg-quantity input').forEach(function (input) {
       input.setAttribute('inputmode', 'numeric');
-      input.setAttribute('pattern', '[0-9]*');
+      // Si riscrive solo una quantita valida. Un testo diverso ("1,5") resta com'e: il server lo rifiuta e spiega, senza toccare
+      // il carrello. Niente pattern: il modulo e lo stesso del carrello laterale e bloccherebbe anche gli altri pulsanti.
       input.addEventListener('blur', function () {
-        var value = parseInt((input.value || '1').toString().replace(/\D/g, ''), 10);
-        if (!isFinite(value) || value <= 0) value = 1;
-        if (value > 9999) value = 9999;
-        input.value = String(value);
+        var value = parseWholeQty(input.value);
+        if (value > 0) input.value = String(value);
       });
     });
 
@@ -50,7 +55,7 @@
       var input = wrap.querySelector('input');
       if (!input) return;
 
-      var value = parseInt((input.value || '1').toString().replace(/\D/g, ''), 10);
+      var value = parseInt(input.value, 10);
       if (!isFinite(value) || value <= 0) value = 1;
 
       var mode = btn.getAttribute('data-ks-qty');
@@ -298,15 +303,13 @@
     window.location.assign(url);
   }
 
-  function normalizeQty(value) {
-    var qty = parseInt(String(value || '1').replace(/\D/g, ''), 10);
-    if (!isFinite(qty) || qty <= 0) qty = 1;
-    if (qty > 9999) qty = 9999;
-    return qty;
+  // Testo non valido = quantita di ripiego (quella gia nel carrello, o 1): mai pezzi aggiunti o tolti per una virgola.
+  function normalizeQty(value, fallback) {
+    return parseWholeQty(value) || fallback || 1;
   }
 
   function normalizeExistingQty(value) {
-    var qty = parseInt(String(value || '0').replace(/\D/g, ''), 10);
+    var qty = parseInt(value || '0', 10);
     if (!isFinite(qty) || qty <= 0) qty = 0;
     if (qty > 9999) qty = 9999;
     return qty;
@@ -322,7 +325,7 @@
     var card = link && link.closest ? link.closest('.card-product') : null;
     var input = card ? card.querySelector('input.ks-qty') : null;
     if (!input) return 1;
-    var qty = normalizeQty(input.value);
+    var qty = normalizeQty(input.value, normalizeExistingQty(input.getAttribute('data-ks-existing-cart-qty')));
     input.value = String(qty);
     return qty;
   }
@@ -332,10 +335,10 @@
     var input = card ? card.querySelector('input.ks-qty') : null;
     if (!input) return getCartUrlQty(link);
 
-    var desiredQty = normalizeQty(input.value);
+    var existingQty = normalizeExistingQty(input.getAttribute('data-ks-existing-cart-qty') || link.getAttribute('data-ks-existing-cart-qty'));
+    var desiredQty = normalizeQty(input.value, existingQty);
     input.value = String(desiredQty);
 
-    var existingQty = normalizeExistingQty(input.getAttribute('data-ks-existing-cart-qty') || link.getAttribute('data-ks-existing-cart-qty'));
     if (existingQty <= 0) return desiredQty;
 
     return desiredQty - existingQty;

@@ -10,6 +10,7 @@ Public NotInheritable Class CartQuantityRule
     Public Const InvalidLineQuantityMessage As String = "Inserisci una quantità intera da 1 a 9999."
 
     Private Shared ReadOnly LineTextPattern As New Regex("^[0-9]{1,4}$", RegexOptions.CultureInvariant)
+    Private Shared ReadOnly DeltaTextPattern As New Regex("^-?[0-9]{1,4}$", RegexOptions.CultureInvariant)
 
     Private Sub New()
     End Sub
@@ -24,6 +25,16 @@ Public NotInheritable Class CartQuantityRule
         If parsed < 1 OrElse parsed > MaxLineQuantity Then Return False
         quantity = parsed
         Return True
+    End Function
+
+    ' CART-QUANTITY-COMMA-1A: variazione di una riga (pezzi da aggiungere, o da togliere col segno meno; zero = nessuna variazione).
+    ' Stessa lettura a sole cifre: con NumberStyles.Any "1,5" diventava 15 pezzi.
+    Public Shared Function TryParseDeltaText(ByVal text As String, ByRef quantity As Integer) As Boolean
+        quantity = 0
+        If text Is Nothing Then Return False
+        Dim trimmed As String = text.Trim()
+        Return DeltaTextPattern.IsMatch(trimmed) AndAlso
+               Integer.TryParse(trimmed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, quantity)
     End Function
 
     Public Shared Function IsValidLineQuantity(ByVal quantity As Decimal) As Boolean

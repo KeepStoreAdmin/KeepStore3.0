@@ -137,12 +137,23 @@ Partial Class cart_add
             quantityRaw = ReadActionValue(actionValues, "qty")
         End If
 
-        Dim quantity As Decimal = 0D
-        If Not TryParseQuantity(quantityRaw, quantity) OrElse
-           (setAbsoluteQuantity AndAlso quantity <= 0D) Then
+        ' CART-QUANTITY-COMMA-1A: la quantita scritta dal cliente e solo un intero da 1 a 9999. Un testo diverso ("1,5") non cambia il
+        ' carrello e il messaggio dice perche; dal carrello laterale (campo ksMiniQty_) si va al carrello, dove la riga si corregge.
+        Dim requestedQuantity As Integer = 0
+        If setAbsoluteQuantity Then
+            If Not CartQuantityRule.TryParseLineText(quantityRaw, requestedQuantity) Then
+                If ReadActionValue(actionValues, "qtyField").StartsWith("ksMiniQty_", StringComparison.Ordinal) Then
+                    RedirectMutationFailure(ResolveUrl("~/carrello.aspx"), CartQuantityRule.InvalidLineQuantityMessage)
+                Else
+                    RedirectPdpFailure(articleId, tcId, "invalid-quantity")
+                End If
+                Return
+            End If
+        ElseIf Not CartQuantityRule.TryParseDeltaText(quantityRaw, requestedQuantity) Then
             RedirectPdpFailure(articleId, tcId)
             Return
         End If
+        Dim quantity As Decimal = CDec(requestedQuantity)
 
         Dim operationType As String = If(setAbsoluteQuantity, "cart-set", "cart-add")
         Dim payload As String = If(setAbsoluteQuantity,
@@ -350,27 +361,20 @@ Partial Class cart_add
 
             Dim articleId As Integer = 0
             Dim tcId As Integer = -1
-            Dim quantity As Decimal = 0D
+            Dim quantity As Integer = 0
             If Not Integer.TryParse(parts(0), NumberStyles.Integer, CultureInfo.InvariantCulture, articleId) OrElse articleId <= 0 Then Return False
             Integer.TryParse(parts(1), NumberStyles.Integer, CultureInfo.InvariantCulture, tcId)
             If tcId <= 0 Then tcId = -1
-            If Not TryParseQuantity(parts(2), quantity) OrElse quantity <= 0D Then Return False
+            If Not CartQuantityRule.TryParseLineText(parts(2), quantity) Then Return False
 
             items.Add(New CartStandardBatchMutationRequest With {
                 .ArticleId = articleId,
                 .RequestedTCId = tcId,
-                .QuantityDelta = quantity
+                .QuantityDelta = CDec(quantity)
             })
         Next
 
         Return items.Count > 0
-    End Function
-
-    Private Function TryParseQuantity(ByVal rawValue As String, ByRef quantity As Decimal) As Boolean
-        quantity = 0D
-        If Not Decimal.TryParse(rawValue, NumberStyles.Any, CultureInfo.InvariantCulture, quantity) AndAlso
-           Not Decimal.TryParse(rawValue, NumberStyles.Any, CultureInfo.GetCultureInfo("it-IT"), quantity) Then Return False
-        Return quantity >= -9999D AndAlso quantity <= 9999D AndAlso Decimal.Truncate(quantity) = quantity
     End Function
 
     Private Function IsSafeQuantityFieldName(ByVal fieldName As String) As Boolean
@@ -525,8 +529,9 @@ Partial Class cart_add
     End Function
 
     Private Sub RedirectPdpFailure(ByVal articleId As Integer,
-                                   ByVal tcId As Integer)
-        RedirectAfterPost(BuildPdpFailureReturnUrl(articleId, tcId))
+                                   ByVal tcId As Integer,
+                                   Optional ByVal feedback As String = "not-added")
+        RedirectAfterPost(BuildPdpFailureReturnUrl(articleId, tcId, feedback))
     End Sub
 
     Private Sub RedirectMutationFailure(ByVal returnUrl As String,
@@ -537,11 +542,12 @@ Partial Class cart_add
     End Sub
 
     Private Function BuildPdpFailureReturnUrl(ByVal articleId As Integer,
-                                              ByVal tcId As Integer) As String
+                                              ByVal tcId As Integer,
+                                              ByVal feedback As String) As String
         Dim target As String = ResolveUrl("~/articolo.aspx") & "?id=" &
             articleId.ToString(CultureInfo.InvariantCulture)
         If tcId > 0 Then target &= "&TCid=" & tcId.ToString(CultureInfo.InvariantCulture)
-        target &= "&cartfeedback=not-added"
+        target &= "&cartfeedback=" & feedback
         Return target
     End Function
 

@@ -34,7 +34,7 @@ function Get-Block([string]$text, [string]$header, [string]$end) {
     return $text.Substring($i, $j - $i)
 }
 
-$version = '20261224-catalog-filters-live-1a'   # CATALOG-FILTERS-LIVE-1A: versione successiva a 20261206-catalog-qty-enter-1a
+$version = '20261225-qty-comma-1a'   # CART-QUANTITY-COMMA-1A: versione successiva a 20261224-catalog-filters-live-1a
 
 # ---- Controlli di sorgente ----
 function Test-Source([string]$js, [string]$aspx) {

@@ -84,7 +84,7 @@ $mutants = [ordered]@{
     'M03 mimeMap aggiunto' = { param($c) $c.image = $c.image.Replace('</staticContent>', '<mimeMap fileExtension=".webp" mimeType="image/webp" /></staticContent>'); $c }
     'M04 percorso diverso in Sync' = { param($c) $c.sync = $c.sync.Replace("'public/assets/images/web.config')", "'public/assets/web.config')"); $c }
     'M05 web.config del sito in Guardia' = { param($c) $c.guard = $c.guard.Replace("'public/assets/images/web.config')", "'public/assets/images/web.config', 'web.config')"); $c }
-    'M06 token tolto da product-ui.js' = { param($c) $k = 'articolo.aspx'; $c.pages[$k] = $c.pages[$k].Replace('js/product-ui.js") %>?v=20261217-static-cache-1a', 'js/product-ui.js") %>'); $c }
+    'M06 token tolto da product-ui.js' = { param($c) $k = 'articolo.aspx'; $c.pages[$k] = $c.pages[$k].Replace('js/product-ui.js") %>?v=20261225-qty-comma-1a', 'js/product-ui.js") %>'); $c }
     'M07 filtro web.config tolto da Sync' = { param($c) $c.sync = $c.sync.Replace("if (`$leaf.StartsWith('web.config')) { return `$false }", "if (`$false) { return `$false }"); $c }
 }
 foreach ($name in $mutants.Keys) {

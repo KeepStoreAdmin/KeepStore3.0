@@ -41,7 +41,7 @@ function Get-Block([string]$text, [string]$start, [string]$end) {
 }
 
 $ver = '20261205-catalog-unavailable-1a'
-$prodVer = '20261224-variant-choice-1a'
+$prodVer = '20261225-qty-comma-1a'
 $files = @{
     vb = 'articoli.aspx.vb'; aspx = 'articoli.aspx'; card = 'Public\ui\controls\ProductCard.ascx'; cardVb = 'Public\ui\controls\ProductCard.ascx.vb'
     prod = 'Public\assets\keepstore\js\keepstore-product.js'; flow = 'Public\assets\keepstore\js\catalog-product-flow.js'

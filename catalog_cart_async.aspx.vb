@@ -234,9 +234,9 @@ Partial Class CatalogCartAsync
         Integer.TryParse(Convert.ToString(Request.Form("tcid")), tcId)
         tcId = CatalogAsyncCartSupport.NormalizeTCId(tcId)
 
-        Dim quantityRaw As String = Convert.ToString(Request.Form("qty"))
-        If Not Decimal.TryParse(quantityRaw, NumberStyles.Any, CultureInfo.InvariantCulture, quantity) Then Return False
-        If quantity = 0D OrElse quantity < -9999D OrElse quantity > 9999D OrElse Decimal.Truncate(quantity) <> quantity Then Return False
+        Dim requestedQuantity As Integer = 0
+        If Not CartQuantityRule.TryParseDeltaText(Request.Form("qty"), requestedQuantity) OrElse requestedQuantity = 0 Then Return False
+        quantity = CDec(requestedQuantity)
 
         Dim requestGuid As Guid
         requestId = If(Convert.ToString(Request.Form("requestId")), String.Empty).Trim()

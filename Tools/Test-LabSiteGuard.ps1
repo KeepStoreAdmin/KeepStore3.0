@@ -264,6 +264,7 @@ $accountWriters = [ordered]@{
 $siteWriters = [ordered]@{
     'Test-BancaSellaPayNowSite.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-MissingParamPages.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
+    'Test-CartQuantityComma.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-CartRecentLayout.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartRecentPrice.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-CartShippingEstimate.ps1' = @{ Args = @(); Own = 'files' }
