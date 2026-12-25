@@ -85,6 +85,11 @@
     }
     return fetch(url.href, { credentials: 'same-origin', cache: 'no-store', signal: local ? local.signal : undefined })
       .then(function (response) {
+        if (response.status === 503) {
+          var busy = new Error('ks-live-busy');
+          busy.ksRetryMs = Math.min(10, Math.max(1, parseInt(response.headers.get('Retry-After'), 10) || 5)) * 1000;
+          throw busy;
+        }
         var finalUrl = new URL(response.url || url.href, location.href);
         if (response.status !== 200 || !isCatalogUrl(finalUrl)) throw new Error('ks-live-response');
         return response.text().then(function (text) {
@@ -96,6 +101,18 @@
       })
       .then(function (result) { window.clearTimeout(timer); return result; },
         function (error) { window.clearTimeout(timer); throw error; });
+  }
+
+  // Catalogo occupato (503): aspetta quanto chiede il server e riprova una volta; poi vale il ripiego di chi chiama.
+  function loadPatient(href, signal) {
+    return load(href, signal).then(null, function (error) {
+      if (!error || !error.ksRetryMs || (signal && signal.aborted)) throw error;
+      announcer.textContent = 'Catalogo molto richiesto, riprovo tra pochi secondi.';
+      return new Promise(function (resolve) { window.setTimeout(resolve, error.ksRetryMs); }).then(function () {
+        if (signal && signal.aborted) throw error;
+        return load(href, signal);
+      });
+    });
   }
 
   function setBusy(on) {
@@ -114,7 +131,7 @@
     if (controller) controller.abort();
     controller = window.AbortController ? new AbortController() : null;
     setBusy(true);
-    load(url.href, controller ? controller.signal : null).then(function (result) {
+    loadPatient(url.href, controller ? controller.signal : null).then(function (result) {
       if (gen !== generation) return;
       show(result, push !== false);
       setBusy(false);
@@ -380,7 +397,7 @@
     if (controller) controller.abort();
     controller = window.AbortController ? new AbortController() : null;
     setBusy(true);
-    load(location.href, controller ? controller.signal : null).then(function (result) {
+    loadPatient(location.href, controller ? controller.signal : null).then(function (result) {
       if (gen !== generation) return;
       show(result, false);
       window.scrollTo(0, Math.min(y, Math.max(0, document.documentElement.scrollHeight - window.innerHeight)));
