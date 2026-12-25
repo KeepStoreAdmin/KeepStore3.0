@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## SITE-CONTROL-PANEL-2A — 25/12/2026 — SOLO DOCUMENTI (mappa dei campi e regole dei prezzi, proposta)
+
+- **Richiesta del PO (25/12):** prima del pannello, capire e mappare tutto; prezzi subito o solo dopo l'accesso, IVA e listino per visitatore e nuovo iscritto, funzioni nuove utili.
+- **Fatto:** 107 colonne di `aziende` divise per uso, maschere del gestionale, punti del sito che mostrano prezzi, regole, funzioni proposte e scartate in [SITE-CONTROL-PANEL-2A](decisioni/SITE-CONTROL-PANEL-2A.md); bozza provata, `STILE CONFORME`.
+- **Fatto decisivo:** Dati Azienda salva per posizione, quindi i valori del sito vanno in `aziende_ecommerce` e in `aziende` non si aggiungono né si tolgono colonne.
+- **Limiti:** lettura del codice e del LAB, nessuna modifica a sito, database o gestionale. Attende il sì del PO.
+
 ## SITE-CONTROL-PANEL-1A — 25/12/2026 — RUNTIME + script del database (il colore del negozio si sceglie dal gestionale)
 
 - **Richiesta del PO (25/12):** tutte le impostazioni dell'ecommerce si gestiscono dal gestionale, in un pannello unico; «fai un check di tutto, fammi una lista e procedi». Lista e sei passi in [KEEPSTORE_PANNELLO_SITO](KEEPSTORE_PANNELLO_SITO.md).

@@ -4,6 +4,8 @@ Richiesta del PO del 25/12/2026: l'ecommerce non ha un suo pannello, quindi **og
 
 **Regole.** (1) Una scelta commerciale o grafica sta nel database, per azienda, e si cambia dal pannello. (2) Restano sul server password, chiavi, sicurezza, percorsi, prestazioni e diagnosi. (3) Prima le tabelle che ci sono: `aziende_ecommerce` per le impostazioni nuove, `aziende` per quelle che ha già. (4) Una schermata che esiste non si rifà: il pannello la apre, con i permessi di sempre. (5) Il pannello mostra solo ciò che funziona davvero.
 
+> **25/12/2026, passo Prezzi e accesso:** mappa delle 107 colonne di `aziende`, regole dei prezzi (visibili subito o dopo l'accesso, listino e IVA per visitatore, privato e azienda), funzioni nuove e ordine del lavoro in [SITE-CONTROL-PANEL-2A](decisioni/SITE-CONTROL-PANEL-2A.md), proposta in attesa del sì del PO. Prevale sulla riga «Listino dei visitatori» della sezione 3.
+
 ## 1. Il colore del negozio
 
 Il sito sceglie in quest'ordine: colore salvato dal gestionale (`aziende_ecommerce.ColoreAccento`), voce `KeepStore.Theme.AccentColor` di `appSettings.config`, foglio `tenant-accent.css`. Si salva un colore solo: tonalità più scura, testo sui pulsanti e collegamenti li ricava il foglio. Prezzi, offerte ed errori restano rossi. Il cambio si vede in circa 2 minuti, senza copiare file e senza riavvii. Script: [PANNELLO_SITO_DB_SCRIPTS](PANNELLO_SITO_DB_SCRIPTS.md).
