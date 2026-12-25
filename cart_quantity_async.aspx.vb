@@ -206,6 +206,15 @@ Partial Class CartQuantityAsync
         End Try
     End Function
 
+    ' Dato accessorio: Nothing in ogni caso dubbio, senza toccare l'esito del salvataggio (TryLoadEstimate non solleva errori).
+    Private Shared Function BuildShippingEstimate() As Dictionary(Of String, Object)
+        Dim estimate As CartShippingEstimate = CartShippingRules.TryLoadEstimate(HttpContext.Current)
+        If estimate Is Nothing Then Return Nothing
+        Return New Dictionary(Of String, Object) From {
+            {"amountText", estimate.AmountText}, {"detailText", estimate.DetailText}, {"goalText", estimate.GoalText}
+        }
+    End Function
+
     Protected Overrides Sub Render(ByVal writer As HtmlTextWriter)
         Dim responsePayload As New Dictionary(Of String, Object) From {
             {"ok", False}, {"code", _errorCode}, {"message", _message},
@@ -266,7 +275,8 @@ Partial Class CartQuantityAsync
                     {"count", Decimal.Truncate(_cart.TotalQuantity)},
                     {"items", items},
                     {"subtotalNetText", FormatMoney(_cart.TotalNet)},
-                    {"subtotalGrossText", FormatMoney(_cart.TotalGross)}
+                    {"subtotalGrossText", FormatMoney(_cart.TotalGross)},
+                    {"shippingEstimate", BuildShippingEstimate()}
                 }
                 responsePayload("rows") = rows
                 responsePayload("miniCartHtml") = html.ToString()

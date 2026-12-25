@@ -81,7 +81,7 @@ Public NotInheritable Class CompareCommercialSnapshotHandler
         End Try
     End Sub
 
-    Private Shared Function InitializePriceContext(ByVal context As HttpContext,
+    Friend Shared Function InitializePriceContext(ByVal context As HttpContext,
                                                     ByVal tenant As StorefrontSeoTenantIdentity) As StorefrontPriceDisplayContext
         If context.Session Is Nothing OrElse tenant Is Nothing OrElse tenant.CompanyId <= 0 OrElse
            tenant.DefaultPriceListId <= 0 Then Return Nothing

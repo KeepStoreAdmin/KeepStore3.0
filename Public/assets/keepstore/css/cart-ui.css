@@ -3604,6 +3604,42 @@
     line-height: 1.6;
 }
 
+/* CART-SHIPPING-ESTIMATE-1A: spedizione stimata sotto il totale articoli */
+.ks-cart-page.ks-cart-modern .ks-cart-shipping-estimate {
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ks-checkout-border);
+}
+
+.ks-cart-page.ks-cart-modern .ks-cart-shipping-estimate[hidden],
+.ks-cart-page.ks-cart-modern .ks-cart-shipping-goal[hidden] {
+    display: none;
+}
+
+.ks-cart-page.ks-cart-modern .ks-cart-shipping-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+}
+
+.ks-cart-page.ks-cart-modern .ks-cart-shipping-amount {
+    color: var(--ks-checkout-ink);
+    font-size: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.ks-cart-page.ks-cart-modern .ks-cart-shipping-estimate p {
+    overflow-wrap: anywhere;
+}
+
+.ks-cart-page.ks-cart-modern .ks-cart-shipping-estimate .ks-cart-shipping-goal {
+    color: var(--ks-checkout-ink);
+    font-weight: 600;
+}
+
 .ks-cart-page.ks-cart-modern .ks-cart-trust-list {
     margin-top: 20px;
     padding-top: 16px;

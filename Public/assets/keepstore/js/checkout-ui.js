@@ -537,6 +537,38 @@
       return { node: target, disabled: !!target.disabled, aria: target.getAttribute('aria-disabled') };
     });
 
+    var shippingBox = qs('[data-ks-cart-shipping]', page);
+    var shippingEstimate = null;
+    var shippingStale = false;
+
+    // Stima della spedizione: dato accessorio del server. Mentre un salvataggio e in corso l'importo vecchio non si mostra;
+    // il testo nuovo si scrive una volta sola, a coda vuota. Senza stima il riquadro sparisce.
+    function presentShippingEstimate() {
+      if (!shippingBox) return;
+      if (hasPending() || fatal) {
+        shippingStale = true;
+        shippingBox.setAttribute('aria-busy', 'true');
+        qs('[data-ks-cart-shipping-amount]', shippingBox).textContent = '…';
+        return;
+      }
+      if (!shippingStale) return;
+      shippingStale = false;
+      shippingBox.removeAttribute('aria-busy');
+      if (!shippingEstimate) { shippingBox.hidden = true; return; }
+      var goal = qs('[data-ks-cart-shipping-goal]', shippingBox);
+      qs('[data-ks-cart-shipping-amount]', shippingBox).textContent = shippingEstimate.amountText;
+      qs('[data-ks-cart-shipping-detail]', shippingBox).textContent = shippingEstimate.detailText;
+      goal.textContent = shippingEstimate.goalText;
+      goal.hidden = !shippingEstimate.goalText;
+      shippingBox.hidden = false;
+    }
+    function readShippingEstimate() {
+      if (!shippingBox || shippingBox.hidden) return null;
+      return { amountText: qs('[data-ks-cart-shipping-amount]', shippingBox).textContent,
+               detailText: qs('[data-ks-cart-shipping-detail]', shippingBox).textContent,
+               goalText: qs('[data-ks-cart-shipping-goal]', shippingBox).textContent };
+    }
+    shippingEstimate = readShippingEstimate();
     function hasPending() {
       return !!inFlight || rows.some(function (row) { return row.desired !== null || row.rawDirty; });
     }
@@ -599,6 +631,7 @@
         waitMessage.textContent = fatal ? 'Aggiorna il carrello prima di continuare.' : 'Attendi il salvataggio della quantità.';
         waitMessage.hidden = !busy;
       }
+      presentShippingEstimate();
     }
     function setStatus(row, state, message) {
       if (state === 'dirty' || state === 'error') snapshotConfirmed = false;
@@ -701,6 +734,9 @@
       });
       subtotal.textContent = storefrontMoneyText(ivaTipo === '1' ? data.cart.subtotalNetText : data.cart.subtotalGrossText);
       headingCount.textContent = String(data.cart.count);
+      var estimate = data.cart.shippingEstimate;
+      shippingEstimate = estimate && typeof estimate.amountText === 'string' && estimate.amountText &&
+        typeof estimate.detailText === 'string' && typeof estimate.goalText === 'string' ? estimate : null;
       if (data.commercialChanges === true || commercialVisualChange) commercialNotice.hidden = false;
       return true;
     }
