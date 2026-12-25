@@ -2567,6 +2567,12 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
         Return String.Equals(Convert.ToString(Session(SessCheckoutStep)), "confirm", StringComparison.Ordinal)
     End Function
 
+    ' Vero se il cliente aveva gia superato il carrello (spedizione e pagamento, oppure conferma).
+    Private Function IsCheckoutUnderwayInSession() As Boolean
+        Return CheckoutStepIsConfirm() OrElse
+               String.Equals(Convert.ToString(Session(SessCheckoutStep)), "checkout", StringComparison.Ordinal)
+    End Function
+
     Private Sub ApplyCheckoutStepUi()
         If _cartReadUnavailable Then Return
         If IsCartEmptyState() Then
@@ -2658,7 +2664,7 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
            CheckoutDraftService.TryReadSelectionForRetry(HttpContext.Current, identity, authoritativeDraft) Then
             ViewState(CHECKOUT_SHOWN_DRAFT_VIEWSTATE_KEY) = authoritativeDraft.Fingerprint
             SetCartShippingAddressId(authoritativeDraft.ShippingAddressId)
-            SetCartShippingAddressIsManual(authoritativeDraft.ShippingAddressId > 0)
+            SetCartShippingAddressIsManual(True) ' anche 0 = indirizzo principale: vale quello sigillato, non la sede predefinita
             ApplyCurrentShippingAddress()
             If lblTotale IsNot Nothing Then lblTotale.Text = FormatCurrencyIt(CDbl(authoritativeDraft.Total))
         End If
@@ -3048,20 +3054,25 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
             End If
         End If
     End If
-    If String.Equals(Request.QueryString("addresserror"), "1", StringComparison.OrdinalIgnoreCase) Then
+    If String.Equals(Request.QueryString("addresserror"), "1", StringComparison.OrdinalIgnoreCase) AndAlso Not Page.IsPostBack Then
         SetCheckoutStep("checkout")
         If tOrdine IsNot Nothing Then tOrdine.Visible = True
         SetAddressSelectionMessage(InvalidShippingAddressMessage, True)
         ApplyCheckoutStepUi()
-    ElseIf String.Equals(Request.QueryString("noteerror"), "1", StringComparison.OrdinalIgnoreCase) Then
+    ElseIf String.Equals(Request.QueryString("noteerror"), "1", StringComparison.OrdinalIgnoreCase) AndAlso Not Page.IsPostBack Then
         SetCheckoutStep("checkout")
         If tOrdine IsNot Nothing Then tOrdine.Visible = True
         SetAddressSelectionMessage(OrderNotesLimitMessage)
         ApplyCheckoutStepUi()
-    ElseIf String.Equals(Request.QueryString("pricechanged"), "1", StringComparison.OrdinalIgnoreCase) Then
-        SetCheckoutStep("confirm")
-        If tOrdine IsNot Nothing Then tOrdine.Visible = True
-        ApplyCheckoutStepUi()
+    ElseIf String.Equals(Request.QueryString("pricechanged"), "1", StringComparison.OrdinalIgnoreCase) AndAlso isLogged AndAlso Not Page.IsPostBack Then
+        ' CHECKOUT-CONFIRM-GET-STATE-1A: chi stava ordinando torna a spedizione e pagamento con le scelte della bozza (su una GET la conferma
+        ' non ha gli elenchi e mostrerebbe il totale vecchio); chi era ancora al carrello ci resta, con l'avviso.
+        If IsCheckoutUnderwayInSession() Then
+            RestoreCheckoutDraftSelectionAfterPrg()
+            SetCheckoutStep("checkout")
+            If tOrdine IsNot Nothing Then tOrdine.Visible = True
+            ApplyCheckoutStepUi()
+        End If
     ElseIf String.Equals(Request.QueryString("payguide"), "1", StringComparison.OrdinalIgnoreCase) AndAlso isLogged AndAlso Not Page.IsPostBack Then
         ' PAYPAL-FAILED-PAYMENT-GUIDE-1A: i pulsanti della guida aprono il passo di pagamento con una GET, come gli altri ritorni (nessun postback).
         SetCheckoutStep("checkout")
@@ -3233,9 +3244,10 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
                 SetCheckoutStep("cart")
                 ShowCheckoutSubmitError(failure.Message, False)
             Case Else
-                SetCheckoutStep("confirm")
+                ' CHECKOUT-CONFIRM-GET-STATE-1A: mai la conferma su una GET (elenchi nascosti = niente vettore e pagamento, invio fermo).
+                SetCheckoutStep("checkout")
                 If tOrdine IsNot Nothing Then tOrdine.Visible = True
-                ShowCheckoutSubmitError(failure.Message)
+                ShowCheckoutSubmitError(failure.Message & " Le tue scelte sono qui sotto: premi Rivedi ordine per tornare alla conferma.", False)
         End Select
     End Sub
 
@@ -3255,7 +3267,7 @@ Private Function LoadCartRecommendations(ByVal maxItems As Integer, ByRef title 
                 End If
             End Using
             SetCartShippingAddressId(draft.ShippingAddressId)
-            SetCartShippingAddressIsManual(draft.ShippingAddressId > 0)
+            SetCartShippingAddressIsManual(True) ' anche 0 = indirizzo principale
             If tbVettoriId IsNot Nothing Then tbVettoriId.Text = draft.DeliveryMethodId.ToString(CultureInfo.InvariantCulture)
             If tbPagamenti IsNot Nothing Then tbPagamenti.Text = draft.PaymentMethodId.ToString(CultureInfo.InvariantCulture)
             If cbAssicurazione IsNot Nothing Then cbAssicurazione.Checked = draft.InsuranceSelected
@@ -5066,7 +5078,7 @@ AddOrReplaceMeta(Me.Page, "robots", "noindex, nofollow")
         Aggiorna_Prezzi_Carrello()
         If _cartPriceRevalidationBlockedThisRequest Then
             SetCheckoutStep("cart")
-            SafeRedirectLocal("carrello.aspx?pricechanged=1")
+            SafeRedirectLocal("/carrello.aspx?pricechanged=1")
             Return
         End If
 
@@ -5128,7 +5140,7 @@ Protected Sub lnkCheckoutStep2_Click(ByVal sender As Object, ByVal e As System.E
     Aggiorna_Prezzi_Carrello()
     If _cartPriceRevalidationBlockedThisRequest Then
         SetCheckoutStep("cart")
-        SafeRedirectLocal("carrello.aspx?pricechanged=1")
+        SafeRedirectLocal("/carrello.aspx?pricechanged=1")
         Return
     End If
     SetCheckoutStep("checkout")
@@ -5149,7 +5161,7 @@ Private Sub MoveToCheckoutConfirmStep()
     Aggiorna_Prezzi_Carrello()
     If _cartPriceRevalidationBlockedThisRequest Then
         SetCheckoutStep("cart")
-        SafeRedirectLocal("carrello.aspx?pricechanged=1")
+        SafeRedirectLocal("/carrello.aspx?pricechanged=1")
         Return
     End If
     Dim currentDeliveryId As Integer
@@ -6221,7 +6233,7 @@ Protected Sub btSalvaPreventivo_click(ByVal sender As Object, ByVal e As System.
 
     Aggiorna_Prezzi_Carrello()
     If _cartPriceRevalidationBlockedThisRequest Then
-        SafeRedirectLocal("carrello.aspx?pricechanged=1")
+        SafeRedirectLocal("/carrello.aspx?pricechanged=1")
         Return
     End If
     Dim currentDeliveryId As Integer
@@ -6307,7 +6319,8 @@ Protected Sub btInviaOrdine_Click(ByVal sender As Object, ByVal e As System.Even
         Aggiorna_Prezzi_Carrello()
         If _cartPriceRevalidationBlockedThisRequest Then
             SetCheckoutStep("confirm")
-            SafeRedirectLocal("carrello.aspx?pricechanged=1")
+            ' Senza terminare la richiesta: dentro questo Try il rinvio con chiusura diventerebbe un falso errore tecnico.
+            CheckoutTerminalOutcomeDispatcher.Dispatch(HttpContext.Current, CheckoutTerminalOutcome.PriceChanged)
             Return
         End If
         Dim currentDeliveryId As Integer

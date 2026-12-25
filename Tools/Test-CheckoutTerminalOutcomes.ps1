@@ -61,16 +61,16 @@ $results += Assert-Contract (
     $cartMarkup.Contains('tabindex="-1"')
 ) '02 Page.IsValid false mostra errore accessibile'
 
-# 3. Il consenso e' verificato sia prima del postback sia sul server e torna alla conferma.
+# 3. Il consenso e' verificato sia prima del postback sia sul server e torna a spedizione e pagamento.
 $results += Assert-Contract (
     $cartMarkup.Contains('window.ksValidateCheckoutTermsConsent = function ()') -and
     $cartMarkup.Contains("if (checkbox && !checkbox.checked)") -and
     $cart.Contains('If Not TermsConsentAccepted() Then') -and
     $cart.Contains('CheckoutFailureReason.TermsNotAccepted') -and
     $recovery.Contains('Accetta le Condizioni Generali di Vendita prima di confermare l''ordine.') -and
-    $cart.Contains('Case Else') -and
-    $cart.Contains('SetCheckoutStep("confirm")')
-) '03 termini mancanti restano sulla conferma con messaggio'
+    $cart -match '(?s)Private Sub ShowCheckoutFailureFromSession\(\).*?Case Else\s+(?:''[^\r\n]*\s+)*SetCheckoutStep\("checkout"\).*?End Select' -and
+    -not ($cart -match '(?s)Private Sub ShowCheckoutFailureFromSession\(\)(?:(?!End Select).)*SetCheckoutStep\("confirm"\)')
+) '03 termini mancanti tornano a spedizione e pagamento con messaggio, mai a una conferma vuota'
 
 # 4. La spedizione viene rivalidata anche al POST finale.
 $shippingValidation = [regex]::Match(
