@@ -3486,6 +3486,9 @@ Partial Class articolo
                 Return
             End If
 
+            ' REVIEW-MODERATION-1A: lo stato si decide una volta sola; il messaggio al cliente dipende dallo stato scritto.
+            Dim status As Integer = KeepStoreReviewModeration.StatusForNew(KeepStoreReviewModeration.IsEnabled(), rating)
+
             Using cn As New MySqlConnection(GetConnectionString())
                 cn.Open()
                 Using cmd As New MySqlCommand("INSERT INTO articoli_recensioni (ArticoliId, TCid, UtentiId, Nome, Email, Rating, Titolo, Testo, Approvata, Verificata, Fonte, Ip, UserAgent, DataCreazione) VALUES (@articolo, @tcid, @utente, @nome, @email, @rating, @titolo, @testo, @approvata, @verificata, @fonte, @ip, @ua, NOW())", cn)
@@ -3497,7 +3500,7 @@ Partial Class articolo
                     cmd.Parameters.AddWithValue("@rating", rating)
                     cmd.Parameters.AddWithValue("@titolo", title)
                     cmd.Parameters.AddWithValue("@testo", body)
-                    cmd.Parameters.AddWithValue("@approvata", 1)
+                    cmd.Parameters.AddWithValue("@approvata", status)
                     cmd.Parameters.AddWithValue("@verificata", 0)
                     cmd.Parameters.AddWithValue("@fonte", "articolo.aspx")
                     cmd.Parameters.AddWithValue("@ip", GetClientIp())
@@ -3507,7 +3510,7 @@ Partial Class articolo
             End Using
 
             Session("ks_review_last_submit") = DateTime.UtcNow
-            Session("ks_review_flash") = "Grazie, la recensione e stata salvata su KeepStore."
+            Session("ks_review_flash") = KeepStoreReviewModeration.ThanksText(status)
 
             Dim redirectUrl As String = Request.RawUrl
             If redirectUrl.IndexOf("#", StringComparison.Ordinal) >= 0 Then

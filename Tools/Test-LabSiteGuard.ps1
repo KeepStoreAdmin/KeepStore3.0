@@ -275,6 +275,7 @@ $siteWriters = [ordered]@{
     'Test-PdpCollapsible.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-PdpNoPlaceholderClaims.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-PriceStatesSurfaces.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
+    'Test-ReviewModeration.ps1' = @{ Args = @('-Lab'); Own = 'siteFiles' }
     'Test-TikTokPixel.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
     'Test-VetrinaInterna.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
 }
