@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## STOREFRONT-HEADER-ANON-1A — 25/12/2026 — RUNTIME (intestazione per chi non ha fatto l'accesso)
+
+- **Richiesta:** voce M8 della prova d'acquisto approvata dal PO; «Avvia» il 25/12. Livello M, PR [#1079](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1079), esecutore Opus 5.6.
+- **Fatto:** il visitatore legge «Accedi» (computer, icona del telefono, menu); il cliente come prima («Ciao, nome», «La tua Dashboard», «Account»). Carrello, wishlist e confronta mostrano il cerchio rosso solo sopra lo zero, già dal disegno del server; negli aggiornamenti lo segue `keepstore-cart-state.js`. Corretto un difetto: il numero del confronta tornava a 0 a ogni cambio di pagina.
+- **Revisioni:** ChatGPT Astra xhigh (non ha letto i sorgenti) e Opus 5.5, eseguite. Accolti: nomi dei collegamenti senza numero, regola più forte di `d-xxl-flex`, un solo osservatore del numero, carrello laterale escluso. Scartato: sessione ripristinata dopo il disegno (l'intestazione rilegge lo stato alla fine). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-StorefrontHeaderAnon.ps1` sul LAB a 1440 e 390 px: 12 controlli rossi sul codice di prima, poi 19 controlli e 7 mutazioni prese; precompilazione PASS.
+- **Limiti:** solo LAB; iOS non provato. Il numero del confronta sotto i 1400 px resta nascosto, come prima.
+
 ## SITE-SALES-MODE-1A — 25/12/2026 — RUNTIME + script del database (a chi vende il negozio, prima consegna del passo 1)
 
 - **Richiesta del PO (25/12):** proposta rivista da zero e approvata con «Sì, B2C e B2B». Livello L, PR [#1078](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1078); esecutore Opus 5.6, revisione finale del diff con Fable 5.2, come concordato col PO.
