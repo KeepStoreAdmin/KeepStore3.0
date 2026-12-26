@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PANNELLO-SITO-1A — 26/12/2026 — GESTIONALE (Pannello del sito, passo 2)
+
+- **Richiesta del PO (26/12):** «Sì, costruiscilo», alla bozza corretta. Livello L; PR [#1121](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1121); gestionale `KeepStoreRepo` `master` `3c347205df53d95b35c325a95fb845a757f8fed3`, **non rilasciato**. Esecutore Opus 5.6 (accettato dal PO al posto di Fable 5.2).
+- **Fatto:** maschera `frmPannelloSito` (Prezzi e clienti con anteprima vera, Aspetto e pubblicità, Controlli, Clienti da approvare); `ApriForm` da `Private` a `Friend`, così le altre schermate si aprono con i permessi del menu; Dati Azienda salva solo i campi cambiati e non mostra più i sei campi del pannello.
+- **Difetto chiuso:** Dati Azienda, aperta prima, riscriveva tutta la riga e cancellava le scelte del pannello (visto rosso sul programma di oggi).
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh, revisione finale di Fable 5.2 sui prezzi dopo la prima unione). Accolti: confronto su tutti i campi, blocco con scadenza, approvazione che ripete ogni condizione, permesso illeggibile = negato; da Fable: listino riproposto se cambia il cliente, solo listini con prezzi di articoli abilitati. Scartato: collegare «Gestione Listini» (cancella prezzi di tutte le aziende). Gate di certezza: PASS.
+- **Prove:** «STANDARD RISPETTATO»; banco 305 su 305 in tabelle temporanee; 48.000 combinazioni uguali alle regole vere del sito; sette errori voluti e due difetti trovati da Fable, tutti visti rossi; script del menu 15 su 15; LAB identico alla fine. [Decisione](decisioni/GESTIONALE-PANNELLO-SITO-1A.md).
+- **Limiti:** solo LAB; una postazione col programma vecchio può ancora cancellare le scelte; senza una regola nel profilo il pannello è aperto a tutti gli operatori; al cliente approvato non parte nessuna e-mail.
+
 ## GESTIONALE-BLOCCO-ATTESE-2A — 26/12/2026 — GESTIONALE (Fine anno e Prima nota: niente fermi, niente eliminazioni sbagliate)
 
 - **Richiesta del PO (26/12):** «Sì, controllale» (le altre maschere che leggono dentro un salvataggio). Livello L; PR [#1119](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1119); `KeepStoreRepo` `master` `9d38abf`, solo `frmFineAnno.vb` e `frmPN.vb`, non rilasciato.
