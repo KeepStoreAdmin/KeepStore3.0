@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-BLOCCO-ATTESE-1A — 26/12/2026 — GESTIONALE (Clienti e Fornitori: il salvataggio non resta più fermo)
+
+- **Richiesta del PO (26/12):** «Sì, correggila». Livello L; PR [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM); `KeepStoreRepo` `master` `c058b87`, solo `ClientiFornitori.vb`, non rilasciato.
+- **Causa misurata:** se l'attesa di un blocco scade (o MySQL ferma uno stallo) dopo che la prima riga è già partita, MySql.Data 9.7.0 aspetta per sempre. Le letture di una riga sola rispondono. Riprodotto col programma vero su accessi e banche; sulle sedi solo con un altro indice.
+- **Fatto:** `SQL_BUFFER_RESULT` nelle letture col blocco di sedi, banche e accessi: errore subito, niente scritto, si ripreme Salva. Blocchi e righe identici a prima. In più: la scheda nuova prendeva il **codice cliente 1** se il codice successivo non si leggeva; ora non salva.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: codice 1, prova dell'equivalenza dei blocchi, caso delle sedi con l'altro indice. Scartati con prova: rollback non accertato, routine a più righe.
+- **Prove:** casi X01-X07 83 su 83, cinque errori voluti tutti scoperti; banco completo su copia pulita, due giri: 4649 su 4654 e 4657 su 4662, le stesse cinque righe rosse del programma di prima (guida a video, casi M15 e G09); LAB identico.
+- **Limiti:** solo LAB (MySQL 8.4.13). Cinque altre maschere leggono tabelle dentro un salvataggio (offerte, mailing, fine anno, corrispettivi, impostazioni export): da verificare quando si toccano.
+
 ## GESTIONALE-PRODUZIONE-2A — 26/12/2026 — DOCS (progetto della Produzione completa)
 
 - **Esito: B (progetto pronto, bozze in attesa del PO). Livello L.** PR [#1111](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1111). Nessun codice, script o dato toccato.
