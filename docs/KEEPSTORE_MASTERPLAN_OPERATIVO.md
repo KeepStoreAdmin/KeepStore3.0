@@ -2,7 +2,7 @@
 
 ## GESTIONALE-PRODUZIONE-LAVORI-1A — 26/12/2026 — DATABASE + GESTIONALE (Produzione, passo 1)
 
-- **Richiesta del PO (26/12):** «Sì, approvo le bozze, parti con il passo 1». Livello L; PR @@PR@@; gestionale `KeepStoreRepo` `master` `5c0e15c5f0e76b38e65ff61067121db5b6d6f18f`, **non rilasciato**; [script](PRODUZIONE_LAVORI_DB_SCRIPTS.md) da eseguire su `taikun`. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Richiesta del PO (26/12):** «Sì, approvo le bozze, parti con il passo 1». Livello L; PR [#1116](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1116); gestionale `KeepStoreRepo` `master` `5c0e15c5f0e76b38e65ff61067121db5b6d6f18f`, **non rilasciato**; [script](PRODUZIONE_LAVORI_DB_SCRIPTS.md) da eseguire su `taikun`. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
 - **Fatto:** il lavoro (Da fare, In lavorazione, Pronto) prenota i componenti e muove il magazzino solo a Pronto; componenti modificabili senza toccare la distinta; lavori creati dalle righe degli ordini, con avviso se l'ordine cambia; foglio con codice a barre.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: impegno mai negativo, versione contro due operatori, spedizioni parziali, rollback che si rifiuta con lavori aperti. Gate di certezza: PASS.
 - **Trovato dalle prove:** `documentirighe.importo` è il totale della riga: il prezzo di un pezzo si ottiene dividendo per la quantità (il margine sarebbe uscito gonfiato).
