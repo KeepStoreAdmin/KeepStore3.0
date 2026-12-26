@@ -51,7 +51,7 @@ Password e chiavi (posta, PayPal, Banca Sella, Meta, IndexNow), protezioni e lim
 
 ## 6. Schermata
 
-Bozza del 25/12/2026: scelta del negozio, ricerca per nome («pixel», «spedizione»), nove aree a sinistra, a destra il colore con anteprima e i tasti «Apri». Per farla servono tre sì del PO: la schermata, una parola in `frmMain` (`ApriForm` da `Private` a `Friend`, così il pannello usa gli stessi permessi del menu) e una voce di menu. Regole decise dalla revisione: se l'azienda non ha ancora una riga la schermata chiede se ha il sito, senza un valore già scelto; si scrivono solo i campi cambiati e si rileggono dopo il salvataggio; accanto al colore vuoto è scritto da dove viene quello attuale; avviso se il testo sul colore si legge male.
+Fatta il 26/12/2026 (`GESTIONALE-PANNELLO-SITO-1A`, `KeepStoreRepo` `master` `3c34720`, non rilasciata): BannerWeb › Pannello del sito. Contiene le scelte dei passi «Prezzi e accesso», colore e codici Meta e Google; apre Banner, Settori, Canali social e Impostazioni Export con i permessi di sempre. «Gestione Listini» non è collegata: il suo salvataggio cancella prezzi di tutte le aziende. Se l'azienda non ha ancora una riga la schermata chiede se ha il sito, senza un valore già scelto; si scrivono solo i campi cambiati. Decisione: [GESTIONALE-PANNELLO-SITO-1A](decisioni/GESTIONALE-PANNELLO-SITO-1A.md). Non ancora nel pannello: le altre righe della sezione 3.
 
 ## 7. Trovati durante il censimento, a parte
 
