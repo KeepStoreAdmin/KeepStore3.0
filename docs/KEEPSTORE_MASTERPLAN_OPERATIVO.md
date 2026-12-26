@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-BLOCCO-ATTESE-2A — 26/12/2026 — GESTIONALE (Fine anno e Prima nota: niente fermi, niente eliminazioni sbagliate)
+
+- **Richiesta del PO (26/12):** «Sì, controllale» (le altre maschere che leggono dentro un salvataggio). Livello L; PR [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM); `KeepStoreRepo` `master` `9d38abf`, solo `frmFineAnno.vb` e `frmPN.vb`, non rilasciato.
+- **Esito del controllo:** Lista offerte, Mailing, Corrispettivi e Impostazioni export sono a posto (leggono dopo la conferma). **Fine anno** si fermava davvero; cercando nelle altre maschere si fermava anche **Prima nota, Elimina**.
+- **Trovato di peggio in Prima nota:** se il controllo degli incassi collegati non riusciva, valeva «nessun collegamento» e il movimento veniva eliminato. Lo stesso con un apostrofo nel nome del documento e, sempre, con i pagamenti ai fornitori: il collegamento cita il protocollo, il controllo cercava il numero del documento.
+- **Fatto:** Fine anno aspetta le registrazioni in corso, poi legge i bilanci senza blocchi (RepeatableRead). Prima nota rifiuta se non può controllare, cerca numero e protocollo e i pagamenti dai partitari, fa la domanda senza tenere ferma la prima nota e ricontrolla dopo il Sì.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Opus 5.6). Accolti: registrazione in corso, protocollo, partitari, sequenza dei controlli. Scartato con prova: confronto fra totale a video e righe (in apertura i segni sono opposti, fermerebbe sempre).
+- **Prove:** 20 casi premendo i tasti delle maschere vere, 141 controlli su 141 sul `master` finale; sei errori voluti tutti scoperti; chiusura e apertura scrivono le stesse cifre del programma di prima; LAB identico alla fine.
+- **Limiti:** solo LAB. La testata di Fine anno prende il totale dalla schermata precedente, come prima; durante Fine anno (circa 18 secondi) gli altri non registrano in prima nota, come prima.
+
 ## SITE-SALES-MODE-SCRIPT-COLUMNS-1A — 26/12/2026 — SCRIPT DB (Pannello del sito dopo il recesso)
 
 - **Esito A. Livello L, PR [#1117](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1117).** Richiesta del PO: «Sì, correggi». Dopo lo script del recesso `aziende_ecommerce` ha 17 colonne e gli script del Pannello, che ne volevano esattamente 12, si fermavano su `taikun` (`Struttura 0`, nessuna scrittura).
@@ -32,7 +42,7 @@
 - **Fatto:** `SQL_BUFFER_RESULT` nelle letture col blocco di sedi, banche e accessi: errore subito, niente scritto, si ripreme Salva. Blocchi e righe identici a prima. In più: la scheda nuova prendeva il **codice cliente 1** se il codice successivo non si leggeva; ora non salva.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: codice 1, prova dell'equivalenza dei blocchi, caso delle sedi con l'altro indice. Scartati con prova: rollback non accertato, routine a più righe.
 - **Prove:** casi X01-X07 83 su 83, cinque errori voluti tutti scoperti; banco completo su copia pulita, due giri: 4649 su 4654 e 4657 su 4662, le stesse cinque righe rosse del programma di prima (guida a video, casi M15 e G09); LAB identico.
-- **Limiti:** solo LAB (MySQL 8.4.13). Cinque altre maschere leggono tabelle dentro un salvataggio (offerte, mailing, fine anno, corrispettivi, impostazioni export): da verificare quando si toccano.
+- **Limiti:** solo LAB (MySQL 8.4.13). Le altre maschere sono state controllate con GESTIONALE-BLOCCO-ATTESE-2A.
 
 ## GESTIONALE-PRODUZIONE-2A — 26/12/2026 — DOCS (progetto della Produzione completa)
 
