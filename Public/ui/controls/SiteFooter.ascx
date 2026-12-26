@@ -16,6 +16,7 @@
                                 <ul class="ft-menu-list">
                                     <li><a class="link" href="condizioni-vendita.aspx">Condizioni di vendita</a></li>
                                     <li><a class="link" href="condizioni-vendita.aspx#diritto-recesso">Diritto di recesso</a></li>
+                                    <asp:PlaceHolder ID="phWithdrawal" runat="server" Visible="false"><li><a class="link" href="recesso.aspx">Recedere dal contratto qui</a></li></asp:PlaceHolder>
                                     <li><a class="link" href="faq.aspx">Domande frequenti</a></li>
                                     <li><a class="link" href="privacy.aspx">Privacy</a></li>
                                     <asp:PlaceHolder ID="phConsentManage" runat="server" Visible="false"><li><a id="lnkConsentManage" runat="server" class="link ks-consent-manage" data-ks-consent-open>Gestisci cookie</a></li></asp:PlaceHolder>

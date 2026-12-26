@@ -314,6 +314,40 @@ Partial Class documentidettaglio
 
     ' KS-MYACCOUNT-1A: avanzamento dell'ordine e tracking. Il passo dipende SOLO da StatiId (il tracking non prova la spedizione); nessuna data di spedizione (DataTrasporto non lo e);
     ' ogni testo del database e codificato; i collegamenti al corriere passano da KeepStoreOrderProgress (schema, userinfo, host, codifica).
+    ' ORDER-WITHDRAWAL-ONLINE-1A: recesso online sugli ordini fatti dal sito, se l'azienda lo ha acceso. Letto una volta; un errore toglie solo il riquadro.
+    Private _withdrawalLoaded As Boolean
+    Private _withdrawalAvailable As Boolean
+    Private _withdrawalReceipts As New System.Collections.Generic.List(Of WithdrawalReceipt)()
+
+    Protected Function WithdrawalAvailable() As Boolean
+        If _withdrawalLoaded Then Return _withdrawalAvailable
+        _withdrawalLoaded = True
+        Try
+            If _authorizedDocumentTypeId <> 4 OrElse _authorizedIdentity Is Nothing OrElse Not KeepStoreWithdrawal.IsActive(_authorizedIdentity.CompanyId) Then Return False
+            Using connection As MySqlConnection = KeepStoreWithdrawal.OpenConfigured()
+                If KeepStoreWithdrawal.LoadOrder(connection, _authorizedIdentity, _authorizedDocumentId) Is Nothing Then Return False
+                _withdrawalReceipts = KeepStoreWithdrawal.LoadForOrder(connection, _authorizedIdentity, _authorizedDocumentId)
+            End Using
+            _withdrawalAvailable = True
+        Catch ex As MySqlException
+            _withdrawalAvailable = False
+        End Try
+        Return _withdrawalAvailable
+    End Function
+
+    Protected Function WithdrawalUrl() As String
+        Return "recesso.aspx?ordine=" & _authorizedDocumentId.ToString(CultureInfo.InvariantCulture)
+    End Function
+
+    Protected Function WithdrawalReceiptsHtml() As String
+        If Not WithdrawalAvailable() OrElse _withdrawalReceipts.Count = 0 Then Return String.Empty
+        Dim sb As New StringBuilder("<ul class=""ks-withdrawal-card__list"">")
+        For Each receipt As WithdrawalReceipt In _withdrawalReceipts
+            sb.Append("<li><a class=""link"" href=""recesso.aspx?ricevuta=").Append(HttpUtility.UrlEncode(receipt.Reference)).Append(""">Recesso del ").Append(receipt.SentAt.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)).Append("</a> <strong>").Append(HttpUtility.HtmlEncode(KeepStoreWithdrawal.StateLabel(receipt.StateId))).Append("</strong></li>")
+        Next
+        Return sb.Append("</ul>").ToString()
+    End Function
+
     Protected Function IsOrderDocument(ByVal value As Object) As Boolean
         Return SafeInt(value, 0) = 1
     End Function

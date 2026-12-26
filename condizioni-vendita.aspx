@@ -30,6 +30,11 @@
                 <div class="col-lg-9">
                     <article class="tf-privacy">
                         <span id="diritto-recesso"></span>
+                        <asp:PlaceHolder ID="phWithdrawal" runat="server" Visible="false">
+                            <h2 class="ks-withdrawal__heading">Diritto di recesso</h2>
+                            <asp:Literal ID="litWithdrawal" runat="server" EnableViewState="false" />
+                            <p><a class="tf-btn btn-fill" href="recesso.aspx">Recedere dal contratto qui</a></p>
+                        </asp:PlaceHolder>
                         <asp:Literal ID="litTermsContent" runat="server" />
                     </article>
                 </div>

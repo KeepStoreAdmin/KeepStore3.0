@@ -14,7 +14,19 @@ Partial Class condizioni_vendita
         If Not IsPostBack Then
             Me.Title = "Condizioni Generali di Vendita"
             LoadTerms()
+            LoadWithdrawal()
         End If
+    End Sub
+
+    ' ORDER-WITHDRAWAL-ONLINE-1A: informazioni sul recesso e pulsante, dall'azienda dell'indirizzo richiesto. Spento = pagina come prima.
+    Private Sub LoadWithdrawal()
+        Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(HttpContext.Current)
+        If tenant Is Nothing Then Return
+        Dim settings As WithdrawalSettings = KeepStoreWithdrawal.LoadSettings(tenant.CompanyId)
+        phWithdrawal.Visible = settings.Active
+        If Not settings.Active Then Return
+        Dim legalName As String = If(tenant.LegalProfile IsNot Nothing AndAlso tenant.LegalProfile.CompanyId = tenant.CompanyId AndAlso tenant.LegalProfile.LegalName.Length > 0, tenant.LegalProfile.LegalName, tenant.CompanyName)
+        litWithdrawal.Text = KeepStoreWithdrawal.InformationHtml(settings, legalName, KeepStoreWithdrawal.AddressOfCompany(tenant), Convert.ToString(tenant.SupportEmail).Trim())
     End Sub
 
     Private Sub LoadTerms()

@@ -178,6 +178,14 @@
                                         <%# TrackingHtml(Eval("Tracking"), Eval("Link_Tracking"), Eval("StatiId")) %>
                                     </div>
                                 </article>
+                                <article class="ks-confirm-card ks-withdrawal-card" runat="server" visible='<%# WithdrawalAvailable() %>'>
+                                    <h5 class="fw-bold">Hai cambiato idea?</h5>
+                                    <%# WithdrawalReceiptsHtml() %>
+                                    <p class="ks-muted">Puoi restituire tutto l'ordine o solo alcuni prodotti.</p>
+                                    <div class="ks-confirm-mini-actions">
+                                        <a class="tf-btn btn-gray" href='<%# WithdrawalUrl() %>'>Recedere dal contratto qui</a>
+                                    </div>
+                                </article>
                                 <article class="ks-confirm-card">
                                     <h5 class="fw-bold">Serve aiuto?</h5>
                                     <p class="ks-muted">Per assistenza indica sempre il numero ordine.</p>
