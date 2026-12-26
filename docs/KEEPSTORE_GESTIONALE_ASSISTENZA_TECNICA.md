@@ -1,6 +1,6 @@
 # Gestione assistenza tecnica - manuale di progetto
 
-**Stato: PROGETTO v3 del 26/12/2026: decisioni del PO (sezione 14), modulo di carta analizzato (2.5), percorso passaggio per passaggio (4), bozza a colori di tutte le schermate principali in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva.**
+**Stato: PROGETTO v4 del 26/12/2026: decisioni del PO (sezione 14), modulo, registro e listino di oggi analizzati (2.5 e 2.6), percorso passaggio per passaggio (4), bozza a colori di tutte le schermate principali in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva.**
 
 Mandato del PO (26/12/2026): «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». La funzione esiste nel gestionale ma non è mai stata usata né provata; i dati presenti sono di prova.
 
@@ -85,7 +85,7 @@ Il PO ha consegnato il 26/12/2026 il suo modulo Word: un foglio con numero progr
 
 | Sul modulo | Nel programma |
 | --- | --- |
-| Numero prestampato con la lettera | lo assegna il database al salvataggio; lettera e numero di partenza stanno nelle impostazioni |
+| Numero prestampato con la lettera | lo assegna il database al salvataggio, nella forma `0001/2027` (6.2) |
 | Cognome e nome o ragione sociale, cellulare, e-mail | riquadro 1; e-mail facoltativa |
 | Telefono fisso, città, eventuale riferimento | «Altri dati» |
 | Laboratorio interno o esterno | «Chi lo ripara» |
@@ -108,6 +108,29 @@ Il PO ha consegnato il 26/12/2026 il suo modulo Word: un foglio con numero progr
 - un consenso unico copre riparazione e offerte commerciali: vanno separati, perché per riparare il consenso non serve e per le offerte deve essere libero;
 - le frasi che escludono ogni responsabilità, quella sui tre mesi e quella sul foro competente sono deboli verso un privato: le guarda il consulente (12.2);
 - il cliente firma il ritiro con lo stesso foglio dell'accettazione: nel programma sono due firme in due momenti.
+
+### 2.6 Il registro e il listino in Excel usati oggi
+
+Il PO ha autorizzato il 26/12/2026 la lettura del registro delle assistenze dell'anno e del listino riparazioni. Sono stati ricavati solo conteggi e struttura; importi e dati dei clienti non entrano in questo documento, che è pubblico.
+
+| Nel registro | Nel programma |
+| --- | --- |
+| Numero, data, cliente, tipo di prodotto, nota | accettazione |
+| EXT | laboratorio esterno: non è raro, circa una riparazione su sei |
+| Intervento chiuso | consegna |
+| Retribuzione e il suo «sì» accanto | gettone; il «sì» si interpreta come «pagato», da confermare |
+| Assistenza, ricambio, guadagno | importo al cliente, costo del ricambio e guadagno = importo - ricambio - gettone: la formula del registro torna su tutte le righe |
+| Totali a fine pagina | **Riepilogo** per mese, tecnico e tipo: importi, ricambi, gettoni, guadagno. Sostituisce il registro |
+
+**Che cosa insegnano i dati:**
+
+- i cellulari sono circa la metà del lavoro, poi notebook, computer e console;
+- sui cellulari contano schermo, batteria e copia dei dati; sui computer formattazione e installazione di programmi; sulle console pulizia e joypad. **I tasti dei difetti partono da qui**;
+- il gettone è quasi sempre lo stesso importo fisso: si propone quello e si cambia solo quando serve;
+- nel registro ci sono numeri ripetuti: è il motivo per cui il numero lo assegna il database;
+- ci sono anche **interventi a domicilio**, con una numerazione a parte e un gettone diverso: oggi il progetto non li copre (sezione 14).
+
+**Il listino** ha una riga per modello e una colonna per riparazione, in tre versioni: costo del ricambio, prezzo della riparazione, prezzo di vendita del solo ricambio. Quindi **il prezzo dipende dal modello**, non solo dal difetto: serve un listino vero, non un prezzo per tasto (6.6).
 
 ## 3. Confronto con i software esistenti
 
@@ -204,7 +227,7 @@ Un cambio di stato è **un gesto solo**: stato, nota facoltativa, avviso al clie
 
 ## 6. Schermate
 
-La bozza a colori (`.ai-review/GESTIONALE-ASSISTENZA-1A/bozza`, area locale, 26/12/2026) copre elenco, accettazione per elettronica e abiti da sposa, tagliandi, scheda di lavorazione, consegna, compensi dei tecnici e modulo A4. Controllo dello stile «STILE CONFORME»; nelle schermate nessun testo tagliato a 1280x720. Mancano ancora le impostazioni. Dove differisce dai disegni qui sotto vale la bozza.
+La bozza a colori (`.ai-review/GESTIONALE-ASSISTENZA-1A/bozza`, area locale, 26/12/2026) copre elenco, accettazione per elettronica e abiti da sposa, tagliandi, scheda di lavorazione, consegna, compensi dei tecnici e modulo A4. Controllo dello stile «STILE CONFORME»; nelle schermate nessun testo tagliato a 1280x720. C'è anche il listino riparazioni; mancano le altre impostazioni e il riepilogo mensile. Dove differisce dai disegni qui sotto vale la bozza.
 
 I disegni qui sotto dicono contenuto e ordine, non l'aspetto. L'aspetto segue lo stile approvato ([sezione 7 delle schermate](KEEPSTORE_GESTIONALE_SCHERMATE.md#7-stile-keepstore-delle-maschere-decisione-po-14122026)).
 
@@ -233,6 +256,10 @@ I disegni qui sotto dicono contenuto e ordine, non l'aspetto. L'aspetto segue lo
 TAGLIANDI    (Cliente)(Notebook)(Alimentatore)
 Manca: niente            [Salva e stampa F10]  [Salva e aggiungi un altro oggetto]  [Mentre aspetta]
 ```
+
+**Il numero (deciso dal PO il 26/12/2026).** Quattro cifre e anno: `0001/2027`, `0002/2027`. Riparte da 0001 ogni 1° gennaio e lo assegna il database al salvataggio, per azienda: due postazioni insieme non possono avere lo stesso. Oltre 9999 continua con cinque cifre. Se si comincia ad anno iniziato, nelle impostazioni si scrive il prossimo numero. Il campo di oggi tiene 8 caratteri e il nuovo numero ne ha 9: va allargato.
+
+**Il prezzo nei tasti.** Scelti marca e modello, i tasti prendono il prezzo dal listino di quel modello («Batteria», «Schermo AAA+», «Schermo OLED»). Se il listino non ha un prezzo il tasto resta, senza importo, e lo si scrive a mano.
 
 **Il cliente senza anagrafica (richiesta del PO del 26/12/2026).** Quasi sempre il cliente lascia cognome, nome e cellulare, raramente l'e-mail. L'anagrafica di Clienti e Fornitori vuole anche codice fiscale o partita IVA, indirizzo e codice SDI, e **deve continuare a volerli**, perché serve alle fatture. Quindi l'assistenza non crea più clienti in anagrafica:
 
@@ -297,6 +324,8 @@ Elenco per tecnico e periodo, con «Da pagare», «Previsti», «Pagati». Ogni 
 ### 6.6 Impostazioni assistenza
 
 Una schermata sola, «elenco e scheda», con: tipi di oggetto e riparazioni frequenti (prezzo, minuti, garanzia, ricambio collegato, compenso); stati; controlli di accettazione e collaudo; campi del settore; testi delle stampe; testi degli avvisi; regole dei compensi.
+
+**Listino riparazioni.** Griglia come il foglio Excel di oggi: modelli sulle righe, riparazioni sulle colonne, con tre viste (prezzo al cliente, costo del ricambio, guadagno previsto). Per ogni casella: minuti, garanzia, gettone e, se c'è, l'articolo di magazzino da cui prendere il costo. «Importa da Excel» carica il listino esistente; «Aumenta i prezzi» cambia una marca o una colonna in percentuale, con anteprima. Il prezzo di vendita del solo ricambio resta quello dell'articolo di magazzino.
 
 ## 7. Ricambi, magazzino e documento
 
@@ -448,10 +477,13 @@ Si riusano le tabelle esistenti. Le aggiunte si fissano fase per fase, con scrip
 | `schedelavorazione` | minuti, nota per il cliente |
 | `statointerventi` | fase, ordine, testo per il cliente, giorni di fermo |
 | `schedatipobenevariante` | minuti, giorni di garanzia, articolo collegato, regola e valore del compenso |
+| Listino per modello | oggi il prezzo è solo per tipo e riparazione: serve il modello. Prima si verifica se bastano gli articoli di servizio e i listini esistenti, poi si decide se allargare `schedatipobenevariante` |
 | `schedadocumenti` | costo, da ordinare, passo di lavoro |
 | `tokencollaboratori` | stato, data di maturazione, pagamento, nota |
 
 Tabelle nuove, solo dove non c'è niente da allargare: campi e controlli del settore, loro valori, avvisi spediti, testi degli avvisi e delle stampe, pagamenti dei compensi. In più: numero della scheda assegnato dal database per azienda e anno; una sola consegna per scheda; indici sul collegamento alla scheda, che oggi mancano in quasi tutte le tabelle figlie.
+
+**Campi del settore in comune con la Produzione:** le due tabelle (definizione, valore) sono le stesse di [GESTIONALE-PRODUZIONE-2A](decisioni/GESTIONALE-PRODUZIONE-2A.md): chi arriva prima le crea, l'altro le riusa. Riparazione o modifica di un oggetto che esiste già: Assistenza; prodotto o capo nuovo: Produzione.
 
 I dati di prova si cancellano solo quando la nuova versione è pronta, con uno script mostrato prima al PO.
 
@@ -494,11 +526,13 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 15 | Cliente al banco | bastano nome e cellulare, e-mail se c'è; la soluzione è la rubrica dell'assistenza, senza anagrafica (6.2) |
 | 16 | Tagliandi | uno per ogni pezzo da appiccicare, con lo stesso numero (11) |
 | 17 | Metodo | prima il progetto completo, punto per punto, poi il codice; si può rifare tutto da zero |
+| 18 | Numerazione | `0001/2027`, riparte ogni anno (6.2) |
 
 **Ancora aperto:**
 
 - approvazione del percorso (sezione 4) e della bozza a colori: blocca l'inizio del codice;
-- numero: se la numerazione riparte ogni anno e con quale lettera, e da quale numero parte il programma (serve nella fase 1);
-- testi delle garanzie per tipo e listino delle riparazioni frequenti, che il PO consegna (tasti nella fase 1, garanzie nella 3);
+- interventi a domicilio: se entrano nello stesso programma, e con quale numerazione (non blocca la fase 1);
+- importi del registro e del listino: se sono con o senza IVA, da cui dipende il guadagno mostrato;
+- testi delle garanzie per tipo, che il PO consegna (fase 3); listino delle altre marche oltre ad Apple, se esiste;
 - condizioni e privacy del modulo: testo definitivo dopo il consulente (non blocca le prove);
 - per quanto tempo conservare il codice di sblocco dopo la consegna; proposta: fino alla fine della garanzia, poi si cancella da solo (non blocca).

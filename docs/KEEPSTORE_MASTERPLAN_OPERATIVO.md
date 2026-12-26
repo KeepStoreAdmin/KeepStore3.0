@@ -32,6 +32,7 @@
 - **Prove:** maschere lette su `KeepStoreRepo` `master` `0687466`; tabelle e routine lette sul LAB in sola lettura; pagina in linea dello stato riparazione aperta con il codice (risponde) e con l'indirizzo del QR di oggi («non trovata»).
 - **Decisioni del PO (26/12), PR [#1105](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1105):** 14 risposte nella sezione 14 del manuale; pagina del cliente nel sito di ogni azienda, scritta una volta nel sorgente comune; bozza a colori «STILE CONFORME», in attesa di approvazione.
 - **Progetto v3 (26/12), PR [#1109](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1109):** il cliente di riparazione resta nella scheda e non passa dall'anagrafica (codice fiscale e SDI solo per la fattura); un tagliando per ogni pezzo; 15 passaggi e 13 casi particolari; bozza estesa a lavorazione, consegna, compensi e modulo A4.
+- **Progetto v4 (26/12), PR in apertura:** numero `0001/2027` assegnato dal database; registro e listino Excel del PO letti in sola lettura (solo conteggi): tasti dai difetti più frequenti, prezzo per modello con schermata Listino, riepilogo mensile.
 - **Limiti:** i siti dei concorrenti sono dichiarazioni dei venditori, nessun programma provato; otto difetti sono letti nel codice e non riprodotti a maschera aperta; della pagina in linea c'è solo il programma compilato, letto senza il sorgente; testi e condizioni da far leggere a un consulente.
 
 ## SITE-HIDDEN-PRICES-1A — 25/12/2026 — RUNTIME (prezzi solo dopo l'accesso)
