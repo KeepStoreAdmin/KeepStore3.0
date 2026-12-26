@@ -20,6 +20,8 @@ Listino del visitatore, listino del nuovo iscritto, IVA e permesso di ordinare d
 
 **Script del 20/12/2026.** Dopo il `forward` quegli script si fermano da soli («tabella DIVERSA»): e voluto, cosi il loro rollback non puo cancellare le scelte.
 
+**Colonne aggiunte dopo (26/12/2026).** Il recesso online aggiunge cinque colonne in coda ([script](RECESSO_DB_SCRIPTS.md)): `preflight`, `forward`, `verify` e `dati` funzionano lo stesso e non le toccano. Il `rollback` invece si ferma con «TABELLA_DIVERSA», e voluto: il recesso ha bisogno delle colonne del Pannello. Si puo fare solo dopo il rollback del recesso, che a sua volta e possibile solo senza recessi salvati. Per spegnere il recesso basta il suo script `dati` con `@ks_attivo = 0`.
+
 Prova: `Tools/Test-PannelloSito.ps1` (MySQL privato e temporaneo, mai il LAB condiviso).
 
 ## 20261225_SITE_SALES_MODE_1A_preflight.sql
@@ -39,7 +41,7 @@ SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atte
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
--- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa, 0 = diversa o assente.
+-- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa (anche con altre colonne dopo la dodicesima), 0 = diversa o assente.
 SET @ks_ncol = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce');
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce' AND (
   (COLUMN_NAME = 'id' AND ORDINAL_POSITION = 1 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'NO' AND EXTRA LIKE '%auto_increment%')
@@ -57,7 +59,7 @@ SET @ks_nuove = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCH
   OR (COLUMN_NAME = 'ListinoNuovaAzienda' AND ORDINAL_POSITION = 10 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'IvaNuovaAzienda' AND ORDINAL_POSITION = 11 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'OrdinaNuovaAzienda' AND ORDINAL_POSITION = 12 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)));
-SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol = 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
+SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol >= 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
 SET @ks_s = IF(@ks_stato = 12, 'SELECT COUNT(*), COALESCE(SUM(VenditaA IS NOT NULL OR PrezziSoloDopoAccesso <> 0 OR TestoPrezziNascosti IS NOT NULL OR ListinoNuovaAzienda IS NOT NULL OR IvaNuovaAzienda IS NOT NULL OR OrdinaNuovaAzienda IS NOT NULL), 0), COALESCE(SUM((ColoreAccento IS NOT NULL AND NOT (CHAR_LENGTH(ColoreAccento) = 7 AND ColoreAccento REGEXP ''^#[0-9A-Fa-f]{6}$'')) OR COALESCE(VenditaA, 1) NOT IN (1, 2, 3) OR PrezziSoloDopoAccesso NOT IN (0, 1) OR COALESCE(ListinoNuovaAzienda, 1) < 1 OR COALESCE(IvaNuovaAzienda, 1) NOT IN (1, 2) OR COALESCE(OrdinaNuovaAzienda, 1) NOT IN (0, 1)), 0) INTO @ks_righe, @ks_scelte, @ks_sbagliate FROM aziende_ecommerce', IF(@ks_stato IN (5, 6), 'SELECT COUNT(*), 0, 0 INTO @ks_righe, @ks_scelte, @ks_sbagliate FROM aziende_ecommerce', 'SELECT 0, 0, 0 INTO @ks_righe, @ks_scelte, @ks_sbagliate'));
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
@@ -107,7 +109,7 @@ PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
 SET SESSION lock_wait_timeout = 10;
--- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa, 0 = diversa o assente.
+-- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa (anche con altre colonne dopo la dodicesima), 0 = diversa o assente.
 SET @ks_ncol = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce');
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce' AND (
   (COLUMN_NAME = 'id' AND ORDINAL_POSITION = 1 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'NO' AND EXTRA LIKE '%auto_increment%')
@@ -125,7 +127,7 @@ SET @ks_nuove = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCH
   OR (COLUMN_NAME = 'ListinoNuovaAzienda' AND ORDINAL_POSITION = 10 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'IvaNuovaAzienda' AND ORDINAL_POSITION = 11 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'OrdinaNuovaAzienda' AND ORDINAL_POSITION = 12 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)));
-SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol = 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
+SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol >= 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
 SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('ALTER', 'SELECT'));
 SET @ks_pre = IF(@ks_priv = 2 AND @ks_stato IN (5, 6, 12), 1, 0);
@@ -141,7 +143,7 @@ SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atte
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
--- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa, 0 = diversa o assente.
+-- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa (anche con altre colonne dopo la dodicesima), 0 = diversa o assente.
 SET @ks_ncol = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce');
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce' AND (
   (COLUMN_NAME = 'id' AND ORDINAL_POSITION = 1 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'NO' AND EXTRA LIKE '%auto_increment%')
@@ -159,7 +161,7 @@ SET @ks_nuove = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCH
   OR (COLUMN_NAME = 'ListinoNuovaAzienda' AND ORDINAL_POSITION = 10 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'IvaNuovaAzienda' AND ORDINAL_POSITION = 11 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'OrdinaNuovaAzienda' AND ORDINAL_POSITION = 12 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)));
-SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol = 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
+SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol >= 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
 SET @ks_s = IF(@ks_stato = 12, 'SELECT COUNT(*), COALESCE(SUM(VenditaA IS NOT NULL OR PrezziSoloDopoAccesso <> 0 OR TestoPrezziNascosti IS NOT NULL OR ListinoNuovaAzienda IS NOT NULL OR IvaNuovaAzienda IS NOT NULL OR OrdinaNuovaAzienda IS NOT NULL), 0), COALESCE(SUM((ColoreAccento IS NOT NULL AND NOT (CHAR_LENGTH(ColoreAccento) = 7 AND ColoreAccento REGEXP ''^#[0-9A-Fa-f]{6}$'')) OR COALESCE(VenditaA, 1) NOT IN (1, 2, 3) OR PrezziSoloDopoAccesso NOT IN (0, 1) OR COALESCE(ListinoNuovaAzienda, 1) < 1 OR COALESCE(IvaNuovaAzienda, 1) NOT IN (1, 2) OR COALESCE(OrdinaNuovaAzienda, 1) NOT IN (0, 1)), 0) INTO @ks_righe, @ks_scelte, @ks_sbagliate FROM aziende_ecommerce', IF(@ks_stato IN (5, 6), 'SELECT COUNT(*), 0, 0 INTO @ks_righe, @ks_scelte, @ks_sbagliate FROM aziende_ecommerce', 'SELECT 0, 0, 0 INTO @ks_righe, @ks_scelte, @ks_sbagliate'));
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
@@ -198,7 +200,7 @@ SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atte
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
--- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa, 0 = diversa o assente.
+-- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa (anche con altre colonne dopo la dodicesima), 0 = diversa o assente.
 SET @ks_ncol = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce');
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce' AND (
   (COLUMN_NAME = 'id' AND ORDINAL_POSITION = 1 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'NO' AND EXTRA LIKE '%auto_increment%')
@@ -216,7 +218,7 @@ SET @ks_nuove = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCH
   OR (COLUMN_NAME = 'ListinoNuovaAzienda' AND ORDINAL_POSITION = 10 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'IvaNuovaAzienda' AND ORDINAL_POSITION = 11 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'OrdinaNuovaAzienda' AND ORDINAL_POSITION = 12 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)));
-SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol = 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
+SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol >= 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
 SET @ks_s = IF(@ks_stato = 12, 'SELECT COUNT(*), COALESCE(SUM(VenditaA IS NOT NULL OR PrezziSoloDopoAccesso <> 0 OR TestoPrezziNascosti IS NOT NULL OR ListinoNuovaAzienda IS NOT NULL OR IvaNuovaAzienda IS NOT NULL OR OrdinaNuovaAzienda IS NOT NULL), 0), COALESCE(SUM((ColoreAccento IS NOT NULL AND NOT (CHAR_LENGTH(ColoreAccento) = 7 AND ColoreAccento REGEXP ''^#[0-9A-Fa-f]{6}$'')) OR COALESCE(VenditaA, 1) NOT IN (1, 2, 3) OR PrezziSoloDopoAccesso NOT IN (0, 1) OR COALESCE(ListinoNuovaAzienda, 1) < 1 OR COALESCE(IvaNuovaAzienda, 1) NOT IN (1, 2) OR COALESCE(OrdinaNuovaAzienda, 1) NOT IN (0, 1)), 0) INTO @ks_righe, @ks_scelte, @ks_sbagliate FROM aziende_ecommerce', IF(@ks_stato IN (5, 6), 'SELECT COUNT(*), 0, 0 INTO @ks_righe, @ks_scelte, @ks_sbagliate FROM aziende_ecommerce', 'SELECT 0, 0, 0 INTO @ks_righe, @ks_scelte, @ks_sbagliate'));
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
@@ -270,7 +272,7 @@ SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atte
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
--- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa, 0 = diversa o assente.
+-- Struttura: 5 = tabella del 20/12/2026, 6 = con ColoreAccento, 12 = completa (anche con altre colonne dopo la dodicesima), 0 = diversa o assente.
 SET @ks_ncol = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce');
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce' AND (
   (COLUMN_NAME = 'id' AND ORDINAL_POSITION = 1 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'NO' AND EXTRA LIKE '%auto_increment%')
@@ -288,7 +290,7 @@ SET @ks_nuove = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCH
   OR (COLUMN_NAME = 'ListinoNuovaAzienda' AND ORDINAL_POSITION = 10 AND DATA_TYPE = 'int' AND COLUMN_TYPE NOT LIKE '%unsigned%' AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'IvaNuovaAzienda' AND ORDINAL_POSITION = 11 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)
   OR (COLUMN_NAME = 'OrdinaNuovaAzienda' AND ORDINAL_POSITION = 12 AND DATA_TYPE = 'tinyint' AND COLUMN_TYPE NOT IN ('tinyint(1)', 'tinyint unsigned') AND IS_NULLABLE = 'YES' AND COLUMN_DEFAULT IS NULL)));
-SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol = 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
+SET @ks_stato = IF(@ks_base = 5 AND @ks_coll = 1 AND CAST(@ks_ix AS BINARY) = CAST('PRIMARY:1:id:0;UX_aziende_ecommerce_AziendeId:1:AziendeId:0' AS BINARY), IF(@ks_ncol = 5, 5, IF(@ks_ncol = 6 AND @ks_col = 1, 6, IF(@ks_ncol >= 12 AND @ks_col = 1 AND @ks_nuove = 6, 12, 0))), 0);
 SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('INSERT', 'UPDATE', 'SELECT'));
 SET @ks_idok = IF(CAST(COALESCE(@ks_azienda_id, '') AS CHAR) REGEXP '^[0-9]{1,9}$', 1, 0);

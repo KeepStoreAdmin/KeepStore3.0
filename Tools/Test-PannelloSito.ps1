@@ -238,6 +238,45 @@ try {
         $loose = (Lab 'rollback').Replace('CAST(COALESCE(@KeepStoreConfirmPannelloScelte, -1) AS CHAR) = CAST(@ks_scelte AS CHAR)', '1 = 1')
         Check ((Invoke-PrivateSql ("SET @KeepStoreConfirmPannelloRollback = 1;`n" + $loose) -Write).Contains('ROLLBACK_OK')) 'mutazione presa: rollback senza il numero delle righe'
     }
+    # ---------------- colonne aggiunte in coda da un altro gruppo (SITE-SALES-MODE-SCRIPT-COLUMNS-1A): l'ALTER vero del recesso online
+    $withdrawal = [IO.File]::ReadAllText((Join-Path $root 'docs\RECESSO_DB_SCRIPTS.md'), $utf8)
+    $tailAlter = [regex]::Match($withdrawal, "'(ALTER TABLE aziende_ecommerce ADD COLUMN RecessoAttivo.*?)', 'DO 0'\)").Groups[1].Value.Replace("''", "'")
+    function Reset-Tail {
+        [void](Invoke-PrivateSql ('DROP TABLE IF EXISTS aziende_ecommerce; ' + $table) -Write)
+        [void](Invoke-PrivateSql (Lab 'forward') -Write)
+        [void](Invoke-PrivateSql ($tailAlter + "; INSERT INTO aziende_ecommerce (AziendeId, EcommerceAbilitato, ColoreAccento, VenditaA, RecessoSpeseCliente, RecessoGiorniBanco) VALUES (2, 1, '#112233', 2, 1, 7); UPDATE aziende_ecommerce SET RecessoAttivo = 1, RecessoIndirizzo = 'Via Prova 1', RecessoEsclusioni = 'Su misura', RecessoGiorniBanco = 30 WHERE AziendeId = 1;") -Write)
+    }
+    function Tail { return (Val "SELECT GROUP_CONCAT(CONCAT_WS(':', AziendeId, RecessoAttivo, RecessoSpeseCliente, COALESCE(RecessoIndirizzo, '-'), COALESCE(RecessoEsclusioni, '-'), RecessoGiorniBanco) ORDER BY AziendeId SEPARATOR ' ') FROM aziende_ecommerce;") }
+    $tail0 = '1:1:0:Via Prova 1:Su misura:30 2:0:1:-:-:7'
+    Reset-Tail
+    Check ($tailAlter -ne '' -and (Val "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce';") -eq '17' -and (Tail) -eq $tail0) 'recesso: tabella di prova con 17 colonne'
+    $before = Snap
+    Check ((Invoke-PrivateSql (Lab 'preflight')).Contains('PANNELLO_SITO_PREFLIGHT_OK')) 'recesso presente: preflight OK'
+    Check ((Invoke-PrivateSql (Lab 'forward') -Write).Contains('PANNELLO_SITO_FORWARD_OK') -and $before -eq (Snap)) 'recesso presente: forward ripetuto OK, nessun cambio'
+    Check ((Invoke-PrivateSql (Lab 'verify')).Contains('PANNELLO_SITO_VERIFY_OK')) 'recesso presente: verify OK'
+    $tailRollback = "SET @KeepStoreConfirmPannelloRollback = 1; SET @KeepStoreConfirmPannelloScelte = 1;`n"
+    $o = Invoke-PrivateSql ($tailRollback + (Lab 'rollback')) -Write
+    Check (-not $o.Contains('ROLLBACK_OK') -and $before -eq (Snap)) 'recesso presente: rollback con le due conferme, STOP senza cambi'
+    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '1' @{ colore = '#1f5fa8' }) -Write
+    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Rows) -like '1:1:#1F5FA8:*' -and (Tail) -eq $tail0) 'recesso presente: dati cambia il colore e non tocca il recesso'
+    [void](Invoke-PrivateSql 'DELETE FROM aziende_ecommerce WHERE AziendeId = 2;' -Write)
+    $o = Invoke-PrivateSql (Lab 'dati' 'ks_pannello' 'ks_prova' '2' @{ ecommerce = '1' }) -Write
+    Check ($o.Contains('PANNELLO_SITO_DATI_OK') -and (Tail) -eq '1:1:0:Via Prova 1:Su misura:30 2:0:0:-:-:14') 'recesso presente: riga nuova con il recesso spento'
+    if (-not $SkipMutants -and $fails.Count -eq 0) {
+        $wide = '@ks_ncol >= 12 AND'; $strict = '@ks_ncol = 12 AND'
+        $f = Lab 'forward'; $at = $f.LastIndexOf($wide)
+        Check ($at -gt 0 -and -not (Invoke-PrivateSql ($f.Substring(0, $at) + $strict + $f.Substring($at + $wide.Length)) -Write).Contains('FORWARD_OK')) 'mutazione presa: forward, secondo controllo a 12 colonne esatte'
+        $d = Lab 'dati' 'ks_pannello' 'ks_prova' '1' @{ colore = '#abcdef' }
+        Check ($d.Contains($wide) -and -not (Invoke-PrivateSql ($d.Replace($wide, $strict)) -Write).Contains('DATI_OK')) 'mutazione presa: dati a 12 colonne esatte'
+        Reset-Tail
+        [void](Invoke-PrivateSql 'ALTER TABLE aziende_ecommerce MODIFY COLUMN VenditaA INT NULL DEFAULT NULL;' -Write)
+        $v = Lab 'verify'
+        Check (-not (Invoke-PrivateSql $v).Contains('VERIFY_OK') -and (Invoke-PrivateSql ($v.Replace(' AND @ks_nuove = 6', ''))).Contains('VERIFY_OK')) 'mutazione presa: sei colonne non controllate'
+        Reset-Tail
+        $before = Snap; $r = Lab 'rollback'
+        [void](Invoke-PrivateSql ($tailRollback + $r.Replace($strict, $wide)) -Write)
+        Check ($r.Contains($strict) -and $before -ne (Snap)) 'mutazione presa: rollback che accetta colonne in coda'
+    }
 } catch { $fails.Add('errore: ' + $_.Exception.Message); Write-Host ('  FAIL ' + $_.Exception.Message) }
 finally {
     $s = Stop-PrivateMySql
