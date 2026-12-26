@@ -83,6 +83,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | wishlist.aspx | preferiti | ATTIVA | articoli.aspx.vb, Page.master.vb | 2026-11-23 | tenere |
 | wishlist_add.aspx | aggiunta ai preferiti | ATTIVA | 4 file | 2026-03-25 | tenere |
 | recesso.aspx | recesso online dal contratto | ATTIVA (visibile solo se accesa per azienda) | SiteFooter.ascx, documentidettaglio.aspx.vb, condizioni-vendita.aspx, OrderConfirmationEmail.vb | 2026-12-26 | tenere |
+| recesso.aspx | recesso online dal contratto | ATTIVA (visibile solo se accesa per azienda) | SiteFooter.ascx, documentidettaglio.aspx.vb, condizioni-vendita.aspx, OrderConfirmationEmail.vb | 2026-12-26 | tenere |
 | track-your-order.aspx | traccia ordine | ATTIVA | SiteFooter.ascx | 2026-11-22 | tenere |
 | consent.aspx | endpoint consenso cookie | ATTIVA | Page.master.vb, ks-consent.js; ProcessRequest consent.aspx.vb:9 | 2026-11-28 | tenere |
 
