@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## ORDER-WITHDRAWAL-ONLINE-1A — 26/12/2026 — RUNTIME + SCRIPT DB (recesso online, spento finché il PO non lo accende)
+
+- **Richiesta del PO (26/12):** «Sì, paga il cliente», alla bozza del recesso online (obbligo dell'art. 54-bis del Codice del consumo). Livello L, PR [#1106](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1106); ChatGPT Astra xhigh, revisore Opus 5.5 xhigh, esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** `recesso.aspx` in due passi, con prodotti e quantità per chi accede e modulo libero per chi non accede; ricevuta a schermo e per e-mail con contenuto, data e ora; avviso al negozio; pulsante nel dettaglio dell'ordine, nel piede, nelle condizioni e nell'e-mail d'ordine. Il sito non tocca ordine, giacenze o pagamenti. Interruttore, spese, indirizzo ed esclusioni per azienda in `aziende_ecommerce`; motivi impostabili in `recessi_motivi`. La stessa tabella accoglie i resi al banco del gestionale: il cliente non li vede, ma i pezzi si tolgono da quelli restituibili online.
+- **Revisioni eseguite.** Accolti: ordine bloccato prima di contare i pezzi rimasti, chiave unica per invio, controllo del modulo nei pulsanti, sessione scaduta senza perdere i dati, nessuna e-mail a estranei, limiti orari, mai negare per termine, stato o P.IVA (solo segnalazioni). Scartati: terza tabella per le e-mail, copia amministrativa. Gate di certezza: PASS.
+- **Prove:** `Tools/Test-OrderWithdrawal.ps1` (classi e script veri su MySQL privato, due aziende, due invii insieme, 10 mutazioni prese) e `Tools/Test-OrderWithdrawalSite.ps1` (browser sul LAB, 390, 360 e 1366 px); test collegati, precompilazione.
+- **Limiti:** testo da far approvare al legale prima di accendere; schermata «Resi» in GESTIONALE-RESI-1A; e-mail vera non spedita (posta finta e LAB spento); il limite per indirizzo vive in memoria e riparte col sito. Aperto a parte: `AntiCsrfPage` rinvia un modulo falso senza fermare gli eventi delle altre pagine.
+
 ## GESTIONALE-ASSISTENZA-1A — 26/12/2026 — DOCS (manuale di progetto dell'assistenza tecnica)
 
 - **Richiesta del PO (26/12):** «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». PR [#1102](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1102). Solo documenti: revisioni non richieste.
