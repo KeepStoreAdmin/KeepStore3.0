@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## ORDER-WITHDRAWAL-ONLINE-1C — 26/12/2026 — RUNTIME (correzioni al recesso online, sempre spento)
+
+- **Esito A. Livello L, PR [#1113](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1113).** L'e-mail d'ordine portava solo un collegamento: ora contiene per esteso le informazioni sul recesso, in HTML, in testo semplice e nel corpo di ripiego. Il collegamento «Recedere dal contratto qui» esce dal gruppo chiudibile del piede e compare nelle schede dell'elenco ordini, solo per gli ordini fatti dal sito.
+- **Come:** testi in una sola fonte senza dipendenze (`KeepStoreWithdrawalText.vb`) per sito ed e-mail; la lettura per l'e-mail avviene dopo le righe dell'ordine e un suo errore non ferma la conferma; tolta la lettura che girava anche nella ricevuta a video.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Opus 5.6). Accolti: ripiego senza informazioni, stessa regola di provenienza, elenco senza limite di 50, 44 px. Scartato: colonna in più nella lettura dell'elenco (un database senza la colonna perderebbe tutto l'elenco). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-OrderWithdrawal.ps1` (40 casi, 14 mutazioni prese), `Tools/Test-OrderWithdrawalSite.ps1` (browser sul LAB, 360-1366 px, e-mail composta davvero e resa fatta fallire), test collegati, precompilazione sulla stable e sulla versione online. `Test-FooterAccordion` fallisce allo stesso modo anche senza queste modifiche.
+- **Limiti:** se l'e-mail basti come supporto durevole lo dice il legale; nessuna e-mail vera spedita; condizioni di vendita esistenti non toccate.
+
 ## GESTIONALE-PRODUZIONE-2A — 26/12/2026 — DOCS (progetto della Produzione completa)
 
 - **Esito: B (progetto pronto, bozze in attesa del PO). Livello L.** PR [#1111](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1111). Nessun codice, script o dato toccato.
