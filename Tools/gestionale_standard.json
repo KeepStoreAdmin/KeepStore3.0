@@ -39,5 +39,19 @@
  "SediCliente": {"tipo": "pannello",
   "ovvi": {"txtSedeNome": "il nome basta", "cmbSedeNazione": "gia spiegata nella pagina Anagrafica", "txtSedeIndirizzo": "il nome basta", "txtSedeCitta": "il nome basta", "txtSedeProvincia": "gia spiegata nella pagina Anagrafica", "txtSedeTelefono": "il nome basta", "txtSedeCellulare": "il nome basta", "txtSedeFax": "il nome basta"}},
  "SituazioneCliente": {"tipo": "pannello"},
- "frmDomandaSede": {"tipo": "domanda"}
+ "frmDomandaSede": {"tipo": "domanda"},
+ "frmResi": {"tipo": "elenco",
+  "ovvi": {"cmbOrigine": "filtro col nome accanto, spiegato nella guida"},
+  "con_i": ["dtArrivo", "cmbEsito", "dtManuale", "txtImporto", "dtRimborso", "dtChiusura", "txtNote"],
+  "colonne_con_i": ["Da", "Controllare", "Importo"]},
+ "frmResoBanco": {"tipo": "dialogo",
+  "ovvi": {"cmbPeriodo": "filtro col nome accanto, spiegato nella guida", "txtQuantita": "accanto c'e scritto di quanti pezzi", "txtNome": "il nome basta", "txtTelefono": "il nome basta"},
+  "con_i": ["cmbMotivo", "txtNote", "txtImporto", "chkDato"],
+  "colonne_con_i": ["Documento", "Quantita", "Prezzo"]},
+ "frmResiMotivi": {"tipo": "dialogo",
+  "ovvi": {"chkSito": "il testo della spunta dice tutto", "chkBanco": "il testo della spunta dice tutto", "cmbSito": "anteprima della pagina del sito, spiegata dalla nota sotto"},
+  "con_i": ["txtGiorni", "txtTesto", "chkProblema"],
+  "colonne_con_i": ["Dove", "Problema", "Usi"]},
+ "frmResoCollega": {"tipo": "dialogo",
+  "ovvi": {"txtNumero": "il nome basta", "txtAnno": "il nome basta"}}
 }}

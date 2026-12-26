@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RESI-1A — 26/12/2026 — GESTIONALE (schermata «Resi»: recessi dal sito e resi al banco)
+
+- **Richiesta del PO (26/12):** «Voglio utilizzare la gestione del reso anche se viene il cliente al banco»; motivi da impostare e personalizzare; «Bozza approvata». Livello L; PR [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM); gestionale `KeepStoreRepo` `master` `abb9b231764d236ece2c905b243a87c74de1b28b`, **non rilasciato**. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** elenco unico con la richiesta a destra e i passi in basso; «Nuovo reso al banco» dalla vendita (codice a barre, articolo, numero, cliente) o senza prova d'acquisto, con i pezzi ancora rendibili e il prezzo pagato; «Motivi e regole» per azienda; collegamento dell'ordine; foglio con la firma; esportazione. Il programma annota: soldi, nota di credito, magazzino e registratore di cassa restano all'operatore.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: residuo contato anche fra sito e banco, blocco delle vendite, confronto esatto delle note, permesso riletto a ogni scrittura, motivo usato non eliminabile. Scartato: registro degli eventi (in cambio una riga in `logoperazioni`, senza dati del cliente). Gate di certezza: PASS.
+- **Trovato dal banco:** un `SELECT ... FOR UPDATE` che scade durante la lettura blocca il programma per sempre nella libreria MySQL. Qui `SKIP LOCKED` ripetuto per 10 secondi. **Lo stesso rischio c'è in `ClientiFornitori.vb` (5 punti), da correggere prima del prossimo rilascio.**
+- **Prove:** build Release 0 errori; «STANDARD RISPETTATO»; banco 364 su 364 anche su copia pulita; otto errori voluti, tutti scoperti; [script della voce di menu](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) provato sul LAB; database di prova identico alla fine.
+- **Limiti:** solo LAB: tabelle non ancora su `taikun`, nessuna stampante né registratore di cassa provati.
+
 ## ORDER-WITHDRAWAL-ONLINE-1A — 26/12/2026 — RUNTIME + SCRIPT DB (recesso online, spento finché il PO non lo accende)
 
 - **Richiesta del PO (26/12):** «Sì, paga il cliente», alla bozza del recesso online (obbligo dell'art. 54-bis del Codice del consumo). Livello L, PR [#1106](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1106); ChatGPT Astra xhigh, revisore Opus 5.5 xhigh, esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
