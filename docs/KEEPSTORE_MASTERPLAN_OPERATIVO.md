@@ -2,7 +2,7 @@
 
 ## GESTIONALE-BLOCCO-ATTESE-2A — 26/12/2026 — GESTIONALE (Fine anno e Prima nota: niente fermi, niente eliminazioni sbagliate)
 
-- **Richiesta del PO (26/12):** «Sì, controllale» (le altre maschere che leggono dentro un salvataggio). Livello L; PR [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM); `KeepStoreRepo` `master` `9d38abf`, solo `frmFineAnno.vb` e `frmPN.vb`, non rilasciato.
+- **Richiesta del PO (26/12):** «Sì, controllale» (le altre maschere che leggono dentro un salvataggio). Livello L; PR [#1119](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1119); `KeepStoreRepo` `master` `9d38abf`, solo `frmFineAnno.vb` e `frmPN.vb`, non rilasciato.
 - **Esito del controllo:** Lista offerte, Mailing, Corrispettivi e Impostazioni export sono a posto (leggono dopo la conferma). **Fine anno** si fermava davvero; cercando nelle altre maschere si fermava anche **Prima nota, Elimina**.
 - **Trovato di peggio in Prima nota:** se il controllo degli incassi collegati non riusciva, valeva «nessun collegamento» e il movimento veniva eliminato. Lo stesso con un apostrofo nel nome del documento e, sempre, con i pagamenti ai fornitori: il collegamento cita il protocollo, il controllo cercava il numero del documento.
 - **Fatto:** Fine anno aspetta le registrazioni in corso, poi legge i bilanci senza blocchi (RepeatableRead). Prima nota rifiuta se non può controllare, cerca numero e protocollo e i pagamenti dai partitari, fa la domanda senza tenere ferma la prima nota e ricontrolla dopo il Sì.
