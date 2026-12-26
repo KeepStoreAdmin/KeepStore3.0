@@ -85,6 +85,10 @@ Public Class KeepStoreEmailMessageModel
     Public Property ActionIntro As String
     Public Property LegalTitle As String
     Public Property LegalText As String
+    ' Condizioni per esteso, dopo il riquadro legale. Vuoto = e-mail come sempre.
+    Public Property TermsTitle As String
+    Public Property TermsHtml As String
+    Public Property TermsPlainText As String
     Public Property FooterNote As String
 End Class
 
@@ -805,6 +809,13 @@ Public NotInheritable Class KeepStoreEmailRenderer
             sb.Append("<p style=""margin:0;font-size:12px;line-height:18px;color:#5b6673;"">").Append(Html(model.LegalText)).Append("</p>")
             sb.Append("</td></tr></table>")
         End If
+        If Not String.IsNullOrWhiteSpace(model.TermsHtml) Then
+            sb.Append("<table role=""presentation"" width=""100%"" cellspacing=""0"" cellpadding=""0"" style=""margin:22px 0 0 0;border:1px solid #e3e8ee;background:#ffffff;"">")
+            sb.Append("<tr><td style=""padding:14px 18px;font-size:14px;line-height:21px;color:#354052;"">")
+            sb.Append("<h2 style=""margin:0 0 8px 0;font-size:17px;line-height:24px;color:#17212b;"">").Append(Html(model.TermsTitle)).Append("</h2>")
+            sb.Append(model.TermsHtml)
+            sb.Append("</td></tr></table>")
+        End If
 
         sb.Append("</td></tr>")
         sb.Append("<tr><td style=""padding:20px 32px 28px 32px;background:#f9fafb;border-top:1px solid #e7ebef;color:#5b6673;font-size:13px;line-height:20px;"">")
@@ -899,6 +910,11 @@ Public NotInheritable Class KeepStoreEmailRenderer
             AppendPlainLine(sb, "")
             AppendPlainLine(sb, If(String.IsNullOrWhiteSpace(model.LegalTitle), "Informazioni sul documento di vendita", model.LegalTitle.Trim()))
             AppendPlainLine(sb, model.LegalText)
+        End If
+        If Not String.IsNullOrWhiteSpace(model.TermsPlainText) Then
+            sb.AppendLine()
+            sb.AppendLine(model.TermsTitle)
+            sb.AppendLine(model.TermsPlainText.Trim())
         End If
 
         AppendPlainLine(sb, "")

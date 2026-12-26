@@ -446,6 +446,24 @@ Partial Class documenti
         Return decision
     End Function
 
+    ' ORDER-WITHDRAWAL-ONLINE-1C: recesso nella scheda degli ordini fatti dal sito, se l'azienda lo ha acceso. Una lettura per richiesta; un errore toglie solo il collegamento.
+    Private _withdrawalOrderIds As System.Collections.Generic.HashSet(Of Integer)
+
+    Protected Function ListWithdrawalVisible(ByVal documentIdObj As Object) As Boolean
+        If _withdrawalOrderIds Is Nothing Then
+            _withdrawalOrderIds = New System.Collections.Generic.HashSet(Of Integer)()
+            Try
+                If CurrentOrderIdentity IsNot Nothing AndAlso CurrentOrderIdentity.IsComplete AndAlso KeepStoreWithdrawal.IsActive(CurrentOrderIdentity.CompanyId) Then
+                    Using connection As MySqlConnection = KeepStoreWithdrawal.OpenConfigured()
+                        _withdrawalOrderIds = KeepStoreWithdrawal.LoadWebOrderIds(connection, CurrentOrderIdentity)
+                    End Using
+                End If
+            Catch
+            End Try
+        End If
+        Return _withdrawalOrderIds.Contains(SafeInt(documentIdObj, 0))
+    End Function
+
     Private Function DocumentBelongsToCurrentStorefront(ByVal connection As MySqlConnection,
                                                         ByVal documentId As Integer) As Boolean
         If connection Is Nothing OrElse documentId <= 0 OrElse

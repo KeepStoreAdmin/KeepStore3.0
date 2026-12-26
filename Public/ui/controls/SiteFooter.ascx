@@ -16,7 +16,6 @@
                                 <ul class="ft-menu-list">
                                     <li><a class="link" href="condizioni-vendita.aspx">Condizioni di vendita</a></li>
                                     <li><a class="link" href="condizioni-vendita.aspx#diritto-recesso">Diritto di recesso</a></li>
-                                    <asp:PlaceHolder ID="phWithdrawal" runat="server" Visible="false"><li><a class="link" href="recesso.aspx">Recedere dal contratto qui</a></li></asp:PlaceHolder>
                                     <li><a class="link" href="faq.aspx">Domande frequenti</a></li>
                                     <li><a class="link" href="privacy.aspx">Privacy</a></li>
                                     <asp:PlaceHolder ID="phConsentManage" runat="server" Visible="false"><li><a id="lnkConsentManage" runat="server" class="link ks-consent-manage" data-ks-consent-open>Gestisci cookie</a></li></asp:PlaceHolder>
@@ -62,6 +61,7 @@
                     <ul class="ft-menu-list-2 body-text-3">
                         <li><a class="title-sidebar link fw-bold" href="articoli.aspx?inpromo=1">Offerte</a></li>
                         <li><a class="title-sidebar link fw-bold" href="Contattaci.aspx">Contatti</a></li>
+                        <asp:PlaceHolder ID="phWithdrawal" runat="server" Visible="false"><li><a class="title-sidebar link fw-bold" style="display:inline-flex;align-items:center;min-height:44px" href="recesso.aspx">Recedere dal contratto qui</a></li></asp:PlaceHolder>
                     </ul>
                     <asp:PlaceHolder ID="phFooterPayments" runat="server" Visible="false">
                         <p class="caption text-center text-break ft-payments">Metodi di pagamento: <asp:Literal ID="litFooterPayments" runat="server" EnableViewState="False" /></p>
