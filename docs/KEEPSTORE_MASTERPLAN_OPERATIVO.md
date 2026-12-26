@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ASSISTENZA-1A — 26/12/2026 — DOCS (manuale di progetto dell'assistenza tecnica)
+
+- **Richiesta del PO (26/12):** «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». PR in apertura. Solo documenti: revisioni non richieste.
+- **Fatto:** [manuale di progetto](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md): stato di maschere e tabelle, 15 siti confrontati, percorso, stati, accettazione rapida, lavorazione, consegna, area del cliente, avvisi, compensi, stampe, settori, fasi e 14 decisioni con proposta.
+- **Prove:** maschere lette su `KeepStoreRepo` `master` `0687466`; tabelle e routine lette sul LAB in sola lettura; pagina in linea dello stato riparazione aperta con il codice (risponde) e con l'indirizzo del QR di oggi («non trovata»).
+- **Limiti:** i siti dei concorrenti sono dichiarazioni dei venditori, nessun programma provato; otto difetti sono letti nel codice e non riprodotti a maschera aperta; mancano i sorgenti della pagina in linea; testi e condizioni da far leggere a un consulente.
+
 ## SITE-HIDDEN-PRICES-1A — 25/12/2026 — RUNTIME (prezzi solo dopo l'accesso)
 
 - **Richiesta del PO (25/12):** «non vuole subito far vedere i prezzi, ma solo gli articoli, e vuole far comparire una scritta che indica che deve registrarsi o loggarsi»; regole approvate con «Sì, B2C e B2B», avvio con «Sì, parti». Livello L, PR [#1101](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1101); esecutore Opus 5.6, revisione finale del diff Fable 5.2.
