@@ -1,10 +1,10 @@
 # Gestione assistenza tecnica - manuale di progetto
 
-**Stato: PROGETTO v1 del 26/12/2026, da approvare dal PO. Nessun codice e nessuna modifica al database finché il PO non approva.**
+**Stato: PROGETTO v2 del 26/12/2026, con le decisioni del PO (sezione 14). Bozza a colori di elenco e accettazione in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva la bozza.**
 
 Mandato del PO (26/12/2026): «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». La funzione esiste nel gestionale ma non è mai stata usata né provata; i dati presenti sono di prova.
 
-Come leggerlo: le sezioni 1-3 dicono da dove si parte, le 4-12 che cosa si costruisce, la 13 in che ordine, la 14 le decisioni che servono dal PO. Dove c'è scritto **proposta** la scelta è ancora aperta.
+Come leggerlo: le sezioni 1-3 dicono da dove si parte, le 4-12 che cosa si costruisce, la 13 in che ordine, la 14 le decisioni prese dal PO e quelle ancora aperte. Dove c'è scritto **proposta** la scelta è ancora aperta.
 
 ## 1. Obiettivo
 
@@ -49,7 +49,13 @@ Un solo posto per seguire un oggetto lasciato in riparazione, dal banco alla ric
 
 ### 2.3 Area del cliente
 
-Esiste ed è in linea una pagina «Stato della riparazione»: con il codice della scheda mostra prodotto, stato, data dell'ultimo aggiornamento e note. Provata il 26/12/2026: funziona con il codice da solo; con l'indirizzo che il programma scrive oggi nel QR risponde «Riparazione non trovata». I sorgenti della pagina non sono in nessun repository: il repository `StatoRiparazioniWeb` è vuoto. Non risultano notifiche al cliente nel codice del gestionale letto: esiste solo la casella «SMS» sulla scheda.
+Esiste ed è in linea una pagina «Stato della riparazione», un'applicazione separata nella cartella `Assistenza` di un solo sito. Il PO ne ha copiato il contenuto il 26/12/2026: ci sono la pagina e il programma compilato, non il codice sorgente. Il repository `StatoRiparazioniWeb` è vuoto. La pagina è piccola e si è potuta leggere lo stesso:
+
+- con il codice della scheda mostra stato, data e nota dell'ultima fase; con l'indirizzo che il programma scrive oggi nel QR risponde «Riparazione non trovata» (provato);
+- la riga «Prodotto» resta sempre vuota;
+- la nota mostrata è la **stessa che il tecnico scrive per sé**: note interne e note per il cliente vanno separate;
+- legge **un solo database**, quello configurato in quel sito: le altre aziende con un database proprio non possono usarla;
+- non ha preventivo, firma, logo, né notifiche.
 
 ### 2.4 Che cosa non funziona oggi
 
@@ -110,11 +116,11 @@ Pagine lette il 26/12/2026. Sono **dichiarazioni dei venditori**: nessun program
                                                                                         (nuova scheda collegata)
 ```
 
-- **Prezzo fisso** (vetro, batteria): si salta il preventivo, il prezzo è già accettato al banco.
-- **Con tetto di spesa:** il cliente autorizza fino a un importo; il programma chiede il preventivo solo se si supera.
+- **«Fino a» (il modo normale, decisione PO):** al banco si capisce il problema, si dà un prezzo indicativo e il cliente lo conferma. Il tecnico ripara fino a quell'importo senza chiedere. Se serve di più la scheda si ferma e si avvisa il cliente; se non accetta e non si ripara, **non paga niente**.
+- **Prezzo fisso** (vetro, batteria): il prezzo è già quello finale.
 - **Da preventivare:** la scheda si ferma in «Attesa cliente» finché non risponde.
 - **Mentre aspetta:** pellicola, orlo, tacco: accettazione, lavoro e incasso in una sola schermata, senza passaggi intermedi.
-- **Rientro in garanzia:** nuova scheda collegata a quella di prima; il compenso già maturato segue la regola della sezione 10.
+- **Rientro in garanzia:** nuova scheda collegata a quella di prima; per il gettone il programma chiede ogni volta (sezione 10).
 
 ## 5. Gli stati
 
@@ -129,7 +135,9 @@ Un cambio di stato è **un gesto solo**: stato, nota facoltativa, avviso al clie
 
 ## 6. Schermate
 
-I disegni qui sotto dicono contenuto e ordine, non l'aspetto. L'aspetto segue lo stile approvato ([sezione 7 delle schermate](KEEPSTORE_GESTIONALE_SCHERMATE.md#7-stile-keepstore-delle-maschere-decisione-po-14122026)); dopo le risposte del PO si prepara la bozza a colori con i pezzi veri, da approvare prima del codice.
+La bozza a colori di elenco, accettazione (elettronica e abiti da sposa) e tagliandi da 80 mm è pronta dal 26/12/2026 (`.ai-review/GESTIONALE-ASSISTENZA-1A/bozza`, area locale): controllo «STILE CONFORME», nessun testo tagliato a 1280x720. Dove differisce dai disegni vale la bozza.
+
+I disegni qui sotto dicono contenuto e ordine, non l'aspetto. L'aspetto segue lo stile approvato ([sezione 7 delle schermate](KEEPSTORE_GESTIONALE_SCHERMATE.md#7-stile-keepstore-delle-maschere-decisione-po-14122026)).
 
 ### 6.1 Elenco riparazioni
 
@@ -152,7 +160,7 @@ I disegni qui sotto dicono contenuto e ordine, non l'aspetto. L'aspetto segue lo
 2 OGGETTO    (Cellulare)(Tablet)(Notebook)(Console)(Altro)   Marca [ ]  Modello [ ]  IMEI/seriale [ ]
 3 DIFETTO    (Vetro rotto)(Batteria)(Non carica)(Non si accende)(Bagnato)(Dati)   Note [ ]
 4 CONDIZIONI (Graffi)(Ammaccature)(Non provabile)   LASCIA (Custodia)(SIM)(Caricatore)   Foto   Sblocco [ ]
-5 ACCORDO    (Prezzo fisso 89,00)(Fino a ___)(Da preventivare)   Pronta il [ ]   Acconto [ ]
+5 ACCORDO    (Fino a ___)(Prezzo fisso)(Da preventivare)   Pronta il [ ]   Acconto [ ]
 Manca: niente            [Salva e stampa F10]  [Salva e aggiungi un altro oggetto]  [Mentre aspetta]
 ```
 
@@ -163,7 +171,7 @@ Regole di velocità:
 3. **Obbligatori solo:** nome, un recapito, tipo di oggetto, difetto, accordo sul prezzo. Una riga dice sempre che cosa manca.
 4. **Il resto si completa dopo.** La scheda è valida e resta segnata «Da completare» in elenco.
 5. **Marca e modello** si propongono da quelli già usati; l'IMEI si legge col lettore e se è già passato da noi lo dice subito.
-6. **Salva e stampa** fa tutto insieme: numero, ricevuta, etichetta, avviso col collegamento.
+6. **Salva e stampa** fa tutto insieme: numero, tagliando per il cliente, tagliando per l'oggetto, e-mail col collegamento; WhatsApp si apre col testo pronto.
 7. **Un cliente con tre telefoni** non si riscrive tre volte.
 8. **Tutto da tastiera;** i tasti grandi vanno bene anche col tocco.
 9. **Lo scaffale e il tecnico** si possono indicare dopo.
@@ -185,6 +193,8 @@ N. 1234  Cliente  Oggetto                                      Stato [ In lavora
 
 - Il tecnico scrive **un passo**: che cosa ha fatto, minuti, nota per sé e, se serve, nota per il cliente. Le due note sono sempre separate.
 - **Lavoro fuori sede** (laboratorio esterno): dove, quando è partito, costo, giorni passati.
+- **Ricambio libero (decisione PO):** se il pezzo non è in archivio si scrive a mano, con quantità, **costo mio** e **prezzo al cliente**. Entra in totale e margine, non muove il magazzino. Un tasto permette di farne un articolo in seguito.
+- **Superato l'importo accettato:** la riga del totale diventa rossa e la scheda chiede di avvisare il cliente prima di andare avanti.
 - **Ricambio che manca:** «Da ordinare» mette la scheda in «Attesa ricambi» e il pezzo in un elenco unico degli acquisti.
 - **Costi e margine** si vedono solo con il permesso.
 - **Collaudo:** l'elenco dei controlli dipende dal tipo di oggetto.
@@ -205,10 +215,11 @@ Una schermata sola, «elenco e scheda», con: tipi di oggetto e riparazioni freq
 
 ## 7. Ricambi, magazzino e documento
 
-Regola del gestionale: giacenze, numeri, IVA e totali li decide il database con i documenti. **Proposta**, da verificare sul codice prima di decidere:
+Regola del gestionale: giacenze, numeri, IVA e totali li decide il database con i documenti. **Deciso dal PO il 26/12/2026:** alla consegna scontrino o fattura a scelta; il ricambio è impegnato quando si usa e scaricato alla consegna; il ricambio scritto a mano è ammesso e non tocca il magazzino. **Come farlo (proposta, da verificare sul codice):**
 
 - ogni riparazione con un importo ha un suo **conto**, cioè un documento interno di tipo «Riparazione» che **impegna** i ricambi;
 - alla consegna il conto diventa scontrino o fattura con la normale trasformazione dei documenti, e solo allora i pezzi escono dal magazzino;
+- il ricambio scritto a mano diventa una riga descrittiva del documento, con il suo prezzo; il costo resta solo nella scheda;
 - il lavoro è una riga con un articolo di servizio, così entra nelle statistiche di vendita;
 - l'acconto si registra come incasso, non come semplice nota.
 
@@ -216,12 +227,25 @@ Vantaggio: niente seconda contabilità dentro l'assistenza. Rischio: tocca docum
 
 ## 8. Area del cliente sul sito
 
-**Proposta:** una pagina sola dentro il sito KeepStore, valida per ogni azienda, al posto di quella separata di oggi. Il vecchio indirizzo continua a funzionare e rimanda alla nuova.
+**Scelta (il PO ha lasciato la valutazione a CODE il 26/12/2026): la pagina sta nel sito di ogni azienda, non per tutti su un dominio solo.** La cartella `Assistenza` non si copia dominio per dominio: si scrive **una pagina nel sorgente comune del sito**, che ogni negozio ha già con il suo indirizzo.
+
+| | Nel sito di ogni azienda (scelta) | Tutti su un solo dominio |
+| --- | --- | --- |
+| Il cliente vede | il nome e il logo del negozio dove ha lasciato l'oggetto | un sito che non conosce |
+| Database | quello del negozio, già collegato | servono gli accessi a tutti i database in un posto solo |
+| Se si ferma | si ferma un negozio | si fermano tutti |
+| Aggiornamenti | insieme al sito, una volta sola nel sorgente | un programma in più da mantenere |
+| Account del cliente | «Le mie riparazioni» nello stesso accesso | impossibile senza un secondo accesso |
+
+- Il QR usa l'indirizzo dell'azienda della scheda (`aziende`), mai un indirizzo scritto nel programma.
+- La pagina di oggi non si ottimizza: si riscrive nella tecnologia del sito. Il vecchio indirizzo rimanda alla nuova finché serve; poi la cartella si toglie, con il sì del PO.
+- Un'azienda **senza sito** stampa la ricevuta senza QR e usa e-mail e WhatsApp. Un servizio centrale per questi casi si valuta solo se qualcuno lo chiede.
 
 Il cliente ci arriva dal QR della ricevuta, dal collegamento dell'avviso o, se è registrato, da «Le mie riparazioni» nel suo account. Vede:
 
 - a che punto è, con le fasi in parole semplici e la data prevista;
-- il **preventivo**, da accettare o rifiutare, con data e ora registrate e scadenza;
+- il **preventivo** o la richiesta di spesa in più, da accettare o rifiutare, con data e ora registrate e scadenza;
+- la **firma dell'accettazione**, quando al banco si sceglie «Telefono del cliente»: un QR valido pochi minuti, le condizioni da leggere e la firma col dito;
 - le note scritte per lui e, se il negozio vuole, le foto;
 - quanto resta da pagare, orari e indirizzo; a consegna avvenuta la garanzia.
 
@@ -240,10 +264,10 @@ Regole: codice lungo e casuale nel collegamento, diverso dal numero della scheda
 
 | Canale | Come funziona | Costo indicativo | Giudizio |
 | --- | --- | --- | --- |
-| E-mail | parte da sola dalla posta del negozio | nessuno in più | subito |
-| WhatsApp con un clic | si apre la chat col testo pronto, l'operatore preme Invia | gratis | **subito**: il programma non sa se è stato consegnato |
-| SMS automatico | fornitore italiano; il nome del negozio come mittente va [registrato AGCOM](https://alias.agcom.it/) | da circa 0,045 a 0,098 € a messaggio ([Aruba](https://www.aruba.it/listino-sms.aspx), [Skebby](https://www.skebby.it/prezzi/pacchetti-invio-sms/)) | secondo passo |
-| WhatsApp automatico | [servizio ufficiale di Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing): testi approvati da Meta, consenso del cliente, attivazione per ogni azienda | circa 0,025 € per gli avvisi di servizio secondo una [fonte terza](https://www.calypso.so/whatsapp-api-pricing/italy); regole in cambio dal 01/01/2027 | terzo passo, se i volumi lo giustificano |
+| E-mail | parte da sola dalla posta del negozio | nessuno in più | **subito** (deciso dal PO) |
+| WhatsApp con un clic | si apre la chat col testo pronto, l'operatore preme Invia | gratis | **subito** (deciso dal PO): il programma non sa se è stato consegnato |
+| SMS automatico | fornitore italiano; il nome del negozio come mittente va [registrato AGCOM](https://alias.agcom.it/) | da circa 0,045 a 0,098 € a messaggio ([Aruba](https://www.aruba.it/listino-sms.aspx), [Skebby](https://www.skebby.it/prezzi/pacchetti-invio-sms/)) | dopo, se serve |
+| WhatsApp automatico | [servizio ufficiale di Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing): testi approvati da Meta, consenso del cliente, attivazione per ogni azienda | circa 0,025 € per gli avvisi di servizio secondo una [fonte terza](https://www.calypso.so/whatsapp-api-pricing/italy); regole in cambio dal 01/01/2027 | dopo, se i volumi lo giustificano |
 
 - Prezzi IVA esclusa, letti il 26/12/2026 e da ricontrollare al momento della scelta.
 - **Mai** programmi non ufficiali per WhatsApp: si rischia il blocco del numero del negozio.
@@ -253,15 +277,17 @@ Regole: codice lungo e casuale nel collegamento, diverso dal numero della scheda
 
 ## 10. Compensi dei tecnici
 
-**Come nasce.** Ogni riparazione frequente propone un compenso: importo fisso, percentuale sul lavoro o percentuale sul margine. Si può cambiare a mano, con permesso. Più tecnici sulla stessa scheda hanno ognuno il suo.
+**Come nasce (deciso dal PO).** Ogni riparazione frequente propone un **importo fisso**, che si cambia a mano perché dipende dal lavoro e dal tempo impiegato: accanto al compenso la scheda mostra i minuti scritti dai tecnici. Chi cambia l'importo resta scritto. Più tecnici sulla stessa scheda hanno ognuno il suo.
 
-**Il suo percorso (proposta):**
+**Rientro in garanzia (deciso dal PO: caso per caso).** All'apertura del rientro il programma mostra il gettone della prima riparazione e chiede: lascia com'è, togli il primo, dai un gettone anche per il rientro. Nessuna scelta è automatica; finché non si risponde la scheda resta segnata.
+
+**Il suo percorso:** matura quando la riparazione è consegnata **e** pagata (deciso dal PO).
 
 ```
 Previsto  ->  Maturato (consegnata e pagata dal cliente)  ->  In pagamento  ->  Pagato (data, modo, nota)
                      |
                      v
-             Annullato o stornato (rientro in garanzia, riparazione non riuscita)
+             Annullato o stornato (deciso caso per caso)
 ```
 
 **Schermata «Compensi tecnici».**
@@ -284,13 +310,18 @@ Stesso metodo delle altre stampe del gestionale: modello `.frx` nella cartella `
 
 | Stampa | Formato | Contenuto essenziale |
 | --- | --- | --- |
-| Ricevuta di accettazione | A4 con tagliando, oppure 80 mm | cliente, oggetto, difetto, condizioni, accessori, accordo, acconto, data prevista, condizioni, firma, QR |
-| Etichetta | per stampante di etichette | numero, codice a barre, cognome, oggetto, data |
+| Tagliando per il cliente | termica 80 mm | numero, oggetto, difetto, danni, accessori, importo accettato, acconto, data prevista, QR |
+| Tagliando per l'oggetto | termica 80 mm | numero grande, codice a barre, cognome, oggetto, difetto, accessori. Sostituisce l'etichetta |
+| Modulo di accettazione | A4 o PDF per e-mail | cliente, oggetto, difetto, condizioni, accessori, accordo, acconto, data prevista, condizioni, firma, QR |
 | Scheda laboratorio | A5 | difetto, note interne, controlli, spazio per appunti |
 | Preventivo | A4 | lavori, ricambi, IVA, validità, firma |
-| Rapporto di consegna | A4 o 80 mm | lavori fatti, ricambi montati, collaudo, garanzia, firma |
+| Rapporto di consegna | A4 o 80 mm | lavori fatti, ricambi montati, collaudo, **testo della garanzia del tipo di riparazione**, firma |
 | Sollecito di ritiro | A4 | giorni passati, importo, termini |
 | Estratto compensi | A4 | righe, totale, pagamento, firma |
+
+Stampanti al banco del PO: una A4 e una termica da 80 mm. Le due stampanti si scelgono per postazione.
+
+**Garanzia (deciso dal PO):** 30, 60 o 90 giorni, proposta dal tipo di riparazione e modificabile. I testi per tipo esistono già: il PO li consegna e si caricano nelle impostazioni.
 
 Il codice di sblocco **non compare in nessuna stampa**.
 
@@ -313,7 +344,7 @@ Per gli abiti da sposa la data della cerimonia comanda: in elenco le schede si o
 
 ### 12.2 Dati personali e condizioni
 
-- **Codice di sblocco:** facoltativo; meglio se il cliente sblocca davanti a noi o mette un codice provvisorio. Se si conserva: cifrato, visibile solo a chi lavora sulla scheda, cancellato alla consegna.
+- **Codice di sblocco:** facoltativo; meglio se il cliente sblocca davanti a noi o mette un codice provvisorio. **Decisione del PO: resta in archivio.** Quindi: cifrato, coperto da puntini, visibile solo con il permesso e con traccia di chi lo ha aperto; mai in stampe, avvisi o area del cliente. Conservarlo senza una scadenza è il punto debole per la privacy: il programma prevede una durata nelle impostazioni, da fissare (sezione 14).
 - **Firma:** si salva solo l'immagine, senza pressione né velocità. Per la firma con dati biometrici ci sono [regole specifiche del Garante](https://www.garanteprivacy.it/documents/10160/0/Linee+guida+in+materia+di+riconoscimento+biometricoe+firma+grafometrica.pdf).
 - **Diritto alla riparazione:** il [D.Lgs. 25/09/2026 n. 176](https://www.normattiva.it/eli/id/2026/10/07/26G00191/ORIGINAL) (GU 233 del 07/10/2026) attua la direttiva UE 2024/1799. Il riparatore può dare al consumatore un modulo europeo gratuito con condizioni ferme per 30 giorni. La stampa del preventivo può predisporlo.
 - **Oggetti non ritirati:** nessuna formula «dopo 90 giorni è nostro». Il riparatore non pagato ha diritti previsti dal [codice civile, art. 2756](https://www.brocardi.it/codice-civile/libro-sesto/titolo-iii/capo-ii/sezione-ii/art2756.html), con una procedura.
@@ -342,35 +373,39 @@ Ogni fase è un task con il flusso completo (analisi, revisioni, decisione, prov
 
 | Fase | Che cosa si può usare alla fine | Dipende da |
 | --- | --- | --- |
-| 0 | manuale approvato e bozza a colori di elenco e accettazione | risposte del PO |
-| 1 | elenco, accettazione rapida, ricevuta, etichetta, impostazioni di base (già pensate per settore) | 0 |
-| 2 | scheda di lavorazione, passi, ricambi, foto, collaudo, rientri | 1 |
-| 3 | preventivo, consegna, incasso, documento e magazzino | 2 e sì del PO sulla sezione 7 |
-| 4 | area del cliente, e-mail, WhatsApp con un clic | 1; l'accettazione del preventivo dalla 3 |
-| 5 | compensi, estratto, pagamenti | 3 |
-| 6 | profili Calzolaio e Sartoria, SMS automatici, vista a colonne, solleciti | 1-5 |
+| 0 | manuale con le decisioni (fatto) e bozza a colori approvata | sì del PO sulla bozza |
+| 1 | elenco, accettazione rapida, tagliandi da 80 mm e modulo A4, firma su tavoletta e schermo, impostazioni di base (già pensate per settore) | 0 |
+| 2 | scheda di lavorazione, passi, ricambi anche scritti a mano, foto, collaudo, rientri | 1 |
+| 3 | consegna, incasso, scontrino o fattura, magazzino, garanzia con i suoi testi | 2 |
+| 4 | area del cliente nel sito, e-mail automatica, WhatsApp con un clic, spesa in più da accettare, firma sul telefono | 1; la spesa in più dalla 2 |
+| 5 | gettoni, estratto, pagamenti | 3 |
+| 6 | profilo Sartoria e abiti da sposa con le prove, vista a colonne, solleciti | 1-5 |
 
 **Collaudo di ogni fase:** due aziende e due settori di prova, due postazioni insieme, sola lettura, tempi al banco misurati col cronometro.
 
-## 14. Decisioni che servono dal PO
+## 14. Decisioni del PO
 
-Accanto a ogni domanda c'è la **proposta**: se va bene basta dirlo.
+Risposte del PO del 26/12/2026: sono le regole del progetto.
 
-| N. | Domanda | Proposta |
+| N. | Argomento | Decisione |
 | --- | --- | --- |
-| 1 | Alla consegna che cosa esce? | scontrino o fattura a scelta, dal conto della riparazione |
-| 2 | Quando esce il ricambio dal magazzino? | impegnato quando lo si usa, scaricato alla consegna |
-| 3 | Come si calcola il compenso? | importo fisso per tipo di riparazione, modificabile a mano |
-| 4 | Quando matura il compenso? | a riparazione consegnata e pagata |
-| 5 | Se l'oggetto rientra in garanzia? | nessun secondo compenso; il primo si toglie solo a mano |
-| 6 | Quanti giorni di garanzia sulla riparazione? | 90, modificabili per tipo; testo da far vedere al consulente |
-| 7 | Diagnosi se il cliente rifiuta il preventivo? | un solo importo per tipo di oggetto, deciso nelle impostazioni (il modulo di oggi ne riporta due diversi) |
-| 8 | Quali avvisi per primi? | e-mail automatica e WhatsApp con un clic; SMS dopo |
-| 9 | Dove si firma? | tavoletta o schermo già previsti; in alternativa sul telefono del cliente col QR |
-| 10 | Quali stampanti al banco? | A4 per la ricevuta, una stampante di etichette |
-| 11 | Il codice di sblocco? | facoltativo, cifrato, cancellato alla consegna |
-| 12 | Più sedi o laboratori esterni? | laboratorio esterno sì, più sedi non subito |
-| 13 | Quale secondo settore per la prova? | sartoria e abiti da sposa, il più diverso dall'elettronica |
-| 14 | Area del cliente attuale | sostituirla con una pagina del sito; servono i sorgenti di quella di oggi |
+| 1 | Documento alla consegna | scontrino o fattura, a scelta |
+| 2 | Ricambi e magazzino | impegnato quando si usa, scaricato alla consegna; ammesso anche il ricambio scritto a mano, con costo e prezzo di vendita |
+| 3 | Calcolo del gettone | fisso per tipo di riparazione, modificabile a mano secondo lavoro e tempo |
+| 4 | Quando matura | riparazione consegnata e pagata |
+| 5 | Rientro in garanzia | si valuta caso per caso |
+| 6 | Garanzia | 30, 60 o 90 giorni, modificabili per tipo; testi già pronti del PO |
+| 7 | Diagnosi | gratuita: prezzo indicativo confermato al banco, si ripara fino a quell'importo, se si supera si avvisa prima; se il cliente non accetta non paga |
+| 8 | Avvisi | e-mail automatica e WhatsApp con un clic |
+| 9 | Firma | tavoletta, schermo o telefono del cliente col QR; la schermata esistente è da provare bene |
+| 10 | Stampanti | A4 e termica da 80 mm |
+| 11 | Codice di sblocco | facoltativo, conservato in archivio |
+| 12 | Sedi | laboratorio esterno in pochi casi; più sedi non subito |
+| 13 | Secondo settore | abiti da sposa |
+| 14 | Pagina del cliente | dentro il sito; dove metterla lo valuta CODE: nel sito di ogni azienda (sezione 8) |
 
-Le risposte si scrivono qui, con la data, e diventano le regole del progetto.
+**Ancora aperto:**
+
+- approvazione della bozza a colori (blocca l'inizio del codice);
+- per quanto tempo conservare il codice di sblocco dopo la consegna; proposta: fino alla fine della garanzia, poi si cancella da solo (non blocca);
+- testi delle garanzie per tipo e listino delle riparazioni frequenti, che il PO consegna (servono nella fase 1 per i tasti e nella 3 per le garanzie).
