@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-SALES-MODE-SCRIPT-COLUMNS-1A — 26/12/2026 — SCRIPT DB (Pannello del sito dopo il recesso)
+
+- **Esito A. Livello L, PR [#1117](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1117).** Richiesta del PO: «Sì, correggi». Dopo lo script del recesso `aziende_ecommerce` ha 17 colonne e gli script del Pannello, che ne volevano esattamente 12, si fermavano su `taikun` (`Struttura 0`, nessuna scrittura).
+- **Fatto:** `preflight`, `forward`, `verify` e `dati` accettano colonne dopo la dodicesima; le prime 12 restano controllate una per una. Il `rollback` resta fermo: toglierebbe colonne che servono al recesso.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Opus 5.6). Accolti: rollback rigido, prove con valori non predefiniti ed entrambe le conferme. Scartato: elenco esatto delle colonne (si romperebbe alla prossima). Gate di certezza: PASS.
+- **Prove:** `Tools/Test-PannelloSito.ps1` rosso prima su 5 casi, poi verde; 4 mutazioni nuove prese.
+- **Limiti:** non eseguito su `taikun`. Da fare a parte: `Test-OrderWithdrawalSite` potrebbe togliere dal LAB un recesso già installato; gli script del recesso non controllano i valori predefiniti.
+
 ## GESTIONALE-PRODUZIONE-LAVORI-1A — 26/12/2026 — DATABASE + GESTIONALE (Produzione, passo 1)
 
 - **Richiesta del PO (26/12):** «Sì, approvo le bozze, parti con il passo 1». Livello L; PR [#1116](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1116); gestionale `KeepStoreRepo` `master` `5c0e15c5f0e76b38e65ff61067121db5b6d6f18f`, **non rilasciato**; [script](PRODUZIONE_LAVORI_DB_SCRIPTS.md) da eseguire su `taikun`. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
