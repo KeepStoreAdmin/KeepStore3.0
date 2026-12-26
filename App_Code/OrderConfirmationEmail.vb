@@ -59,6 +59,7 @@ Public NotInheritable Class OrderConfirmationEmail
         Public Property Pec As String
         Public Property Sdi As String
         Public Property AdministrativeRecipient As String
+        Public Property OnlineWithdrawal As Boolean
     End Class
 
     ' Compone la conferma senza leggere sessione o richiesta. Lancia in caso di rifiuto; fase e codice restano al chiamante per il registro.
@@ -464,6 +465,11 @@ Public NotInheritable Class OrderConfirmationEmail
                 model.BodyLines.Add("Questo documento e un preventivo online e non costituisce impegno d'ordine.")
             End If
 
+            If emailBrand IsNot Nothing AndAlso emailBrand.OnlineWithdrawal AndAlso Not documento.Contains("Preventivo") Then
+                Dim withdrawalUrl As String = BuildSiteUrl("recesso.aspx", emailBrand.SiteUrl)
+                If Not String.IsNullOrWhiteSpace(withdrawalUrl) Then model.BodyLines.Add("Per recedere dal contratto apri questa pagina: " & withdrawalUrl)
+            End If
+
             If Not String.IsNullOrWhiteSpace(descrizioneCoupon) Then
                 model.BodyLines.Add("Il documento contiene un coupon acquistato. Il link coupon resta gestito dal flusso esistente.")
             End If
@@ -681,6 +687,16 @@ Public NotInheritable Class OrderConfirmationEmail
                 End Using
             End Using
         Catch
+        End Try
+
+        ' ORDER-WITHDRAWAL-ONLINE-1A: lettura a parte, cosi un database senza la colonna lascia l'e-mail com'era.
+        Try
+            Using cmd As New MySqlCommand("SELECT RecessoAttivo FROM aziende_ecommerce WHERE AziendeId=?id", conn)
+                cmd.Parameters.AddWithValue("?id", aziendaId)
+                data.OnlineWithdrawal = Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) = 1
+            End Using
+        Catch
+            data.OnlineWithdrawal = False
         End Try
 
         Return data
