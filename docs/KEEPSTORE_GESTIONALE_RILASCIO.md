@@ -101,19 +101,19 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (26/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `3c347205df53d95b35c325a95fb845a757f8fed3`, compilato in Release da una copia pulita (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `232974dd88d2d8a1242c94fe44b84a2881a70882`, compilato in Release da una copia pulita (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
-**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori e ordini, Recensioni, Resi, Pannello del sito, la «i» sui campi, ricerca e «Scegli colonne».
+**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Recensioni, Resi, Pannello del sito, la «i» sui campi, ricerca e «Scegli colonne».
 
 | N. | Chi | Che cosa | Perche in quest'ordine |
 |---|---|---|---|
 | 1 | PO | Sito: copiare i file di `UTENTI-INVITO-ACCESSO-1A` sui negozi che non li hanno ancora, e i 18 file di `ORDER-WITHDRAWAL-ONLINE-1A` e `-1C`, tutti insieme (elenchi nelle righe del registro) | il tasto «Invia l'invito» e la schermata «Resi» usano il sito |
 | 2 | PO | Prova a mano del programma nuovo (elenco sotto) | dopo la pubblicazione l'aggiornamento arriva a tutte le aziende insieme |
-| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Script dei lavori: [PRODUZIONE_LAVORI_DB_SCRIPTS](PRODUZIONE_LAVORI_DB_SCRIPTS.md) (preflight, forward, routine, verify) | senza, «Elenco Produzioni» del programma nuovo non legge i dati |
-| 4 | **Enzo** | Allineare gli altri database partendo da `taikun` | il programma e uno solo per tutti |
+| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Script dei lavori e dei numeri di serie, **un solo documento**: [PRODUZIONE_LAVORI_DB_SCRIPTS](PRODUZIONE_LAVORI_DB_SCRIPTS.md), blocchi `_1B_` (preflight, forward, routine, verify). Sostituisce i blocchi `_1A_`; va bene anche se quelli sono gia stati eseguiti | senza, «Elenco Produzioni» del programma nuovo non legge i dati |
+| 4 | PO | Lanciare il programma di allineamento per gli altri database, partendo da `taikun` | il programma e uno solo per tutti; Enzo non ha passi sul database (decisione PO 26/12/2026) |
 | 5 | **Enzo** | Copia pulita di `master`, compilazione Release x86 con FastReport 2024.2, versione nuova, pubblicazione | Nessun `.exe` o `.pdb` nei commit |
-| 6 | PO, `taikun` come `ks_taikun`, poi Enzo sugli altri | Voce di menu «Resi»: [GESTIONALE_RESI_MENU_DB_SCRIPTS](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) | prima del rilascio la voce non aprirebbe niente |
-| 6b | PO, `taikun` come `ks_taikun`, poi Enzo sugli altri | Voce di menu «Pannello del sito»: [GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Solo quando **tutte** le postazioni hanno il programma nuovo e il sito ha i 46 file di `SITE-HIDDEN-PRICES-1A` | una postazione vecchia, salvando Dati Azienda, può cancellare le scelte del pannello |
+| 6 | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Resi»: [GESTIONALE_RESI_MENU_DB_SCRIPTS](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) | prima del rilascio la voce non aprirebbe niente |
+| 6b | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Pannello del sito»: [GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Solo quando **tutte** le postazioni hanno il programma nuovo e il sito ha i 46 file di `SITE-HIDDEN-PRICES-1A` | una postazione vecchia, salvando Dati Azienda, può cancellare le scelte del pannello |
 | 7 | PO, quando vuole | Recensioni: accendere `KeepStore.ReviewModeration.Enabled`; taglie e colori: accendere TC per azienda; recesso online: accenderlo dopo il si del legale | interruttori spenti: niente cambia da solo |
 
 **Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`).
@@ -126,7 +126,8 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 3. Il mouse su una «i» di una maschera qualunque.
 4. Dopo lo script del passo 3: un reso di prova; un lavoro di produzione creato, stampato, aperto col lettore di codici a barre e annullato.
 5. Pannello del sito: cambiare il colore e guardare il sito dopo 2 minuti; «Apri» su Banner, Settori, Canali social e Impostazioni Export; Dati Azienda: cambiare un campo e salvare.
+6. Numeri di serie, con il **lettore vero** e la **stampante di etichette vera**: leggere due pezzi in un lavoro, creare il numero del prodotto, stampare l'etichetta (100 x 50 mm) e rileggerla nella casella di ricerca dell'elenco, stampare la scheda per il cliente.
 
-**Pulizia della vecchia Produzione.** Le schermate del 2010 non sono piu nel programma. Restano quattro distinte di prova (GALAXY LE140, SMALL GX2612, ACTIVE C2615, ACTIVE E2625): il PO le toglie, se vuole, da «Distinta Base» con «Elimina»; e definitivo. Le vecchie routine e la tabella dei numeri di serie (`produzione_seriali`) si rifanno al passo 2.
+**Pulizia della vecchia Produzione.** Le schermate del 2010 non sono piu nel programma. Restano quattro distinte di prova (GALAXY LE140, SMALL GX2612, ACTIVE C2615, ACTIVE E2625): il PO le toglie, se vuole, da «Distinta Base» con «Elimina»; e definitivo. Le tre vecchie routine dei numeri di serie le toglie lo script del passo 3; la tabella `produzione_seriali` resta ed e quella usata adesso.
 
 **Ritorno indietro.** Il programma: sezione 3. Lo script dei lavori ha il suo rollback, che si rifiuta se ci sono lavori aperti: prima si chiudono o si annullano.

@@ -4,7 +4,7 @@ Task `GESTIONALE-RESI-1A` (bozza approvata dal PO il 26/12/2026). Aggiunge una s
 
 **Quando.** Dopo due cose, in quest'ordine: (1) lo script del recesso online del sito, che crea le tabelle dei resi; (2) il rilascio della versione del gestionale con la maschera «Resi». Prima del rilascio la voce si vedrebbe ma non aprirebbe niente.
 
-**Chi e come.** Li esegue il PO **solo su `taikun`**, collegato in SQLyog come **`ks_taikun`**, con «Halt Execution of Queries on Error» attivo. Ordine: preflight, forward, verify. Poi si riapre il gestionale. Gli altri database li allinea Enzo: la voce e un dato, quindi serve che il suo programma copi anche le righe di `sysmenuitems`; altrimenti usa lo stesso forward cambiando solo le due righe dei parametri.
+**Chi e come.** Li esegue il PO **solo su `taikun`**, collegato in SQLyog come **`ks_taikun`**, con «Halt Execution of Queries on Error» attivo. Ordine: preflight, forward, verify. Poi si riapre il gestionale. Gli altri database li allinea il PO col programma di allineamento (Enzo non ha passi sul database): la voce e un dato, quindi serve che il programma copi anche le righe di `sysmenuitems`; altrimenti usa lo stesso forward cambiando solo le due righe dei parametri.
 
 ## 20261226_GESTIONALE_RESI_MENU_1A_preflight.sql
 

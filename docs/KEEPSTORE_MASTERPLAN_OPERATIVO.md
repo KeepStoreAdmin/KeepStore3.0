@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PRODUZIONE-SERIALI-1A — 26/12/2026 — DATABASE + GESTIONALE (Produzione, passo 2)
+
+- **Richiesta del PO (26/12):** «Parti con il passo 2»; e «tutti gli script che tu creerai, devi in questa sessione dirmeli di fare. Sul master, Enzo prenderà solo le pagine per il gestionale». Livello L; PR [#@PR@](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/@PR@); gestionale `KeepStoreRepo` `master` `232974dd88d2d8a1242c94fe44b84a2881a70882`, **non rilasciato**; [script](PRODUZIONE_LAVORI_DB_SCRIPTS.md) `_1B_` da eseguire su `taikun`. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** numeri di serie letti col lettore e salvati uno alla volta, riconosciuti dai documenti di acquisto; avviso se il pezzo è già uscito o già in un altro lavoro; numero nuovo per il prodotto; ricerca da «Elenco Produzioni» e da «Ricerca Seriale»; etichetta e scheda per il cliente. Le giacenze non si muovono mai.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh in due passaggi). Accolti: numeri orfani tolti insieme al componente ma mai quelli del prodotto, confronto a parità di ruolo, azienda dell'ordine sulla scheda, un solo script 1B al posto dell'1A. Gate di certezza: PASS.
+- **Prove:** script provato sul LAB con sei errori voluti, tutti scoperti; 340 controlli su 340 premendo i tasti delle maschere vere, anche sulla copia pulita del commit; cinque errori voluti nel programma, tutti scoperti; «STANDARD RISPETTATO»; LAB identico alla fine.
+- **Limiti:** lettore e stampante di etichette veri li prova il PO; niente taglie e colori (passo 4); mai provato con il programma vero su `taikun`.
+
 ## GESTIONALE-PANNELLO-SITO-1A — 26/12/2026 — GESTIONALE (Pannello del sito, passo 2)
 
 - **Richiesta del PO (26/12):** «Sì, costruiscilo», alla bozza corretta. Livello L; PR [#1121](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1121); gestionale `KeepStoreRepo` `master` `3c347205df53d95b35c325a95fb845a757f8fed3`, **non rilasciato**. Esecutore Opus 5.6 (accettato dal PO al posto di Fable 5.2).

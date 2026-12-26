@@ -1,12 +1,12 @@
 [CmdletBinding()]
-param([switch]$SkipLab, [switch]$SkipMutants, [switch]$NoStatic, [string]$DocPath)
+param([switch]$SkipLab, [switch]$SkipMutants, [switch]$NoStatic, [switch]$SoloBase, [string]$DocPath)
 
-# GESTIONALE-PRODUZIONE-LAVORI-1A. Database dei lavori di produzione: colonne e viste nuove, routine ProduzioneLavoroSalva, ProduzioneLavoroPronto e
+# GESTIONALE-PRODUZIONE-SERIALI-1A (prima LAVORI-1A). Database dei lavori di produzione e dei numeri di serie: colonne e viste nuove, routine ProduzioneLavoroSalva, ProduzioneLavoroPronto e
 # ProduzioneLavoroAnnulla, ProduzioneSalva, ProduzioneAnnulla e ArticoloInDocumenti aggiornate.
 # (A) regole statiche su docs/PRODUZIONE_LAVORI_DB_SCRIPTS.md, con mutanti.
 # (B) LAB MySQL 8.4: se manca applica prima lo script di base (docs/PRODUZIONE_DB_SCRIPTS.md), poi quello dei lavori; impegno dei componenti, pronto, annullo,
 #     ordini, rifiuti, trigger vecchi, due operatori insieme, rollback. Articoli KSPRL- e un ordine di prova, tolti alla fine: il LAB torna com'era.
-# -DocPath e -NoStatic servono alle mutazioni di comportamento. Solo ASCII. Mai segreti ne nomi di clienti in output.
+# -DocPath, -NoStatic e -SoloBase servono alle mutazioni di comportamento. Solo ASCII. Mai segreti ne nomi di clienti in output.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -16,7 +16,8 @@ $docPath = if ($DocPath) { $DocPath } else { Join-Path $root 'docs\PRODUZIONE_LA
 if (-not (Test-Path -LiteralPath $docPath)) { Write-Host 'PRODUZIONE_LAVORI_DB FAIL: documento degli script assente'; exit 1 }
 $doc = [IO.File]::ReadAllText($docPath, $utf8)
 $docBase = [IO.File]::ReadAllText((Join-Path $root 'docs\PRODUZIONE_DB_SCRIPTS.md'), $utf8)
-$tag = '20261226_PRODUZIONE_LAVORI_DB_1A_'
+$tag = '20261226_PRODUZIONE_LAVORI_DB_1B_'
+$tag1A = '20261226_PRODUZIONE_LAVORI_DB_1A_'
 $tagBase = '20261224_PRODUZIONE_DB_1A_'
 $guard = "CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY)"
 $conf = 'COALESCE(@KeepStoreConfirmProduzioneLavoriRollback, 0) = 1'
@@ -25,7 +26,8 @@ $run = "`nPREPARE ks_st FROM @ks_s;`nEXECUTE ks_st;"
 $lockPre = 'SET @ks_s = IF(' + $guard + ' AND @ks_pre = 1, ' + $rw
 $lockRb = 'SET @ks_s = IF(' + $guard + ' AND ' + $conf + ' AND @ks_pre = 1, ' + $rw
 $lavori = @('ProduzioneLavoroSalva', 'ProduzioneLavoroPronto', 'ProduzioneLavoroAnnulla')
-$tutte = ($lavori + @('ProduzioneSalva', 'ProduzioneAnnulla', 'ArticoloInDocumenti')) -join '|'
+$seriali = @('ProduzioneSerialeAggiungi', 'ProduzioneSerialeTogli')
+$tutte = ($lavori + $seriali + @('Newproduzione_seriali', 'Modproduzione_seriali', 'Delproduzione_seriali', 'ProduzioneSalva', 'ProduzioneAnnulla', 'ArticoloInDocumenti')) -join '|'
 function Get-Script([string]$d, [string]$t, [string]$k) {
     $m = [regex]::Match($d, '(?s)## ' + $t + $k + '\.sql\r?\n\r?\n```sql\r?\n(.*?)```')
     if ($m.Success) { return ($m.Groups[1].Value -replace '\r\n', "`n") } else { return $null }
@@ -66,13 +68,13 @@ function Test-Static([string]$d, [switch]$Quiet) {
     $f = Get-Script $d $tag 'forward'
     if ($null -ne $f) {
         T ($f.IndexOf($lockPre + $run) -ge 0 -and $f.IndexOf("'ALTER TABLE") -gt $f.IndexOf($lockPre + $run)) 'F01 sessione bloccata prima della prima scrittura'
-        T ([regex]::Matches($f, "'ALTER TABLE produzione(_righe)? ADD COLUMN ").Count -eq 7 -and [regex]::Matches($f, "'CREATE OR REPLACE VIEW ").Count -eq 3) 'F02 sette colonne, tre viste'
+        T ([regex]::Matches($f, "'ALTER TABLE produzione(_righe)? ADD COLUMN ").Count -eq 7 -and [regex]::Matches($f, "'CREATE OR REPLACE VIEW ").Count -eq 4 -and [regex]::Matches($f, ' ADD INDEX ').Count -eq 3) 'F02 sette colonne, tre indici, quattro viste'
         T (-not ($f -match "(?i)DROP COLUMN|MODIFY COLUMN|'CREATE TABLE|'DELETE FROM|'UPDATE |'INSERT INTO|'ALTER TABLE articoli|'ALTER TABLE documenti")) 'F03 nessun dato cambiato, nessuna altra tabella'
     }
     $r = Get-Script $d $tag 'routine'
     if ($null -ne $r) {
         T ($r.IndexOf($lockPre + $run) -ge 0 -and $r.IndexOf('DROP PROCEDURE IF EXISTS') -gt $r.IndexOf($lockPre + $run)) 'R01 sessione bloccata prima delle routine'
-        T ([regex]::Matches($r, '(?m)^CREATE PROCEDURE ').Count -eq 6 -and -not ($r -match '(?m)^CREATE TRIGGER')) 'R02 sei routine create'
+        T ([regex]::Matches($r, '(?m)^CREATE PROCEDURE ').Count -eq 8 -and -not ($r -match '(?m)^CREATE TRIGGER')) 'R02 otto routine create'
         foreach ($n in $lavori) {
             $b = Get-Body $r $n
             T ($b.Contains("SET TRANSACTION ISOLATION LEVEL READ COMMITTED;`n  START TRANSACTION;") -and $b.IndexOf('GET_LOCK') -ge 0 -and $b.IndexOf('GET_LOCK') -lt $b.IndexOf('START TRANSACTION')) ('R03 blocco, isolamento, transazione in quest ordine ' + $n)
@@ -80,13 +82,17 @@ function Test-Static([string]$d, [switch]$Quiet) {
             T (-not ($b -match 'documentirighe SET|UPDATE documenti|INSERT INTO documenti|logmovimenti|movimentimagazzino')) ('R05 gli ordini non si toccano ' + $n)
             T ([regex]::Matches($b, 'g\.Impegnata = CAST\(GREATEST\(').Count -eq 1) ('R06 impegno mai sotto quello degli altri lavori ' + $n)
         }
+        foreach ($n in $seriali) {
+            $b = Get-Body $r $n
+            T ($b.Contains("SET TRANSACTION ISOLATION LEVEL READ COMMITTED;`n  START TRANSACTION;") -and $b.IndexOf('GET_LOCK') -ge 0 -and $b.IndexOf('GET_LOCK') -lt $b.IndexOf('START TRANSACTION') -and -not ($b -match 'articoli_giacenze|UPDATE ')) ('R08 blocco e transazione, nessuna giacenza ' + $n)
+        }
         T (-not ((Get-Body $r 'ProduzioneLavoroSalva') -match 'g\.Giacenza =|SET g\.Giacenza') -and -not ((Get-Body $r 'ProduzioneLavoroAnnulla') -match 'g\.Giacenza =|SET g\.Giacenza')) 'R07 la giacenza si muove solo a lavoro pronto'
     }
     $b = Get-Script $d $tag 'rollback'
     if ($null -ne $b) {
         T ($b.IndexOf($lockRb + $run) -ge 0 -and $b.IndexOf('DROP PROCEDURE IF EXISTS') -gt $b.IndexOf($lockRb + $run)) 'B01 rollback solo con conferma e precondizioni'
         T ($b.Contains('SET @ks_pre = IF(@ks_pre = 1 AND @ks_d1 = 0 AND @ks_d2 = 0, 1, 0);')) 'B02 rollback rifiutato con lavori aperti'
-        T ([regex]::Matches($b, '(?m)^CREATE PROCEDURE ').Count -eq 3 -and [regex]::Matches($b, 'DROP COLUMN ').Count -eq 7) 'B03 rollback completo'
+        T ([regex]::Matches($b, '(?m)^CREATE PROCEDURE ').Count -eq 6 -and [regex]::Matches($b, 'DROP COLUMN ').Count -eq 7 -and [regex]::Matches($b, 'DROP INDEX ').Count -eq 3) 'B03 rollback completo'
     }
     if (-not $Quiet) { foreach ($x in $fails) { Write-Host ('  FAIL ' + $x) } }
     return ,$fails
@@ -146,7 +152,7 @@ function Lab-Script([string]$d, [string]$t, [string]$k) {
 $confSql = "SET @KeepStoreConfirmProduzioneLavoriRollback = 1;`n"
 $ident = Invoke-Sql "SELECT CONCAT(@@server_uuid, '|', DATABASE(), '|', SUBSTRING_INDEX(VERSION(), '.', 2)) AS ksval;"
 if ((Get-Value $ident 'ksval') -ne ('1167ebae-d0c0-11f1-b348-9c7bef540c10|' + $labDb + '|8.4')) { Write-Host 'PRODUZIONE_LAVORI_DB STOP: LAB non riconosciuto o non 8.4'; exit 1 }
-$contatori = "'articoli', 'articoli_giacenze', 'articoli_distinta', 'articoli_padcom', 'articoli_tagliecolori', 'produzione', 'produzione_righe', 'documenti', 'documentirighe', 'documentidestinazioni'"
+$contatori = "'articoli', 'articoli_giacenze', 'articoli_distinta', 'articoli_padcom', 'articoli_tagliecolori', 'produzione', 'produzione_righe', 'produzione_seriali', 'documenti', 'documentirighe', 'documentidestinazioni'"
 $stateSql = @"
 SET SESSION group_concat_max_len = 1000000;
 SET SESSION information_schema_stats_expiry = 0;
@@ -156,9 +162,11 @@ SELECT CONCAT_WS('|',
   (SELECT MD5(GROUP_CONCAT(CONCAT_WS(',', TABLE_NAME, ORDINAL_POSITION, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COALESCE(COLUMN_DEFAULT, 'NULL'), COALESCE(COLLATION_NAME, '-')) ORDER BY TABLE_NAME, ORDINAL_POSITION SEPARATOR ';')) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE '%produzione%'),
   (SELECT MD5(GROUP_CONCAT(CONCAT_WS(',', TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME) ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX SEPARATOR ';')) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'produzione%'),
   (SELECT MD5(GROUP_CONCAT(CONCAT_WS(',', r.ROUTINE_NAME, r.SQL_MODE, SHA2(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '[[:space:]]+', ''), 256)) ORDER BY r.ROUTINE_NAME SEPARATOR ';')) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND (r.ROUTINE_NAME LIKE '%produzione%' OR r.ROUTINE_NAME = 'ArticoloInDocumenti')),
+  (SELECT MD5(GROUP_CONCAT(CONCAT(TABLE_NAME, SHA2(VIEW_DEFINITION, 256)) ORDER BY TABLE_NAME SEPARATOR ';')) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE '%produzione%'),
+  (SELECT COUNT(*) FROM produzione_seriali),
   (SELECT COALESCE(MD5(GROUP_CONCAT(CONCAT_WS(',', TRIGGER_NAME, EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION, SQL_MODE, REGEXP_REPLACE(CONVERT(ACTION_STATEMENT USING utf8mb4), '[[:space:]]+', '')) ORDER BY TRIGGER_NAME SEPARATOR ';')), '-') FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE LIKE 'produzione%')
 ) AS ksval;
-CHECKSUM TABLE articoli, articoli_giacenze, articoli_costi, articoli_padcom, articoli_distinta, articoli_tagliecolori, produzione, produzione_righe, documenti, documentirighe, documentidestinazioni, triggerstatus;
+CHECKSUM TABLE articoli, articoli_giacenze, articoli_costi, articoli_padcom, articoli_distinta, articoli_tagliecolori, produzione, produzione_righe, produzione_seriali, documenti, documentirighe, documentidestinazioni, triggerstatus;
 "@
 function Get-State {
     $o = Invoke-Sql $stateSql
@@ -175,13 +183,13 @@ function Lavoro([string]$id, [string]$art, [string]$qnt, [string]$rich, [string]
 $cp = '(SELECT id FROM (SELECT id FROM articoli WHERE Codice LIKE ''KSPRL-%'') ks)'
 function Remove-TestData([string]$autoInc) {
     $sql = "SET @d = (SELECT MIN(id) FROM documenti WHERE NoteInterne = 'KSPRL');`nDELETE FROM documentirighe WHERE DocumentiId = @d;`nDELETE FROM documentidestinazioni WHERE DocumentiId = @d;`nDELETE FROM documenti WHERE id = @d;`n" +
-        "DELETE FROM produzione_righe WHERE pArticoliId IN $cp;`nDELETE FROM produzione WHERE pArticoliId IN $cp;`nDELETE FROM articoli_distinta WHERE pArticoliId IN $cp;`nDELETE FROM articoli_padcom WHERE articoliid IN $cp;`nDELETE FROM articoli_costi WHERE ArticoliId IN $cp;`n" +
+        "DELETE FROM produzione_seriali WHERE ProduzioneId IN (SELECT id FROM produzione WHERE pArticoliId IN $cp);`nDELETE FROM produzione_righe WHERE pArticoliId IN $cp;`nDELETE FROM produzione WHERE pArticoliId IN $cp;`nDELETE FROM articoli_distinta WHERE pArticoliId IN $cp;`nDELETE FROM articoli_padcom WHERE articoliid IN $cp;`nDELETE FROM articoli_costi WHERE ArticoliId IN $cp;`n" +
         "DELETE FROM articoli_tagliecolori WHERE ArticoliId IN $cp;`nDELETE FROM articoli_giacenze WHERE ArticoliId IN $cp;`nDELETE FROM articoli WHERE Codice LIKE 'KSPRL-%';`n"
     foreach ($p in ($autoInc -split ',')) { $kv = $p -split '='; if ($kv.Count -eq 2 -and $kv[1] -match '^\d+$') { $sql += 'ALTER TABLE ' + $kv[0] + ' AUTO_INCREMENT = ' + $kv[1] + ";`n" } }
     [void](Invoke-Sql ($sql + "SELECT 'ok' AS ksval;") -Write -Force)
 }
 function Get-Trigger([string]$n) { return [regex]::Match((Get-Script $docBase $tagBase 'rollback'), '(?s)DELIMITER \$\$\nCREATE TRIGGER ' + $n + ' .*?END\$\$\nDELIMITER ;').Value }
-$zero = "UPDATE articoli_giacenze g JOIN articoli a ON a.id = g.ArticoliId SET g.Giacenza = CASE a.Codice WHEN 'KSPRL-C1' THEN 10 WHEN 'KSPRL-C2' THEN 20 WHEN 'KSPRL-C4' THEN 5 WHEN 'KSPRL-P1' THEN 1 ELSE 0 END, g.Impegnata = IF(a.Codice = 'KSPRL-C2', 9, 0) WHERE a.Codice LIKE 'KSPRL-%';`nDELETE FROM produzione_righe WHERE pArticoliId IN $cp;`nDELETE FROM produzione WHERE pArticoliId IN $cp;`n"
+$zero = "UPDATE articoli_giacenze g JOIN articoli a ON a.id = g.ArticoliId SET g.Giacenza = CASE a.Codice WHEN 'KSPRL-C1' THEN 10 WHEN 'KSPRL-C2' THEN 20 WHEN 'KSPRL-C4' THEN 5 WHEN 'KSPRL-P1' THEN 1 ELSE 0 END, g.Impegnata = IF(a.Codice = 'KSPRL-C2', 9, 0) WHERE a.Codice LIKE 'KSPRL-%';`nDELETE FROM produzione_seriali WHERE ProduzioneId IN (SELECT id FROM produzione WHERE pArticoliId IN $cp);`nDELETE FROM produzione_righe WHERE pArticoliId IN $cp;`nDELETE FROM produzione WHERE pArticoliId IN $cp;`n"
 $setupSql = @'
 SET @m = (SELECT MIN(id) FROM articoli WHERE Abilitato = 1);
 INSERT INTO articoli (Codice, Descrizione1, Abilitato, PrezzoAcquisto, iva, SettoriId, CategorieId, TipologieId, GruppiId, SottoGruppiId, MarcheId)
@@ -244,6 +252,18 @@ $t5 = $idsSql + $zero + (Lavoro '0' 'p1' '2' (U 30)) + "SET @l1 = @n; SET @g0 = 
 $t5 += (Get-Trigger 'CaricaArticoloPadreProduzione') + "`n" + (Lavoro '0' 'p1' '1' (U 31)) + "DROP TRIGGER IF EXISTS CaricaArticoloPadreProduzione;`n"
 $t5 += (Get-Trigger 'ScaricaArticoliDaProduzione') + "`n" + (Get-Trigger 'CaricaArticoliDaProduzione') + "`n" + (Lavoro '@l1' 'p1' '1' 'NULL' '0') + (Lavoro '@l1' 'p1' '2' 'NULL' '0' (& $riga "JSON_OBJECT('ArticoliId', @c4, 'Qnt', 1), JSON_OBJECT('ArticoliId', @c1, 'Qnt', 3.5)"))
 $t5 += "DROP TRIGGER IF EXISTS ScaricaArticoliDaProduzione;`nDROP TRIGGER IF EXISTS CaricaArticoliDaProduzione;`nSELECT CONCAT_WS('|', IF(@g0 = $giac, 'invariato', 'CAMBIATO'), (SELECT COUNT(*) FROM produzione WHERE pArticoliId = @p1), (SELECT Versione FROM produzione WHERE id = @l1)) AS t_trigger;`n"
+# numeri di serie
+function Num([string]$job, [string]$art, [string]$num, [string]$prosegui = '0') { return "CALL ProduzioneSerialeAggiungi($job, @$art, $num, $prosegui, @s);`n" }
+function VSer([string]$job) { return "COALESCE((SELECT GROUP_CONCAT(CONCAT_WS('/', SUBSTRING(v.Codice, 7), v.Seriale, v.Prodotto) ORDER BY v.id SEPARATOR ' ') FROM vproduzione_seriali v WHERE v.ProduzioneId = $job), 'nessuno')" }
+$t6 = $idsSql + $zero + (Lavoro '0' 'p1' '2' (U 50) 'NULL' 'NULL' '@r1') + "SET @l1 = @n; SET @g1 = $giac;`n" + (Num '@l1' 'c1' "' SN1 '") + "SET @s1 = @s;`n" + (Num '@l1' 'c1' "'SN1'") + (Num '@l1' 'c1' "'SN2'") + (Num '@l1' 'c1' "'SN3'") + (Num '@l1' 'c1' "'SN4'") +
+    (Num '@l1' 'c1' "'A|B'") + (Num '@l1' 'c1' "'  '") + (Num '@l1' 'c1' 'NULL') + (Num '@l1' 'c1' "CONCAT('A', CHAR(9), 'B')") + (Num '@l1' 'c1' "REPEAT('x', 101)") + (Num '@l1' 'c4' "'SN9'") + "CALL ProduzioneSerialeAggiungi(@l1, 0, 'SN9', 0, @s);`n" +
+    (Num '@l1' 'p1' "'KIT1'") + (Num '@l1' 'p1' "'KIT2'") + (Num '@l1' 'p1' "'KIT3'") + (Num '2000000000' 'c1' "'SN9'") +
+    "SELECT CONCAT_WS('|', $(VSer '@l1'), IF(@g1 = $giac, 'invariato', 'CAMBIATO'), (SELECT Versione FROM produzione WHERE id = @l1), (SELECT CONCAT_WS('/', NProduzione > 0, Stato, ProdottoCodice, DocumentiId = @d, NDocumento > 0, Cliente <> '') FROM vproduzione_seriali WHERE id = @s1)) AS s_letti;`n" +
+    (Lavoro '0' 'p2' '1' (U 51)) + "SET @l2 = @n;`n" + (Num '@l2' 'c1' "'sn1'") + (Num '@l2' 'c1' "'SN1'" '1') + "SET @s2 = @s;`nCALL ProduzioneSerialeTogli(@s2, @l1, @s);`nSELECT CONCAT_WS('|', $(VSer '@l1'), $(VSer '@l2')) AS s_altrove;`n" +
+    (Lavoro '0' 'p2' '1' (U 52) 'NULL' "JSON_ARRAY(JSON_OBJECT('ArticoliId', @p1, 'Qnt', 1))") + "SET @l3 = @n;`n" + (Num '@l3' 'p1' "'KIT1'") + "SELECT $(VSer '@l3') AS s_ruolo;`n" +
+    "CALL ProduzioneSerialeTogli(@s1, @l1, @s);`nCALL ProduzioneSerialeTogli(@s1, @l1, @s);`nCALL ProduzioneLavoroAnnulla(@l2, 0, 'x', @n);`n" + (Num '@l2' 'c1' "'SN7'") + "CALL ProduzioneSerialeTogli(@s2, @l2, @s);`n" + (Num '@l1' 'c1' "'SN1'") + "SELECT CONCAT_WS('|', $(VSer '@l1'), $(VSer '@l2')) AS s_annullato;`n" +
+    (Lavoro '@l1' 'p1' '2' 'NULL' '0') + "SELECT $(VSer '@l1') AS s_salva;`n" + (Lavoro '@l1' 'p1' '2' 'NULL' '1' "JSON_ARRAY(JSON_OBJECT('ArticoliId', @c4, 'Qnt', 1))") + (Num '@l1' 'c4' "'RAM1'") + "SELECT CONCAT_WS('|', $(VSer '@l1'), (SELECT COUNT(*) FROM produzione_seriali WHERE ProduzioneId = @l1)) AS s_orfani;`n" +
+    "CALL ProduzioneLavoroPronto(@l1, 2, 'x', 1, @n); SET @g1 = $giac;`n" + (Num '@l1' 'c4' "'RAM2'") + "CALL ProduzioneSerialeTogli(@s, @l1, @s);`nSELECT CONCAT_WS('|', $(VSer '@l1'), IF(@g1 = $giac, 'invariato', 'CAMBIATO')) AS s_pronto;`nCALL ProduzioneAnnulla(@l1, 'x', 1, @n);`nSELECT CONCAT_WS('|', $(VSer '@l1'), IS_FREE_LOCK(LEFT(CONCAT('KeepStoreDistintaBase_', DATABASE()), 64))) AS s_fine;`n"
 function Get-DocRows([string]$out) { return @($out -split "`n" | Where-Object { $_ -match "^Produzione\t" }) }
 
 $left = Get-Value (Invoke-Sql "SELECT COUNT(*) + (SELECT COUNT(*) FROM documenti WHERE NoteInterne = 'KSPRL') AS ksval FROM articoli WHERE Codice LIKE 'KSPRL-%';") 'ksval'
@@ -264,6 +284,17 @@ try {
         if (-not $o.Contains('PRODUZIONE_DB_ROUTINE_OK')) { throw 'script di base non applicato al LAB' }
     }
     $state1 = Get-State
+    if (-not $SoloBase) {
+        # database dove il PO ha gia eseguito lo script del passo 1 (1A): il nuovo passa sopra e il ritorno porta alla produzione di base
+        $doc1A = (@(& git -C $root show 'c2651e01:docs/PRODUZIONE_LAVORI_DB_SCRIPTS.md') -join "`n")
+        $o = Invoke-Sql ((Lab-Script $doc1A $tag1A 'forward') + "`n" + (Lab-Script $doc1A $tag1A 'routine')) -Write
+        if (-not $o.Contains('PRODUZIONE_LAVORI_DB_ROUTINE_OK')) { throw 'script 1A non applicato al LAB' }
+        $o = (Invoke-Sql (Lab-Script $doc $tag 'preflight')) + (Invoke-Sql ($fwd + "`n" + $rtn) -Write) + (Invoke-Sql (Lab-Script $doc $tag 'verify'))
+        Check ($o.Contains('PRODUZIONE_LAVORI_DB_PREFLIGHT_OK') -and $o.Contains('PRODUZIONE_LAVORI_DB_ROUTINE_OK') -and $o.Contains('PRODUZIONE_LAVORI_DB_VERIFY_OK')) 'L07 sopra lo script del passo 1 gia eseguito: tutto OK' $o
+        $stato1A = Get-State
+        $o = Invoke-Sql $rbk -Write
+        Check ($o.Contains('PRODUZIONE_LAVORI_DB_ROLLBACK_OK') -and $state1 -eq (Get-State)) 'L08 e da li si torna alla produzione di base' $o
+    }
     $o1 = Invoke-Sql (Get-Script $doc $tag 'forward') -Write -Force; $o2 = Invoke-Sql (Get-Script $doc $tag 'routine') -Write -Force; $o3 = Invoke-Sql ($confSql + (Get-Script $doc $tag 'rollback')) -Write -Force
     $o4 = Invoke-Sql (Lab-Script $doc $tag 'rollback') -Write -Force; $o5 = Invoke-Sql $rtn -Write -Force
     Check ($o1.Contains($stopAcc) -and $o2.Contains($stopAcc) -and $o3.Contains($stopAcc) -and $o4.Contains('KEEPSTORE_STOP_CONFERMA_MANCANTE') -and $o5.Contains($stopPre) -and $state1 -eq (Get-State)) 'L02 database, account, conferma o forward mancanti, in --force: nessuna scrittura'
@@ -272,6 +303,7 @@ try {
     $o = Invoke-Sql ($fwd + "`n" + $rtn) -Write
     Check ($o.Contains('PRODUZIONE_LAVORI_DB_FORWARD_OK') -and $o.Contains('PRODUZIONE_LAVORI_DB_ROUTINE_OK')) 'L04 forward e routine OK' $o
     $s2 = Get-State
+    if (-not $SoloBase) { Check ($s2 -eq $stato1A) 'L09 stesso risultato dai due punti di partenza' ($s2 + "`n" + $stato1A) }
     $o = Invoke-Sql ($fwd + "`n" + $rtn) -Write; $v = Invoke-Sql (Lab-Script $doc $tag 'verify'); $s3 = Get-State
     Check ($o.Contains('PRODUZIONE_LAVORI_DB_ROUTINE_OK') -and $s2 -eq $s3 -and $v.Contains('PRODUZIONE_LAVORI_DB_VERIFY_OK')) 'L05 ripetuti: stesso stato; verify OK' ($s2 + "`n" + $s3)
     $o = Invoke-Sql (Lab-Script $docBase $tagBase 'forward') -Write -Force; $r = Invoke-Sql (Lab-Script $docBase $tagBase 'routine') -Write -Force
@@ -334,6 +366,21 @@ try {
     $o = Invoke-Sql $t5 -Write -Force
     $x = (Get-Value $o 't_trigger') + ' ' + (Get-Errors $o)
     Check ($x -eq 'invariato|1|0 DATABASE_NON_ALLINEATO,DATABASE_NON_ALLINEATO,DATABASE_NON_ALLINEATO') 'R03 trigger del 2010 rimasti: si ferma anche quando le somme tornano' $x
+
+    $o = Invoke-Sql $t6 -Write -Force
+    $kit = 'P1/KIT1/1 P1/KIT2/1'
+    $x = Get-Value $o 's_letti'
+    Check ($x -eq ('C1/SN1/0 C1/SN2/0 C1/SN3/0 ' + $kit + '|invariato|0|1/0/KSPRL-P1/1/1/1')) 'S01 numeri dei componenti e del prodotto, fino ai pezzi previsti; giacenze e versione ferme' $x
+    $x = (Get-Value $o 's_altrove') + ' ; ' + (Get-Value $o 's_ruolo')
+    Check ($x -eq ('C1/SN1/0 C1/SN2/0 C1/SN3/0 ' + $kit + '|C1/SN1/0 ; P1/KIT1/0')) 'S02 gia montato altrove: avvisa e lascia proseguire; un kit montato in un altro prodotto non e un doppione' $x
+    $x = Get-Value $o 's_annullato'
+    Check ($x -eq ('C1/SN2/0 C1/SN3/0 ' + $kit + ' C1/SN1/0|nessuno')) 'S03 il lavoro annullato libera il numero e non si tocca piu' $x
+    $x = (Get-Value $o 's_salva') + ' ; ' + (Get-Value $o 's_orfani')
+    Check ($x -eq ('C1/SN2/0 C1/SN3/0 ' + $kit + ' C1/SN1/0 ; ' + $kit + ' C4/RAM1/0|3')) 'S04 salvare la scheda non tocca i numeri; tolto un componente vanno via i suoi, mai quelli del prodotto' $x
+    $x = (Get-Value $o 's_pronto') + ' ; ' + (Get-Value $o 's_fine')
+    Check ($x -eq ($kit + ' C4/RAM1/0|invariato ; nessuno|1')) 'S05 lavoro pronto: si correggono senza muovere il magazzino' $x
+    $x = Get-Errors $o
+    Check ($x -eq 'SERIALE_DOPPIO,SERIALI_COMPLETI,SERIALE_NON_VALIDO,SERIALE_NON_VALIDO,SERIALE_NON_VALIDO,SERIALE_NON_VALIDO,SERIALE_NON_VALIDO,SERIALE_ARTICOLO_ESTRANEO,SERIALE_ARTICOLO_ESTRANEO,SERIALI_COMPLETI,INESISTENTE,SERIALE_ALTROVE,SERIALE_GIA_TOLTO,SERIALE_GIA_TOLTO,GIA_ANNULLATA,GIA_ANNULLATA') 'S06 ogni rifiuto col suo codice' $x
 
     [void](Invoke-Sql ($idsSql + $zero) -Write)
     $procs = @(foreach ($n in 40, 41) {

@@ -1,6 +1,6 @@
 # GESTIONALE-PRODUZIONE-2A - Produzione completa: lavori, ordini, seriali, fasi (progetto)
 
-**Stato: bozze APPROVATE dal PO il 26/12/2026 («Si, approvo le bozze, parti con il passo 1»). Passo 1 fatto il 26/12/2026 (`GESTIONALE-PRODUZIONE-LAVORI-1A`), non ancora rilasciato.** Livello L.
+**Stato: bozze APPROVATE dal PO il 26/12/2026 («Si, approvo le bozze, parti con il passo 1»). Passi 1 e 2 fatti il 26/12/2026 (`GESTIONALE-PRODUZIONE-LAVORI-1A`, `GESTIONALE-PRODUZIONE-SERIALI-1A`), non ancora rilasciati.** Livello L.
 
 **Richiesta del PO (26/12/2026).** Integrare la «Produzione»; le schermate di prova del 2010 si possono cancellare; deve servire a chi assembla computer, a un atelier di abiti da sposa e ad altre merceologie.
 
@@ -41,7 +41,7 @@ Un solo oggetto, il **lavoro** (una riga di `produzione`), uguale per tutti i se
 
 0. Rilascio di cio che e gia in `master` (condizioni «Prima del prossimo rilascio»).
 1. Lavori, impegno, componenti modificabili, «Da ordini», foglio di lavoro.
-2. Numeri di serie, ricerca del seriale, etichetta, scheda per il cliente.
+2. **FATTO.** Numeri di serie, ricerca del seriale, etichetta, scheda per il cliente. Regole decise: un numero alla volta, salvato subito; mai piu numeri dei pezzi; se il numero e gia in un altro lavoro si chiede; con piu pezzi nello stesso lavoro si avvisa che i numeri restano insieme; «da leggere» solo per gli articoli che nei documenti hanno gia avuto numeri di serie; la scheda non ha costi ne note e porta l'azienda dell'ordine; il numero nuovo e `P<anno>-<lavoro>`, con `-1`, `-2` se i pezzi sono piu di uno.
 3. Fasi, prove con data e ora, campi su misura e abito ordinato al fornitore (sezione «Atelier»).
 4. Taglie e colori.
 5. Componenti da ordinare ai fornitori.
