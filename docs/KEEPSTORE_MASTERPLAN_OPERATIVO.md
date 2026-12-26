@@ -2,7 +2,7 @@
 
 ## GESTIONALE-BLOCCO-ATTESE-1A — 26/12/2026 — GESTIONALE (Clienti e Fornitori: il salvataggio non resta più fermo)
 
-- **Richiesta del PO (26/12):** «Sì, correggila». Livello L; PR [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM); `KeepStoreRepo` `master` `c058b87`, solo `ClientiFornitori.vb`, non rilasciato.
+- **Richiesta del PO (26/12):** «Sì, correggila». Livello L; PR [#1114](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1114); `KeepStoreRepo` `master` `c058b87`, solo `ClientiFornitori.vb`, non rilasciato.
 - **Causa misurata:** se l'attesa di un blocco scade (o MySQL ferma uno stallo) dopo che la prima riga è già partita, MySql.Data 9.7.0 aspetta per sempre. Le letture di una riga sola rispondono. Riprodotto col programma vero su accessi e banche; sulle sedi solo con un altro indice.
 - **Fatto:** `SQL_BUFFER_RESULT` nelle letture col blocco di sedi, banche e accessi: errore subito, niente scritto, si ripreme Salva. Blocchi e righe identici a prima. In più: la scheda nuova prendeva il **codice cliente 1** se il codice successivo non si leggeva; ora non salva.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: codice 1, prova dell'equivalenza dei blocchi, caso delle sedi con l'altro indice. Scartati con prova: rollback non accertato, routine a più righe.
