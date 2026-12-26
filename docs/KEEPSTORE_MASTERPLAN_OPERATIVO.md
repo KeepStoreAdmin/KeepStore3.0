@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PRODUZIONE-2A — 26/12/2026 — DOCS (progetto della Produzione completa)
+
+- **Esito: B (progetto pronto, bozze in attesa del PO). Livello L.** PR [#1110](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1110). Nessun codice, script o dato toccato.
+- **Fatti:** distinta base finita e rilasciata; Produzione di base in `master` `557ef18`, non rilasciata; la maschera del 2010 installata non va usata. Sul LAB l'impegnato supera gli ordini aperti in 52 articoli: il contatore da solo non regge, l'impegno si salva anche sulle righe del lavoro.
+- **ChatGPT (GPT-6.3 Astra, xhigh) eseguita.** Accolti: impegno ricostruibile, copia dei componenti, versione vecchia contro lavori aperti, conto del proprio impegno. Scartati: elenco per azienda (magazzino comune), storico di smontaggio.
+- **Claude (Opus 5.5, xhigh) eseguita.** Accolti: fasi dalle righe di costo senza tabella nuova, data di chiusura separata, un pezzo per lavoro coi seriali, taglie e colori per articolo. Scartato: «da produrre» calcolato dall'impegnato. Gate di certezza: PASS per il progetto.
+- **Limiti:** abitudini dell'atelier da chiedere; programmi concorrenti letti e non provati. [Progetto](decisioni/GESTIONALE-PRODUZIONE-2A.md).
+
 ## GESTIONALE-RESI-1A — 26/12/2026 — GESTIONALE (schermata «Resi»: recessi dal sito e resi al banco)
 
 - **Richiesta del PO (26/12):** «Voglio utilizzare la gestione del reso anche se viene il cliente al banco»; motivi da impostare e personalizzare; «Bozza approvata». Livello L; PR [#1107](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1107); gestionale `KeepStoreRepo` `master` `abb9b231764d236ece2c905b243a87c74de1b28b`, **non rilasciato**. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
