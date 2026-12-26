@@ -98,3 +98,33 @@ Le altre regole restano:
 - la catena di revisione;
 - niente segreti nel repository;
 - niente database vero nelle prove.
+
+## 8. Prossimo rilascio: lista unica (26/12/2026)
+
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `5c0e15c5f0e76b38e65ff61067121db5b6d6f18f`, compilato in Release da una copia pulita (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+
+**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori e ordini, Recensioni, Resi, la «i» sui campi, ricerca e «Scegli colonne».
+
+| N. | Chi | Che cosa | Perche in quest'ordine |
+|---|---|---|---|
+| 1 | PO | Sito: copiare i file di `UTENTI-INVITO-ACCESSO-1A` sui negozi che non li hanno ancora, e i 18 file di `ORDER-WITHDRAWAL-ONLINE-1A` e `-1C`, tutti insieme (elenchi nelle righe del registro) | il tasto «Invia l'invito» e la schermata «Resi» usano il sito |
+| 2 | PO | Prova a mano del programma nuovo (elenco sotto) | dopo la pubblicazione l'aggiornamento arriva a tutte le aziende insieme |
+| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Script dei lavori: [PRODUZIONE_LAVORI_DB_SCRIPTS](PRODUZIONE_LAVORI_DB_SCRIPTS.md) (preflight, forward, routine, verify) | senza, «Elenco Produzioni» del programma nuovo non legge i dati |
+| 4 | **Enzo** | Allineare gli altri database partendo da `taikun` | il programma e uno solo per tutti |
+| 5 | **Enzo** | Copia pulita di `master`, compilazione Release x86 con FastReport 2024.2, versione nuova, pubblicazione | Nessun `.exe` o `.pdb` nei commit |
+| 6 | PO, `taikun` come `ks_taikun`, poi Enzo sugli altri | Voce di menu «Resi»: [GESTIONALE_RESI_MENU_DB_SCRIPTS](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) | prima del rilascio la voce non aprirebbe niente |
+| 7 | PO, quando vuole | Recensioni: accendere `KeepStore.ReviewModeration.Enabled`; taglie e colori: accendere TC per azienda; recesso online: accenderlo dopo il si del legale | interruttori spenti: niente cambia da solo |
+
+**Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`).
+
+**Da NON eseguire adesso:** gli script dell'anagrafica internazionale con blocchi `_1C_` ([UTENTI_INTERNAZIONALI_DB_SCRIPTS](UTENTI_INTERNAZIONALI_DB_SCRIPTS.md)): hanno condizioni proprie e il rilascio non li richiede.
+
+**Prova a mano del PO (passo 2), col programma vero:**
+1. Clienti e Fornitori: le quattro griglie, controllo VIES, stampa ed esportazione dell'elenco; una sede eliminata e ripristinata; un IBAN giusto e uno sbagliato; pagamento, sconto con le date, «Togli agente»; spegnere e riaccendere un accesso; «Invia l'invito» a un cliente di prova con un indirizzo proprio.
+2. Recensioni in Lista articoli: nascondere e ripubblicare, «Apri articolo», Esporta.
+3. Il mouse su una «i» di una maschera qualunque.
+4. Dopo lo script del passo 3: un reso di prova; un lavoro di produzione creato, stampato, aperto col lettore di codici a barre e annullato.
+
+**Pulizia della vecchia Produzione.** Le schermate del 2010 non sono piu nel programma. Restano quattro distinte di prova (GALAXY LE140, SMALL GX2612, ACTIVE C2615, ACTIVE E2625): il PO le toglie, se vuole, da «Distinta Base» con «Elimina»; e definitivo. Le vecchie routine e la tabella dei numeri di serie (`produzione_seriali`) si rifanno al passo 2.
+
+**Ritorno indietro.** Il programma: sezione 3. Lo script dei lavori ha il suo rollback, che si rifiuta se ci sono lavori aperti: prima si chiudono o si annullano.

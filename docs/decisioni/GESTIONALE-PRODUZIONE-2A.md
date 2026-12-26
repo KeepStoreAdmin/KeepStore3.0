@@ -1,6 +1,6 @@
 # GESTIONALE-PRODUZIONE-2A - Produzione completa: lavori, ordini, seriali, fasi (progetto)
 
-**Stato: PROGETTO del 26/12/2026, bozze in attesa del si del PO. Nessun codice, nessuno script.** Livello L.
+**Stato: bozze APPROVATE dal PO il 26/12/2026 («Si, approvo le bozze, parti con il passo 1»). Passo 1 fatto il 26/12/2026 (`GESTIONALE-PRODUZIONE-LAVORI-1A`), non ancora rilasciato.** Livello L.
 
 **Richiesta del PO (26/12/2026).** Integrare la «Produzione»; le schermate di prova del 2010 si possono cancellare; deve servire a chi assembla computer, a un atelier di abiti da sposa e ad altre merceologie.
 
@@ -42,10 +42,25 @@ Un solo oggetto, il **lavoro** (una riga di `produzione`), uguale per tutti i se
 0. Rilascio di cio che e gia in `master` (condizioni «Prima del prossimo rilascio»).
 1. Lavori, impegno, componenti modificabili, «Da ordini», foglio di lavoro.
 2. Numeri di serie, ricerca del seriale, etichetta, scheda per il cliente.
-3. Fasi, prove con data e ora, campi su misura (prima si chiede all'atelier come lavora).
+3. Fasi, prove con data e ora, campi su misura e abito ordinato al fornitore (sezione «Atelier»).
 4. Taglie e colori.
 5. Componenti da ordinare ai fornitori.
 
+## Atelier: abito cucito oppure ordinato al fornitore
+
+Risposta del PO (26/12/2026): il cliente ha entrambe le strade, **cuce** gli abiti e li **ordina al fornitore** con le misure. Ricerca sulle guide di BridalLive, EverywhereBridal e CloudBridal (pagine dei venditori, programmi non provati): il giro comune e ordine speciale con taglia e colore obbligatori, elenco di cio che non e ancora stato ordinato, ordine al fornitore, data di invio e numero di conferma, arrivo previsto, ricevimento, prove e modifiche, saldo prima della consegna.
+
+**Proposta per il passo 3** (opinione, da confermare con le bozze): un solo lavoro con due provenienze, scelte alla creazione.
+
+| | Cucito in casa | Ordinato al fornitore |
+|---|---|---|
+| Componenti | si, impegnati | nessuno |
+| Magazzino | si muove a Pronto | non si muove dal lavoro: lo muove il documento di carico del fornitore, altrimenti l'abito entrerebbe due volte |
+| Dati in piu | fasi di sartoria | fornitore, ordine al fornitore collegato, taglia, colore, misure e modifiche richieste, data di invio, numero di conferma, arrivo previsto e arrivo vero |
+| Poi | prove, consegna | prove e modifiche dopo l'arrivo, consegna |
+
+Tre cose servono in entrambi i casi: la **data della cerimonia** (diversa dalla consegna) con avviso quando l'arrivo previsto e troppo vicino; le **misure con la data in cui sono state prese**, perche cambiano; il **saldo** visibile prima di consegnare. L'ordine al fornitore si fa con il documento che il gestionale ha gia: nessun secondo ciclo acquisti.
+
 ## Limiti
 
-Il sito oggi non vende un prodotto senza giacenza libera: un «ordine web da produrre» non esiste finche il PO non decide una vendita su ordinazione. Confronto con Katana, Odoo, BridalLive, CloudBridal e Danea Easyfatt fatto sulle pagine dei venditori, non provando i programmi. Le distinte di prova del 2009-2010 si cancellano solo con uno script mostrato prima al PO.
+Il sito oggi non vende un prodotto senza giacenza libera: un «ordine web da produrre» non esiste finche il PO non decide una vendita su ordinazione. Confronto con Katana, Odoo, BridalLive, CloudBridal e Danea Easyfatt fatto sulle pagine dei venditori, non provando i programmi. Le quattro distinte di prova del 2009-2010 le elimina il PO da «Distinta Base»: non serve uno script.

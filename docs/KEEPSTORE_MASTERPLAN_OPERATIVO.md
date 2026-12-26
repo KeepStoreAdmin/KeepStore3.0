@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PRODUZIONE-LAVORI-1A — 26/12/2026 — DATABASE + GESTIONALE (Produzione, passo 1)
+
+- **Richiesta del PO (26/12):** «Sì, approvo le bozze, parti con il passo 1». Livello L; PR @@PR@@; gestionale `KeepStoreRepo` `master` `5c0e15c5f0e76b38e65ff61067121db5b6d6f18f`, **non rilasciato**; [script](PRODUZIONE_LAVORI_DB_SCRIPTS.md) da eseguire su `taikun`. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** il lavoro (Da fare, In lavorazione, Pronto) prenota i componenti e muove il magazzino solo a Pronto; componenti modificabili senza toccare la distinta; lavori creati dalle righe degli ordini, con avviso se l'ordine cambia; foglio con codice a barre.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: impegno mai negativo, versione contro due operatori, spedizioni parziali, rollback che si rifiuta con lavori aperti. Gate di certezza: PASS.
+- **Trovato dalle prove:** `documentirighe.importo` è il totale della riga: il prezzo di un pezzo si ottiene dividendo per la quantità (il margine sarebbe uscito gonfiato).
+- **Prove:** script provato sul LAB con sei errori voluti, tutti scoperti; banco 338 su 338 sulla copia pulita; «STANDARD RISPETTATO»; LAB identico alla fine. Nel giro completo due casi sui costi (E4, K5) sono rossi perché la copia di prova non ha lo script dei costi del 24/12: codice non toccato.
+- **Limiti:** magazzino 1; niente taglie e colori né numeri di serie (passi successivi); mai provato con il programma vero su `taikun`.
+
 ## ORDER-WITHDRAWAL-ONLINE-1C — 26/12/2026 — RUNTIME (correzioni al recesso online, sempre spento)
 
 - **Esito A. Livello L, PR [#1115](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1115).** L'e-mail d'ordine portava solo un collegamento: ora contiene per esteso le informazioni sul recesso, in HTML, in testo semplice e nel corpo di ripiego. Il collegamento «Recedere dal contratto qui» esce dal gruppo chiudibile del piede e compare nelle schede dell'elenco ordini, solo per gli ordini fatti dal sito.
