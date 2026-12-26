@@ -467,9 +467,13 @@ Per gli abiti da sposa la data della cerimonia comanda: in elenco le schede si o
 - **Oggetti non ritirati:** nessuna formula «dopo 90 giorni è nostro». Il riparatore non pagato ha diritti previsti dal [codice civile, art. 2756](https://www.brocardi.it/codice-civile/libro-sesto/titolo-iii/capo-ii/sezione-ii/art2756.html), con una procedura.
 - **Da far leggere a un consulente** prima dell'uso: condizioni della ricevuta, garanzia sulla riparazione, preventivo, oggetti non ritirati, tempi di conservazione, consenso agli avvisi. Questo manuale non è un parere legale.
 
-### 12.3 Database (proposta, nessuno script scritto)
+### 12.3 Database
 
 Si riusano le tabelle esistenti. Le aggiunte si fissano fase per fase, con script per `taikun` eseguiti dal PO come `ks_taikun`.
+
+**Fase 1 (script scritto e provato sul LAB il 26/12/2026, da eseguire su `taikun`):** [ASSISTENZA_DB_SCRIPTS](ASSISTENZA_DB_SCRIPTS.md). Quindici colonne in fondo a `schedeinterventoin`, quattro tabelle nuove (pezzi lasciati, modelli, listino per modello, tasti delle condizioni), indici, routine `AssistenzaSalva` che assegna il numero. Rispetto alla proposta qui sotto, verificato sul database e sul codice: il numero della scheda è già `NumIntervento` (`NumUnivoco` è il codice per il sito e non si tocca); `schedatipobenevariante` **non si allarga**, perché il programma di oggi ne passa le colonne per posizione, e il listino per modello sta in una tabella sua; difetto, accessori e condizioni restano a 100 caratteri finché è in uso la maschera di oggi; il codice di sblocco non viene scritto dalla routine nuova finché manca la cifratura approvata.
+
+Proposta per le fasi successive:
 
 | Dove | Che cosa si aggiunge |
 | --- | --- |

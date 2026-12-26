@@ -6,6 +6,8 @@ param(
     [switch]$KeepComments,
     # DB-SCRIPTS-ACCOUNT-GUARD-1A: --force del client (continua dopo un errore), per provare che gli script consegnati non scrivono comunque.
     [switch]$Force,
+    # Prove di due postazioni insieme: questa connessione non aspetta il turno delle altre (di norma il LAB si usa una connessione alla volta).
+    [switch]$NoLabMutex,
     [string]$CredentialFile = (Join-Path $env:APPDATA 'KeepStore\lab-13317-claude.clixml'),
     [string]$MysqlRoot = 'C:\Temp\KeepStoreRegOrderLab-20261025\mysql',
     [string]$Schema = 'keepstore_regorder_lab_20261025',
@@ -49,8 +51,8 @@ $info.EnvironmentVariables['MYSQL_PWD'] = $plain
 $labMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLocalLabSql')
 $labMutexHeld = $false
 try {
-    try { $labMutexHeld = $labMutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $labMutexHeld = $true }
-    if (-not $labMutexHeld) { Write-Output 'LAB_BUSY_TIMEOUT: nessuna esecuzione'; exit 4 }
+    if (-not $NoLabMutex) { try { $labMutexHeld = $labMutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $labMutexHeld = $true } }
+    if (-not $labMutexHeld -and -not $NoLabMutex) { Write-Output 'LAB_BUSY_TIMEOUT: nessuna esecuzione'; exit 4 }
     $process = [Diagnostics.Process]::Start($info)
     # Le letture partono PRIMA di scrivere lo script: con uno script lungo il client riempie il canale dell'output mentre il test sta ancora scrivendo l'input
     # e i due si aspettano per sempre (blocco visto con le prove dei pagamenti, 25 documenti sintetici).
