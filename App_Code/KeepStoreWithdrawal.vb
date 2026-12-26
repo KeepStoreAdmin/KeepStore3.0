@@ -26,13 +26,6 @@ Public Enum WithdrawalOutcome
     LimitReached = 7
 End Enum
 
-Public NotInheritable Class WithdrawalSettings
-    Public Property Active As Boolean
-    Public Property CustomerPaysReturn As Boolean
-    Public Property ReturnAddress As String = String.Empty
-    Public Property Exclusions As String = String.Empty
-End Class
-
 Public NotInheritable Class WithdrawalLine
     Public Property RowId As Integer
     Public Property ArticleId As Integer
@@ -121,7 +114,7 @@ Public NotInheritable Class KeepStoreWithdrawal
     Private Const MaxOpenFormsPerEmailHour As Integer = 5
     Private Const MaxOpenFormsPerCompanyHour As Integer = 60
     Private Const LockWaitSeconds As Integer = 5
-    Private Const WebOrderSql As String = "(d.Ordine_Web = 1 OR d.OrigineOrdine = 'WEB')"
+    Private Const WebOrderSql As String = KeepStoreWithdrawalText.WebOrderSql
     Private Const ReceiptColumns As String = "id, AziendeId, Riferimento, DataTrasmissione, TestoRicevuta, EmailRicevuta, NumeroOrdine, AnnoOrdine, StatoId, RicevutaStato, AvvisoStato, Origine, UtentiId, Segnalazioni"
 
     Private Sub New()
@@ -167,67 +160,23 @@ Public NotInheritable Class KeepStoreWithdrawal
         Try
             Using connection As New MySqlConnection(ConfiguredConnection())
                 connection.Open()
-                Using command As New MySqlCommand("SELECT e.RecessoAttivo, e.RecessoSpeseCliente, e.RecessoIndirizzo, e.RecessoEsclusioni FROM aziende_ecommerce e WHERE e.AziendeId = @companyId " &
-                                                  "AND NOT EXISTS (SELECT 1 FROM recessi r JOIN recessi_righe g ON g.RecessiId = r.id WHERE 1 = 0)", connection)
-                    command.CommandTimeout = 5
-                    command.Parameters.Add("@companyId", MySqlDbType.Int32).Value = companyId
-                    Using reader As MySqlDataReader = command.ExecuteReader(CommandBehavior.SingleRow)
-                        If reader.Read() Then
-                            result.Active = ToInt(reader(0)) = 1
-                            result.CustomerPaysReturn = ToInt(reader(1)) = 1
-                            result.ReturnAddress = Clean(reader(2), 300, True)
-                            result.Exclusions = Clean(reader(3), 4000, True)
-                        End If
-                    End Using
-                End Using
+                Return KeepStoreWithdrawalText.ReadSettings(connection, companyId, 0)
             End Using
         Catch
             Return New WithdrawalSettings()
         End Try
-        Return result
     End Function
 
     ' ---------------------------------------------------------------- testi
 
     ' Accenti scritti cosi perche il file resti in caratteri semplici, qualunque codifica usi chi lo compila.
     Friend Shared Function T(ByVal value As String) As String
-        Return value.Replace("a`", ChrW(224)).Replace("e`", ChrW(232)).Replace("e'", ChrW(233)).Replace("o`", ChrW(242)).Replace("u`", ChrW(249)).Replace("i`", ChrW(236)).Replace("E`", ChrW(200))
+        Return KeepStoreWithdrawalText.T(value)
     End Function
 
     ' Informazioni sul recesso, uguali nelle condizioni di vendita e nella pagina del recesso. Il costo del reso e a carico del cliente solo se l'azienda lo ha scelto.
     Public Shared Function InformationHtml(ByVal settings As WithdrawalSettings, ByVal companyName As String, ByVal address As String, ByVal email As String) As String
-        If settings Is Nothing OrElse Not settings.Active Then Return String.Empty
-        Dim shipTo As String = If(settings.ReturnAddress.Length > 0, settings.ReturnAddress, address)
-        Dim sb As New StringBuilder()
-        P(sb, "Se acquisti come consumatore hai diritto di recedere dal contratto entro 14 giorni, senza indicarne il motivo. Il termine scade dopo 14 giorni dal giorno in cui tu, o una persona da te indicata diversa dal corriere, ricevete i prodotti; se i prodotti dello stesso ordine arrivano separatamente, dal giorno in cui ricevete l'ultimo.")
-        H(sb, "Come recedere")
-        P(sb, "Usa la funzione <<Recedere dal contratto qui>> di questo sito, dal dettaglio dell'ordine o dal fondo di ogni pagina, e premi <<Conferma recesso>>: ricevi subito una conferma con contenuto, data e ora. Puoi recedere anche con una qualsiasi dichiarazione esplicita, per esempio per e-mail o per posta" &
-              If(email.Length > 0, ", scrivendo a " & email, "") & ". Basta inviare la comunicazione prima che scada il termine.")
-        H(sb, "Restituzione dei prodotti")
-        P(sb, "Rispedisci o consegna i prodotti senza ritardo e comunque entro 14 giorni dal giorno in cui ci hai comunicato il recesso" & If(shipTo.Length > 0, ", a questo indirizzo: " & OneLine(shipTo), "") & ". " &
-              If(settings.CustomerPaysReturn, "Il costo diretto della restituzione e` a tuo carico.", "Il costo della restituzione e` a nostro carico."))
-        P(sb, "Rispondi solo della diminuzione di valore dei prodotti dovuta a un uso diverso da quello necessario per stabilirne natura, caratteristiche e funzionamento.")
-        H(sb, "Rimborso")
-        P(sb, "Ti rimborsiamo tutti i pagamenti ricevuti, comprese le spese di consegna standard, senza ritardo e comunque entro 14 giorni dal giorno in cui siamo informati del recesso, con lo stesso mezzo di pagamento usato per l'ordine, salvo diverso accordo e senza costi per te. Non sono rimborsati i costi aggiuntivi di una consegna diversa da quella standard. Possiamo trattenere il rimborso finche' non riceviamo i prodotti o la prova che li hai rispediti, se precedente.")
-        H(sb, "Quando il recesso non si applica")
-        P(sb, "Il recesso e` escluso nei casi previsti dall'articolo 59 del Codice del consumo, per esempio per i prodotti su misura o personalizzati, per quelli che rischiano di deteriorarsi e per i prodotti sigillati che non si prestano a essere restituiti per motivi igienici, se aperti dopo la consegna.")
-        If settings.Exclusions.Length > 0 Then P(sb, settings.Exclusions)
-        H(sb, "Modulo tipo di recesso")
-        P(sb, "Se preferisci scriverci, puoi copiare questo testo: Destinatario: " & companyName & If(address.Length > 0, ", " & OneLine(address), "") & If(email.Length > 0, ", " & email, "") &
-              ". Con la presente io notifico il recesso dal mio contratto di vendita dei seguenti prodotti: ... Ordinati il ... e ricevuti il ... Nome del consumatore: ... Indirizzo del consumatore: ... Firma (solo se il modulo e` su carta) e data: ...")
-        Return sb.ToString()
-    End Function
-
-    Private Shared Sub P(ByVal sb As StringBuilder, ByVal value As String)
-        sb.Append("<p>").Append(HttpUtility.HtmlEncode(T(value).Replace("<<", ChrW(171)).Replace(">>", ChrW(187))).Replace(vbLf, "<br />")).Append("</p>")
-    End Sub
-
-    Private Shared Sub H(ByVal sb As StringBuilder, ByVal value As String)
-        sb.Append("<h3 class=""ks-withdrawal__info-title"">").Append(HttpUtility.HtmlEncode(T(value))).Append("</h3>")
-    End Sub
-
-    Private Shared Function OneLine(ByVal value As String) As String
-        Return value.Replace(vbCr, "").Replace(vbLf, ", ")
+        Return KeepStoreWithdrawalText.Html(KeepStoreWithdrawalText.Sections(settings, companyName, address, email, String.Empty), "ks-withdrawal__info-title")
     End Function
 
     ' Testo unico senza a capo strani: si salva, si mostra e si spedisce sempre codificato.
@@ -252,9 +201,7 @@ Public NotInheritable Class KeepStoreWithdrawal
     ' Indirizzo operativo dell'azienda, su due righe; vuoto se manca. Usato quando il negozio non ha scritto un indirizzo apposito per i resi.
     Public Shared Function AddressOfCompany(ByVal tenant As StorefrontSeoTenantIdentity) As String
         If tenant Is Nothing OrElse tenant.LegalProfile Is Nothing OrElse tenant.LegalProfile.CompanyId <> tenant.CompanyId Then Return String.Empty
-        Dim city As String = (tenant.LegalProfile.OperationalPostalCode & " " & tenant.LegalProfile.OperationalCity).Trim()
-        If tenant.LegalProfile.OperationalProvince.Length > 0 Then city = (city & " (" & tenant.LegalProfile.OperationalProvince & ")").Trim()
-        Return (tenant.LegalProfile.OperationalAddress & vbLf & city).Trim()
+        Return KeepStoreWithdrawalText.AddressLines(tenant.LegalProfile.OperationalAddress, tenant.LegalProfile.OperationalPostalCode, tenant.LegalProfile.OperationalCity, tenant.LegalProfile.OperationalProvince)
     End Function
 
     Public Shared Function IsEmail(ByVal value As String) As Boolean
@@ -294,6 +241,22 @@ Public NotInheritable Class KeepStoreWithdrawal
             End Using
         End Using
         Return orders
+    End Function
+
+    ' Tutti gli ordini del cliente fatti dal sito, di ogni anno: decidono in quali schede dell'elenco ordini compare il recesso.
+    Public Shared Function LoadWebOrderIds(ByVal connection As MySqlConnection, ByVal identity As OrderStorefrontIdentity) As HashSet(Of Integer)
+        Dim ids As New HashSet(Of Integer)()
+        If identity Is Nothing OrElse Not OrderStorefrontContext.VerifyAccount(connection, Nothing, identity) Then Return ids
+        Using command As New MySqlCommand(HeaderSql("AND " & WebOrderSql), connection)
+            command.CommandTimeout = 5
+            AddOwner(command, identity)
+            Using reader As MySqlDataReader = command.ExecuteReader()
+                While reader.Read()
+                    ids.Add(reader.GetInt32(0))
+                End While
+            End Using
+        End Using
+        Return ids
     End Function
 
     ' L'ordine del cliente con le quantita che puo ancora restituire. Nothing = non esiste, non e suo o non e un ordine del sito.

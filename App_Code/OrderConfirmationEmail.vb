@@ -59,7 +59,8 @@ Public NotInheritable Class OrderConfirmationEmail
         Public Property Pec As String
         Public Property Sdi As String
         Public Property AdministrativeRecipient As String
-        Public Property OnlineWithdrawal As Boolean
+        Public Property WithdrawalAddress As String = String.Empty
+        Public Property WithdrawalInfo As List(Of WithdrawalSection)
     End Class
 
     ' Compone la conferma senza leggere sessione o richiesta. Lancia in caso di rifiuto; fase e codice restano al chiamante per il registro.
@@ -313,6 +314,9 @@ Public NotInheritable Class OrderConfirmationEmail
                            "<tr><td colspan=2></td><td colspan=2 bgcolor=whitesmoke align=right><b>Totale:</td><td bgcolor=whitesmoke nowrap align=right><b>" & Totale & "</td></tr>" &
                            "</table>"
 
+            ' ORDER-WITHDRAWAL-ONLINE-1C: informazioni sul recesso per esteso, anche se poi si usa il corpo di ripiego. Un errore qui non ferma la conferma.
+            emailBrand.WithdrawalInfo = LoadWithdrawalInfo(conn, receiptAziendaId, id, documento, emailBrand)
+
             Dim legacySubject As String = "Conferma " & documento & " dal sito " & emailBrand.CompanyName
             Dim legacyBody As String = "<font face=arial size=2 color=black>Gentile " & recipientName & "," &
                                        "<br>La ringraziamo per aver preferito " & emailBrand.CompanyName & ", abbiamo ricevuto la sua richiesta di " & documento & ",<br>Le riportiamo di seguito l'elenco completo dei prodotti scelti e le condizioni commerciali.</font>" &
@@ -365,8 +369,8 @@ Public NotInheritable Class OrderConfirmationEmail
                 .CorrelationId = "order-" & id.ToString(CultureInfo.InvariantCulture) & "-" & Guid.NewGuid().ToString("N"),
                 .Classification = TenantEmailMessageClassifications.OrderConfirmation,
                 .Subject = legacySubject,
-                .HtmlBody = legacyBody,
-                .PlainTextBody = "Conferma " & documento & " n. " & numeroDocumento
+                .HtmlBody = legacyBody & WithdrawalFallbackHtml(emailBrand.WithdrawalInfo),
+                .PlainTextBody = "Conferma " & documento & " n. " & numeroDocumento & WithdrawalFallbackText(emailBrand.WithdrawalInfo)
             }
             emailRequest.ToRecipients.Add(New TenantEmailRecipient() With {.Address = recipientEmail, .DisplayName = recipientName})
 
@@ -383,6 +387,29 @@ Public NotInheritable Class OrderConfirmationEmail
                 connDestAlt.Dispose()
             End If
         End Try
+    End Function
+
+    ' Vuoto se la funzione e spenta, se il documento non e un ordine del sito o se la lettura non riesce.
+    Private Shared Function LoadWithdrawalInfo(ByVal conn As MySqlConnection, ByVal aziendaId As Integer, ByVal documentId As Integer,
+                                               ByVal documento As String, ByVal brand As OrderEmailBrandData) As List(Of WithdrawalSection)
+        Try
+            If documento.Contains("Preventivo") Then Return New List(Of WithdrawalSection)()
+            Dim pageUrl As String = BuildSiteUrl("recesso.aspx?ordine=" & documentId.ToString(CultureInfo.InvariantCulture), brand.SiteUrl)
+            Return KeepStoreWithdrawalText.Sections(KeepStoreWithdrawalText.ReadSettings(conn, aziendaId, documentId), brand.CompanyName, brand.WithdrawalAddress, brand.SupportEmail, pageUrl)
+        Catch
+            KeepStoreLog.Info("ordine-email", "result=withdrawal-info-missing phase=message-build", HttpContext.Current)
+            Return New List(Of WithdrawalSection)()
+        End Try
+    End Function
+
+    Public Shared Function WithdrawalFallbackHtml(ByVal sections As List(Of WithdrawalSection)) As String
+        If sections Is Nothing OrElse sections.Count = 0 Then Return String.Empty
+        Return "<div style=""font-family:arial;font-size:10pt;color:black;""><h2>Diritto di recesso</h2>" & KeepStoreWithdrawalText.Html(sections, "") & "</div>"
+    End Function
+
+    Public Shared Function WithdrawalFallbackText(ByVal sections As List(Of WithdrawalSection)) As String
+        If sections Is Nothing OrElse sections.Count = 0 Then Return String.Empty
+        Return vbCrLf & vbCrLf & "Diritto di recesso" & vbCrLf & KeepStoreWithdrawalText.PlainText(sections)
     End Function
 
     Public Shared Function ValidateOrderEmailContext(ByVal tenantCompanyId As Integer,
@@ -465,9 +492,12 @@ Public NotInheritable Class OrderConfirmationEmail
                 model.BodyLines.Add("Questo documento e un preventivo online e non costituisce impegno d'ordine.")
             End If
 
-            If emailBrand IsNot Nothing AndAlso emailBrand.OnlineWithdrawal AndAlso Not documento.Contains("Preventivo") Then
-                Dim withdrawalUrl As String = BuildSiteUrl("recesso.aspx", emailBrand.SiteUrl)
-                If Not String.IsNullOrWhiteSpace(withdrawalUrl) Then model.BodyLines.Add("Per recedere dal contratto apri questa pagina: " & withdrawalUrl)
+            If emailBrand IsNot Nothing AndAlso emailBrand.WithdrawalInfo IsNot Nothing AndAlso emailBrand.WithdrawalInfo.Count > 0 Then
+                model.TermsTitle = "Diritto di recesso"
+                model.TermsHtml = KeepStoreWithdrawalText.Html(emailBrand.WithdrawalInfo, "")
+                model.TermsPlainText = KeepStoreWithdrawalText.PlainText(emailBrand.WithdrawalInfo)
+                Dim withdrawalUrl As String = BuildSiteUrl("recesso.aspx?ordine=" & idDocumento.ToString(CultureInfo.InvariantCulture), emailBrand.SiteUrl)
+                If Not String.IsNullOrWhiteSpace(withdrawalUrl) Then model.BodyLines.Add("Le informazioni sul diritto di recesso sono in fondo a questa e-mail. Per recedere dal contratto apri questa pagina: " & withdrawalUrl)
             End If
 
             If Not String.IsNullOrWhiteSpace(descrizioneCoupon) Then
@@ -678,6 +708,7 @@ Public NotInheritable Class OrderConfirmationEmail
                         data.Beneficiary = data.CompanyName
                         data.AddressLine = DbText(reader, "Indirizzo")
                         data.CityLine = JoinNonEmpty(" ", DbText(reader, "Cap"), DbText(reader, "Citta"), DbText(reader, "Provincia"))
+                        data.WithdrawalAddress = KeepStoreWithdrawalText.AddressLines(DbText(reader, "Indirizzo"), DbText(reader, "Cap"), DbText(reader, "Citta"), DbText(reader, "Provincia"))
                         data.VatNumber = DbText(reader, "Piva")
                         data.FiscalCode = DbText(reader, "CodiceFiscale")
                         data.Pec = DbText(reader, "email_pec")
@@ -687,16 +718,6 @@ Public NotInheritable Class OrderConfirmationEmail
                 End Using
             End Using
         Catch
-        End Try
-
-        ' ORDER-WITHDRAWAL-ONLINE-1A: lettura a parte, cosi un database senza la colonna lascia l'e-mail com'era.
-        Try
-            Using cmd As New MySqlCommand("SELECT RecessoAttivo FROM aziende_ecommerce WHERE AziendeId=?id", conn)
-                cmd.Parameters.AddWithValue("?id", aziendaId)
-                data.OnlineWithdrawal = Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) = 1
-            End Using
-        Catch
-            data.OnlineWithdrawal = False
         End Try
 
         Return data

@@ -34,6 +34,34 @@ function Press($b, [string]$sel) { Invoke-KsClick $b $sel; Start-Sleep -Millisec
 function Shot($b, [string]$n) { if ($ShotDir) { Save-KsScreenshot $b (Join-Path $ShotDir ($n + '.png')) -FullPage } }
 function Overflow($b) { return (Js $b 'document.documentElement.scrollWidth - document.documentElement.clientWidth') }
 $m = '#MainContent_'
+# Il collegamento del piede si vede senza aprire nessun gruppo, si tocca bene e non e coperto da un gruppo chiuso.
+function FooterLink($b) { return (Js $b "(function(){var a=document.querySelectorAll('footer a[href=\""recesso.aspx\""]');if(a.length!=1)return 'n'+a.length;var r=a[0].getBoundingClientRect();return (a[0].offsetParent&&r.width>40&&r.height>=43.5&&r.right<=document.documentElement.clientWidth&&!a[0].closest('.tf-collapse-content'))?'ok':'no '+r.width+'x'+r.height})()") }
+# Conferma d'ordine composta davvero dal sito LAB sull'ordine di PROVA: nessun invio.
+$probePath = Join-Path $SitePath 'ks_withdrawal_mail_probe.aspx'
+$probe = @'
+<%@ Page Language="VB" %>
+<%@ Import Namespace="MySql.Data.MySqlClient" %>
+<script runat="server">
+Protected Sub Page_Load(sender As Object, e As EventArgs)
+    If Not Request.IsLocal Then Response.StatusCode = 404 : Response.End()
+    Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+        conn.Open()
+        Dim identity As New OrderStorefrontIdentity With {.DatabaseScopeKey = StorefrontSeoTenantContext.ConfiguredDatabaseScopeKey(), .CompanyId = 1, .LoginId = 2154, .UtentiId = 5630}
+        Dim inputs As New OrderConfirmationEmailInputs With {.IvaTipo = 2, .FromDocument = True, .NoteText = "", .LegacyNoteHtml = ""}
+        Dim phase As String = "", code As String = ""
+        Dim mail As TenantEmailDeliveryRequest = OrderConfirmationEmail.Build(conn, CInt(Request.QueryString("d")), Request.QueryString("t"), 1, String.Empty, identity, inputs, phase, code)
+        Response.ContentType = "text/plain"
+        Response.Write("PESO>>" & Encoding.UTF8.GetByteCount(mail.HtmlBody) & "<<PESO HTML>>" & mail.HtmlBody & "<<HTML TEXT>>" & mail.PlainTextBody & "<<TEXT")
+    End Using
+End Sub
+</script>
+'@
+$templatePath = Join-Path $SitePath 'App_Code\KeepStoreEmailTemplate.vb'; $templateBytes = [IO.File]::ReadAllBytes($templatePath)
+function Get-Mail([string]$type) {
+    $r = Invoke-Http ('/ks_withdrawal_mail_probe.aspx?d=' + $order + '&t=' + $type) (Join-Path $tmp 'probe.txt')
+    if ($r.Status -ne 200 -or -not $r.Body.Contains('<<TEXT')) { throw ('PROBE ' + $r.Status + ' ' + $r.Body.Substring(0, [Math]::Min(300, $r.Body.Length))) }
+    return @([regex]::Match($r.Body, '(?s)HTML>>(.*)<<HTML').Groups[1].Value, [regex]::Match($r.Body, '(?s)TEXT>>(.*)<<TEXT').Groups[1].Value, [regex]::Match($r.Body, 'PESO>>(\d+)').Groups[1].Value)
+}
 $installed = $false; $panel = $false; $b = $null; $mailOff = ''
 try {
     # posta del LAB spenta per la durata della prova: nessuna e-mail vera, e il caso "posta ferma" e certo
@@ -48,6 +76,8 @@ try {
     Go $b '/recesso.aspx'; $t = Text $b
     Check ($t -match 'scrivi al negozio' -and $t -notmatch 'Conferma recesso' -and (Js $b "!!document.querySelector('footer a[href^=recesso]')") -eq 'false') 'spento e database senza tabelle: solo il contatto, nessuna voce nel piede'
     Go $b '/condizioni-vendita.aspx'; Check ((Js $b "!!document.querySelector('#MainContent_phWithdrawal, .ks-withdrawal__heading')") -eq 'false') 'spento: condizioni come prima'
+    [IO.File]::WriteAllText($probePath, $probe, $utf8)
+    $off = Get-Mail 'Ordine'; Check ($off[0] -notmatch 'recesso' -and $off[1] -notmatch 'recesso') 'spento: e-mail d''ordine senza recesso'
 
     if ((PanelColumns) -eq '5') {
         $panel = $true
@@ -65,6 +95,28 @@ try {
     Check ($t -match 'Accedi e scegli' -and (Js $b "!!document.querySelector('footer a[href=\""recesso.aspx\""]')") -eq 'true') 'acceso: scelta fra accesso e modulo, voce nel piede'
     Shot $b '01-scelta'
     Go $b '/condizioni-vendita.aspx'; $t = (Js $b "document.querySelector('.tf-privacy').innerText"); Check ($t -match '14 giorni' -and $t -match 'a tuo carico' -and (Js $b "!!document.querySelector('.tf-privacy a[href=\""recesso.aspx\""]')") -eq 'true') 'condizioni: informazioni e pulsante'
+
+    foreach ($w in 360, 390, 767, 1366) {
+        $null = Invoke-KsCdp $b 'Emulation.setDeviceMetricsOverride' @{ width = $w; height = 844; deviceScaleFactor = 1; mobile = ($w -lt 700) }; Start-Sleep -Milliseconds 400
+        $f = FooterLink $b; Check ($f -eq 'ok') ('piede a ' + $w + ': sempre visibile e toccabile (' + $f + ')')
+        if ($w -eq 390 -and $ShotDir) { $null = Js $b "document.querySelector('footer a[href^=recesso]').scrollIntoView({behavior:'instant',block:'center'});1"; Start-Sleep -Milliseconds 500; Save-KsScreenshot $b (Join-Path $ShotDir '10-piede.png') }
+    }
+    $null = Invoke-KsCdp $b 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 2; mobile = $true }
+
+    # e-mail d'ordine
+    $on = Get-Mail 'Ordine'; $url = 'recesso.aspx?ordine=' + $order
+    Check ($on[0].Contains($url) -and $on[0].Contains('entro 14 giorni') -and $on[0].Contains('a tuo carico') -and $on[0].Contains('Modulo tipo di recesso')) 'e-mail: informazioni complete e collegamento all''ordine'
+    Check ($on[1].Contains($url) -and $on[1].Contains('a tuo carico') -and $on[1].Contains('Modulo tipo di recesso')) 'e-mail solo testo: informazioni complete'
+    Check ([int]$on[2] -lt 90000) ('peso dell''e-mail: ' + $on[2] + ' byte, prima ' + $off[2])
+    $quote = Get-Mail 'Preventivo'; Check ($quote[0] -notmatch 'Modulo tipo' -and $quote[1] -notmatch 'Modulo tipo') 'preventivo: nessuna informazione di recesso'
+    if ($ShotDir) { [IO.File]::WriteAllText((Join-Path $ShotDir 'email.html'), $on[0], $utf8) }
+    $broken = $utf8.GetString($templateBytes); $mark = 'Public Shared Function Render(ByVal model As KeepStoreEmailMessageModel) As KeepStoreEmailRenderResult'
+    if (-not $broken.Contains($mark)) { throw 'resa non trovata' }
+    try {
+        [IO.File]::WriteAllBytes($templatePath, $utf8.GetBytes($broken.Replace($mark, $mark + "`r`n        If model IsNot Nothing Then Throw New InvalidOperationException()")))
+        $fall = Get-Mail 'Ordine'
+    } finally { [IO.File]::WriteAllBytes($templatePath, $templateBytes) }
+    Check ($fall[0] -match 'La ringraziamo per aver preferito' -and $fall[0].Contains('Modulo tipo di recesso') -and $fall[1].Contains('Modulo tipo di recesso') -and $fall[1].Contains($url)) 'resa dell''e-mail fallita: il ripiego conserva le informazioni'
 
     # senza accesso
     Go $b '/recesso.aspx'; Press $b ($m + 'btnOpenForm'); Press $b ($m + 'btnContinue')
@@ -88,6 +140,13 @@ try {
     Check ((Js $b 'location.pathname + location.search') -match ('recesso\.aspx\?ordine=' + $order) -and (Text $b) -match 'Passo 1 di 2') 'dopo l''accesso torna al suo ordine'
     Go $b ('/documentidettaglio.aspx?id=' + $order); Check ((Js $b "(document.querySelector('.ks-withdrawal-card')||{}).innerText||''") -match 'Recedere dal contratto qui') 'dettaglio ordine: riquadro con il pulsante'
     $null = Js $b "(document.querySelector('.ks-withdrawal-card')||document.body).scrollIntoView({behavior:'instant',block:'center'});1"; Start-Sleep -Milliseconds 600; if ($ShotDir) { Save-KsScreenshot $b (Join-Path $ShotDir '03-dettaglio.png') }
+    Go $b '/documenti.aspx'
+    Check ((Js $b "[].filter.call(document.querySelectorAll('.ks-doc-card__withdraw'),function(a){return a.getAttribute('href')=='recesso.aspx?ordine=$order'&&a.offsetHeight>=44&&a.innerText.indexOf('Recedere dal contratto qui')==0}).length") -eq '1') 'elenco ordini: collegamento sulla scheda dell''ordine'
+    $shown = @((Js $b "[].map.call(document.querySelectorAll('.ks-doc-card__withdraw'),function(a){return a.getAttribute('href').split('=')[1]}).join(',')") -split ',' | Where-Object { $_ -match '^\d+$' })
+    $cards = [int](Js $b "document.querySelectorAll('.ks-doc-card').length")
+    $web = [int](Get-Scalar ("SELECT COUNT(*) AS ksval FROM documenti d WHERE d.id IN (" + ($shown -join ',') + ") AND d.TipoDocumentiId = 4 AND d.AziendeId = 1 AND (d.Ordine_Web = 1 OR d.OrigineOrdine = 'WEB');"))
+    Check ($shown.Count -gt 0 -and $web -eq $shown.Count -and (Overflow $b) -le 0) ('elenco ordini: ' + $shown.Count + ' collegamenti su ' + $cards + ' schede, tutti ordini del sito')
+    if ($ShotDir) { $null = Js $b "document.querySelector('.ks-doc-card__withdraw').scrollIntoView({behavior:'instant',block:'center'});1"; Start-Sleep -Milliseconds 500; Save-KsScreenshot $b (Join-Path $ShotDir '11-elenco.png') }
     if ($foreign) { Go $b ('/recesso.aspx?ordine=' + $foreign); Check ((Text $b) -match 'Non troviamo questo ordine' -and (Js $b "!!document.querySelector('.ks-withdrawal__lines select')") -eq 'false') 'ordine di un altro cliente: niente dati' }
     Go $b ('/recesso.aspx?ordine=' + $order); Shot $b '04-prodotti'
     Press $b ($m + 'btnContinue'); Check ((Text $b) -match 'Scegli almeno un prodotto') 'nessun pezzo scelto: lo dice'
@@ -117,6 +176,7 @@ try {
 } catch { $e2e.Add('errore'); Write-Host ('  FAIL ' + $_.Exception.Message + ' ' + $_.ScriptStackTrace); if ($b) { try { Write-Host (Text $b).Substring(0, 300) } catch { } } }
 finally {
     if ($b) { Stop-KsBrowser $b }
+    [IO.File]::Delete($probePath)
     if ($installed) {
         $o = Invoke-Sql ("DELETE FROM recessi_righe; DELETE FROM recessi;`nSET @KeepStoreConfirmRecessoRollback = 1;`n" + (Script-Text 'rollback')) -Write
         Check (($o -join "`n") -match 'RECESSO_ROLLBACK_OK') 'LAB rimesso com''era'

@@ -14,7 +14,7 @@ $fails = New-Object 'System.Collections.Generic.List[string]'
 function Check([bool]$ok, [string]$name) { if ($ok) { Write-Host ('  ok   ' + $name) } else { Write-Host ('  FAIL ' + $name); $fails.Add($name) } }
 $dll = Join-Path $root 'Bin\MySql.Data.dll'
 $docPath = Join-Path $root 'docs\RECESSO_DB_SCRIPTS.md'
-$sources = @('KeepStoreWithdrawal.vb', 'KeepStoreWithdrawalEmail.vb', 'KeepStoreSiteSettings.vb', 'OrderStorefrontContext.vb', 'KeepStoreEmailTemplate.vb', 'TenantEmailTransportContracts.vb', 'StorefrontCanonicalHostPolicy.vb')
+$sources = @('KeepStoreWithdrawal.vb', 'KeepStoreWithdrawalText.vb', 'KeepStoreWithdrawalEmail.vb', 'KeepStoreSiteSettings.vb', 'OrderStorefrontContext.vb', 'KeepStoreEmailTemplate.vb', 'TenantEmailTransportContracts.vb', 'StorefrontCanonicalHostPolicy.vb')
 foreach ($p in @($sources | ForEach-Object { Join-Path $root ('App_Code\' + $_) }) + @($docPath, $dll)) { if (-not (Test-Path -LiteralPath $p)) { Write-Host ('RECESSO FAIL: assente ' + (Split-Path -Leaf $p)); exit 1 } }
 $doc = [IO.File]::ReadAllText($docPath, $utf8) -replace "`r`n", "`n"
 $class = [IO.File]::ReadAllText((Join-Path $root 'App_Code\KeepStoreWithdrawal.vb'), $utf8)
@@ -235,6 +235,25 @@ Module Harness
         Dim html As String = KeepStoreWithdrawal.InformationHtml(info, "Uno", "Via Roma 1" & vbLf & "80100 Napoli", "info@uno.test")
         info.CustomerPaysReturn = False
         Say("informazioni: costo secondo la scelta, testo innocuo, spento = vuoto", html.Contains("14 giorni") AndAlso html.Contains("a tuo carico") AndAlso Not html.Contains("<i>x") AndAlso KeepStoreWithdrawal.InformationHtml(info, "Uno", "", "").Contains("a nostro carico") AndAlso KeepStoreWithdrawal.InformationHtml(New WithdrawalSettings(), "Uno", "", "") = "")
+        ' e-mail d'ordine: stessi testi del sito, in HTML e in testo semplice
+        info.Exclusions = "<i>x</i> & y" & vbCrLf & "seconda riga"
+        Dim address As String = KeepStoreWithdrawalText.AddressLines("Via Roma 1", "80100", "Napoli", "NA")
+        Dim same As List(Of WithdrawalSection) = KeepStoreWithdrawalText.Sections(info, "Uno", address, "info@uno.test", "")
+        Dim terms As List(Of WithdrawalSection) = KeepStoreWithdrawalText.Sections(info, "Uno", address, "info@uno.test", "https://uno.test/recesso.aspx?ordine=7")
+        Say("sito ed e-mail: stessi testi, cambia solo l'indirizzo della pagina", KeepStoreWithdrawalText.Html(same, "ks-withdrawal__info-title") = KeepStoreWithdrawal.InformationHtml(info, "Uno", address, "info@uno.test") AndAlso KeepStoreWithdrawalText.Html(terms, "").Replace(" (https://uno.test/recesso.aspx?ordine=7)", "") = KeepStoreWithdrawalText.Html(same, ""))
+        Dim model As New KeepStoreEmailMessageModel() With {.LegalText = "legale"}
+        Dim plainMail As KeepStoreEmailRenderResult = KeepStoreEmailRenderer.Render(model)
+        model.TermsTitle = "Diritto di recesso" : model.TermsHtml = KeepStoreWithdrawalText.Html(terms, "") : model.TermsPlainText = KeepStoreWithdrawalText.PlainText(terms)
+        Dim after As KeepStoreEmailRenderResult = KeepStoreEmailRenderer.Render(model)
+        Dim address1 As String = "Via Roma 1, 80100 Napoli (NA)"
+        Say("e-mail HTML: tutte le sezioni, esclusioni codificate su due righe", after.HtmlBody.Contains("&lt;i&gt;x&lt;/i&gt; &amp; y<br />seconda riga") AndAlso after.HtmlBody.Contains("Modulo tipo di recesso") AndAlso after.HtmlBody.Contains("a nostro carico") AndAlso after.HtmlBody.Contains(address1) AndAlso after.HtmlBody.IndexOf("Diritto di recesso") > after.HtmlBody.IndexOf("legale"))
+        Say("e-mail testo: tutte le sezioni leggibili", after.PlainTextBody.Contains("<i>x</i> & y" & vbCrLf & "seconda riga") AndAlso after.PlainTextBody.Contains("Modulo tipo di recesso") AndAlso after.PlainTextBody.Contains(address1) AndAlso after.PlainTextBody.Contains("ricevete l'ultimo") AndAlso Not after.PlainTextBody.Contains("<p>"))
+        Say("senza condizioni l'e-mail resta com'era", Not plainMail.HtmlBody.Contains("recesso") AndAlso Not plainMail.PlainTextBody.Contains("recesso") AndAlso after.HtmlBody.Contains(model.TermsHtml) AndAlso KeepStoreWithdrawalText.Sections(New WithdrawalSettings(), "Uno", "", "", "x").Count = 0)
+        Using c As MySqlConnection = KeepStoreWithdrawal.OpenConfigured()
+            Dim ids As HashSet(Of Integer) = KeepStoreWithdrawal.LoadWebOrderIds(c, one)
+            Say("elenco: solo gli ordini del sito di quel cliente e di quell'azienda", ids.SetEquals(New Integer() {1001, 1005, 1006}))
+            Say("e-mail: accesa solo per un ordine del sito della sua azienda", KeepStoreWithdrawalText.ReadSettings(c, 1, 1001).Active AndAlso Not KeepStoreWithdrawalText.ReadSettings(c, 1, 1004).Active AndAlso Not KeepStoreWithdrawalText.ReadSettings(c, 1, 1007).Active AndAlso Not KeepStoreWithdrawalText.ReadSettings(c, 1, 1003).Active AndAlso Not KeepStoreWithdrawalText.ReadSettings(c, 2, 1003).Active)
+        End Using
         Return 0
     End Function
     Function Bad(c As MySqlConnection, one As OrderStorefrontIdentity, name As String, email As String) As Boolean
@@ -256,10 +275,10 @@ foreach ($l in $libs) {
     if ($k) { $redirects += '<dependentAssembly><assemblyIdentity name="' + $n.Name + '" publicKeyToken="' + $k + '" culture="neutral" /><bindingRedirect oldVersion="0.0.0.0-65535.65535.65535.65535" newVersion="' + $n.Version + '" /></dependentAssembly>' }
 }
 $redirects += '</assemblyBinding></runtime>'
-function Build-Class([string]$text, [string]$name) {
+function Build-Class([string]$text, [string]$name, [string]$otherName = '', [string]$otherText = '') {
     $d = Join-Path $work $name; [void](New-Item -ItemType Directory -Path $d)
     $files = @()
-    foreach ($s in $sources) { $f = Join-Path $d $s; $files += $f; [IO.File]::WriteAllText($f, $(if ($s -eq 'KeepStoreWithdrawal.vb') { $text } else { [IO.File]::ReadAllText((Join-Path $root ('App_Code\' + $s)), $utf8) }), (New-Object Text.UTF8Encoding($true))) }
+    foreach ($s in $sources) { $f = Join-Path $d $s; $files += $f; [IO.File]::WriteAllText($f, $(if ($s -eq 'KeepStoreWithdrawal.vb') { $text } elseif ($s -eq $otherName) { $otherText } else { [IO.File]::ReadAllText((Join-Path $root ('App_Code\' + $s)), $utf8) }), (New-Object Text.UTF8Encoding($true))) }
     foreach ($p in @(@('contracts.vb', $contracts), @('h.vb', $harness))) { $f = Join-Path $d $p[0]; $files += $f; [IO.File]::WriteAllText($f, $p[1], (New-Object Text.UTF8Encoding($true))) }
     foreach ($l in $libs) { Copy-Item -LiteralPath $l.FullName -Destination $d }
     $exe = Join-Path $d 'h.exe'
@@ -322,7 +341,7 @@ try {
     [void](Invoke-PrivateSql "UPDATE recessi_motivi SET AbilitatoSito = 0 WHERE AziendeId = 1 AND Descrizione = 'Ho trovato un prezzo migliore';" -Write)
     $lines = @(& $exe 'prove')
     foreach ($l in $lines) { Check ($l -like 'ok|*') $(if ($l.Length -gt 3) { $l.Substring(3) } else { $l }) }
-    Check ($lines.Count -eq 34) ('tutti i casi eseguiti (' + $lines.Count + ')')
+    Check ($lines.Count -eq 40) ('tutti i casi eseguiti (' + $lines.Count + ')')
     $rb = "SET @KeepStoreConfirmRecessoRollback = 1;`n" + (Lab 'rollback')
     Check (-not (Invoke-PrivateSql $rb -Write).Contains('ROLLBACK_OK') -and $s1 -eq (Snap)) 'rollback con recessi salvati: STOP, nessuna dichiarazione persa'
     if (-not $SkipMutants -and $fails.Count -eq 0) {
@@ -337,9 +356,15 @@ try {
             @('resi al banco non contati', 'WHERE b.RigaOrdineId = r.id AND', 'WHERE 1 = 0 AND'),
             @('posta a estranei', 'If(recognized, DeliveryPending, DeliveryNotPlanned)', 'DeliveryPending'),
             @('anno ignorato', 'AND d.Anno = @year AND', 'AND @year > 0 AND'),
-            @('invio ripetuto senza presa in carico', 'Return command.ExecuteNonQuery() = 1', 'Return command.ExecuteNonQuery() >= 0'))) {
+            @('invio ripetuto senza presa in carico', 'Return command.ExecuteNonQuery() = 1', 'Return command.ExecuteNonQuery() >= 0'),
+            @('elenco di tutta l''azienda', 'HeaderSql("AND " & WebOrderSql), connection)', 'HeaderSql("AND 1 = 1"), connection)', '', 'elenco: solo'),
+            @('e-mail in testo senza informazioni', 'sb.AppendLine(model.TermsPlainText.Trim())', '', 'KeepStoreEmailTemplate.vb', 'e-mail testo'),
+            @('e-mail per ogni documento', 'd.TipoDocumentiId = 4 AND " & WebOrderSql', 'd.TipoDocumentiId > 0 AND (1 = 1 OR " & WebOrderSql & ")"', 'KeepStoreWithdrawalText.vb', 'e-mail: accesa'),
+            @('esclusioni perse', 'Plain(settings.Exclusions, 4000))', '"")', 'KeepStoreWithdrawalText.vb', 'e-mail HTML'))) {
+            $otherName = ''; if ($m.Count -gt 3) { $otherName = $m[3] }
+            $mutated = $class; if ($otherName) { $mutated = [IO.File]::ReadAllText((Join-Path $root ('App_Code\' + $otherName)), $utf8) }
             $n++
-            if (-not $class.Contains($m[1])) { $fails.Add('mutazione non applicabile: ' + $m[0]); continue }
+            if (-not $mutated.Contains($m[1])) { $fails.Add('mutazione non applicabile: ' + $m[0]); continue }
             # ogni mutante ha il suo database: girano insieme senza disturbarsi
             $db = 'ks_mut' + $n
             $script:PmUser = 'root'
@@ -348,16 +373,16 @@ try {
             $script:PmDatabase = $db; $script:connection = $connectionBase.Replace('Database=ks_recesso', 'Database=' + $db)
             $o = Invoke-PrivateSql ($base + "`nALTER TABLE aziende_ecommerce ADD COLUMN OrdinaNuovaAzienda TINYINT NULL;`n" + (Lab 'forward' $db) + "`nUPDATE recessi_motivi SET AbilitatoSito = 0 WHERE AziendeId = 1 AND Descrizione = 'Ho trovato un prezzo migliore';") -Write
             if (-not $o.Contains('RECESSO_FORWARD_OK')) { throw ('mutante senza database: ' + $m[0]) }
-            $i = New-Object Diagnostics.ProcessStartInfo (Build-Class ($class.Replace($m[1], $m[2])) $db), 'prove'
+            $i = New-Object Diagnostics.ProcessStartInfo $(if ($otherName) { Build-Class $class $db $otherName ($mutated.Replace($m[1], $m[2])) } else { Build-Class ($class.Replace($m[1], $m[2])) $db }), 'prove'
             $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true
             $p = [Diagnostics.Process]::Start($i)
-            $running += [pscustomobject]@{ Name = $m[0]; Process = $p; Out = $p.StandardOutput.ReadToEndAsync() }
+            $running += [pscustomobject]@{ Name = $m[0]; Expected = $(if ($m.Count -gt 4) { $m[4] } else { '' }); Process = $p; Out = $p.StandardOutput.ReadToEndAsync() }
         }
         foreach ($r in $running) {
             if (-not $r.Process.WaitForExit(90000)) { $r.Process.Kill(); $fails.Add('mutante bloccato: ' + $r.Name); continue }
             $lines = @($r.Out.Result -split "`r?`n" | Where-Object { $_ })
             $bad = @($lines | Where-Object { $_ -like 'NO|*' })
-            Check ($bad.Count -gt 0) ('mutazione presa: ' + $r.Name + $(if ($bad.Count) { ' <- ' + $bad[0].Substring(3) } else { ' (' + $lines.Count + ' righe, uscita ' + $r.Process.ExitCode + ', ultima: ' + ($lines | Select-Object -Last 1) + ')' }))
+            Check (@($bad | Where-Object { $_.Contains($r.Expected) }).Count -gt 0) ('mutazione presa: ' + $r.Name + $(if ($bad.Count) { ' <- ' + $bad[0].Substring(3) } else { ' (' + $lines.Count + ' righe, uscita ' + $r.Process.ExitCode + ', ultima: ' + ($lines | Select-Object -Last 1) + ')' }))
         }
         $script:PmDatabase = 'ks_recesso'; $script:connection = $connectionBase
     }
