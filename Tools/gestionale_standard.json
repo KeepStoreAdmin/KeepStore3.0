@@ -58,5 +58,11 @@
   "con_i": ["txtGiorni", "txtTesto", "chkProblema"],
   "colonne_con_i": ["Dove", "Problema", "Usi"]},
  "frmResoCollega": {"tipo": "dialogo",
-  "ovvi": {"txtNumero": "il nome basta", "txtAnno": "il nome basta"}}
+  "ovvi": {"txtNumero": "il nome basta", "txtAnno": "il nome basta"}},
+ "frmPannelloSito": {"tipo": "scheda",
+  "ovvi": {"cmbNegozio": "il nome basta: sceglie il negozio da guardare",
+   "cmbListinoPrivato": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna",
+   "cmbListinoAzienda": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna",
+   "cmbIvaAzienda": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna",
+   "cmbOrdinaAzienda": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna"}}
 }}
