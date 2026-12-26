@@ -12,6 +12,7 @@ Public NotInheritable Class TenantEmailMessageClassifications
     Public Const ContactRequest As String = "CONTACT_REQUEST"
     Public Const AdministrativeNotification As String = "ADMINISTRATIVE_NOTIFICATION"
     Public Const DocumentDelivery As String = "DOCUMENT_DELIVERY"
+    Public Const WithdrawalReceipt As String = "WITHDRAWAL_RECEIPT"
 
     Private Sub New()
     End Sub

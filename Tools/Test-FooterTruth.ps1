@@ -62,7 +62,8 @@ function Get-StaticHrefs([string]$text) {
 function Test-StaticLinksExist([string]$text) {
     $hrefs = Get-StaticHrefs $text
     # insieme chiuso: aggiungere un link (per esempio a una pagina con testo da un'altra merceologia) richiede di cambiare questo test e di decidere
-    $expected = @('Default.aspx', 'condizioni-vendita.aspx', 'condizioni-vendita.aspx#diritto-recesso', 'faq.aspx', 'privacy.aspx', 'myaccount.aspx', 'pay_your_orders.aspx', 'track-your-order.aspx', 'articoli.aspx?inpromo=1', 'Contattaci.aspx')
+    $expected = @('Default.aspx', 'condizioni-vendita.aspx', 'condizioni-vendita.aspx#diritto-recesso', 'faq.aspx', 'privacy.aspx', 'myaccount.aspx', 'pay_your_orders.aspx', 'track-your-order.aspx', 'articoli.aspx?inpromo=1', 'Contattaci.aspx',
+        'recesso.aspx')   # ORDER-WITHDRAWAL-ONLINE-1A: voce visibile solo se l'azienda ha acceso il recesso online
     if (($hrefs | Sort-Object) -join '|' -ne (($expected | Sort-Object) -join '|')) { return $false }
     foreach ($h in $hrefs) {
         if ($h -match '^(https?:|mailto:|tel:|//)') { return $false }

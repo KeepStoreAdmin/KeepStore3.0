@@ -534,6 +534,11 @@ Partial Class SiteFooter
             phConsentManage.Visible = href.Length > 0
             lnkConsentManage.HRef = href
         End If
+        ' ORDER-WITHDRAWAL-ONLINE-1A: il recesso online sta in fondo a ogni pagina, solo per le aziende che lo hanno acceso.
+        If phWithdrawal IsNot Nothing Then
+            Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
+            phWithdrawal.Visible = tenant IsNot Nothing AndAlso KeepStoreWithdrawal.IsActive(tenant.CompanyId)
+        End If
         MyBase.Render(writer)
     End Sub
 End Class

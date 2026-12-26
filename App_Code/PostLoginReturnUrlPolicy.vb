@@ -26,6 +26,7 @@ Public NotInheritable Class PostLoginReturnUrlPolicy
         "privacy.aspx",
         "promo.aspx",
         "promo_in_scadenza.aspx",
+        "recesso.aspx",
         "settore_disabilitato.aspx",
         "sitemap.aspx",
         "track-your-order.aspx",
