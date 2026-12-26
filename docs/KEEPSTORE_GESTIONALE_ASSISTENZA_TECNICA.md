@@ -1,6 +1,6 @@
 # Gestione assistenza tecnica - manuale di progetto
 
-**Stato: PROGETTO v4 del 26/12/2026: decisioni del PO (sezione 14), modulo, registro e listino di oggi analizzati (2.5 e 2.6), percorso passaggio per passaggio (4), bozza a colori di tutte le schermate principali in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva.**
+**Stato: FASE 1 SCRITTA E PROVATA SUL LAB (26/12/2026), non rilasciata: vedi [13.1](#131-fase-1-che-cosa-ce-nel-programma). PROGETTO v4 del 26/12/2026: decisioni del PO (sezione 14), modulo, registro e listino di oggi analizzati (2.5 e 2.6), percorso passaggio per passaggio (4), bozza a colori di tutte le schermate principali in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva.**
 
 Mandato del PO (26/12/2026): «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». La funzione esiste nel gestionale ma non è mai stata usata né provata; i dati presenti sono di prova.
 
@@ -506,6 +506,32 @@ Ogni fase è un task con il flusso completo (analisi, revisioni, decisione, prov
 | 6 | profilo Sartoria e abiti da sposa con le prove, vista a colonne, solleciti | 1-5 |
 
 **Collaudo di ogni fase:** due aziende e due settori di prova, due postazioni insieme, sola lettura, tempi al banco misurati col cronometro.
+
+### 13.1 Fase 1: che cosa c'è nel programma
+
+Scritta il 26/12/2026, gestionale `master` `e926835`, **non rilasciata**. Prima del rilascio servono sul database gli [script della fase 1](ASSISTENZA_DB_SCRIPTS.md); senza, l'elenco lo dice e non scrive niente.
+
+| Parte | Che cosa fa | Dove |
+| --- | --- | --- |
+| Elenco riparazioni | ricerca per numero, cliente, telefono, IMEI o tagliando; filtri per stato coi conteggi; tasti Nuova, Apri, Lavorazione, Consegna, Stampa, Firma, Listino | `frmListaInterventi` |
+| Accettazione al banco | cliente riconosciuto dal cellulare, senza anagrafica; oggetto, marca e modello; danni e cose lasciate a tasti; quattro modi di accordarsi; prezzo dal listino; un tagliando per pezzo; il numero lo assegna il database | `frmAccettazione`, routine `AssistenzaSalva` |
+| Tagliandi | 80 mm: uno per il cliente e uno per ogni pezzo, con QR | `Stampe/AssistenzaTagliando.frx` |
+| Modulo di accettazione | A4 su una pagina, QR, firme del cliente, riga del ritiro da firmare a penna | `Stampe/AssistenzaModulo.frx` |
+| Firma | due firme sullo schermo (condizioni, dati personali), con la frase di ciò che si firma e il tasto «Non firma»; col secondo schermo si apre lì | `frmFirmaDesktop` |
+| Listino | per ogni oggetto: modelli, prezzo di ogni riparazione (per tutti o per modello), costo del ricambio, minuti, garanzia, compenso; tasti dei danni e delle cose lasciate | `frmListinoRiparazioni` |
+
+**Prove (LAB, dati sintetici).** Quattro giri di collaudo: 706 controlli, 704 riusciti; i 2 che restano sono un margine del banco sulla colonna «Ingresso», che nelle immagini si legge intera. 5 mutazioni su 5 prese. Tempi: elenco con 1000 riparazioni 0,5 s, accettazione 0,9 s, salvataggio 0,06 s, listino 0,7 s. Due aziende, sola lettura, due salvataggi insieme. Database tornato identico dopo ogni giro. Controllo dello stile: STANDARD RISPETTATO sulle tre maschere.
+
+**Che cosa non c'è ancora, rispetto alla bozza.**
+- Lavorazione e consegna aprono la maschera di prima (fasi 2 e 3).
+- Il codice di sblocco non si raccoglie: manca la cifratura prevista dallo standard dei segreti.
+- Il modulo A4 non stampa il testo delle condizioni: manca un campo per azienda; il cliente firma «le condizioni che mi sono state consegnate». La firma del ritiro è a penna.
+- La firma si chiede dall'elenco, dopo aver salvato; il modulo va ristampato per averla sul foglio.
+- Tagliandi e modulo escono in anteprima: la stampante per postazione si sceglie nella fase 2.
+- Rinviati: «Avvisa il cliente», «Esporta», «Mentre aspetta», foto, dati per la fattura, «Cambia stato», numero scritto a mano, «Elimina» (tolto: una riparazione si chiude, non si cancella).
+- Lo script non carica modelli, prezzi e tasti: si scrivono dal Listino.
+
+**Non provato.** Stampante termica da 80 mm, lettore di codici, tavoletta e secondo schermo veri. Le stampe di prova portano «DEMO VERSION» della copia di FastReport di questo PC: da ricontrollare sulla build di rilascio. A 1280x720 gli stati lunghi in grassetto dell'elenco e alcuni nomi lunghi del listino finiscono coi puntini (si leggono allargando la finestra).
 
 ## 14. Decisioni del PO
 

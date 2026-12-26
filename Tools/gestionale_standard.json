@@ -66,5 +66,8 @@
    "cmbListinoPrivato": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna",
    "cmbListinoAzienda": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna",
    "cmbIvaAzienda": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna",
-   "cmbOrdinaAzienda": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna"}}
+   "cmbOrdinaAzienda": "nella tabella delle condizioni: la «i» sta accanto al nome della colonna"}},
+ "frmListaInterventi": {"tipo": "elenco", "colonne_con_i": ["Numero", "Stato", "DataPrevista", "DaIncassare"]},
+ "frmAccettazione": {"tipo": "scheda", "ovvi": {"txtNome": "il nome sopra il campo dice tutto", "txtEmail": "il nome sopra il campo dice tutto", "cmbMarca": "il nome sopra il campo dice tutto", "dtPrevista": "il nome sopra il campo dice tutto", "cmbTecnico": "il nome sopra il campo dice tutto", "txtDanno": "casella accanto ai tasti dei danni, spiegata dalla loro i", "txtAccessorio": "casella accanto ai tasti delle cose lasciate, spiegata dalla loro i"}, "con_i": ["txtCellulare", "cmbModello", "txtSeriale", "txtDifetto", "txtRichieste", "scDanni", "scAccessori", "txtImporto", "txtAcconto", "cmbGaranzia", "scTagliandi"]},
+ "frmListinoRiparazioni": {"tipo": "dialogo", "ovvi": {"cmbMarcaM": "il nome sopra il campo dice tutto", "cmbGruppo": "due sole voci, scritte per intero"}, "con_i": ["txtModelloM", "txtVoce", "chkTagliando", "txtPrezzo", "txtCosto", "txtMinuti", "txtGiorni", "txtCompenso"], "colonne_con_i": ["Prezzo"]}
 }}
