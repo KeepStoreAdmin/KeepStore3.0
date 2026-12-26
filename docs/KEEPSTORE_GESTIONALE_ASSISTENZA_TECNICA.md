@@ -1,6 +1,6 @@
 # Gestione assistenza tecnica - manuale di progetto
 
-**Stato: PROGETTO v2 del 26/12/2026, con le decisioni del PO (sezione 14). Bozza a colori di elenco e accettazione in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva la bozza.**
+**Stato: PROGETTO v3 del 26/12/2026: decisioni del PO (sezione 14), modulo di carta analizzato (2.5), percorso passaggio per passaggio (4), bozza a colori di tutte le schermate principali in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva.**
 
 Mandato del PO (26/12/2026): «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». La funzione esiste nel gestionale ma non è mai stata usata né provata; i dati presenti sono di prova.
 
@@ -79,6 +79,36 @@ Esiste ed è in linea una pagina «Stato della riparazione», un'applicazione se
 
 Conclusione: le **tabelle** sono una buona base, le **maschere** vanno rifatte. Correggerle una riga alla volta costerebbe di più e lascerebbe l'inserimento lento.
 
+### 2.5 Il modulo di carta usato oggi
+
+Il PO ha consegnato il 26/12/2026 il suo modulo Word: un foglio con numero progressivo già stampato, parte per il negozio e tagliando per il cliente. È la prova di che cosa serve davvero al banco. Ogni campo ha un posto nel programma:
+
+| Sul modulo | Nel programma |
+| --- | --- |
+| Numero prestampato con la lettera | lo assegna il database al salvataggio; lettera e numero di partenza stanno nelle impostazioni |
+| Cognome e nome o ragione sociale, cellulare, e-mail | riquadro 1; e-mail facoltativa |
+| Telefono fisso, città, eventuale riferimento | «Altri dati» |
+| Laboratorio interno o esterno | «Chi lo ripara» |
+| Accettazione presa da, data | da soli: operatore collegato e ora del salvataggio |
+| Riparazione in garanzia | quarta scelta dell'accordo sul prezzo |
+| Tipo di prodotto, marca e modello, seriale o IMEI | riquadro 2, con gli stessi tipi del modulo |
+| Accessori | riquadro 4: ogni accessorio può avere il suo tagliando |
+| Password o PIN | codice di sblocco, cifrato |
+| Descrizione del problema | riquadro 3: tasti e testo libero |
+| Spesa preventiva accettata, acconto, pagato | riquadro 5: «Fino a», acconto. «Pagato» si segna alla consegna o con «Mentre aspetta» |
+| Copia dei dati, diagnosi disco, aggiornamento, ripristino | quattro tasti nel riquadro 3 |
+| Intervento effettuato, ore, copia riuscita, firma del tecnico | scheda di lavorazione: passi, minuti, collaudo, nome del tecnico |
+| Costo e documento della riparazione | consegna |
+| Condizioni, privacy, firme | firma al banco e modulo A4 |
+| Tagliando di riconsegna | tagliando del cliente da 80 mm, oppure parte bassa del modulo A4 |
+
+**Da correggere nei testi di oggi, prima di copiarli:**
+
+- il costo se il preventivo non è accettato compare con **due importi diversi**, e contrasta con la decisione 7 (diagnosi gratuita): si toglie;
+- un consenso unico copre riparazione e offerte commerciali: vanno separati, perché per riparare il consenso non serve e per le offerte deve essere libero;
+- le frasi che escludono ogni responsabilità, quella sui tre mesi e quella sul foro competente sono deboli verso un privato: le guarda il consulente (12.2);
+- il cliente firma il ritiro con lo stesso foglio dell'accettazione: nel programma sono due firme in due momenti.
+
 ## 3. Confronto con i software esistenti
 
 Pagine lette il 26/12/2026. Sono **dichiarazioni dei venditori**: nessun programma è stato provato.
@@ -105,7 +135,7 @@ Pagine lette il 26/12/2026. Sono **dichiarazioni dei venditori**: nessun program
 
 **Che cosa non copiamo:** canoni e crediti, funzioni a pagamento a pezzi, lettura del telefono da cavo USB (forse più avanti), registro dell'usato.
 
-## 4. Il percorso di una riparazione
+## 4. Il percorso, passaggio per passaggio
 
 ```
  BANCO            LABORATORIO                                   BANCO
@@ -116,11 +146,50 @@ Pagine lette il 26/12/2026. Sono **dichiarazioni dei venditori**: nessun program
                                                                                         (nuova scheda collegata)
 ```
 
+### 4.1 Tabella dei passaggi
+
+| | Passaggio | Chi | Che cosa fa la persona | Che cosa fa il programma | Esce |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Riconoscere il cliente | banco | scrive il cellulare (o il cognome) | cerca nelle riparazioni passate e in Clienti; se non c'è basta il nome | niente |
+| 2 | Descrivere l'oggetto | banco | tocca il tipo, scrive marca e modello, legge l'IMEI | propone marche e modelli già usati; se l'IMEI è già passato mostra la scheda di prima | niente |
+| 3 | Dire il difetto | banco | tocca uno o più tasti, aggiunge una frase | propone prezzo, durata, garanzia e gettone | niente |
+| 4 | Segnare danni e pezzi | banco | tocca danni e accessori, fa una foto se serve | prepara un tagliando per ogni pezzo | niente |
+| 5 | Accordarsi sul prezzo | banco | conferma «Fino a», acconto e data | dice che cosa manca | niente |
+| 6 | Firmare e salvare | banco e cliente | il cliente firma, F10 | assegna il numero, registra l'acconto, avvisa | tagliandi, e-mail, WhatsApp |
+| 7 | Diagnosi | tecnico | legge il tagliando col lettore, scrive il passo e i minuti | registra ora e nome, confronta il totale con l'importo accettato | niente |
+| 8 | Chiedere al cliente (solo se si supera l'importo) | tecnico o banco | scrive la proposta in parole semplici | ferma la scheda in «Attesa cliente», registra la risposta e l'ora | avviso |
+| 9 | Ricambi | tecnico | legge o scrive il pezzo; se manca «Da ordinare» | impegna il magazzino; mette il pezzo nell'elenco acquisti | niente |
+| 10 | Riparazione | tecnico | un passo per volta | somma minuti, costi e margine | niente |
+| 11 | Collaudo | tecnico | spunta i controlli del tipo di oggetto | non lascia segnare «Pronta» se manca un controllo obbligatorio | niente |
+| 12 | Pronta | tecnico | «Pronta» | mette la scheda fra le pronte, avvia i giorni per il ritiro | avviso |
+| 13 | Riconsegnare i pezzi | banco | legge i tagliandi dei pezzi | segnala il pezzo che manca | niente |
+| 14 | Incassare | banco | scontrino o fattura, pagamento | crea il documento, scarica i ricambi, toglie l'acconto | documento, foglio di consegna |
+| 15 | Gettone | banco | niente | segna maturato il gettone del tecnico | estratto, a richiesta |
+
+### 4.2 I modi di accordarsi
+
 - **«Fino a» (il modo normale, decisione PO):** al banco si capisce il problema, si dà un prezzo indicativo e il cliente lo conferma. Il tecnico ripara fino a quell'importo senza chiedere. Se serve di più la scheda si ferma e si avvisa il cliente; se non accetta e non si ripara, **non paga niente**.
 - **Prezzo fisso** (vetro, batteria): il prezzo è già quello finale.
-- **Da preventivare:** la scheda si ferma in «Attesa cliente» finché non risponde.
-- **Mentre aspetta:** pellicola, orlo, tacco: accettazione, lavoro e incasso in una sola schermata, senza passaggi intermedi.
-- **Rientro in garanzia:** nuova scheda collegata a quella di prima; per il gettone il programma chiede ogni volta (sezione 10).
+- **Preventivo:** la scheda si ferma in «Attesa cliente» finché non risponde.
+- **In garanzia:** il cliente non paga; si collega la riparazione di prima oppure il documento d'acquisto.
+
+### 4.3 I casi particolari
+
+| Caso | Che cosa succede |
+| --- | --- |
+| Il cliente dà solo nome e cellulare | è la normalità: la scheda è completa così (sezione 6.2) |
+| Notebook con alimentatore, telefono con custodia | un tagliando per pezzo, stesso numero, «1 di 2» e «2 di 2» |
+| Tagliando staccato o rovinato | «Tagliandi» nella scheda ristampa anche uno solo |
+| Un cliente lascia due oggetti da riparare | «Salva e aggiungi oggetto»: due numeri, cliente scritto una volta |
+| Un cliente con lo stesso cellulare di un familiare | il programma mostra tutti i nomi con quel numero e si sceglie |
+| Il cliente chiede la fattura | «Dati per la fattura», in accettazione o alla consegna |
+| Rifiuta la spesa in più | «Da restituire», consegna senza riparazione, niente da pagare; l'acconto si rende |
+| Perde il tagliando | si cerca per cellulare o nome e si chiede un documento; resta scritto |
+| Ritira un'altra persona | nome e documento di chi ritira |
+| Oggetto senza riparazione possibile | chiusura con motivo; il gettone si decide a mano |
+| Mentre aspetta | accettazione, lavoro e incasso in una sola schermata |
+| Rientro in garanzia | nuova scheda collegata; per il gettone il programma chiede (sezione 10) |
+| Pezzo pronto che nessuno ritira | dopo i giorni scelti la scheda passa fra le «Ferme» e si prepara il sollecito |
 
 ## 5. Gli stati
 
@@ -135,7 +204,7 @@ Un cambio di stato è **un gesto solo**: stato, nota facoltativa, avviso al clie
 
 ## 6. Schermate
 
-La bozza a colori di elenco, accettazione (elettronica e abiti da sposa) e tagliandi da 80 mm è pronta dal 26/12/2026 (`.ai-review/GESTIONALE-ASSISTENZA-1A/bozza`, area locale): controllo «STILE CONFORME», nessun testo tagliato a 1280x720. Dove differisce dai disegni vale la bozza.
+La bozza a colori (`.ai-review/GESTIONALE-ASSISTENZA-1A/bozza`, area locale, 26/12/2026) copre elenco, accettazione per elettronica e abiti da sposa, tagliandi, scheda di lavorazione, consegna, compensi dei tecnici e modulo A4. Controllo dello stile «STILE CONFORME»; nelle schermate nessun testo tagliato a 1280x720. Mancano ancora le impostazioni. Dove differisce dai disegni qui sotto vale la bozza.
 
 I disegni qui sotto dicono contenuto e ordine, non l'aspetto. L'aspetto segue lo stile approvato ([sezione 7 delle schermate](KEEPSTORE_GESTIONALE_SCHERMATE.md#7-stile-keepstore-delle-maschere-decisione-po-14122026)).
 
@@ -156,13 +225,24 @@ I disegni qui sotto dicono contenuto e ordine, non l'aspetto. L'aspetto segue lo
 ### 6.2 Accettazione rapida (la schermata più importante)
 
 ```
-1 CLIENTE    [ telefono, cognome o tessera ]  -> trovato: nome, ultime riparazioni | nuovo: solo nome e cellulare
+1 CLIENTE    [ cellulare ] [ cognome e nome ] [ e-mail ]  -> trovato: ultime riparazioni | nuovo: niente altro da scrivere
 2 OGGETTO    (Cellulare)(Tablet)(Notebook)(Console)(Altro)   Marca [ ]  Modello [ ]  IMEI/seriale [ ]
 3 DIFETTO    (Vetro rotto)(Batteria)(Non carica)(Non si accende)(Bagnato)(Dati)   Note [ ]
 4 CONDIZIONI (Graffi)(Ammaccature)(Non provabile)   LASCIA (Custodia)(SIM)(Caricatore)   Foto   Sblocco [ ]
-5 ACCORDO    (Fino a ___)(Prezzo fisso)(Da preventivare)   Pronta il [ ]   Acconto [ ]
+5 ACCORDO    (Fino a ___)(Prezzo fisso)(Preventivo)(In garanzia)   Acconto [ ]   Pronta il [ ]
+TAGLIANDI    (Cliente)(Notebook)(Alimentatore)
 Manca: niente            [Salva e stampa F10]  [Salva e aggiungi un altro oggetto]  [Mentre aspetta]
 ```
+
+**Il cliente senza anagrafica (richiesta del PO del 26/12/2026).** Quasi sempre il cliente lascia cognome, nome e cellulare, raramente l'e-mail. L'anagrafica di Clienti e Fornitori vuole anche codice fiscale o partita IVA, indirizzo e codice SDI, e **deve continuare a volerli**, perché serve alle fatture. Quindi l'assistenza non crea più clienti in anagrafica:
+
+- nome, cellulare ed e-mail si scrivono **nella scheda di riparazione**; codice fiscale e SDI non si chiedono;
+- la **rubrica dell'assistenza** è l'elenco dei clienti delle riparazioni passate: alla seconda visita basta il cellulare. Non è un archivio nuovo da tenere aggiornato;
+- la ricerca guarda insieme rubrica e Clienti e dice da dove viene ogni nome. Se il cliente esiste già in anagrafica la scheda si collega a lui;
+- solo se vuole la **fattura** si preme «Dati per la fattura»: si apre Clienti e Fornitori con nome, cellulare ed e-mail già scritti e si completa il resto; al salvataggio la scheda si collega da sola;
+- con lo **scontrino** l'anagrafica non serve mai.
+
+La scheda di oggi ha già i campi per nominativo, telefono e cellulare e accetta una scheda senza cliente in anagrafica; manca solo l'e-mail. Scartate due strade: allentare i controlli dell'anagrafica (entrerebbero clienti non fatturabili) e usare in anagrafica il tipo «Clienti Assistenza» (i clienti incompleti comparirebbero in documenti, statistiche e sito).
 
 Regole di velocità:
 
@@ -171,7 +251,7 @@ Regole di velocità:
 3. **Obbligatori solo:** nome, un recapito, tipo di oggetto, difetto, accordo sul prezzo. Una riga dice sempre che cosa manca.
 4. **Il resto si completa dopo.** La scheda è valida e resta segnata «Da completare» in elenco.
 5. **Marca e modello** si propongono da quelli già usati; l'IMEI si legge col lettore e se è già passato da noi lo dice subito.
-6. **Salva e stampa** fa tutto insieme: numero, tagliando per il cliente, tagliando per l'oggetto, e-mail col collegamento; WhatsApp si apre col testo pronto.
+6. **Salva e stampa** fa tutto insieme: numero, tagliando per il cliente, un tagliando per ogni pezzo, e-mail se c'è col collegamento; WhatsApp si apre col testo pronto.
 7. **Un cliente con tre telefoni** non si riscrive tre volte.
 8. **Tutto da tastiera;** i tasti grandi vanno bene anche col tocco.
 9. **Lo scaffale e il tecnico** si possono indicare dopo.
@@ -202,14 +282,19 @@ N. 1234  Cliente  Oggetto                                      Stato [ In lavora
 ### 6.4 Consegna
 
 ```
+PEZZI [x] 1 di 2 Notebook  [ ] 2 di 2 Alimentatore   -> manca un pezzo
 N. 1234   Lavoro 60,00   Ricambi 45,00   Sconto 0,00   Totale 105,00   Acconto -20,00   DA PAGARE 85,00
 Ritira (il cliente)(un'altra persona: nome, documento)   Garanzia [ 90 giorni ]   Pagamento [ ]   Firma
 [Consegna e incassa F10]   [Consegna senza riparazione]
 ```
 
-La scheda si consegna **una volta sola**; per correggere si riapre, con permesso e motivo. Totali e IVA li calcola il database, come per gli altri documenti.
+I **pezzi** si leggono col lettore: se ne manca uno il programma lo dice e non lascia consegnare finché non si segna il motivo. La scheda si consegna **una volta sola**; per correggere si riapre, con permesso e motivo. Totali e IVA li calcola il database, come per gli altri documenti.
 
-### 6.5 Impostazioni assistenza
+### 6.5 Compensi tecnici
+
+Elenco per tecnico e periodo, con «Da pagare», «Previsti», «Pagati». Ogni riga mostra oggetto, minuti, incassato e gettone; la colonna «Da controllare» segnala gli importi cambiati a mano e le riparazioni rientrate. Si spuntano le righe, si paga e si stampa l'estratto. Regole nella sezione 10.
+
+### 6.6 Impostazioni assistenza
 
 Una schermata sola, «elenco e scheda», con: tipi di oggetto e riparazioni frequenti (prezzo, minuti, garanzia, ricambio collegato, compenso); stati; controlli di accettazione e collaudo; campi del settore; testi delle stampe; testi degli avvisi; regole dei compensi.
 
@@ -221,7 +306,8 @@ Regola del gestionale: giacenze, numeri, IVA e totali li decide il database con 
 - alla consegna il conto diventa scontrino o fattura con la normale trasformazione dei documenti, e solo allora i pezzi escono dal magazzino;
 - il ricambio scritto a mano diventa una riga descrittiva del documento, con il suo prezzo; il costo resta solo nella scheda;
 - il lavoro è una riga con un articolo di servizio, così entra nelle statistiche di vendita;
-- l'acconto si registra come incasso, non come semplice nota.
+- l'acconto si registra come incasso, non come semplice nota;
+- lo **scontrino** non ha un cliente in anagrafica: come registrarlo e scaricare i ricambi va verificato sulle maschere Corrispettivi e Scontrini, che esistono già. È il punto aperto più importante della fase 3.
 
 Vantaggio: niente seconda contabilità dentro l'assistenza. Rischio: tocca documenti e magazzino, quindi è la fase più delicata e ha un sì del PO a parte.
 
@@ -310,9 +396,9 @@ Stesso metodo delle altre stampe del gestionale: modello `.frx` nella cartella `
 
 | Stampa | Formato | Contenuto essenziale |
 | --- | --- | --- |
-| Tagliando per il cliente | termica 80 mm | numero, oggetto, difetto, danni, accessori, importo accettato, acconto, data prevista, QR |
-| Tagliando per l'oggetto | termica 80 mm | numero grande, codice a barre, cognome, oggetto, difetto, accessori. Sostituisce l'etichetta |
-| Modulo di accettazione | A4 o PDF per e-mail | cliente, oggetto, difetto, condizioni, accessori, accordo, acconto, data prevista, condizioni, firma, QR |
+| Tagliando per il cliente | termica 80 mm | numero, oggetto, difetto, danni, **numero ed elenco dei pezzi lasciati**, importo accettato, acconto, data prevista, QR |
+| Tagliando per ogni pezzo | termica 80 mm | numero grande, «1 di 2», codice a barre, nome del pezzo, cognome; sul primo anche il difetto. Sostituisce l'etichetta |
+| Modulo di accettazione | A4 o PDF per e-mail | sostituisce il modulo Word: tutti i campi della sezione 2.5, condizioni, privacy, firme e, in basso, il tagliando da staccare |
 | Scheda laboratorio | A5 | difetto, note interne, controlli, spazio per appunti |
 | Preventivo | A4 | lavori, ricambi, IVA, validità, firma |
 | Rapporto di consegna | A4 o 80 mm | lavori fatti, ricambi montati, collaudo, **testo della garanzia del tipo di riparazione**, firma |
@@ -320,6 +406,8 @@ Stesso metodo delle altre stampe del gestionale: modello `.frx` nella cartella `
 | Estratto compensi | A4 | righe, totale, pagamento, firma |
 
 Stampanti al banco del PO: una A4 e una termica da 80 mm. Le due stampanti si scelgono per postazione.
+
+**Tagliandi dei pezzi.** Si stampano da soli: uno per l'oggetto e uno per ogni accessorio che resta separato (non per SIM e scheda memoria, troppo piccole). Prima di salvare si può togliere quello che non serve; dalla scheda si ristampano in ogni momento. Ogni pezzo ha un codice a barre suo, così alla consegna si sa quale manca. **Attenzione alla carta:** quella normale da 80 mm non è adesiva, quindi va fissata col nastro; esistono rotoli termici adesivi, da usare solo se il modello della stampante li accetta (da verificare).
 
 **Garanzia (deciso dal PO):** 30, 60 o 90 giorni, proposta dal tipo di riparazione e modificabile. I testi per tipo esistono già: il PO li consegna e si caricano nelle impostazioni.
 
@@ -356,7 +444,7 @@ Si riusano le tabelle esistenti. Le aggiunte si fissano fase per fase, con scrip
 
 | Dove | Che cosa si aggiunge |
 | --- | --- |
-| `schedeinterventoin` | scheda di origine (rientro), tecnico, codice lungo per il sito, tipo di accordo, canale di avviso, da completare, scaffale, data evento, collegamento al documento |
+| `schedeinterventoin` | e-mail del cliente, testi più lunghi per difetto e accessori (oggi 100 caratteri), pezzi lasciati e pezzi resi, richieste del cliente, indice sul cellulare, scheda di origine (rientro), tecnico, codice lungo per il sito, tipo di accordo, canale di avviso, da completare, scaffale, data evento, collegamento al documento |
 | `schedelavorazione` | minuti, nota per il cliente |
 | `statointerventi` | fase, ordine, testo per il cliente, giorni di fermo |
 | `schedatipobenevariante` | minuti, giorni di garanzia, articolo collegato, regola e valore del compenso |
@@ -403,9 +491,14 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 12 | Sedi | laboratorio esterno in pochi casi; più sedi non subito |
 | 13 | Secondo settore | abiti da sposa |
 | 14 | Pagina del cliente | dentro il sito; dove metterla lo valuta CODE: nel sito di ogni azienda (sezione 8) |
+| 15 | Cliente al banco | bastano nome e cellulare, e-mail se c'è; la soluzione è la rubrica dell'assistenza, senza anagrafica (6.2) |
+| 16 | Tagliandi | uno per ogni pezzo da appiccicare, con lo stesso numero (11) |
+| 17 | Metodo | prima il progetto completo, punto per punto, poi il codice; si può rifare tutto da zero |
 
 **Ancora aperto:**
 
-- approvazione della bozza a colori (blocca l'inizio del codice);
-- per quanto tempo conservare il codice di sblocco dopo la consegna; proposta: fino alla fine della garanzia, poi si cancella da solo (non blocca);
-- testi delle garanzie per tipo e listino delle riparazioni frequenti, che il PO consegna (servono nella fase 1 per i tasti e nella 3 per le garanzie).
+- approvazione del percorso (sezione 4) e della bozza a colori: blocca l'inizio del codice;
+- numero: se la numerazione riparte ogni anno e con quale lettera, e da quale numero parte il programma (serve nella fase 1);
+- testi delle garanzie per tipo e listino delle riparazioni frequenti, che il PO consegna (tasti nella fase 1, garanzie nella 3);
+- condizioni e privacy del modulo: testo definitivo dopo il consulente (non blocca le prove);
+- per quanto tempo conservare il codice di sblocco dopo la consegna; proposta: fino alla fine della garanzia, poi si cancella da solo (non blocca).
