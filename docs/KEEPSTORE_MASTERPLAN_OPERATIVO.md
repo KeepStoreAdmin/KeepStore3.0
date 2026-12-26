@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PRODUZIONE-2A — 26/12/2026 — DOCS (progetto della Produzione completa)
+
+- **Esito: B (progetto pronto, bozze in attesa del PO). Livello L.** PR_DA_NUMERARE. Nessun codice, script o dato toccato.
+- **Fatti:** distinta base finita e rilasciata; Produzione di base in `master` `557ef18`, non rilasciata; la maschera del 2010 installata non va usata. Sul LAB l'impegnato supera gli ordini aperti in 52 articoli: il contatore da solo non regge, l'impegno si salva anche sulle righe del lavoro.
+- **ChatGPT (GPT-6.3 Astra, xhigh) eseguita.** Accolti: impegno ricostruibile, copia dei componenti, versione vecchia contro lavori aperti, conto del proprio impegno. Scartati: elenco per azienda (magazzino comune), storico di smontaggio.
+- **Claude (Opus 5.5, xhigh) eseguita.** Accolti: fasi dalle righe di costo senza tabella nuova, data di chiusura separata, un pezzo per lavoro coi seriali, taglie e colori per articolo. Scartato: «da produrre» calcolato dall'impegnato. Gate di certezza: PASS per il progetto.
+- **Limiti:** abitudini dell'atelier da chiedere; programmi concorrenti letti e non provati. [Progetto](decisioni/GESTIONALE-PRODUZIONE-2A.md).
+
 ## ORDER-WITHDRAWAL-ONLINE-1A — 26/12/2026 — RUNTIME + SCRIPT DB (recesso online, spento finché il PO non lo accende)
 
 - **Richiesta del PO (26/12):** «Sì, paga il cliente», alla bozza del recesso online (obbligo dell'art. 54-bis del Codice del consumo). Livello L, PR [#1106](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1106); ChatGPT Astra xhigh, revisore Opus 5.5 xhigh, esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
