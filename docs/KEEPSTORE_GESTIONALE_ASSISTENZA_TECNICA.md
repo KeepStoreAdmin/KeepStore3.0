@@ -1,6 +1,6 @@
 # Gestione assistenza tecnica - manuale di progetto
 
-**Stato: FASE 1 SCRITTA E PROVATA SUL LAB (26/12/2026), non rilasciata: vedi [13.1](#131-fase-1-che-cosa-ce-nel-programma). PROGETTO v4 del 26/12/2026: decisioni del PO (sezione 14), modulo, registro e listino di oggi analizzati (2.5 e 2.6), percorso passaggio per passaggio (4), bozza a colori di tutte le schermate principali in attesa di approvazione. Nessun codice e nessuna modifica al database finché il PO non approva.**
+**Stato al 27/12/2026: fase 1 e aggiunte 1B in `master` del gestionale, non rilasciate; script del database eseguito su `taikun` dal PO, verifica superata (`ASSISTENZA_DB_VERIFY_OK`, riferito dal PO). Fase 2, passo 1 (banco più semplice): scritto e provato sul LAB, vedi [6.8](#68-banco-più-semplice-passo-1-della-fase-2) e [13.4](#134-banco-più-semplice-2a-che-cosa-cè). Passi 2 e 3 da fare, nell'ordine scelto dal PO ([13.3](#133-fase-2-ordine-scelto-dal-po-27122026)).**
 
 Mandato del PO (26/12/2026): «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». La funzione esiste nel gestionale ma non è mai stata usata né provata; i dati presenti sono di prova.
 
@@ -469,7 +469,7 @@ Richiesta del PO del 27/12/2026: da progettare ora, da scrivere più avanti. Ogg
 
 Regole: i prezzi restano IVA compresa; le riparazioni già accettate tengono il prezzo detto allora al cliente; nessuna tabella nuova (bastano quelle del listino, più una voce in `schedaimpostazioni` per l'ultimo cambio di massa). Da decidere col PO quando si farà: il formato del file Excel di partenza e se i prezzi del file sono con o senza IVA.
 
-### 6.8 Banco più semplice (passo 1 della fase 2, progetto del 27/12/2026)
+### 6.8 Banco più semplice (passo 1 della fase 2)
 
 Richiesta del PO: «Devi rendere tutto semplice ed intuitivo nelle schermate e nel processo di utilizzo. Non essere troppo macchinoso.» Difetti trovati riguardando le schermate della fase 1: nove tasti nell'elenco, tre tasti di salvataggio, due caselle senza nome, due spunte che si contraddicono nelle stampe, firma da chiedere dopo e modulo da ristampare.
 
@@ -477,8 +477,9 @@ Richiesta del PO: «Devi rendere tutto semplice ed intuitivo nelle schermate e n
 
 - Un tasto grande, **Salva e stampa** (F10). In un menu accanto, **Altro**: «Salva e aggiungi un altro oggetto» e «Salva senza stampare».
 - Con «Salva e stampa» di una riparazione nuova: si salva (nasce il numero), si apre il foglio della firma, poi escono le stampe. Il modulo esce già firmato. Se il cliente non firma, o la firma non si salva, le stampe escono lo stesso con la riga per firmare a penna: la riparazione è già al sicuro.
-- Il foglio della firma mostra il **testo delle condizioni**: il cliente legge quello che firma, e resta legato alla riparazione proprio il testo che ha visto.
-- La firma non si chiede quando si corregge una riparazione già salvata, né con «Salva senza stampare»: si fa dall'elenco, da «Altro».
+- Il foglio della firma mostra i **dati della riparazione e il testo delle condizioni**: il cliente legge quello che firma, e resta legato alla riparazione proprio il testo che ha visto. Se le condizioni non si leggono dal database la firma non si chiede.
+- Il foglio vuoto non si conferma: resta aperto e lo dice. Le due firme si salvano insieme. Con «aggiungi un altro oggetto» quella dei dati personali vale per lo stesso cliente, le condizioni si firmano per ogni oggetto.
+- La firma non si chiede quando si corregge una riparazione già salvata, né con «Salva senza stampare»: si fa dall'elenco, da «Altro», finché la riparazione non è consegnata. Correggendo una riparazione già firmata il programma avvisa di rifare la firma se è cambiato l'accordo.
 - «Garanzia e tecnico» è una riga che dice che cosa è scelto; i campi si aprono solo con «Cambia».
 - Le due caselle accanto ai tasti si chiamano «Altro danno» e «Altra cosa».
 
@@ -495,7 +496,7 @@ Richiesta del PO: «Devi rendere tutto semplice ed intuitivo nelle schermate e n
 | Carta del modulo | sempre A4 |
 | Quando salvi | Non stampare, Anteprima, Stampa subito (al posto delle due spunte) |
 | Prova | un tasto per ogni stampa: esce un foglio di esempio con le scelte che si vedono, anche prima di salvarle |
-| Firma del cliente | Non chiederla, Su questo schermo, Sull'altro schermo (tavoletta) |
+| Firma del cliente | Non chiederla, Sullo schermo del programma, oppure uno degli altri schermi collegati (tavoletta). Se quello scelto non è collegato si firma sullo schermo del programma, con un avviso |
 
 Il tagliando per il cliente non va su un'etichetta adesiva: ci stanno numero, oggetto e codice, non l'accordo. Nessuna modifica al database: le voci nuove stanno nella tabella `schedaimpostazioni` che c'è già.
 
@@ -600,11 +601,29 @@ Gestionale `master` `510816e`, **non rilasciato**. Prima del rilascio: lo [scrip
 
 Ordine A, un pezzo alla volta, ognuno provato prima di passare al seguente:
 
-1. **Banco più semplice** ([6.8](#68-banco-più-semplice-passo-1-della-fase-2-progetto-del-27122026)).
+1. **Banco più semplice** ([6.8](#68-banco-più-semplice-passo-1-della-fase-2)).
 2. **Lavorazione in una sola schermata:** in alto cliente, oggetto e importo massimo; sotto un solo elenco di lavori, ricambi e spese; tasti «Ho fatto», «Ricambio», «Spesa», «Chiedi al cliente», «Pronta»; collaudo a tasti; nota interna e nota per il cliente separate.
 3. **Interventi a domicilio** nella stessa schermata: indirizzo, chiamata, tariffa a tempo, ricambi, spese (parcheggi, autostrada, varie).
 
 La consegna con i testi delle garanzie (fase 3) viene dopo e chiede un sì del PO.
+
+### 13.4 Banco più semplice (2A): che cosa c'è
+
+Scritto il 27/12/2026, gestionale `master` `f4c692a`, **non rilasciato**. Nessuno script nuovo per il database.
+
+| Parte | Che cosa fa | Dove |
+| --- | --- | --- |
+| Accettazione | «Salva e stampa» salva, fa firmare e stampa; «Altro» per gli altri due salvataggi; «Garanzia e tecnico» chiuso finché non serve | `frmAccettazione` |
+| Firme | un solo giro per accettazione ed elenco | `AssistenzaFirme`, `frmFirmaDesktop` |
+| Elenco | sei tasti, il resto in «Altro» | `frmListaInterventi` |
+| Impostazioni | carta, «Quando salvi», «Prova», schermo della firma | `frmImpostazioniAssistenza` |
+| Stampe | un modello per carta: rotolo 80 e 58, etichette 62 x 29 e 50 x 30, foglio A4 | `Stampe/AssistenzaTagliando*.frx`, `Stampe/AssistenzaEtichetta*.frx` |
+
+**Cambia da solo:** senza impostazioni il modulo A4 ora esce in anteprima col salvataggio, perché è il foglio firmato. Una stampa messa su «Non stampare» dall'elenco si vede in anteprima.
+
+**Prove (LAB, dati sintetici).** Giro completo: 1208 controlli, 1207 riusciti; quello che resta è il limite già noto di «Scegli le colonne» (13.2). Cinque errori messi apposta nel codice, tutti scoperti. Firma prima delle stampe e modulo già firmato, guasto dopo il salvataggio senza doppioni, permessi dei tasti nel menu, ogni carta col QR leggibile e senza testi tagliati. LAB tornato identico. Revisioni: due sul progetto, una sul codice finito (nessun bloccante, tre ritocchi fatti: la firma non si rifà su una riparazione consegnata, nome dello schermo scelto, spegnimento di Windows col foglio aperto).
+
+**Limiti.** Il testo dell'informativa sui dati personali non si legge sullo schermo: va tenuto al banco finché il PO non consegna il testo del consulente. Sulle etichette i nomi lunghi finiscono coi puntini. Non provati: stampanti vere, tavoletta e secondo schermo veri, uso al banco.
 
 ## 14. Decisioni del PO
 

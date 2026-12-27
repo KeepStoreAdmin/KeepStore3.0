@@ -101,7 +101,7 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `a07bd578672348314a39344b3718b156c5fb6568`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `f4c692aed2ea9cb58fa856ee08d45cae29c33f70`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
 **Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, impostazioni), Recensioni, Resi, Pannello del sito con la pagina «E-mail», Vetrina interna, la «i» sui campi, ricerca e «Scegli colonne».
 
@@ -109,7 +109,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 |---|---|---|---|
 | 1 | PO | Sito: copiare i file di `UTENTI-INVITO-ACCESSO-1A` sui negozi che non li hanno ancora, e i 18 file di `ORDER-WITHDRAWAL-ONLINE-1A` e `-1C`, tutti insieme (elenchi nelle righe del registro) | il tasto «Invia l'invito» e la schermata «Resi» usano il sito |
 | 2 | PO | Prova a mano del programma nuovo (elenco sotto) | dopo la pubblicazione l'aggiornamento arriva a tutte le aziende insieme |
-| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Script dell'Assistenza tecnica: [ASSISTENZA_DB_SCRIPTS](ASSISTENZA_DB_SCRIPTS.md), ESEGUITO su `taikun` dal PO il 27/12/2026 (riferito dal PO), ma l'esito del verify non e stato visto: rilanciare il solo blocco `verify` (sola lettura) e controllare che risponda `ASSISTENZA_DB_VERIFY_OK`; se non lo dice, fermarsi e chiedere. Quello della Produzione e gia stato eseguito | senza, le schermate nuove dell'Assistenza non salvano |
+| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Script dell'Assistenza tecnica: [ASSISTENZA_DB_SCRIPTS](ASSISTENZA_DB_SCRIPTS.md), GIA ESEGUITO su `taikun` dal PO il 27/12/2026, verify `ASSISTENZA_DB_VERIFY_OK` (riferito dal PO): niente da fare. Quello della Produzione e gia stato eseguito | senza, le schermate nuove dell'Assistenza non salvano |
 | 3b | PO, `taikun` come `ks_taikun` | Script della posta: [POSTA_NEGOZIO_DB_SCRIPTS](POSTA_NEGOZIO_DB_SCRIPTS.md), blocchi preflight, forward e verify (`POSTA_NEGOZIO_VERIFY_OK`); mai il rollback | senza, la pagina «E-mail» dice «Archivio da aggiornare» e il resto funziona |
 | 4 | PO | Lanciare il programma di allineamento per gli altri database, partendo da `taikun` | il programma e uno solo per tutti; Enzo non ha passi sul database (decisione PO 26/12/2026). **Lo script della posta e questo allineamento vanno prima di `001-schema.sql` del progetto Marketplace** |
 | 4b | PO | Sito: i 7 file di `SITE-EMAIL-PANEL-1A` (elenco nella riga del registro), prima taikun e webaffare, poi gli altri negozi | la password la prova e la salva il sito; senza questi file la pagina «E-mail» avvisa e non cambia niente |
@@ -119,7 +119,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 | 7 | PO, quando vuole | Recensioni: accendere `KeepStore.ReviewModeration.Enabled`; taglie e colori: accendere TC per azienda; recesso online: accenderlo dopo il si del legale | interruttori spenti: niente cambia da solo |
 | 8 | PO, quando **tutte** le postazioni hanno il programma nuovo | Vetrina interna, negozio Taikun: scegliere un listino riservato, premere «Blocca link riservati» e rifare i link delle TV che lo usano | la chiave attuale va cambiata per prudenza (27/12/2026); il tasto si vede solo dopo aver scelto un listino riservato |
 
-**Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, lavori e numeri di serie della Produzione (`_1B_`, 27/12/2026, riferito dal PO), taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`), Assistenza tecnica (27/12/2026, riferito dal PO; esito del verify da confermare, passo 3).
+**Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, lavori e numeri di serie della Produzione (`_1B_`, 27/12/2026, riferito dal PO), taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`), Assistenza tecnica (27/12/2026, `ASSISTENZA_DB_VERIFY_OK`, riferito dal PO).
 
 **Da NON eseguire adesso:** gli script dell'anagrafica internazionale con blocchi `_1C_` ([UTENTI_INTERNAZIONALI_DB_SCRIPTS](UTENTI_INTERNAZIONALI_DB_SCRIPTS.md)): hanno condizioni proprie e il rilascio non li richiede.
 
@@ -133,6 +133,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 7. Prima nota, «Elimina», con una fattura di prova contabilizzata e pagata da «Incassi e Pagamenti» (elimina davvero: non usare documenti veri). Sul movimento della fattura deve rifiutare; eliminando prima l'incasso la scadenza torna da pagare; poi il movimento della fattura si elimina. Serve la versione con `5281167` (GESTIONALE-PRIMA-NOTA-COLLEGATI-1A).
 8. Fattura di prova pagata con un acconto (non usare documenti veri): aprendola deve dire che non si puo modificare e perche; «Salva» non deve cambiare niente. Dopo «Scollega» in Lista scadenze torna modificabile e l'acconto torna disponibile per intero in «Collega». Serve la versione con `4bcaafc` (GESTIONALE-ACCONTI-RISALVA-1A e GESTIONALE-SCOLLEGA-ACCONTI-1A).
 9. Vetrina interna, col **lettore vero**: leggere due volte un codice (la prima trova, la seconda aggiunge) e poi toglierlo; leggere due volte un codice **sconosciuto** (non deve aggiungere niente); «Apri vetrina»; «Copia link» e aprirlo sulla TV vera. Una postazione col programma vecchio, premendo Salva in quella maschera, riscrive l'elenco intero: aggiornarle tutte insieme.
+10. Assistenza, «Accettazione»: da «Altro», «Impostazioni», scegliere stampante e carta e premere **Prova** su ogni riga; poi una riparazione di prova con «Salva e stampa»: si apre la firma, poi escono i fogli e il modulo A4 deve essere gia firmato. Se c'e la **tavoletta**, sceglierla in «Firma del cliente» e firmare col dito. Serve la versione con `f4c692a` (GESTIONALE-ASSISTENZA-2A).
 
 10. Pannello del sito, «E-mail», negozio Taikun: «Verifica», poi «Invia e-mail di prova» e guardare se arriva nella casella del negozio. Solo dopo webaffare e, con «Scrivi la password», gli altri negozi. Serve la versione con `0e31f8c` (GESTIONALE-EMAIL-PANNELLO-1A) e i passi 3b e 4b.
 

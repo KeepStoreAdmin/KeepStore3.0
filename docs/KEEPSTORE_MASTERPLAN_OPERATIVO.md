@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ASSISTENZA-2A — 27/12/2026 — GESTIONALE (Assistenza: banco più semplice)
+
+- **Esito A. Livello L; [#NNNN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NNNN);** `KeepStoreRepo` `master` `f4c692a`, non rilasciato, nessuno script. Ordine del PO: «scelgo lavorazione ordine A», «tutto semplice ed intuitivo». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** firma dentro «Salva e stampa» col testo delle condizioni sullo schermo e modulo già firmato; un tasto grande e menu «Altro»; «Garanzia e tecnico» chiuso; elenco a sei tasti; impostazioni con carta, «Quando salvi», «Prova» e schermo della firma; quattro modelli di stampa nuovi.
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5 sul progetto (accolti quattro bloccanti: tasti nascosti dopo i permessi, guasto dopo il salvataggio, modulo che deve uscire, permesso della firma); Opus 5.5 sul codice finito (nessun bloccante, tre ritocchi). Gate di certezza: PASS.
+- **Prove (LAB):** 1208 controlli, 1207 buoni (il resto è un limite noto di «Scegli le colonne»), cinque errori voluti scoperti, LAB identico alla fine.
+- **Limiti:** non provati stampanti, tavoletta e secondo schermo veri, uso al banco. L'informativa sui dati personali non si legge sullo schermo: serve il testo del consulente. Prossimo: lavorazione in una sola schermata (NON AVVIATO).
+
 ## GESTIONALE-EMAIL-PANNELLO-1A — 27/12/2026 — GESTIONALE (pagina «E-mail» nel Pannello del sito)
 
 - **Esito A nel sorgente. Livello L; [#1138](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1138);** `KeepStoreRepo` `master` `0e31f8c`, **non rilasciato**. Richiesta del PO (27/12): «si costruisci adesso A». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
