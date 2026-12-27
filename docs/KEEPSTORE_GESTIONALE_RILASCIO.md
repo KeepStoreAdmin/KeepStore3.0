@@ -101,7 +101,7 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `0206fd2197a6078ffb690e2535343f2af26bec34`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `4bcaafc8f231575c92b209faaf0b0fa3eecb698d`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
 **Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, impostazioni), Recensioni, Resi, Pannello del sito, la «i» sui campi, ricerca e «Scegli colonne».
 
@@ -128,7 +128,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 5. Pannello del sito: cambiare il colore e guardare il sito dopo 2 minuti; «Apri» su Banner, Settori, Canali social e Impostazioni Export; Dati Azienda: cambiare un campo e salvare.
 6. Numeri di serie, con il **lettore vero** e la **stampante di etichette vera**: leggere due pezzi in un lavoro (la schermata passa da sola al componente dopo), premere «Pronto» e, con la domanda aperta, leggere un codice: non deve succedere niente; si risponde col mouse o col dito. Poi «Etichetta» (100 x 50 mm, crea da sola il numero che manca) e rileggerla nella casella di ricerca dell'elenco, stampare la scheda per il cliente.
 7. Prima nota, «Elimina», con una fattura di prova contabilizzata e pagata da «Incassi e Pagamenti» (elimina davvero: non usare documenti veri). Sul movimento della fattura deve rifiutare; eliminando prima l'incasso la scadenza torna da pagare; poi il movimento della fattura si elimina. Serve la versione con `5281167` (GESTIONALE-PRIMA-NOTA-COLLEGATI-1A).
-8. Fattura di prova pagata con un acconto (non usare documenti veri): aprendola deve dire che non si puo modificare e perche; «Salva» non deve cambiare niente. Dopo «Scollega» in Lista scadenze torna modificabile. Serve la versione con `0206fd2` (GESTIONALE-ACCONTI-RISALVA-1A).
+8. Fattura di prova pagata con un acconto (non usare documenti veri): aprendola deve dire che non si puo modificare e perche; «Salva» non deve cambiare niente. Dopo «Scollega» in Lista scadenze torna modificabile e l'acconto torna disponibile per intero in «Collega». Serve la versione con `4bcaafc` (GESTIONALE-ACCONTI-RISALVA-1A e GESTIONALE-SCOLLEGA-ACCONTI-1A).
 
 **Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutti gli accessi con i dati letti all'apertura. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
 

@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-SCOLLEGA-ACCONTI-1A — 27/12/2026 — GESTIONALE («Scollega» rende il credito all'acconto giusto)
+
+- **Esito A. Livello L; [#1136](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1136);** `KeepStoreRepo` `master` `4bcaafc`, solo `frmCollegaScadenze.vb`, non rilasciato, nessuno script. Scelta del PO: «Consegna Scollega».
+- **Causa:** con un acconto usato in parte, «Scollega» aggiungeva il credito a tutti gli acconti del movimento con usato zero, anche a quelli collegati a un'altra scadenza, e cancellava per testo su tutta la tabella. Sulla copia dei dati sbagliava 33 scadenze su 49 con acconto diviso (conteggio del revisore, una per una).
+- **Fatto:** il credito torna al credito libero dello stesso movimento; se non c'è, l'acconto scollegato diventa lui il credito libero. Gli acconti si rileggono dentro la transazione: se sono cambiati rispetto alla schermata non si scollega niente. Esiti controllati, cancellazione per id, dal testo della prima nota si toglie una sola occorrenza.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Fable 5.2). Accolti: rilettura e conteggio, esiti, riga libera con scadenza zero come fa già il programma. Scartato con prova: «incompatibile con Prima nota» come bloccante (`ModificaAcconto` non trova l'acconto scollegato già oggi).
+- **Prove:** programma vero sul LAB; base rossa (S01, S03, S05), candidato 55 controlli su 55 in 11 casi anche sopra `0e31f8c`; sei errori voluti scoperti, il settimo (acconto ripetuto in griglia) è coperto dal conteggio; LAB identico alla fine. Gate di certezza: PASS.
+- **Limiti e coda:** solo LAB; una postazione col programma vecchio sbaglia ancora. Non corretti: modifica dell'importo in Prima nota dopo uno Scollega (`ModificaAcconto`); rata residua di una scadenza divisa; «Scollega» su una scadenza pagata da un incasso vero la riapre lasciando l'incasso (decisione del PO); «Modifica» di una scadenza.
+
 ## GESTIONALE-ACCONTI-RISALVA-1A — 27/12/2026 — GESTIONALE (una fattura pagata non si risalva più)
 
 - **Esito A. Livello L; [#1136](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1136);** `KeepStoreRepo` `master` `0206fd2`, solo `HelpMe.vb` e `frmDocumento2.vb`, non rilasciato, nessuno script. Difetto dichiarato nei limiti di GESTIONALE-PRIMA-NOTA-COLLEGATI-1A.
