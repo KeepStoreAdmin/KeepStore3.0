@@ -469,6 +469,36 @@ Richiesta del PO del 27/12/2026: da progettare ora, da scrivere più avanti. Ogg
 
 Regole: i prezzi restano IVA compresa; le riparazioni già accettate tengono il prezzo detto allora al cliente; nessuna tabella nuova (bastano quelle del listino, più una voce in `schedaimpostazioni` per l'ultimo cambio di massa). Da decidere col PO quando si farà: il formato del file Excel di partenza e se i prezzi del file sono con o senza IVA.
 
+### 6.8 Banco più semplice (passo 1 della fase 2, progetto del 27/12/2026)
+
+Richiesta del PO: «Devi rendere tutto semplice ed intuitivo nelle schermate e nel processo di utilizzo. Non essere troppo macchinoso.» Difetti trovati riguardando le schermate della fase 1: nove tasti nell'elenco, tre tasti di salvataggio, due caselle senza nome, due spunte che si contraddicono nelle stampe, firma da chiedere dopo e modulo da ristampare.
+
+**Accettazione**
+
+- Un tasto grande, **Salva e stampa** (F10). In un menu accanto, **Altro**: «Salva e aggiungi un altro oggetto» e «Salva senza stampare».
+- Con «Salva e stampa» di una riparazione nuova: si salva (nasce il numero), si apre il foglio della firma, poi escono le stampe. Il modulo esce già firmato. Se il cliente non firma, o la firma non si salva, le stampe escono lo stesso con la riga per firmare a penna: la riparazione è già al sicuro.
+- Il foglio della firma mostra il **testo delle condizioni**: il cliente legge quello che firma, e resta legato alla riparazione proprio il testo che ha visto.
+- La firma non si chiede quando si corregge una riparazione già salvata, né con «Salva senza stampare»: si fa dall'elenco, da «Altro».
+- «Garanzia e tecnico» è una riga che dice che cosa è scelto; i campi si aprono solo con «Cambia».
+- Le due caselle accanto ai tasti si chiamano «Altro danno» e «Altra cosa».
+
+**Elenco**
+
+- Sei tasti: Nuova, Apri, Lavorazione, Consegna, Stampa, Altro. In «Altro»: Firma del cliente, Codice di sblocco, Listino, Impostazioni, Raggruppa, Scegli colonne.
+- La riga «Trascina qui una colonna per raggruppare» è chiusa: si apre da «Altro».
+
+**Impostazioni, per questo computer**
+
+| Voce | Scelte |
+| --- | --- |
+| Carta dei tagliandi | rotolo 80 mm, rotolo 58 mm, etichetta adesiva 62 x 29, etichetta adesiva 50 x 30, foglio A4 |
+| Carta del modulo | sempre A4 |
+| Quando salvi | Non stampare, Anteprima, Stampa subito (al posto delle due spunte) |
+| Prova | un tasto per ogni stampa: esce un foglio di esempio con le scelte che si vedono, anche prima di salvarle |
+| Firma del cliente | Non chiederla, Su questo schermo, Sull'altro schermo (tavoletta) |
+
+Il tagliando per il cliente non va su un'etichetta adesiva: ci stanno numero, oggetto e codice, non l'accordo. Nessuna modifica al database: le voci nuove stanno nella tabella `schedaimpostazioni` che c'è già.
+
 ### 12.2 Dati personali e condizioni
 
 - **Codice di sblocco:** facoltativo; serve a provare l'oggetto dopo la riparazione (chiamata, microfono, altoparlante, rete). **Decisioni del PO (26 e 27/12/2026): resta in archivio, senza scadenza, con regole leggere.** Com'è fatto: PIN o password, oppure segno sui nove punti; cifrato nel database con una chiave dell'azienda che sta nello stesso database (tabella `schedaimpostazioni`); lo vede solo chi può cambiare le riparazioni; mai in stampe, avvisi o area del cliente. Limiti accettati dal PO: chi ha accesso al database e al programma può rimetterlo in chiaro; non c'è traccia di chi lo apre; non si cancella da solo. La maschera di prima non lo scrive e non lo stampa più in chiaro.
@@ -566,6 +596,16 @@ Gestionale `master` `510816e`, **non rilasciato**. Prima del rilascio: lo [scrip
 
 **Limiti.** La chiave dei codici sta nello stesso database: chi ha database e programma li rimette in chiaro (scelta del PO). Un operatore senza profilo ha permesso pieno e vede i codici. I codici scritti prima nella colonna `Password` restano dove sono. A 1280 «Oggetto» e «Difetto» lunghi finiscono coi puntini (si leggono col mouse); una larghezza data a mano si perde al cambio di filtro; rimettendo una colonna da «Scegli colonne» l'elenco si riassesta al primo filtro. Stampa diretta su una stampante vera, termica da 80 mm, tavoletta e secondo schermo: non provati.
 
+### 13.3 Fase 2: ordine scelto dal PO (27/12/2026)
+
+Ordine A, un pezzo alla volta, ognuno provato prima di passare al seguente:
+
+1. **Banco più semplice** ([6.8](#68-banco-più-semplice-passo-1-della-fase-2-progetto-del-27122026)).
+2. **Lavorazione in una sola schermata:** in alto cliente, oggetto e importo massimo; sotto un solo elenco di lavori, ricambi e spese; tasti «Ho fatto», «Ricambio», «Spesa», «Chiedi al cliente», «Pronta»; collaudo a tasti; nota interna e nota per il cliente separate.
+3. **Interventi a domicilio** nella stessa schermata: indirizzo, chiamata, tariffa a tempo, ricambi, spese (parcheggi, autostrada, varie).
+
+La consegna con i testi delle garanzie (fase 3) viene dopo e chiede un sì del PO.
+
 ## 14. Decisioni del PO
 
 Risposte del PO del 26/12/2026: sono le regole del progetto.
@@ -594,12 +634,17 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 20 | Condizioni sul modulo (27/12/2026) | testo nelle impostazioni, uno per azienda, stampato sul modulo A4 |
 | 21 | Stampe (27/12/2026) | nelle impostazioni, per computer: stampante, copie e che cosa esce, per tagliandi da 80 mm e modulo A4 |
 | 22 | Creazione rapida del listino (27/12/2026) | da progettare ora (6.7), da scrivere più avanti |
+| 23 | IVA (27/12/2026) | 22%, letta dall'aliquota predefinita dell'archivio, mai scritta nel codice; i prezzi al cliente sono IVA compresa |
+| 24 | Stampante termica (27/12/2026) | nelle impostazioni si sceglie il tipo di carta (6.8) |
+| 25 | Testi delle garanzie (27/12/2026) | personalizzabili nelle impostazioni; escono alla consegna (fase 3) |
+| 26 | Interventi a domicilio (27/12/2026) | sì, nello stesso programma: tariffario a tempo, ricambi e spese varie |
+| 27 | Ordine della fase 2 (27/12/2026) | ordine A: banco, lavorazione, domicilio (13.3) |
+| 28 | Semplicità (27/12/2026) | schermate e percorso semplici e intuitivi, niente di macchinoso |
 
 **Ancora aperto:**
 
-- approvazione del percorso (sezione 4) e della bozza a colori: blocca l'inizio del codice;
-- interventi a domicilio: se entrano nello stesso programma, e con quale numerazione (non blocca la fase 1);
-- importi del registro e del listino: se sono con o senza IVA, da cui dipende il guadagno mostrato;
+- interventi a domicilio: importi della tariffa a tempo e della chiamata, che scrive il PO (non blocca i passi 1 e 2);
+- importi del registro e del listino in Excel: se sono con o senza IVA, da cui dipende il guadagno mostrato;
 - testi delle garanzie per tipo, che il PO consegna (fase 3); listino delle altre marche oltre ad Apple, se esiste;
 - condizioni e privacy del modulo: testo definitivo dopo il consulente (non blocca le prove);
-- stampante termica da 80 mm: quale modello, per provarla davvero.
+- stampante termica: marca e modello, per provarla davvero.
