@@ -24,7 +24,7 @@ End Module
 
 Public NotInheritable Class FakeMail
     Implements IEmailSmtpSessionFactory
-    Public Password As String = ""
+    Public Accepts As String = ""
     Public Kind As EmailTransportFailureKind = EmailTransportFailureKind.None
     Public During As Action = Nothing
     Public Connections As Integer = 0
@@ -55,7 +55,7 @@ Public NotInheritable Class FakeSession
     Public Sub Authenticate(ByVal username As String, ByVal secret As String) Implements IEmailSmtpSession.Authenticate
         _mail.LastUser = username
         If _mail.During IsNot Nothing Then _mail.During()
-        If secret <> _mail.Password Then Throw New MailKit.Security.AuthenticationException("rifiutata " & secret)
+        If secret <> _mail.Accepts Then Throw New MailKit.Security.AuthenticationException("rifiutata " & secret)
     End Sub
     Public Sub Send(ByVal message As MimeMessage, ByVal envelopeFromAddress As String) Implements IEmailSmtpSession.Send
         _mail.LastEnvelope = envelopeFromAddress
@@ -136,11 +136,11 @@ Module ShopMailboxLabHarness
         Return Convert.ToBase64String(Encoding.UTF8.GetBytes(value)).TrimEnd("="c).Replace("+"c, "-"c).Replace("/"c, "_"c)
     End Function
 
-    Private Function SaveBody(ByVal ticketValue As String, Optional ByVal password As String = Secret, Optional ByVal host As String = " SMTPS.Negozio.Example ", Optional ByVal port As String = "465",
+    Private Function SaveBody(ByVal ticketValue As String, Optional ByVal typed As String = Secret, Optional ByVal host As String = " SMTPS.Negozio.Example ", Optional ByVal port As String = "465",
                               Optional ByVal kind As String = "ARUBA", Optional ByVal mode As String = "IMPLICIT_TLS", Optional ByVal shopBox As String = "negozio@example.invalid",
                               Optional ByVal user As String = " Posta@example.invalid ") As String
         Return "azione=salva&biglietto=" & ticketValue & "&tipo=" & B64(kind) & "&server=" & B64(host) & "&porta=" & B64(port) & "&protezione=" & B64(mode) & "&utente=" & B64(user) &
-               "&password=" & B64(password) & "&mittente=" & B64("posta@example.invalid") & "&nome=" & B64("Negozio di prova") & "&casella=" & B64(shopBox)
+               "&password=" & B64(typed) & "&mittente=" & B64("posta@example.invalid") & "&nome=" & B64("Negozio di prova") & "&casella=" & B64(shopBox)
     End Function
 
     Private Function Transport(ByVal mail As FakeMail, Optional ByVal state As IEmailTransportStateSink = Nothing) As MailKitEmailTransport
@@ -195,7 +195,7 @@ Module ShopMailboxLabHarness
 
     Private Sub Run()
         Crypto()
-        Dim mail As New FakeMail() With {.Password = Secret}
+        Dim mail As New FakeMail() With {.Accepts = Secret}
         Dim draft As String = Config(ShopA)
 
         ' B biglietto
@@ -206,9 +206,9 @@ Module ShopMailboxLabHarness
         Check(Ask(mail, ShopA, SaveBody(Ticket(ShopA, "verifica"))) = "non_valido" AndAlso mail.Connections = 0, "B4 biglietto di un'altra azione")
 
         ' S salvataggio
-        mail.Password = "altra"
+        mail.Accepts = "altra"
         Check(Ask(mail, ShopA, SaveBody(Ticket(ShopA, "salva"))) = "password_rifiutata" AndAlso Config(ShopA) = draft AndAlso mail.Connections = 1, "S1 password sbagliata: la configurazione resta identica")
-        mail.Password = Secret
+        mail.Accepts = Secret
         For Each bad As String In New String() {SaveBody("T", "", "a.example"), SaveBody("T", New String("x"c, 129)), SaveBody("T", "a" & vbLf & "b"), SaveBody("T", Secret, "localhost"), SaveBody("T", Secret, "posta.local"),
                                                 SaveBody("T", Secret, "10.0.0.5"), SaveBody("T", Secret, "a.example", "25"), SaveBody("T", Secret, "a.example", "465", "MICROSOFT"),
                                                 SaveBody("T", Secret, "a.example", "465", "ARUBA", "NONE"), SaveBody("T", Secret, "a.example", "465", "ARUBA", "STARTTLS", "non una casella"),
@@ -228,7 +228,7 @@ Module ShopMailboxLabHarness
 
         ' Un secondo salvataggio parte e finisce mentre il primo sta ancora provando la posta: vale il secondo.
         Dim inner As String = ""
-        Dim second As New FakeMail() With {.Password = Secret}
+        Dim second As New FakeMail() With {.Accepts = Secret}
         mail.During = Sub()
                           mail.During = Nothing
                           inner = Ask(second, ShopA, SaveBody(Ticket(ShopA, "salva"), Secret, "nuovo.negozio.example"))
@@ -293,7 +293,7 @@ Module ShopMailboxLabHarness
 
     ' Colonne assenti: il sito nuovo pubblicato prima dello script.
     Private Sub RunWithoutColumns()
-        Dim mail As New FakeMail() With {.Password = Secret}
+        Dim mail As New FakeMail() With {.Accepts = Secret}
         Dim scope As New EmailSealedCredentialScope(LabSchema, ShopA, "TRANSACTIONAL", "nuovo.negozio.example", 465, EmailSecurityMode.ImplicitTls, "u@example.invalid")
         Exec("UPDATE aziende_email_transport SET ProviderKind='ARUBA',Host='nuovo.negozio.example',Port=465,SecurityMode='IMPLICIT_TLS',AuthenticationMode='PASSWORD',Username='u@example.invalid',FromAddress='u@example.invalid',FromDisplayName='n',Enabled=1," &
              "VerificationStatus='VERIFIED',LastVerifiedAtUtc=UTC_TIMESTAMP(6),LastVerificationCode='X',CredentialReference='" & EmailSealedCredential.Seal(Encoding.UTF8.GetBytes(Secret), scope) & "' WHERE AziendeId=" & ShopA)
