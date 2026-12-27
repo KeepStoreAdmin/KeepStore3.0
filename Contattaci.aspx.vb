@@ -202,6 +202,8 @@ Partial Class Contattaci
                 Return
             End If
 
+            SendReceipt(tenant, fromEmailUser)
+
             txtOggetto.Text = ""
             txtMessaggio.Text = ""
             ShowAlert("Messaggio inviato correttamente. Ti risponderemo il prima possibile.", False)
@@ -209,6 +211,15 @@ Partial Class Contattaci
         Catch ex As Exception
             KeepStoreLog.Error("contattaci", "result=failed code=CONTACT_EMAIL_FAILURE type=" & ex.GetType().Name, Nothing, HttpContext.Current)
             ShowAlert("Errore durante l'invio del messaggio. Riprova più tardi o contattaci via email/telefono.", True)
+        End Try
+    End Sub
+
+    ' Conferma di ricezione a chi ha scritto, senza il suo testo e con un limite agli invii ripetuti: parte solo dopo la consegna al negozio e non ne cambia l'esito.
+    Private Sub SendReceipt(ByVal tenant As StorefrontSeoTenantIdentity, ByVal address As String)
+        Try
+            KeepStoreContactReceipt.Send(tenant.CompanyId, BuildContactBrand(tenant, BuildSiteHomeUrl(), EmailLogoFileExists(tenant)), address, Request.UserHostAddress)
+        Catch ex As Exception
+            KeepStoreLog.Info("contattaci", "receipt=FAILED detail=" & ex.GetType().Name, HttpContext.Current)
         End Try
     End Sub
 

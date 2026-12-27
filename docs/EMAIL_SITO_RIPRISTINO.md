@@ -2,6 +2,8 @@
 
 **Causa.** Il sito lega la password della posta all'indirizzo e alla porta del database. Col passaggio al nuovo MySQL la porta e' cambiata: la password salvata non vale piu' e il sito non spedisce nessuna e-mail.
 
+**Esito (27/12/2026).** Causa confermata sul server; password rimessa dal PO per taikun e webaffare, prove da «Contattaci» arrivate a entrambi i negozi.
+
 ## 1. Controllo (sola lettura, un minuto)
 1. Copia la cartella `KeepStoreEmail` sul server, in `C:\KeepStoreEmail`.
 2. Apri PowerShell **come Amministratore** sul server e incolla:
