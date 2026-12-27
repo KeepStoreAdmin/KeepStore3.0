@@ -2,7 +2,7 @@
 
 ## GESTIONALE-ASSISTENZA-1B — 27/12/2026 — DATABASE + GESTIONALE (assistenza: sblocco, impostazioni, condizioni)
 
-- **Richiesta del PO (27/12):** codice di sblocco come PIN e come segno, salvato nel database con regole leggere e senza scadenza; condizioni per azienda sul modulo; impostazione di stampanti e copie; testi tagliati; campo password via dalla maschera di prima. Livello L, PR_QUI, esecutore Fable 5.2.
+- **Richiesta del PO (27/12):** codice di sblocco come PIN e come segno, salvato nel database con regole leggere e senza scadenza; condizioni per azienda sul modulo; impostazione di stampanti e copie; testi tagliati; campo password via dalla maschera di prima. Livello L, PR [#1128](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1128), esecutore Fable 5.2.
 - **Fatto:** [script](ASSISTENZA_DB_SCRIPTS.md) con 3 colonne e la tabella `schedaimpostazioni` in più, sblocco scritto da `AssistenzaSalva`; gestionale `master` `510816e` (`frmSblocco`, `frmImpostazioniAssistenza`, elenco, accettazione, modulo A4); [manuale](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md) 13.2 e progetto del listino rapido (6.7).
 - **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5 xhigh sul piano (accolti: sblocco dentro la routine, chiave creata dal programma, condizioni fissate alla firma; scartata: traccia degli accessi, per la regola leggera del PO); Opus 5.5 sul codice: un bloccante e tre difetti, corretti. Gate PASS.
 - **Prove (LAB):** database 28 controlli e 3 mutazioni; maschere cinque giri, 4 mutazioni su 4, LAB identico.
