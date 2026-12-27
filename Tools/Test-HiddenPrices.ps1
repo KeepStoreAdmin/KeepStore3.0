@@ -245,9 +245,11 @@ try {
     for ($i = 0; $i -lt 20; $i++) { if ((Invoke-Http "/feed.aspx?c=$feedToken" $guest).Status -eq 200) { break }; Start-Sleep -Seconds 3 }
     if ($i -eq 20) { Write-Host ('  catalogo di prova non pronto: ' + (Get-Scalar "SELECT COALESCE(UltimoErrore, '') AS ksval FROM export_stato WHERE ExportId = $feedId;")) }
     $before = Read-All $guest $feedToken; $seen = Count-Leaks $before $needles
-    foreach ($u in @('/default.aspx', "/articolo.aspx?id=$offerId", "/articolo.aspx?id=$plainId", '/articoli.aspx?q=notebook', '/articoli.aspx?inpromo=1', '/carrello.aspx', '/search_suggest.aspx?q=notebook', $guide, '/vetrina_interna.aspx?n=1', "/export.aspx?id=$feedId&pwd=$feedPw", "/export_csv.aspx?id=$feedId&pwd=$feedPw", "/feed.aspx?c=$feedToken", '/cart_state_async.aspx', 'POST confronto')) {
+    foreach ($u in @('/default.aspx', "/articolo.aspx?id=$offerId", "/articolo.aspx?id=$plainId", '/articoli.aspx?q=notebook', '/articoli.aspx?inpromo=1', '/carrello.aspx', '/search_suggest.aspx?q=notebook', $guide, '/vetrina_interna.aspx?n=1', "/feed.aspx?c=$feedToken", '/cart_state_async.aspx', 'POST confronto')) {
         Check ($seen.Contains($u)) ('C02 opzione spenta: importi trovati in ' + $u + ' (' + $(if ($seen.Contains($u)) { $seen[$u].Count } else { 'nessuno, ' + $before[$u].Status }) + ')')
     }
+
+    Check ($before["/export.aspx?id=$feedId&pwd=$feedPw"].Status -eq 410 -and $before["/export_csv.aspx?id=$feedId&pwd=$feedPw"].Status -eq 410) 'C02b vecchi link dei cataloghi: ritirati (410)'
 
     # 2. Opzione accesa: stesse risposte, stesso visitatore con il carrello pieno.
     if ((Out-Sql (Mig 'forward')) -notmatch 'PANNELLO_SITO_FORWARD_OK') { throw 'script del pannello non applicato' }
@@ -277,7 +279,7 @@ try {
     Check ($after[$guide].Status -eq 403 -and $after['/search_suggest.aspx?mode=guided2&limit=3&q=notebook&criteria=%5B%5D&skipped=%5B%5D'].Status -eq 403) 'C11b guida acquisti: riservata'
     Check ($after['/cart_state_async.aspx'].Status -eq 200 -and $after['/cart_state_async.aspx'].Body -match '"count":0' -and $after['/cart_state_async.aspx'].Body -match 'Accedi') 'C11c carrello laterale: vuoto e valido'
     Check ($after['/vetrina_interna.aspx?n=1'].Status -eq 404) ('C11d vetrina interna senza chiave: chiusa (' + $after['/vetrina_interna.aspx?n=1'].Status + ')')
-    Check ($after["/feed.aspx?c=$feedToken"].Status -eq 404 -and $after["/export.aspx?id=$feedId&pwd=$feedPw"].Status -eq 404 -and $after["/export_csv.aspx?id=$feedId&pwd=$feedPw"].Status -eq 404) 'C12 cataloghi fermi'
+    Check ($after["/feed.aspx?c=$feedToken"].Status -eq 404 -and $after["/export.aspx?id=$feedId&pwd=$feedPw"].Status -eq 410 -and $after["/export_csv.aspx?id=$feedId&pwd=$feedPw"].Status -eq 410) 'C12 cataloghi fermi'
     Check ($after['/carrello.aspx'].Status -eq 302 -and $after['/carrello.aspx'].Location -match 'login\.aspx\?ReturnUrl=%2fcarrello') 'C13 carrello del visitatore: accesso'
     Check ($after['POST confronto'].Status -eq 200) ('C14 confronto: risponde senza prezzi (' + $after['POST confronto'].Status + ')')
     $rows = { Get-Scalar "SELECT CONCAT(COUNT(*), '/', COALESCE(SUM(Qnt), 0)) AS ksval FROM carrello WHERE ArticoliId IN ($offerId, $plainId);" }

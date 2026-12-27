@@ -4,7 +4,7 @@ param([switch]$SkipMutants)
 # LEGACY-PAGES-CLEANUP-1A - pagine ritirate con il ponte 410 (decisione del PO 2026-11-29: pagine vecchie senza link).
 # (A) prova unitaria del ponte (App_Code\KeepStoreRetiredPage.vb + Tools\KeepStoreRetiredPagesHarness.vb, HttpContext finto). (B) controlli sul sorgente: ogni pagina
 # ritirata e una sola direttiva sul ponte, nessun code-behind, articolix_fix.vb tolto, ammissioni post-login tolte, esclusioni tenute, pagine con un chiamante NON ritirate
-# (vecchi export: gestionale e comparatori; vetrina_interna: gestionale). art_stampabile e vers_stampabile: ponte 301 a parte (Test-PrintPageRetired.ps1). (C) mutanti. Limite: nessuna prova HTTP reale su IIS (dichiarato).
+# (vetrina_interna: gestionale). I vecchi export dei feed sono ritirati da EXPORT-LEGACY-RETIRE-1A (prova HTTP: Test-ExportLegacyRetired.ps1). art_stampabile e vers_stampabile: ponte 301 a parte (Test-PrintPageRetired.ps1). (C) mutanti. Limite: nessuna prova HTTP reale su IIS (dichiarato).
 # Nessuna rete, nessun database. Solo ASCII (Windows PowerShell 5.1).
 
 $ErrorActionPreference = 'Stop'
@@ -13,10 +13,10 @@ $vbc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 function Read-Repo([string]$rel) { return ([IO.File]::ReadAllText((Join-Path $repo $rel), $utf8)).Replace("`r`n", "`n").TrimStart([char]0xFEFF) }
 
-$Retired = @('lastminute.aspx', 'wellcome.aspx', 'soundmp3.aspx', 'icecat.aspx', 'icecat_consult.aspx', 'diagnostic.aspx', 'xml_banner.aspx', 'click.aspx', 'articolix.aspx')
+$Retired = @('lastminute.aspx', 'wellcome.aspx', 'soundmp3.aspx', 'icecat.aspx', 'icecat_consult.aspx', 'diagnostic.aspx', 'xml_banner.aspx', 'click.aspx', 'articolix.aspx', 'export.aspx', 'export_csv.aspx')
 $PageDirective = '<%@ Page Language="VB" AutoEventWireup="false" Inherits="KeepStoreRetiredPage" %>'
 $HandlerDirective = '<%@ WebHandler Language="VB" Class="KeepStoreRetiredHandler" %>'
-$Kept = @('export.aspx', 'export_csv.aspx', 'vetrina_interna.aspx')
+$Kept = @('vetrina_interna.aspx')
 
 $src = @{ core = (Read-Repo 'App_Code\KeepStoreRetiredPage.vb'); login = (Read-Repo 'App_Code\PostLoginReturnUrlPolicy.vb'); ret = (Read-Repo 'App_Code\StorefrontReturnUrlPolicy.vb'); codebar = (Read-Repo 'codebar.ashx') }
 foreach ($p in $Retired) { $src[$p] = Read-Repo $p }
@@ -53,7 +53,7 @@ function Get-SourceFailures($s) {
     if ($s.core -match '(?i)\.Request\b|MySql|Session|QueryString|Form\(') { $f.Add('B7 il ponte non legge la richiesta, la sessione ne il database') }
     if ($s.login -match '"(lastminute|wellcome)\.aspx"') { $f.Add('B8 le pagine ritirate non sono piu ammesse come ritorno dopo il login') }
     if ($s.login -notmatch '"vetrina_interna\.aspx"') { $f.Add('B9 vetrina_interna resta ammessa (non e ritirata)') }
-    foreach ($n in @('articolix.aspx', 'click.aspx', 'diagnostic.aspx', 'icecat.aspx', 'icecat_consult.aspx', 'soundmp3.aspx', 'xml_banner.aspx')) { if (-not $s.ret.Contains('"' + $n + '"')) { $f.Add('B10 esclusione difensiva tenuta in StorefrontReturnUrlPolicy: ' + $n) } }
+    foreach ($n in @('articolix.aspx', 'click.aspx', 'diagnostic.aspx', 'export.aspx', 'export_csv.aspx', 'icecat.aspx', 'icecat_consult.aspx', 'soundmp3.aspx', 'xml_banner.aspx')) { if (-not $s.ret.Contains('"' + $n + '"')) { $f.Add('B10 esclusione difensiva tenuta in StorefrontReturnUrlPolicy: ' + $n) } }
     foreach ($k in $Kept) {
         $kp = Join-Path $repo $k
         if (-not (Test-Path -LiteralPath $kp) -or -not (Test-Path -LiteralPath ($kp + '.vb')) -or ([IO.File]::ReadAllText($kp) -match 'KeepStoreRetiredPage')) { $f.Add('B11 ' + $k + ' ha un chiamante e NON va ritirata in questo task') }
@@ -81,7 +81,9 @@ try {
         @('pagina-col-master', 'diagnostic.aspx', 'AutoEventWireup="false"', 'MasterPageFile="~/Page.master" AutoEventWireup="false"'),
         @('gestore-col-vecchio-codice', 'codebar', 'Class="KeepStoreRetiredHandler"', 'Class="codebar"'),
         @('ammissione-rimessa', 'login', '"vetrina_interna.aspx"', ('"wellcome.aspx",' + [char]10 + '        "vetrina_interna.aspx"')),
-        @('esclusione-tolta', 'ret', '"diagnostic.aspx",', '')
+        @('esclusione-tolta', 'ret', '"diagnostic.aspx",', ''),
+        @('esclusione-vecchio-export-tolta', 'ret', '"export.aspx",', ''),
+        @('vecchio-export-riaperto', 'export.aspx', 'Inherits="KeepStoreRetiredPage"', 'CodeFile="export.aspx.vb" Inherits="export"')
     )
     if (-not $SkipMutants -and $failures.Count -eq 0) {
         Write-Host '(C) mutanti'

@@ -372,7 +372,7 @@ function Reset-App {
     $script:inReset = $true
     try { (Get-Item -LiteralPath (Join-Path $SitePath 'web.config')).LastWriteTime = Get-Date; Start-Sleep -Seconds 6; Wait-Site } finally { $script:inReset = $false }
 }
-$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb')
+$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb')
 $orig = @{}
 function Deploy-Repo { foreach ($rel in $siteFiles) { [IO.File]::WriteAllBytes((Join-Path $SitePath $rel), [IO.File]::ReadAllBytes((Join-Path $root $rel))) }; Start-Sleep -Seconds 3; Wait-Site }
 function Restore-Site {
@@ -654,18 +654,26 @@ try {
         Check ($feed2.ContainsKey($id) -and $feed2[$id][4] -ceq $expNet) ('P3 ' + $c.n + ': IVA esclusa atteso ' + $expNet + ' (visto ' + $(if ($feed2.ContainsKey($id)) { $feed2[$id][4] } else { 'assente' }) + ')')
     }
 
-    # ---------------- equivalenza con il vecchio feed (task 1) per gli articoli senza nessuna offerta ----------------
-    $old = Get-Url ('/export.aspx?id=9301&pwd=' + [Uri]::EscapeDataString($pw))
-    Check ($old.Status -eq 200) 'E1 il vecchio feed (oracolo del task 1) risponde'
-    $oldRows = @{}; foreach ($line in @($old.Body -split "`r?`n" | Select-Object -Skip 1)) { $cs = $line.Split('|'); if ($cs.Count -ge 6 -and $cs[0] -match '^[0-9]+$') { $oldRows[$cs[0]] = $cs } }
-    $noOffer = @{}; foreach ($b in @(Get-Rows 'SELECT DISTINCT va.id AS id FROM voffertearticoli va;')) { $noOffer[$b['id']] = $true }
-    $cmp = 0; $diff = @()
-    foreach ($id in $feed1.Keys) {
-        if ($noOffer.ContainsKey($id) -or -not $oldRows.ContainsKey($id) -or -not $baseMap.ContainsKey($id)) { continue }
-        $cmp++; $n = $feed1[$id]; $o = $oldRows[$id]
-        foreach ($k in 1, 2, 3, 4, 5) { $ov = $o[$k].Trim(); if ($k -eq 5) { $ov = $ov.Replace('&comparatore=', '') }; if ($n[$k].Trim() -cne $ov) { $diff += ('id ' + $id + ' col ' + $k + ': nuovo [' + $n[$k] + '] vecchio [' + $o[$k] + ']') } }
+    # ---------------- codice, EAN e disponibilita contro le tabelle (EXPORT-LEGACY-RETIRE-1A: prima si confrontava col vecchio feed, ora ritirato) ----------------
+    $dataMap = @{}
+    foreach ($d in @(Get-RowsRange 'SELECT a.id AS id, a.Codice AS cod, a.Ean AS ean, COALESCE(g.Giacenza,0) AS gia, COALESCE(g.InOrdine,0) AS ord FROM articoli a LEFT JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 WHERE a.id {RANGE};' $maxArt)) {
+        if ($dataMap.ContainsKey($d['id'])) { $dataMap[$d['id']] = $null } else { $dataMap[$d['id']] = $d }   # piu righe di giacenza (varianti): fuori dal confronto
     }
-    Check ($cmp -gt 2500 -and $diff.Count -eq 0) ('E1 stessi valori del vecchio feed per id, codice, EAN, disponibilita, prezzo e link su ' + $cmp + ' articoli senza offerte (differenze ' + $diff.Count + ': ' + (($diff | Select-Object -First 3) -join '; ') + ')')
+    # Confronta codice, EAN e parola della disponibilita; salta gli articoli con piu varianti e i testi che la pulizia puo cambiare (contati a parte).
+    function Compare-Data($rows) {
+        $n = 0; $bad = @(); $seen = @{}
+        foreach ($row in $rows) {
+            $d = $dataMap[$row[0]]; if ($null -eq $d -or -not $baseMap.ContainsKey($row[0])) { continue }
+            $cod = ([string]$d['cod']).Trim(); $ean = ([string]$d['ean']).Trim(); if ($ean -eq 'NULL') { $ean = '' }
+            if (($cod + $ean) -match '[|&<>\\]|\s\s') { continue }
+            $w = if ((Dec $d['gia']) -gt 0) { 'Disponibile' } elseif ((Dec $d['ord']) -gt 0) { 'In Arrivo' } else { 'Non Disponibile' }
+            $n++; $seen[$w] = $true
+            if ($row[1].Trim() -cne $cod -or $row[2].Trim() -cne $ean -or $row[3] -cne $w) { $bad += ('id ' + $row[0] + ' atteso ' + $cod + '|' + $ean + '|' + $w + ' visto ' + $row[1] + '|' + $row[2] + '|' + $row[3]) }
+        }
+        return [pscustomobject]@{ N = $n; Bad = $bad; Words = $seen.Count }
+    }
+    $cd = Compare-Data $p1.Rows
+    Check ($cd.N -gt 3000 -and $cd.Words -eq 3 -and $cd.Bad.Count -eq 0) ('E1 codice, EAN e disponibilita = tabelle su ' + $cd.N + ' articoli, parole viste ' + $cd.Words + ' (differenze ' + $cd.Bad.Count + ': ' + (($cd.Bad | Select-Object -First 3) -join '; ') + ')')
 
     # ---------------- formati ----------------
     $r4 = Get-Feed $tok[9304]
@@ -887,6 +895,7 @@ try {
     # ---------------- mutazioni sul sito ----------------
     if (-not $SkipMutants) {
         $siteMutants = @(
+            @('giacenza-letta-dagli-ordini', 'App_Code\KeepStoreFeedService.vb', 'v.Garanzia, v.Giacenza, v.InOrdine,', 'v.Garanzia, v.InOrdine AS Giacenza, v.InOrdine,', 'E1'),
             @('feed-spento-servito', 'App_Code\KeepStoreFeedService.vb', 'If cfg Is Nothing OrElse Not cfg.Enabled Then', 'If cfg Is Nothing Then', 'V1'),
             @('altra-azienda-servita', 'App_Code\KeepStoreFeedService.vb', 'tenant.CompanyId <> cfg.CompanyId', 'tenant.CompanyId < 0', 'T1'),
             @('vecchi-file-restano', 'App_Code\KeepStoreFeedService.vb', 'RemoveStaleFiles(cfg, Path.GetFileName(finalPath))', 'Dim keepOld As Integer = 0', 'V2'),
@@ -912,6 +921,7 @@ try {
                 $null = Invoke-Sql 'UPDATE `export` SET Abilitato=1 WHERE ID IN (9301, 9306, 9307, 9308, 9309); UPDATE `export` SET Abilitato=0 WHERE ID=9306; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330;' -Write
                 Reset-App
                 switch ($m[4]) {
+                    'E1' { $a1 = Get-Feed $tok[9301]; $x = Compare-Data (Parse-Txt $a1.Body).Rows; if ($a1.Status -eq 200 -and $x.N -gt 3000) { Check ($x.Bad.Count -eq 0) ('mutante ' + $m[0] + ': disponibilita giusta') } }   # feed non generato = mutante vivo
                     'V1' { $null = Invoke-Sql 'UPDATE `export` SET Abilitato=0 WHERE ID=9301;' -Write; Reset-App; $rr = Get-Feed $tok[9301]; Check ($rr.Status -eq 404) ('mutante ' + $m[0] + ': feed spento 404'); $null = Invoke-Sql 'UPDATE `export` SET Abilitato=1 WHERE ID=9301;' -Write }
                     'T1' { $rr = Get-Feed $tok[9307]; Check ($rr.Status -eq 404) ('mutante ' + $m[0] + ': altra azienda 404') }
                     'V2' { $a1 = Get-Feed $tok[9302]; $o2 = $tok[9302]; $null = Invoke-Sql 'UPDATE export_opzioni SET TokenAccesso=DEFAULT WHERE ExportId=9302;' -Write; $nt = Get-Scalar 'SELECT TokenAccesso AS ksval FROM export_opzioni WHERE ExportId=9302;'; Reset-App; $a2 = Get-Feed $nt; Check (@(& $folderFiles | Where-Object { $_ -match '^[0-9a-f]{8}-9302-' }).Count -eq 1) ('mutante ' + $m[0] + ': un solo file per feed'); $tok[9302] = $nt }

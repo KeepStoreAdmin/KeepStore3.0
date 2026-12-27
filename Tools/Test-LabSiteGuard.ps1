@@ -271,8 +271,7 @@ $siteWriters = [ordered]@{
     'Test-CartShippingEstimateBar.ps1' = @{ Args = @(); Own = 'files' }
     'Test-ExportAmazonClosed.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-ExportFeedExamples.ps1' = @{ Args = @('-SkipMutants'); Own = 'siteFiles' }
-    'Test-ExportFeedRepair.ps1' = @{ Args = @('-SkipMutants'); Own = 'pages' }
-    'Test-ExportSqlParams.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
+    'Test-ExportLegacyRetired.ps1' = @{ Args = @(); Own = 'siteFiles' }
     'Test-MobileHeader.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-MobileMenu.ps1' = @{ Args = @('-SkipMutants'); Own = 'files' }
     'Test-AccessInviteSite.ps1' = @{ Args = @(); Own = 'siteFiles' }
@@ -530,7 +529,7 @@ if ($Lab) {
         "SELECT COUNT(*) AS righe, SUM(CRC32(CONCAT_WS('|', idArticolo, frequenza, id_bollino))) AS vetrina FROM vetrinainterna;`n")
     $siteSet = @('vetrina_interna.aspx', 'vetrina_interna.aspx.vb', 'App_Code\KeepStoreVetrinaInterna.vb', 'Public\assets\keepstore\css\vetrina-interna.css',
         'Public\assets\keepstore\js\vetrina-interna.js', 'Public\assets\keepstore\css\tenant-accent.css', 'feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb',
-        'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb', 'Public\assets\images\bollini\novita.png', 'Public\assets\images\bollini\sottocosto.jpg')
+        'App_Code\KeepStoreFeedService.vb', 'Public\assets\images\bollini\novita.png', 'Public\assets\images\bollini\sottocosto.jpg')
     $exportDir = Join-Path $site 'Public\assets\images\export'
     function Get-LabPrint {
         $r = Invoke-Ps @('-File', $labSql, '-SqlFile', $printSql)

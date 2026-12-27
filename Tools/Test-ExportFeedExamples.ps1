@@ -106,7 +106,7 @@ $script:cur = New-Object Collections.Generic.List[string]
 Write-Host '(B) LAB'
 # LAB-SITE-WRITERS-1A: mutex dei feed, poi lucchetto comune e sito allineato, per tutte le modalita (anche -Cleanup e -SkipSite scrivono sul DB),
 # prima di ogni SQL. I file propri sono quelli che riscrive Test-ExportFeedExamples.Site.ps1 (stesso elenco, riga 7), incluso dopo.
-$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb')
+$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb')
 $siteMutex = New-Object System.Threading.Mutex($false, 'Global\KeepStoreLabSite18843'); $siteHeld = $false
 try { $siteHeld = $siteMutex.WaitOne(1800000) } catch [System.Threading.AbandonedMutexException] { $siteHeld = $true }
 if (-not $siteHeld) { Write-Host 'EXPORT_FEED_EXAMPLES FAIL: LAB_SITE_BUSY (mutex dei feed occupato)'; Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }
