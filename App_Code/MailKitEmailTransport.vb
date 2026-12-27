@@ -173,7 +173,7 @@ Public Interface IEmailTransportStateSink
     Sub Record(ByVal connectionString As String, ByVal aziendaId As Integer, ByVal purpose As String, ByVal sent As Boolean, ByVal code As String)
 End Interface
 
-' Connessione propria e fuori dal pool (l'attesa dei blocchi cambia solo per lei), attese brevi. UpdatedAtUtc non cambia: dice quando sono cambiate le impostazioni.
+' Connessione propria e fuori dal pool, attese brevi: se la riga e occupata il comando si interrompe da solo dopo 2 secondi. UpdatedAtUtc non cambia: dice quando sono cambiate le impostazioni.
 ' Se le colonne non ci sono ancora MySQL risponde con un errore, che il trasporto ignora.
 Public NotInheritable Class MySqlEmailTransportStateSink
     Implements IEmailTransportStateSink
@@ -186,12 +186,9 @@ Public NotInheritable Class MySqlEmailTransportStateSink
         Dim builder As New MySqlConnectionStringBuilder(connectionString)
         builder.Pooling = False
         builder.ConnectionTimeout = 3
-        builder.DefaultCommandTimeout = 3
+        builder.DefaultCommandTimeout = 2
         Using connection As New MySqlConnection(builder.ConnectionString)
             connection.Open()
-            Using wait As New MySqlCommand("SET SESSION innodb_lock_wait_timeout=1", connection)
-                wait.ExecuteNonQuery()
-            End Using
             Using command As New MySqlCommand(If(sent, SentSql, FailedSql), connection)
                 command.Parameters.Add("@aziendaId", MySqlDbType.Int32).Value = aziendaId
                 command.Parameters.Add("@purpose", MySqlDbType.VarChar, 24).Value = Convert.ToString(purpose).Trim().ToUpperInvariant()
