@@ -2,7 +2,7 @@
 
 ## CONTACT-RECEIPT-1A — 27/12/2026 — RUNTIME (conferma di ricezione a chi scrive da «Contattaci»)
 
-- **Richiesta del PO (27/12):** i messaggi arrivano al negozio ma non «come copia conoscenza alla persona che lo ha inviato»; fra conferma senza testo e copia completa, «Scelgo A». Livello M; PRNUM. Esecutore Opus 5.6 (modello della chat, al posto di Opus 5.5).
+- **Richiesta del PO (27/12):** i messaggi arrivano al negozio ma non «come copia conoscenza alla persona che lo ha inviato»; fra conferma senza testo e copia completa, «Scelgo A». Livello M; PR [#1133](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1133). Esecutore Opus 5.6 (modello della chat, al posto di Opus 5.5).
 - **Fatto:** dopo la consegna al negozio parte una seconda e-mail a testo fisso, col marchio dell'azienda dell'host e senza nome, oggetto o messaggio di chi scrive (l'indirizzo lo scrive chiunque). Al massimo 2 conferme per casella in 24 ore, 10 per collegamento e 30 per azienda in un'ora; oltre, il messaggio al negozio arriva lo stesso. Un errore della conferma non cambia l'esito mostrato. Nessun database.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 high). Accolti: la risposta non aspetta la seconda spedizione (coda di ASP.NET), nessun tetto comune fra aziende, solo campi del modello già pubblicati, nome del destinatario mai mancante. Scartati con prova: isolamento di prova aggirabile, marchio da host sconosciuto. Gate di certezza: PASS.
 - **Prove:** rosso visto prima, 84 controlli e 6 mutazioni su 6 (`Test-ContactReceipt`); compilata anche con le versioni precedenti della consegna e del modello.
