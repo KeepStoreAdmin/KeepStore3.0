@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-EMAIL-PANEL-1A, parte sito — 27/12/2026 — RUNTIME + DATABASE (password della posta dal gestionale)
+
+- **Richiesta del PO (27/12):** gestire le e-mail di tutti i negozi da una schermata del gestionale, senza entrare sul server; «si costruisci adesso A». Livello L; PR [#1134](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1134). Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** `/posta-negozio.ashx` riceve la casella dal gestionale con un biglietto usa e getta, la prova e solo se funziona la salva con la password cifrata nel database (`dpapi-v2`, legata a negozio e casella, non alla porta del database); verifica e messaggio di prova; stato delle spedizioni nella riga del negozio. Le password `dpapi-v1` valgono come prima. [Script](POSTA_NEGOZIO_DB_SCRIPTS.md) con 6 colonne, da eseguire su `taikun`.
+- **Revisioni eseguite** (ChatGPT Astra xhigh: STOP B; Opus 5.5 xhigh: 3 bloccanti), tutto chiuso in decisione. Accolti: due salvataggi insieme, fermo per password mancante reso visibile, valori normalizzati in un punto solo, prova con attesa breve. Limite dichiarato: un nome di server che porta a un indirizzo interno non è controllato. Gate di certezza: PASS.
+- **Prove (LAB, posta finta):** `Test-ShopMailbox` 58 controlli e 6 mutazioni su 6, script compresi, LAB rimesso com'era; `Test-ShopMailboxSite` sul gestore vero. Nessuna e-mail reale spedita.
+- **Limiti:** su un sito vero con posta vera lo prova il PO; tornando al sito di prima una password `dpapi-v2` non si legge. **Manca la pagina nel gestionale** (dopo la correzione degli acconti).
+
 ## CONTACT-RECEIPT-1A — 27/12/2026 — RUNTIME (conferma di ricezione a chi scrive da «Contattaci»)
 
 - **Richiesta del PO (27/12):** i messaggi arrivano al negozio ma non «come copia conoscenza alla persona che lo ha inviato»; fra conferma senza testo e copia completa, «Scelgo A». Livello M; PR [#1133](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1133). Esecutore Opus 5.6 (modello della chat, al posto di Opus 5.5).
