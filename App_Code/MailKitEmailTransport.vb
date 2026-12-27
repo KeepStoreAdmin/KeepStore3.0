@@ -11,6 +11,7 @@ Imports System.Text.RegularExpressions
 Imports MailKit.Net.Smtp
 Imports MailKit.Security
 Imports MimeKit
+Imports MySql.Data.MySqlClient
 
 Public NotInheritable Class EmailSmtpAdapterException
     Inherits Exception
@@ -166,6 +167,41 @@ Public NotInheritable Class KeepStoreEmailTransportTelemetrySink
     End Sub
 End Class
 
+' SITE-EMAIL-PANEL-1A. Come va la posta del negozio, scritto accanto al suo profilo: ultima partita, ultima non partita col motivo, quante di fila.
+' Serve al pannello del gestionale per accorgersi subito di un fermo.
+Public Interface IEmailTransportStateSink
+    Sub Record(ByVal connectionString As String, ByVal aziendaId As Integer, ByVal purpose As String, ByVal sent As Boolean, ByVal code As String)
+End Interface
+
+' Connessione propria e fuori dal pool (l'attesa dei blocchi cambia solo per lei), attese brevi. UpdatedAtUtc non cambia: dice quando sono cambiate le impostazioni.
+' Se le colonne non ci sono ancora MySQL risponde con un errore, che il trasporto ignora.
+Public NotInheritable Class MySqlEmailTransportStateSink
+    Implements IEmailTransportStateSink
+
+    Private Const SentSql As String = "UPDATE aziende_email_transport SET LastSentAtUtc=UTC_TIMESTAMP(6),FailuresSinceLastSent=0,UpdatedAtUtc=UpdatedAtUtc WHERE AziendeId=@aziendaId AND Purpose=@purpose"
+    Private Const FailedSql As String = "UPDATE aziende_email_transport SET LastFailureAtUtc=UTC_TIMESTAMP(6),LastFailureCode=@code,FailuresSinceLastSent=FailuresSinceLastSent+1,UpdatedAtUtc=UpdatedAtUtc WHERE AziendeId=@aziendaId AND Purpose=@purpose"
+
+    Public Sub Record(ByVal connectionString As String, ByVal aziendaId As Integer, ByVal purpose As String,
+                      ByVal sent As Boolean, ByVal code As String) Implements IEmailTransportStateSink.Record
+        Dim builder As New MySqlConnectionStringBuilder(connectionString)
+        builder.Pooling = False
+        builder.ConnectionTimeout = 3
+        builder.DefaultCommandTimeout = 3
+        Using connection As New MySqlConnection(builder.ConnectionString)
+            connection.Open()
+            Using wait As New MySqlCommand("SET SESSION innodb_lock_wait_timeout=1", connection)
+                wait.ExecuteNonQuery()
+            End Using
+            Using command As New MySqlCommand(If(sent, SentSql, FailedSql), connection)
+                command.Parameters.Add("@aziendaId", MySqlDbType.Int32).Value = aziendaId
+                command.Parameters.Add("@purpose", MySqlDbType.VarChar, 24).Value = Convert.ToString(purpose).Trim().ToUpperInvariant()
+                If Not sent Then command.Parameters.Add("@code", MySqlDbType.VarChar, 64).Value = code
+                command.ExecuteNonQuery()
+            End Using
+        End Using
+    End Sub
+End Class
+
 Friend NotInheritable Class EmailTransportExecutionOutcome
     Public Property Status As EmailTransportOperationStatus
     Public Property ProfileState As TenantEmailTransportProfileState
@@ -186,18 +222,29 @@ Public NotInheritable Class MailKitEmailTransport
     Private ReadOnly _credentialStore As IEmailCredentialStore
     Private ReadOnly _sessionFactory As IEmailSmtpSessionFactory
     Private ReadOnly _telemetry As IEmailTransportTelemetrySink
+    Private ReadOnly _state As IEmailTransportStateSink
 
     Public Sub New()
         Me.New(New TenantEmailTransportProfileResolver(),
                New DpapiEmailCredentialStore(),
                New MailKitEmailSmtpSessionFactory(),
-               New KeepStoreEmailTransportTelemetrySink())
+               New KeepStoreEmailTransportTelemetrySink(),
+               New MySqlEmailTransportStateSink())
     End Sub
 
     Public Sub New(ByVal resolver As ITenantEmailTransportProfileResolver,
                    ByVal credentialStore As IEmailCredentialStore,
                    ByVal sessionFactory As IEmailSmtpSessionFactory,
                    ByVal telemetry As IEmailTransportTelemetrySink)
+        Me.New(resolver, credentialStore, sessionFactory, telemetry, Nothing)
+    End Sub
+
+    ' state facoltativo: Nothing = nessuno stato scritto.
+    Public Sub New(ByVal resolver As ITenantEmailTransportProfileResolver,
+                   ByVal credentialStore As IEmailCredentialStore,
+                   ByVal sessionFactory As IEmailSmtpSessionFactory,
+                   ByVal telemetry As IEmailTransportTelemetrySink,
+                   ByVal state As IEmailTransportStateSink)
         If resolver Is Nothing Then Throw New ArgumentNullException("resolver")
         If credentialStore Is Nothing Then Throw New ArgumentNullException("credentialStore")
         If sessionFactory Is Nothing Then Throw New ArgumentNullException("sessionFactory")
@@ -206,6 +253,7 @@ Public NotInheritable Class MailKitEmailTransport
         _credentialStore = credentialStore
         _sessionFactory = sessionFactory
         _telemetry = telemetry
+        _state = state
     End Sub
 
     Public Function Deliver(ByVal request As EmailTransportRequest) As EmailDeliveryResult Implements IEmailTransport.Deliver
@@ -233,7 +281,33 @@ Public NotInheritable Class MailKitEmailTransport
                                                                         request.AdministrativeCopyFromProfileReplyTo,
                                                                         request.PrimaryRecipientFromProfileReplyTo)
         Record(outcome, "delivery")
+        RecordState(request, outcome)
         Return ToDeliveryResult(outcome)
+    End Function
+
+    ' Non cambia mai l'esito dell'e-mail: qualunque errore si ignora. Posta spenta o mai configurata non e un guasto; se il database non risponde non si insiste.
+    Private Sub RecordState(ByVal request As EmailTransportRequest, ByVal outcome As EmailTransportExecutionOutcome)
+        If _state Is Nothing Then Return
+        Select Case outcome.ProfileState
+            Case TenantEmailTransportProfileState.SchemaUnavailable, TenantEmailTransportProfileState.NotConfigured, TenantEmailTransportProfileState.Disabled
+                Return
+        End Select
+        If outcome.Code = "PROFILE_SOURCE_FAILURE" OrElse outcome.Code = "PROFILE_SCOPE_INVALID" Then Return
+        Try
+            _state.Record(request.ConnectionString, request.AziendaId, request.Purpose, outcome.Status = EmailTransportOperationStatus.Succeeded, outcome.Code)
+        Catch
+        End Try
+    End Sub
+
+    ' SITE-EMAIL-PANEL-1A: prova una casella NON ancora salvata (collegamento sicuro e accesso, nessun invio), con la stessa sequenza delle spedizioni.
+    Friend Function VerifyCandidate(ByVal profile As TenantEmailTransportProfile, ByVal secretBytes As Byte()) As EmailConnectionVerificationResult
+        If Not KeepStoreTestIsolation.NativeSmtpAllowed() Then Return KeepStoreTestIsolation.TestVerificationRejected()
+        Using credential As New EmailCredentialReadResult() With {.State = EmailCredentialState.Found, .Code = "CREDENTIAL_CANDIDATE"}
+            credential.SetSecret(secretBytes)
+            Dim outcome As EmailTransportExecutionOutcome = ExecuteSession(profile, credential, NormalizeCorrelationId(String.Empty), Nothing, False)
+            Record(outcome, "candidate-verification")
+            Return ToVerificationResult(outcome)
+        End Using
     End Function
 
     Public Function VerifyConnection(ByVal connectionString As String,
@@ -257,17 +331,18 @@ Public NotInheritable Class MailKitEmailTransport
                                      ByVal message As MimeMessage,
                                      ByVal administrativeCopyFromProfileReplyTo As Boolean,
                                      ByVal primaryRecipientFromProfileReplyTo As Boolean) As EmailTransportExecutionOutcome
-        Return ExecuteResolved(_resolver.Resolve(connectionString, aziendaId, purpose), correlationId, message, administrativeCopyFromProfileReplyTo, primaryRecipientFromProfileReplyTo)
+        Return ExecuteResolved(_resolver.Resolve(connectionString, aziendaId, purpose), connectionString, correlationId, message, administrativeCopyFromProfileReplyTo, primaryRecipientFromProfileReplyTo)
     End Function
 
     Private Function ExecuteVerification(ByVal connectionString As String,
                                          ByVal aziendaId As Integer,
                                          ByVal purpose As String,
                                          ByVal correlationId As String) As EmailTransportExecutionOutcome
-        Return ExecuteResolved(_resolver.ResolveForVerification(connectionString, aziendaId, purpose), correlationId, Nothing, False, False)
+        Return ExecuteResolved(_resolver.ResolveForVerification(connectionString, aziendaId, purpose), connectionString, correlationId, Nothing, False, False)
     End Function
 
     Private Function ExecuteResolved(ByVal resolution As TenantEmailTransportProfileResolution,
+                                     ByVal connectionString As String,
                                      ByVal correlationId As String,
                                      ByVal message As MimeMessage,
                                      ByVal administrativeCopyFromProfileReplyTo As Boolean,
@@ -302,10 +377,7 @@ Public NotInheritable Class MailKitEmailTransport
                                   profile)
         End If
 
-        Using credential As EmailCredentialReadResult = _credentialStore.Read(profile.CredentialReference,
-                                                                               profile.DatabaseIdentity,
-                                                                               profile.AziendaId,
-                                                                               profile.Purpose)
+        Using credential As EmailCredentialReadResult = ReadCredential(profile, connectionString)
             If credential Is Nothing OrElse credential.State <> EmailCredentialState.Found Then
                 Dim credentialCode As String = If(credential Is Nothing, "CREDENTIAL_RESULT_NULL", credential.Code)
                 Dim profileState As TenantEmailTransportProfileState = If(credential IsNot Nothing AndAlso credential.State = EmailCredentialState.Missing,
@@ -318,74 +390,91 @@ Public NotInheritable Class MailKitEmailTransport
                                       correlationId,
                                       profile)
             End If
-
-            Dim session As IEmailSmtpSession = Nothing
-            Dim phase As String = "session-create"
-            Try
-                session = _sessionFactory.Create()
-                session.ConfigureTimeout(profile.TimeoutSeconds * 1000)
-
-                phase = "tls-connect"
-                session.Connect(profile.Host, profile.Port, ToSocketOptions(profile.SecurityMode))
-
-                phase = "authentication"
-                credential.UseSecret(Of Boolean)(Function(secret As String) As Boolean
-                                                      session.Authenticate(profile.Username, secret)
-                                                      Return True
-                                                  End Function)
-
-                If message IsNot Nothing Then
-                    phase = "message-send"
-                    ApplyAuthoritativeSender(message, profile)
-                    If administrativeCopyFromProfileReplyTo Then ApplyAdministrativeCopy(message, profile)
-                    session.Send(message, profile.EnvelopeFromAddress)
-                End If
-
-                Return SuccessOutcome(If(message Is Nothing, "EMAIL_CONNECTION_VERIFIED", "EMAIL_SENT"),
-                                      correlationId,
-                                      profile,
-                                      If(message Is Nothing, "authenticated", "sent"))
-            Catch ex As EmailSmtpAdapterException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, ex.FailureKind, phase, SafeCode(ex.SafeCode, "SMTP_ADAPTER_FAILURE"), correlationId, profile)
-            Catch ex As SocketException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, ClassifySocket(ex), phase, If(ClassifySocket(ex) = EmailTransportFailureKind.Dns, "SMTP_DNS_FAILURE", "SMTP_TCP_FAILURE"), correlationId, profile)
-            Catch ex As MailKit.Security.AuthenticationException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Authentication, phase, "SMTP_AUTH_REJECTED", correlationId, profile)
-            Catch ex As SslHandshakeException
-                Dim tlsKind As EmailTransportFailureKind = If(session Is Nothing OrElse session.LastTlsFailureKind = EmailTransportFailureKind.None,
-                                                               EmailTransportFailureKind.Tls,
-                                                               session.LastTlsFailureKind)
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, tlsKind, phase, TlsCode(tlsKind), correlationId, profile)
-            Catch ex As System.Security.Authentication.AuthenticationException
-                Dim tlsKind As EmailTransportFailureKind = If(session Is Nothing OrElse session.LastTlsFailureKind = EmailTransportFailureKind.None,
-                                                               EmailTransportFailureKind.Tls,
-                                                               session.LastTlsFailureKind)
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, tlsKind, phase, TlsCode(tlsKind), correlationId, profile)
-            Catch ex As TimeoutException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Timeout, phase, "SMTP_TIMEOUT", correlationId, profile)
-            Catch ex As OperationCanceledException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Timeout, phase, "SMTP_TIMEOUT", correlationId, profile)
-            Catch ex As NotSupportedException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Tls, phase, "SMTP_TLS_REQUIRED", correlationId, profile)
-            Catch ex As SmtpCommandException
-                Dim smtpKind As EmailTransportFailureKind = If(phase = "authentication", EmailTransportFailureKind.Authentication, EmailTransportFailureKind.Transport)
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, smtpKind, phase, If(smtpKind = EmailTransportFailureKind.Authentication, "SMTP_AUTH_REJECTED", "SMTP_COMMAND_REJECTED"), correlationId, profile)
-            Catch ex As SmtpProtocolException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Transport, phase, "SMTP_PROTOCOL_FAILURE", correlationId, profile)
-            Catch ex As IOException
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Transport, phase, "SMTP_IO_FAILURE", correlationId, profile)
-            Catch
-                Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Transport, phase, "SMTP_TRANSPORT_FAILURE", correlationId, profile)
-            Finally
-                If session IsNot Nothing Then
-                    Try
-                        If session.IsConnected Then session.Disconnect(True)
-                    Catch
-                    End Try
-                    session.Dispose()
-                End If
-            End Try
+            Return ExecuteSession(profile, credential, correlationId, message, administrativeCopyFromProfileReplyTo)
         End Using
+    End Function
+
+    ' dpapi-v2 si apre con i dati della casella, dpapi-v1 col deposito di sempre: sceglie il formato, nessun ripiego dall'uno all'altro.
+    Private Function ReadCredential(ByVal profile As TenantEmailTransportProfile, ByVal connectionString As String) As EmailCredentialReadResult
+        If EmailSealedCredential.IsSealed(profile.CredentialReference) Then
+            Return EmailSealedCredential.Open(profile.CredentialReference,
+                                              New EmailSealedCredentialScope(EmailDatabaseIdentityProvider.DatabaseName(connectionString), profile.AziendaId, profile.Purpose,
+                                                                             profile.Host, profile.Port, profile.SecurityMode, profile.Username))
+        End If
+        Return _credentialStore.Read(profile.CredentialReference, profile.DatabaseIdentity, profile.AziendaId, profile.Purpose)
+    End Function
+
+    Private Function ExecuteSession(ByVal profile As TenantEmailTransportProfile,
+                                    ByVal credential As EmailCredentialReadResult,
+                                    ByVal correlationId As String,
+                                    ByVal message As MimeMessage,
+                                    ByVal administrativeCopyFromProfileReplyTo As Boolean) As EmailTransportExecutionOutcome
+        Dim session As IEmailSmtpSession = Nothing
+        Dim phase As String = "session-create"
+        Try
+            session = _sessionFactory.Create()
+            session.ConfigureTimeout(profile.TimeoutSeconds * 1000)
+
+            phase = "tls-connect"
+            session.Connect(profile.Host, profile.Port, ToSocketOptions(profile.SecurityMode))
+
+            phase = "authentication"
+            credential.UseSecret(Of Boolean)(Function(secret As String) As Boolean
+                                                  session.Authenticate(profile.Username, secret)
+                                                  Return True
+                                              End Function)
+
+            If message IsNot Nothing Then
+                phase = "message-send"
+                ApplyAuthoritativeSender(message, profile)
+                If administrativeCopyFromProfileReplyTo Then ApplyAdministrativeCopy(message, profile)
+                session.Send(message, profile.EnvelopeFromAddress)
+            End If
+
+            Return SuccessOutcome(If(message Is Nothing, "EMAIL_CONNECTION_VERIFIED", "EMAIL_SENT"),
+                                  correlationId,
+                                  profile,
+                                  If(message Is Nothing, "authenticated", "sent"))
+        Catch ex As EmailSmtpAdapterException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, ex.FailureKind, phase, SafeCode(ex.SafeCode, "SMTP_ADAPTER_FAILURE"), correlationId, profile)
+        Catch ex As SocketException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, ClassifySocket(ex), phase, If(ClassifySocket(ex) = EmailTransportFailureKind.Dns, "SMTP_DNS_FAILURE", "SMTP_TCP_FAILURE"), correlationId, profile)
+        Catch ex As MailKit.Security.AuthenticationException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Authentication, phase, "SMTP_AUTH_REJECTED", correlationId, profile)
+        Catch ex As SslHandshakeException
+            Dim tlsKind As EmailTransportFailureKind = If(session Is Nothing OrElse session.LastTlsFailureKind = EmailTransportFailureKind.None,
+                                                           EmailTransportFailureKind.Tls,
+                                                           session.LastTlsFailureKind)
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, tlsKind, phase, TlsCode(tlsKind), correlationId, profile)
+        Catch ex As System.Security.Authentication.AuthenticationException
+            Dim tlsKind As EmailTransportFailureKind = If(session Is Nothing OrElse session.LastTlsFailureKind = EmailTransportFailureKind.None,
+                                                           EmailTransportFailureKind.Tls,
+                                                           session.LastTlsFailureKind)
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, tlsKind, phase, TlsCode(tlsKind), correlationId, profile)
+        Catch ex As TimeoutException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Timeout, phase, "SMTP_TIMEOUT", correlationId, profile)
+        Catch ex As OperationCanceledException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Timeout, phase, "SMTP_TIMEOUT", correlationId, profile)
+        Catch ex As NotSupportedException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Tls, phase, "SMTP_TLS_REQUIRED", correlationId, profile)
+        Catch ex As SmtpCommandException
+            Dim smtpKind As EmailTransportFailureKind = If(phase = "authentication", EmailTransportFailureKind.Authentication, EmailTransportFailureKind.Transport)
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, smtpKind, phase, If(smtpKind = EmailTransportFailureKind.Authentication, "SMTP_AUTH_REJECTED", "SMTP_COMMAND_REJECTED"), correlationId, profile)
+        Catch ex As SmtpProtocolException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Transport, phase, "SMTP_PROTOCOL_FAILURE", correlationId, profile)
+        Catch ex As IOException
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Transport, phase, "SMTP_IO_FAILURE", correlationId, profile)
+        Catch
+            Return FailureOutcome(TenantEmailTransportProfileState.Ready, EmailTransportFailureKind.Transport, phase, "SMTP_TRANSPORT_FAILURE", correlationId, profile)
+        Finally
+            If session IsNot Nothing Then
+                Try
+                    If session.IsConnected Then session.Disconnect(True)
+                Catch
+                End Try
+                session.Dispose()
+            End If
+        End Try
     End Function
 
     Private Shared Sub ApplyPrimaryRecipient(ByVal message As MimeMessage, ByVal address As String)

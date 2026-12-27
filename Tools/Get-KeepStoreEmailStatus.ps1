@@ -98,7 +98,8 @@ foreach ($s in $siti) {
 
     $rif = [regex]::Match([string]$a.CredentialReference, '^dpapi-v1:([0-9a-f]{64}):([1-9][0-9]{0,9}):(TRANSACTIONAL):([0-9a-f]{32})$')
     $serve = $true
-    if (-not $rif.Success -or [int]$rif.Groups[2].Value -ne [int]$a.id) { 'CAUSA: riferimento della password non valido.' }
+    if ([string]$a.CredentialReference -cmatch '^dpapi-v2:[A-Za-z0-9+/]{40,500}={0,2}$') { 'Password salvata dal gestionale (Pannello del sito, pagina E-mail). Se le e-mail non partono, rimetterla da quella pagina: qui non serve nessun comando.'; $serve = $false }
+    elseif (-not $rif.Success -or [int]$rif.Groups[2].Value -ne [int]$a.id) { 'CAUSA: riferimento della password non valido.' }
     elseif ($rif.Groups[1].Value -cne $impronta) { 'CAUSA: la password e legata al VECCHIO collegamento del database (indirizzo o porta cambiati). Va inserita di nuovo.' }
     elseif (-not (Test-Path -LiteralPath (Join-Path $CredentialRoot (Join-Path $impronta (Join-Path ([string]$a.id) ('TRANSACTIONAL\' + $rif.Groups[4].Value + '.bin')))))) { 'CAUSA: la password non e depositata su questo server.' }
     else { 'Password depositata e legata al collegamento giusto. Se le e-mail non partono, la causa e il codice qui sopra.'; $serve = $false }

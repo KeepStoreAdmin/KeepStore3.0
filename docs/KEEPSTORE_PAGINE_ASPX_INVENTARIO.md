@@ -73,6 +73,7 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | remind.aspx | richiesta recupero password | ATTIVA | login.aspx, resetpassword | 2026-11-22 | tenere |
 | resetpassword.aspx | reimposta password con codice; anche scelta della password dall'invito | ATTIVA | PasswordResetTokenService.vb, KeepStoreAccessInvite.vb | 2026-12-25 | tenere |
 | invito-accesso.ashx | spedisce al cliente l'invito a scegliere la password chiesto dal gestionale (solo POST in HTTPS, senza sessione, biglietto usa e getta) | ATTIVA | gestionale, scheda «Accesso web» (`ClientiFornitori.vb`) | 2026-12-25 | tenere |
+| posta-negozio.ashx | riceve dal gestionale la casella che spedisce le e-mail del negozio, la prova e salva la password cifrata; verifica e messaggio di prova (solo POST in HTTPS, senza sessione, biglietto usa e getta) | ATTIVA | gestionale, «Pannello del sito», pagina «E-mail» (da costruire) | 2026-12-27 | tenere |
 | password.aspx | cambio password da collegato | ATTIVA | 9 file | 2026-11-22 | tenere |
 | cambiapassword.aspx | vecchio cambio password, ora ponte | PONTE | cambiapassword.aspx.vb (ProcessRequest, 302 a password.aspx); AccountSidebar.ascx.vb lo riconosce soltanto, il link va gia a password.aspx | 2026-12-08 | fatto: ponte verso password.aspx (QUERY-VALIDATION-OTHER-PAGES-1A) |
 | accessonegato.aspx | sessione scaduta / accesso negato | ATTIVA | 20 file | 2026-11-19 | tenere |

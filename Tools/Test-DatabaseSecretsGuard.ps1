@@ -314,7 +314,7 @@ function Find-SecretViolations([string]$Text, [string]$Path, [bool]$AllowSynthet
     }
     if ($Text -match '(?i)-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----') { [void]$codes.Add('PRIVATE_KEY_MATERIAL') }
     if ($Text -match '(?is)<RSAKeyValue>\s*<Modulus>[^<]+</Modulus>.*?<D>[^<]+</D>') { [void]$codes.Add('PRIVATE_RSA_XML') }
-    if ($Text -match '(?i)dpapi-v1:[0-9a-f]{64}:[1-9][0-9]*:(?:TRANSACTIONAL|MARKETING):[0-9a-f]{32}') { [void]$codes.Add('CREDENTIAL_REFERENCE') }
+    if ($Text -match '(?i)dpapi-v1:[0-9a-f]{64}:[1-9][0-9]*:(?:TRANSACTIONAL|MARKETING):[0-9a-f]{32}|dpapi-v2:[A-Za-z0-9+/]{40,500}') { [void]$codes.Add('CREDENTIAL_REFERENCE') }
     # MACHINEKEY-CONFIG-SOURCE-1A: in a .example the only accepted form is one reference to the per-site file, without keys or other attributes.
     $isExample = $Path -match '(?i)\.example$'
     $machineKeyReference = $isExample -and [regex]::Matches($Text, '(?i)<machineKey\b').Count -eq 1 -and [regex]::Matches($Text, '<machineKey configSource="machineKey\.config" />').Count -eq 1

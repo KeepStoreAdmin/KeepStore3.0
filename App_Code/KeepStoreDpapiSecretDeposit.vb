@@ -40,6 +40,11 @@ Public NotInheritable Class KeepStoreDpapiSecretDomain
         Return Create("KSEMAIL1", "KeepStore.EmailCredential.v1")
     End Function
 
+    ' SITE-EMAIL-PANEL-1A: password della casella del negozio scritta dal gestionale e conservata gia cifrata nel database (App_Code\EmailCredentialStore.vb, EmailSealedCredential).
+    Friend Shared Function ForShopMailboxPassword() As KeepStoreDpapiSecretDomain
+        Return Create("KSEMAIL2", "KeepStore.EmailCredential.v2")
+    End Function
+
     ' META-CAPI-1B: token della Conversions API di Meta per azienda e pixel (contesto <identita database>|<azienda>|<pixel>, App_Code\KeepStoreMetaConversions.vb).
     Friend Shared Function ForMetaConversionsToken() As KeepStoreDpapiSecretDomain
         Return Create("KSMCAPI1", "KeepStore.MetaConversionsToken.v1")

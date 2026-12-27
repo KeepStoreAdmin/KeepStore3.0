@@ -227,3 +227,111 @@ Public NotInheritable Class DpapiEmailCredentialStore
         End Try
     End Function
 End Class
+
+' SITE-EMAIL-PANEL-1A. A chi appartiene la password: nome del database (NON indirizzo ne porta, cosi uno spostamento non ferma le e-mail), azienda, scopo e la casella
+' precisa (server, porta, protezione, utente). Chi cambia uno di questi dati nel database ottiene una password che non si apre, mai una spedizione altrove.
+' I valori si normalizzano SOLO qui: chi salva scrive nel database quelli di queste proprieta.
+Public NotInheritable Class EmailSealedCredentialScope
+    Private ReadOnly _database As String
+    Private ReadOnly _aziendaId As Integer
+    Private ReadOnly _purpose As String
+    Private ReadOnly _host As String
+    Private ReadOnly _port As Integer
+    Private ReadOnly _securityMode As EmailSecurityMode
+    Private ReadOnly _username As String
+
+    Public Sub New(ByVal databaseName As String, ByVal aziendaId As Integer, ByVal purpose As String, ByVal host As String,
+                   ByVal port As Integer, ByVal securityMode As EmailSecurityMode, ByVal username As String)
+        _database = Clean(databaseName).ToLowerInvariant()
+        _aziendaId = aziendaId
+        _purpose = Clean(purpose).ToUpperInvariant()
+        _host = Clean(host).ToLowerInvariant()
+        _port = port
+        _securityMode = securityMode
+        _username = Clean(username)
+    End Sub
+
+    Public ReadOnly Property Host As String
+        Get
+            Return _host
+        End Get
+    End Property
+
+    Public ReadOnly Property Username As String
+        Get
+            Return _username
+        End Get
+    End Property
+
+    Public ReadOnly Property IsComplete As Boolean
+        Get
+            Return _database.Length > 0 AndAlso _aziendaId > 0 AndAlso _purpose.Length > 0 AndAlso _host.Length > 0 AndAlso _port > 0 AndAlso _username.Length > 0
+        End Get
+    End Property
+
+    ' Ogni campo ha davanti la sua lunghezza: due casi diversi non danno mai lo stesso testo.
+    Friend Function Context() As String
+        Dim text As New StringBuilder()
+        For Each part As String In New String() {_database, _aziendaId.ToString(CultureInfo.InvariantCulture), _purpose, _host,
+                                                 _port.ToString(CultureInfo.InvariantCulture), _securityMode.ToString(), _username}
+            text.Append(part.Length.ToString(CultureInfo.InvariantCulture)).Append(":"c).Append(part)
+        Next
+        Return text.ToString()
+    End Function
+
+    Private Shared Function Clean(ByVal value As String) As String
+        Return If(value, String.Empty).Trim()
+    End Function
+End Class
+
+' Il formato dpapi-v2: la password cifrata sta nel riferimento stesso (colonna CredentialReference), senza file sul server. Nessun ripiego verso dpapi-v1.
+Public NotInheritable Class EmailSealedCredential
+    Public Const MaximumReferenceLength As Integer = 512
+    Public Const MaximumSecretBytes As Integer = 128
+    Private Const Prefix As String = "dpapi-v2:"
+    Private Shared ReadOnly SealedDomain As KeepStoreDpapiSecretDomain = KeepStoreDpapiSecretDomain.ForShopMailboxPassword()
+    Private Shared ReadOnly SealedPattern As New Regex("^dpapi-v2:[A-Za-z0-9+/]{40,500}={0,2}\z", RegexOptions.CultureInvariant Or RegexOptions.Compiled)
+
+    Private Sub New()
+    End Sub
+
+    Public Shared Function IsSealed(ByVal reference As String) As Boolean
+        Return reference IsNot Nothing AndAlso reference.Length <= MaximumReferenceLength AndAlso SealedPattern.IsMatch(reference)
+    End Function
+
+    Friend Shared Function Seal(ByVal secretBytes As Byte(), ByVal scope As EmailSealedCredentialScope) As String
+        If scope Is Nothing OrElse Not scope.IsComplete Then Throw New ArgumentException("EMAIL_CREDENTIAL_SCOPE_REQUIRED", "scope")
+        If secretBytes Is Nothing OrElse secretBytes.Length = 0 OrElse secretBytes.Length > MaximumSecretBytes Then Throw New ArgumentException("EMAIL_CREDENTIAL_SECRET_INVALID", "secretBytes")
+        Dim reference As String = Prefix & Convert.ToBase64String(KeepStoreDpapiSecretDeposit.Protect(SealedDomain, secretBytes, scope.Context()))
+        If Not IsSealed(reference) Then Throw New InvalidOperationException("EMAIL_CREDENTIAL_TOO_LONG")
+        Return reference
+    End Function
+
+    Friend Shared Function Open(ByVal reference As String, ByVal scope As EmailSealedCredentialScope) As EmailCredentialReadResult
+        Dim result As New EmailCredentialReadResult() With {.State = EmailCredentialState.Invalid, .Code = "CREDENTIAL_REFERENCE_INVALID"}
+        If Not IsSealed(reference) OrElse scope Is Nothing OrElse Not scope.IsComplete Then Return result
+        Dim clearBytes As Byte() = Nothing
+        Try
+            Select Case KeepStoreDpapiSecretDeposit.Unprotect(SealedDomain, Convert.FromBase64String(reference.Substring(Prefix.Length)), scope.Context(), clearBytes)
+                Case KeepStoreDpapiUnprotectStatus.Ok
+                    result.State = EmailCredentialState.Found
+                    result.Code = "CREDENTIAL_FOUND"
+                    result.SetSecret(clearBytes)
+                Case KeepStoreDpapiUnprotectStatus.DpapiInvalid
+                    result.Code = "CREDENTIAL_DPAPI_INVALID"
+                Case KeepStoreDpapiUnprotectStatus.PayloadInvalid
+                    result.Code = "CREDENTIAL_PAYLOAD_INVALID"
+                Case Else
+                    result.Code = "CREDENTIAL_FORMAT_INVALID"
+            End Select
+        Catch ex As FormatException
+            result.Code = "CREDENTIAL_FORMAT_INVALID"
+        Catch
+            result.State = EmailCredentialState.Unavailable
+            result.Code = "CREDENTIAL_UNAVAILABLE"
+        Finally
+            If clearBytes IsNot Nothing Then Array.Clear(clearBytes, 0, clearBytes.Length)
+        End Try
+        Return result
+    End Function
+End Class

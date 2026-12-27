@@ -34,6 +34,11 @@ try {
     Assert-Check ($runtimeText -match 'SecureSocketOptions\.StartTls' -and $runtimeText -match 'SecureSocketOptions\.SslOnConnect') 'EXPLICIT_TLS_MAPPINGS'
     Assert-Check ($runtimeText -notmatch '(?i)ServerCertificateValidationCallback\s*=\s*Function\([^\r\n]+\)\s*True') 'NO_PERMISSIVE_CERT_CALLBACK'
     Assert-Check ($runtimeText -notmatch '(?i)\bSession\s*\(|\bViewState\s*\(|\bRequest\.QueryString|\bResponse\.Write') 'NO_SECRET_WEB_STATE_CHANNELS'
+    # SITE-EMAIL-PANEL-1A: il trasporto scrive soltanto lo stato delle spedizioni (due UPDATE esatti), mai casella, password o interruttore.
+    $stateWrites = @(
+        'UPDATE aziende_email_transport SET LastSentAtUtc=UTC_TIMESTAMP(6),FailuresSinceLastSent=0,UpdatedAtUtc=UpdatedAtUtc WHERE AziendeId=@aziendaId AND Purpose=@purpose',
+        'UPDATE aziende_email_transport SET LastFailureAtUtc=UTC_TIMESTAMP(6),LastFailureCode=@code,FailuresSinceLastSent=FailuresSinceLastSent+1,UpdatedAtUtc=UpdatedAtUtc WHERE AziendeId=@aziendaId AND Purpose=@purpose')
+    foreach ($stateWrite in $stateWrites) { $runtimeText = $runtimeText.Replace('"' + $stateWrite + '"', '""') }
     Assert-Check ($runtimeText -notmatch '(?i)INSERT\s+INTO|UPDATE\s+aziende_email_transport|DELETE\s+FROM|DROP\s+TABLE|ALTER\s+TABLE') 'RUNTIME_READ_ONLY_PROFILE_ACCESS'
 
     $vbc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\vbc.exe'

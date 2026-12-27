@@ -34,6 +34,15 @@ Public NotInheritable Class EmailDatabaseIdentityProvider
             Return String.Empty
         End Try
     End Function
+
+    ' Solo il nome del database, dalla configurazione del sito e mai dai dati: e la parte dell'identita che resta uguale quando cambiano indirizzo o porta.
+    Friend Shared Function DatabaseName(ByVal connectionString As String) As String
+        Try
+            Return Convert.ToString(New MySqlConnectionStringBuilder(connectionString).Database).Trim().ToLowerInvariant()
+        Catch
+            Return String.Empty
+        End Try
+    End Function
 End Class
 
 Public NotInheritable Class MySqlEmailTransportProfileSource
@@ -228,10 +237,24 @@ Public NotInheritable Class TenantEmailTransportProfileResolver
         Return TenantEmailTransportProfileResolution.Create(TenantEmailTransportProfileState.Ready, "PROFILE_READY", databaseIdentity, profile)
     End Function
 
+    ' SITE-EMAIL-PANEL-1A: il profilo ancora da salvare, con le stesse regole di quello letto dal database. Nothing = dati non validi.
+    Friend Shared Function BuildCandidate(ByVal record As TenantEmailTransportProfileRecord, ByVal databaseIdentity As String) As TenantEmailTransportProfile
+        Dim securityMode As EmailSecurityMode
+        Dim authenticationMode As EmailAuthenticationMode
+        If record Is Nothing OrElse Not TrySecurityMode(record.SecurityMode, securityMode) OrElse
+           Not TryAuthenticationMode(record.AuthenticationMode, authenticationMode) OrElse authenticationMode = EmailAuthenticationMode.OAuth2 OrElse
+           Not ValidateRecord(record) Then Return Nothing
+        Return New TenantEmailTransportProfile(databaseIdentity, record.EmailTransportId, record.AziendaId, record.Purpose, record.ProviderKind,
+                                               record.Host, record.Port, securityMode, authenticationMode, record.Username, record.CredentialReference,
+                                               record.FromAddress, record.FromDisplayName, record.ReplyToAddress, record.EnvelopeFromAddress, record.TimeoutSeconds)
+    End Function
+
     Private Shared Function IsCredentialReferenceForScope(ByVal value As String,
                                                            ByVal databaseIdentity As String,
                                                            ByVal aziendaId As Integer,
                                                            ByVal purpose As String) As Boolean
+        ' dpapi-v2: l'appartenenza e nella cifratura stessa e la controlla l'apertura (EmailSealedCredential).
+        If EmailSealedCredential.IsSealed(value) Then Return True
         Dim parts As EmailCredentialReferenceParts = Nothing
         If Not DpapiEmailCredentialStore.TryParseReference(value, parts) OrElse parts Is Nothing Then Return False
         Return String.Equals(parts.DatabaseIdentity, databaseIdentity, StringComparison.Ordinal) AndAlso
