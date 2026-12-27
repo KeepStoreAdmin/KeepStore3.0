@@ -101,7 +101,7 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `38a7a9bbd540fd1d89beab8e5a13f4744e766ef9`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `a07bd578672348314a39344b3718b156c5fb6568`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
 **Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, impostazioni), Recensioni, Resi, Pannello del sito con la pagina «E-mail», Vetrina interna, la «i» sui campi, ricerca e «Scegli colonne».
 
@@ -132,7 +132,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 6. Numeri di serie, con il **lettore vero** e la **stampante di etichette vera**: leggere due pezzi in un lavoro (la schermata passa da sola al componente dopo), premere «Pronto» e, con la domanda aperta, leggere un codice: non deve succedere niente; si risponde col mouse o col dito. Poi «Etichetta» (100 x 50 mm, crea da sola il numero che manca) e rileggerla nella casella di ricerca dell'elenco, stampare la scheda per il cliente.
 7. Prima nota, «Elimina», con una fattura di prova contabilizzata e pagata da «Incassi e Pagamenti» (elimina davvero: non usare documenti veri). Sul movimento della fattura deve rifiutare; eliminando prima l'incasso la scadenza torna da pagare; poi il movimento della fattura si elimina. Serve la versione con `5281167` (GESTIONALE-PRIMA-NOTA-COLLEGATI-1A).
 8. Fattura di prova pagata con un acconto (non usare documenti veri): aprendola deve dire che non si puo modificare e perche; «Salva» non deve cambiare niente. Dopo «Scollega» in Lista scadenze torna modificabile e l'acconto torna disponibile per intero in «Collega». Serve la versione con `4bcaafc` (GESTIONALE-ACCONTI-RISALVA-1A e GESTIONALE-SCOLLEGA-ACCONTI-1A).
-9. Vetrina interna, col **lettore vero**: leggere due volte un codice (la prima trova, la seconda aggiunge) e poi toglierlo; «Apri vetrina»; «Copia link» e aprirlo sulla TV vera. Una postazione col programma vecchio, premendo Salva in quella maschera, riscrive l'elenco intero: aggiornarle tutte insieme.
+9. Vetrina interna, col **lettore vero**: leggere due volte un codice (la prima trova, la seconda aggiunge) e poi toglierlo; leggere due volte un codice **sconosciuto** (non deve aggiungere niente); «Apri vetrina»; «Copia link» e aprirlo sulla TV vera. Una postazione col programma vecchio, premendo Salva in quella maschera, riscrive l'elenco intero: aggiornarle tutte insieme.
 
 10. Pannello del sito, «E-mail», negozio Taikun: «Verifica», poi «Invia e-mail di prova» e guardare se arriva nella casella del negozio. Solo dopo webaffare e, con «Scrivi la password», gli altri negozi. Serve la versione con `0e31f8c` (GESTIONALE-EMAIL-PANNELLO-1A) e i passi 3b e 4b.
 
