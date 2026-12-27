@@ -1,6 +1,6 @@
 # GESTIONALE-PRODUZIONE-2A - Produzione completa: lavori, ordini, seriali, fasi (progetto)
 
-**Stato: bozze APPROVATE dal PO il 26/12/2026 («Si, approvo le bozze, parti con il passo 1»). Passi 1 e 2 fatti il 26/12/2026 (`GESTIONALE-PRODUZIONE-LAVORI-1A`, `GESTIONALE-PRODUZIONE-SERIALI-1A`), non ancora rilasciati.** Livello L.
+**Stato: bozze APPROVATE dal PO il 26/12/2026 («Si, approvo le bozze, parti con il passo 1»). Passi 1 e 2 fatti il 26/12/2026 (`GESTIONALE-PRODUZIONE-LAVORI-1A`, `GESTIONALE-PRODUZIONE-SERIALI-1A`), schermate semplificate il 27/12/2026 (`GESTIONALE-PRODUZIONE-SEMPLICE-2B`), non ancora rilasciati.** Livello L.
 
 **Richiesta del PO (26/12/2026).** Integrare la «Produzione»; le schermate di prova del 2010 si possono cancellare; deve servire a chi assembla computer, a un atelier di abiti da sposa e ad altre merceologie.
 
@@ -12,7 +12,7 @@
 
 ## Che cosa si costruisce
 
-Un solo oggetto, il **lavoro** (una riga di `produzione`), uguale per tutti i settori: Da fare, In lavorazione, Pronto, Annullato. «Produci subito» resta e crea un lavoro gia Pronto.
+Un solo oggetto, il **lavoro** (una riga di `produzione`), uguale per tutti i settori: Da fare, In lavorazione, Pronto, Annullato. «Produci subito» e stato tolto il 27/12/2026: si crea un lavoro e si preme «Pronto».
 
 | Regola | Decisione |
 |---|---|
@@ -41,7 +41,7 @@ Un solo oggetto, il **lavoro** (una riga di `produzione`), uguale per tutti i se
 
 0. Rilascio di cio che e gia in `master` (condizioni «Prima del prossimo rilascio»).
 1. Lavori, impegno, componenti modificabili, «Da ordini», foglio di lavoro.
-2. **FATTO.** Numeri di serie, ricerca del seriale, etichetta, scheda per il cliente. Regole decise: un numero alla volta, salvato subito; mai piu numeri dei pezzi; se il numero e gia in un altro lavoro si chiede; con piu pezzi nello stesso lavoro si avvisa che i numeri restano insieme; «da leggere» solo per gli articoli che nei documenti hanno gia avuto numeri di serie; la scheda non ha costi ne note e porta l'azienda dell'ordine; il numero nuovo e `P<anno>-<lavoro>`, con `-1`, `-2` se i pezzi sono piu di uno.
+2. **FATTO.** Numeri di serie, ricerca del seriale, etichetta, scheda per il cliente. Regole decise: un numero alla volta, salvato subito; mai piu numeri dei pezzi; se il numero e gia in un altro lavoro lo dice in rosso e si salva solo rileggendolo; finito un componente passa da solo al prossimo; alle domande si risponde solo col mouse o col dito, mai col lettore; da «Da ordini» si puo fare un lavoro per ogni pezzo; con piu pezzi nello stesso lavoro si avvisa che i numeri restano insieme; «da leggere» solo per gli articoli che nei documenti hanno gia avuto numeri di serie; la scheda non ha costi ne note e porta l'azienda dell'ordine; il numero nuovo e `P<anno>-<lavoro>`, con `-1`, `-2` se i pezzi sono piu di uno.
 3. Fasi, prove con data e ora, campi su misura e abito ordinato al fornitore (sezione «Atelier»).
 4. Taglie e colori.
 5. Componenti da ordinare ai fornitori.

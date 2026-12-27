@@ -2,7 +2,7 @@
 
 Passi 1 e 2 della «Produzione completa» ([progetto](decisioni/GESTIONALE-PRODUZIONE-2A.md)): il **lavoro** da fare, con componenti propri, ordine del cliente e consegna, e i **numeri di serie** montati. È un solo script: sostituisce quello del passo 1 (blocchi `_1A_`, da non usare più) e va bene **sia se quello non è mai stato eseguito sia se lo è già stato**. Serve prima lo [script della produzione di base](PRODUZIONE_DB_SCRIPTS.md), già eseguito su `taikun` il 24/12/2026.
 
-**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-ProduzioneLavoriDb.ps1`. **Da eseguire** su `taikun` a cura del PO.
+**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-ProduzioneLavoriDb.ps1`. **Eseguito** su `taikun` dal PO il 27/12/2026 (riferito dal PO).
 
 ## 1. Che cosa cambia
 
@@ -15,7 +15,7 @@ Passi 1 e 2 della «Produzione completa» ([progetto](decisioni/GESTIONALE-PRODU
 | `ProduzioneLavoroSalva` | Crea o cambia un lavoro aperto e **impegna** i componenti. |
 | `ProduzioneLavoroPronto` | Chiude il lavoro: scioglie il suo impegno, scarica i componenti, carica il prodotto. |
 | `ProduzioneLavoroAnnulla` | Annulla un lavoro aperto e scioglie il suo impegno. |
-| `ProduzioneSalva` | «Produci subito», come prima; le taglie e i colori la fermano solo per gli articoli che li hanno, non più per tutta l'azienda. |
+| `ProduzioneSalva` | Produzione già fatta in un passo solo; dal 27/12/2026 il programma non la chiama più; le taglie e i colori la fermano solo per gli articoli che li hanno, non più per tutta l'azienda. |
 | `ProduzioneAnnulla` | Come prima, ma rifiuta un lavoro ancora aperto. |
 | `ArticoloInDocumenti` | Il tasto «Correggi» conta solo i lavori pronti, alla data in cui sono finiti. |
 | `produzione_seriali` | Tabella che c'era già, vuota e mai usata: due indici (`ProduzioneId`, `Seriale`), nessuna colonna nuova. |

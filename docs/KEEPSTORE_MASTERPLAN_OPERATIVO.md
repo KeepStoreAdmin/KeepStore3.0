@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PRODUZIONE-SEMPLICE-2B — 27/12/2026 — GESTIONALE (Produzione, schermate più semplici)
+
+- **Richiesta del PO (27/12):** «Sì, fai il 2B»: tutto semplice e intuitivo, non macchinoso. Livello L; PR [#1132](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1132); gestionale `KeepStoreRepo` `master` `338543b2ef42a5bce14c27132d5a7a98efed236b`, **non rilasciato**. Nessuno script. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Difetto riprodotto:** il lettore scrive come una tastiera; un codice con la S o con l'Invio rispondeva «Sì» alla domanda di «Pronto» e muoveva il magazzino. Ora alle domande si risponde solo col mouse o col dito, e nei numeri di serie le domande sono avvisi rossi: si rilegge lo stesso numero per confermare.
+- **Fatto:** passaggio da solo al componente dopo; «Pronto» nei numeri di serie, poi etichetta e scheda; l'etichetta crea il numero che manca; «Uno per pezzo» in «Da ordini»; avviso «meno pezzi» sulla somma dei lavori; tolte «Produci subito» e la sua maschera.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: tasti scartati e non solo ritardati, permesso della scheda del lavoro, protezione dal numero letto due volte dopo il passaggio, lettura fallita che non salva. Rimandato: la routine non distingue una richiesta ripetuta con altra quantità (oggi il programma non lo fa mai). Gate di certezza: PASS.
+- **Prove (LAB):** difetto visto rosso sul programma di prima; sei errori voluti nel programma, tutti scoperti; 936 controlli su 941 sulla copia pulita del commit. I 5 rossi (E4, K5) sono della Distinta Base, non toccata qui: il LAB, copia del 23/12, non ha ancora lo script dei costi eseguito su `taikun` il 24/12. LAB identico alla fine.
+- **Limiti:** lettore, stampante di etichette e schermo a tocco veri li prova il PO.
+
 ## ORDER-WITHDRAWAL-LOOK-1D — 27/12/2026 — RUNTIME (recesso online: aspetto, foto, stampa ed e-mail)
 
 - **Richiesta del PO (27/12):** icona e scritta «Reso: recedere dal contratto qui» (scelta sua, tiene la formula dell'art. 54-bis), foto dei prodotti, indirizzo di reso già nel modulo, e-mail e stampa belle; nessuna casella sulle condizioni. Livello L; PR [#1131](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1131).
