@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-SCOLLEGA-INCASSO-1A — 27/12/2026 — GESTIONALE («Scollega» vietato con un incasso vero)
+
+- **Esito A nel sorgente. Livello L; [#1143](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1143);** `KeepStoreRepo` `master` `bbd32ea1125e86ef28eb131e25263275573b1f9a`, **non rilasciato**. Richiesta del PO (27/12): «elimina prima l'incasso». Esecutore Fable 5.2. Solo `frmCollegaScadenze.vb`, nessuno script.
+- **Difetto riprodotto:** «Scollega» su una scadenza pagata con Incassi e pagamenti la riportava «emessa» e l'incasso restava in Prima nota (sul LAB 13.778 scadenze in questa condizione, campione di 41: 41 riaperte).
+- **Fatto:** controllo prima della domanda e di nuovo dentro la transazione; messaggio con la data del movimento; una lettura mancata ferma tutto. Le quattro righe accentate di `4bcaafc`, scritte con la codifica sbagliata (una era un messaggio), tornano UTF-8.
+- **Revisioni eseguite:** ChatGPT Astra xhigh (scartati insoluti e testata comune con le misure; accolto lo stop su lettura mancata) e Opus 5.5 xhigh (accolti testo neutro perché `CliFor` vale 2 con le due spunte, ordine dei blocchi, data del movimento). Gate di certezza: PASS.
+- **Prove (LAB):** 17 casi, 80 controlli, LAB identico alla fine; 4 errori voluti tutti scoperti. Non falsificabili sul banco: lettura mancata e controllo spostato fuori transazione.
+- **Limiti e difetti distinti (decide il PO):** bottone non premuto a mano; «Modifica» di una scadenza pagata resta una via per riaprirla; 21 scadenze hanno l'incasso in un movimento usato dai partitari, che Prima nota può rifiutare di eliminare; l'eliminazione dell'incasso non guarda se l'anno è chiuso.
+
 ## GESTIONALE-ASSISTENZA-2B — 27/12/2026 — GESTIONALE (Assistenza: lavorazione in una sola schermata)
 
 - **Esito A. Livello L; [#1142](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1142);** `KeepStoreRepo` `master` `b3a5be5`, non rilasciato; script nuovo da eseguire su `taikun`. Ordine del PO: «scelgo lavorazione ordine A». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
