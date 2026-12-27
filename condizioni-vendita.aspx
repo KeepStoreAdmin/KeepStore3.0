@@ -33,7 +33,7 @@
                         <asp:PlaceHolder ID="phWithdrawal" runat="server" Visible="false">
                             <h2 class="ks-withdrawal__heading">Diritto di recesso</h2>
                             <asp:Literal ID="litWithdrawal" runat="server" EnableViewState="false" />
-                            <p><a class="tf-btn btn-fill" href="recesso.aspx">Recedere dal contratto qui</a></p>
+                            <p><a class="tf-btn btn-fill" style="display:inline-flex;align-items:center;gap:8px" href="recesso.aspx"><%= KeepStoreWithdrawalView.Icon %><span>Reso: recedere dal contratto qui</span></a></p>
                         </asp:PlaceHolder>
                         <asp:Literal ID="litTermsContent" runat="server" />
                     </article>

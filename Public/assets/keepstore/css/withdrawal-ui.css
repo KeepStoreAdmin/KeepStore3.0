@@ -27,11 +27,42 @@
 .ks-withdrawal__info { margin-top: 26px; border-top: 1px solid #ccc; }
 .ks-withdrawal__info summary { min-height: 48px; padding: 12px 0; font-weight: 600; cursor: pointer; }
 .ks-withdrawal a:focus-visible, .ks-withdrawal button:focus-visible, .ks-withdrawal input:focus-visible, .ks-withdrawal select:focus-visible, .ks-withdrawal textarea:focus-visible, .ks-withdrawal summary:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+/* ORDER-WITHDRAWAL-LOOK-1D: foto, indirizzo di reso e ricevuta */
+.ks-withdrawal__title { display: flex; align-items: center; gap: 10px; }
+.ks-withdrawal__title svg { width: 28px; height: 28px; }
+.ks-withdrawal__lines img.ks-withdrawal__photo { flex: 0 0 64px; width: 64px; height: 64px; object-fit: contain; border: 1px solid #ddd; border-radius: 6px; background: #fff; }
+.ks-withdrawal__address { margin: 0 0 18px; padding: 14px 16px; border: 1px solid #ccc; border-left: 5px solid #1a1a1a; border-radius: 6px; background: #fafafa; }
+.ks-withdrawal__address h3 { margin: 0 0 6px; font-size: 16px; line-height: 1.4; font-weight: 700; }
+.ks-withdrawal__address address { margin: 0 0 8px; font-style: normal; overflow-wrap: anywhere; }
+.ks-withdrawal__address p:last-child { margin: 0; }
+.ks-receipt__brand { display: none; }
+.ks-receipt__facts { display: grid; grid-template-columns: 1fr; margin: 0 0 18px; border: 1px solid #ccc; border-radius: 6px; }
+.ks-receipt__facts div { padding: 10px 14px; border-bottom: 1px solid #e5e5e5; }
+.ks-receipt__facts div:last-child { border-bottom: 0; }
+.ks-receipt__facts dt { color: #595959; font-size: 14px; font-weight: 400; }
+.ks-receipt__facts dd { margin: 0; font-weight: 700; }
+.ks-receipt__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ks-receipt__name .ks-withdrawal__muted { display: block; }
+.ks-receipt__qty { flex: none; font-weight: 700; white-space: nowrap; }
 @media (min-width: 576px) {
+  .ks-receipt__facts { grid-template-columns: 1fr 1fr; }
+  .ks-receipt__facts div:nth-last-child(2) { border-bottom: 0; }
+  .ks-receipt__facts div:nth-child(odd) { border-right: 1px solid #e5e5e5; }
   .ks-withdrawal__pair { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
   .ks-withdrawal__actions { flex-direction: row; align-items: center; gap: 22px; }
 }
+@page { size: A4; margin: 14mm; }
 @media print {
   header, footer, .tf-footer, .tf-breadcrumb-wrap, .ks-withdrawal__noprint { display: none !important; }
-  .ks-withdrawal__text { border: 0; background: none; padding: 0; }
+  .flat-spacing { padding: 0 !important; }
+  .ks-withdrawal { max-width: none; font-size: 11pt; line-height: 1.4; }
+  .ks-receipt { display: block; }
+  .ks-receipt__brand { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin: 0 0 14px; padding: 0 0 12px; border-bottom: 2px solid #1a1a1a; }
+  .ks-receipt__brand img { max-width: 210px; max-height: 70px; }
+  .ks-receipt__brand address { margin: 0 0 0 auto; font-size: 9pt; font-style: normal; text-align: right; }
+  .ks-receipt__facts { grid-template-columns: 1fr 1fr; }
+  .ks-receipt__facts div { padding: 6px 12px; }
+  .ks-receipt__facts, .ks-withdrawal__lines li, .ks-withdrawal__next li { break-inside: avoid; }
+  .ks-withdrawal__info-title { break-after: avoid; }
+  .ks-withdrawal__text { padding: 10px 12px; background: none; font-size: 10pt; }
 }

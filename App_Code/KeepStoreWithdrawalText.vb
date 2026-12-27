@@ -83,7 +83,7 @@ Public NotInheritable Class KeepStoreWithdrawalText
         Add(list, "",
             "Se acquisti come consumatore hai diritto di recedere dal contratto entro 14 giorni, senza indicarne il motivo. Il termine scade dopo 14 giorni dal giorno in cui tu, o una persona da te indicata diversa dal corriere, ricevete i prodotti; se i prodotti dello stesso ordine arrivano separatamente, dal giorno in cui ricevete l'ultimo.")
         Add(list, "Come recedere",
-            "Usa la funzione <<Recedere dal contratto qui>> del nostro sito" & If(pageUrl.Length > 0, " (" & pageUrl & ")", "") & ", dal dettaglio dell'ordine o dal fondo di ogni pagina, e premi <<Conferma recesso>>: ricevi subito una conferma con contenuto, data e ora. Puoi recedere anche con una qualsiasi dichiarazione esplicita, per esempio per e-mail o per posta" &
+            "Usa la funzione <<Reso: recedere dal contratto qui>> del nostro sito" & If(pageUrl.Length > 0, " (" & pageUrl & ")", "") & ", dal dettaglio dell'ordine o dal fondo di ogni pagina, e premi <<Conferma recesso>>: ricevi subito una conferma con contenuto, data e ora. Puoi recedere anche con una qualsiasi dichiarazione esplicita, per esempio per e-mail o per posta" &
             If(email.Length > 0, ", scrivendo a " & email, "") & ". Basta inviare la comunicazione prima che scada il termine.")
         Add(list, "Restituzione dei prodotti",
             "Rispedisci o consegna i prodotti senza ritardo e comunque entro 14 giorni dal giorno in cui ci hai comunicato il recesso" & If(shipTo.Length > 0, ", a questo indirizzo: " & OneLine(shipTo), "") & ". " &

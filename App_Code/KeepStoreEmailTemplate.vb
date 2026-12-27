@@ -57,6 +57,8 @@ Public Class KeepStoreEmailProductLine
     Public Property Quantity As String
     Public Property UnitPrice As String
     Public Property LineTotal As String
+    ' vero = la descrizione resta solo come titolo della riga
+    Public Property HideDescriptionRow As Boolean
 End Class
 
 Public Class KeepStoreEmailMessageModel
@@ -885,7 +887,7 @@ Public NotInheritable Class KeepStoreEmailRenderer
                     If block.Items IsNot Nothing Then
                         For Each item As KeepStoreEmailInfoItem In block.Items
                             If item IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(item.Value) Then
-                                AppendPlainLine(sb, CleanText(item.Label) & ": " & CleanText(item.Value))
+                                AppendPlainLine(sb, If(String.IsNullOrWhiteSpace(item.Label), "", CleanText(item.Label) & ": ") & CleanText(item.Value))
                             End If
                         Next
                     End If
@@ -1037,7 +1039,7 @@ Public NotInheritable Class KeepStoreEmailRenderer
                 sb.Append("<div style=""margin:0 0 8px 0;font-size:15px;line-height:22px;color:#17212b;font-weight:700;word-break:normal;overflow-wrap:normal;white-space:normal;"">").Append(Html(product.Description)).Append("</div>")
             End If
             sb.Append("<table role=""presentation"" width=""100%"" cellspacing=""0"" cellpadding=""0"" style=""width:100%;"">")
-            AppendProductDetailRow(sb, "Descrizione", product.Description, False, False)
+            If Not product.HideDescriptionRow Then AppendProductDetailRow(sb, "Descrizione", product.Description, False, False)
             If Not String.IsNullOrWhiteSpace(product.VariantLabel) Then
                 AppendProductDetailRow(sb, "Variante", product.VariantLabel, False, False)
             End If

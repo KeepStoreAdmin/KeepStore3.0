@@ -67,6 +67,9 @@ Public Class TenantEmailDeliveryService
 End Class
 Module Harness
     Dim Now0 As New DateTime(2026, 12, 26, 9, 30, 15, DateTimeKind.Utc)
+    Function Broken() As List(Of KeepStoreEmailProductLine)
+        Throw New InvalidOperationException()
+    End Function
     Sub Say(name As String, ok As Boolean)
         Console.WriteLine(If(ok, "ok|", "NO|") & name)
     End Sub
@@ -162,6 +165,28 @@ Module Harness
             KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0.AddSeconds(900))
             Dim shop As TenantEmailDeliveryRequest = TenantEmailDeliveryService.Sent(2)
             Dim cust As TenantEmailDeliveryRequest = TenantEmailDeliveryService.Sent(3)
+            Dim ctx As New WithdrawalMailContext With {.ReturnTo = "Uno, Via Reso 9", .CustomerPaysReturn = True, .PageUrl = "https://uno.test/recesso.aspx"}
+            Dim photo As New List(Of KeepStoreEmailProductLine)()
+            photo.Add(New KeepStoreEmailProductLine With {.ImageUrl = "https://uno.test/f.jpg", .Description = "Mouse <x>", .Code = "M1", .Quantity = "2", .HideDescriptionRow = True})
+            Dim notes As String = w.Receipt.Warnings, origin As Integer = w.Receipt.Origin
+            w.Receipt.Warnings = ""
+            Dim fine As KeepStoreEmailRenderResult = KeepStoreWithdrawalEmail.Render(w.Receipt, Nothing, False, ctx, photo)
+            Dim toShop As KeepStoreEmailRenderResult = KeepStoreWithdrawalEmail.Render(w.Receipt, Nothing, True, ctx, photo)
+            w.Receipt.Warnings = KeepStoreWithdrawal.ProductIssueNote
+            Dim faulty As KeepStoreEmailRenderResult = KeepStoreWithdrawalEmail.Render(w.Receipt, Nothing, False, ctx, photo)
+            w.Receipt.Warnings = notes : w.Receipt.Origin = KeepStoreWithdrawal.OriginOpenForm
+            Dim guest As KeepStoreEmailRenderResult = KeepStoreWithdrawalEmail.Render(w.Receipt, Nothing, False, ctx, Nothing)
+            w.Receipt.Origin = origin
+            Say("e-mail nuova: foto, indirizzo, testo salvato intero", fine.HtmlBody.Contains("https://uno.test/f.jpg") AndAlso fine.HtmlBody.Contains("Mouse &lt;x&gt;") AndAlso fine.HtmlBody.Contains("Via Reso 9") AndAlso fine.PlainTextBody.Contains("Via Reso 9") AndAlso Array.TrueForAll(w.Receipt.Text.Split(ControlChars.Lf), Function(x) x.Trim() = "" OrElse fine.PlainTextBody.Contains(x.Trim())) AndAlso Not fine.PlainTextBody.Contains(vbLf & ": "))
+            Say("e-mail: il costo e quello della singola ricevuta", fine.PlainTextBody.Contains("a tuo carico") AndAlso Not faulty.PlainTextBody.Contains("rispedizione " & ChrW(232) & " a tuo carico") AndAlso faulty.PlainTextBody.Contains("problema del prodotto"))
+            Say("e-mail: pulsante solo al cliente con account", fine.HtmlBody.Contains("recesso.aspx?ricevuta=") AndAlso Not toShop.HtmlBody.Contains("recesso.aspx?ricevuta=") AndAlso Not guest.HtmlBody.Contains("recesso.aspx?ricevuta="))
+            ctx.LinesOf = Function(k, r) Broken()
+            Dim mails As Integer = TenantEmailDeliveryService.Sent.Count
+            Val(c, "UPDATE recessi SET RicevutaStato = 0, RicevutaTentativi = 0, AvvisoStato = 1 WHERE id = " & w.Receipt.Id)
+            w.Receipt.ReceiptState = 0
+            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0.AddSeconds(9000), ctx)
+            Say("foto non leggibili: l'e-mail parte lo stesso", TenantEmailDeliveryService.Sent.Count = mails + 1)
+            If TenantEmailDeliveryService.Sent.Count > mails Then TenantEmailDeliveryService.Sent.RemoveRange(mails, TenantEmailDeliveryService.Sent.Count - mails)
             Say("nuovo tentativo: un avviso e una ricevuta, poi basta", TenantEmailDeliveryService.Sent.Count = 4 AndAlso Val(c, "SELECT CONCAT(RicevutaStato, AvvisoStato) FROM recessi") = "11")
             Say("avviso alla casella del negozio, ricevuta al cliente", shop.Classification = "CONTACT_REQUEST" AndAlso shop.ToRecipients.Count = 0 AndAlso shop.ReplyToRecipients(0).Address = "uno@negozio.test" AndAlso cust.Classification = "WITHDRAWAL_RECEIPT" AndAlso cust.ToRecipients.Count = 1 AndAlso cust.ToRecipients(0).Address = "uno@negozio.test")
             Say("e-mail: data e ora presenti, HTML del cliente innocuo", cust.HtmlBody.Contains("10:30:15") AndAlso cust.PlainTextBody.Contains("10:30:15") AndAlso Not cust.HtmlBody.Contains("<b>Rossi") AndAlso Not cust.HtmlBody.Contains("<script>x") AndAlso Not shop.HtmlBody.Contains("<script>x") AndAlso shop.HtmlBody.Contains("partita IVA") AndAlso Not cust.HtmlBody.Contains("partita IVA"))
@@ -339,9 +364,10 @@ try {
     Check (-not (Invoke-PrivateSql (Lab 'dati') -Write).Contains('RECESSO_DATI_OK') -and (Invoke-PrivateSql $d -Write).Contains('RECESSO_DATI_OK') -and (Site) -eq '[True|True|True|Via Resi 3|False]') 'dati: accesa solo per l''azienda scelta'
     $reset = "DELETE FROM recessi_righe; DELETE FROM recessi;"
     [void](Invoke-PrivateSql "UPDATE recessi_motivi SET AbilitatoSito = 0 WHERE AziendeId = 1 AND Descrizione = 'Ho trovato un prezzo migliore';" -Write)
-    $lines = @(& $exe 'prove')
+    # la riga di registro della prova con le foto illeggibili e voluta; ogni altra riga e un errore
+    $lines = @(& $exe 'prove' | Where-Object { $_ -notlike 'LOG *code=WITHDRAWAL_EMAIL_LINES type=InvalidOperationException*' })
     foreach ($l in $lines) { Check ($l -like 'ok|*') $(if ($l.Length -gt 3) { $l.Substring(3) } else { $l }) }
-    Check ($lines.Count -eq 40) ('tutti i casi eseguiti (' + $lines.Count + ')')
+    Check ($lines.Count -eq 44) ('tutti i casi eseguiti (' + $lines.Count + ')')
     $rb = "SET @KeepStoreConfirmRecessoRollback = 1;`n" + (Lab 'rollback')
     Check (-not (Invoke-PrivateSql $rb -Write).Contains('ROLLBACK_OK') -and $s1 -eq (Snap)) 'rollback con recessi salvati: STOP, nessuna dichiarazione persa'
     if (-not $SkipMutants -and $fails.Count -eq 0) {
@@ -360,6 +386,8 @@ try {
             @('elenco di tutta l''azienda', 'HeaderSql("AND " & WebOrderSql), connection)', 'HeaderSql("AND 1 = 1"), connection)', '', 'elenco: solo'),
             @('e-mail in testo senza informazioni', 'sb.AppendLine(model.TermsPlainText.Trim())', '', 'KeepStoreEmailTemplate.vb', 'e-mail testo'),
             @('e-mail per ogni documento', 'd.TipoDocumentiId = 4 AND " & WebOrderSql', 'd.TipoDocumentiId > 0 AND (1 = 1 OR " & WebOrderSql & ")"', 'KeepStoreWithdrawalText.vb', 'e-mail: accesa'),
+            @('costo uguale per tutti', 'ReturnCostText(receipt.ProductIssue, ', 'ReturnCostText(False, ', 'KeepStoreWithdrawalEmail.vb', 'e-mail: il costo'),
+            @('pulsante anche senza account', ' AndAlso receipt.Origin = KeepStoreWithdrawal.OriginAccount Then', ' Then', 'KeepStoreWithdrawalEmail.vb', 'e-mail: pulsante'),
             @('esclusioni perse', 'Plain(settings.Exclusions, 4000))', '"")', 'KeepStoreWithdrawalText.vb', 'e-mail HTML'))) {
             $otherName = ''; if ($m.Count -gt 3) { $otherName = $m[3] }
             $mutated = $class; if ($otherName) { $mutated = [IO.File]::ReadAllText((Join-Path $root ('App_Code\' + $otherName)), $utf8) }
