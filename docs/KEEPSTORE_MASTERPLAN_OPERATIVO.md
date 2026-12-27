@@ -2,7 +2,7 @@
 
 ## EMAIL-RECIPIENT-NAME-1A — 27/12/2026 — SOURCE (le e-mail del recesso partono) e proposta SITE-EMAIL-PANEL-1A
 
-- **Richiesta del PO:** «Ti confermo che non è arrivata nessuna e-mail». Livello L, PR __PR__. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Richiesta del PO:** «Ti confermo che non è arrivata nessuna e-mail». Livello L, PR [#1127](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1127). Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
 - **Cause, due.** (1) Tutte le e-mail: la password cifrata è legata alla porta del database, cambiata col passaggio a MySQL 8.4; misurato sui dati copiati, da confermare sul server col [controllo](EMAIL_SITO_RIPRISTINO.md). (2) Il recesso: `Convert.ToString(String)` di un nome non indicato resta vuoto (Nothing) e `.Trim()` fermava la spedizione con `EMAIL_FACADE_FAILURE`; corretta la (2) nella consegna comune, 8 punti.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh: SICURO). Accolti: prova di instradamento fino alla spedizione simulata, CR e LF separati, esito senza codice. Rimandati: trappole non raggiungibili in `MailKitEmailTransport`, prova del recesso con la consegna vera. Gate di certezza: PASS.
 - **Prove:** rosso visto prima, 282 controlli su 282, cinque mutazioni su cinque scoperte. Nessuna e-mail reale spedita.
