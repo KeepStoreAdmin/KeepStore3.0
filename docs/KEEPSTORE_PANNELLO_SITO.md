@@ -32,7 +32,7 @@ Il sito sceglie in quest'ordine: colore salvato dal gestionale (`aziende_ecommer
 | 2 | Pixel TikTok: codice, acceso o spento | `aziende_tiktok_pixel`, interruttore sul server |
 | 2 | Google: codice Merchant, badge, sondaggio | codice in `aziende`, interruttori sul server |
 | 3 | Logo, icona del browser, telefono, e-mail del sito e di assistenza | `aziende` (griglia con nomi tecnici), e-mail di assistenza sul server |
-| 3 | Disponibilità a parole o numeri, soglia «Pochi pezzi», articoli per pagina, taglie e colori accesi | `aziende`: DispoTipo, DispoMinima, RigheArticoli, TC |
+| 3 | Disponibilità a parole o numeri, soglia «Pochi pezzi», articoli per pagina, taglie e colori accesi | `aziende`: DispoTipo, DispoMinima, RigheArticoli, TC. La soglia **non** è la scorta minima dell'articolo, che serve solo al riordino ([passo 3](decisioni/SITE-CONTROL-PANEL-3A.md)) |
 | 3 | Listino dei visitatori e dei nuovi iscritti, prezzi con o senza IVA, magazzino, chi può ordinare | `aziende`: ListinoDefault, ListinoUser, IvaTipo, MagazzinoDefault, CanOrder |
 | 3 | Campo buono sconto nel carrello, condizioni di vendita, scadenza password | `aziende` |
 | 3 | Tempi di «In arrivo» (7 o 14 giorni), giorni di consegna del sondaggio Google (5) | scritti nel programma |
@@ -51,7 +51,7 @@ Password e chiavi (posta, PayPal, Banca Sella, Meta, IndexNow), protezioni e lim
 
 ## 6. Schermata
 
-Fatta il 26/12/2026 (`GESTIONALE-PANNELLO-SITO-1A`, `KeepStoreRepo` `master` `3c34720`, non rilasciata): BannerWeb › Pannello del sito. Contiene le scelte dei passi «Prezzi e accesso», colore e codici Meta e Google; apre Banner, Settori, Canali social e Impostazioni Export con i permessi di sempre. «Gestione Listini» non è collegata: il suo salvataggio cancella prezzi di tutte le aziende. Se l'azienda non ha ancora una riga la schermata chiede se ha il sito, senza un valore già scelto; si scrivono solo i campi cambiati. Decisione: [GESTIONALE-PANNELLO-SITO-1A](decisioni/GESTIONALE-PANNELLO-SITO-1A.md). Non ancora nel pannello: le altre righe della sezione 3.
+Fatta il 26/12/2026 (`GESTIONALE-PANNELLO-SITO-1A`, `KeepStoreRepo` `master` `3c34720`, non rilasciata): BannerWeb › Pannello del sito. Contiene le scelte dei passi «Prezzi e accesso», colore e codici Meta e Google; apre Banner, Settori, Canali social e Impostazioni Export con i permessi di sempre. «Gestione Listini» non è collegata: il suo salvataggio cancella prezzi di tutte le aziende. Se l'azienda non ha ancora una riga la schermata chiede se ha il sito, senza un valore già scelto; si scrivono solo i campi cambiati. Decisione: [GESTIONALE-PANNELLO-SITO-1A](decisioni/GESTIONALE-PANNELLO-SITO-1A.md). Non ancora nel pannello: le altre righe della sezione 3. Prossime, richieste o proposte il 27/12/2026: pagine «Catalogo» e «Clienti», [SITE-CONTROL-PANEL-3A](decisioni/SITE-CONTROL-PANEL-3A.md).
 
 ## 7. Trovati durante il censimento, a parte
 
