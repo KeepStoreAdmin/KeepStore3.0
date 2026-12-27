@@ -2,7 +2,7 @@
 
 Fase 1 dell'[assistenza tecnica](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md): accettazione al banco con numero sicuro, pezzi lasciati, listino per modello, codice di sblocco, impostazioni. Prepara il database per le maschere nuove; le maschere di oggi continuano a funzionare.
 
-**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-AssistenzaDb.ps1`. **Da eseguire** su `taikun`, prima di pubblicare il gestionale con le maschere nuove.
+**Stato:** provato sul LAB (copia di `taikun` del 23/12/2026) con `Tools/Test-AssistenzaDb.ps1`. **Eseguito** su `taikun` dal PO il 27/12/2026 (riferito dal PO). L'esito del verify non e stato visto: prima di pubblicare il gestionale con le maschere nuove rilanciare il solo blocco `verify` (sola lettura) e controllare `ASSISTENZA_DB_VERIFY_OK`.
 
 ## 1. Che cosa cambia
 

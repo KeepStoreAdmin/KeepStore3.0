@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ACCONTI-RISALVA-1A — 27/12/2026 — GESTIONALE (una fattura pagata non si risalva più)
+
+- **Esito A. Livello L; [#1135](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1135);** `KeepStoreRepo` `master` `0206fd2`, solo `HelpMe.vb` e `frmDocumento2.vb`, non rilasciato, nessuno script. Difetto dichiarato nei limiti di GESTIONALE-PRIMA-NOTA-COLLEGATI-1A.
+- **Causa:** il vecchio controllo a monte cercava gli stati «Pagata» e «Incassata», ma la vista scrive «Pagato» e «Incassato»: non scattava mai. Sulla copia dei dati 149 fatture con una scadenza pagata erano modificabili (77 con acconto); risalvandole il programma riscriveva prima nota e scadenze con id nuovi e lasciava gli acconti appesi.
+- **Fatto:** una sola regola (`MotivoNonRicontabilizzabile`): incasso o pagamento, acconto, scadenza pagata o incassata, partitari. La maschera si apre in sola lettura col motivo; il salvataggio si ferma prima di scrivere; le due routine che riscrivono prima nota e scadenze si rifiutano da sole e lo dicono. Lettura non riuscita = non modificabile. Il documento nuovo è escluso.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Fable 5.2). Accolti: regola sui campi dello stato e non sul testo, secondo salvataggio, nessun «completato con successo» dopo un rifiuto. Scartati con prova: controllo dopo la validazione, `pnrigheextra` nella regola.
+- **Prove:** programma vero sul LAB; base rossa (20 controlli in 10 casi), candidato 71 controlli su 71 in 14 casi, sette errori voluti tutti scoperti, LAB identico alla fine. Gate di certezza: PASS.
+- **Limiti e difetti distinti:** solo LAB, nessun salvataggio completo fatto a mano con mouse e tastiera. «Scollega» con acconti divisi restituisce il credito all'acconto sbagliato (GESTIONALE-SCOLLEGA-ACCONTI-1A, in corso); «Modifica» di una scadenza la ricrea senza guardare gli acconti; sulla copia dei dati 7 acconti e 31 righe di incasso citano una scadenza che non esiste più (2017-2025): non toccati, elenco consegnato al PO fuori dal repository.
+
 ## SITE-EMAIL-PANEL-1A, parte sito — 27/12/2026 — RUNTIME + DATABASE (password della posta dal gestionale)
 
 - **Richiesta del PO (27/12):** gestire le e-mail di tutti i negozi da una schermata del gestionale, senza entrare sul server; «si costruisci adesso A». Livello L; PR [#1134](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1134). Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).

@@ -101,7 +101,7 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `338543b2ef42a5bce14c27132d5a7a98efed236b`, compilato in Release da una copia pulita (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `0206fd2197a6078ffb690e2535343f2af26bec34`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
 **Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, impostazioni), Recensioni, Resi, Pannello del sito, la «i» sui campi, ricerca e «Scegli colonne».
 
@@ -109,14 +109,14 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 |---|---|---|---|
 | 1 | PO | Sito: copiare i file di `UTENTI-INVITO-ACCESSO-1A` sui negozi che non li hanno ancora, e i 18 file di `ORDER-WITHDRAWAL-ONLINE-1A` e `-1C`, tutti insieme (elenchi nelle righe del registro) | il tasto «Invia l'invito» e la schermata «Resi» usano il sito |
 | 2 | PO | Prova a mano del programma nuovo (elenco sotto) | dopo la pubblicazione l'aggiornamento arriva a tutte le aziende insieme |
-| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Script dell'Assistenza tecnica: [ASSISTENZA_DB_SCRIPTS](ASSISTENZA_DB_SCRIPTS.md), quattro blocchi nell'ordine (preflight, forward, routine, verify). Quello della Produzione e gia stato eseguito | senza, le schermate nuove dell'Assistenza non salvano |
+| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Script dell'Assistenza tecnica: [ASSISTENZA_DB_SCRIPTS](ASSISTENZA_DB_SCRIPTS.md), ESEGUITO su `taikun` dal PO il 27/12/2026 (riferito dal PO), ma l'esito del verify non e stato visto: rilanciare il solo blocco `verify` (sola lettura) e controllare che risponda `ASSISTENZA_DB_VERIFY_OK`; se non lo dice, fermarsi e chiedere. Quello della Produzione e gia stato eseguito | senza, le schermate nuove dell'Assistenza non salvano |
 | 4 | PO | Lanciare il programma di allineamento per gli altri database, partendo da `taikun` | il programma e uno solo per tutti; Enzo non ha passi sul database (decisione PO 26/12/2026) |
 | 5 | **Enzo** | Copia pulita di `master`, compilazione Release x86 con FastReport 2024.2, versione nuova, pubblicazione | Nessun `.exe` o `.pdb` nei commit |
 | 6 | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Resi»: [GESTIONALE_RESI_MENU_DB_SCRIPTS](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) | prima del rilascio la voce non aprirebbe niente |
 | 6b | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Pannello del sito»: [GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Solo quando **tutte** le postazioni hanno il programma nuovo e il sito ha i 46 file di `SITE-HIDDEN-PRICES-1A` | una postazione vecchia, salvando Dati Azienda, può cancellare le scelte del pannello |
 | 7 | PO, quando vuole | Recensioni: accendere `KeepStore.ReviewModeration.Enabled`; taglie e colori: accendere TC per azienda; recesso online: accenderlo dopo il si del legale | interruttori spenti: niente cambia da solo |
 
-**Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, lavori e numeri di serie della Produzione (`_1B_`, 27/12/2026, riferito dal PO), taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`).
+**Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, lavori e numeri di serie della Produzione (`_1B_`, 27/12/2026, riferito dal PO), taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`), Assistenza tecnica (27/12/2026, riferito dal PO; esito del verify da confermare, passo 3).
 
 **Da NON eseguire adesso:** gli script dell'anagrafica internazionale con blocchi `_1C_` ([UTENTI_INTERNAZIONALI_DB_SCRIPTS](UTENTI_INTERNAZIONALI_DB_SCRIPTS.md)): hanno condizioni proprie e il rilascio non li richiede.
 
@@ -128,6 +128,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 5. Pannello del sito: cambiare il colore e guardare il sito dopo 2 minuti; «Apri» su Banner, Settori, Canali social e Impostazioni Export; Dati Azienda: cambiare un campo e salvare.
 6. Numeri di serie, con il **lettore vero** e la **stampante di etichette vera**: leggere due pezzi in un lavoro (la schermata passa da sola al componente dopo), premere «Pronto» e, con la domanda aperta, leggere un codice: non deve succedere niente; si risponde col mouse o col dito. Poi «Etichetta» (100 x 50 mm, crea da sola il numero che manca) e rileggerla nella casella di ricerca dell'elenco, stampare la scheda per il cliente.
 7. Prima nota, «Elimina», con una fattura di prova contabilizzata e pagata da «Incassi e Pagamenti» (elimina davvero: non usare documenti veri). Sul movimento della fattura deve rifiutare; eliminando prima l'incasso la scadenza torna da pagare; poi il movimento della fattura si elimina. Serve la versione con `5281167` (GESTIONALE-PRIMA-NOTA-COLLEGATI-1A).
+8. Fattura di prova pagata con un acconto (non usare documenti veri): aprendola deve dire che non si puo modificare e perche; «Salva» non deve cambiare niente. Dopo «Scollega» in Lista scadenze torna modificabile. Serve la versione con `0206fd2` (GESTIONALE-ACCONTI-RISALVA-1A).
 
 **Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutti gli accessi con i dati letti all'apertura. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
 
