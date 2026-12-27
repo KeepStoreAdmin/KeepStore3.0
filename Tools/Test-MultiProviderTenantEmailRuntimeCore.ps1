@@ -77,7 +77,7 @@ try {
     $output | Write-Output
     if ($LASTEXITCODE -ne 0) { throw ('EMAIL_CORE_HARNESS_RUN_' + $LASTEXITCODE) }
     $checkCount = [regex]::Match(($output -join "`n"), 'EMAIL_TRANSPORT_RUNTIME_CORE_PASS checks=(\d+)')
-    Assert-Check ($checkCount.Success -and [int]$checkCount.Groups[1].Value -eq 260) 'HARNESS_260_CHECKS'
+    Assert-Check ($checkCount.Success -and [int]$checkCount.Groups[1].Value -eq 282) 'HARNESS_282_CHECKS'
     Assert-Check (($output -join "`n") -match 'WEB_EMAIL_CUTOVER_MATRIX_PASS') 'WEB_CUTOVER_COMPILED_MATRIX'
     Assert-Check (($output -join "`n") -match 'ADMINISTRATIVE_COPY_POLICY_PASS') 'ADMINISTRATIVE_COPY_POLICY_COMPILED'
     Assert-Check (($output -join "`n") -match 'PROVISIONING_MODEL=SIMPLIFIED_ADMIN_TOOL') 'SIMPLIFIED_PROVISIONING_EXPLICIT'

@@ -2,6 +2,7 @@ Imports System
 Imports System.Collections.Generic
 Imports System.IO
 Imports System.Text
+Imports System.Text.RegularExpressions
 Imports MailKit.Security
 Imports MimeKit
 
@@ -214,6 +215,10 @@ Public NotInheritable Class HarnessCaptureTransport
     Public Property ReplyToCount As Integer
     Public Property FromCount As Integer
     Public Property AttachmentCount As Integer
+    Public Property AttachmentMimeType As String
+    Public Property ToHeader As String
+    Public Property CcHeader As String
+    Public Property BccHeader As String
     Public Property HtmlBody As String
     Public Property PlainTextBody As String
 
@@ -225,6 +230,9 @@ Public NotInheritable Class HarnessCaptureTransport
         LastPurpose = request.Purpose
         LastClassification = request.Classification
         LastCorrelationId = request.CorrelationId
+        ToHeader = request.Message.To.ToString()
+        CcHeader = request.Message.Cc.ToString()
+        BccHeader = request.Message.Bcc.ToString()
         ToCount = request.Message.To.Count
         CcCount = request.Message.Cc.Count
         BccCount = request.Message.Bcc.Count
@@ -235,6 +243,7 @@ Public NotInheritable Class HarnessCaptureTransport
         AttachmentCount = 0
         For Each attachment As MimeEntity In request.Message.Attachments
             AttachmentCount += 1
+            AttachmentMimeType = attachment.ContentType.MimeType
         Next
         If ReturnNull Then Return Nothing
         Result.CorrelationId = request.CorrelationId
@@ -504,7 +513,82 @@ Public Module EmailTransportRuntimeCoreHarness
         Assert(New TenantEmailDeliveryService(disabledTransport, "db-a").Deliver(FacadeRequest(1, "facade-correlation-0009")).ProfileState = TenantEmailTransportProfileState.Disabled AndAlso disabledTransport.DeliverCount = 1, "49_FACADE_DISABLED_NO_FALLBACK")
         Dim missingTransport As New HarnessCaptureTransport() With {.Result = RejectedResult(TenantEmailTransportProfileState.CredentialMissing, "CREDENTIAL_MISSING")}
         Assert(New TenantEmailDeliveryService(missingTransport, "db-a").Deliver(FacadeRequest(1, "facade-correlation-0010")).ProfileState = TenantEmailTransportProfileState.CredentialMissing AndAlso missingTransport.DeliverCount = 1, "50_FACADE_CREDENTIAL_MISSING_NO_FALLBACK")
+
+        TestFacadeMissingTexts()
     End Sub
+
+    ' EMAIL-RECIPIENT-NAME-1A: un testo non indicato (Nothing) non deve mai fermare l'e-mail con un errore generico.
+    Private Sub TestFacadeMissingTexts()
+        ' Ricevuta e avviso del recesso, fino alla sessione SMTP finta: indirizzi finali, nessuna copia in piu.
+        Dim receipt As TenantEmailDeliveryRequest = FacadeRequest(1, "withdrawal-1-customer")
+        receipt.Classification = TenantEmailMessageClassifications.WithdrawalReceipt
+        receipt.ToRecipients.Clear()
+        receipt.ToRecipients.Add(New TenantEmailRecipient() With {.Address = "customer@example.invalid"})
+        AssertUnnamedDelivery(receipt, "customer@example.invalid", "admin-a@example.invalid", "RECEIPT")
+        Dim notice As TenantEmailDeliveryRequest = FacadeRequest(1, "withdrawal-1-shop")
+        notice.Classification = TenantEmailMessageClassifications.ContactRequest
+        notice.ToRecipients.Clear()
+        notice.ReplyToRecipients.Add(New TenantEmailRecipient() With {.Address = "customer@example.invalid"})
+        AssertUnnamedDelivery(notice, "admin-a@example.invalid", "customer@example.invalid", "SHOP_NOTICE")
+
+        Dim capture As New HarnessCaptureTransport()
+        Dim request As TenantEmailDeliveryRequest = FacadeRequest(1, "facade-missing-0001")
+        request.CcRecipients.Add(New TenantEmailRecipient() With {.Address = "copy@example.invalid"})
+        request.BccRecipients.Add(New TenantEmailRecipient() With {.Address = "blind@example.invalid"})
+        Assert(MissingTextCode(capture, request) = "HARNESS_OK" AndAlso capture.CcHeader = "copy@example.invalid" AndAlso capture.BccHeader = "blind@example.invalid", "MISSING_NAME_CC_BCC")
+        Assert(capture.ToHeader.Contains("Recipient") AndAlso capture.ToHeader.Contains("recipient@example.invalid"), "GIVEN_NAME_KEPT")
+
+        request = FacadeRequest(1, "facade-missing-0002")
+        request.Subject = Nothing
+        AssertMissingTextRejected(request, "EMAIL_SUBJECT_INVALID", "SUBJECT")
+        request = FacadeRequest(1, "facade-missing-0003")
+        request.Classification = Nothing
+        AssertMissingTextRejected(request, "EMAIL_CLASSIFICATION_INVALID", "CLASSIFICATION")
+        request = FacadeRequest(1, "facade-missing-0004")
+        request.ToRecipients.Add(New TenantEmailRecipient() With {.DisplayName = "Synthetic"})
+        AssertMissingTextRejected(request, "EMAIL_TO_INVALID", "ADDRESS")
+        request = FacadeRequest(1, "facade-missing-0005")
+        request.Attachments.Add(New TenantEmailAttachment() With {.ContentType = "text/plain", .ContentBytes = Encoding.UTF8.GetBytes("synthetic")})
+        AssertMissingTextRejected(request, "EMAIL_ATTACHMENT_INVALID", "ATTACHMENT_NAME")
+        AssertMissingTextRejected(Nothing, "EMAIL_FACADE_SCOPE_INVALID", "REQUEST")
+        request = FacadeRequest(1, "facade-missing-0006")
+        request.ToRecipients(0).DisplayName = "bad" & ControlChars.Cr & "header"
+        AssertMissingTextRejected(request, "EMAIL_TO_INVALID", "NAME_WITH_CR")
+        request = FacadeRequest(1, "facade-missing-0007")
+        request.ToRecipients(0).DisplayName = "bad" & ControlChars.Lf & "header"
+        AssertMissingTextRejected(request, "EMAIL_TO_INVALID", "NAME_WITH_LF")
+
+        capture = New HarnessCaptureTransport()
+        request = FacadeRequest(1, Nothing)
+        request.Attachments.Add(New TenantEmailAttachment() With {.FileName = "synthetic.txt", .ContentBytes = Encoding.UTF8.GetBytes("synthetic")})
+        Assert(MissingTextCode(capture, request) = "HARNESS_OK" AndAlso capture.AttachmentMimeType = "application/octet-stream", "MISSING_ATTACHMENT_TYPE")
+        Assert(Regex.IsMatch(capture.LastCorrelationId, "\A[0-9a-f]{32}\z"), "MISSING_CORRELATION_GENERATED")
+
+        ' Il messaggio e gia partito: un esito senza fase o codice non deve diventare un fallimento, altrimenti si rispedisce.
+        capture = New HarnessCaptureTransport() With {.Result = New EmailDeliveryResult() With {.Status = EmailTransportOperationStatus.Succeeded}}
+        Assert(New TenantEmailDeliveryService(capture, "db-a").Deliver(FacadeRequest(1, "facade-missing-0008")).Status = EmailTransportOperationStatus.Succeeded AndAlso
+               capture.DeliverCount = 1, "SENT_RESULT_WITHOUT_CODE_KEPT")
+    End Sub
+
+    Private Sub AssertUnnamedDelivery(ByVal request As TenantEmailDeliveryRequest, ByVal toAddress As String, ByVal replyTo As String, ByVal code As String)
+        Dim sent As HarnessSmtpSession = DeliverAdministrativeFixture(request, "db-a", "admin-a@example.invalid", "UNNAMED_" & code)
+        Assert(sent.ToAddresses.Count = 1 AndAlso sent.ToAddresses(0) = toAddress AndAlso sent.CcAddresses.Count = 0 AndAlso sent.BccAddresses.Count = 0 AndAlso
+               sent.ReplyToAddresses.Count = 1 AndAlso sent.ReplyToAddresses(0) = replyTo, "UNNAMED_ROUTE_" & code)
+    End Sub
+
+    Private Sub AssertMissingTextRejected(ByVal request As TenantEmailDeliveryRequest, ByVal expected As String, ByVal code As String)
+        Dim capture As New HarnessCaptureTransport()
+        Dim actual As String = MissingTextCode(capture, request)
+        Assert(actual = expected AndAlso capture.DeliverCount = 0, "MISSING_TEXT_" & code & "_" & actual)
+    End Sub
+
+    Private Function MissingTextCode(ByVal transport As IEmailTransport, ByVal request As TenantEmailDeliveryRequest) As String
+        Try
+            Return New TenantEmailDeliveryService(transport, "db-a").Deliver(request).Code
+        Catch ex As Exception
+            Return "THROWN_" & ex.GetType().Name
+        End Try
+    End Function
 
     Private Sub TestAdministrativeCopyPolicy()
         Dim included As String() = {TenantEmailMessageClassifications.AccountRegistration,

@@ -97,7 +97,7 @@ Public NotInheritable Class TenantEmailDeliveryService
             Return Reject("EMAIL_CLASSIFICATION_INVALID", correlationId, "UNCLASSIFIED")
         End If
 
-        Dim cleanSubject As String = Convert.ToString(request.Subject).Trim()
+        Dim cleanSubject As String = CleanText(request.Subject)
         If cleanSubject = String.Empty OrElse cleanSubject.Length > 255 OrElse cleanSubject.IndexOf(ControlChars.Cr) >= 0 OrElse cleanSubject.IndexOf(ControlChars.Lf) >= 0 Then
             Return Reject("EMAIL_SUBJECT_INVALID", correlationId, classification)
         End If
@@ -163,12 +163,12 @@ Public NotInheritable Class TenantEmailDeliveryService
 
         For Each recipient As TenantEmailRecipient In source
             If recipient Is Nothing Then Return False
-            Dim address As String = Convert.ToString(recipient.Address).Trim()
+            Dim address As String = CleanText(recipient.Address)
             If address = String.Empty OrElse address.Length > 254 OrElse address.IndexOf(ControlChars.Cr) >= 0 OrElse address.IndexOf(ControlChars.Lf) >= 0 Then Return False
 
             Dim parsed As MailboxAddress = Nothing
             If Not MailboxAddress.TryParse(address, parsed) OrElse parsed Is Nothing OrElse Not String.Equals(parsed.Address, address, StringComparison.OrdinalIgnoreCase) Then Return False
-            Dim displayName As String = Convert.ToString(recipient.DisplayName).Trim()
+            Dim displayName As String = CleanText(recipient.DisplayName)
             If displayName.IndexOf(ControlChars.Cr) >= 0 OrElse displayName.IndexOf(ControlChars.Lf) >= 0 OrElse displayName.Length > 255 Then Return False
             target.Add(New MailboxAddress(displayName, parsed.Address))
         Next
@@ -187,13 +187,13 @@ Public NotInheritable Class TenantEmailDeliveryService
             totalBytes += attachment.ContentBytes.LongLength
             If totalBytes > MaxTotalAttachmentBytes Then Return False
 
-            Dim requestedName As String = Convert.ToString(attachment.FileName).Trim()
+            Dim requestedName As String = CleanText(attachment.FileName)
             Dim safeName As String = Path.GetFileName(requestedName)
             If safeName = String.Empty OrElse safeName.Length > 180 OrElse Not String.Equals(requestedName, safeName, StringComparison.Ordinal) Then Return False
             If safeName.IndexOf(ControlChars.Cr) >= 0 OrElse safeName.IndexOf(ControlChars.Lf) >= 0 Then Return False
 
             Dim contentType As ContentType = Nothing
-            If Not ContentType.TryParse(Convert.ToString(attachment.ContentType).Trim(), contentType) OrElse contentType Is Nothing Then
+            If Not ContentType.TryParse(CleanText(attachment.ContentType), contentType) OrElse contentType Is Nothing Then
                 contentType = New ContentType("application", "octet-stream")
             End If
             builder.Attachments.Add(safeName, attachment.ContentBytes, contentType)
@@ -233,13 +233,13 @@ Public NotInheritable Class TenantEmailDeliveryService
     End Sub
 
     Private Shared Function NormalizeCorrelationId(ByVal value As String) As String
-        Dim candidate As String = Convert.ToString(value).Trim()
+        Dim candidate As String = CleanText(value)
         If SafeCorrelationPattern.IsMatch(candidate) Then Return candidate
         Return Guid.NewGuid().ToString("N")
     End Function
 
     Private Shared Function NormalizeClassification(ByVal value As String) As String
-        Dim candidate As String = Convert.ToString(value).Trim().ToUpperInvariant()
+        Dim candidate As String = CleanText(value).ToUpperInvariant()
         If SafeClassificationPattern.IsMatch(candidate) Then Return candidate
         Return String.Empty
     End Function
@@ -255,8 +255,13 @@ Public NotInheritable Class TenantEmailDeliveryService
         End Select
     End Function
 
+    ' Convert.ToString(String) di un testo non indicato resta Nothing: un .Trim() accanto fermava l'e-mail.
+    Private Shared Function CleanText(ByVal value As String) As String
+        Return If(value, String.Empty).Trim()
+    End Function
+
     Private Shared Function SafeToken(ByVal value As String) As String
-        Dim candidate As String = Convert.ToString(value).Trim()
+        Dim candidate As String = CleanText(value)
         If candidate.Length > 80 Then candidate = candidate.Substring(0, 80)
         Return Regex.Replace(candidate, "[^A-Za-z0-9_.-]", "_")
     End Function
