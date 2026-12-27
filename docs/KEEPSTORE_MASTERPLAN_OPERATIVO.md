@@ -2,7 +2,7 @@
 
 ## ORDER-WITHDRAWAL-LOOK-1D — 27/12/2026 — RUNTIME (recesso online: aspetto, foto, stampa ed e-mail)
 
-- **Richiesta del PO (27/12):** icona e scritta «Reso: recedere dal contratto qui» (scelta sua, tiene la formula dell'art. 54-bis), foto dei prodotti, indirizzo di reso già nel modulo, e-mail e stampa belle; nessuna casella sulle condizioni. Livello L; PR [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM).
+- **Richiesta del PO (27/12):** icona e scritta «Reso: recedere dal contratto qui» (scelta sua, tiene la formula dell'art. 54-bis), foto dei prodotti, indirizzo di reso già nel modulo, e-mail e stampa belle; nessuna casella sulle condizioni. Livello L; PR [#1129](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1129).
 - **Fatto:** foto della variante esatta e, se manca, dell'articolo; ricevuta con riepilogo, prodotti, indirizzo e istruzioni, stampabile in A4 con logo e dati del negozio; e-mail con le stesse parti. Il testo salvato, che fa da prova, resta intero e invariato.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 high). Accolti: un errore nelle foto non nasconde mai la ricevuta; costo e pulsante decisi per ogni singola ricevuta, anche negli invii rimasti indietro; coppia esatta articolo e variante. Scartato l'isolamento fra clienti come difetto: la ricevuta è già autorizzata prima.
 - **Prove:** `Test-OrderWithdrawal` 44 casi e 16 mutazioni; `Test-OrderWithdrawalSite` nel browser sul LAB, con foto illeggibili e variante ignorata; precompilazione.
