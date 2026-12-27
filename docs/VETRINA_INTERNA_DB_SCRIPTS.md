@@ -179,7 +179,9 @@ SET @ks_n = NULL;
 SET @ks_s = NULL;
 ```
 
-## Guida per Enzo: link della maschera «Vetrina Interna» (`frmBollini`)
+## Guida: link della maschera «Vetrina interna» (`frmBollini`)
+
+**Aggiornamento del 27/12/2026 (`GESTIONALE-VETRINA-INTERNA-1A`), prevale sui punti 2 e 3:** la maschera mette la chiave nel link **solo quando serve** (listino diverso da quello pubblico, o prezzi visibili solo dopo l'accesso) e non la mostra mai a video. La chiave si crea e si cambia dalla maschera, senza script: «Crea la chiave» e «Blocca link riservati». A Enzo non resta nessun passo. Quello che segue è lo storico.
 
 Oggi il link e `http://<URL2>/vetrina_interna.aspx?n=<listino>` (righe 35 e 47 di `frmBollini.vb`). Dopo questa modifica del sito:
 

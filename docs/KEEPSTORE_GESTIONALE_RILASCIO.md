@@ -101,9 +101,9 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `4bcaafc8f231575c92b209faaf0b0fa3eecb698d`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `38a7a9bbd540fd1d89beab8e5a13f4744e766ef9`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
-**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, impostazioni), Recensioni, Resi, Pannello del sito, la «i» sui campi, ricerca e «Scegli colonne».
+**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, impostazioni), Recensioni, Resi, Pannello del sito, Vetrina interna, la «i» sui campi, ricerca e «Scegli colonne».
 
 | N. | Chi | Che cosa | Perche in quest'ordine |
 |---|---|---|---|
@@ -115,6 +115,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 | 6 | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Resi»: [GESTIONALE_RESI_MENU_DB_SCRIPTS](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) | prima del rilascio la voce non aprirebbe niente |
 | 6b | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Pannello del sito»: [GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Solo quando **tutte** le postazioni hanno il programma nuovo e il sito ha i 46 file di `SITE-HIDDEN-PRICES-1A` | una postazione vecchia, salvando Dati Azienda, può cancellare le scelte del pannello |
 | 7 | PO, quando vuole | Recensioni: accendere `KeepStore.ReviewModeration.Enabled`; taglie e colori: accendere TC per azienda; recesso online: accenderlo dopo il si del legale | interruttori spenti: niente cambia da solo |
+| 8 | PO, quando **tutte** le postazioni hanno il programma nuovo | Vetrina interna, negozio Taikun: scegliere un listino riservato, premere «Blocca link riservati» e rifare i link delle TV che lo usano | la chiave attuale va cambiata per prudenza (27/12/2026); il tasto si vede solo dopo aver scelto un listino riservato |
 
 **Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, lavori e numeri di serie della Produzione (`_1B_`, 27/12/2026, riferito dal PO), taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`), Assistenza tecnica (27/12/2026, riferito dal PO; esito del verify da confermare, passo 3).
 
@@ -129,6 +130,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 6. Numeri di serie, con il **lettore vero** e la **stampante di etichette vera**: leggere due pezzi in un lavoro (la schermata passa da sola al componente dopo), premere «Pronto» e, con la domanda aperta, leggere un codice: non deve succedere niente; si risponde col mouse o col dito. Poi «Etichetta» (100 x 50 mm, crea da sola il numero che manca) e rileggerla nella casella di ricerca dell'elenco, stampare la scheda per il cliente.
 7. Prima nota, «Elimina», con una fattura di prova contabilizzata e pagata da «Incassi e Pagamenti» (elimina davvero: non usare documenti veri). Sul movimento della fattura deve rifiutare; eliminando prima l'incasso la scadenza torna da pagare; poi il movimento della fattura si elimina. Serve la versione con `5281167` (GESTIONALE-PRIMA-NOTA-COLLEGATI-1A).
 8. Fattura di prova pagata con un acconto (non usare documenti veri): aprendola deve dire che non si puo modificare e perche; «Salva» non deve cambiare niente. Dopo «Scollega» in Lista scadenze torna modificabile e l'acconto torna disponibile per intero in «Collega». Serve la versione con `4bcaafc` (GESTIONALE-ACCONTI-RISALVA-1A e GESTIONALE-SCOLLEGA-ACCONTI-1A).
+9. Vetrina interna, col **lettore vero**: leggere due volte un codice (la prima trova, la seconda aggiunge) e poi toglierlo; «Apri vetrina»; «Copia link» e aprirlo sulla TV vera. Una postazione col programma vecchio, premendo Salva in quella maschera, riscrive l'elenco intero: aggiornarle tutte insieme.
 
 **Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutti gli accessi con i dati letti all'apertura. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
 

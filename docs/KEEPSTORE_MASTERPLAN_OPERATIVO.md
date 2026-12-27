@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-VETRINA-INTERNA-1A — 27/12/2026 — GESTIONALE (Vetrina interna, maschera rifatta)
+
+- **Richiesta del PO (27/12):** adeguare la maschera alle funzioni nuove della vetrina, «chiara e semplice e con lo stile da noi stabilito senza errori». Livello L; PR [#1137](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1137); gestionale `KeepStoreRepo` `master` `38a7a9bbd540fd1d89beab8e5a13f4744e766ef9`, **non rilasciato**. Nessuno script. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** `frmBollini` in DESIGN TIME: elenco con la ragione per cui un articolo non si vede, prezzi e bollini calcolati come il sito, ogni azione salva solo la sua riga (prima «Salva» riscriveva tutto l'elenco), «Super Offerta», link con la chiave solo quando serve e mai a video. Autorevisione e sì del PO «tutti e 4» (1B): secondo Invio per aggiungere, «Togli quelli che non si vedono» con nessun listino, «Blocca link riservati» solo coi listini riservati, ricerca per marca e parole in qualsiasi ordine.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: blocco contro i doppioni, bollino visto dall'operatore, chiave solo quando serve e fuori dagli appunti di Windows, permesso riletto dopo la domanda. Gate di certezza: PASS. **Per i quattro ritocchi 1B le due revisioni sono NON ESEGUITE prima dell'unione** (errore di processo di CODE): vanno fatte prima del rilascio.
+- **Prove (LAB):** 151 controlli, prezzi confrontati con le classi vere del sito su 11 listini e 20.000 casi; 10 errori voluti, tutti scoperti; LAB identico alla fine.
+- **Limiti:** non provati browser, TV e appunti veri; settore, categoria, tipologia e gruppi disattivati senza casi sul LAB; `taikun` non letto. Alla pubblicazione tutte le postazioni insieme: una versione vecchia, salvando, riscrive l'elenco.
+
 ## GESTIONALE-SCOLLEGA-ACCONTI-1A — 27/12/2026 — GESTIONALE («Scollega» rende il credito all'acconto giusto)
 
 - **Esito A. Livello L; [#1136](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1136);** `KeepStoreRepo` `master` `4bcaafc`, solo `frmCollegaScadenze.vb`, non rilasciato, nessuno script. Scelta del PO: «Consegna Scollega».
