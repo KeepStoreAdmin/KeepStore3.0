@@ -42,7 +42,7 @@
 
 ## GESTIONALE-PRIMA-NOTA-COLLEGATI-1A — 27/12/2026 — GESTIONALE (Prima nota riconosce gli incassi veri; Fine anno e cambio di conto)
 
-- **Esito A. Livello L; PR in apertura;** `KeepStoreRepo` `master` `5281167`, solo `frmPN.vb` e `frmFineAnno.vb`, non rilasciato, nessuno script. Richiesta del PO dopo l'autorevisione: «Sì, correggi».
+- **Esito A. Livello L; [#1130](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1130);** `KeepStoreRepo` `master` `5281167`, solo `frmPN.vb` e `frmFineAnno.vb`, non rilasciato, nessuno script. Richiesta del PO dopo l'autorevisione: «Sì, correggi».
 - **Errore corretto:** GESTIONALE-BLOCCO-ATTESE-2A dichiarava che «Elimina» rifiutava i movimenti con un incasso collegato. Era falso: cercava il numero del documento nel testo, ma gli incassi normali scrivono il legame nelle righe. Su 120 movimenti pagati veri ne riconosceva 0. Le prove di allora imitavano il testo cercato.
 - **Fatto:** il legame si legge da righe, scadenze, acconti e partitari. Eliminare un incasso: domanda senza tenere ferma la prima nota, ricontrollo dopo il Sì, un solo messaggio alla fine, scadenza lasciata pagata se la paga anche un altro. Fine anno aspetta anche chi cambia il conto di una riga e si ferma se la prima nota è cambiata dopo il riepilogo. «Mod.Conto» ora dice quando non riesce.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Opus 5.6). Accolti: acconti scollegati, ordine dei blocchi, partitari, corrispettivi, riepilogo riletto. Scartati con prova: blocco sul pagamento dei partitari (senza via d'uscita), confronto fra totale e righe.
