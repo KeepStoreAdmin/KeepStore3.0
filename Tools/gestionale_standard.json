@@ -1,6 +1,9 @@
 {"maschere": {
  "frmListaArticoli": {"tipo": "elenco", "griglia": "jProducts",
   "colonne_con_i": ["prezzoacquisto", "Giacenza"]},
+ "frmBollini": {"tipo": "elenco", "griglia": "jVetrina",
+  "con_i": ["cmbListino", "txtTrova", "cmbBollinoNuovo", "cmbBollino"],
+  "colonne_con_i": ["Prezzo", "Stato"]},
  "frmRecensioni": {"tipo": "elenco",
   "ovvi": {"cmbVoti": "filtro col nome accanto, spiegato nella guida", "txtArticolo": "solo lettura, il nome basta", "txtNome": "solo lettura, il nome basta"},
   "con_i": ["txtEmail", "txtTesto"]},
