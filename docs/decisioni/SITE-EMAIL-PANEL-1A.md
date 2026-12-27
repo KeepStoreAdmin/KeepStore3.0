@@ -1,6 +1,6 @@
 # E-mail del sito: perché si fermano e pannello per gestirle (APPROVATO)
 
-Task `SITE-EMAIL-PANEL-1A`, richiesta del PO del 27/12/2026 («facciamo pannello di controllo e tutto quello che occorre»). **Stato: approvato dal PO il 27/12/2026 («si costruisci adesso A»). Parte sito e script in sorgente; pagina del gestionale da costruire.** Decisione successiva alla bozza: la password sta **cifrata nel database del negozio** (`dpapi-v2`), nessuna cartella sul server; dove il testo sotto dice «mai nel database» vale questa. Contratto: [script e chiamata](../POSTA_NEGOZIO_DB_SCRIPTS.md). Base letta: sito `386916bd`, gestionale `e926835`, LAB copia del 23/12/2026. Bozza disegnata col kit, «STILE CONFORME», cinque stati misurati a 1280×720.
+Task `SITE-EMAIL-PANEL-1A`, richiesta del PO del 27/12/2026 («facciamo pannello di controllo e tutto quello che occorre»). **Stato: approvato dal PO il 27/12/2026 («si costruisci adesso A»). Parte sito, script e pagina del gestionale (`master` `0e31f8c`) in sorgente, non pubblicati.** Decisione successiva alla bozza: la password sta **cifrata nel database del negozio** (`dpapi-v2`), nessuna cartella sul server; dove il testo sotto dice «mai nel database» vale questa. Contratto: [script e chiamata](../POSTA_NEGOZIO_DB_SCRIPTS.md). Base letta: sito `386916bd`, gestionale `e926835`, LAB copia del 23/12/2026. Bozza disegnata col kit, «STILE CONFORME», cinque stati misurati a 1280×720.
 
 ![Bozza della pagina E-mail, dati d'esempio](site-email-panel-1a-bozza.png)
 

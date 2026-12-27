@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-EMAIL-PANNELLO-1A — 27/12/2026 — GESTIONALE (pagina «E-mail» nel Pannello del sito)
+
+- **Esito A nel sorgente. Livello L; [#1138](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1138);** `KeepStoreRepo` `master` `0e31f8c`, **non rilasciato**. Richiesta del PO (27/12): «si costruisci adesso A». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** in `frmPannelloSito` casella, mittente, accese o spente, stato delle spedizioni col motivo, «Verifica» e «Invia e-mail di prova»; finestra `frmPostaPassword`; regole in `PostaNegozio.vb`. La password parte in https con certificato controllato in modo stretto, non si scrive nel database e non finisce nel registro. Se il sito non risponde si annulla il biglietto e si rilegge l'archivio prima di dire com'è finita.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh eseguite sul progetto dell'intera funzione ([decisione](decisioni/SITE-EMAIL-PANEL-1A.md)); il codice finale della maschera è riletto solo da CODE.
+- **Prove (LAB, sito finto, nessuna e-mail vera):** 495 controlli in 24 casi, 5 errori voluti tutti scoperti, LAB identico alla fine, standard rispettato, foto a 1280×720.
+- **Limiti:** mai provata col sito vero né con la posta vera: la prima prova è del PO su taikun. Un negozio col sito vecchio o l'archivio non allineato riceve un avviso e non cambia niente.
+
 ## GESTIONALE-VETRINA-INTERNA-1A — 27/12/2026 — GESTIONALE (Vetrina interna, maschera rifatta)
 
 - **Richiesta del PO (27/12):** adeguare la maschera alle funzioni nuove della vetrina, «chiara e semplice e con lo stile da noi stabilito senza errori». Livello L; PR [#1137](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1137); gestionale `KeepStoreRepo` `master` `38a7a9bbd540fd1d89beab8e5a13f4744e766ef9`, **non rilasciato**. Nessuno script. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
@@ -32,7 +40,7 @@
 - **Fatto:** `/posta-negozio.ashx` riceve la casella dal gestionale con un biglietto usa e getta, la prova e solo se funziona la salva con la password cifrata nel database (`dpapi-v2`, legata a negozio e casella, non alla porta del database); verifica e messaggio di prova; stato delle spedizioni nella riga del negozio. Le password `dpapi-v1` valgono come prima. [Script](POSTA_NEGOZIO_DB_SCRIPTS.md) con 6 colonne, da eseguire su `taikun`.
 - **Revisioni eseguite** (ChatGPT Astra xhigh: STOP B; Opus 5.5 xhigh: 3 bloccanti), tutto chiuso in decisione. Accolti: due salvataggi insieme, fermo per password mancante reso visibile, valori normalizzati in un punto solo, prova con attesa breve. Limite dichiarato: un nome di server che porta a un indirizzo interno non è controllato. Gate di certezza: PASS.
 - **Prove (LAB, posta finta):** `Test-ShopMailbox` 58 controlli e 6 mutazioni su 6, script compresi, LAB rimesso com'era; `Test-ShopMailboxSite` sul gestore vero. Nessuna e-mail reale spedita.
-- **Limiti:** su un sito vero con posta vera lo prova il PO; tornando al sito di prima una password `dpapi-v2` non si legge. **Manca la pagina nel gestionale** (dopo la correzione degli acconti).
+- **Limiti:** su un sito vero con posta vera lo prova il PO; tornando al sito di prima una password `dpapi-v2` non si legge. La pagina nel gestionale è `GESTIONALE-EMAIL-PANNELLO-1A`.
 
 ## CONTACT-RECEIPT-1A — 27/12/2026 — RUNTIME (conferma di ricezione a chi scrive da «Contattaci»)
 

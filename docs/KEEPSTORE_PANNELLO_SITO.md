@@ -38,7 +38,7 @@ Il sito sceglie in quest'ordine: colore salvato dal gestionale (`aziende_ecommer
 | 3 | Tempi di «In arrivo» (7 o 14 giorni), giorni di consegna del sondaggio Google (5) | scritti nel programma |
 | 4 | Pagina iniziale: sezioni accese, ordine, titoli, numero di prodotti, giorni per «novità» (90) | scritti nel programma |
 | 5 | Barra in alto, piede, Chi siamo, Domande frequenti, Privacy | scritti nel programma |
-| 6 | E-mail automatiche: casella, password, verifica, prova e stato | `aziende_email_transport`; sito pronto in sorgente, schermata da costruire; [progetto con bozza](decisioni/SITE-EMAIL-PANEL-1A.md) |
+| 6 | E-mail automatiche: casella, password, verifica, prova e stato | `aziende_email_transport`; pagina «E-mail» fatta (`GESTIONALE-EMAIL-PANNELLO-1A`, `master` `0e31f8c`), sito e gestionale da pubblicare; [progetto con bozza](decisioni/SITE-EMAIL-PANEL-1A.md) |
 | 6 | Recensioni: attesa per 1 e 2 stelle e schermata per approvarle | interruttore sul server, nessuna schermata |
 
 ## 4. Campi che oggi si compilano ma sul sito non fanno nulla
