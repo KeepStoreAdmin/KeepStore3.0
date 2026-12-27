@@ -2,7 +2,7 @@
 param([switch]$SkipLab, [switch]$NoStatic, [string]$DocPath, [string]$Root)
 
 # GESTIONALE-ASSISTENZA-1A. Database dell'assistenza tecnica: colonne nuove di schedeinterventoin, tabelle schedeinterventopezzi, schedamodelli,
-# schedalistino e schedatipobenevoci, routine AssistenzaSalva (numero della scheda per azienda e anno), Newschedeinterventoin aggiornata.
+# schedalistino, schedatipobenevoci e schedaimpostazioni, codice di sblocco, prossimo numero, routine AssistenzaSalva (numero della scheda per azienda e anno), Newschedeinterventoin aggiornata.
 # (A) regole statiche su docs/ASSISTENZA_DB_SCRIPTS.md, con mutanti.
 # (B) LAB MySQL 8.4: forward, routine, numero, due postazioni insieme, richiesta ripetuta, modifica, due aziende, routine vecchie, rollback.
 #     Schede di prova col nome "KSAT ...", tolte alla fine: il LAB torna com'era.
@@ -122,7 +122,7 @@ $confSql = "SET @KeepStoreConfirmAssistenzaRollback = 1;`n"
 $ident = Invoke-Sql "SELECT CONCAT(@@server_uuid, '|', DATABASE(), '|', SUBSTRING_INDEX(VERSION(), '.', 2)) AS ksval;"
 if ((Get-Value $ident 'ksval') -ne ('1167ebae-d0c0-11f1-b348-9c7bef540c10|' + $labDb + '|8.4')) { Write-Host 'ASSISTENZA_DB STOP: LAB non riconosciuto o non 8.4'; $lucchetto.Dispose(); exit 1 }
 $tabelle = "'schedeinterventoin', 'schedelavorazione', 'schedainterventoin_varianti', 'schedadocumenti', 'schedeinterventoout', 'tokencollaboratori', 'schedatipobenevariante', 'schedatipobene'"
-$nuove = "'schedeinterventopezzi', 'schedamodelli', 'schedalistino', 'schedatipobenevoci'"
+$nuove = "'schedeinterventopezzi', 'schedamodelli', 'schedalistino', 'schedatipobenevoci', 'schedaimpostazioni'"
 $stateSql = @"
 SET SESSION group_concat_max_len = 1000000;
 SET SESSION information_schema_stats_expiry = 0;
@@ -144,13 +144,14 @@ function U([int]$n) { return "'00000000-0000-4000-8000-0000000002" + $n.ToString
 $ids = "SET @v = (SELECT MIN(id) FROM schedatipobenevariante);`nSET @tipo = (SELECT schedatipobeneid FROM schedatipobenevariante WHERE id = @v);`nSET @v2 = (SELECT MAX(id) FROM schedatipobenevariante WHERE schedatipobeneid = @tipo);`nSET @valtro = (SELECT MIN(id) FROM schedatipobenevariante WHERE schedatipobeneid <> @tipo);`nSET @az2 = (SELECT MAX(id) FROM aziende);`nSET @op = 10820;`n"
 $due = "JSON_ARRAY(JSON_OBJECT('Descrizione', 'Notebook'), JSON_OBJECT('Descrizione', ' Alimentatore '))"
 $rip = "JSON_ARRAY(JSON_OBJECT('VarianteId', @v, 'Prezzo', 100))"
-function Salva([string]$id, [string]$vers, [string]$az, [string]$nome, [string]$rich, [string]$pezzi = $due, [string]$ripar = $rip, [string]$cell = "'333 000-0001'", [string]$tipo = '@tipo', [string]$accordo = '1', [string]$difetto = "'Schermo rotto'") {
-    return "CALL AssistenzaSalva($id, $vers, $az, @op, 0, $nome, $cell, NULL, NULL, $tipo, 0, 0, 'iPhone 13', ' ', $difetto, 'Graffi', 'Custodia', 'Copia dei dati', NULL, $accordo, 120, 20, DATE_ADD(CURDATE(), INTERVAL 400 DAY), 0, 90, 0, NULL, $pezzi, $ripar, $rich, @n);`n"
+function Salva([string]$id, [string]$vers, [string]$az, [string]$nome, [string]$rich, [string]$pezzi = $due, [string]$ripar = $rip, [string]$cell = "'333 000-0001'", [string]$tipo = '@tipo', [string]$accordo = '1', [string]$difetto = "'Schermo rotto'", [string]$sbt = 'NULL', [string]$sb = 'NULL') {
+    return "CALL AssistenzaSalva($id, $vers, $az, @op, 0, $nome, $cell, NULL, NULL, $tipo, 0, 0, 'iPhone 13', ' ', $difetto, 'Graffi', 'Custodia', 'Copia dei dati', NULL, $accordo, 120, 20, DATE_ADD(CURDATE(), INTERVAL 400 DAY), 0, 90, 0, NULL, $pezzi, $ripar, $rich, $sbt, $sb, @n);`n"
 }
 $mie = "(SELECT id FROM (SELECT id FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT %') ks)"
-function Remove-TestData([string]$autoInc, [switch]$Figli) {
+function Remove-TestData([string]$autoInc, [switch]$Figli, [switch]$Impostazioni) {
     $sql = "DELETE FROM schedelavorazione WHERE SchedaId IN $mie;`nDELETE FROM schedainterventoin_varianti WHERE schedeinterventoinid IN $mie;`n"
     if ($Figli) { $sql += "DELETE FROM schedeinterventopezzi WHERE SchedaId IN $mie OR SchedaId NOT IN (SELECT id FROM schedeinterventoin);`n" }
+    if ($Impostazioni) { $sql += "DELETE FROM schedaimpostazioni;`n" }
     $sql += "DELETE FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT %';`n"
     foreach ($p in ($autoInc -split ',')) { $kv = $p -split '='; if ($kv.Count -eq 2 -and $kv[1] -match '^\d+$' -and $kv[0] -match '^(schedeinterventoin|schedelavorazione|schedainterventoin_varianti)$') { $sql += 'ALTER TABLE ' + $kv[0] + ' AUTO_INCREMENT = ' + $kv[1] + ";`n" } }
     [void](Invoke-Sql ($sql + "SELECT 'ok' AS ksval;") -Write -Force)
@@ -251,6 +252,20 @@ try {
     $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o) + ' ' + $o.Contains('KSAT riparazione a mano')
     Check ($x -eq "KSAT Solo difetto|1|33377|$anno SCHEDA_CAMBIATA True") 'N13 scheda cambiata dal programma vecchio: il nuovo se ne accorge; le riparazioni del vecchio si rileggono' $x
 
+    $sb = "SELECT CONCAT_WS('|', SbloccoTipo, COALESCE(SbloccoCifrato, 'NULL'), Versione) AS ksval FROM schedeinterventoin WHERE id = @a;`n"
+    $o = Invoke-Sql ($ids + (Salva '0' 'NULL' '1' "'KSAT Sblocco'" (U 80) 'NULL' 'NULL' -sbt '1' -sb "' KS1:QUJD '") + "SET @a = @n;`n" + $sb + (Salva '@a' '0' '1' "'KSAT Sblocco'" 'NULL' 'NULL' 'NULL') + $sb + (Salva '@a' '1' '1' "'KSAT Sblocco'" 'NULL' 'NULL' 'NULL' -sbt '2' -sb "'KS1:REVG'") + $sb + (Salva '@a' '2' '1' "'KSAT Sblocco'" 'NULL' 'NULL' 'NULL' -sbt '0' -sb "'KS1:REVG'") + $sb +
+        (Salva '@a' '3' '1' "'KSAT Sblocco'" 'NULL' 'NULL' 'NULL' -sbt '5' -sb "'x'") + (Salva '@a' '3' '1' "'KSAT Sblocco'" 'NULL' 'NULL' 'NULL' -sbt '2' -sb "' '") + (Salva '0' 'NULL' '1' "'KSAT Senza'" (U 81) 'NULL' 'NULL') + "SET @a = @n;`n" + $sb) -Write -Force
+    $x = (@([regex]::Matches($o, '(?m)^ksval\r?\n(.+)$') | ForEach-Object { $_.Groups[1].Value.Trim() }) -join ' ') + ' ' + (Get-Errors $o)
+    Check ($x -eq '1|KS1:QUJD|0 1|KS1:QUJD|1 2|KS1:REVG|2 0|NULL|3 0|NULL|0 SBLOCCO_NON_VALIDO,SBLOCCO_NON_VALIDO') 'N14 codice di sblocco: scritto, lasciato com e se non indicato, cambiato, tolto; valori sbagliati rifiutati' $x
+    if ($az2 -match '^[2-9]\d*\|0$') {
+        $imp = "INSERT INTO schedaimpostazioni (AziendeId, NomeComputer, Chiave, Valore) VALUES (@az2, '', 'ProssimoNumero$anno', '500') ON DUPLICATE KEY UPDATE Valore = "
+        $num = "SELECT NumIntervento INTO @q FROM schedeinterventoin WHERE id = @n;`nSET @tutti = CONCAT_WS(',', @tutti, @q);`n"
+        $o = Invoke-Sql ($ids + "SET @tutti = NULL;`n" + $imp + "'500';`n" + (Salva '0' 'NULL' '@az2' "'KSAT Soglia'" (U 82) 'NULL') + $num + (Salva '0' 'NULL' '@az2' "'KSAT Soglia'" (U 83) 'NULL') + $num + $imp + "'10';`n" + (Salva '0' 'NULL' '@az2' "'KSAT Soglia'" (U 84) 'NULL') + $num + $imp + "'abc';`n" + (Salva '0' 'NULL' '@az2' "'KSAT Soglia'" (U 85) 'NULL') + $num +
+            "INSERT INTO schedaimpostazioni (AziendeId, NomeComputer, Chiave, Valore) VALUES (1, '', 'ProssimoNumero$anno', '900'), (@az2, 'PC1', 'ProssimoNumero$anno', '800'), (@az2, '', 'ProssimoNumero$($anno + 1)', '700');`n" + (Salva '0' 'NULL' '@az2' "'KSAT Soglia'" (U 86) 'NULL') + $num + "DELETE FROM schedaimpostazioni WHERE AziendeId = 1;`nSELECT @tutti AS ksval;") -Write -Force
+        $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+        Check ($x -eq '500,501,502,503,504 ') 'N15 prossimo numero dalle impostazioni: parte dalla soglia, poi prosegue; soglia piu bassa, non numerica, di un altra azienda, di una postazione o di un altro anno non contano' $x
+    }
+
     $s3 = Get-State
     $o = Invoke-Sql $rbk -Write -Force
     Check ($o.Contains($stopPre) -and $s3 -eq (Get-State)) 'B01 rollback con schede del programma nuovo, in --force: nessuna scrittura' $o
@@ -261,7 +276,12 @@ try {
 } finally {
     if ($applicato) {
         [void](Invoke-Sql "DROP TRIGGER IF EXISTS ksat_pezzi_stop;`nSELECT 'ok' AS ksval;" -Write -Force)
-        Remove-TestData $parts0[0] -Figli
+        Remove-TestData $parts0[0] -Figli -Impostazioni
+        $s4 = Get-State
+        [void](Invoke-Sql "INSERT INTO schedaimpostazioni (AziendeId, NomeComputer, Chiave, Valore) VALUES (1, '', 'KSAT', 'x');`nSELECT 'ok' AS ksval;" -Write -Force)
+        $o = Invoke-Sql $rbk -Write -Force
+        [void](Invoke-Sql "DELETE FROM schedaimpostazioni;`nALTER TABLE schedaimpostazioni AUTO_INCREMENT = 1;`nSELECT 'ok' AS ksval;" -Write -Force)
+        Check ($o.Contains($stopPre) -and $s4 -eq (Get-State)) 'B01b rollback con sole impostazioni scritte, in --force: nessuna scrittura' $o
         $o = Invoke-Sql $rbk -Write
         Check ($o.Contains('ASSISTENZA_DB_ROLLBACK_OK')) 'B03 rollback OK' $o
         Remove-TestData $parts0[0]

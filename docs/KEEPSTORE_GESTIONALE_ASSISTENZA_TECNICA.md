@@ -459,9 +459,19 @@ Un **profilo di settore** cambia parole, campi, tasti e testi, non il programma.
 
 Per gli abiti da sposa la data della cerimonia comanda: in elenco le schede si ordinano per quella data e si segnala per tempo ciò che è in ritardo.
 
+### 6.7 Creazione rapida del listino (progetto, non scritto)
+
+Richiesta del PO del 27/12/2026: da progettare ora, da scrivere più avanti. Oggi il listino si riempie una casella alla volta; con molti modelli è lento. Tre strumenti, tutti dentro la maschera «Listino»:
+
+1. **Importa da Excel.** Si sceglie il file e l'oggetto (cellulare, tablet...). Il programma legge la prima riga come nomi delle riparazioni e la prima colonna come modelli, mostra un'anteprima con tre colori (nuovo, cambia, uguale) e scrive solo dopo «Conferma». Modelli e riparazioni che non esistono si creano; un prezzo vuoto nel file non cancella quello che c'è. Prima di scrivere dice quante caselle cambiano.
+2. **Copia da un modello.** Sul modello scelto: «Copia i prezzi da...» prende prezzi, costo del ricambio, minuti, garanzia e compenso di un altro modello dello stesso oggetto; si può copiare tutto o solo le caselle vuote.
+3. **Aumenta i prezzi.** Una percentuale (o un importo) su un oggetto, una marca, un modello o una riparazione, con arrotondamento a scelta (all'euro, ai 5 euro, a ,90) e anteprima prima/dopo. Ogni cambio di massa lascia la data e chi lo ha fatto, e si annulla con «Torna a prima» finché non se ne fa un altro.
+
+Regole: i prezzi restano IVA compresa; le riparazioni già accettate tengono il prezzo detto allora al cliente; nessuna tabella nuova (bastano quelle del listino, più una voce in `schedaimpostazioni` per l'ultimo cambio di massa). Da decidere col PO quando si farà: il formato del file Excel di partenza e se i prezzi del file sono con o senza IVA.
+
 ### 12.2 Dati personali e condizioni
 
-- **Codice di sblocco:** facoltativo; meglio se il cliente sblocca davanti a noi o mette un codice provvisorio. **Decisione del PO: resta in archivio.** Quindi: cifrato, coperto da puntini, visibile solo con il permesso e con traccia di chi lo ha aperto; mai in stampe, avvisi o area del cliente. Conservarlo senza una scadenza è il punto debole per la privacy: il programma prevede una durata nelle impostazioni, da fissare (sezione 14).
+- **Codice di sblocco:** facoltativo; serve a provare l'oggetto dopo la riparazione (chiamata, microfono, altoparlante, rete). **Decisioni del PO (26 e 27/12/2026): resta in archivio, senza scadenza, con regole leggere.** Com'è fatto: PIN o password, oppure segno sui nove punti; cifrato nel database con una chiave dell'azienda che sta nello stesso database (tabella `schedaimpostazioni`); lo vede solo chi può cambiare le riparazioni; mai in stampe, avvisi o area del cliente. Limiti accettati dal PO: chi ha accesso al database e al programma può rimetterlo in chiaro; non c'è traccia di chi lo apre; non si cancella da solo. La maschera di prima non lo scrive e non lo stampa più in chiaro.
 - **Firma:** si salva solo l'immagine, senza pressione né velocità. Per la firma con dati biometrici ci sono [regole specifiche del Garante](https://www.garanteprivacy.it/documents/10160/0/Linee+guida+in+materia+di+riconoscimento+biometricoe+firma+grafometrica.pdf).
 - **Diritto alla riparazione:** il [D.Lgs. 25/09/2026 n. 176](https://www.normattiva.it/eli/id/2026/10/07/26G00191/ORIGINAL) (GU 233 del 07/10/2026) attua la direttiva UE 2024/1799. Il riparatore può dare al consumatore un modulo europeo gratuito con condizioni ferme per 30 giorni. La stampa del preventivo può predisporlo.
 - **Oggetti non ritirati:** nessuna formula «dopo 90 giorni è nostro». Il riparatore non pagato ha diritti previsti dal [codice civile, art. 2756](https://www.brocardi.it/codice-civile/libro-sesto/titolo-iii/capo-ii/sezione-ii/art2756.html), con una procedura.
@@ -471,7 +481,9 @@ Per gli abiti da sposa la data della cerimonia comanda: in elenco le schede si o
 
 Si riusano le tabelle esistenti. Le aggiunte si fissano fase per fase, con script per `taikun` eseguiti dal PO come `ks_taikun`.
 
-**Fase 1 (script scritto e provato sul LAB il 26/12/2026, da eseguire su `taikun`):** [ASSISTENZA_DB_SCRIPTS](ASSISTENZA_DB_SCRIPTS.md). Quindici colonne in fondo a `schedeinterventoin`, quattro tabelle nuove (pezzi lasciati, modelli, listino per modello, tasti delle condizioni), indici, routine `AssistenzaSalva` che assegna il numero. Rispetto alla proposta qui sotto, verificato sul database e sul codice: il numero della scheda è già `NumIntervento` (`NumUnivoco` è il codice per il sito e non si tocca); `schedatipobenevariante` **non si allarga**, perché il programma di oggi ne passa le colonne per posizione, e il listino per modello sta in una tabella sua; difetto, accessori e condizioni restano a 100 caratteri finché è in uso la maschera di oggi; il codice di sblocco non viene scritto dalla routine nuova finché manca la cifratura approvata.
+**Fase 1 (script scritto e provato sul LAB il 26/12/2026, da eseguire su `taikun`):** [ASSISTENZA_DB_SCRIPTS](ASSISTENZA_DB_SCRIPTS.md). Quindici colonne in fondo a `schedeinterventoin`, quattro tabelle nuove (pezzi lasciati, modelli, listino per modello, tasti delle condizioni), indici, routine `AssistenzaSalva` che assegna il numero. Rispetto alla proposta qui sotto, verificato sul database e sul codice: il numero della scheda è già `NumIntervento` (`NumUnivoco` è il codice per il sito e non si tocca); `schedatipobenevariante` **non si allarga**, perché il programma di oggi ne passa le colonne per posizione, e il listino per modello sta in una tabella sua; difetto, accessori e condizioni restano a 100 caratteri finché è in uso la maschera di oggi; il codice di sblocco lo scrive la routine, già cifrato dal programma.
+
+**Aggiunte del 27/12/2026 (stesso script, una sola esecuzione):** tre colonne in più (`SbloccoTipo`, `SbloccoCifrato`, `CondizioniFirmate`) e la tabella `schedaimpostazioni` (una riga per voce: per l'azienda le condizioni del modulo, il prossimo numero e la chiave dei codici di sblocco; per il computer le stampe). `impostazionistampanti` e `aziende` non si toccano: il programma di oggi ne legge le colonne per posizione. La chiave dei codici la crea il programma al primo uso, non lo script: se il programma di allineamento copiasse i **dati** di `schedaimpostazioni` da `taikun` agli altri database, la voce `ChiaveSblocco` va esclusa (ogni azienda ha la sua).
 
 Proposta per le fasi successive:
 
@@ -524,14 +536,35 @@ Scritta il 26/12/2026, gestionale `master` `e926835`, **non rilasciata**. Prima 
 
 **Che cosa non c'è ancora, rispetto alla bozza.**
 - Lavorazione e consegna aprono la maschera di prima (fasi 2 e 3).
-- Il codice di sblocco non si raccoglie: manca la cifratura prevista dallo standard dei segreti.
-- Il modulo A4 non stampa il testo delle condizioni: manca un campo per azienda; il cliente firma «le condizioni che mi sono state consegnate». La firma del ritiro è a penna.
-- La firma si chiede dall'elenco, dopo aver salvato; il modulo va ristampato per averla sul foglio.
-- Tagliandi e modulo escono in anteprima: la stampante per postazione si sceglie nella fase 2.
+- La firma si chiede dall'elenco, dopo aver salvato; il modulo va ristampato per averla sul foglio. La firma del ritiro è a penna.
+- Le condizioni non si leggono sullo schermo della firma: il cliente le legge sul modulo.
+- La maschera della consegna (quella di prima) non toglie da sola l'acconto: l'elenco lo dice prima di aprirla (fase 3).
+- La creazione rapida del listino è solo progettata (6.7).
 - Rinviati: «Avvisa il cliente», «Esporta», «Mentre aspetta», foto, dati per la fattura, «Cambia stato», numero scritto a mano, «Elimina» (tolto: una riparazione si chiude, non si cancella).
 - Lo script non carica modelli, prezzi e tasti: si scrivono dal Listino.
 
 **Non provato.** Stampante termica da 80 mm, lettore di codici, tavoletta e secondo schermo veri. Le stampe di prova portano «DEMO VERSION» della copia di FastReport di questo PC: da ricontrollare sulla build di rilascio. A 1280x720 gli stati lunghi in grassetto dell'elenco e alcuni nomi lunghi del listino finiscono coi puntini (si leggono allargando la finestra).
+
+### 13.2 Aggiunte del 27/12/2026 (1B)
+
+Chieste dal PO dopo aver visto la fase 1. Stesso script del database, da eseguire una volta sola.
+
+Gestionale `master` `510816e`, **non rilasciato**. Prima del rilascio: lo [script](ASSISTENZA_DB_SCRIPTS.md) su `taikun`, a gestionali chiusi.
+
+| Parte | Che cosa fa | Dove |
+| --- | --- | --- |
+| Codice di sblocco | in accettazione il tasto «Sblocco» apre una finestra: PIN o password, oppure il segno sui nove punti (col mouse o con le cifre 1-9), oppure «Nessun codice». Dall'elenco il tasto «Sblocco» lo mostra a chi può cambiare le riparazioni. Nel database è cifrato; non esce in nessuna stampa | `frmSblocco`, `SegnoCarta`, `AssistenzaImpostazioni` |
+| Impostazioni | per questo computer: stampante, copie, «esce quando salvi» e anteprima, separati per tagliando del cliente, tagliandi dei pezzi e modulo A4. Per l'azienda: condizioni stampate sul modulo e prossimo numero | `frmImpostazioniAssistenza`, tabella `schedaimpostazioni` |
+| Condizioni sul modulo | il testo delle impostazioni esce sul modulo A4 (anche su due pagine). Quando il cliente firma, il testo di quel momento resta legato alla riparazione: cambiare le condizioni dopo non cambia i moduli già firmati | `Stampe/AssistenzaModulo.frx`, colonna `CondizioniFirmate` |
+| Prossimo numero | si può far partire la numerazione dell'anno da un numero scelto (per chi arriva dal registro di carta); non torna mai indietro | routine `AssistenzaSalva` |
+| Elenco | il tasto «Altro» raccoglie Listino, Impostazioni e Raggruppa; prima di aprire la consegna, se c'è un acconto, l'elenco dice quanto resta da incassare; i testi tagliati si leggono fermando il mouse sulla casella | `frmListaInterventi` |
+| Maschera di prima | il campo della password non si vede più e non viene più scritto; la sua stampa esce vuota | `frmSchedaIn` |
+
+**Stampante mancante o spenta:** la stampa esce in anteprima con un avviso, non si perde.
+
+**Prove (LAB, dati sintetici).** Database: 28 controlli, 3 mutazioni nuove viste. Maschere: cinque giri, l'ultimo completo dell'elenco con 148 controlli; 4 mutazioni su 4 prese; percorso fino a «Consegnata» nella maschera di prima; due aziende separate; LAB tornato identico. Revisione indipendente del codice: un errore bloccante (le Impostazioni non si aprivano) e tre difetti su avviso e firme, corretti e riprovati. Controllo dello stile: STANDARD RISPETTATO sulle cinque maschere.
+
+**Limiti.** La chiave dei codici sta nello stesso database: chi ha database e programma li rimette in chiaro (scelta del PO). Un operatore senza profilo ha permesso pieno e vede i codici. I codici scritti prima nella colonna `Password` restano dove sono. A 1280 «Oggetto» e «Difetto» lunghi finiscono coi puntini (si leggono col mouse); una larghezza data a mano si perde al cambio di filtro; rimettendo una colonna da «Scegli colonne» l'elenco si riassesta al primo filtro. Stampa diretta su una stampante vera, termica da 80 mm, tavoletta e secondo schermo: non provati.
 
 ## 14. Decisioni del PO
 
@@ -557,6 +590,10 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 16 | Tagliandi | uno per ogni pezzo da appiccicare, con lo stesso numero (11) |
 | 17 | Metodo | prima il progetto completo, punto per punto, poi il codice; si può rifare tutto da zero |
 | 18 | Numerazione | `0001/2027`, riparte ogni anno (6.2) |
+| 19 | Codice di sblocco (27/12/2026) | PIN oppure segno; salvato nel database con la sua chiave, regole leggere; nessuna scadenza; tolto dalla maschera di prima |
+| 20 | Condizioni sul modulo (27/12/2026) | testo nelle impostazioni, uno per azienda, stampato sul modulo A4 |
+| 21 | Stampe (27/12/2026) | nelle impostazioni, per computer: stampante, copie e che cosa esce, per tagliandi da 80 mm e modulo A4 |
+| 22 | Creazione rapida del listino (27/12/2026) | da progettare ora (6.7), da scrivere più avanti |
 
 **Ancora aperto:**
 
@@ -565,4 +602,4 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 - importi del registro e del listino: se sono con o senza IVA, da cui dipende il guadagno mostrato;
 - testi delle garanzie per tipo, che il PO consegna (fase 3); listino delle altre marche oltre ad Apple, se esiste;
 - condizioni e privacy del modulo: testo definitivo dopo il consulente (non blocca le prove);
-- per quanto tempo conservare il codice di sblocco dopo la consegna; proposta: fino alla fine della garanzia, poi si cancella da solo (non blocca).
+- stampante termica da 80 mm: quale modello, per provarla davvero.
