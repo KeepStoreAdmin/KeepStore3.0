@@ -40,11 +40,21 @@
 - **Prove:** «STANDARD RISPETTATO»; banco 305 su 305 in tabelle temporanee; 48.000 combinazioni uguali alle regole vere del sito; sette errori voluti e due difetti trovati da Fable, tutti visti rossi; script del menu 15 su 15; LAB identico alla fine. [Decisione](decisioni/GESTIONALE-PANNELLO-SITO-1A.md).
 - **Limiti:** solo LAB; una postazione col programma vecchio può ancora cancellare le scelte; senza una regola nel profilo il pannello è aperto a tutti gli operatori; al cliente approvato non parte nessuna e-mail.
 
+## GESTIONALE-PRIMA-NOTA-COLLEGATI-1A — 27/12/2026 — GESTIONALE (Prima nota riconosce gli incassi veri; Fine anno e cambio di conto)
+
+- **Esito A. Livello L; PR in apertura;** `KeepStoreRepo` `master` `5281167`, solo `frmPN.vb` e `frmFineAnno.vb`, non rilasciato, nessuno script. Richiesta del PO dopo l'autorevisione: «Sì, correggi».
+- **Errore corretto:** GESTIONALE-BLOCCO-ATTESE-2A dichiarava che «Elimina» rifiutava i movimenti con un incasso collegato. Era falso: cercava il numero del documento nel testo, ma gli incassi normali scrivono il legame nelle righe. Su 120 movimenti pagati veri ne riconosceva 0. Le prove di allora imitavano il testo cercato.
+- **Fatto:** il legame si legge da righe, scadenze, acconti e partitari. Eliminare un incasso: domanda senza tenere ferma la prima nota, ricontrollo dopo il Sì, un solo messaggio alla fine, scadenza lasciata pagata se la paga anche un altro. Fine anno aspetta anche chi cambia il conto di una riga e si ferma se la prima nota è cambiata dopo il riepilogo. «Mod.Conto» ora dice quando non riesce.
+- **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Opus 5.6). Accolti: acconti scollegati, ordine dei blocchi, partitari, corrispettivi, riepilogo riletto. Scartati con prova: blocco sul pagamento dei partitari (senza via d'uscita), confronto fra totale e righe.
+- **Prove:** maschere vere su movimenti veri della copia dei dati; 43 casi, 294 controlli su 294 sul `master` finale; sette errori voluti tutti scoperti; LAB identico alla fine. Gate di certezza: PASS.
+- **Limiti e difetti distinti, non corretti:** solo LAB; un movimento pagato si elimina solo dopo il suo incasso. Il salvataggio di un documento pagato con acconto o dai partitari può riscriverne il movimento; l'incasso di un corrispettivo salva l'id del conto al posto del documento; Prima nota, partitari: con più righe scelte un legame può mancare.
+
 ## GESTIONALE-BLOCCO-ATTESE-2A — 26/12/2026 — GESTIONALE (Fine anno e Prima nota: niente fermi, niente eliminazioni sbagliate)
 
 - **Richiesta del PO (26/12):** «Sì, controllale» (le altre maschere che leggono dentro un salvataggio). Livello L; PR [#1119](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1119); `KeepStoreRepo` `master` `9d38abf`, solo `frmFineAnno.vb` e `frmPN.vb`, non rilasciato.
 - **Esito del controllo:** Lista offerte, Mailing, Corrispettivi e Impostazioni export sono a posto (leggono dopo la conferma). **Fine anno** si fermava davvero; cercando nelle altre maschere si fermava anche **Prima nota, Elimina**.
 - **Trovato di peggio in Prima nota:** se il controllo degli incassi collegati non riusciva, valeva «nessun collegamento» e il movimento veniva eliminato. Lo stesso con un apostrofo nel nome del documento e, sempre, con i pagamenti ai fornitori: il collegamento cita il protocollo, il controllo cercava il numero del documento.
+- **Rettifica del 27/12:** il controllo di Prima nota descritto qui sotto non riconosceva gli incassi normali; corretto da GESTIONALE-PRIMA-NOTA-COLLEGATI-1A.
 - **Fatto:** Fine anno aspetta le registrazioni in corso, poi legge i bilanci senza blocchi (RepeatableRead). Prima nota rifiuta se non può controllare, cerca numero e protocollo e i pagamenti dai partitari, fa la domanda senza tenere ferma la prima nota e ricontrolla dopo il Sì.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Opus 5.6). Accolti: registrazione in corso, protocollo, partitari, sequenza dei controlli. Scartato con prova: confronto fra totale a video e righe (in apertura i segni sono opposti, fermerebbe sempre).
 - **Prove:** 20 casi premendo i tasti delle maschere vere, 141 controlli su 141 sul `master` finale; sei errori voluti tutti scoperti; chiusura e apertura scrivono le stesse cifre del programma di prima; LAB identico alla fine.

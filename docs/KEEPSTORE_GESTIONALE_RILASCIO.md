@@ -127,7 +127,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 4. Dopo lo script del passo 3: un reso di prova; un lavoro di produzione creato, stampato, aperto col lettore di codici a barre e annullato.
 5. Pannello del sito: cambiare il colore e guardare il sito dopo 2 minuti; «Apri» su Banner, Settori, Canali social e Impostazioni Export; Dati Azienda: cambiare un campo e salvare.
 6. Numeri di serie, con il **lettore vero** e la **stampante di etichette vera**: leggere due pezzi in un lavoro, creare il numero del prodotto, stampare l'etichetta (100 x 50 mm) e rileggerla nella casella di ricerca dell'elenco, stampare la scheda per il cliente.
-7. Prima nota, «Elimina» su un movimento di documento: con un incasso collegato deve rifiutare; senza, deve chiedere e poi eliminare (usare un movimento di prova: lo elimina davvero).
+7. Prima nota, «Elimina», con una fattura di prova contabilizzata e pagata da «Incassi e Pagamenti» (elimina davvero: non usare documenti veri). Sul movimento della fattura deve rifiutare; eliminando prima l'incasso la scadenza torna da pagare; poi il movimento della fattura si elimina. Serve la versione con `5281167` (GESTIONALE-PRIMA-NOTA-COLLEGATI-1A).
 
 **Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutti gli accessi con i dati letti all'apertura. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
 
