@@ -7,6 +7,8 @@
  "frmRecensioni": {"tipo": "elenco",
   "ovvi": {"cmbVoti": "filtro col nome accanto, spiegato nella guida", "txtArticolo": "solo lettura, il nome basta", "txtNome": "solo lettura, il nome basta"},
   "con_i": ["txtEmail", "txtTesto"]},
+ "frmGestioneListini": {"tipo": "elenco",
+  "colonne_con_i": ["Prezzi", "UsatoDa"]},
  "frmDistinta": {"tipo": "elenco",
   "colonne_con_i": ["Tipo", "Avvisi", "Costo"]},
  "frmListaProduzione": {"tipo": "elenco",

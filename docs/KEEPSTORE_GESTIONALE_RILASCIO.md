@@ -101,9 +101,9 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `fd6d0b111551dbcec336fd9256f2a4407de7ff1f`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `3809436cc6ae06d854a969739534c1308fcf3c49`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
-**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, lavorazione, impostazioni), Recensioni, Resi, Pannello del sito con la pagina «E-mail», Vetrina interna, la «i» sui campi, ricerca e «Scegli colonne».
+**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, lavorazione, impostazioni), Recensioni, Resi, Pannello del sito con la pagina «E-mail», Vetrina interna, Gestione listini, la «i» sui campi, ricerca e «Scegli colonne».
 
 | N. | Chi | Che cosa | Perche in quest'ordine |
 |---|---|---|---|
@@ -119,6 +119,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 | 6b | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Pannello del sito»: [GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Solo quando **tutte** le postazioni hanno il programma nuovo e il sito ha i 46 file di `SITE-HIDDEN-PRICES-1A` | una postazione vecchia, salvando Dati Azienda, può cancellare le scelte del pannello |
 | 7 | PO, quando vuole | Recensioni: accendere `KeepStore.ReviewModeration.Enabled`; taglie e colori: accendere TC per azienda; recesso online: accenderlo dopo il si del legale | interruttori spenti: niente cambia da solo |
 | 8 | PO, quando **tutte** le postazioni hanno il programma nuovo | Vetrina interna, negozio Taikun: scegliere un listino riservato, premere «Blocca link riservati» e rifare i link delle TV che lo usano | la chiave attuale va cambiata per prudenza (27/12/2026); il tasto si vede solo dopo aver scelto un listino riservato |
+| 9 | PO, quando **tutte** le postazioni hanno il programma nuovo | Solo da allora creare listini nuovi. Fino ad allora, nella vecchia «Gestione listini», non usare «-» e poi «Salva» | la vecchia cancella i prezzi di un listino in tutti i negozi |
 
 **Gia eseguiti su `taikun`, da non rifare:** distinta base, costi e Valore Magazzino, produzione di base, lavori e numeri di serie della Produzione (`_1B_`, 27/12/2026, riferito dal PO), taglie e colori, recesso online (26/12/2026, `RECESSO_VERIFY_OK`), Assistenza tecnica (27/12/2026, `ASSISTENZA_DB_VERIFY_OK`, riferito dal PO).
 
@@ -138,6 +139,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
     Poi, sulla stessa riparazione, «Lavorazione»: un lavoro, un ricambio letto col **lettore vero**, una spesa, «WhatsApp» verso un numero proprio, «Pronta» coi controlli; infine «Consegna», lasciando a 0 le ore: il totale deve essere quello della lavorazione. Serve la versione con `b3a5be5` (GESTIONALE-ASSISTENZA-2B) e il passo 3a.
 
 10. Pannello del sito, «E-mail», negozio Taikun: «Verifica», poi «Invia e-mail di prova» e guardare se arriva nella casella del negozio. Solo dopo webaffare e, con «Scrivi la password», gli altri negozi. Serve la versione con `0e31f8c` (GESTIONALE-EMAIL-PANNELLO-1A) e i passi 3b e 4b.
+11. Gestione listini: aprirla e confrontare i numeri di un listino conosciuto; cambiare un nome e rimetterlo; premere «Nuovo», scegliere «Copia da», leggere la frase e premere «Annulla». Non creare un listino di prova: non si elimina. Serve la versione con `3809436` (GESTIONALE-LISTINI-1A).
 
 **Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutte le righe mostrate, non solo quella cambiata. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
 

@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-LISTINI-1A — 28/12/2026 — GESTIONALE («Gestione listini» rifatta, nessun prezzo si cancella da li)
+
+- **Esito A nel sorgente. Livello L; [#1147](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1147);** `KeepStoreRepo` `master` `3809436cc6ae06d854a969739534c1308fcf3c49`, **non rilasciato**. Richiesta del PO (27/12): «comincia dalla 1». File `frmGestioneListini.vb` e `.designer.vb`. Nessuno script.
+- **Difetto riprodotto sul LAB:** nella schermata vecchia «-» e poi «Salva» toglievano 11.721 prezzi, di tutti i negozi, senza dirlo; gli errori restavano nascosti. I listini sono in comune fra i negozi dello stesso database.
+- **Fatto:** elenco con articoli con prezzo, clienti e «Usato da»; cambio nome; «Nuovo» vuoto o copiato da un altro listino in una sola transazione; numero gia occupato da prezzi, offerte, esportazioni o altro = rifiuto con la spiegazione; documenti vecchi con quel numero = avviso. Nessun «Elimina»: un listino che non serve si rinomina e si riusa.
+- **Revisioni eseguite:** ChatGPT, poi revisore Claude sul piano e di nuovo sul codice. Trovata dalle prove una lettura col blocco che restava ferma (mancava `SQL_BUFFER_RESULT`), corretta. Gate di certezza: PASS.
+- **Prove (LAB):** 124 controlli, 5 errori voluti tutti scoperti, copia uguale in tutte le colonne (11.720 righe), 15 tabelle identiche alla fine. La data di modifica di una riga di `aziende_ecommerce`, spostata da una prova, e stata ricavata dall'impronta e rimessa.
+- **Limiti:** non usata a mano ne sull'archivio vero; la copia porta i prezzi, non offerte, spedizioni gratis ed esportazioni. **Proposte, decide il PO:** aumento o sconto in percentuale in «Nuovo»; copiare anche offerte e spedizioni gratis. **Difetto distinto, solo letto nel codice del sito:** `CartAuthoritativeReadModel.vb:183` trova «1;» anche dentro «11;».
+
 ## GESTIONALE-SCADENZA-MODIFICA-PAGATA-1A — 28/12/2026 — GESTIONALE («Modifica» vietata su una scadenza già pagata)
 
 - **Esito A nel sorgente. Livello L; [#1145](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1145);** `KeepStoreRepo` `master` `fd6d0b111551dbcec336fd9256f2a4407de7ff1f`, **non rilasciato**. Richiesta del PO (27/12): «parti dal punto 1, vietare «Modifica»». Esecutore Fable 5.2. File `frmWiz_Scadenza.vb` e, per il solo bottone OK di due messaggi, `frmCollegaScadenze.vb`. Nessuno script.
