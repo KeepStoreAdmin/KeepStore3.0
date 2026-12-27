@@ -183,7 +183,7 @@
                                     <%# WithdrawalReceiptsHtml() %>
                                     <p class="ks-muted">Puoi restituire tutto l'ordine o solo alcuni prodotti.</p>
                                     <div class="ks-confirm-mini-actions">
-                                        <a class="tf-btn btn-gray" href='<%# WithdrawalUrl() %>'>Recedere dal contratto qui</a>
+                                        <a class="tf-btn btn-gray" style="display:inline-flex;align-items:center;gap:8px" href='<%# WithdrawalUrl() %>'><%# KeepStoreWithdrawalView.Icon %><span>Reso: recedere dal contratto qui</span></a>
                                     </div>
                                 </article>
                                 <article class="ks-confirm-card">

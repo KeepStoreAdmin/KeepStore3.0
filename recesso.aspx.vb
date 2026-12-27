@@ -37,6 +37,7 @@ Partial Class recesso
             Return
         End If
         pnlInfo.Visible = True
+        litTitleIcon.Text = KeepStoreWithdrawalView.Icon
         litInfo.Text = KeepStoreWithdrawal.InformationHtml(_settings, CompanyLegalName(), CompanyAddress(), CompanyEmail())
         If IsPostBack Then
             pnlMessage.Visible = False   ' l'avviso del passo precedente non resta su quello nuovo
@@ -96,6 +97,7 @@ Partial Class recesso
         Try
             Using connection As MySqlConnection = KeepStoreWithdrawal.OpenConfigured()
                 order = KeepStoreWithdrawal.LoadOrder(connection, _identity, documentId)
+                If order IsNot Nothing Then KeepStoreWithdrawalView.FillPhotos(connection, order.Lines)
             End Using
         Catch ex As MySqlException
             LogFailure("order", ex)
@@ -135,8 +137,21 @@ Partial Class recesso
         FillReasons()
     End Sub
 
+    ' Indirizzo di reso gia nel modulo. Il motivo non e ancora scelto: chi paga si dice con la riserva dei prodotti difettosi.
+    Private Sub ShowReturnAddress()
+        Dim address As String = ReturnAddress()
+        pnlReturn.Visible = address.Length > 0
+        litReturnTo.Text = HttpUtility.HtmlEncode(CompanyLegalName()) & "<br />" & HttpUtility.HtmlEncode(address).Replace(vbLf, "<br />")
+        litReturnCost.Text = KeepStoreWithdrawal.ReturnCostText(False, _settings.CustomerPaysReturn).TrimEnd("."c) & If(_settings.CustomerPaysReturn, ", salvo prodotti difettosi, danneggiati o sbagliati.", ".")
+    End Sub
+
+    Private Function ReturnAddress() As String
+        Return If(_settings.ReturnAddress.Length > 0, _settings.ReturnAddress, CompanyAddress()).Replace(vbCr, "").Trim()
+    End Function
+
     ' Motivi impostati dal negozio, sempre facoltativi. Senza motivi resta il solo campo libero. Una scelta gia fatta resta.
     Private Sub FillReasons()
+        ShowReturnAddress()
         Dim chosen As String = ddlReason.SelectedValue
         Dim reasons As New List(Of WithdrawalReason)()
         Try
@@ -232,7 +247,7 @@ Partial Class recesso
         litCheck.Text = CheckText()
         litNextReceipt.Text = If(IsAccountRequest(), "Ricevi subito la conferma a " & txtEmail.Text.Trim() & ".",
                                  "Vedi subito la ricevuta da stampare. Se numero, anno ed e-mail sono quelli dell'ordine, la ricevi anche per e-mail.")
-        litNextReturn.Text = "Rispedisci i prodotti entro 14 giorni da oggi. " & ReturnCostText(SelectedReasonIsIssue())
+        litNextReturn.Text = "Rispedisci i prodotti entro 14 giorni da oggi" & If(ReturnAddress().Length > 0, " a: " & CompanyLegalName() & ", " & ReturnAddress().Replace(vbLf, ", "), "") & ". " & ReturnCostText(SelectedReasonIsIssue())
     End Sub
 
     Protected Sub btnBack_Click(ByVal sender As Object, ByVal e As EventArgs)
@@ -270,7 +285,7 @@ Partial Class recesso
                         result = KeepStoreWithdrawal.SaveOpenForm(connection, _tenant.CompanyId, CompanyLegalName(), withdrawal, DateTime.UtcNow)
                     End If
                 End If
-                If result.Receipt IsNot Nothing Then KeepStoreWithdrawalEmail.DeliverPending(connection, result.Receipt, EmailBrand(), result.Outcome = WithdrawalOutcome.Saved)
+                If result.Receipt IsNot Nothing Then KeepStoreWithdrawalEmail.DeliverPending(connection, result.Receipt, EmailBrand(), result.Outcome = WithdrawalOutcome.Saved, MailContext())
             End Using
         Catch ex As MySqlException
             If result Is Nothing Then result = New WithdrawalResult() With {.Outcome = WithdrawalOutcome.Unavailable}
@@ -314,8 +329,8 @@ Partial Class recesso
                     Return
                 End If
                 Dim before As Integer = receipt.ReceiptState
-                KeepStoreWithdrawalEmail.DeliverPending(connection, receipt, EmailBrand(), False)
-                ShowReceipt(receipt)
+                KeepStoreWithdrawalEmail.DeliverPending(connection, receipt, EmailBrand(), False, MailContext())
+                ShowReceipt(receipt, KeepStoreWithdrawalView.LoadReceiptLines(connection, receipt))
                 If before <> KeepStoreWithdrawal.DeliverySent AndAlso receipt.ReceiptState <> KeepStoreWithdrawal.DeliverySent Then ShowMessage("L'e-mail non " & ChrW(232) & " partita. Aspetta un minuto e riprova, oppure stampa la ricevuta: il recesso " & ChrW(232) & " valido.")
             End Using
         Catch ex As MySqlException
@@ -347,10 +362,12 @@ Partial Class recesso
     Private Sub ShowSessionReceipt()
         Dim id As Integer = ToInt(Session(ReceiptSessionKey))
         Dim receipt As WithdrawalReceipt = Nothing
+        Dim lines As List(Of WithdrawalLine) = Nothing
         If id > 0 Then
             Try
                 Using connection As MySqlConnection = KeepStoreWithdrawal.OpenConfigured()
                     receipt = KeepStoreWithdrawal.LoadReceipt(connection, _tenant.CompanyId, id)
+                    lines = KeepStoreWithdrawalView.LoadReceiptLines(connection, receipt)
                 End Using
             Catch ex As MySqlException
                 LogFailure("receipt", ex)
@@ -360,16 +377,18 @@ Partial Class recesso
             ShowChoose()
             ShowMessage("Per rivedere la ricevuta accedi e apri il dettaglio dell'ordine, oppure cerca l'e-mail di conferma.")
         Else
-            ShowReceipt(receipt)
+            ShowReceipt(receipt, lines)
         End If
     End Sub
 
     Private Sub ShowOwnedReceipt(ByVal reference As String)
         Dim receipt As WithdrawalReceipt = Nothing
+        Dim lines As List(Of WithdrawalLine) = Nothing
         If _identity IsNot Nothing Then
             Try
                 Using connection As MySqlConnection = KeepStoreWithdrawal.OpenConfigured()
                     receipt = KeepStoreWithdrawal.LoadOwnedReceipt(connection, _identity, reference)
+                    lines = KeepStoreWithdrawalView.LoadReceiptLines(connection, receipt)
                 End Using
             Catch ex As MySqlException
                 LogFailure("receipt", ex)
@@ -379,14 +398,22 @@ Partial Class recesso
             ShowChoose()
             ShowMessage("Ricevuta non disponibile con questo accesso.")
         Else
-            ShowReceipt(receipt)
+            ShowReceipt(receipt, lines)
         End If
     End Sub
 
-    Private Sub ShowReceipt(ByVal receipt As WithdrawalReceipt)
+    Private Sub ShowReceipt(ByVal receipt As WithdrawalReceipt, ByVal lines As List(Of WithdrawalLine))
         ShowOnly(pnlDone)
         ViewState("ReceiptId") = receipt.Id
         litTitle.Text = "Recesso inviato"
+        litTitleIcon.Text = String.Empty
+        ShowBrand()
+        litFactReference.Text = receipt.Reference
+        litFactOrder.Text = "n. " & receipt.OrderNumber & " dell'anno " & receipt.OrderYear.ToString(CultureInfo.InvariantCulture)
+        litFactSent.Text = receipt.SentAt.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) & " alle " & receipt.SentAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+        phReceiptLines.Visible = lines IsNot Nothing AndAlso lines.Count > 0
+        rptReceiptLines.DataSource = lines
+        rptReceiptLines.DataBind()
         litDone.Text = "Abbiamo ricevuto il tuo recesso il " & receipt.SentAt.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) & " alle " & receipt.SentAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture) & "."
         Select Case receipt.ReceiptState
             Case KeepStoreWithdrawal.DeliverySent
@@ -404,7 +431,7 @@ Partial Class recesso
         litReceipt.Text = receipt.Text
         litState.Text = KeepStoreWithdrawal.StateLabel(receipt.StateId)
         litReference.Text = receipt.Reference
-        Dim shipTo As String = If(_settings.ReturnAddress.Length > 0, _settings.ReturnAddress, CompanyAddress()).Replace(vbLf, ", ")
+        Dim shipTo As String = ReturnAddress().Replace(vbLf, ", ")
         litShipTo.Text = "Rispedisci i prodotti entro 14 giorni" & If(shipTo.Length > 0, " a: " & CompanyLegalName() & ", " & shipTo, "") & ". " & ReturnCostText(receipt.ProductIssue)
         If _identity IsNot Nothing AndAlso receipt.UtentiId = _identity.UtentiId Then
             lnkOrder.Visible = True
@@ -412,6 +439,25 @@ Partial Class recesso
             lnkOrder.Text = "Vai ai tuoi ordini"
         End If
     End Sub
+
+    ' Testata del foglio stampato: logo e dati del negozio.
+    Private Sub ShowBrand()
+        Dim fileName As String = LogoFile()
+        pnlBrand.Visible = True
+        imgBrand.Visible = fileName.Length > 0
+        imgBrand.ImageUrl = "~" & KeepStoreEmailLogo.LogoBasePath & fileName
+        imgBrand.AlternateText = Convert.ToString(_tenant.CompanyName, CultureInfo.InvariantCulture)
+        Dim rows As New List(Of String)()
+        rows.Add(CompanyLegalName())
+        If CompanyAddress().Length > 0 Then rows.Add(CompanyAddress().Replace(vbLf, ", "))
+        If HasLegalProfile() AndAlso _tenant.LegalProfile.VatNumber.Length > 0 Then rows.Add("P.IVA " & _tenant.LegalProfile.VatNumber)
+        If CompanyEmail().Length > 0 Then rows.Add(CompanyEmail())
+        litBrand.Text = HttpUtility.HtmlEncode(String.Join(vbLf, rows.ToArray())).Replace(vbLf, "<br />")
+    End Sub
+
+    Private Function HasLegalProfile() As Boolean
+        Return _tenant IsNot Nothing AndAlso _tenant.LegalProfile IsNot Nothing AndAlso _tenant.LegalProfile.CompanyId = _tenant.CompanyId
+    End Function
 
     ' Uguale per tutti, cosi non dice se l'ordine esiste.
     Private Shared Function OpenFormDeliveryText() As String
@@ -473,10 +519,8 @@ Partial Class recesso
         Return text
     End Function
 
-    ' Prodotto difettoso o diverso: vale la garanzia, quindi il sito non dice che paga il cliente. Decide il negozio.
     Private Function ReturnCostText(ByVal productIssue As Boolean) As String
-        If productIssue Then Return "Hai segnalato un problema del prodotto: ti scriviamo noi per la rispedizione, che in questo caso pu" & ChrW(242) & " non essere a tuo carico."
-        Return If(_settings.CustomerPaysReturn, "Il costo della rispedizione " & ChrW(232) & " a tuo carico.", "Il costo della rispedizione " & ChrW(232) & " a nostro carico.")
+        Return KeepStoreWithdrawal.ReturnCostText(productIssue, _settings.CustomerPaysReturn)
     End Function
 
     ' Freno per chi manda molti moduli dallo stesso collegamento: solo in memoria per un'ora, nessun indirizzo salvato nel database. Riprovare la stessa richiesta non conta due volte.
@@ -506,7 +550,7 @@ Partial Class recesso
 
     Private Function CompanyLegalName() As String
         If _tenant Is Nothing Then Return String.Empty
-        If _tenant.LegalProfile IsNot Nothing AndAlso _tenant.LegalProfile.CompanyId = _tenant.CompanyId AndAlso _tenant.LegalProfile.LegalName.Length > 0 Then Return _tenant.LegalProfile.LegalName
+        If HasLegalProfile() AndAlso _tenant.LegalProfile.LegalName.Length > 0 Then Return _tenant.LegalProfile.LegalName
         Return Convert.ToString(_tenant.CompanyName, CultureInfo.InvariantCulture)
     End Function
 
@@ -518,17 +562,34 @@ Partial Class recesso
         Return If(_tenant Is Nothing, String.Empty, Convert.ToString(_tenant.SupportEmail, CultureInfo.InvariantCulture).Trim())
     End Function
 
-    Private Function EmailBrand() As KeepStoreEmailBrandInfo
+    ' Nome del logo dell'azienda solo se il file esiste, altrimenti vuoto.
+    Private Function LogoFile() As String
         Dim fileName As String = KeepStoreEmailLogo.SafeLogoFileName(_tenant.LogoFileName)
-        Dim exists As Boolean = False
         Try
-            exists = System.IO.File.Exists(Server.MapPath("~" & KeepStoreEmailLogo.LogoBasePath & fileName))
+            If System.IO.File.Exists(Server.MapPath("~" & KeepStoreEmailLogo.LogoBasePath & fileName)) Then Return fileName
         Catch ex As HttpException
-            exists = False
         End Try
-        Return New KeepStoreEmailBrandInfo() With {
+        Return String.Empty
+    End Function
+
+    Private Function EmailBrand() As KeepStoreEmailBrandInfo
+        Dim fileName As String = LogoFile()
+        Dim brand As New KeepStoreEmailBrandInfo() With {
             .CompanyName = _tenant.CompanyName, .SupportEmail = _tenant.SupportEmail, .SiteUrl = StorefrontSeoTenantContext.BuildCanonicalUrl(HttpContext.Current, "/"),
-            .LogoWeb = If(exists, fileName, KeepStoreEmailLogo.SafeLogoFileName(String.Empty))
+            .LogoWeb = If(fileName.Length > 0, fileName, KeepStoreEmailLogo.SafeLogoFileName(String.Empty)), .AddressLine = CompanyAddress().Replace(vbLf, ", ")
+        }
+        If HasLegalProfile() Then brand.VatNumber = _tenant.LegalProfile.VatNumber
+        Return brand
+    End Function
+
+    ' Solo dati dell'azienda: serve anche agli invii rimasti indietro.
+    Private Function MailContext() As WithdrawalMailContext
+        Dim siteUrl As String = StorefrontSeoTenantContext.BuildCanonicalUrl(HttpContext.Current, "/")
+        Return New WithdrawalMailContext() With {
+            .ReturnTo = If(ReturnAddress().Length > 0, CompanyLegalName() & ", " & ReturnAddress().Replace(vbLf, ", "), String.Empty),
+            .CustomerPaysReturn = _settings.CustomerPaysReturn,
+            .PageUrl = StorefrontSeoTenantContext.BuildCanonicalUrl(HttpContext.Current, "/" & KeepStoreWithdrawal.PageName),
+            .LinesOf = Function(connection, receipt) KeepStoreWithdrawalView.MailLines(connection, receipt, siteUrl)
         }
     End Function
 

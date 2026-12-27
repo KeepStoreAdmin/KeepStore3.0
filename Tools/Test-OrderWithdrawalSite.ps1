@@ -46,6 +46,7 @@ Protected Sub Page_Load(sender As Object, e As EventArgs)
     If Not Request.IsLocal Then Response.StatusCode = 404 : Response.End()
     Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
         conn.Open()
+        If Request.QueryString("r") = "1" Then WithdrawalMail(conn) : Return
         Dim identity As New OrderStorefrontIdentity With {.DatabaseScopeKey = StorefrontSeoTenantContext.ConfiguredDatabaseScopeKey(), .CompanyId = 1, .LoginId = 2154, .UtentiId = 5630}
         Dim inputs As New OrderConfirmationEmailInputs With {.IvaTipo = 2, .FromDocument = True, .NoteText = "", .LegacyNoteHtml = ""}
         Dim phase As String = "", code As String = ""
@@ -53,6 +54,31 @@ Protected Sub Page_Load(sender As Object, e As EventArgs)
         Response.ContentType = "text/plain"
         Response.Write("PESO>>" & Encoding.UTF8.GetByteCount(mail.HtmlBody) & "<<PESO HTML>>" & mail.HtmlBody & "<<HTML TEXT>>" & mail.PlainTextBody & "<<TEXT")
     End Using
+End Sub
+Private Sub WithdrawalMail(conn As MySqlConnection)
+    ' variante e foto finte, dentro una transazione annullata: nel LAB non resta niente
+    Dim lines As New System.Collections.Generic.List(Of WithdrawalLine)()
+    Using t As MySqlTransaction = conn.BeginTransaction()
+        Dim varianteId As Integer
+        Using q As New MySqlCommand("INSERT INTO immagini (Immagine1) VALUES ('variante-prova.jpg'); SET @ks_i = LAST_INSERT_ID(); INSERT INTO articoli_tagliecolori (ArticoliId, immaginiId) VALUES (@a, @ks_i); SELECT LAST_INSERT_ID()", conn, t)
+            q.Parameters.AddWithValue("@a", CInt(Request.QueryString("a")))
+            varianteId = Convert.ToInt32(q.ExecuteScalar())
+        End Using
+        lines.Add(New WithdrawalLine With {.ArticleId = CInt(Request.QueryString("a")), .VariantId = varianteId}) : lines.Add(New WithdrawalLine With {.ArticleId = CInt(Request.QueryString("a")) + 1, .VariantId = varianteId})
+        KeepStoreWithdrawalView.FillPhotos(conn, lines)
+        t.Rollback()
+    End Using
+    Dim id As Integer
+    Using q As New MySqlCommand("SELECT MAX(id) FROM recessi WHERE Origine = 1", conn)
+        id = CInt(q.ExecuteScalar())
+    End Using
+    Dim receipt As WithdrawalReceipt = KeepStoreWithdrawal.LoadReceipt(conn, 1, id)
+    Dim site As String = StorefrontSeoTenantContext.BuildCanonicalUrl(HttpContext.Current, "/")
+    Dim ctx As New WithdrawalMailContext With {.ReturnTo = "Negozio di prova, Via Esempio 1, 00100 Roma", .CustomerPaysReturn = True, .PageUrl = StorefrontSeoTenantContext.BuildCanonicalUrl(HttpContext.Current, "/recesso.aspx")}
+    Dim brand As New KeepStoreEmailBrandInfo With {.CompanyName = "Negozio di prova", .SupportEmail = "info@example.test", .SiteUrl = site, .LogoWeb = Request.QueryString("l"), .AddressLine = "Via Esempio 1, 00100 Roma"}
+    Dim mail As KeepStoreEmailRenderResult = CType(GetType(KeepStoreWithdrawalEmail).GetMethod("Render", System.Reflection.BindingFlags.NonPublic Or System.Reflection.BindingFlags.Static).Invoke(Nothing, New Object() {receipt, brand, False, ctx, KeepStoreWithdrawalView.MailLines(conn, receipt, site)}), KeepStoreEmailRenderResult)
+    Response.ContentType = "text/plain"
+    Response.Write("VARIANTE=" & (lines(0).PhotoNames.Count > 1 AndAlso lines(0).PhotoNames(0) = "variante-prova.jpg") & " COPPIA=" & (Not lines(1).PhotoNames.Contains("variante-prova.jpg")) & " HTML>>" & mail.HtmlBody & "<<HTML")
 End Sub
 </script>
 '@
@@ -62,7 +88,9 @@ function Get-Mail([string]$type) {
     if ($r.Status -ne 200 -or -not $r.Body.Contains('<<TEXT')) { throw ('PROBE ' + $r.Status + ' ' + $r.Body.Substring(0, [Math]::Min(300, $r.Body.Length))) }
     return @([regex]::Match($r.Body, '(?s)HTML>>(.*)<<HTML').Groups[1].Value, [regex]::Match($r.Body, '(?s)TEXT>>(.*)<<TEXT').Groups[1].Value, [regex]::Match($r.Body, 'PESO>>(\d+)').Groups[1].Value)
 }
-$installed = $false; $panel = $false; $b = $null; $mailOff = ''
+$viewPath = Join-Path $SitePath 'App_Code\KeepStoreWithdrawalView.vb'; $viewBytes = [IO.File]::ReadAllBytes($viewPath)
+$photos = "(function(){var i=document.querySelectorAll('.ks-withdrawal__lines img');return i.length>0&&!!document.querySelector('.ks-withdrawal__lines img[src*=`"/articoli/`"]')&&[].every.call(i,function(x){return x.complete&&x.naturalWidth>0&&x.offsetWidth==64})})()"
+$madeFiles = @(); $installed = $false; $panel = $false; $b = $null; $mailOff = ''
 try {
     # posta del LAB spenta per la durata della prova: nessuna e-mail vera, e il caso "posta ferma" e certo
     $mail = Get-Scalar "SELECT COALESCE(GROUP_CONCAT(EmailTransportId), '') AS ksval FROM aziende_email_transport WHERE Enabled = 1;"
@@ -70,6 +98,15 @@ try {
     if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM aziende_email_transport WHERE Enabled = 1;') -ne '0') { throw 'POSTA_LAB_ACCESA: prova non eseguita' }
     if ((Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'recessi%';") -ne '0') { throw 'tabelle recessi gia presenti nel LAB: non le tocco' }
     $order = Get-Scalar "SELECT MAX(d.id) AS ksval FROM documenti d JOIN vlogin v ON v.UtentiId = d.UtentiId WHERE v.UserName = '$testUser' AND d.AziendeId = 1 AND d.TipoDocumentiId = 4 AND (d.Ordine_Web = 1 OR d.OrigineOrdine = 'WEB');"
+    # foto e logo che al sito LAB mancano: immagini finte, tolte alla fine
+    $article = Get-Scalar "SELECT MIN(g.ArticoliId) AS ksval FROM documentirighe g JOIN articoli a ON a.id = g.ArticoliId WHERE g.DocumentiId = $order AND a.Img1 <> '';"
+    $logo = Get-Scalar 'SELECT LogoWeb AS ksval FROM aziende WHERE id = 1;'
+    Add-Type -AssemblyName System.Drawing
+    foreach ($f in @(('articoli\_' + (Get-Scalar "SELECT Img1 AS ksval FROM articoli WHERE id = $article;")), ('logo\' + $logo))) {
+        $path = Join-Path $SitePath ('Public\assets\images\' + $f); if ([IO.File]::Exists($path)) { continue }
+        $bmp = New-Object Drawing.Bitmap(200, 200); $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::White); $g.FillEllipse([Drawing.Brushes]::DimGray, 55, 25, 90, 150); $g.FillRectangle([Drawing.Brushes]::White, 97, 25, 6, 60); $g.Dispose()
+        $madeFiles += $path; $bmp.Save($path, $(if ($path -match '\.png$') { [Drawing.Imaging.ImageFormat]::Png } else { [Drawing.Imaging.ImageFormat]::Jpeg })); $bmp.Dispose()
+    }
     $foreign = Get-Scalar "SELECT MAX(d.id) AS ksval FROM documenti d WHERE d.AziendeId = 1 AND d.TipoDocumentiId = 4 AND (d.Ordine_Web = 1 OR d.OrigineOrdine = 'WEB') AND d.UtentiId NOT IN (SELECT UtentiId FROM vlogin WHERE UserName = '$testUser');"
     $b = Start-KsBrowser -LoopbackHosts @('www.taikun.it') -Width 390 -Height 844 -Mobile
     # spento: nessuna traccia, pagina con il solo contatto
@@ -138,18 +175,19 @@ try {
     Go $b ('/recesso.aspx?ordine=' + $order); Invoke-KsClick $b ($m + 'lnkSignIn'); Start-Sleep -Seconds 1
     Set-KsValue $b ($m + 'tbUsername') $testUser; Set-KsValue $b ($m + 'tbPassword') (Get-Secret); Press $b ($m + 'btnLogin'); Start-Sleep -Seconds 2
     Check ((Js $b 'location.pathname + location.search') -match ('recesso\.aspx\?ordine=' + $order) -and (Text $b) -match 'Passo 1 di 2') 'dopo l''accesso torna al suo ordine'
-    Go $b ('/documentidettaglio.aspx?id=' + $order); Check ((Js $b "(document.querySelector('.ks-withdrawal-card')||{}).innerText||''") -match 'Recedere dal contratto qui') 'dettaglio ordine: riquadro con il pulsante'
+    Go $b ('/documentidettaglio.aspx?id=' + $order); Check ((Js $b "(document.querySelector('.ks-withdrawal-card')||{}).innerText||''") -match 'Reso: recedere dal contratto qui' -and (Js $b "!!document.querySelector('.ks-withdrawal-card svg')") -eq 'true') 'dettaglio ordine: riquadro con il pulsante'
     $null = Js $b "(document.querySelector('.ks-withdrawal-card')||document.body).scrollIntoView({behavior:'instant',block:'center'});1"; Start-Sleep -Milliseconds 600; if ($ShotDir) { Save-KsScreenshot $b (Join-Path $ShotDir '03-dettaglio.png') }
     Go $b '/documenti.aspx'
-    Check ((Js $b "[].filter.call(document.querySelectorAll('.ks-doc-card__withdraw'),function(a){return a.getAttribute('href')=='recesso.aspx?ordine=$order'&&a.offsetHeight>=44&&a.innerText.indexOf('Recedere dal contratto qui')==0}).length") -eq '1') 'elenco ordini: collegamento sulla scheda dell''ordine'
+    Check ((Js $b "[].filter.call(document.querySelectorAll('.ks-doc-card__withdraw'),function(a){return a.getAttribute('href')=='recesso.aspx?ordine=$order'&&a.offsetHeight>=44&&a.querySelector('svg')&&a.innerText.trim().indexOf('Reso: recedere dal contratto qui')==0}).length") -eq '1') 'elenco ordini: collegamento sulla scheda dell''ordine'
     $shown = @((Js $b "[].map.call(document.querySelectorAll('.ks-doc-card__withdraw'),function(a){return a.getAttribute('href').split('=')[1]}).join(',')") -split ',' | Where-Object { $_ -match '^\d+$' })
     $cards = [int](Js $b "document.querySelectorAll('.ks-doc-card').length")
     $web = [int](Get-Scalar ("SELECT COUNT(*) AS ksval FROM documenti d WHERE d.id IN (" + ($shown -join ',') + ") AND d.TipoDocumentiId = 4 AND d.AziendeId = 1 AND (d.Ordine_Web = 1 OR d.OrigineOrdine = 'WEB');"))
     Check ($shown.Count -gt 0 -and $web -eq $shown.Count -and (Overflow $b) -le 0) ('elenco ordini: ' + $shown.Count + ' collegamenti su ' + $cards + ' schede, tutti ordini del sito')
     if ($ShotDir) { $null = Js $b "document.querySelector('.ks-doc-card__withdraw').scrollIntoView({behavior:'instant',block:'center'});1"; Start-Sleep -Milliseconds 500; Save-KsScreenshot $b (Join-Path $ShotDir '11-elenco.png') }
     if ($foreign) { Go $b ('/recesso.aspx?ordine=' + $foreign); Check ((Text $b) -match 'Non troviamo questo ordine' -and (Js $b "!!document.querySelector('.ks-withdrawal__lines select')") -eq 'false') 'ordine di un altro cliente: niente dati' }
-    Go $b ('/recesso.aspx?ordine=' + $order); Shot $b '04-prodotti'
-    Press $b ($m + 'btnContinue'); Check ((Text $b) -match 'Scegli almeno un prodotto') 'nessun pezzo scelto: lo dice'
+    Go $b ('/recesso.aspx?ordine=' + $order); Start-Sleep -Milliseconds 800; Shot $b '04-prodotti'
+    Check ((Js $b $photos) -eq 'true' -and (Js $b "document.querySelector('.ks-withdrawal__address').innerText") -match '(?s)Indirizzo per la restituzione.*salvo prodotti difettosi') 'passo 1: foto caricate e indirizzo di reso'
+    Press $b ($m + 'btnContinue'); Check ((Text $b) -match 'Scegli almeno un prodotto' -and (Js $b $photos) -eq 'true') 'nessun pezzo scelto: lo dice, le foto restano'
     Check ((Js $b "document.querySelector('${m}txtEmail').value.indexOf('@')>0") -eq 'true') 'nome ed e-mail gia compilati'
     $null = Js $b "(function(){var s=document.querySelector('.ks-withdrawal__lines select');s.selectedIndex=1;return 1})()"
     Press $b ($m + 'btnContinue'); Shot $b '05-conferma'; Check ((Js $b "!!document.querySelector('.ks-withdrawal__message')") -eq 'false') 'l''avviso del passo 1 non resta al passo 2'
@@ -160,6 +198,18 @@ try {
     Press $b ($m + 'btnResend'); Check ((Text $b) -match 'stampa la ricevuta') 'nuovo invio subito: spiega di aspettare'
     Go $b ('/documentidettaglio.aspx?id=' + $order); Check ((Js $b "(document.querySelector('.ks-withdrawal-card')||{}).innerText||''") -match 'Recesso del \d\d/\d\d/2026 Ricevuto') 'dettaglio ordine: recesso con lo stato'
     Press $b '.ks-withdrawal-card__list a'; Check ((Text $b) -match 'Abbiamo ricevuto il tuo recesso') 'dal dettaglio si riapre la ricevuta'
+    Start-Sleep -Milliseconds 800; Check ((Js $b $photos) -eq 'true' -and (Js $b "document.querySelectorAll('.ks-receipt__facts dd').length") -eq '4') 'ricevuta: riepilogo e foto dei prodotti'
+    $reference = Get-Scalar 'SELECT Riferimento AS ksval FROM recessi WHERE Origine = 1 ORDER BY id DESC LIMIT 1;'
+    $pdf = Invoke-KsCdp $b 'Page.printToPDF' @{ printBackground = $true; preferCSSPageSize = $true }
+    if ($ShotDir) { [IO.File]::WriteAllBytes((Join-Path $ShotDir 'ricevuta.pdf'), [Convert]::FromBase64String([string]$pdf.data)) }
+    $null = Invoke-KsCdp $b 'Emulation.setEmulatedMedia' @{ media = 'print' }
+    Check ((Js $b "(function(){var v=function(s){var e=document.querySelector(s);return !!e&&e.offsetHeight>0};return v('.ks-receipt__brand')&&v('.ks-receipt__brand img')&&v('.ks-withdrawal__text--receipt')&&!v('header')&&!v('footer')&&!v('.ks-withdrawal__noprint')})()") -eq 'true') 'stampa: testata del negozio e testo, senza menu e pulsanti'
+    $null = Invoke-KsCdp $b 'Emulation.setEmulatedMedia' @{ media = '' }
+    $r = Invoke-Http ('/ks_withdrawal_mail_probe.aspx?r=1&l=' + $logo + '&a=' + $article) (Join-Path $tmp 'probe.txt')
+    Check ($r.Body.Contains('VARIANTE=True') -and $r.Body.Contains('COPPIA=True')) 'foto della variante giusta, mai quella di un altro articolo'
+    $h = [regex]::Match($r.Body, '(?s)HTML>>(.*)<<HTML').Groups[1].Value
+    Check ($h.Contains('Che cosa fare adesso') -and $h.Contains('Testo della dichiarazione') -and $h -match 'recesso\.aspx\?ricevuta=' -and $h -match '<img[^>]+https://[^>]+width="64"') 'e-mail del recesso: prodotti con foto, istruzioni, testo e collegamento'
+    if ($ShotDir) { [IO.File]::WriteAllText((Join-Path $ShotDir 'email-recesso.html'), $h, $utf8) }
 
     # sessione persa mentre compila
     Go $b '/recesso.aspx'; Check ((Js $b "!!document.querySelector('.ks-withdrawal__orders a')") -eq 'true') 'elenco dei suoi ordini'; Shot $b '07-elenco'
@@ -173,10 +223,20 @@ try {
         $null = Invoke-KsCdp $b 'Emulation.setDeviceMetricsOverride' @{ width = $w; height = 900; deviceScaleFactor = 1; mobile = ($w -lt 700) }
         Go $b ('/recesso.aspx?fatto=1'); Shot $b ('08-ricevuta-' + $w); $ov = Overflow $b; Check ([int]$ov -le 0) ('larghezza ' + $w + ' (' + $ov + '): niente scorrimento laterale')
     }
+    # sorgente guasta nel solo sito LAB: la ricevuta resta visibile e nulla si registra due volte; e la coppia articolo/variante conta davvero
+    $n = Get-Scalar 'SELECT COUNT(*) AS ksval FROM recessi;'; $viewText = $utf8.GetString($viewBytes)
+    foreach ($x in @(@('ReadPhotos(connection, "SELECT a.id', 'Throw New InvalidOperationException() : ReadPhotos(connection, "SELECT a.id'), @('PhotoKey(line.ArticleId, line.VariantId)', 'PhotoKey(line.ArticleId, 0)'))) {
+        if (-not $viewText.Contains($x[0])) { throw 'mutazione della vista non applicabile' }
+        try {
+            [IO.File]::WriteAllBytes($viewPath, $utf8.GetBytes($viewText.Replace($x[0], $x[1])))
+            if ($x[1] -match 'Throw') { Go $b ('/recesso.aspx?ordine=' + $order); if ((Js $b "!!document.querySelector('${m}lnkSignIn')") -eq 'true') { Invoke-KsClick $b ($m + 'lnkSignIn'); Start-Sleep -Seconds 1; Set-KsValue $b ($m + 'tbUsername') $testUser; Set-KsValue $b ($m + 'tbPassword') (Get-Secret); Press $b ($m + 'btnLogin'); Start-Sleep -Seconds 2 }; Go $b ('/recesso.aspx?ricevuta=' + $reference); Check ((Text $b) -match 'Recesso inviato' -and (Js $b "document.querySelectorAll('.ks-withdrawal__lines li').length") -ne '0' -and (Get-Scalar 'SELECT COUNT(*) AS ksval FROM recessi;') -eq $n) 'foto non leggibili: ricevuta visibile, nessun doppione' }
+            else { $r = Invoke-Http ('/ks_withdrawal_mail_probe.aspx?r=1&l=' + $logo + '&a=' + $article) (Join-Path $tmp 'probe.txt'); Check ($r.Status -eq 200 -and $r.Body.Contains('VARIANTE=False')) 'mutazione presa: variante ignorata' }
+        } finally { [IO.File]::WriteAllBytes($viewPath, $viewBytes) }
+    }
 } catch { $e2e.Add('errore'); Write-Host ('  FAIL ' + $_.Exception.Message + ' ' + $_.ScriptStackTrace); if ($b) { try { Write-Host (Text $b).Substring(0, 300) } catch { } } }
 finally {
     if ($b) { Stop-KsBrowser $b }
-    [IO.File]::Delete($probePath)
+    [IO.File]::Delete($probePath); foreach ($f in $madeFiles) { [IO.File]::Delete($f) }
     if ($installed) {
         $o = Invoke-Sql ("DELETE FROM recessi_righe; DELETE FROM recessi;`nSET @KeepStoreConfirmRecessoRollback = 1;`n" + (Script-Text 'rollback')) -Write
         Check (($o -join "`n") -match 'RECESSO_ROLLBACK_OK') 'LAB rimesso com''era'

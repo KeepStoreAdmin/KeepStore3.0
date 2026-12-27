@@ -34,6 +34,8 @@ Public NotInheritable Class WithdrawalLine
     Public Property Description As String
     Public Property Remaining As Decimal
     Public Property Quantity As Decimal
+    ' nomi delle foto, dalla piu precisa: li riempie KeepStoreWithdrawalView, mai la lettura con il blocco
+    Public Property PhotoNames As New List(Of String)()
 End Class
 
 ' Motivo impostato dal negozio (tabella recessi_motivi).
@@ -208,6 +210,12 @@ Public NotInheritable Class KeepStoreWithdrawal
         If String.IsNullOrEmpty(value) OrElse value.Length > 180 Then Return False
         ' un solo indirizzo: niente spazi, virgole, punti e virgola, parentesi o nomi accanto
         Return System.Text.RegularExpressions.Regex.IsMatch(value, "^[^@\s,;:<>()\[\]""\\]+@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\.[A-Za-z]{2,}\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250))
+    End Function
+
+    ' Prodotto difettoso o diverso: vale la garanzia, quindi il sito non dice che paga il cliente. Decide il negozio.
+    Public Shared Function ReturnCostText(ByVal productIssue As Boolean, ByVal customerPays As Boolean) As String
+        If productIssue Then Return T("Hai segnalato un problema del prodotto: ti scriviamo noi per la rispedizione, che in questo caso puo` non essere a tuo carico.")
+        Return If(customerPays, T("Il costo della rispedizione e` a tuo carico."), T("Il costo della rispedizione e` a nostro carico."))
     End Function
 
     Public Shared Function FormatQuantity(ByVal value As Decimal) As String

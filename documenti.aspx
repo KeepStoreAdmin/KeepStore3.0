@@ -347,7 +347,7 @@
                                 </a>
 
                                 <asp:PlaceHolder runat="server" Visible='<%# ListWithdrawalVisible(Eval("id")) %>'>
-                                    <a href="<%# Eval("id", "recesso.aspx?ordine={0}") %>" class="link body-small ks-doc-card__withdraw" style="display:inline-flex;align-items:center;min-height:44px">Recedere dal contratto qui<span class="visually-hidden">, ordine n. <%#: Eval("NDocumento") %></span></a>
+                                    <a href="<%# Eval("id", "recesso.aspx?ordine={0}") %>" class="link body-small ks-doc-card__withdraw" style="display:inline-flex;align-items:center;gap:8px;min-height:44px"><%# KeepStoreWithdrawalView.Icon %><span>Reso: recedere dal contratto qui</span><span class="visually-hidden">, ordine n. <%#: Eval("NDocumento") %></span></a>
                                 </asp:PlaceHolder>
 
                             </div>

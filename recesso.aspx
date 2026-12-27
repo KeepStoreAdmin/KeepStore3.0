@@ -3,7 +3,7 @@
 <asp:Content ID="TitleContent" ContentPlaceHolderID="TitleContent" runat="server">Recesso dal contratto</asp:Content>
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/withdrawal-ui.css") %>?v=20261226-withdrawal-1a" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/withdrawal-ui.css") %>?v=20261227-withdrawal-1d" />
 </asp:Content>
 
 <asp:Content ID="MainContent" ContentPlaceHolderID="MainContent" runat="server">
@@ -22,7 +22,11 @@
     <section class="flat-spacing">
         <div class="container">
             <div class="ks-withdrawal">
-                <h1 class="ks-page-title"><asp:Literal ID="litTitle" runat="server" Mode="Encode" Text="Recedere dal contratto" /></h1>
+                <asp:Panel ID="pnlBrand" runat="server" Visible="false" CssClass="ks-receipt__brand">
+                    <asp:Image ID="imgBrand" runat="server" Visible="false" />
+                    <address><asp:Literal ID="litBrand" runat="server" /></address>
+                </asp:Panel>
+                <h1 class="ks-page-title ks-withdrawal__title"><asp:Literal ID="litTitleIcon" runat="server" EnableViewState="false" /><asp:Literal ID="litTitle" runat="server" Mode="Encode" Text="Reso: recedere dal contratto" /></h1>
 
                 <asp:Panel ID="pnlMessage" runat="server" Visible="false" CssClass="ks-withdrawal__message" role="alert" tabindex="-1">
                     <asp:Literal ID="litMessage" runat="server" Mode="Encode" />
@@ -61,6 +65,7 @@
                             <asp:Repeater ID="rptLines" runat="server">
                                 <ItemTemplate>
                                     <li>
+                                        <img class="ks-withdrawal__photo" src="<%# HttpUtility.HtmlAttributeEncode(KeepStoreWithdrawalView.PhotoUrl(Container.DataItem)) %>" alt="" width="64" height="64" />
                                         <asp:HiddenField ID="hfRow" runat="server" Value='<%# Eval("RowId") %>' />
                                         <asp:Label ID="lblQty" runat="server" AssociatedControlID="ddlQty"><span><%# HttpUtility.HtmlEncode(Convert.ToString(Eval("Description"))) %></span> <span class="ks-withdrawal__muted"><%# HttpUtility.HtmlEncode(Convert.ToString(Eval("Code"))) %></span></asp:Label>
                                         <asp:DropDownList ID="ddlQty" runat="server" CssClass="ks-withdrawal__qty" />
@@ -102,6 +107,12 @@
                         <asp:Label ID="lblReason" runat="server" AssociatedControlID="txtReason">Motivo (facoltativo)</asp:Label>
                         <asp:TextBox ID="txtReason" runat="server" TextMode="MultiLine" Rows="2" />
                     </div>
+                    <asp:Panel ID="pnlReturn" runat="server" Visible="false" CssClass="ks-withdrawal__address">
+                        <h3>Indirizzo per la restituzione</h3>
+                        <address><asp:Literal ID="litReturnTo" runat="server" /></address>
+                        <p><asp:Literal ID="litReturnCost" runat="server" Mode="Encode" /></p>
+                        <p class="ks-withdrawal__muted">Dopo l'invio ricevi il numero da mettere nel pacco.</p>
+                    </asp:Panel>
                     <div class="ks-withdrawal__actions">
                         <asp:Button ID="btnContinue" runat="server" Text="Continua" CssClass="tf-btn btn-fill ks-withdrawal__button" CausesValidation="false" OnClick="btnContinue_Click" />
                         <asp:HyperLink ID="lnkCancel" runat="server" CssClass="link" NavigateUrl="~/recesso.aspx">Annulla</asp:HyperLink>
@@ -124,17 +135,37 @@
                     </div>
                 </asp:Panel>
 
-                <asp:Panel ID="pnlDone" runat="server" Visible="false">
+                <asp:Panel ID="pnlDone" runat="server" Visible="false" CssClass="ks-receipt">
                     <p class="ks-withdrawal__done" role="status"><asp:Literal ID="litDone" runat="server" Mode="Encode" /></p>
-                    <p><asp:Literal ID="litDelivery" runat="server" Mode="Encode" /></p>
-                    <div class="ks-withdrawal__text ks-withdrawal__text--receipt"><asp:Literal ID="litReceipt" runat="server" Mode="Encode" /></div>
-                    <p class="ks-withdrawal__state">Stato: <strong><asp:Literal ID="litState" runat="server" Mode="Encode" /></strong></p>
+                    <p class="ks-withdrawal__noprint"><asp:Literal ID="litDelivery" runat="server" Mode="Encode" /></p>
+                    <dl class="ks-receipt__facts">
+                        <div><dt>Numero del recesso</dt><dd><asp:Literal ID="litFactReference" runat="server" Mode="Encode" /></dd></div>
+                        <div><dt>Ordine</dt><dd><asp:Literal ID="litFactOrder" runat="server" Mode="Encode" /></dd></div>
+                        <div><dt>Inviato il</dt><dd><asp:Literal ID="litFactSent" runat="server" Mode="Encode" /></dd></div>
+                        <div><dt>Stato</dt><dd><asp:Literal ID="litState" runat="server" Mode="Encode" /></dd></div>
+                    </dl>
+                    <asp:PlaceHolder ID="phReceiptLines" runat="server" Visible="false">
+                        <h3 class="ks-withdrawal__info-title">Prodotti che restituisci</h3>
+                        <ul class="ks-withdrawal__lines">
+                            <asp:Repeater ID="rptReceiptLines" runat="server">
+                                <ItemTemplate>
+                                    <li>
+                                        <img class="ks-withdrawal__photo" src="<%# HttpUtility.HtmlAttributeEncode(KeepStoreWithdrawalView.PhotoUrl(Container.DataItem)) %>" alt="" width="64" height="64" />
+                                        <span class="ks-receipt__name"><%# HttpUtility.HtmlEncode(Convert.ToString(Eval("Description"))) %> <span class="ks-withdrawal__muted"><%# HttpUtility.HtmlEncode(Convert.ToString(Eval("Code"))) %></span></span>
+                                        <span class="ks-receipt__qty"><%# KeepStoreWithdrawal.FormatQuantity(CDec(Eval("Quantity"))) %> pz</span>
+                                    </li>
+                                </ItemTemplate>
+                            </asp:Repeater>
+                        </ul>
+                    </asp:PlaceHolder>
                     <h3 class="ks-withdrawal__info-title">Che cosa fare adesso</h3>
                     <ol class="ks-withdrawal__next">
                         <li>Prepara il pacco e metti dentro il numero <strong><asp:Literal ID="litReference" runat="server" Mode="Encode" /></strong>.</li>
                         <li><asp:Literal ID="litShipTo" runat="server" Mode="Encode" /></li>
                         <li>Conserva la prova di spedizione fino al rimborso.</li>
                     </ol>
+                    <h3 class="ks-withdrawal__info-title">Testo della dichiarazione</h3>
+                    <div class="ks-withdrawal__text ks-withdrawal__text--receipt"><asp:Literal ID="litReceipt" runat="server" Mode="Encode" /></div>
                     <div class="ks-withdrawal__actions ks-withdrawal__noprint">
                         <button type="button" class="tf-btn btn-fill ks-withdrawal__button" onclick="window.print()">Stampa la ricevuta</button>
                         <asp:LinkButton ID="btnResend" runat="server" CssClass="link" CausesValidation="false" Visible="false" OnClick="btnResend_Click">Invia di nuovo la ricevuta</asp:LinkButton>
