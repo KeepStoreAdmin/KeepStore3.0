@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ASSISTENZA-2B — 27/12/2026 — GESTIONALE (Assistenza: lavorazione in una sola schermata)
+
+- **Esito A. Livello L; PR_NUM;** `KeepStoreRepo` `master` `b3a5be5`, non rilasciato; script nuovo da eseguire su `taikun`. Ordine del PO: «scelgo lavorazione ordine A». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** `frmLavorazione` a cinque tasti con un solo elenco, collaudo a tasti, frasi pronte, note separate; elenco per urgenza; controllo della versione nella consegna vecchia; routine `AssistenzaLavora` ([script](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md)). Dettagli nel [manuale](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md), 13.5.
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5 sul progetto; Opus 5.5 sul codice finito (nessun bloccante, sette punti tutti accolti: riga doppia se si perde la risposta, rifiuto cancellato da una riga nuova, lavoro tolto ancora letto dal cliente e altri). Gate di certezza: PASS.
+- **Prove (LAB):** giro completo 1367 controlli, poi mirato 206 su 206 e `Tools/Test-AssistenzaLavoraDb.ps1` PASS; nove errori voluti scoperti; LAB identico alla fine.
+- **Limiti:** ricambi solo registrati, magazzino fermo; lettore, WhatsApp e banco veri non provati. Prossimo: interventi a domicilio (NON AVVIATO).
+
 ## GESTIONALE-ASSISTENZA-2A — 27/12/2026 — GESTIONALE (Assistenza: banco più semplice)
 
 - **Esito A. Livello L; [#1141](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1141);** `KeepStoreRepo` `master` `f4c692a`, non rilasciato, nessuno script. Ordine del PO: «scelgo lavorazione ordine A», «tutto semplice ed intuitivo». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).

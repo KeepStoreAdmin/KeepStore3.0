@@ -1,6 +1,6 @@
 # Gestione assistenza tecnica - manuale di progetto
 
-**Stato al 27/12/2026: fase 1 e aggiunte 1B in `master` del gestionale, non rilasciate; script del database eseguito su `taikun` dal PO, verifica superata (`ASSISTENZA_DB_VERIFY_OK`, riferito dal PO). Fase 2, passo 1 (banco più semplice): scritto e provato sul LAB, vedi [6.8](#68-banco-più-semplice-passo-1-della-fase-2) e [13.4](#134-banco-più-semplice-2a-che-cosa-cè). Passi 2 e 3 da fare, nell'ordine scelto dal PO ([13.3](#133-fase-2-ordine-scelto-dal-po-27122026)).**
+**Stato al 27/12/2026: fase 1 e aggiunte 1B in `master` del gestionale, non rilasciate; script del database eseguito su `taikun` dal PO, verifica superata (`ASSISTENZA_DB_VERIFY_OK`, riferito dal PO). Fase 2, passo 1 (banco più semplice): scritto e provato sul LAB, vedi [6.8](#68-banco-più-semplice-passo-1-della-fase-2) e [13.4](#134-banco-più-semplice-2a-che-cosa-cè). Passo 2 (lavorazione in una sola schermata): in `master` `b3a5be5`, non rilasciato, con uno script da eseguire prima, vedi [13.5](#135-lavorazione-in-una-sola-schermata-2b-che-cosa-cè). Passo 3 (domicilio) da fare ([13.3](#133-fase-2-ordine-scelto-dal-po-27122026)).**
 
 Mandato del PO (26/12/2026): «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». La funzione esiste nel gestionale ma non è mai stata usata né provata; i dati presenti sono di prova.
 
@@ -286,6 +286,8 @@ Regole di velocità:
 Restano disponibili, in «Altri dati», tutti i campi di oggi che servono a pochi: documento d'acquisto, garanzia, salvataggio dei dati, secondo seriale.
 
 ### 6.3 Scheda di lavorazione
+
+**Sostituita dalla schermata a cinque tasti scritta il 27/12/2026 ([13.5](#135-lavorazione-in-una-sola-schermata-2b-che-cosa-cè)).** Il disegno sotto resta come idea di partenza; foto, laboratorio esterno, «Da ordinare» e margine coi permessi non sono scritti.
 
 ```
 N. 1234  Cliente  Oggetto                                      Stato [ In lavorazione v ]   Tecnico [ ]
@@ -624,6 +626,27 @@ Scritto il 27/12/2026, gestionale `master` `f4c692a`, **non rilasciato**. Nessun
 **Prove (LAB, dati sintetici).** Giro completo: 1208 controlli, 1207 riusciti; quello che resta è il limite già noto di «Scegli le colonne» (13.2). Cinque errori messi apposta nel codice, tutti scoperti. Firma prima delle stampe e modulo già firmato, guasto dopo il salvataggio senza doppioni, permessi dei tasti nel menu, ogni carta col QR leggibile e senza testi tagliati. LAB tornato identico. Revisioni: due sul progetto, una sul codice finito (nessun bloccante, tre ritocchi fatti: la firma non si rifà su una riparazione consegnata, nome dello schermo scelto, spegnimento di Windows col foglio aperto).
 
 **Limiti.** Il testo dell'informativa sui dati personali non si legge sullo schermo: va tenuto al banco finché il PO non consegna il testo del consulente. Sulle etichette i nomi lunghi finiscono coi puntini. Non provati: stampanti vere, tavoletta e secondo schermo veri, uso al banco.
+
+### 13.5 Lavorazione in una sola schermata (2B): che cosa c'è
+
+Scritto il 27/12/2026, gestionale `master` `b3a5be5`, **non rilasciato**. Prima del rilascio serve lo [script della lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md): senza, la schermata avvisa e non salva.
+
+| Parte | Che cosa fa | Dove |
+| --- | --- | --- |
+| Lavorazione | in alto cliente, oggetto e quanto resta dell'importo accettato; un solo elenco; cinque tasti: «Ho fatto», «Ricambio», «Spesa», «Chiedi al cliente», «Pronta». Ogni gesto si salva subito | `frmLavorazione`, `AssistenzaLavoro` |
+| Ho fatto | propone le riparazioni concordate, col prezzo detto al cliente e i minuti del listino | |
+| Ricambio | nome a mano, codice col lettore o «Cerca»; «Manca» mette in attesa ricambi. **La giacenza del magazzino non cambia** | |
+| Chiedi al cliente | frasi pronte; apre WhatsApp o copia, il messaggio lo manda l'operatore; «Accetta» con la cifra, «Rifiuta» | |
+| Pronta | ogni controllo ha una risposta (va bene, non va, non provabile) prima di «Segna pronta» | |
+| Listino | controlli del collaudo e frasi si scelgono per tipo di oggetto; senza, ne valgono di già pronti | `frmListinoRiparazioni` |
+| Elenco | in cima le scadute, poi oggi, future, senza data, in attesa del cliente; quelle in attesa del cliente non sono in ritardo | `frmListaInterventi` |
+| Consegna | resta la maschera di prima; ora si rifiuta di salvare se la riparazione cambia mentre è aperta, e avvisa se il lavoro è già nel totale, se il cliente ha rifiutato o se si supera la cifra accettata | `frmSchedaIn` |
+
+**Regole.** Superata la cifra accettata una sola domanda. In garanzia il prezzo proposto è zero. «Togli l'ultima» toglie solo l'ultima riga e resta scritto; il cliente non legge più il lavoro tolto. La nota interna non esce mai sul riepilogo. Due postazioni insieme: la seconda viene avvisata e rilegge.
+
+**Prove (LAB, dati sintetici).** Giro completo 1367 controlli: restano rossi il limite già noto di «Scegli le colonne» e tre controlli del caso V1, che pretendevano la versione ferma (ora cambia apposta) e sono stati corretti. Dopo i ritocchi della revisione, giro mirato 206 su 206 e script del database riprovato. Cinque errori messi apposta nel programma e quattro nello script (questi prima dei ritocchi): tutti scoperti. LAB tornato identico.
+
+**Limiti.** Se si alza la cifra accettata dopo la firma, il modulo ristampato mostra la cifra nuova accanto alla firma vecchia: nella storia restano cifra di prima, ora e operatore. Non provati: lettore vero, WhatsApp vero, uso al banco. Dal magazzino si prende un articolo alla volta.
 
 ## 14. Decisioni del PO
 
