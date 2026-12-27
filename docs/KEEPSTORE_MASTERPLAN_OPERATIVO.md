@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-SCADENZA-MODIFICA-PAGATA-1A — 28/12/2026 — GESTIONALE («Modifica» vietata su una scadenza già pagata)
+
+- **Esito A nel sorgente. Livello L; [#1145](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1145);** `KeepStoreRepo` `master` `fd6d0b111551dbcec336fd9256f2a4407de7ff1f`, **non rilasciato**. Richiesta del PO (27/12): «parti dal punto 1, vietare «Modifica»». Esecutore Fable 5.2. File `frmWiz_Scadenza.vb` e, per il solo bottone OK di due messaggi, `frmCollegaScadenze.vb`. Nessuno script.
+- **Difetto riprodotto:** «Modifica» cancellava e ricreava la scadenza con un id nuovo anche se era pagata: incasso e acconto restavano appesi a un id sparito e la nuova nasceva da pagare (sul LAB 13.994 scadenze pagate, campione di 25: tutte apribili).
+- **Fatto:** la maschera non si apre e dice che cosa fare; controllo ripetuto in Salva prima della cancellazione; l'id non si azzera prima della conferma; cancellazione o conferma fallite fermano tutto; dopo il salvataggio la maschera si chiude (prima un secondo Salva faceva un doppione).
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5 xhigh. Accolti: identità persa dopo un errore, cancellazione fallita che proseguiva, stato non riconosciuto, messaggi senza bottone OK (anche i due di `bbd32ea`). Scartato `whewherere` (lo ripulisce `CaricaMultiCombo`). Gate di certezza: PASS.
+- **Prove (LAB):** 14 casi, 68 controlli, 7 errori voluti tutti scoperti; banco di «Scollega» ripetuto (80 controlli); LAB identico alla fine.
+- **Limiti e difetti distinti (decide il PO):** bottone non premuto a mano; se un PC ha la scadenza aperta in Incassi e pagamenti mentre un altro la modifica, l'incasso finisce ancora su un id sparito; «Elimina» in Lista scadenze guarda lo stato della griglia e non il database; non misurato quante delle 131 pagate senza righe hanno un incasso sullo stesso documento.
+
 ## GESTIONALE-SCOLLEGA-INCASSO-1A — 27/12/2026 — GESTIONALE («Scollega» vietato con un incasso vero)
 
 - **Esito A nel sorgente. Livello L; [#1143](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1143);** `KeepStoreRepo` `master` `bbd32ea1125e86ef28eb131e25263275573b1f9a`, **non rilasciato**. Richiesta del PO (27/12): «elimina prima l'incasso». Esecutore Fable 5.2. Solo `frmCollegaScadenze.vb`, nessuno script.
