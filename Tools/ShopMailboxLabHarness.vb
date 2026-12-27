@@ -94,6 +94,7 @@ Module ShopMailboxLabHarness
     Private Const ShopA As Integer = 990001
     Private Const ShopB As Integer = 990002
     Private Const Secret As String = " Sentinella-9x&=+/%<b> "
+    Private Const TypedField As String = "password"
     Private Const ConfigColumns As String = "ProviderKind,Host,Port,SecurityMode,AuthenticationMode,Username,CredentialReference,FromAddress,FromDisplayName,IFNULL(ReplyToAddress,'-'),IFNULL(EnvelopeFromAddress,'-'),TimeoutSeconds,Enabled,VerificationStatus,IFNULL(LastVerifiedAtUtc,'-'),IFNULL(LastVerificationCode,'-')"
     Private failed As Integer = 0
     Private total As Integer = 0
@@ -140,7 +141,7 @@ Module ShopMailboxLabHarness
                               Optional ByVal kind As String = "ARUBA", Optional ByVal mode As String = "IMPLICIT_TLS", Optional ByVal shopBox As String = "negozio@example.invalid",
                               Optional ByVal user As String = " Posta@example.invalid ") As String
         Return "azione=salva&biglietto=" & ticketValue & "&tipo=" & B64(kind) & "&server=" & B64(host) & "&porta=" & B64(port) & "&protezione=" & B64(mode) & "&utente=" & B64(user) &
-               "&password=" & B64(typed) & "&mittente=" & B64("posta@example.invalid") & "&nome=" & B64("Negozio di prova") & "&casella=" & B64(shopBox)
+               "&" & TypedField & "=" & B64(typed) & "&mittente=" & B64("posta@example.invalid") & "&nome=" & B64("Negozio di prova") & "&casella=" & B64(shopBox)
     End Function
 
     Private Function Transport(ByVal mail As FakeMail, Optional ByVal state As IEmailTransportStateSink = Nothing) As MailKitEmailTransport
