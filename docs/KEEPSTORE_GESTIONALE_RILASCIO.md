@@ -139,7 +139,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 
 10. Pannello del sito, «E-mail», negozio Taikun: «Verifica», poi «Invia e-mail di prova» e guardare se arriva nella casella del negozio. Solo dopo webaffare e, con «Scrivi la password», gli altri negozi. Serve la versione con `0e31f8c` (GESTIONALE-EMAIL-PANNELLO-1A) e i passi 3b e 4b.
 
-**Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutti gli accessi con i dati letti all'apertura. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
+**Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutte le righe mostrate, non solo quella cambiata. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
 
 **Pulizia della vecchia Produzione.** Le schermate del 2010 non sono piu nel programma. Restano quattro distinte di prova (GALAXY LE140, SMALL GX2612, ACTIVE C2615, ACTIVE E2625): il PO le toglie, se vuole, da «Distinta Base» con «Elimina»; e definitivo. Le tre vecchie routine dei numeri di serie le ha tolte lo script della Produzione; la tabella `produzione_seriali` resta ed e quella usata adesso.
 

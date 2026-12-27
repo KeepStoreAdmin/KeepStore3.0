@@ -73,7 +73,7 @@ Il blocco si fa sul server, in un punto unico del contesto dei prezzi, e il prez
 | --- | --- | --- |
 | Listino, IVA e ordini diversi per privato e azienda | un sito solo serve B2C e B2B | passo 1 |
 | Controlli | segnala le scelte in contrasto (prezzi nascosti e cataloghi accesi, IVA esclusa ai privati) | passo 2, nel pannello |
-| Aziende già iscritte al listino Pubblico | elenco e cambio di listino in blocco, con conferma | passo 3 |
+| Aziende già iscritte al listino Pubblico | elenco da consultare; cambio in blocco non ora ([motivo](SITE-CONTROL-PANEL-3A.md)) | passo 3 |
 
 **Scartate nella revisione del 25/12/2026:** «Vedi il sito come», ritorno automatico alle impostazioni di prima, ordine minimo, controllo VIES, prezzi per zona o per ora, effetti stagionali, editor libero della grafica, «chiedi il prezzo» su ogni articolo. Coupon e Groupon restano in STANDBY.
 
@@ -89,5 +89,5 @@ Il blocco si fa sul server, in un punto unico del contesto dei prezzi, e il prez
 
 1. **Sito e database, B2C e B2B insieme** (sì del PO del 25/12/2026), in due consegne: `SITE-SALES-MODE-1A` (chi si registra, condizioni, permesso di ordinare controllato dal server) e poi i prezzi nascosti prima dell'accesso.
 2. Maschera «Pannello del sito» in tre parti (Prezzi e clienti, Aspetto, Controlli) e correzione di Dati Azienda: prima la bozza, poi il sì del PO.
-3. Aziende già iscritte: elenco e cambio di listino in blocco.
+3. Aziende già iscritte: elenco da consultare; cambio di listino in blocco non ora ([motivo](SITE-CONTROL-PANEL-3A.md)).
 4. Passi 2-6 della [lista](../KEEPSTORE_PANNELLO_SITO.md).

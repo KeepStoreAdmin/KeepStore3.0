@@ -108,11 +108,19 @@
 - **Prove:** rosso visto prima, 282 controlli su 282, cinque mutazioni su cinque scoperte. Nessuna e-mail reale spedita.
 - **Aperto:** ripristino della password sul server (PO); [pannello](decisioni/SITE-EMAIL-PANEL-1A.md) da approvare.
 
+## SITE-CONTROL-PANEL-3B — 28/12/2026 — DOCS (correzione della proposta e delle bozze del passo 3)
+
+- **Richiesta del PO (28/12):** «Sì, correggi», dopo l'autorevisione. [Proposta corretta](decisioni/SITE-CONTROL-PANEL-3A.md) con quattro immagini delle bozze. Nessun codice, nessun database.
+- **Corretto:** cambio di listino in blocco fuori dal piano (il listino vale anche nei documenti del gestionale; 282 aziende hanno comprato, 3 sono entrate nel sito); elenco solo da consultare, sul listino di partenza del negozio; password provvisoria; avvisi spenti all'inizio; niente numeri di Taikun su Webaffare; testo più corto sulla vecchia schermata.
+- **Trovato in più:** nel registro della carta ci sono anche righe della banca, con l'IP della banca: le 454 righe non sono 454 clienti.
+- **Prove:** bozze rifatte col kit, «STILE CONFORME», 13 viste senza testi tagliati. Numeri ripresi dalle misure del 27/12, non ricontati. Revisioni non richieste (solo documenti).
+- **Aperto:** decisioni del PO su soglia e costruzione; parere del legale sulla conservazione; registri del server da verificare.
+
 ## SITE-CONTROL-PANEL-3A — 27/12/2026 — DOCS (Pannello del sito: disponibilità, accessi, aziende già iscritte)
 
 - **Richiesta del PO (27/12):** portare nel pannello pallini o numeri e la soglia «Pochi pezzi»; non confonderla con la scorta minima; analizzare «Accesso Utenti Web»; bozza del passo 3. [Proposta](decisioni/SITE-CONTROL-PANEL-3A.md). Nessun codice.
 - **Misurato:** il sito usa già solo la soglia dell'azienda (dal 07/12); era rimasta una frase vecchia in questo documento, corretta. Con la soglia a 5 il 70% degli articoli disponibili dice «Pochi pezzi».
-- **Trovato:** Salva della vecchia «Accesso Utenti Web» riscrive tutti gli accessi coi valori letti all'apertura; il sito tiene solo l'ultimo accesso e nessun ordine ha il suo IP.
+- **Trovato (corretto il 28/12):** «Salva» della vecchia «Accesso Utenti Web» riscrive tutte le righe mostrate; il sito tiene solo l'ultimo accesso; l'IP c'è solo per i pagamenti con carta.
 - **Aperto:** decisioni del PO sulle parti 2, 3 e 4 e sulla soglia. Revisioni non richieste (solo documenti).
 
 ## GESTIONALE-PRODUZIONE-SERIALI-1A — 26/12/2026 — DATABASE + GESTIONALE (Produzione, passo 2)

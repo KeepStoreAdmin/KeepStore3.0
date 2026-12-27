@@ -1,8 +1,12 @@
-# Pannello del sito, passo 3: disponibilità, accessi al sito, aziende già iscritte ed e-mail (PROPOSTA)
+# Pannello del sito, passo 3: catalogo, accessi al sito, aziende già iscritte ed e-mail (PROPOSTA CORRETTA)
 
-Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026. **Stato: la parte 1 è richiesta dal PO; le parti 2, 3 e 4 sono proposte, decide il PO. Nessun codice scritto.** Base letta: sito `3bec120f`, gestionale `e926835`, LAB copia del 23/12/2026. Bozze disegnate col kit, «STILE CONFORME».
+Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026; corretta il 28/12/2026 dopo l'autorevisione («Sì, correggi»). **Stato: la parte 1 è richiesta dal PO; le altre sono proposte, decide il PO. Nessun codice scritto.** Dati contati sulla copia del 23/12/2026, non sul database vero.
 
-## 1. Disponibilità sul sito (richiesta dal PO)
+**Che cosa è cambiato il 28/12:** il cambio di listino in blocco esce dal piano; corretti i numeri delle aziende e la frase sugli IP degli ordini; aggiunta la password provvisoria; avvisi spenti all'inizio anche nella bozza; ogni negozio coi suoi numeri.
+
+## 1. Catalogo: disponibilità sul sito (richiesta dal PO)
+
+![Bozza della pagina Catalogo, dati d'esempio](site-control-panel-3a-catalogo.png)
 
 | Dato | Dove sta | A che cosa serve |
 | --- | --- | --- |
@@ -10,39 +14,83 @@ Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026. **Stato: la parte
 | Pallino e scritta, oppure numeri | `aziende.DispoTipo` (1, 2) | solo al sito; i numeri li vede solo chi ha fatto l'accesso |
 | Scorta minima | `articoli_giacenze.ScortaMinima`, una per articolo | solo al gestionale: riordino |
 
-- **Il sito è già a posto dal 07/12/2026** (`CATALOG-AVAILABILITY-THRESHOLD-1A`): nessuna pagina decide «Pochi pezzi» con la scorta minima, nemmeno il carrello (il vecchio semaforo è spento). Restava la regola vecchia in una voce storica del Masterplan, ora segnata come superata.
-- **Resta da fare:** pagina «Catalogo» nel pannello con le due scelte, anteprima e controllo della soglia; `DispoTipo` e `DispoMinima` escono da Dati Azienda come gli altri sei campi (nascosti e mai scritti). Restano nelle stesse colonne di `aziende`: nessuno script.
-- **Il valore 2 della scorta minima** sta su 18.462 righe di giacenza su 18.486 e non si tocca. Nel gestionale oggi colora soltanto il pallino di Lista articoli: **un avviso di riordino non esiste**, è un compito a parte.
-- **Da decidere:** la soglia oggi è 5 in entrambi i negozi; 1.188 articoli disponibili su 1.700 (70%) mostrano «Pochi pezzi». Con 2 sarebbero 743 (44%).
+- **Il sito usa già la soglia giusta dal 07/12/2026** (`CATALOG-AVAILABILITY-THRESHOLD-1A`), mai la scorta minima.
+- **Da fare:** pagina «Catalogo» nel pannello con le due scelte, anteprima e controllo della soglia; i due campi escono da Dati Azienda come gli altri sei (nascosti e mai scritti). Restano nelle stesse colonne: nessuno script.
+- **La scorta minima a 2 non si tocca.** Oggi nel gestionale colora il pallino di Lista articoli; un avviso di riordino non esiste ed è un compito a parte.
+- **Da decidere, la soglia:** oggi è 5 in entrambi i negozi. Per Taikun 1.188 articoli disponibili su 1.700 (70%) sarebbero «Pochi pezzi»; con 2 sarebbero 743 (44%). Calcolo sulle giacenze del magazzino 1, non contato sulle pagine del sito. Per Webaffare non è stato contato: la schermata non deve mostrare i numeri di un altro negozio.
 
-## 2. «Accesso Utenti Web» (proposta)
+## 2. Accessi al sito (proposta)
 
-**Fatti.** (a) Salva riscrive **tutti** gli accessi in elenco con i valori letti all'apertura (`frmLoginUser.vb`, `SalvaDati`, routine `Modlogin`): chi nel frattempo è entrato o ha cambiato password torna ai dati di prima, compresi data, IP e numero di accessi. (b) Mostra le password e le spedisce per e-mail. (c) La scheda cliente ha già «Accesso web» con stato, ultimo accesso, accendi e spegni, e invito per scegliere la password: mancano IP e numero di accessi. (d) Il sito conserva **solo l'ultimo** accesso, e l'IP di un ordine non è scritto da nessuna parte.
+![Bozza di Accessi al sito, dati d'esempio](site-control-panel-3a-accessi.png)
 
-**Proposta.** Una schermata nuova, «Accessi al sito», al posto della vecchia: si consulta, si cerca per cliente, e-mail, IP o ordine, mostra lo storico e gli altri clienti con lo stesso IP, apre la scheda, manda il link per la password, stampa un foglio per la denuncia. Mai la password. Stessa voce di menu e stessi permessi. Nella scheda cliente si aggiungono IP, numero di accessi e storico.
+**Perché.** «Accesso Utenti Web» va sostituita: il suo «Salva» riscrive tutte le righe mostrate (14.936 senza una ricerca, solo quelle trovate con una ricerca) e può riportare indietro dati cambiati nel frattempo. Letto nel codice, non provato dal vivo. **Fino ad allora non usare Modifica e Salva**; la scheda cliente ha già «Accesso web» con stato, ultimo accesso, accendi e spegni, invito.
 
-**Storico.** Il sito aggiunge una riga a ogni iscrizione, accesso e ordine. Si riusa la tabella `log` (UserName, DataOra, Ip, Evento), che è vuota e che né sito né gestionale usano: si allarga l'IP a 45 caratteri e si aggiungono cliente, negozio e un indice, con uno script su `taikun`. Conservazione proposta 12 mesi, da scrivere nella pagina Privacy (parere del legale). Un errore nello storico non ferma mai accesso o ordine.
+**La schermata.** Si consulta e si cerca per cliente, e-mail, IP o ordine; mostra lo storico e gli altri clienti con lo stesso IP; apre la scheda; stampa un foglio per la denuncia. Stessa voce di menu e stessi permessi. La password scelta dal cliente non si vede mai.
 
-**Limite.** L'IP non dice chi è la persona: lo dice l'operatore telefonico alle autorità, con data e ora esatte; più clienti possono avere lo stesso IP.
+**Password: due strade.**
 
-## 3. Aziende già iscritte (bozza)
+1. **Link per e-mail** (esiste già): il cliente sceglie la sua. È la strada normale.
+2. **Password provvisoria** (nuova), per chi è al telefono e non riceve l'e-mail: la crea il programma, si legge una volta sola, vale 24 ore e al primo accesso il sito obbliga a cambiarla. Prima si richiama il cliente al numero della scheda. Resta scritto chi l'ha data e quando, mai la password. Serve una modifica al sito: durata e cambio obbligatorio oggi non esistono in questa forma. Prima di scriverla si segue lo [standard dei segreti](../KEEPSTORE_SECRET_PROTECTION_STANDARD.md).
 
-- Sul LAB, negozio 1: 2.743 aziende abilitate sono ancora nei listini 1 e 2; **300** hanno comprato o sono entrate negli ultimi 2 anni. L'elenco si apre su quelle.
-- Si scelgono le aziende, si sceglie il listino, conferma col numero. Cambia solo `utenti.Listino`; IVA e permesso di ordinare restano. Mai tutte in automatico.
-- Regole di «Approva»: listino con prezzi veri, scheda bloccata o cambiata da altri = saltata e detta, tutto dentro un salvataggio, listino di prima nel registro cliente per cliente.
+**Quali IP ci sono già.**
 
-## 4. E-mail di iscrizione e approvazione (bozza)
+| Dato | Oggi |
+| --- | --- |
+| Accessi | solo l'ultimo di ogni cliente |
+| Pagamenti con carta | registro Banca Sella: 454 righe, tutte con IP e data |
+| Ordini con altri pagamenti | nessun IP trovato nel database |
+| Registri del server del sito | probabile che li contengano, **da verificare** |
 
-- **Oggi** all'iscrizione scrive solo al cliente; il negozio non riceve nulla e il cliente approvato non viene avvisato.
-- **Al negozio:** nessuno, chi va approvato, ogni azienda, tutti; indirizzo proprio o e-mail del negozio. Spento finché non si sceglie.
-- **Al cliente:** casella nella finestra «Approva», già spuntata se lo si vuole. La spedisce il sito, con lo stesso canale dell'invito (`invito-accesso.ashx`): nessuna password di posta nel gestionale.
+**Attenzione alle 454 righe:** non sono 454 clienti. Lo stesso registro contiene anche le conferme spedite dalla banca, che portano l'IP della banca, e più righe per lo stesso pagamento. Si usano solo quelle del cliente, collegate al suo ordine; quante sono resta da contare. Il campo tiene 20 caratteri: un indirizzo del tipo più nuovo (IPv6) può essere tagliato e non basta a risalire al cliente.
+
+**Storico nuovo.** Il sito aggiunge una riga a ogni iscrizione, accesso e ordine. Si riusa la tabella `log` (UserName, DataOra, Ip, Evento), vuota e non usata: IP a 45 caratteri, più cliente, negozio e un indice, con uno script su `taikun`. Un errore nello storico non ferma mai accesso o ordine. Si riempie solo da quando è pubblicato.
+
+**Da confermare con il legale:** conservazione (proposti 12 mesi, anche per gli IP già presenti), testo della pagina Privacy, uso del foglio per la denuncia.
+
+**Limite.** L'IP non dice chi è la persona: lo dice l'operatore telefonico alle autorità; più clienti possono avere lo stesso IP.
+
+## 3. Aziende già iscritte: solo da consultare
+
+![Bozza dell'elenco, dati d'esempio](site-control-panel-3a-aziende.png)
+
+**Il cambio di listino in blocco non si costruisce ora.** Il listino del cliente vale anche nei documenti del gestionale, non solo sul sito.
+
+| Taikun, aziende abilitate | Totale | Hanno comprato in 2 anni | Entrate nel sito in 2 anni |
+| --- | --- | --- | --- |
+| Listino 1 | 2.226 | 277 | 3 |
+| Listino 2 | 517 | 5 | 0 |
+| Insieme | 2.743 | 282 | 3 |
+
+«Comprato» = fattura, DDT o ordine; i preventivi non contano (le «300 attive» di prima li comprendevano). Passare dal listino 1 al 6 abbasserebbe il prezzo su 3.879 articoli su 4.363, **anche in negozio**; il conto comprende le offerte sul singolo articolo, non quelle per marca o categoria.
+
+- **Si fa:** un elenco nella pagina «Clienti», da consultare. Si apre sul **listino di partenza del negozio scelto** (Taikun 1, Webaffare 10) e se ne può guardare un altro. Niente «Scegli tutte» e nessun cambio da qui: «Apri la scheda» e si cambia un cliente alla volta.
+- **Se un giorno servirà il blocco:** prima mostra quanto cambiano prezzi e margine, agisce solo sulle righe visibili e scelte, salta le schede cambiate da altri e scrive il listino di prima nel registro.
+
+## 4. E-mail di iscrizione e approvazione (proposta)
+
+![Bozza degli avvisi, dati d'esempio](site-control-panel-3a-avvisi.png)
+
+- **Oggi** all'iscrizione il sito scrive solo al cliente; il negozio non riceve nulla e il cliente approvato non viene avvisato.
+- **Tutto spento all'inizio.** Al negozio: nessuno, chi va approvato, ogni azienda, tutti; indirizzo proprio o e-mail del negozio. Al cliente: casella nella finestra «Approva».
+- Le spedisce il sito, con la casella di [SITE-EMAIL-PANEL-1A](SITE-EMAIL-PANEL-1A.md): prima quella dev'essere pubblicata e provata. Il pannello ha già una pagina «E-mail»: consigliato mettere lì anche questi avvisi, da concordare con chi la segue.
 - Tre colonne nuove in `aziende_ecommerce`. Un'e-mail non partita non annulla iscrizione o approvazione.
 
 ## 5. Ordine del lavoro
 
-1. Catalogo nel pannello (parte 1) e aziende già iscritte (parte 3): solo gestionale, nessuno script.
-2. Storico degli accessi (parte 2, sito e script): prima di tutto il resto della parte 2, perché i dati si raccolgono solo da quando è pubblicato.
-3. Schermata «Accessi al sito» e ritiro della vecchia.
-4. E-mail (parte 4): sito, script e gestionale.
+1. **Catalogo** nel pannello: solo gestionale, nessuno script. È la parte più sicura.
+2. **Storico degli accessi**: sito, script e pagina Privacy; si leggono anche gli IP dei pagamenti con carta.
+3. **Accessi al sito** con la password provvisoria, e ritiro della vecchia schermata; poi le **e-mail**.
+4. **Elenco delle aziende**, da consultare: solo gestionale, quando si vuole. Il cambio in blocco resta fuori.
 
-Livello L. Pagine del sito toccate: `login.aspx.vb` o `App_Code/LoginAccessAuditRecorder.vb`, `registrazione.aspx.vb`, il punto dopo la conferma dell'ordine, `privacy.aspx`. Il 27/12/2026 nessuna PR aperta recente le tocca; si ricontrolla prima di scrivere.
+Livello L per le parti 2, 3 e 4. Prima di scrivere si ricontrolla chi sta lavorando su `frmPannelloSito` e sulle pagine del sito toccate (accesso, iscrizione, password, conferma dell'ordine, privacy).
+
+## 6. Quanto è affidabile
+
+| Parte | Affidabilità | Perché |
+| --- | --- | --- |
+| Soglia separata dalla scorta minima | alta | riletta nel codice del sito |
+| 70% di «Pochi pezzi» | media | calcolato sulle giacenze, non contato sulle pagine |
+| Difetto di «Salva» | alta | letto nel codice, non provato dal vivo |
+| Effetto del cambio di listino | medio-alta | senza le offerte per marca o categoria |
+| IP dei pagamenti con carta | media | righe contate, ma cliente e banca non ancora separati |
+| Storico, password provvisoria, e-mail, schermate | media | disegni: niente è costruito o provato |
