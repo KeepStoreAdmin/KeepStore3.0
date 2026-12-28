@@ -416,13 +416,13 @@ if ($Cleanup) {
     [void]$q.AppendLine('DELETE FROM offerte WHERE id BETWEEN 9990101 AND 9990140;')
     if (Sql-Failed (Invoke-Sql $q.ToString() -Write)) { $bad.Add('offerte o articoli') }
     if ((Get-TableCount "'ks_feedengine_mig'") -eq '1') {
-        if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $bad.Add('righe dei feed sintetici') }
+        if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_colonne WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_stato WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $bad.Add('righe dei feed sintetici') }
         $rb = (Invoke-Sql ('SET @KeepStoreConfirmDropFeedData=1;' + "`n" + [IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'rollback.sql')), $utf8)) -Write) -join "`n"
         if ($rb -match 'EXPORT_FEED_DB_ROLLBACK_OK' -and -not (Sql-Failed @($rb))) {
             if (Sql-Failed (Invoke-Sql 'DROP TABLE ks_feedengine_mig;' -Write)) { $bad.Add('marcatore della migrazione') }
         } else { $bad.Add('rollback della migrazione') }
     } elseif ((Get-TableCount "'export_opzioni'") -eq '1') {
-        if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_opzioni WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $bad.Add('feed sintetici') }
+        if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_colonne WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_stato WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_opzioni WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $bad.Add('feed sintetici') }
         Write-Host '  nota: export_opzioni c''e senza il marcatore della prova: struttura del LAB, tolte solo le righe sintetiche'
     }
     try { foreach ($rel in $siteFiles) { [IO.File]::WriteAllBytes((Join-Path $SitePath $rel), [IO.File]::ReadAllBytes((Join-Path $root $rel))) } } catch { $bad.Add('file del sito') }
@@ -971,13 +971,13 @@ try {
     }
     if ($preMigrated) {
         try {
-            if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_opzioni WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $e2e.Add('pulizia dei feed sintetici') }
+            if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_colonne WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_stato WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_opzioni WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $e2e.Add('pulizia dei feed sintetici') }
             Check ((Get-Scalar $othersSql) -eq $others0) 'Z1 i feed del LAB, le opzioni e i conteggi sono come prima'
         } catch { Write-Host ('  ATTENZIONE: pulizia dei feed: ' + $_.Exception.Message); $e2e.Add('pulizia dei feed') }
     }
     if ($migApplied) {
         try {
-            $null = Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write
+            $null = Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_colonne WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM export_stato WHERE ExportId IN (SELECT ID FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%''); DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write
             $rb = (Invoke-Sql ('SET @KeepStoreConfirmDropFeedData=1;' + "`n" + [IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'rollback.sql')), $utf8)) -Write) -join "`n"
             if ($rb -match 'ERROR \d+|^stderr:') { Write-Host '  ATTENZIONE: rollback della migrazione non riuscito'; $e2e.Add('rollback della migrazione') }
             $left = Get-Scalar "SELECT COUNT(*) AS ksval FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='export_opzioni';"
