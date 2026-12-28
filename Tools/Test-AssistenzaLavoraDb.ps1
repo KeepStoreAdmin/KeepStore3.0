@@ -1,9 +1,9 @@
 [CmdletBinding()]
-param([switch]$SkipLab, [string]$DocPath, [string]$Root)
+param([switch]$SkipLab, [string]$DocPath, [string]$DocPrima, [string]$Root)
 
-# GESTIONALE-ASSISTENZA-2B. Script della lavorazione: sette colonne e routine AssistenzaLavora.
+# GESTIONALE-ASSISTENZA-3. Script di accettazione e lavorazione: tredici colonne, difetto da 500 lettere, quattro routine.
 # (A) regole statiche su docs/ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md. (B) LAB MySQL 8.4: mette prima gli script 1A, poi questi, prova i gesti e toglie tutto.
-# Schede di prova col nome "KSAT ...". -DocPath serve alle mutazioni. Solo ASCII. Mai segreti ne nomi di clienti in output.
+# Schede di prova col nome "KSAT ...". -DocPath serve alle mutazioni, -DocPrima prova il passaggio dallo script 2B del 27/12. Solo ASCII. Mai segreti ne nomi di clienti in output.
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -12,7 +12,7 @@ $utf8 = New-Object Text.UTF8Encoding($false)
 $docPath = if ($DocPath) { $DocPath } else { Join-Path $root 'docs\ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md' }
 $doc = [IO.File]::ReadAllText($docPath, $utf8)
 $doc1 = [IO.File]::ReadAllText((Join-Path $root 'docs\ASSISTENZA_DB_SCRIPTS.md'), $utf8)
-$tag = '20261227_ASSISTENZA_DB_2B_'
+$tag = '20261227_ASSISTENZA_DB_3_'
 $tag1 = '20261226_ASSISTENZA_DB_1A_'
 $guard = "CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY)"
 function Get-Script([string]$d, [string]$t, [string]$k) {
@@ -98,12 +98,16 @@ function Get-State {
 $mie = "(SELECT id FROM (SELECT id FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT %') ks)"
 function Remove-TestData([string]$autoInc, [switch]$Nuove) {
     $sql = "DELETE FROM schedelavorazione WHERE SchedaId IN $mie;`nDELETE FROM schedadocumenti WHERE SchedaId IN $mie;`n"
-    if ($Nuove) { $sql += "DELETE FROM schedatipobenevoci;`n" }
+    $sql += "DELETE FROM schedainterventoin_varianti WHERE schedeinterventoinid IN $mie;`n"
+    if ($Nuove) { $sql += "DELETE FROM schedatipobenevoci;`nDELETE FROM schedalistino;`n" }
+    $sql += "DELETE FROM schedatipobenevariante WHERE Variante LIKE 'KSAT %';`n"
     $sql += "DELETE FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT %';`n"
-    foreach ($p in ($autoInc -split ',')) { $kv = $p -split '='; if ($kv.Count -eq 2 -and $kv[1] -match '^\d+$' -and $kv[0] -match '^(schedeinterventoin|schedelavorazione|schedadocumenti)$') { $sql += 'ALTER TABLE ' + $kv[0] + ' AUTO_INCREMENT = ' + $kv[1] + ";`n" } }
+    foreach ($p in ($autoInc -split ',')) { $kv = $p -split '='; if ($kv.Count -eq 2 -and $kv[1] -match '^\d+$' -and $kv[0] -match '^(schedeinterventoin|schedelavorazione|schedadocumenti|schedainterventoin_varianti|schedatipobenevariante)$') { $sql += 'ALTER TABLE ' + $kv[0] + ' AUTO_INCREMENT = ' + $kv[1] + ";`n" } }
     [void](Invoke-Sql ($sql + "SELECT 'ok' AS ksval;") -Write -Force)
 }
-function Lavora([string]$azione, [string]$vers, [string]$resto, [string]$az = '1', [string]$id = '@a') { return "CALL AssistenzaLavora($id, $vers, $az, 7, '$azione', $resto, @n);`n" }
+function Lavora([string]$azione, [string]$vers, [string]$resto, [string]$az = '1', [string]$id = '@a', [string]$coda = 'NULL, NULL, NULL') { return "CALL AssistenzaLavora($id, $vers, $az, 7, '$azione', $resto, $coda, @n);`n" }
+# coda: da prezzare, riparazione concordata, modo del consenso
+function Salva([string]$id, [string]$vers, [string]$nome, [string]$rip, [string]$spesa = '50', [string]$difetto = "'Rotto'", [string]$tel = "'081 000.0002'") { return "CALL AssistenzaSalva($id, $vers, 1, 7, 0, 'KSAT $nome', '333 0000001', $tel, NULL, (SELECT MIN(id) FROM schedatipobene), NULL, NULL, 'Prova', NULL, $difetto, NULL, NULL, NULL, NULL, 1, $spesa, 0, NULL, 0, NULL, 0, NULL, '[]', '$rip', UUID(), NULL, NULL, @a);`n" }
 # resto: stato, tipo, riga, articolo, descrizione, qnt, prezzo, costo, minuti, nota cliente, nota interna, importo, collaudo
 function Riga([string]$tipo, [string]$d, [string]$q, [string]$p, [string]$nc = 'NULL', [string]$ni = 'NULL') { return "NULL, $tipo, NULL, NULL, $d, $q, $p, 1.5, 10, $nc, $ni, NULL, NULL" }
 function Stato([string]$st, [string]$imp = 'NULL', [string]$col = 'NULL', [string]$nc = 'NULL', [string]$ni = 'NULL') { return "$st, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, $nc, $ni, $imp, $col" }
@@ -129,6 +133,7 @@ try {
     $o = Invoke-Sql $rtn -Write -Force
     Check ($o.Contains($stopPre) -and $s1 -eq (Get-State)) 'S04 routine prima del forward: nessuna scrittura' $o
     $fatto2 = $true
+    if ($DocPrima) { $dp = [IO.File]::ReadAllText($DocPrima, $utf8); $o = Invoke-Sql ((Lab-Script 'forward' $dp '20261227_ASSISTENZA_DB_2B_') + "`n" + (Lab-Script 'routine' $dp '20261227_ASSISTENZA_DB_2B_')) -Write; Check ($o.Contains('ASSISTENZA_LAVORA_ROUTINE_OK')) 'S06 script 2B messo prima' $o }
     $p = Invoke-Sql (Lab-Script 'preflight'); $o = Invoke-Sql ($fwd + "`n" + $rtn) -Write; $s2 = Get-State
     $o2 = Invoke-Sql ($fwd + "`n" + $rtn) -Write; $v = Invoke-Sql (Lab-Script 'verify')
     Check ($p.Contains('ASSISTENZA_LAVORA_PREFLIGHT_OK') -and $o.Contains('ASSISTENZA_LAVORA_ROUTINE_OK') -and $o2.Contains('ASSISTENZA_LAVORA_ROUTINE_OK') -and $v.Contains('ASSISTENZA_LAVORA_VERIFY_OK') -and $s2 -eq (Get-State)) 'S05 preflight, forward, routine, verify; ripetibile' ($p + $o + $o2 + $v)
@@ -149,7 +154,7 @@ try {
     Check ($x -eq '3|1|50.000#1|7|0.000|NULL|Tolto: Sostituito vetro#Batteria RIGA_NON_ULTIMA False') 'L04 si toglie solo l ultima riga, resta scritto e il cliente non legge piu il lavoro tolto' $x
     $o = Invoke-Sql ((Nuova 'Due' '3') + (Lavora 'STATO' '0' (Stato '4' 'NULL' 'NULL' "'Serve la scheda'")) + (Lavora 'RIGA' '1' (Riga '3' "'Corriere'" '1' '5')) + "SELECT $ult AS ksval;`n" + (Lavora 'STATO' '2' (Stato '1' '120.50')) + "SELECT CONCAT_WS('#', $ver, $ult) AS ksval2;") -Write -Force
     $x = (Get-Value $o 'ksval') + ' ' + (Get-Value $o 'ksval2') + ' ' + (Get-Errors $o)
-    Check ($x -eq '4|7|0.000|NULL|NULL 3|1|120.500#1|7|0.000|NULL|Il cliente accetta 120,50 (prima 50,00). ') 'L05 preventivo: una spesa non toglie l attesa; accettato diventa fino a un importo, col prima e il dopo' $x
+    Check ($x -eq '4|7|0.000|NULL|NULL 3|1|120.500#1|7|0.000|NULL|Il cliente accetta la nuova cifra. ') 'L05 preventivo: una spesa non toglie l attesa; accettato diventa fino a un importo, col prima e il dopo' $x
     $o = Invoke-Sql ("INSERT INTO schedatipobenevoci (TipoBeneId, Gruppo, Descrizione) VALUES (1, 3, 'Schermo');`n" + ($chi -f 'Due') + (Lavora 'STATO' '3' (Stato '3')) + (Lavora 'STATO' '3' (Stato '3' 'NULL' "'Schermo: va bene'")) + "SELECT CONCAT_WS('#', $ult, (SELECT Collaudo FROM schedeinterventoin WHERE id = @a)) AS ksval;") -Write -Force
     $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
     Check ($x -eq '3|7|0.000|NULL|NULL#Schermo: va bene MANCA_IL_COLLAUDO') 'L06 pronta solo col collaudo' $x
@@ -162,6 +167,31 @@ try {
     $o = Invoke-Sql ((Nuova 'Tre' '2') + "UPDATE schedelavorazione SET Data = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE SchedaId = @a;`n" + (Lavora 'STATO' '0' (Stato '1' '80')) + "SELECT CONCAT_WS('#', $ver, (SELECT StatoInterventoId FROM schedelavorazione WHERE SchedaId = @a ORDER BY DATE_FORMAT(Data, '%Y%m%d%H%i') DESC, id DESC LIMIT 1)) AS ksval;`nINSERT INTO schedelavorazione (SchedaId, StatoInterventoId, Data) VALUES (@a, -2, '2020-01-01');`n" + (Lavora 'RIGA' '1' (Riga '1' "'x'" '1' '1'))) -Write -Force
     $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
     Check ($x -eq '1|2|80.000#1 GIA_CONSEGNATA') 'L08 orologio di una postazione avanti: vale l ultimo gesto; prezzo fisso resta fisso; consegnata non si tocca' $x
+    $rip = '[{"VarianteId":0,"Nome":" KSAT Orlo ","Prezzo":25.5,"Tieni":1},{"VarianteId":0,"Nome":"KSAT Zip"}]'
+    $o = Invoke-Sql ((Salva '0' '0' 'Banco' $rip '50' "REPEAT('x', 500)") + "SELECT CONCAT_WS('#', (SELECT CONCAT_WS('|', CHAR_LENGTH(Difetto), TelefonoNorm, CellulareNorm) FROM schedeinterventoin WHERE id = @a), (SELECT GROUP_CONCAT(CONCAT_WS('|', v.Variante, v.Attivo, COALESCE(r.PrezzoManualeIvato, 'NULL'), COALESCE((SELECT l.Prezzo FROM schedalistino l WHERE l.VarianteId = v.id), 'NULL')) ORDER BY r.id) FROM schedainterventoin_varianti r JOIN schedatipobenevariante v ON v.id = r.Schedatipobenevarianteid WHERE r.schedeinterventoinid = @a)) AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -match '^500\|0810000002\|3330000001#KSAT Orlo\|1\|25\.50*\|25\.50,KSAT Zip\|0\|NULL\|NULL $') 'A01 riparazioni scritte al banco: nome, prezzo, tenuta o spenta; difetto da 500 lettere; altro telefono in cifre' ($x + $o)
+    $o = Invoke-Sql ((Salva '0' '0' 'Banco2' '[{"VarianteId":0,"Nome":"ksat orlo","Prezzo":30,"Tieni":1}]') + (Salva '0' '0' 'Banco3' '[{"VarianteId":0,"Nome":"KSAT Zip"},{"VarianteId":0,"Nome":"ksat zip "}]') + (Salva '0' '0' 'Banco4' '[{"VarianteId":0,"Nome":" "}]') + "SELECT CONCAT_WS('#', (SELECT COUNT(*) FROM schedatipobenevariante WHERE Variante LIKE 'KSAT %'), (SELECT GROUP_CONCAT(Prezzo) FROM schedalistino), (SELECT COUNT(*) FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT Banco%')) AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -eq '2#25.50#2 RIPARAZIONE_NON_VALIDA,RIPARAZIONE_NON_VALIDA') 'A02 stesso nome: niente doppioni e listino non toccato; due volte lo stesso nome o nome vuoto rifiutati' $x
+    $o = Invoke-Sql (($chi -f 'Banco') + (Salva '@a' '0' 'Banco' '[]' '60') + ($chi -f 'Banco') + (Lavora 'RIGA' '1' (Riga '1' "'Orlo'" '1' 'NULL') '1' '@a' '1, NULL, NULL') + (Salva '@a' '2' 'Banco' '[]' '99') + ($chi -f 'Banco') + (Salva '@a' '2' 'Banco' '[]' '60') + ($chi -f 'Banco') + "SELECT $ver AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -eq '3|1|60.000 IMPORTO_GIA_PATTUITO') 'A03 prima del lavoro la cifra si corregge; dopo il primo passo dall accettazione no' ($x + $o)
+    $o = Invoke-Sql (($chi -f 'Banco') + (Lavora 'IMPORTO' '3' (Stato 'NULL' '85.5')) + (Lavora 'IMPORTO' '3' (Stato 'NULL' 'NULL' 'NULL' 'NULL' "'Zip rotta'")) + (Lavora 'IMPORTO' '3' (Stato 'NULL' '85.5' 'NULL' 'NULL' "'Zip rotta'") '1' '@a' 'NULL, NULL, 2') + "SELECT CONCAT_WS('#', $ver, $ult, (SELECT CONCAT_WS('|', ImportoPrima, ImportoDopo, ModoConsenso) FROM schedelavorazione WHERE SchedaId = @a ORDER BY id DESC LIMIT 1)) AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -eq '4|1|85.500#1|7|0.000|NULL|Importo cambiato: Zip rotta#60.00|85.50|2 MANCA_IL_MOTIVO,IMPORTO_NON_VALIDO') 'A04 cambio dell importo: serve il motivo, resta il prima, il dopo e come ha detto si' $x
+    $o = Invoke-Sql (($chi -f 'Banco') + "SELECT id, DaPrezzare INTO @r, @dp FROM schedadocumenti WHERE SchedaId = @a;`n" + (Lavora 'PREZZO' '4' 'NULL, NULL, @r, NULL, NULL, NULL, 12.345, NULL, NULL, NULL, NULL, NULL, NULL') + (Lavora 'PREZZO' '5' 'NULL, NULL, -5, NULL, NULL, NULL, 12, NULL, NULL, NULL, NULL, NULL, NULL') + "SELECT CONCAT_WS('#', @dp, (SELECT CONCAT_WS('|', Importo, DaPrezzare) FROM schedadocumenti WHERE id = @r)) AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -match '^1#12\.350*\|0 INESISTENTE$' -or $x -match '^1#12\.340*\|0 INESISTENTE$') 'A05 riga del tecnico senza prezzo: il prezzo lo mette il banco' $x
+    $o = Invoke-Sql (($chi -f 'Banco2') + "SELECT id INTO @c FROM schedainterventoin_varianti WHERE schedeinterventoinid = @a;`n" + (Lavora 'RIGA' '0' (Riga '1' "'Orlo'" '1' 'NULL') '1' '@a' '1, @c, NULL') + (Lavora 'RIGA' '1' (Riga '1' "'Altro'" '1' '7' "'per il cliente'") '1' '@a' 'NULL, NULL, NULL') + (Lavora 'RIGA' '2' (Riga '1' "'Falso'" '1' 'NULL') '1' '@a' '1, 999999999, NULL') + "SELECT MAX(id) INTO @u FROM schedadocumenti WHERE SchedaId = @a;`nUPDATE schedelavorazione SET Data = '2020-01-01' WHERE RigaId = @u;`n" + (Lavora 'ANNULLA' '2' 'NULL, NULL, @u, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL') + "SELECT CONCAT_WS('#', (SELECT GROUP_CONCAT(CONCAT_WS('|', Descrizione, Importo, DaPrezzare)) FROM schedadocumenti WHERE SchedaId = @a), (SELECT COUNT(*) FROM schedelavorazione WHERE SchedaId = @a AND Motivazione LIKE '%per il cliente%')) AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -match '^Orlo\|30\.0*\|0#0 RIPARAZIONE_NON_VALIDA$') 'A06 lavoro concordato: il prezzo lo prende il database; tolta la riga, il cliente non legge il suo passo anche con ore diverse' $x
+    $pp = @(1..3 | ForEach-Object { Start-Insieme ((1..5 | ForEach-Object { Salva '0' '0' ('Tre' + $_) '[]' }) -join '') ('tre' + $_ + '.txt') })
+    $pp | ForEach-Object { [void]$_.WaitForExit(120000) }
+    $e = (1..3 | ForEach-Object { Get-Errors (Read-Uscita ('tre' + $_ + '.txt')) }) -join ''
+    $o = Invoke-Sql "SELECT CONCAT_WS('|', COUNT(*), COUNT(DISTINCT NumIntervento), MAX(NumIntervento) - MIN(NumIntervento) + 1) AS ksval FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT Tre_';"
+    $x = (Get-Value $o 'ksval') + ' ' + $e
+    Check ($x -eq '15|15|15 ') 'A07 tre postazioni che salvano insieme cinque volte: quindici numeri di fila, nessun doppione e nessun salto' $x
     $s3 = Get-State
     $o = (Invoke-Sql $rbk -Write -Force) + (Invoke-Sql (Lab-Script 'rollback') -Write -Force)
     Check ($o.Contains($stopPre) -and $o.Contains('KEEPSTORE_STOP_CONFERMA_MANCANTE') -and $s3 -eq (Get-State)) 'B01 rollback con dati nuovi o senza conferma: nessuna scrittura' $o

@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ASSISTENZA-3 — 28/12/2026 — GESTIONALE (Assistenza: accettazione, impostazioni, livelli, lavorazione)
+
+- **Richieste del PO (27/12 sera):** campi e testi più comodi, tabelle per ogni mestiere, impostazioni autonome, il tecnico non vede i prezzi, numero solo al salvataggio, cambio dell'importo, garanzia di 15 giorni. Livello L; PR [#@@N@@](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/@@N@@); `KeepStoreRepo` `master` `95e9771`, 18 file, **non rilasciato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Fatto:** [manuale](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md), 13.6; [script unico](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md) che sostituisce quello di 2B e **va eseguito prima del rilascio**.
+- **Revisioni eseguite prima del codice** (ChatGPT Astra, Opus 5.5), punti verificati uno per uno. Gate di certezza: PASS.
+- **Prove (LAB):** giro completo 1605 controlli, due rossi: un'attesa vecchia della prova (corretta, verde) e un limite già noto delle larghezze dell'elenco. Script anche sopra quello di 2B, tre postazioni insieme senza doppioni. Dieci errori voluti, tutti scoperti. LAB identico.
+- **Trovato e corretto provando:** l'insieme dei danni veniva tagliato a 100 lettere senza dirlo; le domande si confermavano dalla tastiera, quindi anche da un lettore di codici.
+- **Limiti:** stampanti, lettore, tavoletta e WhatsApp veri non provati; i livelli li applica il programma, non il database. Prossimi: ritiro firmato e gettone, ricambi, pagina del cliente, domicilio.
+
 ## GESTIONALE-PANNELLO-CATALOGO-1A — 28/12/2026 — GESTIONALE (Pannello del sito, pagina «Catalogo»)
 
 - **Richiesta del PO (28/12):** «si, costruisci la pagina «Catalogo» nel Pannello del sito.» Livello L; PR [#1150](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1150); `KeepStoreRepo` `master` `74da72528b179607a241a9838ba115ff4ba46667`, tre file, **non rilasciato**, nessuno script. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).

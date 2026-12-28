@@ -1,6 +1,6 @@
 # Gestione assistenza tecnica - manuale di progetto
 
-**Stato al 27/12/2026: fase 1 e aggiunte 1B in `master` del gestionale, non rilasciate; script del database eseguito su `taikun` dal PO, verifica superata (`ASSISTENZA_DB_VERIFY_OK`, riferito dal PO). Fase 2, passo 1 (banco più semplice): scritto e provato sul LAB, vedi [6.8](#68-banco-più-semplice-passo-1-della-fase-2) e [13.4](#134-banco-più-semplice-2a-che-cosa-cè). Passo 2 (lavorazione in una sola schermata): in `master` `b3a5be5`, non rilasciato, con uno script da eseguire prima, vedi [13.5](#135-lavorazione-in-una-sola-schermata-2b-che-cosa-cè). Passo 3 (domicilio) da fare ([13.3](#133-fase-2-ordine-scelto-dal-po-27122026)).**
+**Stato al 27/12/2026: fase 1 e aggiunte 1B in `master` del gestionale, non rilasciate; script del database eseguito su `taikun` dal PO, verifica superata (`ASSISTENZA_DB_VERIFY_OK`, riferito dal PO). Fase 2, passo 1 (banco più semplice): scritto e provato sul LAB, vedi [6.8](#68-banco-più-semplice-passo-1-della-fase-2) e [13.4](#134-banco-più-semplice-2a-che-cosa-cè). Passo 2 (lavorazione in una sola schermata): [13.5](#135-lavorazione-in-una-sola-schermata-2b-che-cosa-cè). Richieste del PO del 27/12 sera (livelli, impostazioni, cambio importo, garanzia di 15 giorni): in `master` `95e9771`, non rilasciate, con uno script unico da eseguire prima, vedi 13.6. Passo 3 (domicilio) da fare ([13.3](#133-fase-2-ordine-scelto-dal-po-27122026)).**
 
 Mandato del PO (26/12/2026): «creare un manuale dove voglio prima progettare tutto e poi partire con il codice». La funzione esiste nel gestionale ma non è mai stata usata né provata; i dati presenti sono di prova.
 
@@ -648,6 +648,35 @@ Scritto il 27/12/2026, gestionale `master` `b3a5be5`, **non rilasciato**. Prima 
 
 **Limiti.** Se si alza la cifra accettata dopo la firma, il modulo ristampato mostra la cifra nuova accanto alla firma vecchia: nella storia restano cifra di prima, ora e operatore. Non provati: lettore vero, WhatsApp vero, uso al banco. Dal magazzino si prende un articolo alla volta.
 
+### 13.6 Richieste del PO dopo averla vista (3A): che cosa c'è
+
+In `master` `95e9771` (28/12/2026), **non rilasciato**. Prima del rilascio serve lo [script unico dell'assistenza](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md), che sostituisce quello della sola lavorazione e vale anche dove quello fosse già stato eseguito.
+
+| Parte | Che cosa fa | Dove |
+| --- | --- | --- |
+| Accettazione in due schede | «Cliente, oggetto e prezzo» ha quello che serve sempre; «Danni, cose lasciate e garanzia» si completa quando si vuole. Testi più grandi, riassunto sempre visibile | `frmAccettazione` |
+| Cliente | due telefoni scritti a gruppi, una nota di una riga; il cliente si ritrova da tutti e due i numeri; se il numero è di un altro nome si propone, non si sovrascrive | |
+| Che cosa non va | tre righe, 500 lettere, Invio va a capo | |
+| Riparazioni e prezzi | si sceglie o si scrive al momento, col prezzo battuto nella riga; «Tienila nel listino» la conserva per le volte dopo. Il prezzo detto al cliente non cambia se poi cambia il listino | |
+| Altro danno, Altra cosa, Chiede anche | tre righe; le prime due fino a 100 lettere per voce, 500 in tutto | |
+| Numero | nasce al salvataggio, dentro il database: con più postazioni insieme nessun doppione e nessun buco | `AssistenzaSalva` |
+| Tabelle e prezzi | si parte dall'oggetto (computer, abito, scarpa): sotto ci sono solo le sue riparazioni, i suoi modelli, i suoi danni e le sue cose lasciate | `frmListinoRiparazioni` |
+| Impostazioni | tre schede: stampe e firma; messaggi (WhatsApp ed e-mail del negozio, testo) e condizioni; operatori, garanzia e prossimo numero | `frmImpostazioniAssistenza` |
+| Livelli | Tecnico (nessun importo, né in elenco né in lavorazione né nella storia), Banco (tutto), Amministratore (tutto e le impostazioni). Senza scelta vale Banco | `AssistenzaImpostazioni` |
+| Riga del tecnico | entra senza prezzo, «da valorizzare»: il prezzo lo mette il banco | `frmLavorazione` |
+| Cambio importo | tasto «Importo»: nuovo totale, motivo (ricambio, manodopera, richiesto dal cliente, altro) e come ha detto sì; resta nella storia con prima e dopo | `frmLavorazione` |
+| Garanzia | 15 giorni dalla consegna per tutti, modificabili nelle impostazioni e al banco; se la riparazione ha i suoi giorni in «Tabelle e prezzi» valgono quelli. Le riparazioni già registrate non cambiano | |
+
+**Da sapere.** Le domande non rispondono alla tastiera: un lettore di codici non può confermare da solo. Le tabelle valgono per tutte le aziende dello stesso database. Rinominare una riparazione cambia il nome anche dove è già stata usata. I livelli li applica il programma, non il database: chi entrasse nel database vedrebbe i prezzi. WhatsApp parte dal numero collegato sul PC; quello delle impostazioni è scritto nel messaggio.
+
+**Prove.** LAB: giro completo di 1605 controlli, due rossi: un'attesa della prova rimasta alla misura vecchia (corretta e rilanciata, verde) e un limite già noto dell'elenco (sotto). Script provato da zero e partendo da quello del 27/12, con tre postazioni che salvano insieme cinque volte: quindici numeri di fila. Dieci errori messi apposta, tutti scoperti. LAB identico alla fine.
+
+**Limiti.** Nell'elenco, se si nascondono colonne a mano, le larghezze non si ridistribuiscono bene (difetto di prima). Non provati: stampanti, lettore, tavoletta e secondo schermo veri, WhatsApp e posta veri. I giorni di garanzia sono quelli del lavoro: il testo per i consumatori va visto dal consulente.
+
+### 13.7 Ordine aggiornato (27/12/2026)
+
+Ritiro firmato dal cliente, ricambi col loro documento, gettone dei tecnici, pagina del cliente con QR e link, interventi a domicilio.
+
 ## 14. Decisioni del PO
 
 Risposte del PO del 26/12/2026: sono le regole del progetto.
@@ -659,7 +688,7 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 3 | Calcolo del gettone | fisso per tipo di riparazione, modificabile a mano secondo lavoro e tempo |
 | 4 | Quando matura | riparazione consegnata e pagata |
 | 5 | Rientro in garanzia | si valuta caso per caso |
-| 6 | Garanzia | 30, 60 o 90 giorni, modificabili per tipo; testi già pronti del PO |
+| 6 | Garanzia | sostituita dalla 39 (prima: 30, 60 o 90 giorni per tipo); testi già pronti del PO |
 | 7 | Diagnosi | gratuita: prezzo indicativo confermato al banco, si ripara fino a quell'importo, se si supera si avvisa prima; se il cliente non accetta non paga |
 | 8 | Avvisi | e-mail automatica e WhatsApp con un clic |
 | 9 | Firma | tavoletta, schermo o telefono del cliente col QR; la schermata esistente è da provare bene |
@@ -682,6 +711,17 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 26 | Interventi a domicilio (27/12/2026) | sì, nello stesso programma: tariffario a tempo, ricambi e spese varie |
 | 27 | Ordine della fase 2 (27/12/2026) | ordine A: banco, lavorazione, domicilio (13.3) |
 | 28 | Semplicità (27/12/2026) | schermate e percorso semplici e intuitivi, niente di macchinoso |
+| 29 | Ritiro (27/12/2026) | il cliente firma il ritiro e dichiara di aver controllato che tutto funzioni |
+| 30 | Documento dei ricambi (27/12/2026) | tipo di documento dedicato e cliente generico, scelti nelle impostazioni dell'assistenza |
+| 31 | Livelli (27/12/2026) | il tecnico non vede i prezzi: solo sblocco, cliente e recapiti, oggetto, seriale, problema e passi |
+| 32 | Tabelle (27/12/2026) | tutto parametrizzabile, per qualunque mestiere |
+| 33 | Numero (27/12/2026) | si assegna solo al salvataggio, anche con tre postazioni insieme |
+| 34 | Gettone (27/12/2026) | fisso o percentuale, a ogni chiusura, solo l'amministratore |
+| 35 | Cambio dell'importo (27/12/2026) | gestito in lavorazione, con motivo e consenso |
+| 36 | Domicilio (27/12/2026) | chiamata fissa più scatti di 30 minuti |
+| 37 | WhatsApp (27/12/2026) | il numero si imposta nel programma |
+| 38 | Pagina del cliente (27/12/2026) | QR e link da inviare; visibile 90 giorni, modificabili nelle impostazioni |
+| 39 | Garanzia (27/12/2026) | 15 giorni per tutti, modificabile, dalla consegna |
 
 **Ancora aperto:**
 

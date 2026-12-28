@@ -1,8 +1,8 @@
-# Assistenza tecnica: script della lavorazione (GESTIONALE-ASSISTENZA-2B)
+# Assistenza tecnica: script dell'accettazione e della lavorazione (GESTIONALE-ASSISTENZA-3)
 
-Passo 2 della fase 2 dell'[assistenza tecnica](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md): lavori, ricambi e spese in un solo elenco. Si esegue **dopo** gli [script della fase 1](ASSISTENZA_DB_SCRIPTS.md), una volta sola, prima del rilascio del gestionale con la schermata nuova. Le maschere di oggi continuano a funzionare.
+[Assistenza tecnica](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md): accettazione, numero assegnato al salvataggio, prezzi scritti al momento, lavori, ricambi e spese in un solo elenco, cambio dell'importo. Si esegue **dopo** gli [script della fase 1](ASSISTENZA_DB_SCRIPTS.md), una volta sola, prima del rilascio del gestionale con la schermata nuova. Le maschere di oggi continuano a funzionare.
 
-**Stato:** provato sul LAB con `Tools/Test-AssistenzaLavoraDb.ps1`. **Da eseguire** su `taikun`.
+**Stato:** provato sul LAB con `Tools/Test-AssistenzaLavoraDb.ps1`. **Da eseguire** su `taikun`. Aggiornato il 28/12/2026: sostituisce la versione del 27/12 e si esegue per intero anche dove quella fosse già stata eseguita. Serve al gestionale da `95e9771` in poi.
 
 ## 1. Come si esegue
 
@@ -24,17 +24,27 @@ Il **rollback** rimette tutto com'era, ma si rifiuta se la lavorazione nuova e g
 | `schedadocumenti` | `OperatoriId` | `int` | `0` | no | Chi l ha scritta. |
 | `schedelavorazione` | `NotaInterna` | `varchar(255)` | `NULL` | si | Nota per il laboratorio: non va nel riepilogo per il cliente (quella per il cliente resta in Motivazione). |
 | `schedeinterventoin` | `Collaudo` | `text` | `NULL` | si | Esito dei controlli fatti prima di segnare pronta. |
+| `schedadocumenti` | `DaPrezzare` | `tinyint` | `0` | no | 1 = riga scritta dal tecnico senza prezzo: lo mette il banco. |
+| `schedelavorazione` | `RigaId` | `int` | `NULL` | si | La riga di schedadocumenti scritta con questo passo. |
+| `schedelavorazione` | `ImportoPrima` | `decimal(12,2)` | `NULL` | si | Cifra pattuita prima del cambio. |
+| `schedelavorazione` | `ImportoDopo` | `decimal(12,2)` | `NULL` | si | Cifra pattuita dopo il cambio; il motivo sta in NotaInterna. |
+| `schedelavorazione` | `ModoConsenso` | `tinyint` | `NULL` | si | Come ha detto si il cliente: 1 al banco, 2 telefono, 3 messaggio. |
+| `schedeinterventoin` | `TelefonoNorm` | `varchar(20)` | `NULL` | si | Altro telefono con le sole cifre, per ritrovare il cliente. |
 
 In `schedadocumenti` le righe nuove (`Tipo` maggiore di 0) hanno in `Importo` il **totale della riga, IVA compresa**, arrotondato al centesimo. `schedatipobenevoci.Gruppo` ha due valori in piu: 3 controllo del collaudo, 4 frase pronta.
 
-## 3. La routine
+`Difetto`, `StatoUsura` (danni) e `Accessori` di `schedeinterventoin` passano da `varchar(100)` a `varchar(500)`; indice nuovo `idx_AziendaTelefonoNorm`.
 
-`AssistenzaLavora` scrive un gesto alla volta: `RIGA` (lavoro, ricambio, spesa), `ANNULLA` (toglie solo l'ultima riga nuova; quello che il cliente avrebbe letto diventa nota interna), `STATO` (in lavorazione, attesa ricambi, pronta, attesa cliente, rifiutata; con `parImporto` registra l'importo accettato dal cliente). Blocca la riparazione, controlla azienda e versione, rifiuta quelle consegnate, aggiunge il passo con operatore e ora e rende la versione nuova. Va chiamata fuori da una transazione.
+## 3. Le routine
 
-## 20261227_ASSISTENZA_DB_2B_preflight.sql
+`AssistenzaSalva` accetta anche riparazioni scritte al banco (`VarianteId` 0, `Nome`, `Tieni`): le crea nello stesso oggetto, spente se `Tieni` manca. Dopo il primo passo di lavoro rifiuta un importo o un accordo diverso (`IMPORTO_GIA_PATTUITO`). `Newschedeinterventoin` e `Modschedeinterventoin` cambiano solo per difetto, danni e cose lasciate da 500 lettere e `TelefonoNorm`.
+
+`AssistenzaLavora` scrive un gesto alla volta: `IMPORTO` (nuova cifra pattuita, col motivo e il modo del consenso), `PREZZO` (il banco mette il prezzo a una riga del tecnico), `RIGA` (lavoro, ricambio, spesa), `ANNULLA` (toglie solo l'ultima riga nuova; quello che il cliente avrebbe letto diventa nota interna), `STATO` (in lavorazione, attesa ricambi, pronta, attesa cliente, rifiutata; con `parImporto` registra l'importo accettato dal cliente). Blocca la riparazione, controlla azienda e versione, rifiuta quelle consegnate, aggiunge il passo con operatore e ora e rende la versione nuova. Va chiamata fuori da una transazione.
+
+## 20261227_ASSISTENZA_DB_3_preflight.sql
 
 ```sql
--- GESTIONALE-ASSISTENZA-2B (preflight, SOLA LETTURA). Esito atteso: ASSISTENZA_LAVORA_PREFLIGHT_OK. Con STOP fermarsi e mandare a Claude quello che si vede.
+-- GESTIONALE-ASSISTENZA-3 (preflight, SOLA LETTURA). Esito atteso: ASSISTENZA_LAVORA_PREFLIGHT_OK. Con STOP fermarsi e mandare a Claude quello che si vede.
 
 -- PARAMETRI: database e account con cui si esegue (solo taikun, solo ks_taikun, mai ADMINROOT).
 -- Se utente o database sono diversi (confronto esatto) si ferma.
@@ -52,20 +62,23 @@ SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''',
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
-SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1, 'ASSISTENZA_LAVORA_PREFLIGHT_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, @ks_prima AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_rn AS RoutineNuova;
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1, 'ASSISTENZA_LAVORA_PREFLIGHT_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, IF(@ks_prima = 3, 1, 0) AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_dl AS LunghezzaTesti, @ks_ix AS IndiceTelefono, @ks_rn AS RoutineLavora, @ks_rl AS RoutineAllargate;
 ```
 
-## 20261227_ASSISTENZA_DB_2B_forward.sql
+## 20261227_ASSISTENZA_DB_3_forward.sql
 
 ```sql
--- GESTIONALE-ASSISTENZA-2B (forward): sette colonne nuove. Ripetibile. Esito atteso: ASSISTENZA_LAVORA_FORWARD_OK.
+-- GESTIONALE-ASSISTENZA-3 (forward): tredici colonne nuove, il difetto passa da 100 a 500 lettere, un indice. Vale anche se era gia stato eseguito lo script 2B del 27/12. Ripetibile. Esito atteso: ASSISTENZA_LAVORA_FORWARD_OK.
 
 -- PARAMETRI: database e account con cui si esegue (solo taikun, solo ks_taikun, mai ADMINROOT).
 -- Se utente o database sono diversi (confronto esatto) mette la sessione in SOLA LETTURA e poi si ferma.
@@ -84,13 +97,16 @@ SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''',
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
 SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1, 'SET SESSION TRANSACTION READ WRITE', 'SET SESSION TRANSACTION READ ONLY');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
@@ -127,25 +143,64 @@ SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atte
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, IF(SUBSTRING(@ks_c, 8, 1) = 0, 'ALTER TABLE schedadocumenti ADD COLUMN DaPrezzare tinyint NOT NULL DEFAULT 0', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, IF(SUBSTRING(@ks_c, 9, 1) = 0, 'ALTER TABLE schedelavorazione ADD COLUMN RigaId int NULL DEFAULT NULL', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, IF(SUBSTRING(@ks_c, 10, 1) = 0, 'ALTER TABLE schedelavorazione ADD COLUMN ImportoPrima decimal(12,2) NULL DEFAULT NULL', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, IF(SUBSTRING(@ks_c, 11, 1) = 0, 'ALTER TABLE schedelavorazione ADD COLUMN ImportoDopo decimal(12,2) NULL DEFAULT NULL', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, IF(SUBSTRING(@ks_c, 12, 1) = 0, 'ALTER TABLE schedelavorazione ADD COLUMN ModoConsenso tinyint NULL DEFAULT NULL', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, IF(SUBSTRING(@ks_c, 13, 1) = 0, 'ALTER TABLE schedeinterventoin ADD COLUMN TelefonoNorm varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1 AND @ks_dl = 100, 'ALTER TABLE schedeinterventoin MODIFY COLUMN Difetto varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL, MODIFY COLUMN StatoUsura varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL, MODIFY COLUMN Accessori varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL', 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1 AND @ks_ix = 0, 'ALTER TABLE schedeinterventoin ADD KEY idx_AziendaTelefonoNorm (AziendeId, TelefonoNorm)', 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1, 'UPDATE schedeinterventoin SET TelefonoNorm = NULLIF(REGEXP_REPLACE(COALESCE(Telefono, ''''), ''[^0-9]'', ''''), '''') WHERE TelefonoNorm IS NULL AND COALESCE(Telefono, '''') <> ''''', 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
 SET SESSION group_concat_max_len = 1000000;
 SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
-SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_g = '1111111', 'ASSISTENZA_LAVORA_FORWARD_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, @ks_prima AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_rn AS RoutineNuova;
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_g = '1111111111111' AND @ks_dl = 500 AND @ks_ix = 1, 'ASSISTENZA_LAVORA_FORWARD_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, IF(@ks_prima = 3, 1, 0) AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_dl AS LunghezzaTesti, @ks_ix AS IndiceTelefono, @ks_rn AS RoutineLavora, @ks_rl AS RoutineAllargate;
 ```
 
-## 20261227_ASSISTENZA_DB_2B_routine.sql
+## 20261227_ASSISTENZA_DB_3_routine.sql
 
 ```sql
--- GESTIONALE-ASSISTENZA-2B (routine): crea AssistenzaLavora. Da eseguire DOPO il forward, con Halt on error attivo. Ripetibile. Esito atteso: ASSISTENZA_LAVORA_ROUTINE_OK.
+-- GESTIONALE-ASSISTENZA-3 (routine): crea AssistenzaLavora e aggiorna AssistenzaSalva, Newschedeinterventoin e Modschedeinterventoin. Da eseguire DOPO il forward, con Halt on error attivo. Ripetibile. Esito atteso: ASSISTENZA_LAVORA_ROUTINE_OK.
 
 -- PARAMETRI: database e account con cui si esegue (solo taikun, solo ks_taikun, mai ADMINROOT).
 -- Se utente o database sono diversi (confronto esatto) mette la sessione in SOLA LETTURA e poi si ferma.
@@ -164,18 +219,21 @@ SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''',
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
-SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_g = '1111111', 'SET SESSION TRANSACTION READ WRITE', 'SET SESSION TRANSACTION READ ONLY');
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_g = '1111111111111' AND @ks_dl = 500 AND @ks_ix = 1, 'SET SESSION TRANSACTION READ WRITE', 'SET SESSION TRANSACTION READ ONLY');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
-SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1 AND @ks_g = '1111111', 'SELECT ''PRECONDIZIONI_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_PRECONDIZIONI_NON_SODDISFATTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), IF(@ks_pre = 1 AND @ks_g = '1111111111111' AND @ks_dl = 500 AND @ks_ix = 1, 'SELECT ''PRECONDIZIONI_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_PRECONDIZIONI_NON_SODDISFATTE'), 'SELECT * FROM information_schema.KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
@@ -183,7 +241,7 @@ SET @ks_sql_mode_prima = @@SESSION.sql_mode;
 SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_AUTO_VALUE_ON_ZERO';
 DROP PROCEDURE IF EXISTS AssistenzaLavora;
 DELIMITER $$
-CREATE PROCEDURE AssistenzaLavora(IN parSchedaId int, IN parVersione int, IN parAziendeId int, IN parOperatoriId int, IN parAzione varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parStato int, IN parTipo int, IN parRigaId int, IN parArticoliId int, IN parDescrizione varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parQnt decimal(12,3), IN parPrezzo decimal(12,2), IN parCostoInterno decimal(10,2), IN parMinuti int, IN parNotaCliente varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parNotaInterna varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parImporto decimal(12,2), IN parCollaudo text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, OUT parRetVal int)
+CREATE PROCEDURE AssistenzaLavora(IN parSchedaId int, IN parVersione int, IN parAziendeId int, IN parOperatoriId int, IN parAzione varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parStato int, IN parTipo int, IN parRigaId int, IN parArticoliId int, IN parDescrizione varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parQnt decimal(12,3), IN parPrezzo decimal(12,2), IN parCostoInterno decimal(10,2), IN parMinuti int, IN parNotaCliente varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parNotaInterna varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parImporto decimal(12,2), IN parCollaudo text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parDaPrezzare int, IN parConcordataId int, IN parModoConsenso int, OUT parRetVal int)
 BEGIN
   DECLARE vTrn INT DEFAULT 0;
   DECLARE vAttesa INT DEFAULT 50;
@@ -199,6 +257,11 @@ BEGIN
   DECLARE vQuando DATETIME DEFAULT NULL;
   DECLARE vScritta DATETIME DEFAULT NULL;
   DECLARE vPasso INT DEFAULT NULL;
+  DECLARE vPrezzo DECIMAL(12,2) DEFAULT NULL;
+  DECLARE vDaPrezzare INT DEFAULT 0;
+  DECLARE vRigaNuova INT DEFAULT NULL;
+  DECLARE vPrimaDi DECIMAL(12,2) DEFAULT NULL;
+  DECLARE vDopo DECIMAL(12,2) DEFAULT NULL;
   DECLARE vTesto VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL;
   DECLARE vCliente VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL;
   DECLARE vInterna VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL;
@@ -215,7 +278,7 @@ BEGIN
   SET vTesto = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parDescrizione USING latin1) USING utf8mb4), '')), '');
   SET vCliente = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parNotaCliente USING latin1) USING utf8mb4), '')), '');
   SET vInterna = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parNotaInterna USING latin1) USING utf8mb4), '')), '');
-  IF parAzione IS NULL OR parAzione NOT IN ('RIGA', 'ANNULLA', 'STATO') THEN
+  IF parAzione IS NULL OR parAzione NOT IN ('RIGA', 'ANNULLA', 'STATO', 'IMPORTO', 'PREZZO') THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_AZIONE_NON_VALIDA';
   END IF;
   IF parAzione = 'RIGA' AND (parTipo IS NULL OR parTipo NOT IN (1, 2, 3)) THEN
@@ -232,6 +295,15 @@ BEGIN
   END IF;
   IF parAzione = 'STATO' AND (parStato IS NULL OR parStato NOT IN (1, 2, 3, 4, 5) OR (parImporto IS NOT NULL AND parStato <> 1)) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_AZIONE_NON_VALIDA';
+  END IF;
+  IF parAzione = 'IMPORTO' AND parImporto IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_IMPORTO_NON_VALIDO';
+  END IF;
+  IF parAzione = 'IMPORTO' AND vInterna IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_IL_MOTIVO';
+  END IF;
+  IF parAzione = 'PREZZO' AND parPrezzo IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_IMPORTO_NON_VALIDO';
   END IF;
   SET SESSION innodb_lock_wait_timeout = 5;
   SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
@@ -253,8 +325,18 @@ BEGIN
   SELECT GREATEST(NOW(), COALESCE(MAX(l.Data), NOW())) INTO vQuando FROM schedelavorazione l WHERE l.SchedaId = parSchedaId;
   SET vStato = COALESCE((SELECT l.StatoInterventoId FROM schedelavorazione l WHERE l.SchedaId = parSchedaId ORDER BY DATE_FORMAT(l.Data, '%Y%m%d%H%i') DESC, l.id DESC LIMIT 1), -1);
   IF parAzione = 'RIGA' THEN
-    INSERT INTO schedadocumenti (SchedaId, ArticoliId, Descrizione, Qnt, Importo, Tipo, CostoInterno, Minuti, Data, OperatoriId)
-    VALUES (parSchedaId, IF(COALESCE(parArticoliId, 0) > 0, parArticoliId, -1), vTesto, parQnt, ROUND(parQnt * COALESCE(parPrezzo, 0), 2), parTipo, parCostoInterno, parMinuti, vQuando, COALESCE(parOperatoriId, 0));
+    SET vPrezzo = parPrezzo;
+    SET vDaPrezzare = IF(COALESCE(parDaPrezzare, 0) <> 0 AND parPrezzo IS NULL, 1, 0);
+    IF COALESCE(parConcordataId, 0) > 0 THEN
+      SELECT COUNT(*), MAX(r.PrezzoManualeIvato) INTO vE, vPrezzo FROM schedainterventoin_varianti r WHERE r.id = parConcordataId AND r.schedeinterventoinid = parSchedaId;
+      IF vE = 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_RIPARAZIONE_NON_VALIDA';
+      END IF;
+      SET vDaPrezzare = IF(vPrezzo IS NULL, 1, 0);
+    END IF;
+    INSERT INTO schedadocumenti (SchedaId, ArticoliId, Descrizione, Qnt, Importo, Tipo, CostoInterno, Minuti, Data, OperatoriId, DaPrezzare)
+    VALUES (parSchedaId, IF(COALESCE(parArticoliId, 0) > 0, parArticoliId, -1), vTesto, parQnt, ROUND(parQnt * COALESCE(vPrezzo, 0), 2), parTipo, parCostoInterno, parMinuti, vQuando, COALESCE(parOperatoriId, 0), vDaPrezzare);
+    SET vRigaNuova = LAST_INSERT_ID();
     SET vNuovo = IF(vStato IN (4, 5), vStato, 1);
     IF parTipo = 1 AND vCliente IS NULL THEN
       SET vCliente = LEFT(vTesto, 150);
@@ -266,11 +348,29 @@ BEGIN
     END IF;
     SELECT d.Descrizione, d.Data INTO vTesto, vScritta FROM schedadocumenti d WHERE d.id = vRiga;
     DELETE FROM schedadocumenti WHERE id = vRiga AND SchedaId = parSchedaId;
-    SELECT MAX(l.id) INTO vPasso FROM schedelavorazione l WHERE l.SchedaId = parSchedaId AND l.Data = vScritta AND l.Motivazione IS NOT NULL;
+    SELECT MAX(l.id) INTO vPasso FROM schedelavorazione l WHERE l.SchedaId = parSchedaId AND l.RigaId = vRiga;
+    IF vPasso IS NULL THEN
+      SELECT MAX(l.id) INTO vPasso FROM schedelavorazione l WHERE l.SchedaId = parSchedaId AND l.RigaId IS NULL AND l.Data = vScritta AND l.Motivazione IS NOT NULL;
+    END IF;
     UPDATE schedelavorazione SET NotaInterna = LEFT(CONCAT_WS(' / ', NotaInterna, Motivazione), 255), Motivazione = NULL WHERE id = vPasso;
     SET vNuovo = vStato;
     SET vCliente = NULL;
     SET vInterna = LEFT(CONCAT('Tolto: ', COALESCE(vTesto, '')), 255);
+  ELSEIF parAzione = 'PREZZO' THEN
+    SELECT COUNT(*), MAX(d.Descrizione) INTO vE, vTesto FROM schedadocumenti d WHERE d.id = parRigaId AND d.SchedaId = parSchedaId AND d.Tipo > 0;
+    IF vE = 0 THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_INESISTENTE';
+    END IF;
+    UPDATE schedadocumenti SET Importo = ROUND(Qnt * parPrezzo, 2), DaPrezzare = 0 WHERE id = parRigaId AND SchedaId = parSchedaId;
+    SET vNuovo = vStato;
+    SET vCliente = NULL;
+    SET vInterna = LEFT(CONCAT('Prezzo messo: ', COALESCE(vTesto, '')), 255);
+  ELSEIF parAzione = 'IMPORTO' THEN
+    SET vPrimaDi = COALESCE(vPrima, 0);
+    SET vDopo = parImporto;
+    UPDATE schedeinterventoin SET MaxSpesa = parImporto, TipoAccordo = IF(vAccordo = 2, 2, 1), Garanzia = IF(vAccordo = 4, 0, Garanzia) WHERE id = parSchedaId;
+    SET vNuovo = vStato;
+    SET vInterna = LEFT(CONCAT('Importo cambiato: ', vInterna), 255);
   ELSE
     IF parStato = 3 AND NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parCollaudo USING latin1) USING utf8mb4), '')), '') IS NULL AND EXISTS (SELECT 1 FROM schedatipobenevoci c WHERE c.TipoBeneId = vTipoBene AND c.Gruppo = 3 AND c.Abilitato <> 0) THEN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_IL_COLLAUDO';
@@ -281,16 +381,277 @@ BEGIN
     END IF;
     IF parImporto IS NOT NULL THEN
       UPDATE schedeinterventoin SET MaxSpesa = parImporto, TipoAccordo = IF(vAccordo = 2, 2, 1), Garanzia = IF(vAccordo = 4, 0, Garanzia) WHERE id = parSchedaId;
-      SET vInterna = LEFT(CONCAT_WS(' ', CONCAT('Il cliente accetta ', REPLACE(FORMAT(parImporto, 2, 'it_IT'), '.', ''), ' (prima ', REPLACE(FORMAT(COALESCE(vPrima, 0), 2, 'it_IT'), '.', ''), ').'), vInterna), 255);
+      SET vPrimaDi = COALESCE(vPrima, 0);
+      SET vDopo = parImporto;
+      SET vInterna = LEFT(CONCAT_WS(' ', 'Il cliente accetta la nuova cifra.', vInterna), 255);
     END IF;
   END IF;
-  INSERT INTO schedelavorazione (SchedaId, StatoInterventoId, Data, OperatoriId, InSede, Motivazione, Costo, NotaInterna)
-  VALUES (parSchedaId, vNuovo, vQuando, COALESCE(parOperatoriId, 0), 1, vCliente, 0, vInterna);
+  INSERT INTO schedelavorazione (SchedaId, StatoInterventoId, Data, OperatoriId, InSede, Motivazione, Costo, NotaInterna, RigaId, ImportoPrima, ImportoDopo, ModoConsenso)
+  VALUES (parSchedaId, vNuovo, vQuando, COALESCE(parOperatoriId, 0), 1, vCliente, 0, vInterna, vRigaNuova, vPrimaDi, vDopo, IF(vDopo IS NULL, NULL, parModoConsenso));
   UPDATE schedeinterventoin SET Versione = vVersione + 1 WHERE id = parSchedaId;
   COMMIT;
   SET vTrn = 0;
   SET SESSION innodb_lock_wait_timeout = vAttesa;
   SET parRetVal = vVersione + 1;
+END$$
+DELIMITER ;
+DROP PROCEDURE IF EXISTS AssistenzaSalva;
+DELIMITER $$
+CREATE PROCEDURE AssistenzaSalva(IN parId int, IN parVersione int, IN parAziendeId int, IN parOperatoriId int, IN parUtentiId int, IN parNominativo varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parCellulare varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parTelefono varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parEmail varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parTipoBeneId int, IN parMarca int, IN parModelliId int, IN parArticolo varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parSeriale1 varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parDifetto varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parStatoUsura varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parAccessori varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parRichieste varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parInfoNote varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parTipoAccordo int, IN parMaxSpesa decimal(12,2), IN parAcconto decimal(12,2), IN parDataPrevista date, IN parGaranzia int, IN parGiorniGaranzia int, IN parDaCompletare int, IN parConsensoOfferte int, IN parPezzi longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parRiparazioni longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parRichiesta char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parSbloccoTipo int, IN parSblocco varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, OUT parRetVal int)
+BEGIN
+  DECLARE vId INT DEFAULT NULL;
+  DECLARE vTrn INT DEFAULT 0;
+  DECLARE vAttesa INT DEFAULT 50;
+  DECLARE vNumero INT DEFAULT 0;
+  DECLARE vAnno INT DEFAULT 0;
+  DECLARE vGiro INT DEFAULT 0;
+  DECLARE vDoppio INT DEFAULT 0;
+  DECLARE vRipetuta INT DEFAULT 0;
+  DECLARE vVersione INT DEFAULT NULL;
+  DECLARE vAzienda INT DEFAULT NULL;
+  DECLARE vNome VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL;
+  DECLARE vIva DECIMAL(15,3) DEFAULT 0;
+  DECLARE vE INT DEFAULT 0;
+  DECLARE vN INT DEFAULT 0;
+  DECLARE vPezzi JSON DEFAULT NULL;
+  DECLARE vRip JSON DEFAULT NULL;
+  DECLARE vSoglia INT DEFAULT 0;
+  DECLARE vSpesa DECIMAL(15,2) DEFAULT 0;
+  DECLARE vAccordo INT DEFAULT 0;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    IF vTrn = 1 THEN
+      ROLLBACK;
+    END IF;
+    SET SESSION innodb_lock_wait_timeout = vAttesa;
+    RESIGNAL;
+  END;
+  SET parRetVal = 0;
+  SET vAttesa = @@SESSION.innodb_lock_wait_timeout;
+  IF parAziendeId IS NULL OR NOT EXISTS (SELECT 1 FROM aziende a WHERE a.id = parAziendeId) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_AZIENDA_NON_VALIDA';
+  END IF;
+  IF TRIM(COALESCE(parNominativo, '')) = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_IL_NOME';
+  END IF;
+  IF NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parCellulare USING latin1) USING utf8mb4), '')), '') IS NULL AND NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parTelefono USING latin1) USING utf8mb4), '')), '') IS NULL AND NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parEmail USING latin1) USING utf8mb4), '')), '') IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_UN_RECAPITO';
+  END IF;
+  IF parTipoBeneId IS NULL OR NOT EXISTS (SELECT 1 FROM schedatipobene b WHERE b.id = parTipoBeneId) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_TIPO_NON_VALIDO';
+  END IF;
+  IF parTipoAccordo IS NULL OR parTipoAccordo NOT IN (1, 2, 3, 4) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_ACCORDO_NON_VALIDO';
+  END IF;
+  IF COALESCE(parMaxSpesa, 0) < 0 OR COALESCE(parAcconto, 0) < 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_IMPORTO_NON_VALIDO';
+  END IF;
+  IF COALESCE(parId, 0) = 0 AND (parRichiesta IS NULL OR CHAR_LENGTH(parRichiesta) <> 36) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_RICHIESTA_NON_VALIDA';
+  END IF;
+  IF parSbloccoTipo IS NOT NULL AND (parSbloccoTipo NOT IN (0, 1, 2) OR (parSbloccoTipo IN (1, 2) AND TRIM(COALESCE(parSblocco, '')) = '')) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_SBLOCCO_NON_VALIDO';
+  END IF;
+  IF COALESCE(JSON_VALID(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parPezzi USING latin1) USING utf8mb4), '')), ''), '[]')), 0) = 0 OR COALESCE(JSON_VALID(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRiparazioni USING latin1) USING utf8mb4), '')), ''), '[]')), 0) = 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_ELENCHI_NON_VALIDI';
+  END IF;
+  SET vPezzi = CAST(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parPezzi USING latin1) USING utf8mb4), '')), ''), '[]') AS JSON);
+  SET vRip = CAST(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRiparazioni USING latin1) USING utf8mb4), '')), ''), '[]') AS JSON);
+  IF JSON_TYPE(vPezzi) <> 'ARRAY' OR JSON_TYPE(vRip) <> 'ARRAY' OR JSON_LENGTH(vPezzi) > 20 OR JSON_LENGTH(vRip) > 30 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_ELENCHI_NON_VALIDI';
+  END IF;
+  SELECT COALESCE(SUM(IF(TRIM(COALESCE(j.Descrizione, '')) = '', 1, 0)), 0) INTO vE FROM JSON_TABLE(vPezzi, '$[*]' COLUMNS (Riga FOR ORDINALITY, Descrizione VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Descrizione' NULL ON EMPTY NULL ON ERROR)) j;
+  IF vE > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_PEZZO_SENZA_NOME';
+  END IF;
+  SELECT COUNT(*), COUNT(DISTINCT IF(COALESCE(j.VarianteId, 0) > 0, CONCAT('#', j.VarianteId), LEFT(TRIM(j.Nome), 50))), COALESCE(SUM(IF((COALESCE(j.VarianteId, 0) > 0 AND v.id IS NULL) OR (COALESCE(j.VarianteId, 0) <= 0 AND TRIM(COALESCE(j.Nome, '')) = '') OR COALESCE(j.Prezzo, 0) < 0, 1, 0)), 0) INTO vN, vGiro, vE FROM JSON_TABLE(vRip, '$[*]' COLUMNS (Riga FOR ORDINALITY, VarianteId INT PATH '$.VarianteId' NULL ON EMPTY NULL ON ERROR, Prezzo DECIMAL(12,2) PATH '$.Prezzo' NULL ON EMPTY NULL ON ERROR, Nome VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Nome' NULL ON EMPTY NULL ON ERROR, Tieni INT PATH '$.Tieni' NULL ON EMPTY NULL ON ERROR)) j LEFT JOIN schedatipobenevariante v ON v.id = j.VarianteId AND v.schedatipobeneid = parTipoBeneId;
+  IF vE > 0 OR vN <> vGiro THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_RIPARAZIONE_NON_VALIDA';
+  END IF;
+  IF vN = 0 AND NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parDifetto USING latin1) USING utf8mb4), '')), '') IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_IL_DIFETTO';
+  END IF;
+  SET vGiro = 0;
+  SET SESSION innodb_lock_wait_timeout = 5;
+  SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+  START TRANSACTION;
+  SET vTrn = 1;
+  SELECT COALESCE(MAX(i.Valore), 0) INTO vIva FROM iva i WHERE i.id IN (SELECT d.IvaVId FROM ivadefault d WHERE CURDATE() BETWEEN d.Dal AND d.Al);
+  IF vN > 0 AND vIva <= 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_IVA_NON_TROVATA';
+  END IF;
+  IF COALESCE(parId, 0) = 0 THEN
+    SET vAnno = YEAR(CURDATE());
+    giri: LOOP
+      SELECT MAX(s.id), MAX(s.AziendeId), MAX(s.Nominativo) INTO vId, vAzienda, vNome FROM schedeinterventoin s WHERE s.Richiesta = parRichiesta;
+      IF vId IS NOT NULL THEN
+        SET vRipetuta = 1;
+        LEAVE giri;
+      END IF;
+      IF vGiro >= 5 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_OCCUPATA_RIPROVARE';
+      END IF;
+      SET vGiro = vGiro + 1;
+      SELECT COALESCE(MAX(s.NumIntervento), 0) + 1 INTO vNumero FROM schedeinterventoin s WHERE s.AziendeId = parAziendeId AND s.AnnoIntervento = vAnno;
+      SELECT COALESCE(MAX(IF(i.Valore REGEXP '^[0-9]{1,9}$', CAST(i.Valore AS UNSIGNED), 0)), 0) INTO vSoglia FROM schedaimpostazioni i WHERE i.AziendeId = parAziendeId AND i.NomeComputer = '' AND i.Chiave = CONCAT('ProssimoNumero', vAnno);
+      IF vSoglia > vNumero THEN
+        SET vNumero = vSoglia;
+      END IF;
+      SET vDoppio = 0;
+      BEGIN
+        DECLARE CONTINUE HANDLER FOR 1062 SET vDoppio = 1;
+        INSERT INTO schedeinterventoin (AziendeId, NumUnivoco, NumIntervento, AnnoIntervento, DataIngresso, OperatoriId, Privacy, Richiesta, Versione, SbloccoTipo, SbloccoCifrato, DataPrevista, UtentiId, Nominativo, Telefono, Cellulare, CellulareNorm, TelefonoNorm, Email, Garanzia, TipoBeneId, Marca, ModelliId, Articolo, Seriale1, Accessori, StatoUsura, Difetto, Richieste, InfoNote, MaxSpesa, Acconto, TipoAccordo, GiorniGaranzia, DaCompletare, ConsensoOfferte)
+        VALUES (parAziendeId, LEFT(SHA2(CONCAT(UUID(), RAND(), parRichiesta), 256), 8), vNumero, vAnno, CURDATE(), COALESCE(parOperatoriId, 0), 1, parRichiesta, 0, IF(parSbloccoTipo IN (1, 2), parSbloccoTipo, 0), IF(parSbloccoTipo IN (1, 2), TRIM(parSblocco), NULL), parDataPrevista, NULLIF(parUtentiId, 0), TRIM(CONVERT(CONVERT(parNominativo USING latin1) USING utf8mb4)), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parTelefono USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parCellulare USING latin1) USING utf8mb4), '')), ''), NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), ''), NULLIF(REGEXP_REPLACE(COALESCE(parTelefono, ''), '[^0-9]', ''), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parEmail USING latin1) USING utf8mb4), '')), ''), COALESCE(parGaranzia, 0), parTipoBeneId, NULLIF(parMarca, 0), NULLIF(parModelliId, 0), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parArticolo USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parSeriale1 USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parAccessori USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parStatoUsura USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parDifetto USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRichieste USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parInfoNote USING latin1) USING utf8mb4), '')), ''), COALESCE(parMaxSpesa, 0), COALESCE(parAcconto, 0), parTipoAccordo, parGiorniGaranzia, IF(COALESCE(parDaCompletare, 0) = 0, 0, 1), parConsensoOfferte);
+      END;
+      IF vDoppio = 0 THEN
+        SET vId = LAST_INSERT_ID();
+        LEAVE giri;
+      END IF;
+    END LOOP;
+    IF vRipetuta = 1 THEN
+      IF vAzienda <> parAziendeId OR NOT (vNome <=> TRIM(CONVERT(CONVERT(parNominativo USING latin1) USING utf8mb4))) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_RICHIESTA_GIA_USATA';
+      END IF;
+    ELSE
+      INSERT INTO schedelavorazione (SchedaId, StatoInterventoId, Data, OperatoriId, InSede, Costo) VALUES (vId, -1, NOW(), COALESCE(parOperatoriId, 0), 1, 0);
+    END IF;
+  ELSE
+    BEGIN
+      DECLARE EXIT HANDLER FOR 3572 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_OCCUPATA_RIPROVARE';
+      SELECT MAX(s.AziendeId), MAX(s.Versione), MAX(s.MaxSpesa), MAX(s.TipoAccordo), COUNT(*) INTO vAzienda, vVersione, vSpesa, vAccordo, vE FROM schedeinterventoin s WHERE s.id = parId FOR UPDATE NOWAIT;
+    END;
+    IF vE = 0 OR NOT (vAzienda <=> parAziendeId) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_INESISTENTE';
+    END IF;
+    IF NOT (vVersione <=> parVersione) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_SCHEDA_CAMBIATA';
+    END IF;
+    IF EXISTS (SELECT 1 FROM schedelavorazione l WHERE l.SchedaId = parId AND l.StatoInterventoId = -2) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_GIA_CONSEGNATA';
+    END IF;
+    IF EXISTS (SELECT 1 FROM schedeinterventopezzi p WHERE p.SchedaId = parId AND p.Reso <> 0) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_PEZZI_GIA_RESI';
+    END IF;
+    IF COALESCE(vAccordo, 0) > 0 AND (vAccordo <> parTipoAccordo OR COALESCE(vSpesa, 0) <> COALESCE(parMaxSpesa, 0)) AND EXISTS (SELECT 1 FROM schedelavorazione l WHERE l.SchedaId = parId AND l.StatoInterventoId <> -1) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_IMPORTO_GIA_PATTUITO';
+    END IF;
+    UPDATE schedeinterventoin SET DataPrevista = parDataPrevista, UtentiId = NULLIF(parUtentiId, 0), Nominativo = TRIM(CONVERT(CONVERT(parNominativo USING latin1) USING utf8mb4)), Telefono = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parTelefono USING latin1) USING utf8mb4), '')), ''), Cellulare = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parCellulare USING latin1) USING utf8mb4), '')), ''), CellulareNorm = NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), ''), TelefonoNorm = NULLIF(REGEXP_REPLACE(COALESCE(parTelefono, ''), '[^0-9]', ''), ''), Email = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parEmail USING latin1) USING utf8mb4), '')), ''), Garanzia = COALESCE(parGaranzia, 0), TipoBeneId = parTipoBeneId, Marca = NULLIF(parMarca, 0), ModelliId = NULLIF(parModelliId, 0), Articolo = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parArticolo USING latin1) USING utf8mb4), '')), ''), Seriale1 = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parSeriale1 USING latin1) USING utf8mb4), '')), ''), Accessori = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parAccessori USING latin1) USING utf8mb4), '')), ''), StatoUsura = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parStatoUsura USING latin1) USING utf8mb4), '')), ''), Difetto = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parDifetto USING latin1) USING utf8mb4), '')), ''), Richieste = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRichieste USING latin1) USING utf8mb4), '')), ''), InfoNote = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parInfoNote USING latin1) USING utf8mb4), '')), ''), MaxSpesa = COALESCE(parMaxSpesa, 0), Acconto = COALESCE(parAcconto, 0), TipoAccordo = parTipoAccordo, GiorniGaranzia = parGiorniGaranzia, DaCompletare = IF(COALESCE(parDaCompletare, 0) = 0, 0, 1), ConsensoOfferte = parConsensoOfferte, SbloccoTipo = IF(parSbloccoTipo IS NULL, SbloccoTipo, IF(parSbloccoTipo IN (1, 2), parSbloccoTipo, 0)), SbloccoCifrato = IF(parSbloccoTipo IS NULL, SbloccoCifrato, IF(parSbloccoTipo IN (1, 2), TRIM(parSblocco), NULL)), Versione = Versione + 1 WHERE id = parId;
+    DELETE FROM schedeinterventopezzi WHERE SchedaId = parId;
+    DELETE FROM schedainterventoin_varianti WHERE schedeinterventoinid = parId;
+    SET vId = parId;
+  END IF;
+  IF vRipetuta = 0 THEN
+    INSERT INTO schedeinterventopezzi (SchedaId, Progressivo, Descrizione)
+    SELECT vId, j.Riga, LEFT(TRIM(j.Descrizione), 100) FROM JSON_TABLE(vPezzi, '$[*]' COLUMNS (Riga FOR ORDINALITY, Descrizione VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Descrizione' NULL ON EMPTY NULL ON ERROR)) j ORDER BY j.Riga;
+    INSERT INTO schedatipobenevariante (schedatipobeneid, Variante, Prezzo, Attivo)
+    SELECT parTipoBeneId, LEFT(TRIM(j.Nome), 50), 0, IF(COALESCE(j.Tieni, 0) = 0, 0, 1) FROM JSON_TABLE(vRip, '$[*]' COLUMNS (Riga FOR ORDINALITY, VarianteId INT PATH '$.VarianteId' NULL ON EMPTY NULL ON ERROR, Prezzo DECIMAL(12,2) PATH '$.Prezzo' NULL ON EMPTY NULL ON ERROR, Nome VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Nome' NULL ON EMPTY NULL ON ERROR, Tieni INT PATH '$.Tieni' NULL ON EMPTY NULL ON ERROR)) j WHERE COALESCE(j.VarianteId, 0) <= 0 AND NOT EXISTS (SELECT 1 FROM schedatipobenevariante w WHERE w.schedatipobeneid = parTipoBeneId AND TRIM(w.Variante) = LEFT(TRIM(j.Nome), 50)) ORDER BY j.Riga;
+    UPDATE schedatipobenevariante v JOIN JSON_TABLE(vRip, '$[*]' COLUMNS (Riga FOR ORDINALITY, VarianteId INT PATH '$.VarianteId' NULL ON EMPTY NULL ON ERROR, Prezzo DECIMAL(12,2) PATH '$.Prezzo' NULL ON EMPTY NULL ON ERROR, Nome VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Nome' NULL ON EMPTY NULL ON ERROR, Tieni INT PATH '$.Tieni' NULL ON EMPTY NULL ON ERROR)) j ON COALESCE(j.VarianteId, 0) <= 0 AND COALESCE(j.Tieni, 0) <> 0 AND TRIM(v.Variante) = LEFT(TRIM(j.Nome), 50) SET v.Attivo = 1 WHERE v.schedatipobeneid = parTipoBeneId;
+    INSERT IGNORE INTO schedalistino (VarianteId, ModelliId, Prezzo)
+    SELECT MIN(v.id), COALESCE(parModelliId, 0), MAX(j.Prezzo) FROM JSON_TABLE(vRip, '$[*]' COLUMNS (Riga FOR ORDINALITY, VarianteId INT PATH '$.VarianteId' NULL ON EMPTY NULL ON ERROR, Prezzo DECIMAL(12,2) PATH '$.Prezzo' NULL ON EMPTY NULL ON ERROR, Nome VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Nome' NULL ON EMPTY NULL ON ERROR, Tieni INT PATH '$.Tieni' NULL ON EMPTY NULL ON ERROR)) j JOIN schedatipobenevariante v ON v.schedatipobeneid = parTipoBeneId AND TRIM(v.Variante) = LEFT(TRIM(j.Nome), 50) WHERE COALESCE(j.VarianteId, 0) <= 0 AND COALESCE(j.Tieni, 0) <> 0 AND j.Prezzo IS NOT NULL GROUP BY j.Riga;
+    INSERT INTO schedainterventoin_varianti (schedeinterventoinid, Schedatipobenevarianteid, Variante, PrezzoManuale, PrezzoManualeIvato, ivavalore)
+    SELECT vId, v.id, v.Variante, IF(j.Prezzo IS NULL, NULL, ROUND(j.Prezzo / (1 + vIva / 100), 3)), j.Prezzo, vIva FROM JSON_TABLE(vRip, '$[*]' COLUMNS (Riga FOR ORDINALITY, VarianteId INT PATH '$.VarianteId' NULL ON EMPTY NULL ON ERROR, Prezzo DECIMAL(12,2) PATH '$.Prezzo' NULL ON EMPTY NULL ON ERROR, Nome VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Nome' NULL ON EMPTY NULL ON ERROR, Tieni INT PATH '$.Tieni' NULL ON EMPTY NULL ON ERROR)) j JOIN schedatipobenevariante v ON v.id = IF(COALESCE(j.VarianteId, 0) > 0, j.VarianteId, (SELECT MIN(w.id) FROM schedatipobenevariante w WHERE w.schedatipobeneid = parTipoBeneId AND TRIM(w.Variante) = LEFT(TRIM(j.Nome), 50))) ORDER BY j.Riga;
+  END IF;
+  COMMIT;
+  SET vTrn = 0;
+  SET SESSION innodb_lock_wait_timeout = vAttesa;
+  SET parRetVal = vId;
+END$$
+DELIMITER ;
+SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';
+DROP PROCEDURE IF EXISTS Newschedeinterventoin;
+DELIMITER $$
+CREATE PROCEDURE Newschedeinterventoin(IN parAziendeId int, IN parNumUnivoco varchar(8), IN parNumIntervento int, IN parDataIngresso date, IN parDataPrevista date, IN parUtentiId int, IN parOperatoriId int, IN parNominativo varchar(150), IN parPiva varchar(16), IN parTelefono varchar(20), IN parCellulare varchar(20), IN parGaranzia int, IN parDocAcquisto varchar(15), IN parNumero varchar(50), IN parDataDoc date, IN parSms int, IN parNumSms varchar(20), IN parbackupdati int, IN parelencobackup varchar(255), IN parTipoBeneId int, IN parMarca int, IN parArticolo varchar(100), IN parSeriale1 varchar(50), IN parSeriale2 varchar(50), IN parInfoVarianti varchar(50), IN parAccessori varchar(500), IN parStatoUsura varchar(500), IN parDifetto varchar(500), IN parPassword varchar(100), IN parFirma mediumblob, IN parCostoMinimo double(15,3), IN parMaxSpesa double(15,3), IN parAcconto double(15,3), IN parAvviso int, IN parPrivacy int, IN parInfoNote varchar(100), OUT parRetVal int)
+BEGIN
+  INSERT INTO schedeinterventoin SET
+    `AziendeId` = parAziendeId,
+    `NumUnivoco` = parNumUnivoco,
+    `NumIntervento` = parNumIntervento,
+    `DataIngresso` = parDataIngresso,
+    `DataPrevista` = parDataPrevista,
+    `UtentiId` = parUtentiId,
+    `OperatoriId` = parOperatoriId,
+    `Nominativo` = parNominativo,
+    `Piva` = parPiva,
+    `Telefono` = parTelefono,
+    `Cellulare` = parCellulare,
+    `Garanzia` = parGaranzia,
+    `DocAcquisto` = parDocAcquisto,
+    `Numero` = parNumero,
+    `DataDoc` = parDataDoc,
+    `Sms` = parSms,
+    `NumSms` = parNumSms,
+    `backupdati` = parbackupdati,
+    `elencobackup` = parelencobackup,
+    `TipoBeneId` = parTipoBeneId,
+    `Marca` = parMarca,
+    `Articolo` = parArticolo,
+    `Seriale1` = parSeriale1,
+    `Seriale2` = parSeriale2,
+    `InfoVarianti` = parInfoVarianti,
+    `Accessori` = parAccessori,
+    `StatoUsura` = parStatoUsura,
+    `Difetto` = parDifetto,
+    `Password` = parPassword,
+    `Firma` = parFirma,
+    `CostoMinimo` = parCostoMinimo,
+    `MaxSpesa` = parMaxSpesa,
+    `Acconto` = parAcconto,
+    `Avviso` = parAvviso,
+    `Privacy` = parPrivacy,
+    `InfoNote` = parInfoNote,
+    `AnnoIntervento` = YEAR(parDataIngresso),
+    `TelefonoNorm` = NULLIF(REGEXP_REPLACE(COALESCE(parTelefono, ''), '[^0-9]', ''), ''),
+    `CellulareNorm` = NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), '')
+;
+  SET parRetVal = LAST_INSERT_ID();
+END$$
+DELIMITER ;
+DROP PROCEDURE IF EXISTS Modschedeinterventoin;
+DELIMITER $$
+CREATE PROCEDURE Modschedeinterventoin(IN parAziendeId int, IN parNumUnivoco varchar(8), IN parNumIntervento int, IN parDataIngresso date, IN parDataPrevista date, IN parUtentiId int, IN parOperatoriId int, IN parNominativo varchar(150), IN parPiva varchar(16), IN parTelefono varchar(20), IN parCellulare varchar(20), IN parGaranzia int, IN parDocAcquisto varchar(15), IN parNumero varchar(50), IN parDataDoc date, IN parSms int, IN parNumSms varchar(20), IN parbackupdati int, IN parelencobackup varchar(255), IN parTipoBeneId int, IN parMarca int, IN parArticolo varchar(100), IN parSeriale1 varchar(50), IN parSeriale2 varchar(50), IN parInfoVarianti varchar(50), IN parAccessori varchar(500), IN parStatoUsura varchar(500), IN parDifetto varchar(500), IN parPassword varchar(100), IN parFirma mediumblob, IN parCostoMinimo double(15,3), IN parMaxSpesa double(15,3), IN parAcconto double(15,3), IN parAvviso int, IN parPrivacy int, IN parInfoNote varchar(100), IN parID int, OUT parRetVal int)
+BEGIN
+  UPDATE schedeinterventoin SET
+    `AziendeId` = parAziendeId,
+    `NumUnivoco` = parNumUnivoco,
+    `NumIntervento` = parNumIntervento,
+    `DataIngresso` = parDataIngresso,
+    `DataPrevista` = parDataPrevista,
+    `UtentiId` = parUtentiId,
+    `OperatoriId` = parOperatoriId,
+    `Nominativo` = parNominativo,
+    `Piva` = parPiva,
+    `Telefono` = parTelefono,
+    `Cellulare` = parCellulare,
+    `Garanzia` = parGaranzia,
+    `DocAcquisto` = parDocAcquisto,
+    `Numero` = parNumero,
+    `DataDoc` = parDataDoc,
+    `Sms` = parSms,
+    `NumSms` = parNumSms,
+    `backupdati` = parbackupdati,
+    `elencobackup` = parelencobackup,
+    `TipoBeneId` = parTipoBeneId,
+    `Marca` = parMarca,
+    `Articolo` = parArticolo,
+    `Seriale1` = parSeriale1,
+    `Seriale2` = parSeriale2,
+    `InfoVarianti` = parInfoVarianti,
+    `Accessori` = parAccessori,
+    `StatoUsura` = parStatoUsura,
+    `Difetto` = parDifetto,
+    `Password` = parPassword,
+    `Firma` = parFirma,
+    `CostoMinimo` = parCostoMinimo,
+    `MaxSpesa` = parMaxSpesa,
+    `Acconto` = parAcconto,
+    `Avviso` = parAvviso,
+    `Privacy` = parPrivacy,
+    `InfoNote` = parInfoNote,
+    `TelefonoNorm` = NULLIF(REGEXP_REPLACE(COALESCE(parTelefono, ''), '[^0-9]', ''), ''),
+    `CellulareNorm` = NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), ''),
+    `Versione` = `Versione` + 1
+ WHERE ID = parID;
+  SET parRetVal = parID;
 END$$
 DELIMITER ;
 SET SESSION sql_mode = @ks_sql_mode_prima;
@@ -299,20 +660,23 @@ SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''',
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
-SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_rn = 1, 'ASSISTENZA_LAVORA_ROUTINE_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, @ks_prima AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_rn AS RoutineNuova;
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_rn = 1 AND @ks_rl = 9, 'ASSISTENZA_LAVORA_ROUTINE_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, IF(@ks_prima = 3, 1, 0) AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_dl AS LunghezzaTesti, @ks_ix AS IndiceTelefono, @ks_rn AS RoutineLavora, @ks_rl AS RoutineAllargate;
 ```
 
-## 20261227_ASSISTENZA_DB_2B_verify.sql
+## 20261227_ASSISTENZA_DB_3_verify.sql
 
 ```sql
--- GESTIONALE-ASSISTENZA-2B (verify, SOLA LETTURA). Esito atteso: ASSISTENZA_LAVORA_VERIFY_OK.
+-- GESTIONALE-ASSISTENZA-3 (verify, SOLA LETTURA). Esito atteso: ASSISTENZA_LAVORA_VERIFY_OK.
 
 -- PARAMETRI: database e account con cui si esegue (solo taikun, solo ks_taikun, mai ADMINROOT).
 -- Se utente o database sono diversi (confronto esatto) si ferma.
@@ -330,20 +694,23 @@ SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''',
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
-SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_g = '1111111' AND @ks_rn = 1, 'ASSISTENZA_LAVORA_VERIFY_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, @ks_prima AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_rn AS RoutineNuova;
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND @ks_g = '1111111111111' AND @ks_dl = 500 AND @ks_ix = 1 AND @ks_rn = 1 AND @ks_rl = 9, 'ASSISTENZA_LAVORA_VERIFY_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, IF(@ks_prima = 3, 1, 0) AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_dl AS LunghezzaTesti, @ks_ix AS IndiceTelefono, @ks_rn AS RoutineLavora, @ks_rl AS RoutineAllargate;
 ```
 
-## 20261227_ASSISTENZA_DB_2B_rollback.sql
+## 20261227_ASSISTENZA_DB_3_rollback.sql
 
 ```sql
--- GESTIONALE-ASSISTENZA-2B (rollback): toglie AssistenzaLavora e le sette colonne. Si rifiuta se la lavorazione nuova e gia stata usata: i dati andrebbero persi.
+-- GESTIONALE-ASSISTENZA-3 (rollback): toglie AssistenzaLavora, le tredici colonne e l indice, riporta il difetto a 100 lettere e rimette le tre routine della fase 1. Si rifiuta se la lavorazione nuova e gia stata usata: i dati andrebbero persi.
 -- Prima, nella stessa finestra:  SET @KeepStoreConfirmAssistenzaLavoraRollback = 1;
 -- Esito atteso: ASSISTENZA_LAVORA_ROLLBACK_OK.
 
@@ -368,13 +735,16 @@ SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''',
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
 SET @ks_usate = 0;
 SET @ks_x = 0;
 SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND SUBSTRING(@ks_c, 1, 1) = 1, 'SELECT COUNT(*) INTO @ks_x FROM schedadocumenti WHERE Tipo <> 0', 'DO 0');
@@ -394,6 +764,18 @@ PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
 SET @ks_usate = @ks_usate + @ks_x;
+SET @ks_x = 0;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND SUBSTRING(@ks_c, 10, 1) = 1, 'SELECT COUNT(*) INTO @ks_x FROM schedelavorazione WHERE ImportoDopo IS NOT NULL', 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_usate = @ks_usate + @ks_x;
+SET @ks_x = 0;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND SUBSTRING(@ks_c, 7, 1) = 1, 'SELECT COUNT(*) INTO @ks_x FROM schedeinterventoin WHERE CHAR_LENGTH(Difetto) > 100 OR CHAR_LENGTH(StatoUsura) > 100 OR CHAR_LENGTH(Accessori) > 100', 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_usate = @ks_usate + @ks_x;
 SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1 AND @ks_pre = 1 AND @ks_usate = 0, 'SET SESSION TRANSACTION READ WRITE', 'SET SESSION TRANSACTION READ ONLY');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
@@ -402,7 +784,265 @@ SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atte
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
+SET @ks_sql_mode_prima = @@SESSION.sql_mode;
+SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_AUTO_VALUE_ON_ZERO';
 DROP PROCEDURE IF EXISTS AssistenzaLavora;
+DROP PROCEDURE IF EXISTS AssistenzaSalva;
+DELIMITER $$
+CREATE PROCEDURE AssistenzaSalva(IN parId int, IN parVersione int, IN parAziendeId int, IN parOperatoriId int, IN parUtentiId int, IN parNominativo varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parCellulare varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parTelefono varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parEmail varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parTipoBeneId int, IN parMarca int, IN parModelliId int, IN parArticolo varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parSeriale1 varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parDifetto varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parStatoUsura varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parAccessori varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parRichieste varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parInfoNote varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parTipoAccordo int, IN parMaxSpesa decimal(12,2), IN parAcconto decimal(12,2), IN parDataPrevista date, IN parGaranzia int, IN parGiorniGaranzia int, IN parDaCompletare int, IN parConsensoOfferte int, IN parPezzi longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parRiparazioni longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parRichiesta char(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, IN parSbloccoTipo int, IN parSblocco varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci, OUT parRetVal int)
+BEGIN
+  DECLARE vId INT DEFAULT NULL;
+  DECLARE vTrn INT DEFAULT 0;
+  DECLARE vAttesa INT DEFAULT 50;
+  DECLARE vNumero INT DEFAULT 0;
+  DECLARE vAnno INT DEFAULT 0;
+  DECLARE vGiro INT DEFAULT 0;
+  DECLARE vDoppio INT DEFAULT 0;
+  DECLARE vRipetuta INT DEFAULT 0;
+  DECLARE vVersione INT DEFAULT NULL;
+  DECLARE vAzienda INT DEFAULT NULL;
+  DECLARE vNome VARCHAR(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL;
+  DECLARE vIva DECIMAL(15,3) DEFAULT 0;
+  DECLARE vE INT DEFAULT 0;
+  DECLARE vN INT DEFAULT 0;
+  DECLARE vPezzi JSON DEFAULT NULL;
+  DECLARE vRip JSON DEFAULT NULL;
+  DECLARE vSoglia INT DEFAULT 0;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    IF vTrn = 1 THEN
+      ROLLBACK;
+    END IF;
+    SET SESSION innodb_lock_wait_timeout = vAttesa;
+    RESIGNAL;
+  END;
+  SET parRetVal = 0;
+  SET vAttesa = @@SESSION.innodb_lock_wait_timeout;
+  IF parAziendeId IS NULL OR NOT EXISTS (SELECT 1 FROM aziende a WHERE a.id = parAziendeId) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_AZIENDA_NON_VALIDA';
+  END IF;
+  IF TRIM(COALESCE(parNominativo, '')) = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_IL_NOME';
+  END IF;
+  IF NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parCellulare USING latin1) USING utf8mb4), '')), '') IS NULL AND NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parTelefono USING latin1) USING utf8mb4), '')), '') IS NULL AND NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parEmail USING latin1) USING utf8mb4), '')), '') IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_UN_RECAPITO';
+  END IF;
+  IF parTipoBeneId IS NULL OR NOT EXISTS (SELECT 1 FROM schedatipobene b WHERE b.id = parTipoBeneId) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_TIPO_NON_VALIDO';
+  END IF;
+  IF parTipoAccordo IS NULL OR parTipoAccordo NOT IN (1, 2, 3, 4) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_ACCORDO_NON_VALIDO';
+  END IF;
+  IF COALESCE(parMaxSpesa, 0) < 0 OR COALESCE(parAcconto, 0) < 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_IMPORTO_NON_VALIDO';
+  END IF;
+  IF COALESCE(parId, 0) = 0 AND (parRichiesta IS NULL OR CHAR_LENGTH(parRichiesta) <> 36) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_RICHIESTA_NON_VALIDA';
+  END IF;
+  IF parSbloccoTipo IS NOT NULL AND (parSbloccoTipo NOT IN (0, 1, 2) OR (parSbloccoTipo IN (1, 2) AND TRIM(COALESCE(parSblocco, '')) = '')) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_SBLOCCO_NON_VALIDO';
+  END IF;
+  IF COALESCE(JSON_VALID(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parPezzi USING latin1) USING utf8mb4), '')), ''), '[]')), 0) = 0 OR COALESCE(JSON_VALID(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRiparazioni USING latin1) USING utf8mb4), '')), ''), '[]')), 0) = 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_ELENCHI_NON_VALIDI';
+  END IF;
+  SET vPezzi = CAST(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parPezzi USING latin1) USING utf8mb4), '')), ''), '[]') AS JSON);
+  SET vRip = CAST(COALESCE(NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRiparazioni USING latin1) USING utf8mb4), '')), ''), '[]') AS JSON);
+  IF JSON_TYPE(vPezzi) <> 'ARRAY' OR JSON_TYPE(vRip) <> 'ARRAY' OR JSON_LENGTH(vPezzi) > 20 OR JSON_LENGTH(vRip) > 30 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_ELENCHI_NON_VALIDI';
+  END IF;
+  SELECT COALESCE(SUM(IF(TRIM(COALESCE(j.Descrizione, '')) = '', 1, 0)), 0) INTO vE FROM JSON_TABLE(vPezzi, '$[*]' COLUMNS (Riga FOR ORDINALITY, Descrizione VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Descrizione' NULL ON EMPTY NULL ON ERROR)) j;
+  IF vE > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_PEZZO_SENZA_NOME';
+  END IF;
+  SELECT COUNT(*), COUNT(DISTINCT j.VarianteId), COALESCE(SUM(IF(v.id IS NULL OR COALESCE(j.Prezzo, 0) < 0, 1, 0)), 0) INTO vN, vGiro, vE FROM JSON_TABLE(vRip, '$[*]' COLUMNS (VarianteId INT PATH '$.VarianteId' NULL ON EMPTY NULL ON ERROR, Prezzo DECIMAL(12,2) PATH '$.Prezzo' NULL ON EMPTY NULL ON ERROR)) j LEFT JOIN schedatipobenevariante v ON v.id = j.VarianteId AND v.schedatipobeneid = parTipoBeneId;
+  IF vE > 0 OR vN <> vGiro THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_RIPARAZIONE_NON_VALIDA';
+  END IF;
+  IF vN = 0 AND NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parDifetto USING latin1) USING utf8mb4), '')), '') IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_MANCA_IL_DIFETTO';
+  END IF;
+  SET vGiro = 0;
+  SET SESSION innodb_lock_wait_timeout = 5;
+  SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+  START TRANSACTION;
+  SET vTrn = 1;
+  SELECT COALESCE(MAX(i.Valore), 0) INTO vIva FROM iva i WHERE i.id IN (SELECT d.IvaVId FROM ivadefault d WHERE CURDATE() BETWEEN d.Dal AND d.Al);
+  IF vN > 0 AND vIva <= 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_IVA_NON_TROVATA';
+  END IF;
+  IF COALESCE(parId, 0) = 0 THEN
+    SET vAnno = YEAR(CURDATE());
+    giri: LOOP
+      SELECT MAX(s.id), MAX(s.AziendeId), MAX(s.Nominativo) INTO vId, vAzienda, vNome FROM schedeinterventoin s WHERE s.Richiesta = parRichiesta;
+      IF vId IS NOT NULL THEN
+        SET vRipetuta = 1;
+        LEAVE giri;
+      END IF;
+      IF vGiro >= 5 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_OCCUPATA_RIPROVARE';
+      END IF;
+      SET vGiro = vGiro + 1;
+      SELECT COALESCE(MAX(s.NumIntervento), 0) + 1 INTO vNumero FROM schedeinterventoin s WHERE s.AziendeId = parAziendeId AND s.AnnoIntervento = vAnno;
+      SELECT COALESCE(MAX(IF(i.Valore REGEXP '^[0-9]{1,9}$', CAST(i.Valore AS UNSIGNED), 0)), 0) INTO vSoglia FROM schedaimpostazioni i WHERE i.AziendeId = parAziendeId AND i.NomeComputer = '' AND i.Chiave = CONCAT('ProssimoNumero', vAnno);
+      IF vSoglia > vNumero THEN
+        SET vNumero = vSoglia;
+      END IF;
+      SET vDoppio = 0;
+      BEGIN
+        DECLARE CONTINUE HANDLER FOR 1062 SET vDoppio = 1;
+        INSERT INTO schedeinterventoin (AziendeId, NumUnivoco, NumIntervento, AnnoIntervento, DataIngresso, OperatoriId, Privacy, Richiesta, Versione, SbloccoTipo, SbloccoCifrato, DataPrevista, UtentiId, Nominativo, Telefono, Cellulare, CellulareNorm, Email, Garanzia, TipoBeneId, Marca, ModelliId, Articolo, Seriale1, Accessori, StatoUsura, Difetto, Richieste, InfoNote, MaxSpesa, Acconto, TipoAccordo, GiorniGaranzia, DaCompletare, ConsensoOfferte)
+        VALUES (parAziendeId, LEFT(SHA2(CONCAT(UUID(), RAND(), parRichiesta), 256), 8), vNumero, vAnno, CURDATE(), COALESCE(parOperatoriId, 0), 1, parRichiesta, 0, IF(parSbloccoTipo IN (1, 2), parSbloccoTipo, 0), IF(parSbloccoTipo IN (1, 2), TRIM(parSblocco), NULL), parDataPrevista, NULLIF(parUtentiId, 0), TRIM(CONVERT(CONVERT(parNominativo USING latin1) USING utf8mb4)), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parTelefono USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parCellulare USING latin1) USING utf8mb4), '')), ''), NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parEmail USING latin1) USING utf8mb4), '')), ''), COALESCE(parGaranzia, 0), parTipoBeneId, NULLIF(parMarca, 0), NULLIF(parModelliId, 0), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parArticolo USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parSeriale1 USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parAccessori USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parStatoUsura USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parDifetto USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRichieste USING latin1) USING utf8mb4), '')), ''), NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parInfoNote USING latin1) USING utf8mb4), '')), ''), COALESCE(parMaxSpesa, 0), COALESCE(parAcconto, 0), parTipoAccordo, parGiorniGaranzia, IF(COALESCE(parDaCompletare, 0) = 0, 0, 1), parConsensoOfferte);
+      END;
+      IF vDoppio = 0 THEN
+        SET vId = LAST_INSERT_ID();
+        LEAVE giri;
+      END IF;
+    END LOOP;
+    IF vRipetuta = 1 THEN
+      IF vAzienda <> parAziendeId OR NOT (vNome <=> TRIM(CONVERT(CONVERT(parNominativo USING latin1) USING utf8mb4))) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_RICHIESTA_GIA_USATA';
+      END IF;
+    ELSE
+      INSERT INTO schedelavorazione (SchedaId, StatoInterventoId, Data, OperatoriId, InSede, Costo) VALUES (vId, -1, NOW(), COALESCE(parOperatoriId, 0), 1, 0);
+    END IF;
+  ELSE
+    BEGIN
+      DECLARE EXIT HANDLER FOR 3572 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_OCCUPATA_RIPROVARE';
+      SELECT MAX(s.AziendeId), MAX(s.Versione), COUNT(*) INTO vAzienda, vVersione, vE FROM schedeinterventoin s WHERE s.id = parId FOR UPDATE NOWAIT;
+    END;
+    IF vE = 0 OR NOT (vAzienda <=> parAziendeId) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_INESISTENTE';
+    END IF;
+    IF NOT (vVersione <=> parVersione) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_SCHEDA_CAMBIATA';
+    END IF;
+    IF EXISTS (SELECT 1 FROM schedelavorazione l WHERE l.SchedaId = parId AND l.StatoInterventoId = -2) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_GIA_CONSEGNATA';
+    END IF;
+    IF EXISTS (SELECT 1 FROM schedeinterventopezzi p WHERE p.SchedaId = parId AND p.Reso <> 0) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'KEEPSTORE_ASSISTENZA_PEZZI_GIA_RESI';
+    END IF;
+    UPDATE schedeinterventoin SET DataPrevista = parDataPrevista, UtentiId = NULLIF(parUtentiId, 0), Nominativo = TRIM(CONVERT(CONVERT(parNominativo USING latin1) USING utf8mb4)), Telefono = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parTelefono USING latin1) USING utf8mb4), '')), ''), Cellulare = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parCellulare USING latin1) USING utf8mb4), '')), ''), CellulareNorm = NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), ''), Email = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parEmail USING latin1) USING utf8mb4), '')), ''), Garanzia = COALESCE(parGaranzia, 0), TipoBeneId = parTipoBeneId, Marca = NULLIF(parMarca, 0), ModelliId = NULLIF(parModelliId, 0), Articolo = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parArticolo USING latin1) USING utf8mb4), '')), ''), Seriale1 = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parSeriale1 USING latin1) USING utf8mb4), '')), ''), Accessori = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parAccessori USING latin1) USING utf8mb4), '')), ''), StatoUsura = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parStatoUsura USING latin1) USING utf8mb4), '')), ''), Difetto = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parDifetto USING latin1) USING utf8mb4), '')), ''), Richieste = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parRichieste USING latin1) USING utf8mb4), '')), ''), InfoNote = NULLIF(TRIM(COALESCE(CONVERT(CONVERT(parInfoNote USING latin1) USING utf8mb4), '')), ''), MaxSpesa = COALESCE(parMaxSpesa, 0), Acconto = COALESCE(parAcconto, 0), TipoAccordo = parTipoAccordo, GiorniGaranzia = parGiorniGaranzia, DaCompletare = IF(COALESCE(parDaCompletare, 0) = 0, 0, 1), ConsensoOfferte = parConsensoOfferte, SbloccoTipo = IF(parSbloccoTipo IS NULL, SbloccoTipo, IF(parSbloccoTipo IN (1, 2), parSbloccoTipo, 0)), SbloccoCifrato = IF(parSbloccoTipo IS NULL, SbloccoCifrato, IF(parSbloccoTipo IN (1, 2), TRIM(parSblocco), NULL)), Versione = Versione + 1 WHERE id = parId;
+    DELETE FROM schedeinterventopezzi WHERE SchedaId = parId;
+    DELETE FROM schedainterventoin_varianti WHERE schedeinterventoinid = parId;
+    SET vId = parId;
+  END IF;
+  IF vRipetuta = 0 THEN
+    INSERT INTO schedeinterventopezzi (SchedaId, Progressivo, Descrizione)
+    SELECT vId, j.Riga, LEFT(TRIM(j.Descrizione), 100) FROM JSON_TABLE(vPezzi, '$[*]' COLUMNS (Riga FOR ORDINALITY, Descrizione VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci PATH '$.Descrizione' NULL ON EMPTY NULL ON ERROR)) j ORDER BY j.Riga;
+    INSERT INTO schedainterventoin_varianti (schedeinterventoinid, Schedatipobenevarianteid, Variante, PrezzoManuale, PrezzoManualeIvato, ivavalore)
+    SELECT vId, v.id, v.Variante, IF(j.Prezzo IS NULL, NULL, ROUND(j.Prezzo / (1 + vIva / 100), 3)), j.Prezzo, vIva FROM JSON_TABLE(vRip, '$[*]' COLUMNS (VarianteId INT PATH '$.VarianteId' NULL ON EMPTY NULL ON ERROR, Prezzo DECIMAL(12,2) PATH '$.Prezzo' NULL ON EMPTY NULL ON ERROR)) j JOIN schedatipobenevariante v ON v.id = j.VarianteId;
+  END IF;
+  COMMIT;
+  SET vTrn = 0;
+  SET SESSION innodb_lock_wait_timeout = vAttesa;
+  SET parRetVal = vId;
+END$$
+DELIMITER ;
+SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO';
+DROP PROCEDURE IF EXISTS Newschedeinterventoin;
+DELIMITER $$
+CREATE PROCEDURE Newschedeinterventoin(IN parAziendeId int, IN parNumUnivoco varchar(8), IN parNumIntervento int, IN parDataIngresso date, IN parDataPrevista date, IN parUtentiId int, IN parOperatoriId int, IN parNominativo varchar(150), IN parPiva varchar(16), IN parTelefono varchar(20), IN parCellulare varchar(20), IN parGaranzia int, IN parDocAcquisto varchar(15), IN parNumero varchar(50), IN parDataDoc date, IN parSms int, IN parNumSms varchar(20), IN parbackupdati int, IN parelencobackup varchar(255), IN parTipoBeneId int, IN parMarca int, IN parArticolo varchar(100), IN parSeriale1 varchar(50), IN parSeriale2 varchar(50), IN parInfoVarianti varchar(50), IN parAccessori varchar(100), IN parStatoUsura varchar(100), IN parDifetto varchar(100), IN parPassword varchar(100), IN parFirma mediumblob, IN parCostoMinimo double(15,3), IN parMaxSpesa double(15,3), IN parAcconto double(15,3), IN parAvviso int, IN parPrivacy int, IN parInfoNote varchar(100), OUT parRetVal int)
+BEGIN
+  INSERT INTO schedeinterventoin SET
+    `AziendeId` = parAziendeId,
+    `NumUnivoco` = parNumUnivoco,
+    `NumIntervento` = parNumIntervento,
+    `DataIngresso` = parDataIngresso,
+    `DataPrevista` = parDataPrevista,
+    `UtentiId` = parUtentiId,
+    `OperatoriId` = parOperatoriId,
+    `Nominativo` = parNominativo,
+    `Piva` = parPiva,
+    `Telefono` = parTelefono,
+    `Cellulare` = parCellulare,
+    `Garanzia` = parGaranzia,
+    `DocAcquisto` = parDocAcquisto,
+    `Numero` = parNumero,
+    `DataDoc` = parDataDoc,
+    `Sms` = parSms,
+    `NumSms` = parNumSms,
+    `backupdati` = parbackupdati,
+    `elencobackup` = parelencobackup,
+    `TipoBeneId` = parTipoBeneId,
+    `Marca` = parMarca,
+    `Articolo` = parArticolo,
+    `Seriale1` = parSeriale1,
+    `Seriale2` = parSeriale2,
+    `InfoVarianti` = parInfoVarianti,
+    `Accessori` = parAccessori,
+    `StatoUsura` = parStatoUsura,
+    `Difetto` = parDifetto,
+    `Password` = parPassword,
+    `Firma` = parFirma,
+    `CostoMinimo` = parCostoMinimo,
+    `MaxSpesa` = parMaxSpesa,
+    `Acconto` = parAcconto,
+    `Avviso` = parAvviso,
+    `Privacy` = parPrivacy,
+    `InfoNote` = parInfoNote,
+    `AnnoIntervento` = YEAR(parDataIngresso),
+    `CellulareNorm` = NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), '')
+;
+  SET parRetVal = LAST_INSERT_ID();
+END$$
+DELIMITER ;
+DROP PROCEDURE IF EXISTS Modschedeinterventoin;
+DELIMITER $$
+CREATE PROCEDURE Modschedeinterventoin(IN parAziendeId int, IN parNumUnivoco varchar(8), IN parNumIntervento int, IN parDataIngresso date, IN parDataPrevista date, IN parUtentiId int, IN parOperatoriId int, IN parNominativo varchar(150), IN parPiva varchar(16), IN parTelefono varchar(20), IN parCellulare varchar(20), IN parGaranzia int, IN parDocAcquisto varchar(15), IN parNumero varchar(50), IN parDataDoc date, IN parSms int, IN parNumSms varchar(20), IN parbackupdati int, IN parelencobackup varchar(255), IN parTipoBeneId int, IN parMarca int, IN parArticolo varchar(100), IN parSeriale1 varchar(50), IN parSeriale2 varchar(50), IN parInfoVarianti varchar(50), IN parAccessori varchar(100), IN parStatoUsura varchar(100), IN parDifetto varchar(100), IN parPassword varchar(100), IN parFirma mediumblob, IN parCostoMinimo double(15,3), IN parMaxSpesa double(15,3), IN parAcconto double(15,3), IN parAvviso int, IN parPrivacy int, IN parInfoNote varchar(100), IN parID int, OUT parRetVal int)
+BEGIN
+  UPDATE schedeinterventoin SET
+    `AziendeId` = parAziendeId,
+    `NumUnivoco` = parNumUnivoco,
+    `NumIntervento` = parNumIntervento,
+    `DataIngresso` = parDataIngresso,
+    `DataPrevista` = parDataPrevista,
+    `UtentiId` = parUtentiId,
+    `OperatoriId` = parOperatoriId,
+    `Nominativo` = parNominativo,
+    `Piva` = parPiva,
+    `Telefono` = parTelefono,
+    `Cellulare` = parCellulare,
+    `Garanzia` = parGaranzia,
+    `DocAcquisto` = parDocAcquisto,
+    `Numero` = parNumero,
+    `DataDoc` = parDataDoc,
+    `Sms` = parSms,
+    `NumSms` = parNumSms,
+    `backupdati` = parbackupdati,
+    `elencobackup` = parelencobackup,
+    `TipoBeneId` = parTipoBeneId,
+    `Marca` = parMarca,
+    `Articolo` = parArticolo,
+    `Seriale1` = parSeriale1,
+    `Seriale2` = parSeriale2,
+    `InfoVarianti` = parInfoVarianti,
+    `Accessori` = parAccessori,
+    `StatoUsura` = parStatoUsura,
+    `Difetto` = parDifetto,
+    `Password` = parPassword,
+    `Firma` = parFirma,
+    `CostoMinimo` = parCostoMinimo,
+    `MaxSpesa` = parMaxSpesa,
+    `Acconto` = parAcconto,
+    `Avviso` = parAvviso,
+    `Privacy` = parPrivacy,
+    `InfoNote` = parInfoNote,
+    `CellulareNorm` = NULLIF(REGEXP_REPLACE(COALESCE(parCellulare, ''), '[^0-9]', ''), ''),
+    `Versione` = `Versione` + 1
+ WHERE ID = parID;
+  SET parRetVal = parID;
+END$$
+DELIMITER ;
+SET SESSION sql_mode = @ks_sql_mode_prima;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0 AND @ks_ix = 1, 'ALTER TABLE schedeinterventoin DROP KEY idx_AziendaTelefonoNorm', 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0 AND @ks_dl = 500, 'ALTER TABLE schedeinterventoin MODIFY COLUMN Difetto varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL, MODIFY COLUMN StatoUsura varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL, MODIFY COLUMN Accessori varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL', 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
 SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0, IF(SUBSTRING(@ks_c, 1, 1) = 1, 'ALTER TABLE schedadocumenti DROP COLUMN Tipo', 'DO 0'), 'DO 0'), 'DO 0');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
@@ -431,18 +1071,45 @@ SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atte
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0, IF(SUBSTRING(@ks_c, 8, 1) = 1, 'ALTER TABLE schedadocumenti DROP COLUMN DaPrezzare', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0, IF(SUBSTRING(@ks_c, 9, 1) = 1, 'ALTER TABLE schedelavorazione DROP COLUMN RigaId', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0, IF(SUBSTRING(@ks_c, 10, 1) = 1, 'ALTER TABLE schedelavorazione DROP COLUMN ImportoPrima', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0, IF(SUBSTRING(@ks_c, 11, 1) = 1, 'ALTER TABLE schedelavorazione DROP COLUMN ImportoDopo', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0, IF(SUBSTRING(@ks_c, 12, 1) = 1, 'ALTER TABLE schedelavorazione DROP COLUMN ModoConsenso', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND COALESCE(@KeepStoreConfirmAssistenzaLavoraRollback, 0) = 1, IF(@ks_pre = 1 AND @ks_usate = 0, IF(SUBSTRING(@ks_c, 13, 1) = 1, 'ALTER TABLE schedeinterventoin DROP COLUMN TelefonoNorm', 'DO 0'), 'DO 0'), 'DO 0');
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
 SET SESSION group_concat_max_len = 1000000;
 SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
 SET @ks_priv = (SELECT COUNT(DISTINCT p.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND REPLACE(TABLE_SCHEMA, '\\_', '_') = DATABASE()) p WHERE p.PRIVILEGE_TYPE IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'ALTER', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EXECUTE'));
 SET @ks_verok = IF(VERSION() NOT LIKE '%MariaDB%' AND CAST(SUBSTRING_INDEX(VERSION(), '.', 1) AS UNSIGNED) >= 8, 1, 0);
 SET @ks_base = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND ((TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('id', 'AziendeId', 'Versione', 'TipoAccordo', 'MaxSpesa', 'TipoBeneId', 'Garanzia')) OR (TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME IN ('id', 'SchedaId', 'ArticoliId', 'Descrizione', 'Qnt', 'Importo')) OR (TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME IN ('id', 'SchedaId', 'StatoInterventoId', 'Data', 'OperatoriId', 'InSede', 'Motivazione', 'Costo')) OR (TABLE_NAME = 'schedatipobenevoci' AND COLUMN_NAME IN ('TipoBeneId', 'Gruppo', 'Abilitato'))));
-SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME = 'AssistenzaSalva' AND ROUTINE_TYPE = 'PROCEDURE');
+SET @ks_prima = (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_eng = (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('schedeinterventoin', 'schedelavorazione', 'schedadocumenti') AND ENGINE = 'InnoDB');
-SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'));
-SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'));
-SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 19);
+SET @ks_c = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm'));
+SET @ks_g = CONCAT((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Tipo' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'CostoInterno' AND COLUMN_TYPE = 'decimal(10,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Minuti' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'Data' AND COLUMN_TYPE = 'datetime' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'OperatoriId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'NotaInterna' AND COLUMN_TYPE = 'varchar(255)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'Collaudo' AND COLUMN_TYPE = 'text' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedadocumenti' AND COLUMN_NAME = 'DaPrezzare' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'RigaId' AND COLUMN_TYPE = 'int' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoPrima' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ImportoDopo' AND COLUMN_TYPE = 'decimal(12,2)' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedelavorazione' AND COLUMN_NAME = 'ModoConsenso' AND COLUMN_TYPE = 'tinyint' AND IS_NULLABLE = 'YES'), (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME = 'TelefonoNorm' AND COLUMN_TYPE = 'varchar(20)' AND IS_NULLABLE = 'YES'));
+SET @ks_rn = (SELECT COUNT(*) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'AssistenzaLavora' AND r.ROUTINE_TYPE = 'PROCEDURE' AND (SELECT COUNT(*) FROM information_schema.PARAMETERS p WHERE p.SPECIFIC_SCHEMA = DATABASE() AND p.SPECIFIC_NAME = 'AssistenzaLavora') = 22);
+SET @ks_rl = (SELECT COUNT(*) FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND SPECIFIC_NAME IN ('AssistenzaSalva', 'Newschedeinterventoin', 'Modschedeinterventoin') AND PARAMETER_NAME IN ('parDifetto', 'parStatoUsura', 'parAccessori') AND DTD_IDENTIFIER = 'varchar(500)');
+SET @ks_dl = COALESCE((SELECT IF(COUNT(*) = 3 AND MIN(CHARACTER_MAXIMUM_LENGTH) = MAX(CHARACTER_MAXIMUM_LENGTH), MIN(CHARACTER_MAXIMUM_LENGTH), 0) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND COLUMN_NAME IN ('Difetto', 'StatoUsura', 'Accessori')), 0);
+SET @ks_ix = (SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schedeinterventoin' AND INDEX_NAME = 'idx_AziendaTelefonoNorm');
 SET @ks_bin = IF(@@log_bin = 0 OR @@binlog_format <> 'STATEMENT', 1, 0);
-SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 1 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g, 1, 0);
-SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_c = '0000000' AND @ks_rn = 0, 'ASSISTENZA_LAVORA_ROLLBACK_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, @ks_prima AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_rn AS RoutineNuova;
+SET @ks_pre = IF(@ks_verok = 1 AND @ks_priv = 8 AND @ks_base = 24 AND @ks_prima = 3 AND @ks_eng = 3 AND @ks_bin = 1 AND @ks_c = @ks_g AND @ks_dl IN (100, 500), 1, 0);
+SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_c = '0000000000000' AND @ks_rn = 0 AND @ks_rl = 0 AND @ks_dl = 100, 'ASSISTENZA_LAVORA_ROLLBACK_OK', 'STOP: non procedere') AS Esito, @ks_verok AS VersioneOk, IF(@ks_priv = 8, 1, 0) AS PrivilegiOk, IF(@ks_base = 24 AND @ks_eng = 3, 1, 0) AS TabelleDiPartenzaOk, IF(@ks_prima = 3, 1, 0) AS PrimoScriptOk, @ks_c AS ColonneNuove, @ks_g AS ColonneGiuste, @ks_dl AS LunghezzaTesti, @ks_ix AS IndiceTelefono, @ks_rn AS RoutineLavora, @ks_rl AS RoutineAllargate;
 SET @KeepStoreConfirmAssistenzaLavoraRollback = NULL;
 ```
