@@ -79,6 +79,11 @@ Oggi Enzo scrive direttamente su `master` («Rilascio versione AAAA.M.G.N»). Re
 1. **Come.** Il PO ed Enzo l'hanno pubblicata a mano partendo da GitHub, con il programma di pubblicazione che Enzo si e creato, non con `Rilascio.bat`. Su `master`: `2dfd72b` «commit prima del rilascio» (`AssemblyInfo.vb`, `frmListaArticoli.resx` risalvato dal Designer, exe e pdb di KS_RIMEDb) e `588facd` «Rilascio versione 2026.12.21.2» (`KeepStoreSetup.exe` e `AssemblyInfo.vb`), etichetta `v2026.12.21.2`. Contiene tutte le PR del gestionale fino a KeepStoreRepo#20. La versione scritta nel database centrale l'ha aggiornata il programma di Enzo (non verificata da Claude).
 2. **Dopo.** Da questa versione nessun commit contiene file `.exe` o `.pdb` ([regola del PO del 22/12/2026](KEEPSTORE_GESTIONALE_SCHERMATE.md#6-metodo-per-modificare-le-maschere-del-gestionale-decisione-po-14122026), punto 11): `Rilascio.ps1`, che oggi mette il setup nel commit, si adegua con il task `GESTIONALE-GIT-NO-EXE-1A`. Restano: il controllo del gestionale installato su un PC e la scelta fra `Rilascio.bat` e il programma di Enzo per i prossimi rilasci.
 
+### 5.5 Versione 2026.12.28.1 pubblicata (28/12/2026, 16:54)
+1. **Come.** Pubblicata da Enzo (riferito dal PO) da `master`, commit `a9baa931`. Su GitHub: `82f93b78` «Rilascio versione 2026.12.28.1», etichetta `v2026.12.28.1`; rispetto ad `a9baa931` cambiano solo versione, setup e programma di allineamento. Il commit contiene `KeepStoreSetup.exe`, contro la regola del 22/12/2026 (punto 2 di 5.4): utile per tornare indietro, la regola resta da applicare.
+2. **Restano**, in quest'ordine (vale questo, non l'ordine della tabella nella sezione 8): su `taikun` gli script dei passi 3a, 3a-bis, 3c, 6 e 6b; un solo allineamento (4); controllo dei database; negli altri database le voci di menu, che l'allineamento non copia (confronta la struttura, non le righe), e il completamento dei dati delle riparazioni vecchie; file dei siti (4a e 4c); prova su un PC. Poi i passi 7, 8 e 9. **Negli altri database nessuna riparazione nuova prima di quel completamento** (script in prova): senza, la numerazione dell'anno riparte da 1.
+3. **Non provato:** avvio della versione pubblicata visto da Claude, ritorno al setup precedente.
+
 ## 6. Primo rilascio di prova (con le 4 PR, risposta di Enzo)
 
 Il rilascio arriva a tutte le aziende aggiornabili insieme: la prova si fa **prima** di pubblicare.
@@ -102,6 +107,8 @@ Le altre regole restano:
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
 Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `a9baa931ae3bf9f0894640827920c6bf7ef2d435`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+
+**STATO: RILASCIATA il 28/12/2026 (versione 2026.12.28.1, sezione 5.5).** I passi che restano sono nella sezione 5.5.
 
 **Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, lavorazione, consegna firmata, incassi, impostazioni, tagliandi nuovi), Recensioni, Resi, Pannello del sito con le pagine «Catalogo» ed «E-mail», Vetrina interna, Gestione listini, la «i» sui campi, ricerca e «Scegli colonne».
 

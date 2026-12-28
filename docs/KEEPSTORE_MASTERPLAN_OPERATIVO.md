@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RILASCIO-20261228-1A — 28/12/2026 — GESTIONALE + DOCS (versione intermedia 2026.12.28.1)
+
+- **Esito A per il programma, passi del database e dei siti aperti. Lavoro solo documentale, nessuna modifica al prodotto; revisioni non richieste.** Richiesta del PO (28/12): pubblicare subito quello che è in `master`.
+- **Verificato:** `a9baa931` compilato da copia pulita in Release x86 con FastReport 2024.2, 0 errori; la versione etichettata `v2026.12.28.1` ha lo stesso codice del gestionale. Fuori dalle maschere dell'Assistenza nessun file usa le tabelle dei due script mancanti; senza, l'elenco delle riparazioni non si carica. «Resi» lavora anche senza le colonne delle e-mail.
+- **Siti (da fuori, 28/12):** i file dei prezzi nascosti risultano online su taikun, webaffare e pittureshabby; pagina della riparazione e file nuovi del reso non ancora.
+- **Limiti:** database veri e codice sui server non visti; pubblicazione e ora riferite dal PO; ritorno indietro mai provato.
+
 ## ORDER-WITHDRAWAL-PRINT-1A e ORDER-WITHDRAWAL-STATE-EMAIL-1A — 28/12/2026 — SOURCE + GESTIONALE (foglio del reso ed e-mail al cliente)
 
 - **Esito A nel sorgente. Livello L; [#1156](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1156);** `KeepStoreRepo` `master` `1a29e7ec352c26ff146dd25e9151ac6b70525ccb`, **non pubblicato, non rilasciato**. Richiesta del PO (28/12): stampe dei resi professionali, con logo e istruzioni per imballare «come fa AMAZON», e i tre punti rimasti sui resi.
