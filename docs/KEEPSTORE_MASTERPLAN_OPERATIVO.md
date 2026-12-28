@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-SCADENZA-ELIMINA-1A — 28/12/2026 — GESTIONALE («Elimina» in Lista scadenze guarda il database)
+
+- **Esito A nel sorgente. Livello L; [#1152](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1152);** `KeepStoreRepo` `master` `6182eb75de029319af65b13d8ca25b7226d20936`, **non rilasciato**. Richiesta del PO (28/12): «ok procedi con il punto 1». Esecutore Fable 5.2. Solo `frmListaScadenze.vb` (`Elimina`, nuova `MotivoNonEliminabile`). Nessuno script.
+- **Difetto riprodotto (LAB, 7 casi rossi su 11):** «Elimina» guardava solo lo stato della griglia e cancellava fuori transazione: spariva una scadenza incassata da un altro PC o una Emessa con riga di incasso o acconto; diceva «eliminato» anche a cancellazione non riuscita.
+- **Fatto:** rilettura dal database prima della domanda e di nuovo in transazione (RepeatableRead); la DELETE ripete le condizioni (stato Emessa esatto, splittata, nessuna riga `pnrighe`, nessun acconto) e si verifica prima della conferma; rifiuti con bottone OK; lista ricaricata dopo la conferma in un blocco proprio.
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5 xhigh. Accolti: stato Emessa esatto e `totrate` nella DELETE, esito del commit, messaggio falso dopo un'eliminazione riuscita, oracolo rinforzato. Scartati con prova: filtro per azienda (la scadenza non ha azienda propria), cancellazione attribuita male. Gate di certezza: PASS.
+- **Prove (LAB):** 15 casi, 61 controlli; 6 mutazioni su 7 scoperte (la settima, lettura mancata trattata come permesso, non è provocabile sul banco); LAB identico alla fine. Misure: 0 trigger, 0 chiavi esterne, 0 routine che cancellano `scadenziario`.
+- **Limiti e difetti distinti (decide il PO):** bottoni non premuti a mano; eliminando una rata il credito sparisce da Incassi (regola storica, non toccata); Incassi e pagamenti può salvare su una scadenza sparita; `HelpMe` 2827 cancella le scadenze del documento prima della transazione.
+
 ## GESTIONALE-ASSISTENZA-3 — 28/12/2026 — GESTIONALE (Assistenza: accettazione, impostazioni, livelli, lavorazione)
 
 - **Richieste del PO (27/12 sera):** campi e testi più comodi, tabelle per ogni mestiere, impostazioni autonome, il tecnico non vede i prezzi, numero solo al salvataggio, cambio dell'importo, garanzia di 15 giorni. Livello L; PR [#1151](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1151); `KeepStoreRepo` `master` `95e9771`, 18 file, **non rilasciato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
