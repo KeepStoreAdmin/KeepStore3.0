@@ -1,5 +1,23 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-LOGO-STAMPE-1A — 28/12/2026 — GESTIONALE (logo del sito nelle stampe)
+
+- **Esito A nel sorgente. Livello M; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Esecutore Opus 5.6.
+- **Che cosa:** `Moduli/LogoStampe.vb`. `DelSito(azienda)` dà il logo di `aziende.LogoWeb` preso dal sito, su fondo bianco; `PerRotolo(logo, punti larghezza, punti altezza)` lo prepara in bianco e nero per la carta termica. Una stampa lo chiede con `dati.ExtendedProperties("LogoSito") = azienda`: oggi solo `Resi.Intesta` (resi, recesso, garanzie).
+- **Senza internet:** ultima copia su questo PC (`%LOCALAPPDATA%\KeepStore\LogoSito`), altrimenti solo il nome; attesa massima 5 secondi, una domanda ogni mezz'ora. `aziende.Logo` resta solo se il sito non ha un logo stampabile (vuoto, SVG, WebP o nome con spazi).
+- **Revisioni:** ChatGPT (gpt-6.3-astra, xhigh) e Opus 5.5 (high): accolti azienda dell'intestazione, scadenze, niente rinvii, limiti di misura; scartato il consiglio di non tenere la copia su disco.
+- **Prove senza database:** 81 controlli e 6 mutazioni su 7 viste rosse (la settima toglie un controllo ripetuto altrove); il banco ha trovato file avanzati con `File.Replace`, corretto. Scarico vero dai due siti e certificato scaduto rifiutato. Sul LAB, dentro il banco delle garanzie: logo e indirizzo letti dal database, una sola domanda al sito, azienda inesistente senza logo.
+- **Limiti:** stampante vera e rotolo vero non provati. Il logo del sito è 352x108: su un documento largo 10 cm sono 90 punti per pollice.
+
+## GESTIONALE-GARANZIA-1A — 28/12/2026 — GESTIONALE (garanzia dentro «Resi»)
+
+- **Esito A nel sorgente. Livello L; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Progetto approvato dal PO il 28/12. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Fatto:** si parte dal seriale o IMEI, dallo scontrino o senza prova d'acquisto; ricevuta; invio al fornitore con foglio senza dati del cliente; rientro; avviso; riconsegna; collegamento del D.D.T. di uscita o della nota di credito; tasto «Apri garanzia» in «Ricerca Seriale» e «Articoli in documenti». Il programma annota: documenti, soldi e magazzino li fa il negozio.
+- **Regole:** il pezzo conta come reso (`recessi_righe`) solo con rimborso o buono consegnati; il caso si chiude da solo con cliente servito, fornitore risposto e documento collegato; 12 mesi in più una volta sola dopo la riparazione, per i privati e gli acquisti dal 31/07/2026.
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5. Rimandati: regola dei pezzi rendibili nel database, foto, accettazione in Assistenza già compilata, richiesta e stato sul sito.
+- **Prove:** sulla versione unita in `master` banco nuovo 267 controlli su 267 e vecchio banco dei resi 412 su 412; prima dell'unione 6 mutazioni prese su 6 e resi provati anche senza le tabelle nuove; script provato sul LAB (ripetizione, database e account sbagliati, rollback fermo se c'è una garanzia); LAB identico alla fine; controllo dello standard rispettato, immagini guardate. Difetti trovati e corretti: D.D.T. verso il fornitore proposto come vendita e come uscita al cliente, tasti tagliati, firma vuota nel foglio del fornitore.
+- **Limiti:** la scheda a riquadri con carattere 12 (richiesta PO 28/12) ha altri 40 controlli con dati finti; stampante, lettore, WhatsApp e posta veri non provati; il testo della ricevuta va visto dal consulente del PO.
+
 ## GESTIONALE-ASSISTENZA-5 (con 6 e 7) — 28/12/2026 — GESTIONALE + SCRIPT (permessi, interventi dal cliente, ricambi dal magazzino, QR)
 
 - **Esito A nel sorgente. Livello L; [#1164](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1164);** `KeepStoreRepo` `master` `d8abd13`, **non rilasciato, script non eseguiti** (decisione del PO: alla fine del progetto). Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
