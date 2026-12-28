@@ -2,7 +2,7 @@
 
 ## GESTIONALE-LOGO-STAMPE-1A — 28/12/2026 — GESTIONALE (logo del sito nelle stampe)
 
-- **Esito A nel sorgente. Livello M; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello M; [#1165](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1165);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Esecutore Opus 5.6.
 - **Che cosa:** `Moduli/LogoStampe.vb`. `DelSito(azienda)` dà il logo di `aziende.LogoWeb` preso dal sito, su fondo bianco; `PerRotolo(logo, punti larghezza, punti altezza)` lo prepara in bianco e nero per la carta termica. Una stampa lo chiede con `dati.ExtendedProperties("LogoSito") = azienda`: oggi solo `Resi.Intesta` (resi, recesso, garanzie).
 - **Senza internet:** ultima copia su questo PC (`%LOCALAPPDATA%\KeepStore\LogoSito`), altrimenti solo il nome; attesa massima 5 secondi, una domanda ogni mezz'ora. `aziende.Logo` resta solo se il sito non ha un logo stampabile (vuoto, SVG, WebP o nome con spazi).
 - **Revisioni:** ChatGPT (gpt-6.3-astra, xhigh) e Opus 5.5 (high): accolti azienda dell'intestazione, scadenze, niente rinvii, limiti di misura; scartato il consiglio di non tenere la copia su disco.
@@ -11,7 +11,7 @@
 
 ## GESTIONALE-GARANZIA-1A — 28/12/2026 — GESTIONALE (garanzia dentro «Resi»)
 
-- **Esito A nel sorgente. Livello L; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Progetto approvato dal PO il 28/12. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Esito A nel sorgente. Livello L; [#1165](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1165);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Progetto approvato dal PO il 28/12. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
 - **Fatto:** si parte dal seriale o IMEI, dallo scontrino o senza prova d'acquisto; ricevuta; invio al fornitore con foglio senza dati del cliente; rientro; avviso; riconsegna; collegamento del D.D.T. di uscita o della nota di credito; tasto «Apri garanzia» in «Ricerca Seriale» e «Articoli in documenti». Il programma annota: documenti, soldi e magazzino li fa il negozio.
 - **Regole:** il pezzo conta come reso (`recessi_righe`) solo con rimborso o buono consegnati; il caso si chiude da solo con cliente servito, fornitore risposto e documento collegato; 12 mesi in più una volta sola dopo la riparazione, per i privati e gli acquisti dal 31/07/2026.
 - **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5. Rimandati: regola dei pezzi rendibili nel database, foto, accettazione in Assistenza già compilata, richiesta e stato sul sito.
