@@ -159,3 +159,17 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 **Pulizia della vecchia Produzione.** Le schermate del 2010 non sono piu nel programma. Restano quattro distinte di prova (GALAXY LE140, SMALL GX2612, ACTIVE C2615, ACTIVE E2625): il PO le toglie, se vuole, da «Distinta Base» con «Elimina»; e definitivo. Le tre vecchie routine dei numeri di serie le ha tolte lo script della Produzione; la tabella `produzione_seriali` resta ed e quella usata adesso.
 
 **Ritorno indietro.** Il programma: sezione 3. Lo script dei lavori ha il suo rollback, che si rifiuta se ci sono lavori aperti: prima si chiudono o si annullano.
+
+## 9. Assistenza tecnica: ordine alla fine del progetto (28/12/2026)
+
+**IN ATTESA:** niente da eseguire finché il PO non dice che il progetto è finito. Per l'assistenza questa sezione sostituisce i passi 3a, 3a-bis e 4a della sezione 8.
+
+| N. | Chi | Che cosa |
+|---|---|---|
+| 1 | PO, gestionali chiusi, `taikun` come `ks_taikun` | [Accettazione e lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md): preflight, forward, routine, verify (`ASSISTENZA_LAVORA_VERIFY_OK`) |
+| 2 | PO, subito dopo, stessa connessione | [Consegna, permessi, ricambi, pagina web](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md): preflight, forward, routine, verify (`ASSISTENZA_CONSEGNA_VERIFY_OK`) |
+| 3 | PO | Gli altri script in attesa (sezione 5.5), poi il programma di allineamento da `taikun` |
+| 4 | PO, in **ogni altro database**, con il suo utente, prima della prima riparazione nuova | Blocco `20261228_ASSISTENZA_DB_4_dati.sql` di [ASSISTENZA_CONSEGNA_DB_SCRIPTS](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md), cambiando solo le due righe in alto: deve uscire `ASSISTENZA_DATI_OK`. Senza, la numerazione dell'anno ripartirebbe da 1 |
+| 5 | PO, tutti i negozi | I 9 file del sito di `ASSISTENZA-CONSEGNA-WEB-4` (riga del registro) |
+| 6 | **Enzo** | Versione nuova da `master` (almeno `d8abd13`), lo stesso giorno dei passi 1 e 2: con la 2026.12.28.1 e gli script nuovi l'accettazione non salva |
+| 7 | PO | In «Permessi operatori»: dare a sé «Impostazioni e gettoni», ai tecnici togliere i prezzi e la schermata dei permessi. In «Impostazioni» dell'assistenza: tipo di documento dei ricambi («Crea») e cliente generico; in «Tabelle e prezzi» il prezzo al km |

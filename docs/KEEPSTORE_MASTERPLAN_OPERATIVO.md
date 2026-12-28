@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ASSISTENZA-5 (con 6 e 7) — 28/12/2026 — GESTIONALE + SCRIPT (permessi, interventi dal cliente, ricambi dal magazzino, QR)
+
+- **Esito A nel sorgente. Livello L; [#1164](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1164);** `KeepStoreRepo` `master` `d8abd13`, **non rilasciato, script non eseguiti** (decisione del PO: alla fine del progetto). Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Fatto:** [manuale](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md), 13.8; che cosa resta: 13.9; ordine finale degli script: [rilascio](KEEPSTORE_GESTIONALE_RILASCIO.md), sezione 9.
+- **Revisioni:** ChatGPT GPT-6.3 Astra (high) e revisore Opus 5.5 su tutto il lotto. **Accolti:** azienda controllata prima di muovere il magazzino, nessun testo tagliato in silenzio, gettone doppio cambiando tecnico, tagliandi che accorciati diventano uguali, lavorazione che si ferma se la consegna è già stata eseguita, permessi anche nel blocco `dati`, verify che riconosce le routine di prima. **Respinto, e il revisore ha accettato:** rollback fermato dalla sola impronta (sarebbe impossibile dopo la prima accettazione).
+- **Prove (LAB):** test dei due script PASS e 6 mutazioni su 6 scoperte (azienda e doppio scarico dei ricambi, storno, scatto iniziato, impronta, permessi nel blocco `dati`); pagina web PASS; banco delle schermate su tutti i casi, in due giri: 2007 controlli verdi e 2 rossi nel primo, fermato dal limite di tempo all'ultimo caso, poi 578 su 579 sui casi toccati. Rossi: messaggio col database non aggiornato (corretto), colonna rimessa (nei limiti), 1 QR su 30 a 600 dpi non letto una volta e 120 su 120 nelle quattro ripetizioni (causa non dimostrata). LAB rimesso identico.
+- **Limiti:** non provati stampante, lettore, telefono e database online veri; nell'elenco, dopo aver rimesso una colonna nascosta, si scorre di lato finché non si cambia filtro (già noto). Testi di garanzia e condizioni da far vedere al consulente.
+
 ## GESTIONALE-RILASCIO-20261228-1A — 28/12/2026 — GESTIONALE + DOCS (versione intermedia 2026.12.28.1)
 
 - **Esito A per il programma, passi del database e dei siti aperti. Lavoro solo documentale, nessuna modifica al prodotto; revisioni non richieste.** Richiesta del PO (28/12): pubblicare subito quello che è in `master`.
