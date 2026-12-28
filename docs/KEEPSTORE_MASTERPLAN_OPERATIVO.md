@@ -2,7 +2,7 @@
 
 ## SITE-SIGNUP-NOTICES-1A — 28/12/2026 — SOURCE + DATABASE + GESTIONALE (password provvisoria, avvisi, «Accessi al sito» corretta)
 
-- **Esito A nel sorgente. Livello L; PR [#NNNN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NNNN) (sostituisce la #1174 e la #1176);** gestionale `KeepStoreRepo` `master` `50bc36d4f80d5b749437cdff7645652092ae69d0`. **Non pubblicato, non rilasciato, script non eseguito.** Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; PR [#1179](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1179) (sostituisce la #1174 e la #1176);** gestionale `KeepStoreRepo` `master` `50bc36d4f80d5b749437cdff7645652092ae69d0`. **Non pubblicato, non rilasciato, script non eseguito.** Esecutore Opus 5.6.
 - **Fatto nel sito:** la password provvisoria data dal gestionale vale una volta e porta solo alla pagina per sceglierne una propria; avviso al negozio per le nuove iscrizioni secondo la sua scelta; messaggio al cliente approvato; messaggio di sicurezza quando cambiano password o e-mail. [Script](AVVISI_ISCRIZIONE_DB_SCRIPTS.md).
 - **Decisioni del PO (28/12 sera), nel gestionale:** password provvisoria valida 72 ore; «Accessi al sito» senza foglio per la denuncia; tolto anche il riquadro rimasto vuoto sotto lo storico.
 - **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5 sul piano; Opus 5.5 sulla variazione, tutti i punti accolti.
