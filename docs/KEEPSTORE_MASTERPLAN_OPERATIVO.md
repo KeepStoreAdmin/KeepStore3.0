@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-SIGNUP-NOTICES-1A — 28/12/2026 — SOURCE + DATABASE + GESTIONALE (password provvisoria, avvisi, «Accessi al sito» corretta)
+
+- **Esito A nel sorgente. Livello L; PR [#NNNN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NNNN) (sostituisce la #1174 e la #1176);** gestionale `KeepStoreRepo` `master` `50bc36d4f80d5b749437cdff7645652092ae69d0`. **Non pubblicato, non rilasciato, script non eseguito.** Esecutore Opus 5.6.
+- **Fatto nel sito:** la password provvisoria data dal gestionale vale una volta e porta solo alla pagina per sceglierne una propria; avviso al negozio per le nuove iscrizioni secondo la sua scelta; messaggio al cliente approvato; messaggio di sicurezza quando cambiano password o e-mail. [Script](AVVISI_ISCRIZIONE_DB_SCRIPTS.md).
+- **Decisioni del PO (28/12 sera), nel gestionale:** password provvisoria valida 72 ore; «Accessi al sito» senza foglio per la denuncia; tolto anche il riquadro rimasto vuoto sotto lo storico.
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5 sul piano; Opus 5.5 sulla variazione, tutti i punti accolti.
+- **Prove (LAB, poi rimesso identico):** gestionale 288 controlli verdi e immagini guardate; sito 16 prove su 17 verdi, compreso il percorso intero della password provvisoria; `Test-AuthAttemptLimit` rossa per B8 e B10, già fra i fallimenti noti.
+- **Limiti:** nessuna e-mail vera spedita; un messaggio di sicurezza in coda si perde se il sito si riavvia in quell'istante, il cambio resta salvo.
+
 ## SITE-ACCESS-HISTORY-1A — 28/12/2026 — SOURCE + DATABASE (storico di iscrizioni, accessi e ordini con l'indirizzo IP)
 
 - **Esito A nel sorgente. Livello L; PR [#1178](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1178) (sostituisce la #1166 e la #1175); non pubblicato, script non eseguito.** Esecutore Opus 5.6.
