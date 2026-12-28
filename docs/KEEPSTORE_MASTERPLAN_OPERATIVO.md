@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ASSISTENZA-DA-RESO-1A — 28/12/2026 — GESTIONALE + SCRIPT («Lo ripariamo noi»)
+
+- **Esito A nel sorgente. Livello L; [#1177](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1177);** `KeepStoreRepo` `master` `877c97e`, **non rilasciato**; script della consegna cambiato, **non eseguito su `taikun`**. Esecutore Opus 5.6.
+- **Fatto:** `RiparazioneDaReso.vb` apre l'accettazione compilata, dice ai resi a che punto è, segna «Tornata ai resi», chiude senza firma. Database: stato -3 e `ModoFirma` 3, accettati solo per le riparazioni nate da una garanzia; sul web la -3 resta «in lavorazione».
+- **Revisioni:** ChatGPT GPT-6.3 Astra (xhigh), revisore Opus 5.5. **Accolti:** riparazione non riuscita, due postazioni, ricambi già scaricati, esito di `Apri` distinto, una sola carta al cliente. **Scartato e accettato da ChatGPT:** chiave persa in correzione, misurata nel banco.
+- **Prove (LAB):** 88 su 88, 5 mutazioni su 5 scoperte, prova dello script PASS, LAB identico. Resto dell'assistenza: 2140 controlli, 2 rossi: L12 già noto; S2, un codice QR su 30 non letto, poi verde: il codice scartato si legge con un altro metodo.
+- **Limiti:** due PC che salvano la stessa richiesta nello stesso istante non provati; il tasto dentro «Resi» non c'è ancora, quindi il giro intero non è provato.
+
 ## GESTIONALE-PANNELLO-QUATTRO-PAGINE-1A — 28/12/2026 — GESTIONALE (Pannello del sito ripensato, accessi, listini, password provvisoria, avvisi)
 
 - **Esito A nel sorgente. Livello L; [#1173](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1173);** `KeepStoreRepo` `master` `9dd77a51c43580cbec5e0df6f1fb9bf7ba1287b2`, **non rilasciato**. Esecutore Opus 5.6. Comprende la parte del gestionale di `GESTIONALE-ACCESSI-AL-SITO-1A`, `SITE-TEMPORARY-PASSWORD-1A` e `SITE-SIGNUP-NOTICES-1A`.

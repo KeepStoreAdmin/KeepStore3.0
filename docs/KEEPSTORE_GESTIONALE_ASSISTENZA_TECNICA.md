@@ -716,7 +716,8 @@ Tutto in un solo rilascio, insieme al lotto 4 (decisione del PO del 28/12/2026).
 Niente di quello che era previsto si accantona (regola del PO, 28/12/2026). In ordine:
 
 0. **Logo del sito nelle stampe: FATTO** (28/12/2026, `039bed9`). Tagliandi 80 e 58 mm, scheda A4, foglio di consegna e modulo dal cliente; la pagina web lo usava già. Senza logo esce il nome del negozio.
-1. **Riparazione in garanzia da un reso:** dal reso, «Lo ripariamo noi» apre l'accettazione già compilata (cliente, recapiti, articolo, seriale, difetto, condizioni, cose consegnate, numero della pratica), con accordo «in garanzia» a importo zero; al salvataggio il reso riceve il numero della riparazione. Lo usa il lavoro sulla garanzia dei resi.
+1. **Riparazione in garanzia da un reso: FATTA, lato assistenza** (28/12/2026, `877c97e`, non rilasciata). `RiparazioneDaReso.Apri` apre l'accettazione già compilata, in garanzia e senza prezzo; se la richiesta ha già la sua riparazione la riapre. In lavorazione «Tornata ai resi» segna quello che non si può riparare: si riprende in «Resi», e i resi possono chiuderla senza firma. Il cliente non riceve un secondo tagliando: il codice QR sta sulla ricevuta della garanzia. Il tasto dentro «Resi» lo mette il lavoro sulla garanzia.
+1b. **Assistenza esterna** (richiesta del PO, decisioni 56 e 57): nome nuovo, campi del modulo del PO, foglio A4 a riquadri. In progetto.
 2. **Avvisi al cliente** ([sezione 9](#9-avvisi-al-cliente)): e-mail automatica ai passaggi scelti.
 3. **Area del cliente** ([sezione 8](#8-area-del-cliente-sul-sito)): accettare una spesa in più dal telefono.
 4. **Foto** dell'oggetto e **rientri** in garanzia collegati alla riparazione di prima.
@@ -784,6 +785,9 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 52 | Una maschera sola (28/12/2026) | assistenza interna ed esterna insieme |
 | 53 | QR nella lavorazione (28/12/2026) | in «Scrivi al cliente», accanto al messaggio col link, si vede anche il codice QR; compare da solo se la riparazione ha già il suo codice |
 | 54 | Operatori e permessi (28/12/2026) | la revisione di tutta la schermata operatori è un lavoro a parte; qui restano solo le quattro voci dell'assistenza |
+| 55 | Numeri delle riparazioni vecchie (28/12/2026) | nessuno ha mai usato la funzione vecchia; il blocco dei dati negli altri database lo esegue il PO |
+| 56 | Nome (28/12/2026) | «Assistenza esterna», mai «dal cliente», nelle schermate e sul foglio |
+| 57 | Assistenza esterna (28/12/2026) | riguarda reti, stampanti, consegna e installazione di computer: la schermata gestisce i campi del modulo del PO e il foglio A4 ha riquadri e aree distinte |
 
 **Ancora aperto:**
 

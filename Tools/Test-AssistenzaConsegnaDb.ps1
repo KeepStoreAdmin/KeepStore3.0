@@ -231,6 +231,15 @@ try {
     Check ($x -eq '11|5.00|1|1,12|3.00|0|1 NON_ANCORA_PAGATA,GETTONE_GIA_PAGATO') 'G02 si paga solo a incasso fatto, un tecnico alla volta; pagato non si cambia' ($x + $script:o)
     $x = Vai (($chi -f 'C1') + (Gettone 'METTI' '0' '12' '0') + "INSERT INTO schedeinterventoin (AziendeId, DataIngresso, Nominativo, TipoBeneId) VALUES (1, CURDATE(), 'KSAT C5', 1);`nSET @b = @a, @a = LAST_INSERT_ID();`n" + (Gettone 'METTI' '0' '12' '3') + "SET @a = @b;`n") $gt
     Check ($x -eq '11|5.00|1|1 NON_CONSEGNATA') 'G03 riparazione non consegnata: rifiutato; zero toglie il gettone' ($x + $script:o)
+    # Riparazioni nate dai resi: -3 e chiusura senza firma soltanto per loro
+    $reso = "UPDATE schedeinterventoin SET Richiesta = 'RESO-GARANZIA-0000000000000000000013' WHERE id = @a;`n"
+    $x = Vai ((Nuova 'E1' '4') + (Lavora 'STATO' '0' (Stato '-3')) + (Consegna '0' '1' '2' '50' '0' '1' 'NULL' 'NULL' "'x'" '3, NULL').Replace("'11111111-1111-1111-1111-111111111111'", "'CHIUSA-RESO-000000000000000000000014'")) (Conta)
+    Check ($x -eq '0|0|0 AZIONE_NON_VALIDA,AZIONE_NON_VALIDA') 'E01 scheda normale: niente -3 e niente chiusura senza firma' ($x + $script:o)
+    $x = Vai (($chi -f 'E1') + $reso + (Lavora 'STATO' '0' (Stato '-3')) + (Lavora 'RIGA' '1' (Riga '1' "'Lavoro'" '1' '0')) + "SELECT StatoInterventoId INTO @s1 FROM schedelavorazione WHERE SchedaId = @a ORDER BY id DESC LIMIT 1;`nCALL AssistenzaCodiceWeb(@a, 1, 0, @n);`n" + (Lavora 'STATO' '2' (Stato '1'))) "@s1, (SELECT StatoInterventoId FROM schedelavorazione WHERE SchedaId = @a ORDER BY id DESC LIMIT 1)"
+    Check ($x -eq '-3#1 ') 'E02 tornata ai resi: una riga non la riapre, STATO 1 si' ($x + $script:o)
+    $chiudi = { param($v, $es) (Consegna $v '2' $es '0' '0' '1' 'NULL' 'NULL' "'Chiusa dalla garanzia'" '3, NULL').Replace("'11111111-1111-1111-1111-111111111112'", "'CHIUSA-RESO-000000000000000000000013'") }
+    $x = Vai (($chi -f 'E1') + (& $chiudi '3' '1') + (& $chiudi '3' '2') + (& $chiudi '3' '2')) "$(Conta), (SELECT CONCAT_WS('|', ModoFirma, Esito, FirmaRitiro IS NULL) FROM schedeinterventoout WHERE SchedaId = @a), COALESCE($gt, 'niente')"
+    Check ($x -match '^1\|1\|4#3\|2\|1#niente AZIONE_NON_VALIDA$') 'E03 chiusa senza firma: solo non riparata, una volta sola, senza gettone' ($x + $script:o)
     # Gettone scritto dalla consegna: predefinito, senza tecnico, non riparata, listino
     $pre = "DELETE FROM schedaimpostazioni WHERE AziendeId = 1 AND NomeComputer = '' AND Chiave IN ('GettoneTecnico', 'WhatsappNegozio', 'EmailNegozio');`nINSERT INTO schedaimpostazioni (AziendeId, NomeComputer, Chiave, Valore) VALUES (1, '', 'GettoneTecnico', '7.50'), (1, '', 'WhatsappNegozio', '{0}'), (1, '', 'EmailNegozio', 'prova@example.com');`n"
     $tec = "UPDATE schedeinterventoin SET TecnicoId = {0} WHERE id = @a;`n"
