@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ASSISTENZA-LOGO-1A — 28/12/2026 — GESTIONALE (stampe dell'assistenza col logo del sito)
+
+- **Esito A nel sorgente. Livello S; [#1169](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1169);** `KeepStoreRepo` `master` `039bed9`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
+- **Fatto:** `AssistenzaStampe.LogoPer` usa la funzione comune `LogoStampe`; sui rotoli il logo esce in bianco e nero; se manca o è troppo chiaro esce il nome del negozio. Sul modulo dal cliente, «Per il negozio» sotto il secondo QR (aggiunta nostra).
+- **Revisioni:** ChatGPT GPT-6.3 Astra (high), revisore Opus 5.5 (high). **Accolti:** logo pallido che faceva sparire anche il nome, una sola immagine da rilasciare, `SizeMode` esplicito. **Smentiti sul codice:** azienda diversa fra logo e intestazione, stampe fuori dal percorso comune, garanzie senza logo del sito.
+- **Prove (LAB):** 183 controlli su 183, 2 mutazioni su 2 scoperte, LAB identico. Trovato guardando le immagini: indirizzo su due righe tagliato in alto sui tagliandi, corretto; le prove usavano un indirizzo corto finto.
+- **Limiti:** stampante termica vera non provata; nel banco il logo è finto e il sito non viene chiamato.
+
 ## GESTIONALE-LOGO-STAMPE-1A — 28/12/2026 — GESTIONALE (logo del sito nelle stampe)
 
 - **Esito A nel sorgente. Livello M; [#1165](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1165);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Esecutore Opus 5.6.
