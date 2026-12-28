@@ -114,7 +114,8 @@ Public NotInheritable Class KeepStoreAccessHistory
         Dim now As DateTime = DateTime.UtcNow
         If now.Ticks < due Then Return
         If Interlocked.CompareExchange(_nextPurgeTicks, now.AddHours(1).Ticks, due) <> due Then Return
-        Purge(connection)
+        ' Gruppo pieno: c'e altro da cancellare, si riprende fra un minuto invece che fra un'ora.
+        If Purge(connection) >= PurgeRows Then Interlocked.Exchange(_nextPurgeTicks, now.AddMinutes(1).Ticks)
     End Sub
 
     ' Solo le righe scritte da questa classe e piu vecchie della durata dichiarata.

@@ -102,7 +102,17 @@ Module Harness
             Say("D7 si cancellano solo le righe nostre oltre i 12 mesi", KeepStoreAccessHistory.Purge(c) = 2 AndAlso One(c, "SELECT COUNT(*) FROM `log`") = (before + 2).ToString() AndAlso One(c, "SELECT COUNT(*) FROM `log` WHERE Evento = 'Altra funzione'") = "1")
             One(c, "INSERT INTO `log` (Evento, DataOra) SELECT 'Accesso', NOW() - INTERVAL 20 MONTH FROM information_schema.COLUMNS a CROSS JOIN information_schema.COLUMNS b LIMIT 1500")
             Say("D8 a piccoli gruppi", KeepStoreAccessHistory.Purge(c) = 1000)
-            KeepStoreAccessHistory.Purge(c)
+            Dim flags As System.Reflection.BindingFlags = System.Reflection.BindingFlags.NonPublic Or System.Reflection.BindingFlags.Static
+            Dim due As System.Reflection.FieldInfo = GetType(KeepStoreAccessHistory).GetField("_nextPurgeTicks", flags)
+            Dim run As System.Reflection.MethodInfo = GetType(KeepStoreAccessHistory).GetMethod("PurgeIfDue", flags)
+            One(c, "INSERT INTO `log` (Evento, DataOra) SELECT 'Accesso', NOW() - INTERVAL 20 MONTH FROM information_schema.COLUMNS a CROSS JOIN information_schema.COLUMNS b LIMIT 1000")
+            due.SetValue(Nothing, 0L)
+            run.Invoke(Nothing, New Object() {c})
+            Dim soon As Double = (New DateTime(CLng(due.GetValue(Nothing))) - DateTime.UtcNow).TotalMinutes
+            due.SetValue(Nothing, 0L)
+            run.Invoke(Nothing, New Object() {c})
+            Dim later As Double = (New DateTime(CLng(due.GetValue(Nothing))) - DateTime.UtcNow).TotalMinutes
+            Say("D9 arretrato: si riprende fra un minuto, finito fra un'ora", soon > 0 AndAlso soon < 2 AndAlso later > 50 AndAlso One(c, "SELECT COUNT(*) FROM `log` WHERE Evento = 'Accesso' AND DataOra < NOW() - INTERVAL 12 MONTH") = "0")
         End Using
     End Sub
 End Module
@@ -170,7 +180,8 @@ try {
         $classMutants = @(
             @{ Id = 'M3_CANCELLA_TUTTO'; Old = 'WHERE Evento IN (@e1, @e2, @e3, @e4, @e5, @e6) AND DataOra'; New = 'WHERE DataOra' },
             @{ Id = 'M4_INDIRIZZO_CORTO'; Old = 'Private Const IpCapacity As Integer = 45'; New = 'Private Const IpCapacity As Integer = 15' },
-            @{ Id = 'M5_PORTA_LIBERA'; Old = ' OrElse port > 65535'; New = '' })
+            @{ Id = 'M5_PORTA_LIBERA'; Old = ' OrElse port > 65535'; New = '' },
+            @{ Id = 'M6_ARRETRATO_LENTO'; Old = 'now.AddMinutes(1).Ticks'; New = 'now.AddHours(1).Ticks' })
         foreach ($m in $classMutants) {
             if (-not $class.Contains($m.Old)) { Check $false ($m.Id + ' ancora assente'); continue }
             $null = Invoke-PrivateSql 'TRUNCATE TABLE `log`;' -Write
