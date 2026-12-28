@@ -178,7 +178,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 
 **Perché un allineamento solo.** Garanzie e voce «Pannello del sito» vogliono tutte le postazioni aggiornate: installando prima, la condizione vale già quando partono gli script, e l'allineamento li porta tutti insieme. Il programma nuovo si apre anche senza script (controllato leggendo il codice, da provare): Resi, garanzie e operatori controllano che cosa c'è nel database; l'assistenza avvisa e non salva, e resta ferma fino al passo 5.
 
-**Se manca una postazione.** Gli altri passi si fanno lo stesso, ma nessuno registra garanzie (una postazione vecchia le mostra come recessi dal sito e può cambiarne lo stato) e non si aggiunge la voce «Pannello del sito», finché non è aggiornata. La voce si aggiunge dopo, a mano in ogni database: non serve un altro allineamento.
+**Se manca una postazione.** Quella postazione **resta chiusa finché non è aggiornata**: dopo gli script il programma vecchio non salva più l'assistenza. Gli altri passi si fanno lo stesso, ma per prudenza, finché ne manca una, nessuno registra garanzie (il programma vecchio le mostra come recessi dal sito e può cambiarne lo stato) e non si aggiunge la voce «Pannello del sito», finché non è aggiornata. La voce si aggiunge dopo, a mano in ogni database: non serve un altro allineamento.
 
 **Elenco delle postazioni da spuntare.** Qui resta vuoto: il repository è pubblico, i nomi si scrivono solo sulla copia del PO.
 
