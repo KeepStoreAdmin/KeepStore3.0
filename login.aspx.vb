@@ -202,17 +202,23 @@ Partial Class Login
             Dim targetUrl As String = ResolveAndConsumePostLoginTarget()
 
             ' Identificativo di sessione nuovo (contro la fissazione): il biglietto porta l'identita verificata alla sessione nuova.
+            ' SITE-ACCESS-HISTORY-1A: identita presa prima del rinnovo; la riga si scrive solo se l'accesso si conclude.
+            Dim historyCompanyId As Integer = StorefrontCommercialIsolationPolicy.PositiveInteger(Session("AuthenticatedAziendaID"))
+            Dim historyLoginId As Integer = CurrentLoginIdSafe()
+            Dim historyUtentiId As Integer = StorefrontCommercialIsolationPolicy.PositiveInteger(Session("UtentiId"))
             Dim renewal As SignInRenewOutcome = KeepStoreSignInSessionRenew.TryRenewAfterSignIn(
                 HttpContext.Current, CurrentLoginIdSafe(),
                 StorefrontCommercialIsolationPolicy.PositiveInteger(Session("UtentiId")), targetUrl)
             If renewal = SignInRenewOutcome.Renewed Then
                 renewalFinished = True
+                KeepStoreAccessHistory.Record(HttpContext.Current, KeepStoreAccessHistory.EventSignIn, historyCompanyId, historyLoginId, historyUtentiId)
                 Response.Redirect(KeepStoreSignInSessionRenew.RenewRedirectUrl(ResolveUrl("~/login.aspx")), False)
                 Context.ApplicationInstance.CompleteRequest()
                 Return
             End If
             If renewal = SignInRenewOutcome.NotSupported Then
                 renewalFinished = True
+                KeepStoreAccessHistory.Record(HttpContext.Current, KeepStoreAccessHistory.EventSignIn, historyCompanyId, historyLoginId, historyUtentiId)
                 Response.Redirect(targetUrl, False)
                 Context.ApplicationInstance.CompleteRequest()
                 Return

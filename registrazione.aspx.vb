@@ -24,6 +24,7 @@ Partial Class registrazione
     ' NEWSLETTER-WEB-1B: azienda ed e-mail scritte da Newutenti in questa richiesta
     Private registeredCompanyId As Integer = 0
     Private registeredEmail As String = ""
+    Private registeredLoginId As Integer = 0
 	Dim cityRegistry As New CityRegistry.CityRegistrySoapClient
 	
 	Enum Panel
@@ -661,6 +662,9 @@ Partial Class registrazione
             If Not added Then
                 Return
             End If
+            ' SITE-ACCESS-HISTORY-1A: dopo il commit e prima di newsletter ed e-mail.
+            KeepStoreAccessHistory.Record(HttpContext.Current, KeepStoreAccessHistory.EventRegistration, registeredCompanyId, registeredLoginId,
+                StorefrontCommercialIsolationPolicy.PositiveInteger(Session("UTENTIID")))
 
             ' NEWSLETTER-WEB-1B / NEWSLETTER-DOUBLE-OPTIN-1A: casella vuota = nessuna chiamata (il cliente resta iscritto come oggi, consenso non verificato);
             ' spuntata = e-mail con il link di conferma; il consenso nasce solo alla conferma. Un errore qui non ferma la registrazione: l'account e gia creato.
@@ -836,6 +840,7 @@ Partial Class registrazione
             'Aggiungo l'utente alle credenziali di Accesso WEB
             stage = "accesso"
             AggiungiLogin(Session("UTENTIID"))
+            registeredLoginId = KeepStoreAccessHistory.NewLoginId(conn, tr, Convert.ToInt32(Session("UTENTIID")))
 
             stage = "commit"
             tr.Commit()
