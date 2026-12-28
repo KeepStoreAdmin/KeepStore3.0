@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-OPERATORI-2A — 28/12/2026 — GESTIONALE (ruoli e permessi, passo 2 di 5)
+
+- **Esito A nel sorgente. Livello L; [#1172](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1172);** `KeepStoreRepo` `master` `403e7494579d64ab9a3dc0f012052351dd28c75e`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
+- **Fatto:** `frmOperatoriPermessi` con cinque ruoli pronti e 21 voci modificabili; `Permessi.vb` è l'unico posto che dice chi può fare cosa, usato da `stdForm`, dal menu e dai tasti rapidi.
+- **Regole:** chi c'era resta com'era finché il Titolare non sceglie un ruolo; una persona nuova parte da un ruolo; se il database non risponde non si apre e non si scrive.
+- **Revisioni:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5, eseguite; ogni punto ricontrollato sul codice.
+- **Prove (LAB):** 266 controlli su 266 sullo SHA unito, 15 tabelle identiche dopo il ripristino; 8 mutazioni su 8 scoperte, eseguite prima del riallineamento a `master` e non ripetute. Standard rispettato.
+- **Limiti:** la tabella dei ruoli è una proposta che il PO può cambiare; vendita e acquisto stanno ancora in una voce sola; la finestra di ingresso non è stata aperta nelle prove.
+
 ## GESTIONALE-OPERATORI-1A — 28/12/2026 — GESTIONALE (schermata Operatori, passo 1 di 5)
 
 - **Esito A nel sorgente. Livello L; [#1170](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1170);** `KeepStoreRepo` `master` `36d74d0e063383fca77afc2738821a9f6a666d8b`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.

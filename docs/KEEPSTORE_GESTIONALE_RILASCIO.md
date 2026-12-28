@@ -168,7 +168,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 
 | N. | Chi | Che cosa |
 |---|---|---|
-| 1 | **Enzo** | Versione finale da `master` (almeno `75c7558`), dopo il giro completo di garanzie e resi sul LAB (obbligatorio), compilata e pubblicata |
+| 1 | **Enzo** | Versione finale da `master` (almeno `403e749`), dopo il giro completo di garanzie e resi sul LAB (obbligatorio), compilata e pubblicata |
 | 2 | PO | Ogni postazione di ogni negozio: aprire KeepStore, rispondere **Sì** all'aggiornamento, controllare il numero di versione, chiudere. Spuntare l'elenco qui sotto: con un No resta la versione vecchia. **Poi, una volta per ogni negozio, prima di riaprire:** in «Operatori» il proprietario sceglie sé stesso, mette la spunta «Titolare» e salva (`GESTIONALE-OPERATORI-1A`); da quel momento solo il Titolare gestisce gli operatori |
 | 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Tutti gli script, uno dopo l'altro, ognuno col suo verify e mai i rollback: [accettazione e lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md) (`ASSISTENZA_LAVORA_VERIFY_OK`); [consegna](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md) (`ASSISTENZA_CONSEGNA_VERIFY_OK`); [e-mail dei resi](RECESSO_EMAIL_STATI_DB_SCRIPTS.md); [garanzie](GARANZIA_DB_SCRIPTS.md) (`GARANZIA_VERIFY_OK`); voci di menu [«Resi»](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) e [«Pannello del sito»](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Gli script dei lavori ancora aperti si aggiungono qui |
 | 4 | PO | **Un solo allineamento** da `taikun`, prima di `001-schema.sql` del Marketplace; poi di nuovo «Confronta»: non deve restare niente da applicare |
