@@ -2,7 +2,7 @@
 
 ## SITE-ACCESS-HISTORY-1A — 28/12/2026 — SOURCE + DATABASE (storico di iscrizioni, accessi e ordini con l'indirizzo IP)
 
-- **Esito A nel sorgente. Livello L; PR [#NNNN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NNNN) (sostituisce la #1166); non pubblicato, script non eseguito.** Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; PR [#1175](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1175) (sostituisce la #1166); non pubblicato, script non eseguito.** Esecutore Opus 5.6.
 - **Fatto:** una riga nella tabella `log` (esisteva, vuota e non usata) per iscrizione, accesso, accesso automatico, ordine, preventivo e avvio della carta pagata prima: data, IP intero, porta, negozio, accesso, cliente, documento. [Script](ACCESSI_SITO_DB_SCRIPTS.md).
 - **Decisioni del PO (28/12 sera):** le righe non si cancellano mai; pagina Privacy non toccata. Rischio sui dati personali (informativa e durata) detto al PO, col consiglio di sentire il consulente prima di pubblicare.
 - **Regole:** si scrive solo a operazione riuscita; un errore non ferma mai accesso, iscrizione o ordine; senza lo script il sito lavora come prima; nessun IP nei file di registro.
