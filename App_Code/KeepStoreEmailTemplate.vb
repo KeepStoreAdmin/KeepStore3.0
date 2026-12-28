@@ -198,6 +198,11 @@ Public NotInheritable Class KeepStoreEmailSubjects
         Return Company(companyName) & " - Il tuo accesso al sito"
     End Function
 
+    ' SITE-SIGNUP-NOTICES-1A
+    Public Shared Function AccountApproved(ByVal companyName As String) As String
+        Return Company(companyName) & " - Ora puoi ordinare"
+    End Function
+
     ' NEWSLETTER-DOUBLE-OPTIN-1A
     Public Shared Function NewsletterConfirmation(ByVal companyName As String) As String
         Return Company(companyName) & " - Conferma l'iscrizione alla newsletter"
@@ -462,6 +467,23 @@ Public NotInheritable Class KeepStorePasswordEmailMessages
         model.LegalText = "Questa email non contiene password. L'azienda non chiedera mai la tua password via email."
         model.FooterNote = "Comunicazione automatica di servizio. Non rispondere con dati sensibili a questa email."
 
+        Return KeepStoreEmailRenderer.Render(model)
+    End Function
+
+    ' SITE-SIGNUP-NOTICES-1A: il negozio ha approvato il cliente. Nessun codice nel collegamento: porta alla pagina di accesso.
+    Public Shared Function RenderAccountApproved(ByVal brand As KeepStoreEmailBrandInfo, ByVal displayName As String, ByVal userName As String, ByVal loginUrl As String) As KeepStoreEmailRenderResult
+        Dim model As New KeepStoreEmailMessageModel()
+        model.Brand = If(brand, New KeepStoreEmailBrandInfo())
+        model.Recipient.DisplayName = FirstNonEmpty(displayName, "cliente")
+        model.Title = "Ora puoi ordinare"
+        model.StatusBadge = "Account approvato"
+        model.Preheader = "Il tuo account " & ChrW(232) & " stato approvato."
+        model.Intro = "Gentile " & model.Recipient.DisplayName & ", abbiamo approvato il tuo account: da adesso puoi ordinare sul nostro sito."
+        model.BodyLines.Add("Il tuo nome utente: " & FirstNonEmpty(userName))
+        model.ActionLink = New KeepStoreEmailActionLink()
+        model.ActionLink.Text = "Entra nel sito"
+        model.ActionLink.Url = loginUrl
+        model.FooterNote = "Comunicazione automatica di servizio. Non ti chiederemo mai la password per e-mail."
         Return KeepStoreEmailRenderer.Render(model)
     End Function
 

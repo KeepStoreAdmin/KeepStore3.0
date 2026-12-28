@@ -32,6 +32,19 @@ Public NotInheritable Class KeepStoreAuthAttemptLimitWeb
     End Sub
 End Class
 
+' L'avviso di sicurezza si prova in Tools/Test-SignupNotices.ps1: qui non deve partire niente.
+Public Class KeepStoreSecurityRecipient
+End Class
+
+Public NotInheritable Class KeepStoreAccountSecurityNotice
+    Public Const PasswordChange As Integer = 1
+    Public Shared Function ReadRecipient(ByVal conn As MySqlConnection, ByVal tx As MySqlTransaction, ByVal loginId As Integer) As KeepStoreSecurityRecipient
+        Return Nothing
+    End Function
+    Public Shared Sub Send(ByVal context As System.Web.HttpContext, ByVal account As KeepStoreSecurityRecipient, ByVal change As Integer)
+    End Sub
+End Class
+
 Public NotInheritable Class FakeDelivery
     Implements ITenantEmailDeliveryService
     Public ReadOnly Requests As New List(Of TenantEmailDeliveryRequest)()
@@ -158,6 +171,64 @@ Module AccessInviteLabHarness
         settings.Add(New ConnectionStringSettings("EntropicConnectionString", cs))
     End Sub
 
+    ' SITE-SIGNUP-NOTICES-1A: avviso al cliente approvato. Il biglietto ha un'impronta sua e non tocca mai un invito vivo.
+    Private Function NewApproval(ByVal loginId As Integer, Optional ByVal origin As String = "gestionale_avviso", Optional ByVal minutes As Integer = 5, Optional ByVal revoked As String = "NOW()") As String
+        Dim ticket As String = (Guid.NewGuid().ToString("N") & Guid.NewGuid().ToString("N")).Substring(0, 43)
+        Secrets.Add(ticket)
+        Exec("INSERT INTO login_password_reset_tokens (LoginId, TokenHash, CreatedAt, ExpiresAt, UsedAt, RevokedAt, CreatedBy) VALUES (" & loginId & ", SHA2('avviso:" & ticket & "', 256), NOW(), DATE_ADD(NOW(), INTERVAL " & minutes & " MINUTE), NULL, " & revoked & ", '" & origin & "')")
+        Return ticket
+    End Function
+
+    Private Function Approve(ByVal delivery As FakeDelivery, ByVal companyId As Integer, ByVal ticket As String, ByVal recipient As String) As String
+        Dim brand As New KeepStoreEmailBrandInfo()
+        brand.CompanyName = "Negozio di prova"
+        brand.SiteUrl = SiteBase
+        Using connection As MySqlConnection = Open()
+            Return KeepStoreAccessInvite.SendApproval(connection, companyId, ticket, KeepStoreAccessInvite.RecipientHash(recipient), SiteBase, brand, delivery)
+        End Using
+    End Function
+
+    Private Function StateOf(ByVal ticket As String) As String
+        Return Scalar("SELECT CONCAT(CreatedBy, '/', UsedAt IS NOT NULL, '/', RevokedAt IS NOT NULL) FROM login_password_reset_tokens WHERE TokenHash = SHA2('avviso:" & ticket & "', 256)")
+    End Function
+
+    Private Sub Approvals(ByVal a As Integer, ByVal b As Integer, ByVal customerId As Integer, ByVal loginId As Integer, ByVal mail As String, ByVal invite As String)
+        Dim t0 As String = Nothing, h0 As String = Nothing
+        Dim body As String = "=" & New String("a"c, 43) & "&destinatario=" & New String("0"c, 64)
+        Check(KeepStoreAccessInvite.TryParseApprovalBody("avviso" & body, t0, h0) AndAlso Not KeepStoreAccessInvite.TryParseApprovalBody("biglietto" & body, t0, h0) AndAlso Not KeepStoreAccessInvite.TryParseBody("avviso" & body, t0, h0), "A0 i due corpi non si confondono")
+        Dim original As String = Scalar("SELECT CanOrder FROM utenti WHERE Id = " & customerId)
+        Exec("UPDATE utenti SET CanOrder = 0 WHERE Id = " & customerId)
+        Dim post As New FakeDelivery()
+        Dim early As String = NewApproval(loginId)
+        Check(Approve(post, a, early, mail) = "non_approvato" AndAlso post.Requests.Count = 0 AndAlso StateOf(early) = "gestionale_avviso/1/1", "A1 cliente non ancora approvato: niente e-mail")
+        Exec("UPDATE utenti SET CanOrder = 1 WHERE Id = " & customerId)
+        Dim codesBefore As Integer = Codes(loginId, "CreatedBy IN ('web_remind', 'gestionale_invito', 'gestionale_inviato')")
+        Dim good As String = NewApproval(loginId)
+        Check(Valid(good) = "no" AndAlso SendWith(post, a, good, mail) = "non_valido" AndAlso post.Requests.Count = 0, "A2 il biglietto dell'avviso non e un codice e non fa partire un invito")
+        Check(Approve(post, a, NewTicket(loginId), mail) = "non_valido" AndAlso post.Requests.Count = 0, "A3 il biglietto dell'invito non fa partire l'avviso")
+        Check(Approve(post, b, good, mail) = "non_valido" AndAlso StateOf(good) = "gestionale_avviso/0/1", "A4 un'altra azienda non lo consuma")
+        Check(Approve(post, a, good, " " & mail.ToUpperInvariant()) = "spedito" AndAlso post.Requests.Count = 1 AndAlso StateOf(good) = "gestionale_avvisato/1/1", "A5 spedito e segnato")
+        If post.Requests.Count = 1 Then
+            Dim q As TenantEmailDeliveryRequest = post.Requests(0)
+            Check(q.AziendaId = a AndAlso q.Classification = "ACCOUNT_APPROVED" AndAlso q.ToRecipients.Count = 1 AndAlso q.ToRecipients(0).Address = mail AndAlso q.BccRecipients.Count = 0 AndAlso
+                  q.PlainTextBody.Contains(SiteBase & "/login.aspx") AndAlso q.PlainTextBody.IndexOf("token", StringComparison.OrdinalIgnoreCase) < 0 AndAlso q.PlainTextBody.Contains("puoi ordinare"), "A6 messaggio e destinatario")
+        End If
+        Check(Approve(post, a, good, mail) = "non_valido" AndAlso post.Requests.Count = 1, "A7 una volta sola")
+        Check(Valid(invite) = "invito:" & loginId AndAlso Codes(loginId, "CreatedBy IN ('web_remind', 'gestionale_invito', 'gestionale_inviato')") = codesBefore, "A8 l'invito vivo resta vivo e nessun codice nasce")
+        Dim bad As New FakeDelivery()
+        Check(Approve(bad, a, NewApproval(loginId, minutes:=-1), mail) = "non_valido" AndAlso Approve(bad, a, NewApproval(loginId, "gestionale_avvisato"), mail) = "non_valido" AndAlso
+              Approve(bad, a, NewApproval(loginId, revoked:="NULL"), mail) = "non_valido" AndAlso Approve(bad, a, NewApproval(loginId), "altro." & mail) = "email_cambiata" AndAlso bad.Requests.Count = 0, "A9 scaduto, gia spedito, non annullato, altro indirizzo")
+        Exec("DELETE FROM login_password_reset_tokens WHERE LoginId = " & loginId & " AND CreatedBy = 'gestionale_avviso' AND RevokedAt IS NULL")
+        Exec("UPDATE login SET Abilitato = 0 WHERE id = " & loginId)
+        Check(Approve(bad, a, NewApproval(loginId), mail) = "accesso_spento" AndAlso bad.Requests.Count = 0, "A10 accesso spento")
+        Exec("UPDATE login SET Abilitato = 1 WHERE id = " & loginId)
+        bad.Mode = "fail"
+        Dim down As String = NewApproval(loginId)
+        Check(Approve(bad, a, down, mail) = "posta_non_partita" AndAlso StateOf(down) = "gestionale_avviso/1/1", "A11 posta ferma: non segnato come spedito")
+        Exec("UPDATE utenti SET CanOrder = " & If(original = "", "NULL", original) & " WHERE Id = " & customerId)
+        Exec("DELETE FROM login_password_reset_tokens WHERE LoginId = " & loginId & " AND CreatedBy IN ('gestionale_avviso', 'gestionale_avvisato')")
+    End Sub
+
     Private Sub Run()
         Dim companies As New List(Of Integer)()
         Using cmd As New MySqlCommand("SELECT Id FROM aziende ORDER BY Id LIMIT 2", db), reader As MySqlDataReader = cmd.ExecuteReader()
@@ -234,6 +305,8 @@ Module AccessInviteLabHarness
               SendWith(bad, a, NewTicket(l1, "gestionale_inviato"), mail1) = "non_valido" AndAlso SendWith(bad, a, sample, mail1) = "non_valido" AndAlso
               SendWith(bad, a, token3, mail1) = "non_valido" AndAlso bad.Requests.Count = 0 AndAlso Valid(token3) = "invito:" & l1, "I5 biglietto scaduto, di altra origine o inventato, o un codice vero: rifiutati")
         Refused("I6 cliente di un'altra azienda", "non_valido", b, l1, mail1)
+
+        Approvals(a, b, c1, l1, mail1, token3)
 
         ' R condizioni, ognuna rimessa a posto
         Exec("UPDATE login SET Abilitato = 0 WHERE id = " & l1)

@@ -58,7 +58,7 @@ function Invoke-Lab([string]$serviceText, [string]$resetText) {
         $refs = @('System.dll', 'System.Core.dll', 'System.Data.dll', 'System.Web.dll', 'System.Configuration.dll', 'System.Security.dll', 'System.Xml.dll') +
                 @('MySql.Data.dll', 'MailKit.dll', 'MimeKit.dll', 'BouncyCastle.Cryptography.dll', 'System.Formats.Asn1.dll', 'System.Buffers.dll', 'System.Memory.dll', 'System.Numerics.Vectors.dll', 'System.Runtime.CompilerServices.Unsafe.dll', 'System.Threading.Tasks.Extensions.dll' | ForEach-Object { Join-Path $bin $_ })
         $src = @('TenantEmailTransportContracts.vb', 'TenantEmailTransportProfileResolver.vb', 'EmailCredentialStore.vb', 'KeepStoreDpapiSecretDeposit.vb', 'MailKitEmailTransport.vb', 'TenantEmailDeliveryService.vb',
-                 'KeepStoreTestIsolation.vb', 'KeepStoreEmailTemplate.vb', 'PasswordResetTokenIssuance.vb' | ForEach-Object { Join-Path $root ('App_Code\' + $_) }) + @($svcFile, $rstFile, (Join-Path $root 'Tools\AccessInviteLabHarness.vb'))
+                 'KeepStoreTestIsolation.vb', 'KeepStoreEmailTemplate.vb', 'PasswordResetTokenIssuance.vb', 'KeepStoreTemporaryPassword.vb' | ForEach-Object { Join-Path $root ('App_Code\' + $_) }) + @($svcFile, $rstFile, (Join-Path $root 'Tools\AccessInviteLabHarness.vb'))
         $build = & $vbc /nologo /target:exe /optionstrict- '/imports:Microsoft.VisualBasic' ('/out:' + $exe) ('/reference:' + ($refs -join ',')) $src 2>&1
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { return ('COMPILE_ERROR ' + ((@($build) | Where-Object { $_ -match 'error' } | Select-Object -First 4) -join ' | ')) }
         try { $held = $labMutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $held = $true }
@@ -91,7 +91,7 @@ if (-not $SkipMutants) {
         @{ Id = 'M01_TICKET_REUSABLE'; Old = 'AND CreatedBy = @origin AND UsedAt IS NULL AND ExpiresAt'; New = 'AND CreatedBy = @origin AND ExpiresAt' },
         @{ Id = 'M02_ANY_ORIGIN'; Old = 'AND CreatedBy = @origin AND UsedAt'; New = 'AND @origin = @origin AND UsedAt' },
         @{ Id = 'M03_TICKET_NEVER_EXPIRES'; Old = 'AND UsedAt IS NULL AND ExpiresAt >= NOW()"'; New = 'AND UsedAt IS NULL"' },
-        @{ Id = 'M04_ANY_COMPANY'; Old = 'If account Is Nothing OrElse account.CompanyId <> companyId Then'; New = 'If account Is Nothing Then' },
+        @{ Id = 'M04_ANY_COMPANY'; Old = 'account.CompanyId <> companyId Then Return Finish(ResultInvalid, "company")'; New = 'False Then Return Finish(ResultInvalid, "company")' },
         @{ Id = 'M05_RECIPIENT_IGNORED'; Old = 'If Not String.Equals(RecipientHash(account.Email), confirmedRecipientHash, StringComparison.Ordinal) Then'; New = 'If False Then' },
         @{ Id = 'M06_SHARED_NAME_IGNORED'; Old = 'If ToInt(cmd.ExecuteScalar()) <> 1 Then Return ResultSharedName'; New = '' },
         @{ Id = 'M07_COUNT_ON_VIEW'; Old = 'FROM login l INNER JOIN utenti u ON u.Id = l.UtentiId WHERE u.AziendeId = @companyId AND UPPER(l.UserName)'; New = 'FROM vlogin l WHERE l.AziendeId = @companyId AND UPPER(l.UserName)' },
@@ -100,6 +100,9 @@ if (-not $SkipMutants) {
         @{ Id = 'M10_SENT_BEFORE_DELIVERY'; Old = 'Value = OriginIssued' + "`r`n" + '            cmd.Parameters.Add("@days"'; New = 'Value = OriginSent' + "`r`n" + '            cmd.Parameters.Add("@days"' },
         @{ Id = 'M11_THIRTY_MINUTES'; Old = 'DATE_ADD(CreatedAt, INTERVAL @days DAY)'; New = 'DATE_ADD(CreatedAt, INTERVAL @days*10 MINUTE)' },
         @{ Id = 'M12_DISABLED_ACCEPTED'; Old = 'AndAlso ToInt(reader("UtenteAbilitato")) = 1'; New = '' },
+        @{ Id = 'M14_APPROVAL_ANY_COMPANY'; Old = 'AND u.AziendeId = @companyId AND t.RevokedAt'; New = 'AND @companyId = @companyId AND t.RevokedAt' },
+        @{ Id = 'M15_APPROVAL_LIVE_CODE'; Old = 'AND t.RevokedAt IS NOT NULL AND t.UsedAt'; New = 'AND t.UsedAt' },
+        @{ Id = 'M16_APPROVAL_NOT_APPROVED'; Old = 'If Not account.CanOrder Then Return Finish(ResultNotApproved, "approval-refused")'; New = '' },
         @{ Id = 'M13_PAGE_IGNORES_STATE'; File = 'reset'; Old = '"l.Abilitato=1 AND (SELECT u.Abilitato FROM utenti u WHERE u.Id=l.UtentiId)=1"'; New = '"1=1"' }
     )
     $survived = New-Object Collections.Generic.List[string]

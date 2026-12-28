@@ -74,7 +74,7 @@ Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026; corretta il 28/12
 
 ![Bozza degli avvisi, dati d'esempio](site-control-panel-3a-avvisi.png)
 
-- **Oggi** all'iscrizione il sito scrive solo al cliente; il negozio non riceve nulla e il cliente approvato non viene avvisato.
+- **Oggi** all'iscrizione il sito scrive al cliente e il negozio ne riceve soltanto la copia nascosta; il cliente approvato non viene avvisato.
 - **Tutto spento all'inizio.** Al negozio: nessuno, chi va approvato, ogni azienda, tutti; indirizzo proprio o e-mail del negozio. Al cliente: casella nella finestra «Approva».
 - Le spedisce il sito, con la casella di [SITE-EMAIL-PANEL-1A](SITE-EMAIL-PANEL-1A.md): prima quella dev'essere pubblicata e provata. Il pannello ha già una pagina «E-mail»: consigliato mettere lì anche questi avvisi, da concordare con chi la segue.
 - Tre colonne nuove in `aziende_ecommerce`. Un'e-mail non partita non annulla iscrizione o approvazione.

@@ -10,6 +10,7 @@ Imports MySql.Data.MySqlClient
 Public Class PasswordResetTokenInfo
     Public Property LoginId As Integer
     Public Property IsInvite As Boolean
+    Public Property IsTemporary As Boolean
 End Class
 
 Public Module PasswordResetTokenService
@@ -84,7 +85,7 @@ Public Module PasswordResetTokenService
         End Try
     End Sub
 
-    Public Function TryValidateToken(ByVal clearToken As String, ByRef info As PasswordResetTokenInfo) As Boolean
+    Public Function TryValidateToken(ByVal clearToken As String, ByRef info As PasswordResetTokenInfo, Optional ByVal companyId As Integer = 0) As Boolean
         info = Nothing
 
         If String.IsNullOrWhiteSpace(clearToken) Then Return False
@@ -96,9 +97,10 @@ Public Module PasswordResetTokenService
                 conn.Open()
 
                 ' UTENTI-INVITO-ACCESSO-1A: accesso e cliente devono essere ancora accesi; l'origine sceglie i testi della pagina.
-                Using cmd As New MySqlCommand("SELECT t.LoginId, t.CreatedBy FROM login_password_reset_tokens t INNER JOIN login l ON l.id=t.LoginId WHERE t.TokenHash=@hash AND t.UsedAt IS NULL AND t.RevokedAt IS NULL AND t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " LIMIT 1", conn)
+                Using cmd As New MySqlCommand("SELECT t.LoginId, t.CreatedBy FROM login_password_reset_tokens t INNER JOIN login l ON l.id=t.LoginId WHERE t.TokenHash=@hash AND t.UsedAt IS NULL AND t.RevokedAt IS NULL AND t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " AND " & KeepStoreTemporaryPassword.PageCondition & " LIMIT 1", conn)
                     cmd.CommandType = CommandType.Text
                     cmd.Parameters.AddWithValue("@hash", tokenHash)
+                    cmd.Parameters.AddWithValue("@companyId", companyId)
 
                     Using dr As MySqlDataReader = cmd.ExecuteReader()
                         If Not dr.Read() Then Return False
@@ -109,6 +111,7 @@ Public Module PasswordResetTokenService
                         info = New PasswordResetTokenInfo()
                         info.LoginId = loginId
                         info.IsInvite = KeepStoreAccessInvite.IsInviteOrigin(Convert.ToString(dr("CreatedBy")))
+                        info.IsTemporary = String.Equals(Convert.ToString(dr("CreatedBy")), KeepStoreTemporaryPassword.OriginTitle, StringComparison.Ordinal)
                         Return True
                     End Using
                 End Using
@@ -119,7 +122,7 @@ Public Module PasswordResetTokenService
         End Try
     End Function
 
-    Public Function CompleteReset(ByVal clearToken As String, ByVal newPassword As String, ByVal confirmPassword As String, ByRef userMessage As String) As Boolean
+    Public Function CompleteReset(ByVal clearToken As String, ByVal newPassword As String, ByVal confirmPassword As String, ByRef userMessage As String, Optional ByVal companyId As Integer = 0) As Boolean
         userMessage = ""
 
         Dim validationMessage As String = ""
@@ -143,7 +146,7 @@ Public Module PasswordResetTokenService
                     Dim loginId As Integer = 0
                     Dim currentPassword As String = ""
 
-                    If Not TryLoadValidTokenForUpdate(conn, tx, tokenHash, loginId, currentPassword) Then
+                    If Not TryLoadValidTokenForUpdate(conn, tx, tokenHash, companyId, loginId, currentPassword) Then
                         tx.Rollback()
                         userMessage = "Il link di reset non e valido o non e piu utilizzabile."
                         Return False
@@ -152,6 +155,13 @@ Public Module PasswordResetTokenService
                     If String.Equals(currentPassword, newPassword, StringComparison.Ordinal) Then
                         tx.Rollback()
                         userMessage = "La nuova password deve essere diversa da quella attuale."
+                        Return False
+                    End If
+
+                    ' SITE-TEMPORARY-PASSWORD-1A: la provvisoria l'ha letta anche il negozio, non puo diventare la password del cliente.
+                    If KeepStoreTemporaryPassword.IsOwnCode(conn, tx, loginId, newPassword) Then
+                        tx.Rollback()
+                        userMessage = "La nuova password deve essere diversa da quella provvisoria."
                         Return False
                     End If
 
@@ -164,9 +174,11 @@ Public Module PasswordResetTokenService
                     MarkTokenUsed(conn, tx, tokenHash)
                     RevokeActiveTokens(conn, tx, loginId)
 
+                    Dim account As KeepStoreSecurityRecipient = KeepStoreAccountSecurityNotice.ReadRecipient(conn, tx, loginId)
                     tx.Commit()
                     ' AUTH-ATTEMPT-LIMIT-1A: il titolare ha ricevuto il codice per e-mail: il blocco dell'accesso si toglie (fuori dalla transazione, mai un errore verso la pagina).
                     KeepStoreAuthAttemptLimitWeb.ClearLogin(HttpContext.Current, loginId)
+                    KeepStoreAccountSecurityNotice.Send(HttpContext.Current, account, KeepStoreAccountSecurityNotice.PasswordChange)
                     userMessage = "Password aggiornata correttamente. Ora puoi accedere con la nuova password."
                     Return True
                 End Using
@@ -358,6 +370,7 @@ Public Module PasswordResetTokenService
     Private Function TryLoadValidTokenForUpdate(ByVal conn As MySqlConnection,
                                                 ByVal tx As MySqlTransaction,
                                                 ByVal tokenHash As String,
+                                                ByVal companyId As Integer,
                                                 ByRef loginId As Integer,
                                                 ByRef currentPassword As String) As Boolean
 
@@ -367,12 +380,13 @@ Public Module PasswordResetTokenService
         Const sql As String = "SELECT t.LoginId, l.Password " &
                               "FROM login_password_reset_tokens t " &
                               "INNER JOIN login l ON l.id=t.LoginId " &
-                              "WHERE t.TokenHash=@hash AND t.UsedAt IS NULL AND t.RevokedAt IS NULL AND t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " " &
+                              "WHERE t.TokenHash=@hash AND t.UsedAt IS NULL AND t.RevokedAt IS NULL AND t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " AND " & KeepStoreTemporaryPassword.PageCondition & " " &
                               "LIMIT 1 FOR UPDATE"
 
         Using cmd As New MySqlCommand(sql, conn, tx)
             cmd.CommandType = CommandType.Text
             cmd.Parameters.AddWithValue("@hash", tokenHash)
+            cmd.Parameters.AddWithValue("@companyId", companyId)
 
             Using dr As MySqlDataReader = cmd.ExecuteReader()
                 If Not dr.Read() Then Return False

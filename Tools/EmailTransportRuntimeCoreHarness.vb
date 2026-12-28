@@ -779,6 +779,22 @@ Public Module EmailTransportRuntimeCoreHarness
         Dim invalidCapture As New HarnessCaptureTransport()
         Assert(New TenantEmailDeliveryService(invalidCapture, "db-a").Deliver(invalidContact).Code = "EMAIL_TO_INVALID" AndAlso invalidCapture.DeliverCount = 0,
                "CUTOVER_CONTACT_INVALID_EXPLICIT_TO_NOT_REPLACED")
+
+        ' SITE-SIGNUP-NOTICES-1A: avviso al negozio e copia nascosta della conferma, fino alla busta.
+        Dim notice = AdministrativeRequest(2, TenantEmailMessageClassifications.AdministrativeNotification)
+        notice.ToRecipients.Clear()
+        notice.ReplyToRecipients.Add(New TenantEmailRecipient() With {.Address = "visitor@example.invalid", .DisplayName = String.Empty})
+        Dim noticeSent = DeliverAdministrativeFixture(notice, "db-a", "admin-b@example.invalid", "SIGNUP_NOTICE")
+        Assert(noticeSent.ToAddresses.Count = 1 AndAlso noticeSent.ToAddresses(0) = "admin-b@example.invalid" AndAlso noticeSent.BccAddresses.Count = 0 AndAlso
+               noticeSent.ReplyToAddresses.Count = 1 AndAlso noticeSent.ReplyToAddresses(0) = "visitor@example.invalid", "SIGNUP_NOTICE_PROFILE_TO_CUSTOMER_REPLY")
+        Dim noticeExplicit = DeliverAdministrativeFixture(AdministrativeRequest(1, TenantEmailMessageClassifications.AdministrativeNotification), "db-a", "admin-a@example.invalid", "SIGNUP_NOTICE_EXPLICIT")
+        Assert(noticeExplicit.ToAddresses.Count = 1 AndAlso noticeExplicit.ToAddresses(0) = "customer-a@example.invalid" AndAlso noticeExplicit.BccAddresses.Count = 0, "SIGNUP_NOTICE_EXPLICIT_TO")
+        For Each skipCopy As Boolean In New Boolean() {False, True}
+            Dim confirmation = AdministrativeRequest(1, TenantEmailMessageClassifications.AccountRegistration)
+            confirmation.SkipAdministrativeCopy = skipCopy
+            Dim confirmationSent = DeliverAdministrativeFixture(confirmation, "db-a", "admin-a@example.invalid", "SIGNUP_COPY_" & skipCopy.ToString())
+            Assert(confirmationSent.ToAddresses.Count = 1 AndAlso confirmationSent.BccAddresses.Count = If(skipCopy, 0, 1), "SIGNUP_COPY_ENVELOPE_" & skipCopy.ToString())
+        Next
     End Sub
 
     Private Sub TestContactFailClosed()

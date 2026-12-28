@@ -191,10 +191,13 @@ Partial Class my_account_edit
                         End Using
                     End If
 
+                    ' SITE-SIGNUP-NOTICES-1A: l'avviso va al vecchio indirizzo, letto sotto blocco prima del cambio.
+                    Dim oldAddress As New KeepStoreSecurityRecipient() With {.CompanyId = scope.CompanyId, .Address = current.Email}
                     RequireProfileScope(scope)
                     tr.Commit()
                     If emailChanged Then KeepStoreEmailUniqueness.ReleaseCompanyLock(conn, scope.CompanyId)
                     If emailChanged Then Session("LoginEmail") = updated.Email
+                    If emailChanged Then KeepStoreAccountSecurityNotice.Send(HttpContext.Current, oldAddress, KeepStoreAccountSecurityNotice.EmailChange)
                 End Using
             End Using
 

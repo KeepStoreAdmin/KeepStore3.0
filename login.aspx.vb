@@ -5,6 +5,7 @@ Partial Class Login
     Inherits System.Web.UI.Page
 
     Private Const LimitRequestItemKey As String = "KeepStore:AuthAttemptLimit:LoginRequest"
+    Private Const TemporaryPasswordItemKey As String = "KeepStore:TemporaryPassword:Title"
     Private Const GenericLoginFailureMessage As String = "Accesso non riuscito. Verifica le credenziali o contatta il supporto."
     Private Const SessionExpiredMessage As String = "La sessione e' scaduta per inattivita. Accedi di nuovo per continuare dal carrello."
 
@@ -149,6 +150,8 @@ Partial Class Login
     '================================================================
     Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles btnLogin.Click
         If Not EnsureLoginPostOrigin() Then Return
+        ' SITE-TEMPORARY-PASSWORD-1A: il gestore gira due volte per clic; se la prima ha gia consumato la password provvisoria, la seconda non fa niente.
+        If HttpContext.Current.Items(TemporaryPasswordItemKey) IsNot Nothing Then Return
         ' Rispetto i RequiredFieldValidator
         If Not Page.IsValid Then
             Exit Sub
@@ -166,6 +169,14 @@ Partial Class Login
 
         ' Eseguo il login "vero"
         Dim ok As Boolean = EseguiLogin(user, pass)
+
+        ' Password provvisoria: nessuna sessione collegata, solo la pagina per sceglierne una propria.
+        Dim temporaryTitle As String = Convert.ToString(HttpContext.Current.Items(TemporaryPasswordItemKey))
+        If temporaryTitle.Length > 0 Then
+            Response.Redirect(ResolveUrl("~/resetpassword.aspx") & "?token=" & HttpUtility.UrlEncode(temporaryTitle), False)
+            Context.ApplicationInstance.CompleteRequest()
+            Return
+        End If
 
         ' Se il login è andato a buon fine, Session("LoginId") è valorizzata
         If ok AndAlso CurrentLoginIdSafe() > 0 Then
@@ -248,6 +259,19 @@ Partial Class Login
         Catch
         End Try
     End Sub
+
+    ' Vero se era la password provvisoria di questo accesso: il titolo per la pagina della nuova password resta nella richiesta.
+    Private Function TryUseTemporaryPassword(ByVal connString As String, ByVal companyId As Integer, ByVal loginId As Integer, ByVal typed As String) As Boolean
+        Try
+            Dim title As String = KeepStoreTemporaryPassword.TryConsume(connString, companyId, loginId, typed)
+            If title.Length = 0 Then Return False
+            HttpContext.Current.Items(TemporaryPasswordItemKey) = title
+            Return True
+        Catch ex As Exception
+            KeepStoreLog.Error("temporary-password", "Temporary password check failed. Error type: " & ex.GetType().Name & ".", Nothing, HttpContext.Current)
+            Return False
+        End Try
+    End Function
 
     '================================================================
     ' LOGICA DI LOGIN (DB)
@@ -341,6 +365,15 @@ Partial Class Login
                         ' Controllo password (case-insensitive, come in origine)
                         Dim dbPass As String = dr.Item("Password").ToString()
                         If dbPass.ToLower() <> pass.ToLower() Then
+                            ' Solo dietro il limite dei tentativi: con il limite spento la provvisoria non si prova.
+                            If limitDecision = AttemptLimitDecision.Allowed Then
+                                Dim temporaryLoginId As Integer = Convert.ToInt32(dr.Item("id"))
+                                dr.Close()
+                                If TryUseTemporaryPassword(connString, aziendaId, temporaryLoginId, pass) Then
+                                    limitPasswordOk = True
+                                    Return False
+                                End If
+                            End If
                             lblLogin.Text = GenericLoginFailureMessage
                             Return False
                         End If
