@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-OPERATORI-1A — 28/12/2026 — GESTIONALE (schermata Operatori, passo 1 di 5)
+
+- **Esito A nel sorgente. Livello L; [#1170](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1170);** `KeepStoreRepo` `master` `36d74d0e063383fca77afc2738821a9f6a666d8b`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
+- **Fatto:** `frmOperatori` con `OperatoriArchivio`: nome, accesso, password e Titolare in una scheda breve; la tabella resta `utenti`. Chi ha già lavorato non si elimina, si toglie l'accesso. La scheda completa resta raggiungibile; la voce di menu è la stessa.
+- **Regole:** chi entra oggi continua a entrare; resta sempre almeno un Titolare; due postazioni non si sovrascrivono; ogni modifica lascia una nota.
+- **Revisioni:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5, eseguite; ogni punto ricontrollato sul codice.
+- **Prove (LAB):** 136 controlli su 136, 6 mutazioni su 6 scoperte, 15 tabelle identiche dopo il ripristino. Standard rispettato.
+- **Limiti:** la finestra di ingresso non è stata aperta nelle prove, per non raggiungere il database vero; i permessi delle altre schermate arrivano dal passo 2.
+
 ## GESTIONALE-ASSISTENZA-LOGO-1A — 28/12/2026 — GESTIONALE (stampe dell'assistenza col logo del sito)
 
 - **Esito A nel sorgente. Livello S; [#1169](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1169);** `KeepStoreRepo` `master` `039bed9`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
