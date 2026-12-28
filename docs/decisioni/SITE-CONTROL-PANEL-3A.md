@@ -1,10 +1,10 @@
 # Pannello del sito, passo 3: catalogo, accessi al sito, aziende già iscritte ed e-mail (PROPOSTA CORRETTA)
 
-Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026; corretta il 28/12/2026 dopo l'autorevisione («Sì, correggi»). **Stato: la parte 1 è richiesta dal PO; le altre sono proposte, decide il PO. Nessun codice scritto.** Dati contati sulla copia del 23/12/2026, non sul database vero.
+Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026; corretta il 28/12/2026 dopo l'autorevisione («Sì, correggi»). **Stato: la parte 1 è fatta nel gestionale il 28/12/2026 (`GESTIONALE-PANNELLO-CATALOGO-1A`, `74da725`, non rilasciata); le altre sono proposte, decide il PO, e non hanno codice.** Dati contati sulla copia del 23/12/2026, non sul database vero.
 
 **Che cosa è cambiato il 28/12:** il cambio di listino in blocco esce dal piano; corretti i numeri delle aziende e la frase sugli IP degli ordini; aggiunta la password provvisoria; avvisi spenti all'inizio anche nella bozza; ogni negozio coi suoi numeri.
 
-## 1. Catalogo: disponibilità sul sito (richiesta dal PO)
+## 1. Catalogo: disponibilità sul sito (fatta il 28/12/2026)
 
 ![Bozza della pagina Catalogo, dati d'esempio](site-control-panel-3a-catalogo.png)
 
@@ -15,7 +15,7 @@ Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026; corretta il 28/12
 | Scorta minima | `articoli_giacenze.ScortaMinima`, una per articolo | solo al gestionale: riordino |
 
 - **Il sito usa già la soglia giusta dal 07/12/2026** (`CATALOG-AVAILABILITY-THRESHOLD-1A`), mai la scorta minima.
-- **Da fare:** pagina «Catalogo» nel pannello con le due scelte, anteprima e controllo della soglia; i due campi escono da Dati Azienda come gli altri sei (nascosti e mai scritti). Restano nelle stesse colonne: nessuno script.
+- **Fatto:** pagina «Catalogo» nel pannello con le due scelte, anteprima e controllo della soglia; i due campi escono da Dati Azienda come gli altri sei (nascosti e mai scritti). Restano nelle stesse colonne: nessuno script.
 - **La scorta minima a 2 non si tocca.** Oggi nel gestionale colora il pallino di Lista articoli; un avviso di riordino non esiste ed è un compito a parte.
 - **Da decidere, la soglia:** oggi è 5 in entrambi i negozi. Per Taikun 1.188 articoli disponibili su 1.700 (70%) sarebbero «Pochi pezzi»; con 2 sarebbero 743 (44%). Calcolo sulle giacenze del magazzino 1, non contato sulle pagine del sito. Per Webaffare non è stato contato: la schermata non deve mostrare i numeri di un altro negozio.
 
@@ -77,7 +77,7 @@ Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026; corretta il 28/12
 
 ## 5. Ordine del lavoro
 
-1. **Catalogo** nel pannello: solo gestionale, nessuno script. È la parte più sicura.
+1. **Catalogo** nel pannello: fatto, solo gestionale, nessuno script.
 2. **Storico degli accessi**: sito, script e pagina Privacy; si leggono anche gli IP dei pagamenti con carta.
 3. **Accessi al sito** con la password provvisoria, e ritiro della vecchia schermata; poi le **e-mail**.
 4. **Elenco delle aziende**, da consultare: solo gestionale, quando si vuole. Il cambio in blocco resta fuori.

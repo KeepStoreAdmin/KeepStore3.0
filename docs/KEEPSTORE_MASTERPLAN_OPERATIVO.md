@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PANNELLO-CATALOGO-1A — 28/12/2026 — GESTIONALE (Pannello del sito, pagina «Catalogo»)
+
+- **Richiesta del PO (28/12):** «si, costruisci la pagina «Catalogo» nel Pannello del sito.» Livello L; PR [#1150](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1150); `KeepStoreRepo` `master` `74da72528b179607a241a9838ba115ff4ba46667`, tre file, **non rilasciato**, nessuno script. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Fatto:** come si mostra la disponibilità (`DispoTipo`) e soglia «Pochi pezzi» da 1 a 999 (`DispoMinima`), anteprima per visitatore e cliente, conteggio degli articoli che direbbero «Pochi pezzi» con avviso da metà in su; i due campi escono da Dati Azienda, che non li scrive più.
+- **Revisioni eseguite prima del codice** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: conteggio con la stessa riga che il sito sceglie fra le varianti, controllo dei valori nel salvataggio, barra più stretta. Scartati: conferma prima di mostrare i numeri (c'è una nota), frase sulla variante più fornita. Gate di certezza: PASS.
+- **Prove (LAB):** 744 controlli su 744 sulla versione unita; regola confrontata col codice vero del sito in 8.100 casi; base rossa; cinque errori voluti, tutti scoperti; LAB identico alla fine.
+- **Limiti:** non usata a mano né su `taikun`. Il conteggio vale per il listino del visitatore e senza filtri. La soglia la sceglie il PO: sulla copia di prova, listino 1, con 5 sono 1.185 articoli su 1.698 (70%), con 2 sono 741 (44%).
+
 ## EXPORT-LEGACY-RETIRE-1A — 27/12/2026 — RUNTIME (vecchi link dei feed ritirati)
 
 - **Esito A nel sorgente. Livello L; [#1149](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1149), non pubblicato.** Decisione del PO del 29/11, confermata il 27/12: «si possono anche cancellare, non li uso più». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).

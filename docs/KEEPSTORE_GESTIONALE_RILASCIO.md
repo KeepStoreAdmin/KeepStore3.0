@@ -101,9 +101,9 @@ Le altre regole restano:
 
 ## 8. Prossimo rilascio: lista unica (27/12/2026)
 
-Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `a9111f6269c93bd0da76639be8f10690bfa78e64`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
+Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `74da72528b179607a241a9838ba115ff4ba46667`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
-**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, lavorazione, impostazioni), Recensioni, Resi, Pannello del sito con la pagina «E-mail», Vetrina interna, Gestione listini, la «i» sui campi, ricerca e «Scegli colonne».
+**Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, lavorazione, impostazioni), Recensioni, Resi, Pannello del sito con le pagine «Catalogo» ed «E-mail», Vetrina interna, Gestione listini, la «i» sui campi, ricerca e «Scegli colonne».
 
 | N. | Chi | Che cosa | Perche in quest'ordine |
 |---|---|---|---|
@@ -140,6 +140,7 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 
 10. Pannello del sito, «E-mail», negozio Taikun: «Verifica», poi «Invia e-mail di prova» e guardare se arriva nella casella del negozio. Solo dopo webaffare e, con «Scrivi la password», gli altri negozi. Serve la versione con `0e31f8c` (GESTIONALE-EMAIL-PANNELLO-1A) e i passi 3b e 4b.
 11. Gestione listini: aprirla e confrontare i numeri di un listino conosciuto; cambiare un nome e rimetterlo; premere «Nuovo», scegliere «Copia da», leggere la frase e premere «Annulla». Non creare un listino di prova: non si elimina. Serve la versione con `3809436` (GESTIONALE-LISTINI-1A).
+12. Pannello del sito, «Catalogo»: leggere quanti articoli direbbero «Pochi pezzi», scegliere il numero (consigliato 2), salvare e guardare un articolo sul sito in una finestra anonima nuova. Serve la versione con `74da725` (GESTIONALE-PANNELLO-CATALOGO-1A).
 
 **Attenzione, vale anche oggi:** nella vecchia «Accesso Utenti Web» non premere Modifica e Salva. Il salvataggio riscrive tutte le righe mostrate, non solo quella cambiata. Per un cliente si usa la scheda in Clienti e Fornitori, «Accesso web».
 
