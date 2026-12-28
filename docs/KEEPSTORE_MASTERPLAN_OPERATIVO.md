@@ -17,6 +17,15 @@
 - **Prove (LAB):** 183 controlli su 183, 2 mutazioni su 2 scoperte, LAB identico. Trovato guardando le immagini: indirizzo su due righe tagliato in alto sui tagliandi, corretto; le prove usavano un indirizzo corto finto.
 - **Limiti:** stampante termica vera non provata; nel banco il logo è finto e il sito non viene chiamato.
 
+## GESTIONALE-GARANZIA-DATE-1A e GESTIONALE-LOGO-PASTELLO-1A — 28/12/2026 — GESTIONALE (date della garanzia, logo troppo chiaro)
+
+- **Esito A nel sorgente. Livelli L ridotto e S; [#1171](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1171);** `KeepStoreRepo` `master` `75c7558` (date) e `89ee49e` (logo), **non rilasciati**, nessuno script in più. Esecutore Opus 5.6.
+- **Date:** scadenza del 29 febbraio esatta quando si toglie la riconsegna (`Prorogata` = 3); i 12 mesi già avuti si ricontrollano a ogni cambio di seriale anche con la scadenza scritta a mano; se le garanzie precedenti non si leggono, non si registra.
+- **Logo:** meno di 40 punti neri attaccati sul rotolo da 80 o 58 mm = esce il nome del negozio.
+- **Revisioni:** ChatGPT Astra (xhigh e high) e Opus 5.5. Accolto: il difetto dei 12 mesi doppi o negati, trovato da ChatGPT. Scartato: scadenza modificabile per altre strade (la scrivono solo registrazione e riconsegna).
+- **Prove:** date 22 su 22 (6 rosse prima) e 5 mutazioni prese su 5; logo 109 su 109, una mutazione su un controllo doppio non scoperta; schermate 42 su 42. **LAB non usato: giro completo di garanzie e resi obbligatorio prima del rilascio.**
+- **Limiti:** stampante termica vera non provata. **Aperto, da chiudere con «Lo ripariamo noi»:** se si toglie la riconsegna a una garanzia quando per lo stesso seriale ne è già nata un'altra, la seconda tiene 12 mesi non dovuti.
+
 ## GESTIONALE-LOGO-STAMPE-1A — 28/12/2026 — GESTIONALE (logo del sito nelle stampe)
 
 - **Esito A nel sorgente. Livello M; [#1165](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1165);** `KeepStoreRepo` `master` `44a7bcc7c64b5bdf0d9405a1c2f4be9e073dfaf1`, **non rilasciato**. Esecutore Opus 5.6.
