@@ -2,7 +2,7 @@
 
 La consegna in una schermata sola, con la firma di chi ritira, il gettone del tecnico e la pagina web dove il cliente segue la riparazione. Un solo script per tutti e tre. Si esegue **dopo** gli [script dell'accettazione e della lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md), prima del rilascio del gestionale con la schermata nuova.
 
-**Stato:** in preparazione. **Non eseguire** finche questa riga non cambia.
+**Stato:** pronto, provato sul LAB il 28/12/2026. NON ESEGUIRE ancora: il PO esegue tutti gli script insieme alla fine, dopo permessi, interventi esterni e ricambi (28/12/2026). Poi, su `taikun`, subito dopo quello dell'accettazione e della lavorazione e prima dell'allineamento. Mai il rollback, salvo indicazione di Claude.
 
 ## 1. Come si esegue
 

@@ -675,9 +675,30 @@ In `master` `95e9771`, con i ritocchi di `GESTIONALE-ASSISTENZA-MODELLO` `7cede5
 
 **Limiti.** Nell'elenco, se si nascondono colonne a mano, le larghezze non si ridistribuiscono bene (difetto di prima). Non provati: stampanti, lettore, tavoletta e secondo schermo veri, WhatsApp e posta veri. I giorni di garanzia sono quelli del lavoro: il testo per i consumatori va visto dal consulente.
 
-### 13.7 Ordine aggiornato (27/12/2026)
+### 13.7 Consegna firmata, incassi, gettone, pagina web e tagliando nuovo (4): che cosa c'è
 
-Ritiro firmato dal cliente, ricambi col loro documento, gettone dei tecnici, pagina del cliente con QR e link, interventi a domicilio.
+In `master` `824c79a` (28/12/2026), **non rilasciato**. Prima del rilascio serve lo [script della consegna](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md), dopo quello di accettazione e lavorazione.
+
+| Parte | Che cosa fa | Dove |
+| --- | --- | --- |
+| Consegna | una schermata: che cosa paga, che cosa ritira, chi ritira. La firma dichiara che ha controllato e che funziona (o che ritira non riparato). Sullo schermo o su carta; si ristampa il foglio | `frmConsegna`, `AssistenzaConsegna` |
+| Paga dopo | si può ritirare senza pagare; quando il cliente paga si preme «Incassa» | |
+| Da incassare, Incassate | due tasti in alto a destra nell'elenco. In basso: quanto resta, quanto è stato incassato questo mese e il totale dell'elenco. L'acconto è già dentro il totale e si conta nel mese del saldo. Il tecnico non li vede | `frmListaInterventi` |
+| Gettone del tecnico | solo a importo fisso. Lo mette da sola la consegna di una riparazione riuscita con un tecnico: l'importo di «Tabelle e prezzi» o, se manca, quello delle impostazioni. L'amministratore lo cambia sulla scheda; 0 lo toglie. Si paga solo quando il cliente ha pagato | `AssistenzaGettone` |
+| Pagina del cliente | a che punto è, passi, data prevista, garanzia e contatti del negozio, WhatsApp compreso. Mai prezzi, nomi, telefoni, seriali o note interne. Visibile 90 giorni dalla consegna, modificabili | `stato-riparazione.aspx` |
+| Link corto | `https://sito-del-negozio/r/?CODICE`, dieci fra cifre e lettere, senza servizi esterni. Nel QR, nel messaggio al cliente e scritto sul tagliando; «Cambia link» annulla quello vecchio | `r/default.aspx`, `AssistenzaWeb` |
+| Che cosa hai fatto | lo legge anche il cliente sulla pagina, se non c'è una nota per lui: la schermata lo dice | `frmLavorazione` |
+| Tagliando | rifatto per 80 e 58 mm: logo o nome, numero in negativo, date, dettagli in due colonne, importi in un riquadro, QR grande. Quello dei pezzi non ha importi | `AssistenzaTagliando.frx`, `AssistenzaTagliando58.frx` |
+
+**Da sapere.** I due tasti degli incassi contano solo le consegne fatte con la schermata nuova: quelle del programma di prima non dicono se sono state pagate. Il link ha il «?» perché senza servirebbe toccare la configurazione dei siti. La pagina funziona solo dopo la copia dei file sul sito: consegnare QR prima di allora porta a una pagina che non c'è.
+
+**Prove.** LAB: 1820 controlli, un solo rosso, il limite già noto delle larghezze dell'elenco; nove errori voluti tutti scoperti; QR letto 30 volte su 30 a 203 e 600 punti; LAB identico alla fine.
+
+**Limiti.** Non provati: stampante termica, lettore e tavoletta veri, il telefono del cliente sul sito pubblicato. Il testo della dichiarazione di ritiro va visto dal consulente.
+
+### 13.8 Ordine aggiornato (28/12/2026)
+
+Secondo rilascio: permessi operatore per operatore, documento dei ricambi, interventi a domicilio.
 
 ## 14. Decisioni del PO
 
@@ -728,6 +749,11 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 41 | Ritiro senza pagare (28/12/2026) | ammesso; il gettone resta in sospeso e nell'elenco delle riparazioni si vede che cosa è incassato e che cosa è da incassare |
 | 42 | Danni già presenti (28/12/2026) | una tabella da cui sceglierli; si riempie anche dall'accettazione con «Tieni in elenco» |
 | 43 | Permessi (28/12/2026) | si gestiscono operatore per operatore dalla schermata dell'assistenza |
+| 44 | Prezzo sul documento dei ricambi (28/12/2026) | zero: l'incasso resta solo sulla riparazione |
+| 45 | Pagina del cliente (28/12/2026) | WhatsApp fra i contatti, grafica curata |
+| 46 | Link (28/12/2026) | abbreviato con funzioni interne, gratis e senza iscrizioni |
+| 47 | Tagliando 80 mm (28/12/2026) | rifatto con un aspetto professionale |
+| 48 | Script (28/12/2026) | si eseguono tutti insieme, alla fine |
 
 **Ancora aperto:**
 

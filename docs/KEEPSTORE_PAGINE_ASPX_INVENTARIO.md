@@ -83,6 +83,8 @@ Date = ultimo commit (YYYY-MM-DD). "Spazio" non usato.
 | datiutente.aspx | dati utente (1205 righe, anche profilo) | INCERTO | solo AccountSidebar.ascx.vb; sovrapposto a my-account-edit | 2026-11-22 | chiedere al PO (possibile DUPLICATO di my-account-edit) |
 | wishlist.aspx | preferiti | ATTIVA | articoli.aspx.vb, Page.master.vb | 2026-11-23 | tenere |
 | wishlist_add.aspx | aggiunta ai preferiti | ATTIVA | 4 file | 2026-03-25 | tenere |
+| stato-riparazione.aspx | pagina del cliente con lo stato della riparazione (solo lettura, solo col codice) | ATTIVA dopo la pubblicazione | r/default.aspx, QR e messaggi del gestionale | 2026-12-28 | tenere |
+| r/default.aspx | indirizzo corto: rimanda a stato-riparazione.aspx | ATTIVA dopo la pubblicazione | QR dei tagliandi del gestionale | 2026-12-28 | tenere |
 | recesso.aspx | recesso online dal contratto | ATTIVA (visibile solo se accesa per azienda) | SiteFooter.ascx, documenti.aspx, documentidettaglio.aspx.vb, condizioni-vendita.aspx, OrderConfirmationEmail.vb | 2026-12-26 | tenere |
 | track-your-order.aspx | traccia ordine | ATTIVA | SiteFooter.ascx | 2026-11-22 | tenere |
 | consent.aspx | endpoint consenso cookie | ATTIVA | Page.master.vb, ks-consent.js; ProcessRequest consent.aspx.vb:9 | 2026-11-28 | tenere |

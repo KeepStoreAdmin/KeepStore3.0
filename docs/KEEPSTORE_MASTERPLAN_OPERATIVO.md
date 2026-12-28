@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## ASSISTENZA-CONSEGNA-WEB-4 — 28/12/2026 — GESTIONALE + SITO (Consegna firmata, incassi, gettone fisso, pagina e link corto, tagliando)
+
+- **Richieste del PO (27 e 28/12).** Livello L; PR [#1155](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1155); `KeepStoreRepo` `master` `824c79a`, **non rilasciato**, sito **non pubblicato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Fatto:** [manuale](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md), 13.7; un solo [script](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md); pagina `stato-riparazione.aspx` e indirizzo `/r/?CODICE`.
+- **Revisioni:** ChatGPT Astra (xhigh) e Opus 5.5 sul piano, prima del codice. Accolto: codice da 10 segni, gettone scritto dalla consegna stessa, telefono mai scambiato per un codice, conteggio degli incassi per data di saldo.
+- **Prove:** LAB: 1820 controlli, un solo rosso, il limite già noto delle larghezze dell'elenco; nove errori voluti tutti scoperti; QR letto 30 volte su 30 a 203 e 600 punti; LAB identico alla fine.
+- **Limiti:** il «?» nel link evita di toccare `web.config`; stampante, lettore e telefono veri non provati.
+
 ## GESTIONALE-ASSISTENZA-MODELLO — 28/12/2026 — GESTIONALE (Accettazione: note, marca e modello nuovi, voci da tenere)
 
 - **Richieste del PO (28/12):** più caratteri, marca e modello scritti al momento, note sull'oggetto, danni in tabella. Livello L; PR [#1154](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1154); `KeepStoreRepo` `master` `7cede54`, **non rilasciato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
@@ -117,7 +125,7 @@
 - **Causa:** con un acconto usato in parte, «Scollega» aggiungeva il credito a tutti gli acconti del movimento con usato zero, anche a quelli collegati a un'altra scadenza, e cancellava per testo su tutta la tabella. Sulla copia dei dati sbagliava 33 scadenze su 49 con acconto diviso (conteggio del revisore, una per una).
 - **Fatto:** il credito torna al credito libero dello stesso movimento; se non c'è, l'acconto scollegato diventa lui il credito libero. Gli acconti si rileggono dentro la transazione: se sono cambiati rispetto alla schermata non si scollega niente. Esiti controllati, cancellazione per id, dal testo della prima nota si toglie una sola occorrenza.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Fable 5.2). Accolti: rilettura e conteggio, esiti, riga libera con scadenza zero come fa già il programma. Scartato con prova: «incompatibile con Prima nota» come bloccante (`ModificaAcconto` non trova l'acconto scollegato già oggi).
-- **Prove:** programma vero sul LAB; base rossa (S01, S03, S05), candidato 55 controlli su 55 in 11 casi anche sopra `0e31f8c`; sei errori voluti scoperti, il settimo (acconto ripetuto in griglia) è coperto dal conteggio; LAB identico alla fine. Gate di certezza: PASS.
+- **Prove:** programma vero sul LAB; base rossa (S01, S03, S05), candidato 55 controlli su 55 in 11 casi anche sopra `0e31f8c`; nove errori voluti scoperti, il settimo (acconto ripetuto in griglia) è coperto dal conteggio; LAB identico alla fine. Gate di certezza: PASS.
 - **Limiti e coda:** solo LAB; una postazione col programma vecchio sbaglia ancora. Non corretti: modifica dell'importo in Prima nota dopo uno Scollega (`ModificaAcconto`); rata residua di una scadenza divisa; «Scollega» su una scadenza pagata da un incasso vero la riapre lasciando l'incasso (decisione del PO); «Modifica» di una scadenza.
 
 ## GESTIONALE-ACCONTI-RISALVA-1A — 27/12/2026 — GESTIONALE (una fattura pagata non si risalva più)
@@ -151,7 +159,7 @@
 - **Difetto riprodotto:** il lettore scrive come una tastiera; un codice con la S o con l'Invio rispondeva «Sì» alla domanda di «Pronto» e muoveva il magazzino. Ora alle domande si risponde solo col mouse o col dito, e nei numeri di serie le domande sono avvisi rossi: si rilegge lo stesso numero per confermare.
 - **Fatto:** passaggio da solo al componente dopo; «Pronto» nei numeri di serie, poi etichetta e scheda; l'etichetta crea il numero che manca; «Uno per pezzo» in «Da ordini»; avviso «meno pezzi» sulla somma dei lavori; tolte «Produci subito» e la sua maschera.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: tasti scartati e non solo ritardati, permesso della scheda del lavoro, protezione dal numero letto due volte dopo il passaggio, lettura fallita che non salva. Rimandato: la routine non distingue una richiesta ripetuta con altra quantità (oggi il programma non lo fa mai). Gate di certezza: PASS.
-- **Prove (LAB):** difetto visto rosso sul programma di prima; sei errori voluti nel programma, tutti scoperti; 936 controlli su 941 sulla copia pulita del commit. I 5 rossi (E4, K5) sono della Distinta Base, non toccata qui: il LAB, copia del 23/12, non ha ancora lo script dei costi eseguito su `taikun` il 24/12. LAB identico alla fine.
+- **Prove (LAB):** difetto visto rosso sul programma di prima; nove errori voluti nel programma, tutti scoperti; 936 controlli su 941 sulla copia pulita del commit. I 5 rossi (E4, K5) sono della Distinta Base, non toccata qui: il LAB, copia del 23/12, non ha ancora lo script dei costi eseguito su `taikun` il 24/12. LAB identico alla fine.
 - **Limiti:** lettore, stampante di etichette e schermo a tocco veri li prova il PO.
 
 ## ORDER-WITHDRAWAL-LOOK-1D — 27/12/2026 — RUNTIME (recesso online: aspetto, foto, stampa ed e-mail)
@@ -198,7 +206,7 @@
 - **Richiesta del PO (26/12):** «Parti con il passo 2»; e «tutti gli script che tu creerai, devi in questa sessione dirmeli di fare. Sul master, Enzo prenderà solo le pagine per il gestionale». Livello L; PR [#1122](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1122); gestionale `KeepStoreRepo` `master` `232974dd88d2d8a1242c94fe44b84a2881a70882`, **non rilasciato**; [script](PRODUZIONE_LAVORI_DB_SCRIPTS.md) `_1B_` da eseguire su `taikun`. Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
 - **Fatto:** numeri di serie letti col lettore e salvati uno alla volta, riconosciuti dai documenti di acquisto; avviso se il pezzo è già uscito o già in un altro lavoro; numero nuovo per il prodotto; ricerca da «Elenco Produzioni» e da «Ricerca Seriale»; etichetta e scheda per il cliente. Le giacenze non si muovono mai.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh in due passaggi). Accolti: numeri orfani tolti insieme al componente ma mai quelli del prodotto, confronto a parità di ruolo, azienda dell'ordine sulla scheda, un solo script 1B al posto dell'1A. Gate di certezza: PASS.
-- **Prove:** script provato sul LAB con sei errori voluti, tutti scoperti; 340 controlli su 340 premendo i tasti delle maschere vere, anche sulla copia pulita del commit; cinque errori voluti nel programma, tutti scoperti; «STANDARD RISPETTATO»; LAB identico alla fine.
+- **Prove:** script provato sul LAB con nove errori voluti, tutti scoperti; 340 controlli su 340 premendo i tasti delle maschere vere, anche sulla copia pulita del commit; cinque errori voluti nel programma, tutti scoperti; «STANDARD RISPETTATO»; LAB identico alla fine.
 - **Limiti:** lettore e stampante di etichette veri li prova il PO; niente taglie e colori (passo 4); mai provato con il programma vero su `taikun`.
 
 ## GESTIONALE-PANNELLO-SITO-1A — 26/12/2026 — GESTIONALE (Pannello del sito, passo 2)
@@ -227,7 +235,7 @@
 - **Rettifica del 27/12:** il controllo di Prima nota descritto qui sotto non riconosceva gli incassi normali; corretto da GESTIONALE-PRIMA-NOTA-COLLEGATI-1A.
 - **Fatto:** Fine anno aspetta le registrazioni in corso, poi legge i bilanci senza blocchi (RepeatableRead). Prima nota rifiuta se non può controllare, cerca numero e protocollo e i pagamenti dai partitari, fa la domanda senza tenere ferma la prima nota e ricontrolla dopo il Sì.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh; esecutore Opus 5.6). Accolti: registrazione in corso, protocollo, partitari, sequenza dei controlli. Scartato con prova: confronto fra totale a video e righe (in apertura i segni sono opposti, fermerebbe sempre).
-- **Prove:** 20 casi premendo i tasti delle maschere vere, 141 controlli su 141 sul `master` finale; sei errori voluti tutti scoperti; chiusura e apertura scrivono le stesse cifre del programma di prima; LAB identico alla fine.
+- **Prove:** 20 casi premendo i tasti delle maschere vere, 141 controlli su 141 sul `master` finale; nove errori voluti tutti scoperti; chiusura e apertura scrivono le stesse cifre del programma di prima; LAB identico alla fine.
 - **Limiti:** solo LAB. La testata di Fine anno prende il totale dalla schermata precedente, come prima; durante Fine anno (circa 18 secondi) gli altri non registrano in prima nota, come prima.
 
 ## SITE-SALES-MODE-SCRIPT-COLUMNS-1A — 26/12/2026 — SCRIPT DB (Pannello del sito dopo il recesso)
@@ -244,7 +252,7 @@
 - **Fatto:** il lavoro (Da fare, In lavorazione, Pronto) prenota i componenti e muove il magazzino solo a Pronto; componenti modificabili senza toccare la distinta; lavori creati dalle righe degli ordini, con avviso se l'ordine cambia; foglio con codice a barre.
 - **Revisioni eseguite** (ChatGPT Astra xhigh, Opus 5.5 xhigh). Accolti: impegno mai negativo, versione contro due operatori, spedizioni parziali, rollback che si rifiuta con lavori aperti. Gate di certezza: PASS.
 - **Trovato dalle prove:** `documentirighe.importo` è il totale della riga: il prezzo di un pezzo si ottiene dividendo per la quantità (il margine sarebbe uscito gonfiato).
-- **Prove:** script provato sul LAB con sei errori voluti, tutti scoperti; banco 338 su 338 sulla copia pulita; «STANDARD RISPETTATO»; LAB identico alla fine. Nel giro completo due casi sui costi (E4, K5) sono rossi perché la copia di prova non ha lo script dei costi del 24/12: codice non toccato.
+- **Prove:** script provato sul LAB con nove errori voluti, tutti scoperti; banco 338 su 338 sulla copia pulita; «STANDARD RISPETTATO»; LAB identico alla fine. Nel giro completo due casi sui costi (E4, K5) sono rossi perché la copia di prova non ha lo script dei costi del 24/12: codice non toccato.
 - **Limiti:** magazzino 1; niente taglie e colori né numeri di serie (passi successivi); mai provato con il programma vero su `taikun`.
 
 ## ORDER-WITHDRAWAL-ONLINE-1C — 26/12/2026 — RUNTIME (correzioni al recesso online, sempre spento)
