@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-COLLEGA-SOVRAINCASSO-1A — 29/12/2026 — GESTIONALE («Collega scadenze» rilegge prima di collegare; in «Incassi» vietato l'importo più alto)
+
+- **Esito A nel sorgente. Livello L; [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM);** `KeepStoreRepo` `master` `e8eab57368f3e50fe6751ed5372a64e6b6682890` (commit `ae32421` e `e8eab57`), **non rilasciato**, nessuno script. Richiesta del PO del 28/12/2026. Esecutore Fable 5.2.
+- **Fatto:** «Collega scadenze» blocca e rilegge nel database la scadenza e gli acconti scelti e rifiuta con un messaggio se sono cambiati; conti in decimali esatti, acconti dal più piccolo al più grande, esito del salvataggio controllato. «Incassi e pagamenti» rifiuta l'importo più alto di quello della scadenza, il negativo e i troppi decimali, lascia la maschera aperta e avvisa già all'uscita dalla cella.
+- **Revisioni eseguite:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5 (xhigh). Accolti: controllo prima della quadratura, messaggio senza «riapri», titolare e Prelevato dell'acconto sotto blocco, `ScadenziarioId` vuoto, esito del residuo. Cinque punti respinti e rimandati a ChatGPT: due accettati, su tre piano cambiato (resto dell'acconto conservato per intero, titolari confrontati, importo scritto al massimo al centesimo).
+- **Prove (LAB, rimesso identico a ogni giro):** «Collega» base 24 casi rossi su 29, candidato 170 controlli su 30 casi; «Incassi» base rossa sui 10 casi nuovi, candidato 152 controlli. Mutazioni 19 su 20.
+- **Non provati:** il doppio messaggio in «Incassi» (mutazione non provocabile sul banco, solo codice); fornitori; stallo vero con la Prima nota; messaggio lungo a video; `Decimali` a 3.
+- **In coda (registro, `GESTIONALE-CONTABILITA-CODA-1A`):** scadenze ricreate fuori transazione, Clienti e Fornitori insieme, acconto dopo «Scollega», rata residua, Prima nota più bassa o a zero.
+
 ## GESTIONALE-RESI-RIPARAZIONE-1A — 29/12/2026 — GESTIONALE («Lo ripariamo noi» collegato alla riparazione in negozio)
 
 - **Esito A nel sorgente. Livello L; [#1183](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1183);** `KeepStoreRepo` `master` `d1f066f32ee876802687252a1a28df9034f52d55`, **non rilasciato**, nessuno script in più: usa quelli dell'assistenza e senza di loro «Resi» lavora come prima. Esecutore Opus 5.6.
