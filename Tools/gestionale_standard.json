@@ -9,7 +9,7 @@
   "con_i": ["txtEmail", "txtTesto"]},
  "frmOperatori": {"tipo": "elenco",
   "ovvi": {"chkAgenti": "filtro sopra l'elenco, spiegato nella guida", "chkMostra": "mostra la password che si sta scrivendo, il nome basta"},
-  "con_i": ["txtNome", "chkAccesso", "txtPassword", "cmbRuolo", "chkTitolare"]},
+  "con_i": ["txtCognome", "txtNome", "txtTelefono", "txtEmail", "chkAccesso", "txtPassword", "cmbRuolo", "chkTitolare"]},
  "frmOperatoriPermessi": {"tipo": "dialogo",
   "con_i": ["cmbRuolo", "cmbCopia"]},
  "frmGestioneListini": {"tipo": "elenco",

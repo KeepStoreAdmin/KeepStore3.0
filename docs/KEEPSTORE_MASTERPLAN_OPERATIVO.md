@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-OPERATORI-SCHEDA-1A — 28/12/2026 — GESTIONALE (Operatori: cognome, nome, telefono, e-mail)
+
+- **Esito A nel sorgente. Livello L; [#1180](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1180);** `KeepStoreRepo` `master` `5cfc19be496d96f69737b8f2dcb41e731c697975`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
+- **Fatto:** quattro caselle al posto del solo «Nome». Cognome in `utenti.RagioneSociale`, Nome in `utenti.CognomeNome`, telefono in `Cellulare` (o `Telefono`, se è quello mostrato), e-mail in `Email`. Gli agenti restano in sola lettura.
+- **Regole:** cognome obbligatorio, recapiti facoltativi; si confrontano tutte le colonne prima di salvare; i recapiti si leggono solo per chi gestisce gli operatori; un operatore salvato non resta iscritto alla newsletter.
+- **Revisioni:** ChatGPT GPT-6.3 Astra (high, con replica sul punto respinto) e revisore Opus 5.5 (high), eseguite. Respinto il solo filtro per azienda: il Titolare gestisce già tutti gli operatori del database.
+- **Prove (LAB):** giro completo di 327 controlli, un rosso per un'attesa vecchia del banco; dopo la correzione di quella e delle etichette ripetuti 7 casi, 61 su 61; 5 mutazioni su 5 scoperte; LAB ripristinato identico.
+- **Limiti:** ingresso vero non aperto nelle prove; se un cliente si iscrive alla newsletter con la stessa e-mail di un operatore, anche l'operatore risulta iscritto fino al salvataggio dopo; il nome intero nelle schermate dell'Assistenza è un lavoro a parte.
+
 ## SITE-SIGNUP-NOTICES-1A — 28/12/2026 — SOURCE + DATABASE + GESTIONALE (password provvisoria, avvisi, «Accessi al sito» corretta)
 
 - **Esito A nel sorgente. Livello L; PR [#1179](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1179) (sostituisce la #1174 e la #1176);** gestionale `KeepStoreRepo` `master` `50bc36d4f80d5b749437cdff7645652092ae69d0`. **Non pubblicato, non rilasciato, script non eseguito.** Esecutore Opus 5.6.
