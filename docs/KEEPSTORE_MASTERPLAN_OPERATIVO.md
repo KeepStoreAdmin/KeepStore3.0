@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PANNELLO-QUATTRO-PAGINE-1A — 28/12/2026 — GESTIONALE (Pannello del sito ripensato, accessi, listini, password provvisoria, avvisi)
+
+- **Esito A nel sorgente. Livello L; [#NNNN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NNNN);** `KeepStoreRepo` `master` `9dd77a51c43580cbec5e0df6f1fb9bf7ba1287b2`, **non rilasciato**. Esecutore Opus 5.6. Comprende la parte del gestionale di `GESTIONALE-ACCESSI-AL-SITO-1A`, `SITE-TEMPORARY-PASSWORD-1A` e `SITE-SIGNUP-NOTICES-1A`.
+- **Fatto:** pannello in quattro pagine, Da fare per prima (clienti da approvare, anche quelli fermi da oltre 60 giorni, e al massimo tre controlli); «Accessi al sito» con ricerca per indirizzo e foglio per la denuncia; «Aziende e listini» con conti prima del cambio, una transazione per azienda e ritorno al listino di prima; password provvisoria dalla scheda; avvisi per le iscrizioni ed e-mail al cliente approvato.
+- **Regole:** nessuna funzione tolta; ogni schermata nuova ha la sua area in `Permessi.vb`; la password provvisoria si vede una volta sola e non resta scritta; il listino in blocco non tocca una scheda cambiata nel frattempo.
+- **Revisioni:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5 (xhigh) su ognuno dei quattro pacchetti, eseguite; ogni punto ricontrollato sul codice.
+- **Prove (LAB), sullo SHA unito:** 877 controlli sul pannello e 290 su accessi, listini e password, tutti verdi; dati identici dopo il ripristino. Mutazioni: 9 su 10 scoperte sul pannello (la decima toglie una difesa ora già fatta da `Permessi.vb`); 16 su 16 su accessi, listini e password, eseguite prima del riallineamento e non ripetute.
+- **Limiti:** nessuna e-mail vera spedita; nei conti dei listini un caso di documento evaso non esiste nei dati e non è provato; il negozio 2 non ha nomi dei listini e va completato in «Listini» prima di usare il cambio in blocco.
+
 ## GESTIONALE-OPERATORI-2A — 28/12/2026 — GESTIONALE (ruoli e permessi, passo 2 di 5)
 
 - **Esito A nel sorgente. Livello L; [#1172](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1172);** `KeepStoreRepo` `master` `403e7494579d64ab9a3dc0f012052351dd28c75e`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
