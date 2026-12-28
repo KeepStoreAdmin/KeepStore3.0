@@ -2,7 +2,7 @@
 param([switch]$SkipMutants)
 
 # ORDER-WITHDRAWAL-ONLINE-1A. Recesso online: classi vere (KeepStoreWithdrawal, KeepStoreWithdrawalEmail, OrderStorefrontContext, KeepStoreEmailTemplate)
-# e script veri di docs/RECESSO_DB_SCRIPTS.md su un MySQL privato e temporaneo (KeepStorePrivateMySql.ps1), mai sul LAB condiviso. Posta finta.
+# e script veri di docs/RECESSO_DB_SCRIPTS.md su un MySQL privato e temporaneo (KeepStorePrivateMySql.ps1), mai sul LAB condiviso. Servizio di posta vero, spedizione finta.
 # Due aziende, piu clienti, due connessioni che si fermano davvero sullo stesso ordine. Mutanti sulla classe. Solo ASCII (Windows PowerShell 5.1).
 
 Set-StrictMode -Version Latest
@@ -14,12 +14,10 @@ $fails = New-Object 'System.Collections.Generic.List[string]'
 function Check([bool]$ok, [string]$name) { if ($ok) { Write-Host ('  ok   ' + $name) } else { Write-Host ('  FAIL ' + $name); $fails.Add($name) } }
 $dll = Join-Path $root 'Bin\MySql.Data.dll'
 $docPath = Join-Path $root 'docs\RECESSO_DB_SCRIPTS.md'
-$sources = @('KeepStoreWithdrawal.vb', 'KeepStoreWithdrawalText.vb', 'KeepStoreWithdrawalEmail.vb', 'KeepStoreSiteSettings.vb', 'OrderStorefrontContext.vb', 'KeepStoreEmailTemplate.vb', 'TenantEmailTransportContracts.vb', 'StorefrontCanonicalHostPolicy.vb')
+$sources = @('KeepStoreWithdrawal.vb', 'KeepStoreWithdrawalText.vb', 'KeepStoreWithdrawalEmail.vb', 'KeepStoreSiteSettings.vb', 'OrderStorefrontContext.vb', 'KeepStoreEmailTemplate.vb', 'TenantEmailTransportContracts.vb', 'StorefrontCanonicalHostPolicy.vb', 'TenantEmailDeliveryService.vb', 'KeepStoreTestIsolation.vb')
 foreach ($p in @($sources | ForEach-Object { Join-Path $root ('App_Code\' + $_) }) + @($docPath, $dll)) { if (-not (Test-Path -LiteralPath $p)) { Write-Host ('RECESSO FAIL: assente ' + (Split-Path -Leaf $p)); exit 1 } }
 $doc = [IO.File]::ReadAllText($docPath, $utf8) -replace "`r`n", "`n"
 $class = [IO.File]::ReadAllText((Join-Path $root 'App_Code\KeepStoreWithdrawal.vb'), $utf8)
-$service = [IO.File]::ReadAllText((Join-Path $root 'App_Code\TenantEmailDeliveryService.vb'), $utf8)
-$contracts = $service.Substring(0, $service.IndexOf('Public NotInheritable Class TenantEmailDeliveryService'))
 
 $harness = @'
 Imports System
@@ -54,15 +52,39 @@ Public Module KeepStoreLog
         Console.WriteLine("LOG " & m)
     End Sub
 End Module
-Public Class TenantEmailDeliveryService
+' ORDER-WITHDRAWAL-REAL-FACADE-TEST-1A: il servizio di posta e quello vero (TenantEmailDeliveryService.vb), solo la spedizione e finta.
+' MailKitEmailTransport qui non sa spedire: se la prova lo usasse si fermerebbe.
+Public Class MailKitEmailTransport
+    Implements IEmailTransport
+    Public Overridable Function Deliver(r As EmailTransportRequest) As EmailDeliveryResult Implements IEmailTransport.Deliver
+        Throw New InvalidOperationException("spedizione vera vietata nella prova")
+    End Function
+    Public Function VerifyConnection(a As String, b As Integer, c As String, d As String) As EmailConnectionVerificationResult Implements IEmailTransport.VerifyConnection
+        Throw New InvalidOperationException()
+    End Function
+End Class
+Public Class FakeTransport
+    Inherits MailKitEmailTransport
+    Public Overrides Function Deliver(r As EmailTransportRequest) As EmailDeliveryResult
+        SyncLock Mailbox.Sent
+            Mailbox.Mimes.Add(String.Join(",", New List(Of MimeKit.MailboxAddress)(r.Message.To.Mailboxes).ConvertAll(Function(x) x.Address).ToArray()) & "|" & r.PrimaryRecipientFromProfileReplyTo & "|" & r.Message.Subject & "|" & If(r.Message.HtmlBody, "") & "|" & If(r.Message.TextBody, ""))
+        End SyncLock
+        Return New EmailDeliveryResult() With {.Status = If(Mailbox.Fail, EmailTransportOperationStatus.Failed, EmailTransportOperationStatus.Succeeded), .Code = "FINTA"}
+    End Function
+End Class
+Public Class Mailbox
     Implements ITenantEmailDeliveryService
     Public Shared Sent As New List(Of TenantEmailDeliveryRequest)()
+    Public Shared Mimes As New List(Of String)()
+    Public Shared Refused As New List(Of String)()
     Public Shared Fail As Boolean
     Public Function Deliver(r As TenantEmailDeliveryRequest) As EmailDeliveryResult Implements ITenantEmailDeliveryService.Deliver
+        Dim result As EmailDeliveryResult = New TenantEmailDeliveryService(New FakeTransport(), "sintetica").Deliver(r)
         SyncLock Sent
             Sent.Add(r)
+            If result.Status = EmailTransportOperationStatus.Rejected Then Refused.Add(result.Code)
         End SyncLock
-        Return New EmailDeliveryResult() With {.Status = If(Fail, EmailTransportOperationStatus.Failed, EmailTransportOperationStatus.Succeeded), .Code = "FINTA"}
+        Return result
     End Function
 End Class
 Module Harness
@@ -155,16 +177,16 @@ Module Harness
             Val(c, "DELETE FROM recessi WHERE Riferimento = 'B-1' OR NumeroOrdine IN ('77', '78', '79')")
 
             ' posta
-            TenantEmailDeliveryService.Fail = True
-            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0)
-            Say("posta ferma: recesso valido, due esiti segnati come non partiti", TenantEmailDeliveryService.Sent.Count = 2 AndAlso Val(c, "SELECT CONCAT(RicevutaStato, AvvisoStato, RicevutaTentativi, StatoId) FROM recessi") = "2211")
-            TenantEmailDeliveryService.Fail = False
-            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0.AddSeconds(20))
-            Say("subito dopo non si ripete", TenantEmailDeliveryService.Sent.Count = 2)
-            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0.AddSeconds(90))
-            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0.AddSeconds(900))
-            Dim shop As TenantEmailDeliveryRequest = TenantEmailDeliveryService.Sent(2)
-            Dim cust As TenantEmailDeliveryRequest = TenantEmailDeliveryService.Sent(3)
+            Mailbox.Fail = True
+            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New Mailbox(), Now0)
+            Say("posta ferma: recesso valido, due esiti segnati come non partiti", Mailbox.Sent.Count = 2 AndAlso Val(c, "SELECT CONCAT(RicevutaStato, AvvisoStato, RicevutaTentativi, StatoId) FROM recessi") = "2211")
+            Mailbox.Fail = False
+            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New Mailbox(), Now0.AddSeconds(20))
+            Say("subito dopo non si ripete", Mailbox.Sent.Count = 2)
+            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New Mailbox(), Now0.AddSeconds(90))
+            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New Mailbox(), Now0.AddSeconds(900))
+            Dim shop As TenantEmailDeliveryRequest = Mailbox.Sent(2)
+            Dim cust As TenantEmailDeliveryRequest = Mailbox.Sent(3)
             Dim ctx As New WithdrawalMailContext With {.ReturnTo = "Uno, Via Reso 9", .CustomerPaysReturn = True, .PageUrl = "https://uno.test/recesso.aspx"}
             Dim photo As New List(Of KeepStoreEmailProductLine)()
             photo.Add(New KeepStoreEmailProductLine With {.ImageUrl = "https://uno.test/f.jpg", .Description = "Mouse <x>", .Code = "M1", .Quantity = "2", .HideDescriptionRow = True})
@@ -181,14 +203,16 @@ Module Harness
             Say("e-mail: il costo e quello della singola ricevuta", fine.PlainTextBody.Contains("a tuo carico") AndAlso Not faulty.PlainTextBody.Contains("rispedizione " & ChrW(232) & " a tuo carico") AndAlso faulty.PlainTextBody.Contains("problema del prodotto"))
             Say("e-mail: pulsante solo al cliente con account", fine.HtmlBody.Contains("recesso.aspx?ricevuta=") AndAlso Not toShop.HtmlBody.Contains("recesso.aspx?ricevuta=") AndAlso Not guest.HtmlBody.Contains("recesso.aspx?ricevuta="))
             ctx.LinesOf = Function(k, r) Broken()
-            Dim mails As Integer = TenantEmailDeliveryService.Sent.Count
+            Dim mails As Integer = Mailbox.Sent.Count
             Val(c, "UPDATE recessi SET RicevutaStato = 0, RicevutaTentativi = 0, AvvisoStato = 1 WHERE id = " & w.Receipt.Id)
             w.Receipt.ReceiptState = 0
-            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0.AddSeconds(9000), ctx)
-            Say("foto non leggibili: l'e-mail parte lo stesso", TenantEmailDeliveryService.Sent.Count = mails + 1)
-            If TenantEmailDeliveryService.Sent.Count > mails Then TenantEmailDeliveryService.Sent.RemoveRange(mails, TenantEmailDeliveryService.Sent.Count - mails)
-            Say("nuovo tentativo: un avviso e una ricevuta, poi basta", TenantEmailDeliveryService.Sent.Count = 4 AndAlso Val(c, "SELECT CONCAT(RicevutaStato, AvvisoStato) FROM recessi") = "11")
+            KeepStoreWithdrawalEmail.DeliverPending(c, w.Receipt, Nothing, False, New Mailbox(), Now0.AddSeconds(9000), ctx)
+            Say("foto non leggibili: l'e-mail parte lo stesso", Mailbox.Sent.Count = mails + 1)
+            If Mailbox.Sent.Count > mails Then Mailbox.Sent.RemoveRange(mails, Mailbox.Sent.Count - mails)
+            Say("nuovo tentativo: un avviso e una ricevuta, poi basta", Mailbox.Sent.Count = 4 AndAlso Val(c, "SELECT CONCAT(RicevutaStato, AvvisoStato) FROM recessi") = "11")
             Say("avviso alla casella del negozio, ricevuta al cliente", shop.Classification = "CONTACT_REQUEST" AndAlso shop.ToRecipients.Count = 0 AndAlso shop.ReplyToRecipients(0).Address = "uno@negozio.test" AndAlso cust.Classification = "WITHDRAWAL_RECEIPT" AndAlso cust.ToRecipients.Count = 1 AndAlso cust.ToRecipients(0).Address = "uno@negozio.test")
+            Say("servizio di posta vero: ogni e-mail del recesso arriva alla spedizione, nessuna rifiutata", Mailbox.Refused.Count = 0 AndAlso Mailbox.Mimes.Count >= 5)
+            Say("messaggio composto: ricevuta al cliente, avviso alla casella del negozio, testo intero", Mailbox.Mimes(3).StartsWith("uno@negozio.test|False|") AndAlso Mailbox.Mimes(3).Contains("10:30:15") AndAlso Mailbox.Mimes(2).StartsWith("|True|"))
             Say("e-mail: data e ora presenti, HTML del cliente innocuo", cust.HtmlBody.Contains("10:30:15") AndAlso cust.PlainTextBody.Contains("10:30:15") AndAlso Not cust.HtmlBody.Contains("<b>Rossi") AndAlso Not cust.HtmlBody.Contains("<script>x") AndAlso Not shop.HtmlBody.Contains("<script>x") AndAlso shop.HtmlBody.Contains("partita IVA") AndAlso Not cust.HtmlBody.Contains("partita IVA"))
 
             ' due richieste insieme sull'ultimo pezzo: la prima connessione tiene l'ordine, le altre aspettano davvero
@@ -238,22 +262,22 @@ Module Harness
             Say("chiave di un altro cliente: nessuna ricevuta altrui", KeepStoreWithdrawal.SaveForAccount(c, Who(1, 12, 102), "Uno", stranger, Now0).Receipt Is Nothing)
 
             ' senza accesso
-            TenantEmailDeliveryService.Sent.Clear()
+            Mailbox.Sent.Clear()
             Dim known As WithdrawalResult = KeepStoreWithdrawal.SaveOpenForm(c, 1, "Uno", Open("#5", 2026, "UNO@negozio.test"), Now0)
             Dim unknown As WithdrawalResult = KeepStoreWithdrawal.SaveOpenForm(c, 1, "Uno", Open("99999", 2026, "vittima@altrove.test"), Now0)
             Dim wrongYear As WithdrawalResult = KeepStoreWithdrawal.SaveOpenForm(c, 1, "Uno", Open("5", 2025, "uno@negozio.test"), Now0)
             Dim otherShop As WithdrawalResult = KeepStoreWithdrawal.SaveOpenForm(c, 2, "Due", Open("5", 2026, "uno@negozio.test"), Now0)
             Say("modulo libero: sempre registrato, mai legato a un ordine o a un cliente", known.Outcome = WithdrawalOutcome.Saved AndAlso unknown.Outcome = WithdrawalOutcome.Saved AndAlso Val(c, "SELECT COUNT(*) FROM recessi WHERE Origine = 2 AND DocumentiId IS NULL AND UtentiId IS NULL") = "4")
             Say("ricevuta per e-mail solo se numero, anno, e-mail e azienda sono quelli dell'ordine", known.Receipt.ReceiptState = 0 AndAlso unknown.Receipt.ReceiptState = 3 AndAlso wrongYear.Receipt.ReceiptState = 3 AndAlso otherShop.Receipt.ReceiptState = 3)
-            KeepStoreWithdrawalEmail.DeliverPending(c, unknown.Receipt, Nothing, False, New TenantEmailDeliveryService(), Now0)
-            Say("indirizzo di un estraneo: scrive solo al negozio", TenantEmailDeliveryService.Sent.Count = 1 AndAlso TenantEmailDeliveryService.Sent(0).ToRecipients.Count = 0)
+            KeepStoreWithdrawalEmail.DeliverPending(c, unknown.Receipt, Nothing, False, New Mailbox(), Now0)
+            Say("indirizzo di un estraneo: scrive solo al negozio", Mailbox.Sent.Count = 1 AndAlso Mailbox.Sent(0).ToRecipients.Count = 0)
             For i As Integer = 1 To 4
                 KeepStoreWithdrawal.SaveOpenForm(c, 1, "Uno", Open("7", 2026, "vittima@altrove.test"), Now0)
             Next
             Say("oltre 5 moduli all'ora con la stessa e-mail: fermato, l'altra azienda e l'ora dopo no", KeepStoreWithdrawal.SaveOpenForm(c, 1, "Uno", Open("7", 2026, "vittima@altrove.test"), Now0).Outcome = WithdrawalOutcome.LimitReached AndAlso KeepStoreWithdrawal.SaveOpenForm(c, 2, "Due", Open("7", 2026, "vittima@altrove.test"), Now0).Outcome = WithdrawalOutcome.Saved AndAlso KeepStoreWithdrawal.SaveOpenForm(c, 1, "Uno", Open("7", 2026, "vittima@altrove.test"), Now0.AddMinutes(61)).Outcome = WithdrawalOutcome.Saved)
-            TenantEmailDeliveryService.Sent.Clear()
-            KeepStoreWithdrawalEmail.DeliverPending(c, cancelled.Receipt, Nothing, True, New TenantEmailDeliveryService(), Now0.AddMinutes(10))
-            Say("gli invii rimasti indietro ripartono col recesso successivo, solo della stessa azienda", TenantEmailDeliveryService.Sent.Count >= 4 AndAlso TenantEmailDeliveryService.Sent.TrueForAll(Function(x) x.AziendaId = 1))
+            Mailbox.Sent.Clear()
+            KeepStoreWithdrawalEmail.DeliverPending(c, cancelled.Receipt, Nothing, True, New Mailbox(), Now0.AddMinutes(10))
+            Say("gli invii rimasti indietro ripartono col recesso successivo, solo della stessa azienda", Mailbox.Sent.Count >= 4 AndAlso Mailbox.Sent.TrueForAll(Function(x) x.AziendaId = 1))
             Say("ordini, righe e quantita del gestionale mai toccati", before = Val(c, "SELECT GROUP_CONCAT(CONCAT_WS(':', id, StatiId, Piva) ORDER BY id) FROM documenti") & Val(c, "SELECT GROUP_CONCAT(CONCAT_WS(':', id, Qnt) ORDER BY id) FROM documentirighe"))
         End Using
         Dim info As New WithdrawalSettings() With {.Active = True, .CustomerPaysReturn = True, .Exclusions = "<i>x</i>"}
@@ -304,7 +328,7 @@ function Build-Class([string]$text, [string]$name, [string]$otherName = '', [str
     $d = Join-Path $work $name; [void](New-Item -ItemType Directory -Path $d)
     $files = @()
     foreach ($s in $sources) { $f = Join-Path $d $s; $files += $f; [IO.File]::WriteAllText($f, $(if ($s -eq 'KeepStoreWithdrawal.vb') { $text } elseif ($s -eq $otherName) { $otherText } else { [IO.File]::ReadAllText((Join-Path $root ('App_Code\' + $s)), $utf8) }), (New-Object Text.UTF8Encoding($true))) }
-    foreach ($p in @(@('contracts.vb', $contracts), @('h.vb', $harness))) { $f = Join-Path $d $p[0]; $files += $f; [IO.File]::WriteAllText($f, $p[1], (New-Object Text.UTF8Encoding($true))) }
+    foreach ($p in @(, @('h.vb', $harness))) { $f = Join-Path $d $p[0]; $files += $f; [IO.File]::WriteAllText($f, $p[1], (New-Object Text.UTF8Encoding($true))) }
     foreach ($l in $libs) { Copy-Item -LiteralPath $l.FullName -Destination $d }
     $exe = Join-Path $d 'h.exe'
     $out = & $vbc /nologo /optionstrict- /optionexplicit+ /imports:Microsoft.VisualBasic /target:exe /r:System.dll /r:System.Core.dll /r:System.Data.dll /r:System.Configuration.dll /r:System.Web.dll ('/r:' + $dll) ('/r:' + (Join-Path $root 'Bin\MimeKit.dll')) "/out:$exe" $files
@@ -367,7 +391,7 @@ try {
     # la riga di registro della prova con le foto illeggibili e voluta; ogni altra riga e un errore
     $lines = @(& $exe 'prove' | Where-Object { $_ -notlike 'LOG *code=WITHDRAWAL_EMAIL_LINES type=InvalidOperationException*' })
     foreach ($l in $lines) { Check ($l -like 'ok|*') $(if ($l.Length -gt 3) { $l.Substring(3) } else { $l }) }
-    Check ($lines.Count -eq 44) ('tutti i casi eseguiti (' + $lines.Count + ')')
+    Check ($lines.Count -eq 46) ('tutti i casi eseguiti (' + $lines.Count + ')')
     $rb = "SET @KeepStoreConfirmRecessoRollback = 1;`n" + (Lab 'rollback')
     Check (-not (Invoke-PrivateSql $rb -Write).Contains('ROLLBACK_OK') -and $s1 -eq (Snap)) 'rollback con recessi salvati: STOP, nessuna dichiarazione persa'
     if (-not $SkipMutants -and $fails.Count -eq 0) {
@@ -388,6 +412,8 @@ try {
             @('e-mail per ogni documento', 'd.TipoDocumentiId = 4 AND " & WebOrderSql', 'd.TipoDocumentiId > 0 AND (1 = 1 OR " & WebOrderSql & ")"', 'KeepStoreWithdrawalText.vb', 'e-mail: accesa'),
             @('costo uguale per tutti', 'ReturnCostText(receipt.ProductIssue, ', 'ReturnCostText(False, ', 'KeepStoreWithdrawalEmail.vb', 'e-mail: il costo'),
             @('pulsante anche senza account', ' AndAlso receipt.Origin = KeepStoreWithdrawal.OriginAccount Then', ' Then', 'KeepStoreWithdrawalEmail.vb', 'e-mail: pulsante'),
+            @('destinatario senza nome rifiutato', 'Return If(value, String.Empty).Trim()', 'Return Convert.ToString(value).Trim()', 'TenantEmailDeliveryService.vb', 'servizio di posta vero'),
+            @('destinatario perso', 'target.Add(New MailboxAddress(displayName, parsed.Address))', '', 'TenantEmailDeliveryService.vb', 'servizio di posta vero'),
             @('esclusioni perse', 'Plain(settings.Exclusions, 4000))', '"")', 'KeepStoreWithdrawalText.vb', 'e-mail HTML'))) {
             $otherName = ''; if ($m.Count -gt 3) { $otherName = $m[3] }
             $mutated = $class; if ($otherName) { $mutated = [IO.File]::ReadAllText((Join-Path $root ('App_Code\' + $otherName)), $utf8) }
