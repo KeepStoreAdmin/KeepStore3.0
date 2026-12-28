@@ -3,7 +3,7 @@
 <asp:Content ID="TitleContent" ContentPlaceHolderID="TitleContent" runat="server">Recesso dal contratto</asp:Content>
 
 <asp:Content ID="HeadContent" ContentPlaceHolderID="HeadContent" runat="server">
-    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/withdrawal-ui.css") %>?v=20261227-withdrawal-1d" />
+    <link rel="stylesheet" href="<%= ThemeManager.Asset("css/withdrawal-ui.css") %>?v=20261228-withdrawal-print-1a" />
 </asp:Content>
 
 <asp:Content ID="MainContent" ContentPlaceHolderID="MainContent" runat="server">
@@ -21,6 +21,7 @@
 
     <section class="flat-spacing">
         <div class="container">
+            <asp:Literal ID="litSheet" runat="server" EnableViewState="false" />
             <div class="ks-withdrawal">
                 <asp:Panel ID="pnlBrand" runat="server" Visible="false" CssClass="ks-receipt__brand">
                     <asp:Image ID="imgBrand" runat="server" Visible="false" />
@@ -158,19 +159,24 @@
                             </asp:Repeater>
                         </ul>
                     </asp:PlaceHolder>
+                    <asp:PlaceHolder ID="phWhatNow" runat="server">
                     <h3 class="ks-withdrawal__info-title">Che cosa fare adesso</h3>
                     <ol class="ks-withdrawal__next">
                         <li>Prepara il pacco e metti dentro il numero <strong><asp:Literal ID="litReference" runat="server" Mode="Encode" /></strong>.</li>
                         <li><asp:Literal ID="litShipTo" runat="server" Mode="Encode" /></li>
                         <li>Conserva la prova di spedizione fino al rimborso.</li>
                     </ol>
+                    </asp:PlaceHolder>
                     <h3 class="ks-withdrawal__info-title">Testo della dichiarazione</h3>
                     <div class="ks-withdrawal__text ks-withdrawal__text--receipt"><asp:Literal ID="litReceipt" runat="server" Mode="Encode" /></div>
                     <div class="ks-withdrawal__actions ks-withdrawal__noprint">
-                        <button type="button" class="tf-btn btn-fill ks-withdrawal__button" onclick="window.print()">Stampa la ricevuta</button>
+                        <button type="button" class="tf-btn btn-fill ks-withdrawal__button" onclick="window.print()"><asp:Literal ID="litPrint" runat="server" EnableViewState="false" Text="Stampa la ricevuta" /></button>
                         <asp:LinkButton ID="btnResend" runat="server" CssClass="link" CausesValidation="false" Visible="false" OnClick="btnResend_Click">Invia di nuovo la ricevuta</asp:LinkButton>
                         <asp:HyperLink ID="lnkOrder" runat="server" CssClass="link" Visible="false">Torna all'ordine</asp:HyperLink>
                     </div>
+                    <asp:PlaceHolder ID="phNoPrinter" runat="server" Visible="false" EnableViewState="false">
+                        <p class="ks-withdrawal__muted ks-withdrawal__noprint">Il foglio ha le istruzioni per il pacco, l'etichetta e il tagliando. Non hai una stampante? Scrivi il numero del recesso su un foglio, mettilo nel pacco e scrivi l'indirizzo all'esterno.</p>
+                    </asp:PlaceHolder>
                 </asp:Panel>
 
                 <asp:Panel ID="pnlInfo" runat="server" Visible="false" CssClass="ks-withdrawal__noprint">

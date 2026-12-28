@@ -203,8 +203,15 @@ try {
     $pdf = Invoke-KsCdp $b 'Page.printToPDF' @{ printBackground = $true; preferCSSPageSize = $true }
     if ($ShotDir) { [IO.File]::WriteAllBytes((Join-Path $ShotDir 'ricevuta.pdf'), [Convert]::FromBase64String([string]$pdf.data)) }
     $null = Invoke-KsCdp $b 'Emulation.setEmulatedMedia' @{ media = 'print' }
+    Check ((Js $b "(function(){var v=function(s){var e=document.querySelector(s);return !!e&&e.offsetHeight>0};var g=document.querySelector('.ks-sheet__brand img');return v('.ks-sheet')&&!!g&&g.naturalWidth>0&&v('.ks-sheet__cut--label')&&v('.ks-sheet__cut--slip')&&document.querySelectorAll('.ks-sheet__step').length===6&&!v('.ks-withdrawal')&&!v('header')&&!v('footer')})()") -eq 'true') 'stampa col recesso appena ricevuto: foglio con logo, sei passi, etichetta e tagliando, senza il resto della pagina'
+    $null = Invoke-KsCdp $b 'Emulation.setEmulatedMedia' @{ media = '' }
+    Check ((Js $b "document.querySelector('.ks-sheet').offsetHeight") -eq '0' -and (Text $b) -match 'Stampa il foglio per il reso') 'a schermo il foglio non si vede, il pulsante lo dice'
+    $null = Invoke-Sql "UPDATE recessi SET StatoId = 2 WHERE Riferimento = '$reference';" -Write
+    Go $b ('/recesso.aspx?ricevuta=' + $reference); Check ((Js $b "!!document.querySelector('.ks-sheet')") -eq 'false' -and (Text $b) -match 'Stampa la ricevuta' -and (Text $b) -notmatch 'Rispedisci i prodotti') 'pacco arrivato: niente istruzioni di spedizione'
+    $null = Invoke-KsCdp $b 'Emulation.setEmulatedMedia' @{ media = 'print' }
     Check ((Js $b "(function(){var v=function(s){var e=document.querySelector(s);return !!e&&e.offsetHeight>0};return v('.ks-receipt__brand')&&v('.ks-receipt__brand img')&&v('.ks-withdrawal__text--receipt')&&!v('header')&&!v('footer')&&!v('.ks-withdrawal__noprint')})()") -eq 'true') 'stampa: testata del negozio e testo, senza menu e pulsanti'
     $null = Invoke-KsCdp $b 'Emulation.setEmulatedMedia' @{ media = '' }
+    $null = Invoke-Sql "UPDATE recessi SET StatoId = 1 WHERE Riferimento = '$reference';" -Write
     $r = Invoke-Http ('/ks_withdrawal_mail_probe.aspx?r=1&l=' + $logo + '&a=' + $article) (Join-Path $tmp 'probe.txt')
     Check ($r.Body.Contains('VARIANTE=True') -and $r.Body.Contains('COPPIA=True')) 'foto della variante giusta, mai quella di un altro articolo'
     $h = [regex]::Match($r.Body, '(?s)HTML>>(.*)<<HTML').Groups[1].Value

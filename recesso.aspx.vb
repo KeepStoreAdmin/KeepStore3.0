@@ -433,12 +433,36 @@ Partial Class recesso
         litReference.Text = receipt.Reference
         Dim shipTo As String = ReturnAddress().Replace(vbLf, ", ")
         litShipTo.Text = "Rispedisci i prodotti entro 14 giorni" & If(shipTo.Length > 0, " a: " & CompanyLegalName() & ", " & shipTo, "") & ". " & ReturnCostText(receipt.ProductIssue)
+        ' Istruzioni, etichetta e tagliando servono solo finche' il pacco non e' arrivato (stato 1). Dopo si stampa la sola ricevuta.
+        phWhatNow.Visible = receipt.StateId = 1
+        If receipt.StateId = 1 Then
+            litSheet.Text = KeepStoreWithdrawalSheet.Html(SheetData(receipt, lines))
+            litPrint.Text = "Stampa il foglio per il reso"
+            phNoPrinter.Visible = True
+        End If
         If _identity IsNot Nothing AndAlso receipt.UtentiId = _identity.UtentiId Then
             lnkOrder.Visible = True
             lnkOrder.NavigateUrl = "~/documenti.aspx?t=4"
             lnkOrder.Text = "Vai ai tuoi ordini"
         End If
     End Sub
+
+    Private Function SheetData(ByVal receipt As WithdrawalReceipt, ByVal lines As List(Of WithdrawalLine)) As WithdrawalSheetData
+        Dim data As New WithdrawalSheetData() With {
+            .LogoAlt = Convert.ToString(_tenant.CompanyName, CultureInfo.InvariantCulture), .CompanyName = CompanyLegalName(), .SupportEmail = CompanyEmail(),
+            .Reference = receipt.Reference, .OrderText = "n. " & receipt.OrderNumber & " del " & receipt.OrderYear.ToString(CultureInfo.InvariantCulture), .SentAt = receipt.SentAt,
+            .ReturnAddress = ReturnAddress(), .CostText = ReturnCostText(receipt.ProductIssue), .Declaration = receipt.Text
+        }
+        If LogoFile().Length > 0 Then data.LogoUrl = ResolveUrl("~" & KeepStoreEmailLogo.LogoBasePath & LogoFile())
+        If CompanyAddress().Length > 0 Then data.CompanyRows.Add(CompanyAddress().Replace(vbLf, ", "))
+        If HasLegalProfile() AndAlso _tenant.LegalProfile.VatNumber.Length > 0 Then data.CompanyRows.Add("P.IVA " & _tenant.LegalProfile.VatNumber)
+        If lines IsNot Nothing Then
+            For Each line As WithdrawalLine In lines
+                data.Products.Add(New WithdrawalSheetProduct() With {.Code = line.Code, .Description = line.Description, .Quantity = KeepStoreWithdrawal.FormatQuantity(line.Quantity)})
+            Next
+        End If
+        Return data
+    End Function
 
     ' Testata del foglio stampato: logo e dati del negozio.
     Private Sub ShowBrand()

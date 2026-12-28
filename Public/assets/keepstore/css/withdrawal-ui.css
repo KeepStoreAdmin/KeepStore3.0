@@ -51,7 +51,8 @@
   .ks-withdrawal__pair { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
   .ks-withdrawal__actions { flex-direction: row; align-items: center; gap: 22px; }
 }
-@page { size: A4; margin: 14mm; }
+.ks-sheet { display: none; }
+@page { size: A4; margin: 12mm; }
 @media print {
   header, footer, .tf-footer, .tf-breadcrumb-wrap, .ks-withdrawal__noprint { display: none !important; }
   .flat-spacing { padding: 0 !important; }
@@ -65,4 +66,49 @@
   .ks-receipt__facts, .ks-withdrawal__lines li, .ks-withdrawal__next li { break-inside: avoid; }
   .ks-withdrawal__info-title { break-after: avoid; }
   .ks-withdrawal__text { padding: 10px 12px; background: none; font-size: 10pt; }
+  /* ORDER-WITHDRAWAL-PRINT-1A: il foglio per il reso prende il posto della ricevuta. Tutto a contorno: si legge anche senza stampa degli sfondi. */
+  .ks-sheet ~ .ks-withdrawal { display: none; }
+  .ks-sheet { display: block; color: #1a1a1a; font: 10pt/1.38 Arial, sans-serif; }
+  .ks-sheet * { box-sizing: border-box; }
+  .ks-sheet p { margin: 0; color: inherit; font: inherit; }
+  .ks-sheet b { font-weight: 700; }
+  .ks-sheet__brand { display: flex; justify-content: space-between; align-items: center; gap: 8mm; padding-bottom: 3mm; border-bottom: .6mm solid #1a1a1a; }
+  .ks-sheet__brand img { width: auto; height: auto; max-width: 55mm; max-height: 17mm; }
+  .ks-sheet__company { margin-left: auto; font-size: 8.5pt; text-align: right; }
+  .ks-sheet__top { display: flex; justify-content: space-between; align-items: center; gap: 6mm; margin: 4mm 0 3mm; }
+  .ks-sheet__title { font-size: 20pt; font-weight: 700; line-height: 1.15; }
+  .ks-sheet__code { flex: 0 0 62mm; width: 62mm; text-align: center; font-weight: 700; font-size: 10.5pt; overflow-wrap: anywhere; }
+  .ks-sheet__barcode { display: block; width: 62mm; height: 11mm; margin: 0 0 .8mm; fill: #000; }
+  .ks-sheet__facts { display: grid; grid-template-columns: repeat(4, 1fr); border: .3mm solid #1a1a1a; border-radius: 1.5mm; }
+  .ks-sheet__fact { padding: 2mm 3mm; border-right: .2mm solid #999; }
+  .ks-sheet__fact:last-child { border-right: 0; }
+  .ks-sheet__fact--strong { outline: .7mm solid #1a1a1a; outline-offset: -.7mm; border-radius: 1.5mm; }
+  .ks-sheet__fact span { display: block; font-size: 8pt; }
+  .ks-sheet__fact b { font-size: 11pt; }
+  .ks-sheet__heading { margin: 4mm 0 2mm; font-size: 12pt; font-weight: 700; break-after: avoid; }
+  .ks-sheet__products { width: 100%; margin: 0; border-collapse: collapse; }
+  .ks-sheet__products tr { break-inside: avoid; }
+  .ks-sheet__products td { padding: 1.2mm 1mm; border: 0; border-bottom: .2mm solid #bbb; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+  .ks-sheet__products td:last-child { width: 18mm; font-weight: 700; text-align: right; white-space: nowrap; }
+  .ks-sheet__products small { display: block; color: #555; font-size: 8pt; }
+  .ks-sheet__steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 0; padding: 0; list-style: none; }
+  .ks-sheet__step { margin: 0; padding: 2.5mm; border: .25mm solid #999; border-radius: 1.5mm; list-style: none; break-inside: avoid; }
+  .ks-sheet__step svg { display: block; width: 30mm; height: 21mm; margin: 0 auto 1.5mm; }
+  .ks-sheet__step-title { display: flex; align-items: center; gap: 2mm; margin: 0 0 1mm; font-size: 10.5pt; font-weight: 700; line-height: 1.15; }
+  .ks-sheet__step-title span { flex: none; display: grid; place-items: center; width: 5.8mm; height: 5.8mm; border: .5mm solid #1a1a1a; border-radius: 50%; font-size: 9.5pt; }
+  .ks-sheet__step p { font-size: 8.8pt; line-height: 1.32; }
+  .ks-sheet__notes { margin: 4mm 0 0; padding: 1mm 0 1mm 3.5mm; border-left: 1.2mm solid #1a1a1a; font-size: 8.8pt; break-inside: avoid; }
+  .ks-sheet__notes p + p { margin-top: 1mm; }
+  .ks-sheet__cuts { break-before: page; padding-top: 3mm; }
+  .ks-sheet__cut { position: relative; margin: 0 1mm 7mm; padding: 5mm; border: .4mm dashed #1a1a1a; break-inside: avoid; }
+  .ks-sheet__cut-title { position: absolute; top: -2.6mm; left: 6mm; padding: 0 2mm; background: #fff; font-size: 9pt; font-weight: 700; line-height: 5mm; }
+  .ks-sheet__cut-body { display: grid; grid-template-columns: minmax(0, 1fr) 62mm; gap: 6mm; }
+  .ks-sheet__cut .ks-sheet__products { margin-top: 2mm; }
+  .ks-sheet__to { margin: 1mm 0 3mm; font-size: 17pt; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .ks-sheet__small { font-size: 8.5pt; }
+  .ks-sheet p.ks-sheet__small { margin-top: 2mm; font-size: 8.5pt; }
+  .ks-sheet__write { height: 6.5mm; border-bottom: .25mm solid #777; }
+  .ks-sheet__signs { display: flex; justify-content: center; gap: 6mm; margin-top: 3mm; font-size: 8pt; }
+  .ks-sheet__signs svg { display: block; width: 12mm; height: 12mm; margin: 0 auto; }
+  .ks-sheet__declaration { padding: 3mm; border: .25mm solid #999; border-radius: 1.5mm; font-size: 9pt; white-space: pre-line; overflow-wrap: anywhere; }
 }
