@@ -190,6 +190,8 @@ Nota obbligatoria: l'update password e legacy e dovra essere sostituito o esteso
 
 ### E. Pulizia token scaduti
 
+**Non eseguire (28/12/2026):** le righe con origine `gestionale_provvisoria` servono a impedire che una password provvisoria torni come definitiva (`SITE-TEMPORARY-PASSWORD-REUSE-1A`). Testo conservato come storico; la pulizia non è mai stata realizzata.
+
 ```sql
 DELETE FROM login_password_reset_tokens
 WHERE ExpiresAt < DATE_SUB(NOW(), INTERVAL 30 DAY)

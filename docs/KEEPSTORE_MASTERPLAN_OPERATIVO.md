@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-TEMPORARY-PASSWORD-REUSE-1A — 28/12/2026 — SOURCE (la password provvisoria non torna come definitiva)
+
+- **Esito A nel sorgente. Livello L; [#1182](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1182);** da pubblicare **insieme** ai file di `SITE-SIGNUP-NOTICES-1A`, mai pubblicati senza. Esecutore Opus 5.6.
+- **Fatto:** anche nel cambio password da cliente entrato (`password.aspx.vb`) la provvisoria viene rifiutata, qualunque sia il suo stato; password e codici restano come prima. Il recupero lo faceva già. Segnalato dalla revisione automatica della #1179, arrivata negli stessi secondi dell'unione: ora si aspetta prima di unire.
+- **Revisioni eseguite:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5. Accolto il controllo nella stessa transazione; storico dei codici e letture concorrenti verificati sul codice.
+- **Prove (LAB, poi rimesso identico):** `Tools/Test-TemporaryPasswordSite.ps1` 17 casi e 3 mutazioni; `Tools/Test-PasswordChangeRevokesResetCodes.ps1` 7 mutazioni; compilazione dell'intero sito.
+- **Limiti:** la regola vale finché le righe dei codici restano nel database.
+
 ## GESTIONALE-LISTINI-PERCENTUALE-1A — 28/12/2026 — GESTIONALE («Nuovo» listino con aumento o sconto in percentuale)
 
 - **Esito A nel sorgente. Livello L; [#1181](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1181);** `KeepStoreRepo` `master` `7e45c5398a444b5f809a0c9ec4756bc3cc78d0a1`, **non rilasciato**, nessuno script. File `frmGestioneListini.vb` e `.designer.vb`. Esecutore Opus 5.6. Richiesta del PO: «ok aggiungi a «Nuovo» l'aumento o lo sconto in percentuale».
