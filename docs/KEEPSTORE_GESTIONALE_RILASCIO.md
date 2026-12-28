@@ -81,7 +81,7 @@ Oggi Enzo scrive direttamente su `master` («Rilascio versione AAAA.M.G.N»). Re
 
 ### 5.5 Versione 2026.12.28.1 pubblicata (28/12/2026, 16:54)
 1. **Come.** Pubblicata da Enzo (riferito dal PO) da `master`, commit `a9baa931`. Su GitHub: `82f93b78` «Rilascio versione 2026.12.28.1», etichetta `v2026.12.28.1`; rispetto ad `a9baa931` cambiano solo versione, setup e programma di allineamento. Il commit contiene `KeepStoreSetup.exe`: è la prassi di tutti i commit di rilascio controllati, dal 03/11/2026 a oggi, ma va contro la regola del 22/12/2026 (punto 2 di 5.4). Serve per tornare indietro: decide il PO se tenerlo.
-2. **IN ATTESA: niente da eseguire per ora** (decisione del PO, 28/12/2026, 17:24): gli script si eseguono alla fine del progetto, dopo le prove sul LAB, e l'elenco si rifà con le versioni finali. Fino ad allora l'elenco delle riparazioni non si apre nella versione pubblicata. **Alla fine**, in quest'ordine (vale questo, non l'ordine della tabella nella sezione 8): su `taikun` gli script dei passi 3a, 3a-bis, 3c, 6 e 6b; un solo allineamento (4); controllo dei database; negli altri database le voci di menu, che l'allineamento non copia (confronta la struttura, non le righe), e il completamento dei dati delle riparazioni vecchie; file dei siti (4a e 4c); prova su un PC. Poi i passi 7, 8 e 9. Per la posta (3b e 4b) restano solo gli altri negozi. Dopo l'allineamento rifare «Confronta» finché non resta niente da applicare. **Negli altri database nessuna riparazione nuova prima di quel completamento** (script in prova): senza, la numerazione dell'anno riparte da 1.
+2. **IN ATTESA: niente da eseguire per ora** (decisione del PO, 28/12/2026, 17:24): gli script si eseguono alla fine del progetto, dopo le prove sul LAB, e l'elenco si rifà con le versioni finali. Fino ad allora l'elenco delle riparazioni non si apre nella versione pubblicata. **Alla fine** vale l'ordine della [sezione 9](#9-assistenza-tecnica-ordine-alla-fine-del-progetto-28122026), con un solo allineamento. Per la posta (3b e 4b) restano solo gli altri negozi. I passi 7, 8 e 9 della sezione 8 vengono dopo.
 3. **Non provato:** avvio della versione pubblicata visto da Claude, ritorno al setup precedente.
 
 ## 6. Primo rilascio di prova (con le 4 PR, risposta di Enzo)
@@ -108,7 +108,7 @@ Le altre regole restano:
 
 Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazione e l'eseguibile nuovo». Parte da `master` dopo il rilascio 2026.12.24.1; commit `a9baa931ae3bf9f0894640827920c6bf7ef2d435`, compilato in Release (0 errori). Se `master` avanza, vale il commit scritto nel [registro](KEEPSTORE_TASK_REGISTER.md).
 
-**STATO: RILASCIATA il 28/12/2026 (versione 2026.12.28.1, sezione 5.5).** I passi che restano sono nella sezione 5.5.
+**STATO: RILASCIATA il 28/12/2026 (versione 2026.12.28.1, sezione 5.5).** I passi che restano si fanno nell'ordine della [sezione 9](#9-assistenza-tecnica-ordine-alla-fine-del-progetto-28122026): prima il programma su tutte le postazioni, poi tutti gli script, poi **un solo allineamento**. La tabella qui sotto resta per i dettagli e i motivi, non per l'ordine.
 
 **Che cosa contiene di nuovo.** Clienti e Fornitori (scheda nuova, Sedi, Banche, Rapporto, Agenti, Accesso web, Situazione, invito al cliente), taglie e colori, Produzione con lavori, ordini e numeri di serie, Assistenza tecnica (elenco, accettazione, lavorazione, consegna firmata, incassi, impostazioni, tagliandi nuovi), Recensioni, Resi, Pannello del sito con le pagine «Catalogo» ed «E-mail», Vetrina interna, Gestione listini, la «i» sui campi, ricerca e «Scegli colonne».
 
@@ -126,8 +126,8 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 | 4a | PO | Sito, tutti i negozi, dopo l'allineamento: i 9 file di `ASSISTENZA-CONSEGNA-WEB-4` (elenco nella riga del registro), prima del rilascio di Enzo. L'utente del database di ogni sito deve poter eseguire `AssistenzaStatoWeb`. Prova: `/r/?0000000000` deve mostrare «non trovata» con la grafica del negozio | i tagliandi nuovi portano il QR di questa pagina |
 | 4c | PO | Sito: i 7 file di `ORDER-WITHDRAWAL-PRINT-1A` e `ORDER-WITHDRAWAL-STATE-EMAIL-1A` (elenchi nelle righe del registro), tutti insieme | l'e-mail la spedisce il sito; senza questi file il programma lo dice e il reso si salva lo stesso |
 | 5 | **Enzo** | Copia pulita di `master`, compilazione Release x86 con FastReport 2024.2, versione nuova, pubblicazione | Nessun `.exe` o `.pdb` nei commit |
-| 6 | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Resi»: [GESTIONALE_RESI_MENU_DB_SCRIPTS](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) | prima del rilascio la voce non aprirebbe niente |
-| 6b | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Voce di menu «Pannello del sito»: [GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Solo quando **tutte** le postazioni hanno il programma nuovo e il sito ha i 46 file di `SITE-HIDDEN-PRICES-1A` | una postazione vecchia, salvando Dati Azienda, può cancellare le scelte del pannello |
+| 6 | PO, `taikun` come `ks_taikun`; negli altri database la voce si ripete a mano, l'allineamento non copia i dati | Voce di menu «Resi»: [GESTIONALE_RESI_MENU_DB_SCRIPTS](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) | prima del rilascio la voce non aprirebbe niente |
+| 6b | PO, `taikun` come `ks_taikun`; negli altri database come il passo 6 | Voce di menu «Pannello del sito»: [GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Solo quando **tutte** le postazioni hanno il programma nuovo e il sito ha i 46 file di `SITE-HIDDEN-PRICES-1A` | una postazione vecchia, salvando Dati Azienda, può cancellare le scelte del pannello |
 | 7 | PO, quando vuole | Recensioni: accendere `KeepStore.ReviewModeration.Enabled`; taglie e colori: accendere TC per azienda; recesso online: accenderlo dopo il si del legale | interruttori spenti: niente cambia da solo |
 | 8 | PO, quando **tutte** le postazioni hanno il programma nuovo | Vetrina interna, negozio Taikun: scegliere un listino riservato, premere «Blocca link riservati» e rifare i link delle TV che lo usano | la chiave attuale va cambiata per prudenza (27/12/2026); il tasto si vede solo dopo aver scelto un listino riservato |
 | 9 | PO, quando **tutte** le postazioni hanno il programma nuovo | Solo da allora creare listini nuovi. Fino ad allora, nella vecchia «Gestione listini», non usare «-» e poi «Salva» | la vecchia cancella i prezzi di un listino in tutti i negozi |
@@ -162,17 +162,28 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 
 ## 9. Assistenza tecnica: ordine alla fine del progetto (28/12/2026)
 
-**IN ATTESA:** niente da eseguire finché il PO non dice che il progetto è finito. Per l'assistenza questa sezione sostituisce i passi 3a, 3a-bis e 4a della sezione 8.
+**IN ATTESA:** niente da eseguire finché il PO non dice che il progetto è finito; la serata la decide lui. Quest'ordine vale per tutto il rilascio finale e sostituisce quello delle sezioni 5.5 e 8. **La sequenza intera non è ancora provata in LAB:** si prova una volta sola, con gli script definitivi, e poi si scrive la lista unica per il PO.
+
+**Prima della serata.** I file del sito del passo 1 della sezione 8 e i 46 file di `SITE-HIDDEN-PRICES-1A` già sui siti; programma di allineamento ricompilato da `master` `26abde2` o successivo; copia di sicurezza di ogni database; deciso chi fa il passo 5.
 
 | N. | Chi | Che cosa |
 |---|---|---|
-| 1 | PO, gestionali chiusi, `taikun` come `ks_taikun` | [Accettazione e lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md): preflight, forward, routine, verify (`ASSISTENZA_LAVORA_VERIFY_OK`) |
-| 2 | PO, subito dopo, stessa connessione | [Consegna, permessi, ricambi, pagina web](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md): preflight, forward, routine, verify (`ASSISTENZA_CONSEGNA_VERIFY_OK`) |
-| 3 | PO | Gli altri script in attesa (sezione 5.5): e-mail dei resi, voci di menu «Resi» e «Pannello del sito». Poi un solo allineamento da `taikun`; le voci di menu si ripetono negli altri database |
-| 4 | **SOSPESO: chi lo esegue lo decide GERMANO** (le regole del 3 e del 26/12/2026 non lo dicono). In ogni altro database, con il suo utente, prima della prima riparazione nuova | Blocco `20261228_ASSISTENZA_DB_4_dati.sql` di [ASSISTENZA_CONSEGNA_DB_SCRIPTS](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md), cambiando solo le due righe in alto: deve uscire `ASSISTENZA_DATI_OK`. Senza, la numerazione dell'anno ripartirebbe da 1 |
-| 5 | PO, tutti i negozi | I 9 file del sito di `ASSISTENZA-CONSEGNA-WEB-4` (riga del registro) |
-| 6 | **Enzo** | Versione nuova da `master` (almeno `d8abd13`), lo stesso giorno dei passi 1 e 2: con la 2026.12.28.1 e gli script nuovi l'accettazione non salva |
-| 7 | PO | In «Permessi operatori»: dare a sé «Impostazioni e gettoni», ai tecnici togliere i prezzi e la schermata dei permessi. In «Impostazioni» dell'assistenza: tipo di documento dei ricambi («Crea») e cliente generico; in «Tabelle e prezzi» il prezzo al km |
-| 8 | PO, `taikun` come `ks_taikun`, poi di nuovo l'allineamento | Garanzie dentro «Resi»: [GARANZIA_DB_SCRIPTS](GARANZIA_DB_SCRIPTS.md), blocchi preflight, forward e verify (`GARANZIA_VERIFY_OK`); mai il rollback. Solo quando **tutte** le postazioni, anche degli altri negozi, hanno la versione nuova (almeno `44a7bcc`). Fino ad allora «Resi» lavora come prima e il tasto delle garanzie avvisa |
+| 1 | **Enzo** | Versione finale da `master` (almeno `44a7bcc`), compilata e pubblicata |
+| 2 | PO | Ogni postazione di ogni negozio: aprire KeepStore, rispondere **Sì** all'aggiornamento, controllare il numero di versione, chiudere. Spuntare l'elenco qui sotto: con un No resta la versione vecchia |
+| 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Tutti gli script, uno dopo l'altro, ognuno col suo verify e mai i rollback: [accettazione e lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md) (`ASSISTENZA_LAVORA_VERIFY_OK`); [consegna](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md) (`ASSISTENZA_CONSEGNA_VERIFY_OK`); [e-mail dei resi](RECESSO_EMAIL_STATI_DB_SCRIPTS.md); [garanzie](GARANZIA_DB_SCRIPTS.md) (`GARANZIA_VERIFY_OK`); voci di menu [«Resi»](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) e [«Pannello del sito»](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Gli script dei lavori ancora aperti si aggiungono qui |
+| 4 | PO | **Un solo allineamento** da `taikun`, prima di `001-schema.sql` del Marketplace; poi di nuovo «Confronta»: non deve restare niente da applicare |
+| 5 | **SOSPESO: chi lo esegue lo decide GERMANO** (le regole del 3 e del 26/12/2026 non lo dicono). In ogni altro database, con il suo utente, prima di riaprire | Blocco `20261228_ASSISTENZA_DB_4_dati.sql` di [ASSISTENZA_CONSEGNA_DB_SCRIPTS](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md), cambiando solo le due righe in alto: deve uscire `ASSISTENZA_DATI_OK`; senza, la numerazione dell'anno ripartirebbe da 1. Poi le due voci di menu: l'allineamento copia la struttura, non i dati |
+| 6 | PO, tutti i negozi | I 9 file del sito di `ASSISTENZA-CONSEGNA-WEB-4` e i 7 del passo 4c della sezione 8 (righe del registro). L'utente del database del sito deve poter eseguire `AssistenzaStatoWeb` |
+| 7 | PO | In «Permessi operatori»: dare a sé «Impostazioni e gettoni», ai tecnici togliere i prezzi e la schermata dei permessi. In «Impostazioni» dell'assistenza: tipo di documento dei ricambi («Crea») e cliente generico; in «Tabelle e prezzi» il prezzo al km. Prova a mano, poi si riapre |
 
-**Secondo allineamento (passo 8).** Con quest'ordine serve, perché le tabelle delle garanzie nascono dopo quello del passo 3. Si può evitare eseguendo lo script insieme al passo 3: le tre tabelle vuote non disturbano il programma vecchio, che non le legge. Il rischio comincia dalla prima garanzia registrata: una postazione vecchia la mostra come un recesso dal sito e può cambiarne lo stato, e all'avvio l'aggiornamento si può rifiutare. In quel caso nessuno registra garanzie finché tutte le postazioni non sono aggiornate. **Consiglio:** tenere il passo 8, perché rilanciare l'allineamento costa poco e non dipende da un'attenzione a mano.
+**Perché un allineamento solo.** Garanzie e voce «Pannello del sito» vogliono tutte le postazioni aggiornate: installando prima, la condizione vale già quando partono gli script, e l'allineamento li porta tutti insieme. Il programma nuovo si apre anche senza script (controllato leggendo il codice, da provare): Resi, garanzie e operatori controllano che cosa c'è nel database; l'assistenza avvisa e non salva, e resta ferma fino al passo 5.
+
+**Se manca una postazione.** Gli altri passi si fanno lo stesso, ma nessuno registra garanzie (una postazione vecchia le mostra come recessi dal sito e può cambiarne lo stato) e non si aggiunge la voce «Pannello del sito», finché non è aggiornata. La voce si aggiunge dopo, a mano in ogni database: non serve un altro allineamento.
+
+**Elenco delle postazioni da spuntare.** Qui resta vuoto: il repository è pubblico, i nomi si scrivono solo sulla copia del PO.
+
+| Negozio | Postazione | Versione letta | Aggiornata | Chiusa |
+|---|---|---|---|---|
+| | | | ☐ | ☐ |
+| | | | ☐ | ☐ |
+| | | | ☐ | ☐ |
