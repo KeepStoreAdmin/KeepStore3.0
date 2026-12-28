@@ -2,7 +2,7 @@
 
 ## GESTIONALE-ASSISTENZA-3 — 28/12/2026 — GESTIONALE (Assistenza: accettazione, impostazioni, livelli, lavorazione)
 
-- **Richieste del PO (27/12 sera):** campi e testi più comodi, tabelle per ogni mestiere, impostazioni autonome, il tecnico non vede i prezzi, numero solo al salvataggio, cambio dell'importo, garanzia di 15 giorni. Livello L; PR [#@@N@@](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/@@N@@); `KeepStoreRepo` `master` `95e9771`, 18 file, **non rilasciato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Richieste del PO (27/12 sera):** campi e testi più comodi, tabelle per ogni mestiere, impostazioni autonome, il tecnico non vede i prezzi, numero solo al salvataggio, cambio dell'importo, garanzia di 15 giorni. Livello L; PR [#1151](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1151); `KeepStoreRepo` `master` `95e9771`, 18 file, **non rilasciato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
 - **Fatto:** [manuale](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md), 13.6; [script unico](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md) che sostituisce quello di 2B e **va eseguito prima del rilascio**.
 - **Revisioni eseguite prima del codice** (ChatGPT Astra, Opus 5.5), punti verificati uno per uno. Gate di certezza: PASS.
 - **Prove (LAB):** giro completo 1605 controlli, due rossi: un'attesa vecchia della prova (corretta, verde) e un limite già noto delle larghezze dell'elenco. Script anche sopra quello di 2B, tre postazioni insieme senza doppioni. Dieci errori voluti, tutti scoperti. LAB identico.
