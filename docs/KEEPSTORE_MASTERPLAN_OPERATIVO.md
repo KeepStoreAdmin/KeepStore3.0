@@ -2,7 +2,7 @@
 
 ## GESTIONALE-LISTINI-PERCENTUALE-1A — 28/12/2026 — GESTIONALE («Nuovo» listino con aumento o sconto in percentuale)
 
-- **Esito A nel sorgente. Livello L; [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM);** `KeepStoreRepo` `master` `7e45c5398a444b5f809a0c9ec4756bc3cc78d0a1`, **non rilasciato**, nessuno script. File `frmGestioneListini.vb` e `.designer.vb`. Esecutore Opus 5.6. Richiesta del PO: «ok aggiungi a «Nuovo» l'aumento o lo sconto in percentuale».
+- **Esito A nel sorgente. Livello L; [#1181](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1181);** `KeepStoreRepo` `master` `7e45c5398a444b5f809a0c9ec4756bc3cc78d0a1`, **non rilasciato**, nessuno script. File `frmGestioneListini.vb` e `.designer.vb`. Esecutore Opus 5.6. Richiesta del PO: «ok aggiungi a «Nuovo» l'aumento o lo sconto in percentuale».
 - **Fatto:** PrezzoVendita, Prezzo, PrezzoIvato e PrezzoRC per lo stesso fattore, in DECIMAL a otto decimali; sconti e IVA restano; il ricarico si rifà sul costo dell'articolo, altrimenti il primo cambio di costo riporterebbe i prezzi di prima. Aumento 0,01-500, sconto 0,01-90. La copia con prezzi uguali usa l'istruzione di prima.
 - **Regola:** nessun arrotondamento al centesimo del prezzo (si arrotonda solo il riepilogo del documento): i prezzi cambiati non restano tondi. La domanda dice quanti prezzi vanno sotto `articoli_costi.UltimoCosto`; dopo la scrittura, nella stessa transazione, i conti si rifanno sulle righe nuove e se non sono quelli confermati si annulla tutto.
 - **Revisioni eseguite:** ChatGPT GPT-6.3 Astra (xhigh, con replica high) e revisore Opus 5.5 (xhigh). Respinto il blocco sulle righe già incoerenti, accettato da ChatGPT; accolto l'avviso sulle differenze nuove al centesimo. Gate di certezza: PASS.
