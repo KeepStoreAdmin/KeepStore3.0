@@ -2,7 +2,7 @@
 
 ## GESTIONALE-PANNELLO-QUATTRO-PAGINE-1A — 28/12/2026 — GESTIONALE (Pannello del sito ripensato, accessi, listini, password provvisoria, avvisi)
 
-- **Esito A nel sorgente. Livello L; [#NNNN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NNNN);** `KeepStoreRepo` `master` `9dd77a51c43580cbec5e0df6f1fb9bf7ba1287b2`, **non rilasciato**. Esecutore Opus 5.6. Comprende la parte del gestionale di `GESTIONALE-ACCESSI-AL-SITO-1A`, `SITE-TEMPORARY-PASSWORD-1A` e `SITE-SIGNUP-NOTICES-1A`.
+- **Esito A nel sorgente. Livello L; [#1173](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1173);** `KeepStoreRepo` `master` `9dd77a51c43580cbec5e0df6f1fb9bf7ba1287b2`, **non rilasciato**. Esecutore Opus 5.6. Comprende la parte del gestionale di `GESTIONALE-ACCESSI-AL-SITO-1A`, `SITE-TEMPORARY-PASSWORD-1A` e `SITE-SIGNUP-NOTICES-1A`.
 - **Fatto:** pannello in quattro pagine, Da fare per prima (clienti da approvare, anche quelli fermi da oltre 60 giorni, e al massimo tre controlli); «Accessi al sito» con ricerca per indirizzo e foglio per la denuncia; «Aziende e listini» con conti prima del cambio, una transazione per azienda e ritorno al listino di prima; password provvisoria dalla scheda; avvisi per le iscrizioni ed e-mail al cliente approvato.
 - **Regole:** nessuna funzione tolta; ogni schermata nuova ha la sua area in `Permessi.vb`; la password provvisoria si vede una volta sola e non resta scritta; il listino in blocco non tocca una scheda cambiata nel frattempo.
 - **Revisioni:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5 (xhigh) su ognuno dei quattro pacchetti, eseguite; ogni punto ricontrollato sul codice.
