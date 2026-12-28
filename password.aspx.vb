@@ -74,7 +74,12 @@ Partial Class password
                 End If
 
                 Dim account As KeepStoreSecurityRecipient = Nothing
-                If Not UpdatePassword(conn, loginIdValue, currentPassword, newPwd, newPwd2, account) Then
+                Dim isTemporaryCode As Boolean = False
+                If Not UpdatePassword(conn, loginIdValue, currentPassword, newPwd, newPwd2, account, isTemporaryCode) Then
+                    If isTemporaryCode Then
+                        ShowPasswordMessage("La nuova password deve essere diversa da quella provvisoria.", False)
+                        Exit Sub
+                    End If
                     ShowPasswordMessage("Nessuna modifica eseguita.", False)
                     Exit Sub
                 End If
@@ -189,7 +194,10 @@ Partial Class password
                                     ByVal currentPassword As String,
                                     ByVal newPwd As String,
                                     ByVal confirmPwd As String,
-                                    ByRef account As KeepStoreSecurityRecipient) As Boolean
+                                    ByRef account As KeepStoreSecurityRecipient,
+                                    ByRef isTemporaryCode As Boolean) As Boolean
+
+        isTemporaryCode = False
 
         Const sql As String = "UPDATE login " &
                               "SET Password = @newpwd, DataPassword = @dataPassword " &
@@ -218,6 +226,14 @@ Partial Class password
 
             If Not changed Then
                 tx.Rollback()
+                Return False
+            End If
+
+            ' SITE-TEMPORARY-PASSWORD-REUSE-1A: come nel recupero, la provvisoria l'ha letta anche il negozio: nemmeno una vecchia puo diventare la password.
+            ' Dopo l'UPDATE: l'accesso e gia bloccato e la lettura vede ogni provvisoria gia creata.
+            If KeepStoreTemporaryPassword.IsOwnCode(conn, tx, loginIdValue, newPwd) Then
+                tx.Rollback()
+                isTemporaryCode = True
                 Return False
             End If
 
