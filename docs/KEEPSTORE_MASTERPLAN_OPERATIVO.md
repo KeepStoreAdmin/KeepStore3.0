@@ -2,7 +2,7 @@
 
 ## GESTIONALE-ASSISTENZA-MODELLO — 28/12/2026 — GESTIONALE (Accettazione: note, marca e modello nuovi, voci da tenere)
 
-- **Richieste del PO (28/12):** più caratteri, marca e modello scritti al momento, note sull'oggetto, danni in tabella. Livello L; PR @@PR@@; `KeepStoreRepo` `master` `7cede54`, **non rilasciato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Richieste del PO (28/12):** più caratteri, marca e modello scritti al momento, note sull'oggetto, danni in tabella. Livello L; PR [#1154](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1154); `KeepStoreRepo` `master` `7cede54`, **non rilasciato**. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
 - **Fatto:** [manuale](KEEPSTORE_GESTIONALE_ASSISTENZA_TECNICA.md), 13.6; terza versione dello [script unico](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md), valida da zero e sopra le precedenti.
 - **Revisioni:** ChatGPT Astra e Opus 5.5 su note, marca e modello prima del codice; sull'allargamento chiesto a lavoro in corso (testi più lunghi, «Tieni in elenco») solo Opus 5.5, dopo il codice.
 - **Prove (LAB):** giro completo 1652 controlli: rossi un'attesa vecchia (corretta, verde) e il limite già noto delle larghezze dell'elenco. Script da zero e sopra la versione precedente; più postazioni insieme senza marche doppie. Errori voluti tutti scoperti, dopo aver riscritto una prova che non poteva fallire. LAB identico. Corretto in revisione: un danno scritto poteva perdersi al salvataggio.
