@@ -650,15 +650,17 @@ Scritto il 27/12/2026, gestionale `master` `b3a5be5`, **non rilasciato**. Prima 
 
 ### 13.6 Richieste del PO dopo averla vista (3A): che cosa c'è
 
-In `master` `95e9771` (28/12/2026), **non rilasciato**. Prima del rilascio serve lo [script unico dell'assistenza](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md), che sostituisce quello della sola lavorazione e vale anche dove quello fosse già stato eseguito.
+In `master` `95e9771`, con i ritocchi di `GESTIONALE-ASSISTENZA-MODELLO` `7cede54` (28/12/2026), **non rilasciato**. Prima del rilascio serve lo [script unico dell'assistenza](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md), che sostituisce quello della sola lavorazione e vale anche dove quello fosse già stato eseguito.
 
 | Parte | Che cosa fa | Dove |
 | --- | --- | --- |
 | Accettazione in due schede | «Cliente, oggetto e prezzo» ha quello che serve sempre; «Danni, cose lasciate e garanzia» si completa quando si vuole. Testi più grandi, riassunto sempre visibile | `frmAccettazione` |
-| Cliente | due telefoni scritti a gruppi, una nota di una riga; il cliente si ritrova da tutti e due i numeri; se il numero è di un altro nome si propone, non si sovrascrive | |
+| Cliente | due telefoni scritti a gruppi, una nota fino a 500 lettere, con due righe in vista; il cliente si ritrova da tutti e due i numeri; se il numero è di un altro nome si propone, non si sovrascrive | |
+| Marca e modello | si scelgono dall'elenco o si scrivono. Se sono nuovi compare la spunta «Tieni in elenco», già accesa: al salvataggio entrano in elenco, senza doppioni, e il prezzo tenuto nel listino resta su quel modello. Senza spunta valgono solo per quella riparazione. La marca nasce **spenta** nell'anagrafica: il sito non cambia. Si può aggiungere anche da «Tabelle» | `AssistenzaSalva` |
+| Note sull'oggetto | sotto marca e modello, fino a 500 lettere (colore, memoria, segni). Le legge anche chi ripara, in cima alla lavorazione; non si stampano | `NoteOggetto` |
 | Che cosa non va | tre righe, 500 lettere, Invio va a capo | |
-| Riparazioni e prezzi | si sceglie o si scrive al momento, col prezzo battuto nella riga; «Tienila nel listino» la conserva per le volte dopo. Il prezzo detto al cliente non cambia se poi cambia il listino | |
-| Altro danno, Altra cosa, Chiede anche | tre righe; le prime due fino a 100 lettere per voce, 500 in tutto | |
+| Riparazioni e prezzi | si sceglie o si scrive al momento, col prezzo battuto nella riga; «Tieni nel listino» la conserva per le volte dopo. Il prezzo detto al cliente non cambia se poi cambia il listino | |
+| Altro danno, Altra cosa, Chiede anche | tre righe; le prime due fino a 250 lettere per voce e 1000 in tutto, «Chiede anche» fino a 1000. Con la spunta «Tieni in elenco» (spenta) la voce diventa un tasto di quell'oggetto dal salvataggio in poi, con un nome fino a 50 lettere. Sul tagliando di un pezzo il nome si ferma a 100 lettere | `schedatipobenevoci` |
 | Numero | nasce al salvataggio, dentro il database: con più postazioni insieme nessun doppione e nessun buco | `AssistenzaSalva` |
 | Tabelle e prezzi | si parte dall'oggetto (computer, abito, scarpa): sotto ci sono solo le sue riparazioni, i suoi modelli, i suoi danni e le sue cose lasciate | `frmListinoRiparazioni` |
 | Impostazioni | tre schede: stampe e firma; messaggi (WhatsApp ed e-mail del negozio, testo) e condizioni; operatori, garanzia e prossimo numero | `frmImpostazioniAssistenza` |
@@ -685,7 +687,7 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | --- | --- | --- |
 | 1 | Documento alla consegna | scontrino o fattura, a scelta |
 | 2 | Ricambi e magazzino | impegnato quando si usa, scaricato alla consegna; ammesso anche il ricambio scritto a mano, con costo e prezzo di vendita |
-| 3 | Calcolo del gettone | fisso per tipo di riparazione, modificabile a mano secondo lavoro e tempo |
+| 3 | Calcolo del gettone | precisato dalla 40 (prima: fisso per tipo di riparazione, modificabile a mano secondo lavoro e tempo) |
 | 4 | Quando matura | riparazione consegnata e pagata |
 | 5 | Rientro in garanzia | si valuta caso per caso |
 | 6 | Garanzia | sostituita dalla 39 (prima: 30, 60 o 90 giorni per tipo); testi già pronti del PO |
@@ -716,16 +718,20 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 31 | Livelli (27/12/2026) | il tecnico non vede i prezzi: solo sblocco, cliente e recapiti, oggetto, seriale, problema e passi |
 | 32 | Tabelle (27/12/2026) | tutto parametrizzabile, per qualunque mestiere |
 | 33 | Numero (27/12/2026) | si assegna solo al salvataggio, anche con tre postazioni insieme |
-| 34 | Gettone (27/12/2026) | fisso o percentuale, a ogni chiusura, solo l'amministratore |
+| 34 | Gettone (27/12/2026) | a ogni chiusura, solo l'amministratore; la percentuale è tolta dalla 40 |
 | 35 | Cambio dell'importo (27/12/2026) | gestito in lavorazione, con motivo e consenso |
 | 36 | Domicilio (27/12/2026) | chiamata fissa più scatti di 30 minuti |
 | 37 | WhatsApp (27/12/2026) | il numero si imposta nel programma |
 | 38 | Pagina del cliente (27/12/2026) | QR e link da inviare; visibile 90 giorni, modificabili nelle impostazioni |
 | 39 | Garanzia (27/12/2026) | 15 giorni per tutti, modificabile, dalla consegna |
+| 40 | Gettone (28/12/2026) | solo a importo fisso: uno predefinito nelle impostazioni, modificabile sulla singola scheda |
+| 41 | Ritiro senza pagare (28/12/2026) | ammesso; il gettone resta in sospeso e nell'elenco delle riparazioni si vede che cosa è incassato e che cosa è da incassare |
+| 42 | Danni già presenti (28/12/2026) | una tabella da cui sceglierli; si riempie anche dall'accettazione con «Tieni in elenco» |
+| 43 | Permessi (28/12/2026) | si gestiscono operatore per operatore dalla schermata dell'assistenza |
 
 **Ancora aperto:**
 
-- interventi a domicilio: importi della tariffa a tempo e della chiamata, che scrive il PO (non blocca i passi 1 e 2);
+- interventi a domicilio: importi letti dal modulo cartaceo del PO e da confermare (50 euro più IVA con la prima ora, 25 euro più IVA ogni 30 minuti); importo del rimborso oltre 5 km; modulo stampato o telefono del tecnico;
 - importi del registro e del listino in Excel: se sono con o senza IVA, da cui dipende il guadagno mostrato;
 - testi delle garanzie per tipo, che il PO consegna (fase 3); listino delle altre marche oltre ad Apple, se esiste;
 - condizioni e privacy del modulo: testo definitivo dopo il consulente (non blocca le prove);
