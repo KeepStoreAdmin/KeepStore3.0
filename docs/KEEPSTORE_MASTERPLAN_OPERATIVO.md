@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-VETRINA-INTERNA-1D — 28/12/2026 — GESTIONALE (Vetrina interna, il lettore di codici non sbaglia più)
+
+- **Richiesta del PO (28/12):** autorevisione critica e «Aggiorna la schermata del gestionale». Livello M; PR [#1148](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1148); `KeepStoreRepo` `master` `a9111f6269c93bd0da76639be8f10690bfa78e64`, solo `frmBollini`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
+- **Difetti riprodotti:** con una domanda aperta la «S» di un codice letto rispondeva «Sì»; col cursore su un tasto o nell'elenco il codice si perdeva e nella casella del listino poteva cambiarlo; codici a barre di taglie e colori non trovati; un articolo tolto restava «Già in vetrina»; una scelta di più righe si perdeva alla rilettura.
+- **Fatto:** domande con `Produzione.Chiedi` (solo mouse o dito); un gestore solo porta nella ricerca ciò che si legge fuori da un campo; ricerca anche in `articoli_tagliecolori.Barcode` (indicizzato).
+- **Revisioni eseguite prima del codice** (ChatGPT Astra xhigh, Opus 5.5 high). Accolti: elenco dei trovati da rileggere, tendina aperta, riga filtro. Scartati: ordine dei prezzi con più offerte (tocca i prezzi, l'elenco avvisa già), filtro sugli avvisi. Gate di certezza: PASS.
+- **Prove (LAB):** 191 controlli su 191; dopo il riporto su `3809436` ripetuti i 62 su lettore e immagini; base rossa. Sei errori voluti, cinque scoperti; il sesto (`Focused` al posto di `ContainsFocus`) non cambia il comportamento con la casella Janus. LAB identico alla fine.
+- **Limiti:** lettore vero, TV e `taikun` non provati; col cursore nel menu della finestra principale il codice può perdersi.
+
 ## GESTIONALE-LISTINI-1A — 28/12/2026 — GESTIONALE («Gestione listini» rifatta, nessun prezzo si cancella da li)
 
 - **Esito A nel sorgente. Livello L; [#1147](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1147);** `KeepStoreRepo` `master` `3809436cc6ae06d854a969739534c1308fcf3c49`, **non rilasciato**. Richiesta del PO (27/12): «comincia dalla 1». File `frmGestioneListini.vb` e `.designer.vb`. Nessuno script.
