@@ -192,7 +192,17 @@ try {
     $null = Js $b "(function(){var s=document.querySelector('.ks-withdrawal__lines select');s.selectedIndex=1;return 1})()"
     Press $b ($m + 'btnContinue'); Shot $b '05-conferma'; Check ((Js $b "!!document.querySelector('.ks-withdrawal__message')") -eq 'false') 'l''avviso del passo 1 non resta al passo 2'
     Check ((Overflow $b) -le 0 -and (Js $b "document.querySelector('${m}btnConfirm').value") -eq 'Conferma recesso') 'conferma: pulsante di legge, niente scorrimento laterale'
+    $mailLog = Join-Path $SitePath 'App_Data\Logs\email-delivery-facade.log'; $mailLines = $(if ([IO.File]::Exists($mailLog)) { [IO.File]::ReadAllLines($mailLog).Count } else { 0 })
     Press $b ($m + 'btnConfirm'); $t = Text $b; Shot $b '06-ricevuta'
+    # Il sito LAB puo trattenere la posta (KEEPSTORE_TEST_ISOLATION): dice "partita" ma il registro segna CAPTURED_TEST_ONLY e nessuna e-mail esce.
+    # In quel caso si controlla il registro, poi si segna la ricevuta come non partita per provare anche la pagina con la posta ferma.
+    if ($t -match 'La conferma .{1,3} partita') {
+        $receipts = @([IO.File]::ReadAllLines($mailLog) | Select-Object -Skip $mailLines | Where-Object { $_ -match 'classification=WITHDRAWAL_RECEIPT' })
+        Check ($receipts.Count -eq 1 -and $receipts[0] -match 'code=CAPTURED_TEST_ONLY') 'posta trattenuta dal LAB: una sola ricevuta, nessuna e-mail vera'
+        Check ((Get-Scalar 'SELECT MAX(RicevutaStato) AS ksval FROM recessi WHERE Origine = 1;') -eq '1' -and (Js $b "!!document.querySelector('${m}btnResend')") -eq 'false') 'ricevuta partita: registrata, senza il pulsante del nuovo invio'
+        $null = Invoke-Sql 'UPDATE recessi SET RicevutaStato = 2 WHERE Origine = 1;' -Write
+        Go $b ('/recesso.aspx?ricevuta=' + (Get-Scalar 'SELECT Riferimento AS ksval FROM recessi WHERE Origine = 1 ORDER BY id DESC LIMIT 1;')); $t = Text $b
+    }
     Check ($t -match 'Recesso inviato' -and $t -match 'non .{1,3} ancora partita' -and $t -match 'a tuo carico' -and (Js $b "!!document.querySelector('${m}btnResend')") -eq 'true') 'ricevuta: valida anche se la posta e ferma, con il nuovo invio'
     Check ((Get-Scalar "SELECT CONCAT(COUNT(*), '/', MAX(r.DocumentiId), '/', MAX(r.RicevutaStato), '/', (SELECT COUNT(*) FROM recessi_righe)) AS ksval FROM recessi r WHERE r.Origine = 1;") -eq ('1/' + $order + '/2/1')) 'salvato sull''ordine giusto con la sua riga'
     Press $b ($m + 'btnResend'); Check ((Text $b) -match 'stampa la ricevuta') 'nuovo invio subito: spiega di aspettare'
