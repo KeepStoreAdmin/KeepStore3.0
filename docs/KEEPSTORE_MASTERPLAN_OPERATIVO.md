@@ -2,12 +2,12 @@
 
 ## GESTIONALE-GARANZIA-1A — 28/12/2026 — GESTIONALE (garanzia dentro «Resi»), ramo separato
 
-- **Esito A sul ramo. Livello L; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` ramo `garanzia-resi` `3b75a8791af272bd80a22d1b215e42a4ca014d56`: **non in `master`, non rilasciato** (il contenuto del prossimo rilascio è già fissato dal PO). Progetto approvato dal PO il 28/12. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Esito A sul ramo. Livello L; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` ramo `garanzia-resi` `8544d07a028cfc368110979f445071b18a47810d`: **non in `master`, non rilasciato** (il contenuto del prossimo rilascio è già fissato dal PO). Progetto approvato dal PO il 28/12. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
 - **Fatto:** si parte dal seriale o IMEI, dallo scontrino o senza prova d'acquisto; ricevuta; invio al fornitore con foglio senza dati del cliente; rientro; avviso; riconsegna; collegamento del D.D.T. di uscita o della nota di credito; tasto «Apri garanzia» in «Ricerca Seriale» e «Articoli in documenti». Il programma annota: documenti, soldi e magazzino li fa il negozio.
 - **Regole:** il pezzo conta come reso (`recessi_righe`) solo con rimborso o buono consegnati; il caso si chiude da solo con cliente servito, fornitore risposto e documento collegato; 12 mesi in più una volta sola dopo la riparazione, per i privati e gli acquisti dal 31/07/2026.
 - **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5. Rimandati: regola dei pezzi rendibili nel database, foto, accettazione in Assistenza già compilata, richiesta e stato sul sito.
 - **Prove:** banco nuovo 263 controlli su 263 e 6 mutazioni prese su 6; vecchio banco dei resi 412 su 412, anche senza le tabelle nuove; script provato sul LAB (ripetizione, database e account sbagliati, rollback fermo se c'è una garanzia); LAB identico alla fine; controllo dello standard rispettato, immagini guardate. Difetti trovati e corretti: D.D.T. verso il fornitore proposto come vendita e come uscita al cliente, tasti tagliati, firma vuota nel foglio del fornitore.
-- **Limiti:** stampante, lettore, WhatsApp e posta veri non provati; il testo della ricevuta va visto dal consulente del PO.
+- **Limiti:** la scheda a riquadri con carattere 12 (richiesta PO 28/12) è provata con dati finti senza database, 29 controlli: i due banchi sul LAB si rifanno prima dell'unione; stampante, lettore, WhatsApp e posta veri non provati; il testo della ricevuta va visto dal consulente del PO.
 
 ## ORDER-WITHDRAWAL-PRINT-1A e ORDER-WITHDRAWAL-STATE-EMAIL-1A — 28/12/2026 — SOURCE + GESTIONALE (foglio del reso ed e-mail al cliente)
 
