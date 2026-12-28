@@ -2,7 +2,7 @@
 
 ## EXPORT-LEGACY-RETIRE-1A — 27/12/2026 — RUNTIME (vecchi link dei feed ritirati)
 
-- **Esito A nel sorgente. Livello L; [#1146](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1146), non pubblicato.** Decisione del PO del 29/11, confermata il 27/12: «si possono anche cancellare, non li uso più». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Esito A nel sorgente. Livello L; [#1149](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1149), non pubblicato.** Decisione del PO del 29/11, confermata il 27/12: «si possono anche cancellare, non li uso più». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
 - **Fatto:** `export.aspx` ed `export_csv.aspx` rispondono 410 col ponte comune; tolti i due `.aspx.vb` e i tre test che provavano solo quelle pagine. Resta `feed.aspx`. Nessun cambio a database e gestionale.
 - **Misure:** registri IIS di 7 giorni, 8 su 8 per taikun, webaffare, pittureshabby e ndafood: nessuna lettura da fuori; nel gestionale nessun vecchio link.
 - **Revisioni eseguite:** ChatGPT Astra xhigh (solo sul pacchetto; accolta la copertura da non perdere, scartata la cache del 410) e Opus 5.5 xhigh (accolti: i `.aspx.vb` si tolgono anche dal server, controlli B11 e C02 da riscrivere, confronto SQL al posto di quello col vecchio feed). Gate di certezza: PASS.
