@@ -715,7 +715,7 @@ Tutto in un solo rilascio, insieme al lotto 4 (decisione del PO del 28/12/2026).
 
 Niente di quello che era previsto si accantona (regola del PO, 28/12/2026). In ordine:
 
-0. **Logo del sito nelle stampe** (richiesta del PO, 28/12/2026): tagliando, scheda, foglio di consegna, modulo dal cliente e pagina web prendono il logo usato dal sito, con la funzione comune scritta dal lavoro sui resi. Insieme: sul modulo dal cliente una scritta anche sotto il QR del negozio, oggi vicino a quello del cliente e senza spiegazione.
+0. **Logo del sito nelle stampe: FATTO** (28/12/2026, `039bed9`). Tagliandi 80 e 58 mm, scheda A4, foglio di consegna e modulo dal cliente; la pagina web lo usava già. Senza logo esce il nome del negozio.
 1. **Riparazione in garanzia da un reso:** dal reso, «Lo ripariamo noi» apre l'accettazione già compilata (cliente, recapiti, articolo, seriale, difetto, condizioni, cose consegnate, numero della pratica), con accordo «in garanzia» a importo zero; al salvataggio il reso riceve il numero della riparazione. Lo usa il lavoro sulla garanzia dei resi.
 2. **Avvisi al cliente** ([sezione 9](#9-avvisi-al-cliente)): e-mail automatica ai passaggi scelti.
 3. **Area del cliente** ([sezione 8](#8-area-del-cliente-sul-sito)): accettare una spesa in più dal telefono.
