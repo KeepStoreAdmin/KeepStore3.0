@@ -1,8 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-LOGO-STAMPE-1A — 28/12/2026 — GESTIONALE (logo del sito nelle stampe), ramo separato
+
+- **Esito A sul ramo. Livello M; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** stesso ramo `garanzia-resi`, non in `master`, non rilasciato. Esecutore Opus 5.6.
+- **Che cosa:** `Moduli/LogoStampe.vb`. `DelSito(azienda)` dà il logo di `aziende.LogoWeb` preso dal sito, su fondo bianco; `PerRotolo(logo, punti larghezza, punti altezza)` lo prepara in bianco e nero per la carta termica. Una stampa lo chiede con `dati.ExtendedProperties("LogoSito") = azienda`: oggi solo `Resi.Intesta` (resi, recesso, garanzie).
+- **Senza internet:** ultima copia su questo PC (`%LOCALAPPDATA%\KeepStore\LogoSito`), altrimenti solo il nome; attesa massima 5 secondi, una domanda ogni mezz'ora. `aziende.Logo` resta solo se il sito non ha un logo stampabile (vuoto, SVG, WebP o nome con spazi).
+- **Revisioni:** ChatGPT (gpt-6.3-astra, xhigh) e Opus 5.5 (high): accolti azienda dell'intestazione, scadenze, niente rinvii, limiti di misura; scartato il consiglio di non tenere la copia su disco.
+- **Prove senza database:** 81 controlli e 6 mutazioni su 7 viste rosse (la settima toglie un controllo ripetuto altrove); il banco ha trovato file avanzati con `File.Replace`, corretto. Scarico vero dai due siti e certificato scaduto rifiutato.
+- **Limiti:** lettura dal database, stampante vera e rotolo vero da provare prima dell'unione. Il logo del sito è 352x108: su un documento largo 10 cm sono 90 punti per pollice.
+
 ## GESTIONALE-GARANZIA-1A — 28/12/2026 — GESTIONALE (garanzia dentro «Resi»), ramo separato
 
-- **Esito A sul ramo. Livello L; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` ramo `garanzia-resi` `aeabf4724327adf7ab231afd977eac1545c08c25`: **non in `master`, non rilasciato** (il contenuto del prossimo rilascio è già fissato dal PO). Progetto approvato dal PO il 28/12. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Esito A sul ramo. Livello L; [#1158](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1158);** `KeepStoreRepo` ramo `garanzia-resi` `f319327701febc028f3919ea93fd7af6b9d2b425`: **non in `master`, non rilasciato** (il contenuto del prossimo rilascio è già fissato dal PO). Progetto approvato dal PO il 28/12. Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
 - **Fatto:** si parte dal seriale o IMEI, dallo scontrino o senza prova d'acquisto; ricevuta; invio al fornitore con foglio senza dati del cliente; rientro; avviso; riconsegna; collegamento del D.D.T. di uscita o della nota di credito; tasto «Apri garanzia» in «Ricerca Seriale» e «Articoli in documenti». Il programma annota: documenti, soldi e magazzino li fa il negozio.
 - **Regole:** il pezzo conta come reso (`recessi_righe`) solo con rimborso o buono consegnati; il caso si chiude da solo con cliente servito, fornitore risposto e documento collegato; 12 mesi in più una volta sola dopo la riparazione, per i privati e gli acquisti dal 31/07/2026.
 - **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5. Rimandati: regola dei pezzi rendibili nel database, foto, accettazione in Assistenza già compilata, richiesta e stato sul sito.
