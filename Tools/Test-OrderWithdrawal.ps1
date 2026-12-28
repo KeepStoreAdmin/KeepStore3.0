@@ -14,9 +14,10 @@ $fails = New-Object 'System.Collections.Generic.List[string]'
 function Check([bool]$ok, [string]$name) { if ($ok) { Write-Host ('  ok   ' + $name) } else { Write-Host ('  FAIL ' + $name); $fails.Add($name) } }
 $dll = Join-Path $root 'Bin\MySql.Data.dll'
 $docPath = Join-Path $root 'docs\RECESSO_DB_SCRIPTS.md'
-$sources = @('KeepStoreWithdrawal.vb', 'KeepStoreWithdrawalText.vb', 'KeepStoreWithdrawalEmail.vb', 'KeepStoreSiteSettings.vb', 'OrderStorefrontContext.vb', 'KeepStoreEmailTemplate.vb', 'TenantEmailTransportContracts.vb', 'StorefrontCanonicalHostPolicy.vb', 'TenantEmailDeliveryService.vb', 'KeepStoreTestIsolation.vb')
+$sources = @('KeepStoreWithdrawal.vb', 'KeepStoreWithdrawalText.vb', 'KeepStoreWithdrawalEmail.vb', 'KeepStoreWithdrawalStateEmail.vb', 'KeepStoreSiteSettings.vb', 'OrderStorefrontContext.vb', 'KeepStoreEmailTemplate.vb', 'TenantEmailTransportContracts.vb', 'StorefrontCanonicalHostPolicy.vb', 'TenantEmailDeliveryService.vb', 'KeepStoreTestIsolation.vb')
 foreach ($p in @($sources | ForEach-Object { Join-Path $root ('App_Code\' + $_) }) + @($docPath, $dll)) { if (-not (Test-Path -LiteralPath $p)) { Write-Host ('RECESSO FAIL: assente ' + (Split-Path -Leaf $p)); exit 1 } }
 $doc = [IO.File]::ReadAllText($docPath, $utf8) -replace "`r`n", "`n"
+$stateDoc = [IO.File]::ReadAllText((Join-Path $root 'docs\RECESSO_EMAIL_STATI_DB_SCRIPTS.md'), $utf8) -replace "`r`n", "`n"
 $class = [IO.File]::ReadAllText((Join-Path $root 'App_Code\KeepStoreWithdrawal.vb'), $utf8)
 
 $harness = @'
@@ -69,7 +70,7 @@ Public Class FakeTransport
         SyncLock Mailbox.Sent
             Mailbox.Mimes.Add(String.Join(",", New List(Of MimeKit.MailboxAddress)(r.Message.To.Mailboxes).ConvertAll(Function(x) x.Address).ToArray()) & "|" & r.PrimaryRecipientFromProfileReplyTo & "|" & r.Message.Subject & "|" & If(r.Message.HtmlBody, "") & "|" & If(r.Message.TextBody, ""))
         End SyncLock
-        Return New EmailDeliveryResult() With {.Status = If(Mailbox.Fail, EmailTransportOperationStatus.Failed, EmailTransportOperationStatus.Succeeded), .Code = "FINTA"}
+        Return New EmailDeliveryResult() With {.Status = If(Mailbox.Fail, EmailTransportOperationStatus.Failed, EmailTransportOperationStatus.Succeeded), .Code = If(Mailbox.Code, "FINTA"), .Phase = If(Mailbox.Phase, "connect")}
     End Function
 End Class
 Public Class Mailbox
@@ -78,6 +79,7 @@ Public Class Mailbox
     Public Shared Mimes As New List(Of String)()
     Public Shared Refused As New List(Of String)()
     Public Shared Fail As Boolean
+    Public Shared Phase, Code As String
     Public Function Deliver(r As TenantEmailDeliveryRequest) As EmailDeliveryResult Implements ITenantEmailDeliveryService.Deliver
         Dim result As EmailDeliveryResult = New TenantEmailDeliveryService(New FakeTransport(), "sintetica").Deliver(r)
         SyncLock Sent
@@ -127,6 +129,65 @@ Module Harness
         Next
         Return KeepStoreWithdrawal.OpenConfigured()
     End Function
+    ' ORDER-WITHDRAWAL-STATE-EMAIL-1A: riga nuova col suo stato, poi una chiamata come la fa il gestionale.
+    Function Put(c As MySqlConnection, n As Integer, sets As String) As String
+        Dim ref As String = "R-STATE-" & n.ToString("00000")
+        Val(c, "INSERT INTO recessi (AziendeId, ChiaveRichiesta, Riferimento, Origine, DocumentiId, UtentiId, NumeroOrdine, AnnoOrdine, Nome, EmailRicevuta, Motivo, TestoRicevuta, NoteNegozio, DataTrasmissione, DataTrasmissioneUtc, RicevutaStato, AvvisoStato) " &
+               "VALUES (1, MD5('" & ref & "'), '" & ref & "', 1, 1001, 101, '5', 2026, 'ZZNOME', 'Uno@negozio.test', 'ZZMOTIVO', 'ZZTESTO', 'ZZNOTA', '2026-10-01 10:00:00', '2026-10-01 09:00:00', 1, 1); UPDATE recessi SET " & sets & " WHERE Riferimento = '" & ref & "'")
+        Return ref
+    End Function
+    Function Go(c As MySqlConnection, ref As String, Optional company As Integer = 1) As String
+        Dim n As Integer = Mailbox.Mimes.Count
+        Dim outcome As String = KeepStoreWithdrawalStateEmail.Execute(c, company, ref, New KeepStoreEmailBrandInfo() With {.CompanyName = "Uno"}, New Mailbox(), Now0)
+        Return outcome & "|" & (Mailbox.Mimes.Count - n) & "|" & Val(c, "SELECT CONCAT(ArrivoEmailStato, RimborsoEmailStato) FROM recessi WHERE Riferimento = '" & ref & "'")
+    End Function
+    Function States(c As MySqlConnection) As Integer
+        Const Arrived As String = "StatoId = 2, DataPaccoArrivato = '2026-12-27', ArrivoEmailStato = 0"
+        Const Refunded As String = "StatoId = 3, DataPaccoArrivato = '2026-12-20', DataRimborso = '2026-12-28', Importo = 1234.5, RimborsoEmailStato = 0"
+        Dim a As String = Go(c, Put(c, 1, Arrived))
+        Dim mail As String = Mailbox.Mimes(Mailbox.Mimes.Count - 1)
+        Say("stato arrivo: parte una volta al cliente giusto", a = "inviata|1|13" AndAlso mail.StartsWith("Uno@negozio.test|False|Pacco ricevuto: reso R-STATE-00001|") AndAlso mail.Contains("27/12/2026") AndAlso mail.Contains("n. 5 del 2026") AndAlso Not mail.ToLowerInvariant().Contains("rimbors"))
+        Say("stato arrivo: niente dati riservati", Not mail.Contains("ZZ"))
+        Say("stato arrivo: la seconda chiamata non spedisce", Go(c, "R-STATE-00001") = "niente|0|13")
+        a = Go(c, Put(c, 2, Refunded))
+        mail = Mailbox.Mimes(Mailbox.Mimes.Count - 1)
+        Say("stato rimborso: data e importo registrati, nessuna promessa", a = "inviata|1|31" AndAlso mail.Contains("|Rimborso registrato: reso R-STATE-00002|") AndAlso mail.Contains("28/12/2026") AndAlso mail.Contains("1.234,50 euro") AndAlso Not mail.Contains("stesso mezzo") AndAlso Not mail.Contains("ZZ") AndAlso Not mail.Contains("`"))
+        For Each amount As String In New String() {"NULL", "0"}
+            a = Go(c, Put(c, If(amount = "0", 3, 4), Refunded.Replace("1234.5", amount)))
+            Say("stato rimborso senza importo (" & amount & "): non lo scrive", a = "inviata|1|31" AndAlso Not Mailbox.Mimes(Mailbox.Mimes.Count - 1).Contains("Importo"))
+        Next
+        Say("stato rimborso: vale anche da chiuso", Go(c, Put(c, 5, Refunded.Replace("StatoId = 3", "StatoId = 4"))) = "inviata|1|31")
+        Say("stato rimborso: passa prima dell'arrivo", Go(c, Put(c, 6, Refunded & ", ArrivoEmailStato = 0")) = "inviata|1|01")
+        Say("stato tornato indietro: non parte", Go(c, Put(c, 7, "StatoId = 1, ArrivoEmailStato = 0, RimborsoEmailStato = 0, DataRimborso = '2026-12-28'")) = "niente|0|00" AndAlso Go(c, Put(c, 8, "StatoId = 2, RimborsoEmailStato = 0, DataRimborso = '2026-12-28'")) = "niente|0|30")
+        Say("stato rimborso senza data o con altro esito: non parte", Go(c, Put(c, 9, Refunded.Replace("'2026-12-28'", "NULL"))) = "niente|0|30" AndAlso Go(c, Put(c, 10, Refunded & ", EsitoId = 3")) = "niente|0|30")
+        Say("stato non previsto: non parte", Go(c, Put(c, 11, "StatoId = 2")) = "niente|0|33")
+        Say("stato: altra azienda, riferimento sconosciuto o malformato, stessa risposta", Go(c, Put(c, 12, Arrived), 2) = "niente|0|03" AndAlso Go(c, "R-ZZZZZ-ZZZZZ") = "niente|0|" AndAlso Go(c, "R-STATE-00012 ") = "niente|0|03" AndAlso Go(c, "") = "niente|0|")
+        Say("stato: mai un reso al banco", Go(c, Put(c, 13, Arrived & ", Origine = 3")) = "niente|0|03")
+        Say("stato, modulo senza accesso: solo con ordine collegato e stessa e-mail", Go(c, Put(c, 14, Arrived & ", Origine = 2, DocumentiId = NULL")) = "niente|0|03" AndAlso Go(c, Put(c, 15, Arrived & ", Origine = 2, DocumentiId = 1002")) = "niente|0|03" AndAlso Go(c, Put(c, 16, Arrived & ", Origine = 2, DocumentiId = 1003")) = "niente|0|03" AndAlso Go(c, Put(c, 17, Arrived & ", Origine = 2, DocumentiId = 1001")) = "inviata|1|13")
+        Mailbox.Fail = True
+        Say("stato, posta giu`: 2, nessun ritentativo da solo", Go(c, Put(c, 18, Arrived)) = "non_partita|1|23" AndAlso Go(c, "R-STATE-00018") = "niente|0|23")
+        Mailbox.Phase = "message-send" : Mailbox.Code = "SMTP_TIMEOUT"
+        Say("stato, attesa scaduta mentre spedisce: incerta, nessuna seconda e-mail", Go(c, Put(c, 19, Arrived)) = "incerta|1|43" AndAlso Go(c, "R-STATE-00019") = "niente|0|43")
+        Mailbox.Code = "SMTP_COMMAND_REJECTED"
+        Say("stato, rifiuto del server: non partita", Go(c, Put(c, 20, Arrived)) = "non_partita|1|23")
+        Mailbox.Fail = False : Mailbox.Phase = Nothing : Mailbox.Code = Nothing
+        Say("stato, indirizzo sbagliato: non partita", Go(c, Put(c, 21, Arrived & ", EmailRicevuta = 'due parole'")) = "non_partita|0|23")
+        Dim both As String = Put(c, 22, Arrived), wins As Integer = 0, before As Integer = Mailbox.Mimes.Count
+        Dim threads As New List(Of Thread)()
+        For i As Integer = 1 To 6
+            Dim t As New Thread(Sub()
+                                    Using k As MySqlConnection = Conn()
+                                        If KeepStoreWithdrawalStateEmail.Execute(k, 1, both, Nothing, New Mailbox(), Now0) = "inviata" Then Interlocked.Increment(wins)
+                                    End Using
+                                End Sub)
+            threads.Add(t)
+            t.Start()
+        Next
+        threads.ForEach(Sub(t) t.Join())
+        Say("stato, sei chiamate insieme: una sola e-mail", wins = 1 AndAlso Mailbox.Mimes.Count = before + 1)
+        Say("stato: le altre e-mail e i dati del reso non cambiano", Val(c, "SELECT COUNT(*) FROM recessi WHERE Riferimento LIKE 'R-STATE-%' AND (RicevutaStato <> 1 OR AvvisoStato <> 1 OR TestoRicevuta <> 'ZZTESTO')") = "0")
+        Return 0
+    End Function
     Function Main(args As String()) As Integer
         If args(0) = "attivo" Then
             Dim s As WithdrawalSettings = KeepStoreWithdrawal.LoadSettings(1)
@@ -139,6 +200,11 @@ Module Harness
                 Say("tabelle assenti: recesso non registrato, detto con chiarezza", KeepStoreWithdrawal.SaveForAccount(c, one, "Uno", Req(1001, 1, 1), Now0).Outcome = WithdrawalOutcome.Unavailable AndAlso KeepStoreWithdrawal.SaveOpenForm(c, 1, "Uno", Open("5", 2026, "uno@negozio.test"), Now0).Outcome = WithdrawalOutcome.Unavailable)
                 Return 0
             End If
+            If args(0) = "senzacolonne" Then
+                Say("stato: senza le colonne risponde non pronto", KeepStoreWithdrawalStateEmail.Execute(c, 1, "R-STATE-00001", Nothing, New Mailbox(), Now0) = "non_pronto")
+                Return 0
+            End If
+            If args(0) = "stati" Then Return States(c)
             Dim before As String = Val(c, "SELECT GROUP_CONCAT(CONCAT_WS(':', id, StatiId, Piva) ORDER BY id) FROM documenti") & Val(c, "SELECT GROUP_CONCAT(CONCAT_WS(':', id, Qnt) ORDER BY id) FROM documentirighe")
             Dim o As WithdrawalOrder = KeepStoreWithdrawal.LoadOrder(c, one, 1001)
             Say("ordine del cliente: solo le righe prodotto", o IsNot Nothing AndAlso o.Lines.Count = 2 AndAlso o.Lines(0).Remaining = 3D AndAlso o.Number = 5)
@@ -337,12 +403,12 @@ function Build-Class([string]$text, [string]$name, [string]$otherName = '', [str
     return $exe
 }
 function Lab([string]$k, [string]$db = 'ks_recesso', [string]$acct = 'ks_prova') {
-    $s = [regex]::Match($doc, '(?s)## 20261226_ORDER_WITHDRAWAL_ONLINE_1A_' + $k + '\.sql\n\n```sql\n(.*?)```').Groups[1].Value
+    $s = [regex]::Match($doc + "`n" + $stateDoc, '(?s)## ' + $(if ($k -like 'stato_*') { '20261228_ORDER_WITHDRAWAL_STATE_EMAIL_1A_' + $k.Substring(6) } else { '20261226_ORDER_WITHDRAWAL_ONLINE_1A_' + $k }) + '\.sql\n\n```sql\n(.*?)```').Groups[1].Value
     if ($s -eq '') { throw ('script assente: ' + $k) }
     return $s.Replace("SET @ks_database_atteso = 'taikun';", "SET @ks_database_atteso = '$db';").Replace("SET @ks_account_atteso = 'ks_taikun';", "SET @ks_account_atteso = '$acct';")
 }
 function Val([string]$sql) { return (((Invoke-PrivateSql $sql) -split "`n") | Select-Object -Skip 2 -First 1) }
-function Snap { return (Val "SELECT MD5(GROUP_CONCAT(TABLE_NAME, COLUMN_NAME, COLUMN_TYPE ORDER BY TABLE_NAME, ORDINAL_POSITION)) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE();") }
+function Snap { return (Val "SET SESSION group_concat_max_len = 1000000; SELECT MD5(GROUP_CONCAT(TABLE_NAME, COLUMN_NAME, COLUMN_TYPE ORDER BY TABLE_NAME, ORDINAL_POSITION)) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE();") }
 $base = @"
 CREATE TABLE documenti (id INT PRIMARY KEY, AziendeId INT, TipoDocumentiId INT, NDocumento INT, Anno YEAR, DataDocumento DATE, UtentiId INT, Piva VARCHAR(11), StatiId INT, Ordine_Web INT, OrigineOrdine VARCHAR(16)) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 CREATE TABLE documentirighe (id INT PRIMARY KEY, DocumentiId INT, ArticoliId INT, TCid INT DEFAULT -1, Codice VARCHAR(100), Descrizione1 VARCHAR(255), Qnt DOUBLE(15,5), TipoRiga CHAR(1) DEFAULT 'A') ENGINE=InnoDB DEFAULT CHARSET=latin1;
@@ -358,7 +424,7 @@ INSERT INTO aziende_ecommerce (AziendeId) VALUES (1),(2);
 "@
 
 try {
-    foreach ($k in 'preflight', 'forward', 'verify', 'dati', 'rollback') {
+    foreach ($k in 'preflight', 'forward', 'verify', 'dati', 'rollback', 'stato_preflight', 'stato_forward', 'stato_verify', 'stato_rollback') {
         $code = (@((Lab $k) -split "`n" | Where-Object { -not $_.TrimStart().StartsWith('--') }) -join "`n")
         Check ((Lab $k) -notmatch '[^\x00-\x7F]' -and $code -notmatch '(?i)DEFINER|\bUSE\s|FOREIGN' -and $code -notmatch '(?im)^\s*(CREATE|DROP|INSERT|UPDATE|DELETE|ALTER|RENAME|TRUNCATE|REPLACE)\s') ('script ' + $k + ': testo a norma')
     }
@@ -392,6 +458,21 @@ try {
     $lines = @(& $exe 'prove' | Where-Object { $_ -notlike 'LOG *code=WITHDRAWAL_EMAIL_LINES type=InvalidOperationException*' })
     foreach ($l in $lines) { Check ($l -like 'ok|*') $(if ($l.Length -gt 3) { $l.Substring(3) } else { $l }) }
     Check ($lines.Count -eq 46) ('tutti i casi eseguiti (' + $lines.Count + ')')
+    # ORDER-WITHDRAWAL-STATE-EMAIL-1A: quattro colonne e le due e-mail decise dal gestionale
+    foreach ($l in @(& $exe 'senzacolonne')) { Check ($l -like 'ok|*') $l }
+    Check ((Invoke-PrivateSql (Lab 'stato_preflight')).Contains('RECESSO_EMAIL_PREFLIGHT_OK') -and -not (Invoke-PrivateSql (Lab 'stato_verify')).Contains('VERIFY_OK') -and $s1 -eq (Snap)) 'stato: preflight OK, verify prima del forward STOP, niente scritto'
+    [void](Invoke-PrivateSql ([regex]::Replace((Lab 'stato_forward' 'taikun'), 'information_schema\.KEEPSTORE_STOP_[A-Z_]+', 'aziende_ecommerce')) -Write)
+    Check ($s1 -eq (Snap)) 'stato: database sbagliato, nessuna colonna anche senza controlli in testa'
+    Check ((Invoke-PrivateSql (Lab 'stato_forward') -Write).Contains('RECESSO_EMAIL_FORWARD_OK')) 'stato: forward OK'
+    $s2 = Snap
+    Check ((Invoke-PrivateSql (Lab 'stato_forward') -Write).Contains('RECESSO_EMAIL_FORWARD_OK') -and $s2 -eq (Snap) -and $s2 -ne $s1 -and (Invoke-PrivateSql (Lab 'stato_verify')).Contains('RECESSO_EMAIL_VERIFY_OK')) 'stato: forward ripetuto, verify OK'
+    Check ((Val 'SELECT COUNT(*) FROM recessi WHERE ArrivoEmailStato <> 3 OR RimborsoEmailStato <> 3;') -eq '0') 'stato: i resi gia presenti restano non previsti'
+    Check ((Invoke-PrivateSql (Lab 'preflight')).Contains('RECESSO_PREFLIGHT_OK') -and (Invoke-PrivateSql (Lab 'forward') -Write).Contains('RECESSO_FORWARD_OK') -and (Invoke-PrivateSql (Lab 'verify')).Contains('RECESSO_VERIFY_OK') -and (Invoke-PrivateSql $d -Write).Contains('RECESSO_DATI_OK') -and $s2 -eq (Snap)) 'stato: gli script del recesso funzionano anche con le colonne nuove'
+    $lines = @(& $exe 'stati')
+    foreach ($l in $lines) { Check ($l -like 'ok|*') $l }
+    Check ($lines.Count -eq 20) ('stato: tutti i casi eseguiti (' + $lines.Count + ')')
+    Check (-not (Invoke-PrivateSql (Lab 'stato_rollback') -Write).Contains('ROLLBACK_OK') -and $s2 -eq (Snap)) 'stato: rollback senza conferma STOP'
+    Check ((Invoke-PrivateSql ((Lab 'stato_rollback').Replace("SET @ks_conferma = 'NO';", "SET @ks_conferma = 'SI';")) -Write).Contains('RECESSO_EMAIL_ROLLBACK_OK') -and $s1 -eq (Snap)) 'stato: rollback confermato, tabella come prima'
     $rb = "SET @KeepStoreConfirmRecessoRollback = 1;`n" + (Lab 'rollback')
     Check (-not (Invoke-PrivateSql $rb -Write).Contains('ROLLBACK_OK') -and $s1 -eq (Snap)) 'rollback con recessi salvati: STOP, nessuna dichiarazione persa'
     if (-not $SkipMutants -and $fails.Count -eq 0) {
@@ -414,7 +495,12 @@ try {
             @('pulsante anche senza account', ' AndAlso receipt.Origin = KeepStoreWithdrawal.OriginAccount Then', ' Then', 'KeepStoreWithdrawalEmail.vb', 'e-mail: pulsante'),
             @('destinatario senza nome rifiutato', 'Return If(value, String.Empty).Trim()', 'Return Convert.ToString(value).Trim()', 'TenantEmailDeliveryService.vb', 'servizio di posta vero'),
             @('destinatario perso', 'target.Add(New MailboxAddress(displayName, parsed.Address))', '', 'TenantEmailDeliveryService.vb', 'servizio di posta vero'),
-            @('esclusioni perse', 'Plain(settings.Exclusions, 4000))', '"")', 'KeepStoreWithdrawalText.vb', 'e-mail HTML'))) {
+            @('esclusioni perse', 'Plain(settings.Exclusions, 4000))', '"")', 'KeepStoreWithdrawalText.vb', 'e-mail HTML'),
+            @('stato: azienda ignorata', 'WHERE r.AziendeId = @companyId AND', 'WHERE @companyId > 0 AND', 'KeepStoreWithdrawalStateEmail.vb', 'altra azienda', 'stati'),
+            @('stato: e-mail dell''ordine non confrontata', 'COLLATE utf8mb4_bin = CONVERT(LOWER(TRIM(r.EmailRicevuta)) USING utf8mb4)', 'COLLATE utf8mb4_bin <> CONVERT(LOWER(TRIM(r.Nome)) USING utf8mb4)', 'KeepStoreWithdrawalStateEmail.vb', 'modulo senza accesso', 'stati'),
+            @('stato: passo non ricontrollato', '"r.StatoId = 2")', '"1 = 1")', 'KeepStoreWithdrawalStateEmail.vb', 'tornato indietro', 'stati'),
+            @('stato: incerta spedita di nuovo', 'Stato = 0 AND " &', 'Stato IN (0, 4) AND " &', 'KeepStoreWithdrawalStateEmail.vb', 'attesa scaduta', 'stati'),
+            @('stato: attesa scaduta data per non partita', 'AndAlso result.Code <> "SMTP_COMMAND_REJECTED"', 'AndAlso result.Code = ""', 'KeepStoreWithdrawalStateEmail.vb', 'attesa scaduta', 'stati'))) {
             $otherName = ''; if ($m.Count -gt 3) { $otherName = $m[3] }
             $mutated = $class; if ($otherName) { $mutated = [IO.File]::ReadAllText((Join-Path $root ('App_Code\' + $otherName)), $utf8) }
             $n++
@@ -425,9 +511,9 @@ try {
             [void](Invoke-PrivateSql ('CREATE DATABASE ' + $db + ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON ' + $db + '.* TO ks_prova@localhost;') -Write)
             $script:PmUser = 'ks_prova'
             $script:PmDatabase = $db; $script:connection = $connectionBase.Replace('Database=ks_recesso', 'Database=' + $db)
-            $o = Invoke-PrivateSql ($base + "`nALTER TABLE aziende_ecommerce ADD COLUMN OrdinaNuovaAzienda TINYINT NULL;`n" + (Lab 'forward' $db) + "`nUPDATE recessi_motivi SET AbilitatoSito = 0 WHERE AziendeId = 1 AND Descrizione = 'Ho trovato un prezzo migliore';") -Write
+            $o = Invoke-PrivateSql ($base + "`nALTER TABLE aziende_ecommerce ADD COLUMN OrdinaNuovaAzienda TINYINT NULL;`n" + (Lab 'forward' $db) + "`n" + $(if ($m.Count -gt 5) { (Lab 'stato_forward' $db) }) + "`nUPDATE recessi_motivi SET AbilitatoSito = 0 WHERE AziendeId = 1 AND Descrizione = 'Ho trovato un prezzo migliore';") -Write
             if (-not $o.Contains('RECESSO_FORWARD_OK')) { throw ('mutante senza database: ' + $m[0]) }
-            $i = New-Object Diagnostics.ProcessStartInfo $(if ($otherName) { Build-Class $class $db $otherName ($mutated.Replace($m[1], $m[2])) } else { Build-Class ($class.Replace($m[1], $m[2])) $db }), 'prove'
+            $i = New-Object Diagnostics.ProcessStartInfo $(if ($otherName) { Build-Class $class $db $otherName ($mutated.Replace($m[1], $m[2])) } else { Build-Class ($class.Replace($m[1], $m[2])) $db }), $(if ($m.Count -gt 5) { $m[5] } else { 'prove' })
             $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true
             $p = [Diagnostics.Process]::Start($i)
             $running += [pscustomobject]@{ Name = $m[0]; Expected = $(if ($m.Count -gt 4) { $m[4] } else { '' }); Process = $p; Out = $p.StandardOutput.ReadToEndAsync() }
