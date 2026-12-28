@@ -1,6 +1,6 @@
 # GOOGLE_MERCHANT_CENTER_COLLEGAMENTO - guida passo passo per collegare il feed a Google Merchant Center
 
-Task `GOOGLE-MERCHANT-CENTER-FEED-1A` (26/11/2026). Stato: **SOURCE, nulla pubblicato**. Questa guida dice che cosa fare, in ordine, per far leggere a Google il feed di prodotti del negozio. Non promette l'approvazione degli articoli ne tempi: decide Google. Le regole di Google citate sono quelle pubblicate il 26/11/2026 (Aiuto di Merchant Center: specifica dei dati prodotto, file con tabulazioni, titolo, GTIN); possono cambiare.
+Task `GOOGLE-MERCHANT-CENTER-FEED-1A` (26/11/2026). Stato (27/12/2026): motore pubblicato sui siti e feed Google gia creati nel database di taikun (92 per taikun, 93 per webaffare); collegamento a Google **da fare**, sezione 3. Il feed 93 richiede prima il permesso di scrittura sulla cartella `Public/assets/images/export` di webaffare. Questa guida dice che cosa fare, in ordine, per far leggere a Google il feed di prodotti del negozio. Non promette l'approvazione degli articoli ne tempi: decide Google. Le regole di Google citate sono quelle pubblicate il 26/11/2026 (Aiuto di Merchant Center: specifica dei dati prodotto, file con tabulazioni, titolo, GTIN); possono cambiare.
 
 ## 0. Prima di tutto: due avvertenze
 

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SkipMutants, [string]$MutantFilter = '', [switch]$OnlyUnit, [switch]$SkipSite, [switch]$Cleanup, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
+param([switch]$SkipMutants, [string]$MutantFilter = '', [switch]$OnlyUnit, [switch]$SkipSite, [switch]$OnlySite, [switch]$Cleanup, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
 
 # EXPORT-FEED-ENGINE-1A. Prova del motore dei feed (App_Code\KeepStoreFeedEngine.vb, KeepStoreFeedService.vb, feed.aspx):
 #  (A) prova unitaria del motore puro (formati, escape, nomi XML, spedizione a token esatti, arrotondamenti, scarti) + mutazioni del motore;
@@ -130,7 +130,7 @@ $engineMutants = @(
     @('descrizione-lunga-esistente-cambiata', 'Return AbsoluteIconUrls(CleanText(row.LongText, False), IconSiteBase', 'Return AbsoluteIconUrls(PlainText(row.LongText), IconSiteBase'),
     @('condizione-esistente-cambiata', 'Case "condizione" : Return If(row.Refurbished = 1, "RICONDIZIONATO", "NUOVO")', 'Case "condizione" : Return If(row.Refurbished = 1, "refurbished", "new")')
 )
-if (-not $SkipMutants -and $u.Compiled) {
+if (-not $SkipMutants -and -not $OnlySite -and $u.Compiled) {
     $killed = 0; $total = 0
     foreach ($m in $engineMutants) {
         if ($MutantFilter -ne '' -and $m[0] -notlike ('*' + $MutantFilter + '*')) { continue }
@@ -242,7 +242,7 @@ $svcMutants = @(
     @('configurazione-dal-vecchio-schema', 'FROM export_opzioni o JOIN export e ON e.ID = o.ExportId', 'FROM export e JOIN export_opzioni o ON e.ID = o.ExportId'),
     @('eta-massima-tolta', 'Math.Max(24.0R * 60.0R, 3.0R * cfg.Options.MinutesCache)', '1.0E+30')
 )
-if (-not $SkipMutants) {
+if (-not $SkipMutants -and -not $OnlySite) {
     $killed = 0; $total = 0
     foreach ($m in $svcMutants) {
         if ($MutantFilter -ne '' -and $m[0] -notlike ('*' + $MutantFilter + '*')) { continue }
@@ -372,7 +372,7 @@ function Reset-App {
     $script:inReset = $true
     try { (Get-Item -LiteralPath (Join-Path $SitePath 'web.config')).LastWriteTime = Get-Date; Start-Sleep -Seconds 6; Wait-Site } finally { $script:inReset = $false }
 }
-$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb')
+$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb')
 $orig = @{}
 function Deploy-Repo { foreach ($rel in $siteFiles) { [IO.File]::WriteAllBytes((Join-Path $SitePath $rel), [IO.File]::ReadAllBytes((Join-Path $root $rel))) }; Start-Sleep -Seconds 3; Wait-Site }
 function Restore-Site {
@@ -422,7 +422,8 @@ if ($Cleanup) {
             if (Sql-Failed (Invoke-Sql 'DROP TABLE ks_feedengine_mig;' -Write)) { $bad.Add('marcatore della migrazione') }
         } else { $bad.Add('rollback della migrazione') }
     } elseif ((Get-TableCount "'export_opzioni'") -eq '1') {
-        Write-Host '  nota: export_opzioni c''e ma senza il marcatore della prova: non e della prova e non si tocca'
+        if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_opzioni WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $bad.Add('feed sintetici') }
+        Write-Host '  nota: export_opzioni c''e senza il marcatore della prova: struttura del LAB, tolte solo le righe sintetiche'
     }
     try { foreach ($rel in $siteFiles) { [IO.File]::WriteAllBytes((Join-Path $SitePath $rel), [IO.File]::ReadAllBytes((Join-Path $root $rel))) } } catch { $bad.Add('file del sito') }
     try { Clear-FeedFolder } catch { $bad.Add('cartella dei feed') }
@@ -435,10 +436,15 @@ if ($Cleanup) {
 if (Test-Path -LiteralPath $folder) { Stop-Feed 'FEED_FOLDER_ALREADY_ON_SITE' }
 if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM `export` WHERE ID BETWEEN 9301 AND 9330;') -ne '0') { Stop-Feed 'FIXTURE_IDS_NOT_FREE' }
 if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM offerte WHERE id BETWEEN 9990101 AND 9990140;') -ne '0') { Stop-Feed 'FIXTURE_OFFERS_NOT_FREE' }
-if ((Get-TableCount "'export_opzioni', 'ks_feedengine_mig', 'ks_feedengine_trick', 'ks_feedengine_nopromo'") -ne '0') { Stop-Feed 'LAB_NOT_CLEAN (migrazione o fotografie di una prova precedente: rilanciare con -Cleanup)' }
+if ((Get-TableCount "'ks_feedengine_mig', 'ks_feedengine_trick', 'ks_feedengine_nopromo'") -ne '0') { Stop-Feed 'LAB_NOT_CLEAN (migrazione o fotografie di una prova precedente: rilanciare con -Cleanup)' }
+# Dal 23/12/2026 il LAB nasce da una copia di taikun che ha gia la struttura dei feed: in quel caso si usa cosi com'e, senza forward ne rollback.
+$preMigrated = (Get-TableCount "'export_opzioni'") -eq '1'
+$othersSql = "SELECT CONCAT((SELECT CONCAT(COUNT(*), '-', COALESCE(BIT_XOR(CRC32(CONCAT_WS('|', ID, Descrizione, FormatString, NListino, Azienda, Tipo, Abilitato))),0)) FROM ``export``), '/', (SELECT CONCAT(COUNT(*), '-', COALESCE(BIT_XOR(CRC32(CONCAT_WS('|', ExportId, TokenAccesso, Separatore, MinutiCache))),0)) FROM export_opzioni), '/', (SELECT COUNT(*) FROM export_colonne), '/', (SELECT COUNT(*) FROM export_filtri), '/', (SELECT COUNT(*) FROM export_stato)) AS ksval;"
+$others0 = if ($preMigrated) { Get-Scalar $othersSql } else { '' }
 $migApplied = $false; $migMarker = $false; $fixtures = $false; $trickId = 0; $noPromoArt = $null
 try {
     # --- migrazione reale: preflight, marcatore della prova, forward, verify ---
+    if (-not $preMigrated) {
     $pf = (Invoke-Sql ([IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'preflight.sql')), $utf8))) -join "`n"
     Check ($pf -match 'EXPORT_FEED_DB_PREFLIGHT_OK') 'C0 preflight della migrazione'
     if (Sql-Failed (Invoke-Sql 'CREATE TABLE ks_feedengine_mig (id INT);' -Write)) { throw 'MIGRATION_MARKER_FAILED' }
@@ -446,6 +452,7 @@ try {
     $fw = (Invoke-Sql ([IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'forward.sql')), $utf8)) -Write) -join "`n"
     $migApplied = $true
     Check ($fw -match 'EXPORT_FEED_DB_FORWARD_OK') 'C0 forward della migrazione'
+    }
     $vf = (Invoke-Sql ([IO.File]::ReadAllText((Join-Path $migDir ($prefixMig + 'verify.sql')), $utf8))) -join "`n"
     Check ($vf -match 'EXPORT_FEED_DB_VERIFY_OK') 'C0 verify della migrazione'
 
@@ -654,18 +661,26 @@ try {
         Check ($feed2.ContainsKey($id) -and $feed2[$id][4] -ceq $expNet) ('P3 ' + $c.n + ': IVA esclusa atteso ' + $expNet + ' (visto ' + $(if ($feed2.ContainsKey($id)) { $feed2[$id][4] } else { 'assente' }) + ')')
     }
 
-    # ---------------- equivalenza con il vecchio feed (task 1) per gli articoli senza nessuna offerta ----------------
-    $old = Get-Url ('/export.aspx?id=9301&pwd=' + [Uri]::EscapeDataString($pw))
-    Check ($old.Status -eq 200) 'E1 il vecchio feed (oracolo del task 1) risponde'
-    $oldRows = @{}; foreach ($line in @($old.Body -split "`r?`n" | Select-Object -Skip 1)) { $cs = $line.Split('|'); if ($cs.Count -ge 6 -and $cs[0] -match '^[0-9]+$') { $oldRows[$cs[0]] = $cs } }
-    $noOffer = @{}; foreach ($b in @(Get-Rows 'SELECT DISTINCT va.id AS id FROM voffertearticoli va;')) { $noOffer[$b['id']] = $true }
-    $cmp = 0; $diff = @()
-    foreach ($id in $feed1.Keys) {
-        if ($noOffer.ContainsKey($id) -or -not $oldRows.ContainsKey($id) -or -not $baseMap.ContainsKey($id)) { continue }
-        $cmp++; $n = $feed1[$id]; $o = $oldRows[$id]
-        foreach ($k in 1, 2, 3, 4, 5) { $ov = $o[$k].Trim(); if ($k -eq 5) { $ov = $ov.Replace('&comparatore=', '') }; if ($n[$k].Trim() -cne $ov) { $diff += ('id ' + $id + ' col ' + $k + ': nuovo [' + $n[$k] + '] vecchio [' + $o[$k] + ']') } }
+    # ---------------- codice, EAN e disponibilita contro le tabelle (EXPORT-LEGACY-RETIRE-1A: prima si confrontava col vecchio feed, ora ritirato) ----------------
+    $dataMap = @{}
+    foreach ($d in @(Get-RowsRange 'SELECT a.id AS id, a.Codice AS cod, a.Ean AS ean, COALESCE(g.Giacenza,0) AS gia, COALESCE(g.InOrdine,0) AS ord FROM articoli a LEFT JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 WHERE a.id {RANGE};' $maxArt)) {
+        if ($dataMap.ContainsKey($d['id'])) { $dataMap[$d['id']] = $null } else { $dataMap[$d['id']] = $d }   # piu righe di giacenza (varianti): fuori dal confronto
     }
-    Check ($cmp -gt 2500 -and $diff.Count -eq 0) ('E1 stessi valori del vecchio feed per id, codice, EAN, disponibilita, prezzo e link su ' + $cmp + ' articoli senza offerte (differenze ' + $diff.Count + ': ' + (($diff | Select-Object -First 3) -join '; ') + ')')
+    # Confronta codice, EAN e parola della disponibilita; salta gli articoli con piu varianti e i testi che la pulizia puo cambiare (contati a parte).
+    function Compare-Data($rows) {
+        $n = 0; $bad = @(); $seen = @{}
+        foreach ($row in $rows) {
+            $d = $dataMap[$row[0]]; if ($null -eq $d -or -not $baseMap.ContainsKey($row[0])) { continue }
+            $cod = ([string]$d['cod']).Trim(); $ean = ([string]$d['ean']).Trim(); if ($ean -eq 'NULL') { $ean = '' }
+            if (($cod + $ean) -match '[|&<>\\]|\s\s') { continue }
+            $w = if ((Dec $d['gia']) -gt 0) { 'Disponibile' } elseif ((Dec $d['ord']) -gt 0) { 'In Arrivo' } else { 'Non Disponibile' }
+            $n++; $seen[$w] = $true
+            if ($row[1].Trim() -cne $cod -or $row[2].Trim() -cne $ean -or $row[3] -cne $w) { $bad += ('id ' + $row[0] + ' atteso ' + $cod + '|' + $ean + '|' + $w + ' visto ' + $row[1] + '|' + $row[2] + '|' + $row[3]) }
+        }
+        return [pscustomobject]@{ N = $n; Bad = $bad; Words = $seen.Count }
+    }
+    $cd = Compare-Data $p1.Rows
+    Check ($cd.N -gt 3000 -and $cd.Words -eq 3 -and $cd.Bad.Count -eq 0) ('E1 codice, EAN e disponibilita = tabelle su ' + $cd.N + ' articoli, parole viste ' + $cd.Words + ' (differenze ' + $cd.Bad.Count + ': ' + (($cd.Bad | Select-Object -First 3) -join '; ') + ')')
 
     # ---------------- formati ----------------
     $r4 = Get-Feed $tok[9304]
@@ -887,6 +902,7 @@ try {
     # ---------------- mutazioni sul sito ----------------
     if (-not $SkipMutants) {
         $siteMutants = @(
+            @('giacenza-letta-dagli-ordini', 'App_Code\KeepStoreFeedService.vb', 'v.Garanzia, v.Giacenza, v.InOrdine,', 'v.Garanzia, v.InOrdine AS Giacenza, v.InOrdine,', 'E1'),
             @('feed-spento-servito', 'App_Code\KeepStoreFeedService.vb', 'If cfg Is Nothing OrElse Not cfg.Enabled Then', 'If cfg Is Nothing Then', 'V1'),
             @('altra-azienda-servita', 'App_Code\KeepStoreFeedService.vb', 'tenant.CompanyId <> cfg.CompanyId', 'tenant.CompanyId < 0', 'T1'),
             @('vecchi-file-restano', 'App_Code\KeepStoreFeedService.vb', 'RemoveStaleFiles(cfg, Path.GetFileName(finalPath))', 'Dim keepOld As Integer = 0', 'V2'),
@@ -901,7 +917,7 @@ try {
         )
         $killed = 0; $total = 0
         foreach ($m in $siteMutants) {
-            if ($MutantFilter -ne '' -and $m[0] -notlike ('*' + $MutantFilter + '*')) { continue }
+            if ($MutantFilter -ne '' -and @($MutantFilter -split ',' | Where-Object { $m[0] -like ('*' + $_ + '*') }).Count -eq 0) { continue }
             $total++
             $svcText = [IO.File]::ReadAllText((Join-Path $root $m[1]), $utf8).Replace("`r`n", "`n")
             if (-not $svcText.Contains($m[2])) { Write-Host ('  FAIL mutante sito ' + $m[0] + ': testo da mutare non trovato'); $e2e.Add('mutante sito ' + $m[0] + ' non applicabile'); continue }
@@ -909,9 +925,10 @@ try {
             try {
                 [IO.File]::WriteAllText((Join-Path $SitePath $m[1]), $svcText.Replace($m[2], $m[3]), $utf8); Start-Sleep -Seconds 3; Wait-Site
                 Clear-FeedFiles
-                $null = Invoke-Sql 'UPDATE `export` SET Abilitato=1 WHERE ID IN (9301, 9306, 9307, 9308, 9309); UPDATE `export` SET Abilitato=0 WHERE ID=9306; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330;' -Write
+                $null = Invoke-Sql 'UPDATE `export` SET Abilitato=1 WHERE ID IN (9301, 9306, 9307, 9308, 9309); UPDATE `export` SET Abilitato=0 WHERE ID=9306; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; UPDATE export_opzioni SET Separatore=''|'' WHERE ExportId=9301;' -Write
                 Reset-App
                 switch ($m[4]) {
+                    'E1' { $a1 = Get-Feed $tok[9301]; $x = Compare-Data (Parse-Txt $a1.Body).Rows; if ($a1.Status -eq 200 -and $x.N -gt 3000) { Check ($x.Bad.Count -eq 0) ('mutante ' + $m[0] + ': disponibilita giusta') } }   # feed non generato = mutante vivo
                     'V1' { $null = Invoke-Sql 'UPDATE `export` SET Abilitato=0 WHERE ID=9301;' -Write; Reset-App; $rr = Get-Feed $tok[9301]; Check ($rr.Status -eq 404) ('mutante ' + $m[0] + ': feed spento 404'); $null = Invoke-Sql 'UPDATE `export` SET Abilitato=1 WHERE ID=9301;' -Write }
                     'T1' { $rr = Get-Feed $tok[9307]; Check ($rr.Status -eq 404) ('mutante ' + $m[0] + ': altra azienda 404') }
                     'V2' { $a1 = Get-Feed $tok[9302]; $o2 = $tok[9302]; $null = Invoke-Sql 'UPDATE export_opzioni SET TokenAccesso=DEFAULT WHERE ExportId=9302;' -Write; $nt = Get-Scalar 'SELECT TokenAccesso AS ksval FROM export_opzioni WHERE ExportId=9302;'; Reset-App; $a2 = Get-Feed $nt; Check (@(& $folderFiles | Where-Object { $_ -match '^[0-9a-f]{8}-9302-' }).Count -eq 1) ('mutante ' + $m[0] + ': un solo file per feed'); $tok[9302] = $nt }
@@ -951,6 +968,12 @@ try {
             if ((Get-TableCount "'ks_feedengine_trick'") -eq '1') { [void]$q.AppendLine('UPDATE articoli a JOIN ks_feedengine_trick t ON t.id=a.id SET a.Descrizione1=t.Descrizione1, a.Descrizione2=t.Descrizione2, a.Ean=t.Ean, a.DescrizioneHTML=t.DescrizioneHTML, a.SpedizioneGratis_Listini=t.SpedizioneGratis_Listini, a.SpedizioneGratis_Data_Inizio=t.SpedizioneGratis_Data_Inizio, a.SpedizioneGratis_Data_Fine=t.SpedizioneGratis_Data_Fine;'); [void]$q.AppendLine('DROP TABLE ks_feedengine_trick;') }
             $rr = Invoke-Sql $q.ToString() -Write; if (Sql-Failed $rr) { Write-Host '  ATTENZIONE: pulizia delle offerte o dell articolo non riuscita' ; $e2e.Add('pulizia offerte') }
         } catch { Write-Host ('  ATTENZIONE: pulizia: ' + $_.Exception.Message); $e2e.Add('pulizia') }
+    }
+    if ($preMigrated) {
+        try {
+            if (Sql-Failed (Invoke-Sql 'DELETE FROM export_filtri WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_colonne WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_stato WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM export_opzioni WHERE ExportId BETWEEN 9301 AND 9330; DELETE FROM `export` WHERE ID BETWEEN 9301 AND 9330 AND Descrizione LIKE ''KSFEEDENGINE%'';' -Write)) { $e2e.Add('pulizia dei feed sintetici') }
+            Check ((Get-Scalar $othersSql) -eq $others0) 'Z1 i feed del LAB, le opzioni e i conteggi sono come prima'
+        } catch { Write-Host ('  ATTENZIONE: pulizia dei feed: ' + $_.Exception.Message); $e2e.Add('pulizia dei feed') }
     }
     if ($migApplied) {
         try {

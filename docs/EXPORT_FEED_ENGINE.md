@@ -1,8 +1,8 @@
 # Motore dei feed: `feed.aspx` e file pronti
 
-`EXPORT-FEED-ENGINE-1A` (task 3 del progetto feed, [manuale](KEEPSTORE_FEED_COMPARATORI_AUDIT_2026_11_25.md)). Questa pagina serve al PO (consegna e controlli sul server) e a Enzo (che disegna le maschere del gestionale, task 4). Un solo codice, identico per ogni database e per ogni cliente: nessun comparatore, nessun nome di cliente o di database. **SOURCE soltanto: nulla e pubblicato.**
+`EXPORT-FEED-ENGINE-1A` (task 3 del progetto feed, [manuale](KEEPSTORE_FEED_COMPARATORI_AUDIT_2026_11_25.md)). Questa pagina serve al PO (consegna e controlli sul server) e a Enzo (che disegna le maschere del gestionale, task 4). Un solo codice, identico per ogni database e per ogni cliente: nessun comparatore, nessun nome di cliente o di database. Pubblicato su taikun, webaffare, pittureshabby e ndafood (verificato l'11/12/2026).
 
-**Vecchi export (29/11/2026):** `export.aspx` ed `export_csv.aspx` restano finche il gestionale (`frmSettaggiExportGest`, che genera ancora quei link) e i comparatori non passano a `feed.aspx`; il PO ha deciso di toglierli e il ritiro si fa con quel passaggio (registro dei task, `LEGACY-PAGES-CLEANUP-1A`).
+**Vecchi export RITIRATI (27/12/2026, `EXPORT-LEGACY-RETIRE-1A`):** `export.aspx` ed `export_csv.aspx` rispondono 410 («Pagina non piu disponibile»); l'unico link valido e `feed.aspx?c=<codice>`. Il gestionale genera gia solo quello e i registri del server (7 giorni, quattro siti) non mostravano letture dei vecchi link.
 
 **Prerequisito:** la migrazione dei dati dei feed ([EXPORT_FEED_DB_TABLES](EXPORT_FEED_DB_TABLES.md): tabelle `export_opzioni`, `export_colonne`, `export_stato`; `export` non cambia) applicata sul database. Senza, `feed.aspx` risponde 503 per ogni codice. Il gestionale che le compila: [EXPORT_FEED_GESTIONALE_ENZO](EXPORT_FEED_GESTIONALE_ENZO.md).
 
@@ -38,7 +38,7 @@
 - L'azienda dell'host (`Global.asax`, 421/301) non e esercitata dalle richieste locali del LAB: il confronto con l'azienda del feed si prova con due aziende sintetiche, il percorso 421/301 no.
 
 ## 5. Consegna (manifest, SOURCE)
-**Aggiunti:** `App_Code/KeepStoreFeedEngine.vb`, `App_Code/KeepStoreFeedService.vb`, `feed.aspx`, `feed.aspx.vb` (il `web.config` della cartella lo scrive il motore). **Modificato:** `App_Code/StorefrontCanonicalHostPolicy.vb` (una voce nell'elenco delle pagine non indicizzabili). Ordine: prima `App_Code`, poi le pagine. Nessun file rimosso (i vecchi `export.aspx` e `export_csv.aspx` restano fino a decisione del PO). Prerequisito: migrazione dei dati dei feed sul database di destinazione.
+**Aggiunti:** `App_Code/KeepStoreFeedEngine.vb`, `App_Code/KeepStoreFeedService.vb`, `feed.aspx`, `feed.aspx.vb` (il `web.config` della cartella lo scrive il motore). **Modificato:** `App_Code/StorefrontCanonicalHostPolicy.vb` (una voce nell'elenco delle pagine non indicizzabili). Ordine: prima `App_Code`, poi le pagine. Ritiro dei vecchi export: copiare `export.aspx` ed `export_csv.aspx`, togliere dal server `export.aspx.vb` ed `export_csv.aspx.vb` (prima una copia dei quattro file). Rimetterli riapre i vecchi link con i prezzi della regola vecchia (anche promozioni riservate): solo in emergenza. Prerequisito: migrazione dei dati dei feed sul database di destinazione.
 
 ## 6. Prove
 `Tools/Test-ExportFeedEngine.ps1` (A: motore puro e mutazioni; B: sorgente e mutazioni; C: sito LAB con la migrazione REALE, 14 casi di promozione sintetici piu un oracolo SQL su tutto il catalogo, formati, 304/HEAD, revoca, nuovo codice, URL statico negato, azienda, errori di configurazione, un solo lavoratore sotto richieste sovrapposte, nessuna interrogazione con il file pronto, prestazioni; annulla la migrazione alla fine). Esiti e limiti nel Masterplan. L'anteprima, la riga `CategoriaPercorso` in `exportcampi` e la scrittura delle opzioni dal gestionale sono nel task 4 ([EXPORT_FEED_GESTIONALE_ENZO](EXPORT_FEED_GESTIONALE_ENZO.md)).

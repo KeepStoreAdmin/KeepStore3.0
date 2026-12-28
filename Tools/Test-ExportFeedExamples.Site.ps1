@@ -4,7 +4,7 @@
 $base = 'https://www.taikun.it:18843'
 if ($SitePath -notmatch '^C:\\Temp\\KeepStoreRegOrderLab-[0-9]+\\site$') { throw 'IL_SITO_DI_PROVA_DEVE_ESSERE_QUELLO_DEL_LAB' }
 $folder = Join-Path $SitePath 'Public\assets\images\export'
-$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb', 'export.aspx.vb')
+$siteFiles = @('feed.aspx', 'feed.aspx.vb', 'App_Code\KeepStoreFeedEngine.vb', 'App_Code\KeepStoreFeedService.vb')
 $orig = @{}
 foreach ($rel in $siteFiles) { $p = Join-Path $SitePath $rel; $orig[$rel] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 $folderPreexisted = Test-Path -LiteralPath $folder

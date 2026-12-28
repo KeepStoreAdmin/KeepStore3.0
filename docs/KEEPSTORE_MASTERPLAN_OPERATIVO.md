@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## EXPORT-LEGACY-RETIRE-1A — 27/12/2026 — RUNTIME (vecchi link dei feed ritirati)
+
+- **Esito A nel sorgente. Livello L; [#1146](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1146), non pubblicato.** Decisione del PO del 29/11, confermata il 27/12: «si possono anche cancellare, non li uso più». Esecutore Opus 5.6 (modello della chat, al posto di Fable 5.2).
+- **Fatto:** `export.aspx` ed `export_csv.aspx` rispondono 410 col ponte comune; tolti i due `.aspx.vb` e i tre test che provavano solo quelle pagine. Resta `feed.aspx`. Nessun cambio a database e gestionale.
+- **Misure:** registri IIS di 7 giorni, 8 su 8 per taikun, webaffare, pittureshabby e ndafood: nessuna lettura da fuori; nel gestionale nessun vecchio link.
+- **Revisioni eseguite:** ChatGPT Astra xhigh (solo sul pacchetto; accolta la copertura da non perdere, scartata la cache del 410) e Opus 5.5 xhigh (accolti: i `.aspx.vb` si tolgono anche dal server, controlli B11 e C02 da riscrivere, confronto SQL al posto di quello col vecchio feed). Gate di certezza: PASS.
+- **Prove:** tutte sul LAB: vecchi link rossi con le pagine di prima (200) e verdi dopo (410, `no-store`; GET, HEAD, POST); feed nuovo completo, codice, EAN e disponibilità uguali alle tabelle su 4.363 articoli; errori voluti scoperti: 15 sulle pagine, 78 + 30 + 12 sul motore; prezzi nascosti e guardia del sito verdi. Corretta la prova del motore, che non partiva sul LAB attuale e aveva un errore voluto riconosciuto per il motivo sbagliato. `Test-ExportFeedExamples` resta rosso come da elenco noto (dati di prova suoi).
+- **Limiti:** letture più rare di una settimana e versioni vecchie del gestionale non verificate; un commento di `KeepStoreFeedEngine.vb` cita ancora le due pagine (lasciato, per non ripubblicare il motore). Prossimo: collegamento a Google (lo fa il PO).
+
 ## GESTIONALE-VETRINA-INTERNA-1D — 28/12/2026 — GESTIONALE (Vetrina interna, il lettore di codici non sbaglia più)
 
 - **Richiesta del PO (28/12):** autorevisione critica e «Aggiorna la schermata del gestionale». Livello M; PR [#1148](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1148); `KeepStoreRepo` `master` `a9111f6269c93bd0da76639be8f10690bfa78e64`, solo `frmBollini`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
