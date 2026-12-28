@@ -19,6 +19,11 @@ Public NotInheritable Class KeepStoreAccessInvite
     Public Const OriginTicket As String = "gestionale_richiesta"
     Public Const OriginIssued As String = "gestionale_invito"
     Public Const OriginSent As String = "gestionale_inviato"
+    ' SITE-SIGNUP-NOTICES-1A: avviso al cliente approvato. Il biglietto non diventa mai un codice; dopo la spedizione cambia origine e il gestionale lo legge.
+    Public Const OriginApprovalTicket As String = "gestionale_avviso"
+    Public Const OriginApprovalSent As String = "gestionale_avvisato"
+    Public Const ApprovalHashPrefix As String = "avviso:"
+    Public Const LoginPath As String = "/login.aspx"
 
     ' Esiti: il gestionale li conosce per nome (ClientiFornitori.vb), non cambiarli da una parte sola.
     Public Const ResultSent As String = "spedito"
@@ -30,11 +35,14 @@ Public NotInheritable Class KeepStoreAccessInvite
     Public Const ResultNoEmail As String = "email_mancante"
     Public Const ResultEmailChanged As String = "email_cambiata"
     Public Const ResultMailFailed As String = "posta_non_partita"
+    Public Const ResultNotApproved As String = "non_approvato"
     Public Const ResultError As String = "errore"
 
     Private Const LogArea As String = "invito-accesso"
     Private Const TokenBytesLength As Integer = 32
     Private Shared ReadOnly BodyPattern As New Regex("\Abiglietto=([A-Za-z0-9_-]{43})&destinatario=([0-9a-f]{64})\z", RegexOptions.CultureInvariant)
+
+    Private Shared ReadOnly ApprovalBodyPattern As New Regex("\Aavviso=([A-Za-z0-9_-]{43})&destinatario=([0-9a-f]{64})\z", RegexOptions.CultureInvariant)
 
     Private Class InviteAccount
         Public Property LoginId As Integer
@@ -45,6 +53,7 @@ Public NotInheritable Class KeepStoreAccessInvite
         Public Property CompanyId As Integer
         Public Property PriceListId As Integer
         Public Property Enabled As Boolean
+        Public Property CanOrder As Boolean
     End Class
 
     Private Sub New()
@@ -55,9 +64,17 @@ Public NotInheritable Class KeepStoreAccessInvite
     End Function
 
     Public Shared Function TryParseBody(ByVal body As String, ByRef ticket As String, ByRef recipientHash As String) As Boolean
+        Return TryParse(BodyPattern, body, ticket, recipientHash)
+    End Function
+
+    Public Shared Function TryParseApprovalBody(ByVal body As String, ByRef ticket As String, ByRef recipientHash As String) As Boolean
+        Return TryParse(ApprovalBodyPattern, body, ticket, recipientHash)
+    End Function
+
+    Private Shared Function TryParse(ByVal pattern As Regex, ByVal body As String, ByRef ticket As String, ByRef recipientHash As String) As Boolean
         ticket = String.Empty
         recipientHash = String.Empty
-        Dim match As Match = BodyPattern.Match(If(body, String.Empty))
+        Dim match As Match = pattern.Match(If(body, String.Empty))
         If Not match.Success Then Return False
         ticket = match.Groups(1).Value
         recipientHash = match.Groups(2).Value
@@ -126,6 +143,69 @@ Public NotInheritable Class KeepStoreAccessInvite
         Return Finish(ResultSent, "ok")
     End Function
 
+    ' Il cliente appena approvato puo ordinare: stesse condizioni dell'invito, piu il permesso di ordinare riletto adesso. Nessun codice nasce, si annulla o si conta.
+    Public Shared Function SendApproval(ByVal conn As MySqlConnection, ByVal companyId As Integer, ByVal ticket As String, ByVal confirmedRecipientHash As String,
+                                        ByVal siteBaseUrl As String, ByVal brand As KeepStoreEmailBrandInfo, ByVal delivery As ITenantEmailDeliveryService) As String
+        Dim baseUri As Uri = Nothing
+        If conn Is Nothing OrElse conn.State <> ConnectionState.Open OrElse companyId <= 0 OrElse delivery Is Nothing OrElse
+           Not Uri.TryCreate(Convert.ToString(siteBaseUrl), UriKind.Absolute, baseUri) OrElse
+           Not (baseUri.Scheme = Uri.UriSchemeHttps OrElse baseUri.Scheme = Uri.UriSchemeHttp) Then
+            Return Finish(ResultError, "approval-input")
+        End If
+        Dim ticketHash As String = Sha256Hex(ApprovalHashPrefix & If(ticket, String.Empty))
+        Try
+            Dim loginId As Integer = ClaimApproval(conn, ticketHash, companyId)
+            If loginId <= 0 Then Return Finish(ResultInvalid, "approval-ticket")
+            Dim account As InviteAccount = LoadAccount(conn, loginId)
+            If account Is Nothing OrElse account.CompanyId <> companyId Then Return Finish(ResultInvalid, "approval-company")
+            If Not account.CanOrder Then Return Finish(ResultNotApproved, "approval-refused")
+            Dim refusal As String = RefusalOf(conn, companyId, account, confirmedRecipientHash)
+            If refusal.Length > 0 Then Return Finish(refusal, "approval-refused")
+            Dim code As String = String.Empty
+            If Not DeliverMessage(delivery, ApprovalMessage(companyId, account, baseUri, brand), code) Then Return Finish(ResultMailFailed, code)
+        Catch ex As Exception
+            Return Finish(ResultError, FailureCode(ex))
+        End Try
+        ' Da qui l'e-mail e partita: un errore non cambia piu l'esito.
+        Try
+            Using cmd As New MySqlCommand("UPDATE login_password_reset_tokens SET CreatedBy = @sent WHERE TokenHash = @hash AND CreatedBy = @origin", conn)
+                cmd.Parameters.Add("@sent", MySqlDbType.VarChar, 50).Value = OriginApprovalSent
+                cmd.Parameters.Add("@hash", MySqlDbType.VarChar, 64).Value = ticketHash
+                cmd.Parameters.Add("@origin", MySqlDbType.VarChar, 50).Value = OriginApprovalTicket
+                cmd.ExecuteNonQuery()
+            End Using
+        Catch ex As Exception
+            Log("approval-mark-failed", FailureCode(ex))
+        End Try
+        Return Finish(ResultSent, "approval-ok")
+    End Function
+
+    ' Vale solo un biglietto nato annullato: un codice vero, che la pagina della password accetta, qui non passa mai.
+    Private Shared Function ClaimApproval(ByVal conn As MySqlConnection, ByVal ticketHash As String, ByVal companyId As Integer) As Integer
+        Using claim As New MySqlCommand("UPDATE login_password_reset_tokens t INNER JOIN login l ON l.id = t.LoginId INNER JOIN utenti u ON u.Id = l.UtentiId SET t.UsedAt = NOW() " &
+                                        "WHERE t.TokenHash = @hash AND t.CreatedBy = @origin AND u.AziendeId = @companyId AND t.RevokedAt IS NOT NULL AND t.UsedAt IS NULL AND t.ExpiresAt >= NOW()", conn)
+            claim.Parameters.Add("@hash", MySqlDbType.VarChar, 64).Value = ticketHash
+            claim.Parameters.Add("@origin", MySqlDbType.VarChar, 50).Value = OriginApprovalTicket
+            claim.Parameters.Add("@companyId", MySqlDbType.Int32).Value = companyId
+            If claim.ExecuteNonQuery() <> 1 Then Return 0
+        End Using
+        Return LoginOf(conn, ticketHash)
+    End Function
+
+    Private Shared Function ApprovalMessage(ByVal companyId As Integer, ByVal account As InviteAccount, ByVal baseUri As Uri, ByVal brand As KeepStoreEmailBrandInfo) As TenantEmailDeliveryRequest
+        Dim rendered As KeepStoreEmailRenderResult = KeepStorePasswordEmailMessages.RenderAccountApproved(brand, account.DisplayName, account.UserName, baseUri.GetLeftPart(UriPartial.Authority) & LoginPath)
+        Dim request As New TenantEmailDeliveryRequest() With {
+            .AziendaId = companyId,
+            .CorrelationId = "approval-" & Guid.NewGuid().ToString("N"),
+            .Classification = "ACCOUNT_APPROVED",
+            .Subject = KeepStoreEmailSubjects.AccountApproved(If(brand Is Nothing, String.Empty, brand.CompanyName)),
+            .HtmlBody = rendered.HtmlBody,
+            .PlainTextBody = rendered.PlainTextBody
+        }
+        request.ToRecipients.Add(New TenantEmailRecipient() With {.Address = account.Email, .DisplayName = account.DisplayName})
+        Return request
+    End Function
+
     ' Consumo in un colpo solo: di due richieste con lo stesso biglietto ne passa una. 0 = biglietto sconosciuto, usato, scaduto o di altra origine.
     Private Shared Function ClaimTicket(ByVal conn As MySqlConnection, ByVal ticketHash As String) As Integer
         Using claim As New MySqlCommand("UPDATE login_password_reset_tokens SET UsedAt = NOW() WHERE TokenHash = @hash AND CreatedBy = @origin AND UsedAt IS NULL AND ExpiresAt >= NOW()", conn)
@@ -133,6 +213,10 @@ Public NotInheritable Class KeepStoreAccessInvite
             claim.Parameters.Add("@origin", MySqlDbType.VarChar, 50).Value = OriginTicket
             If claim.ExecuteNonQuery() <> 1 Then Return 0
         End Using
+        Return LoginOf(conn, ticketHash)
+    End Function
+
+    Private Shared Function LoginOf(ByVal conn As MySqlConnection, ByVal ticketHash As String) As Integer
         Using read As New MySqlCommand("SELECT LoginId FROM login_password_reset_tokens WHERE TokenHash = @hash", conn)
             read.Parameters.Add("@hash", MySqlDbType.VarChar, 64).Value = ticketHash
             Return ToInt(read.ExecuteScalar())
@@ -140,7 +224,7 @@ Public NotInheritable Class KeepStoreAccessInvite
     End Function
 
     Private Shared Function LoadAccount(ByVal conn As MySqlConnection, ByVal loginId As Integer) As InviteAccount
-        Using cmd As New MySqlCommand("SELECT l.id, l.UtentiId, l.UserName, l.email, l.CognomeNome, l.Abilitato, u.Abilitato AS UtenteAbilitato, u.AziendeId, u.Listino " &
+        Using cmd As New MySqlCommand("SELECT l.id, l.UtentiId, l.UserName, l.email, l.CognomeNome, l.Abilitato, u.Abilitato AS UtenteAbilitato, u.AziendeId, u.Listino, u.CanOrder " &
                                       "FROM login l INNER JOIN utenti u ON u.Id = l.UtentiId WHERE l.id = @loginId", conn)
             cmd.Parameters.Add("@loginId", MySqlDbType.Int32).Value = loginId
             Using reader As MySqlDataReader = cmd.ExecuteReader()
@@ -153,6 +237,7 @@ Public NotInheritable Class KeepStoreAccessInvite
                 account.DisplayName = Convert.ToString(reader("CognomeNome")).Trim()
                 account.CompanyId = ToInt(reader("AziendeId"))
                 account.PriceListId = ToInt(reader("Listino"))
+                account.CanOrder = ToInt(reader("CanOrder")) = 1
                 account.Enabled = ToInt(reader("Abilitato")) = 1 AndAlso ToInt(reader("UtenteAbilitato")) = 1
                 Return account
             End Using
@@ -223,6 +308,10 @@ Public NotInheritable Class KeepStoreAccessInvite
             .PlainTextBody = rendered.PlainTextBody
         }
         request.ToRecipients.Add(New TenantEmailRecipient() With {.Address = account.Email, .DisplayName = account.DisplayName})
+        Return DeliverMessage(delivery, request, code)
+    End Function
+
+    Private Shared Function DeliverMessage(ByVal delivery As ITenantEmailDeliveryService, ByVal request As TenantEmailDeliveryRequest, ByRef code As String) As Boolean
         Dim result As EmailDeliveryResult = Nothing
         Try
             result = delivery.Deliver(request)

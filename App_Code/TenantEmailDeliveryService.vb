@@ -39,6 +39,8 @@ Public NotInheritable Class TenantEmailDeliveryRequest
     Public Property BccRecipients As IList(Of TenantEmailRecipient)
     Public Property ReplyToRecipients As IList(Of TenantEmailRecipient)
     Public Property Attachments As IList(Of TenantEmailAttachment)
+    ' SITE-SIGNUP-NOTICES-1A: vero solo quando il negozio ha gia ricevuto un avviso suo per lo stesso fatto.
+    Public Property SkipAdministrativeCopy As Boolean
 End Class
 
 Public Interface ITenantEmailDeliveryService
@@ -111,7 +113,8 @@ Public NotInheritable Class TenantEmailDeliveryService
                     Return Reject("EMAIL_TO_INVALID", correlationId, classification)
                 End If
                 Dim primaryRecipientFromProfileReplyTo As Boolean =
-                    classification = TenantEmailMessageClassifications.ContactRequest AndAlso message.To.Count = 0
+                    (classification = TenantEmailMessageClassifications.ContactRequest AndAlso message.To.Count = 0) OrElse
+                    (classification = TenantEmailMessageClassifications.AdministrativeNotification AndAlso message.To.Count = 0)
                 If message.To.Count = 0 AndAlso Not primaryRecipientFromProfileReplyTo Then
                     Return Reject("EMAIL_TO_INVALID", correlationId, classification)
                 End If
@@ -140,7 +143,7 @@ Public NotInheritable Class TenantEmailDeliveryService
                     .AziendaId = request.AziendaId,
                     .Purpose = TransactionalPurpose,
                     .Classification = classification,
-                    .AdministrativeCopyFromProfileReplyTo = RequiresAdministrativeCopy(classification),
+                    .AdministrativeCopyFromProfileReplyTo = RequiresAdministrativeCopy(classification) AndAlso Not request.SkipAdministrativeCopy,
                     .PrimaryRecipientFromProfileReplyTo = primaryRecipientFromProfileReplyTo,
                     .CorrelationId = correlationId,
                     .Message = message

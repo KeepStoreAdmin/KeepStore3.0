@@ -260,7 +260,8 @@ Public NotInheritable Class MailKitEmailTransport
         Dim correlationId As String = NormalizeCorrelationId(If(request Is Nothing, Nothing, request.CorrelationId))
         If request Is Nothing OrElse request.Message Is Nothing OrElse
            (request.PrimaryRecipientFromProfileReplyTo AndAlso
-            Not String.Equals(request.Classification, TenantEmailMessageClassifications.ContactRequest, StringComparison.Ordinal)) Then
+            Not String.Equals(request.Classification, TenantEmailMessageClassifications.ContactRequest, StringComparison.Ordinal) AndAlso
+            Not String.Equals(request.Classification, TenantEmailMessageClassifications.AdministrativeNotification, StringComparison.Ordinal)) Then
             Dim invalid As EmailTransportExecutionOutcome = FailureOutcome(TenantEmailTransportProfileState.TechnicalError,
                                                                            EmailTransportFailureKind.InvalidRequest,
                                                                            "request-validation",

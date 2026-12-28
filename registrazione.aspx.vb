@@ -24,6 +24,7 @@ Partial Class registrazione
     ' NEWSLETTER-WEB-1B: azienda ed e-mail scritte da Newutenti in questa richiesta
     Private registeredCompanyId As Integer = 0
     Private registeredEmail As String = ""
+    Private shopNoticeSent As Boolean = False
     Private registeredLoginId As Integer = 0
 	Dim cityRegistry As New CityRegistry.CityRegistrySoapClient
 	
@@ -672,6 +673,9 @@ Partial Class registrazione
                 RequestNewsletterConfirmation(registeredCompanyId, registeredEmail)
             End If
 
+            ' SITE-SIGNUP-NOTICES-1A: prima l'avviso al negozio; solo se e partito la conferma non porta piu la copia nascosta.
+            shopNoticeSent = KeepStoreSignupNotice.Send(HttpContext.Current, registeredCompanyId, BuildSignupInfo())
+
             Try
                 'Invio l'email di registrazione effettuata
                 Email("Conferma registrazione al sito ", 1)
@@ -1195,6 +1199,7 @@ Partial Class registrazione
             .CorrelationId = "account-" & Guid.NewGuid().ToString("N"),
             .Classification = If(tipo = 2, TenantEmailMessageClassifications.AccountProfileUpdated, TenantEmailMessageClassifications.AccountRegistration),
             .Subject = BuildAccountEmailSubject(tipo),
+            .SkipAdministrativeCopy = (tipo = 1 AndAlso shopNoticeSent),
             .HtmlBody = rendered.HtmlBody,
             .PlainTextBody = rendered.PlainTextBody
         }
@@ -1209,6 +1214,18 @@ Partial Class registrazione
                               HttpContext.Current)
         End If
     End Sub
+
+    Private Function BuildSignupInfo() As KeepStoreSignupInfo
+        Dim info As New KeepStoreSignupInfo()
+        info.CustomerType = SelectedCustomerType()
+        info.CanOrder = newCustomerTerms.CanOrder
+        info.Name = JoinNonEmpty(" ", TextBoxText(Me.tbRagioneSociale), TextBoxText(Me.tbNomeCognome))
+        info.VatNumber = TextBoxText(Me.tbPartitaIva)
+        info.City = JoinNonEmpty(" ", DropDownText(Me.ddlCitta), TextBoxText(Me.tbProvincia))
+        info.Phone = If(TextBoxText(Me.tbTelefono) <> "", TextBoxText(Me.tbTelefono), TextBoxText(Me.tbCellulare))
+        info.Email = registeredEmail
+        Return info
+    End Function
 
     Private Function RenderAccountEmail(ByVal tipo As Integer) As KeepStoreEmailRenderResult
         Dim brand As KeepStoreEmailBrandInfo = BuildAccountEmailBrand()
