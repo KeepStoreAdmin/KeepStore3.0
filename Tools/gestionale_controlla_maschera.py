@@ -97,7 +97,9 @@ def controlla(m, regola, tutti_i_codici):
             no("aiuto", f"{i}: la «i» non dice a quale campo appartiene (Campo)")
         if not m.testo(i, "Serve") and not (chiave and f'Case "{chiave}"' in tutti_i_codici):
             no("aiuto", f"{i}: la «i» non ha il suo testo")
-    if any(m.testo(i, "Serve") for i in marche) and not re.search(r"New AiutoCampi\(.*\.GestisciTasto\(", m.codice, re.S):
+    # Le finestre piccole possono collegarle con GuidaFinestra, che crea AiutoCampi e gestisce i tasti per tutte
+    guida_comune = re.search(r"New GuidaFinestra\(Me, ", m.codice) and re.search(r"Class GuidaFinestra\b.*New AiutoCampi\(.*\.GestisciTasto\(", tutti_i_codici, re.S)
+    if any(m.testo(i, "Serve") for i in marche) and not guida_comune and not re.search(r"New AiutoCampi\(.*\.GestisciTasto\(", m.codice, re.S):
         no("aiuto", "le «i» non sono collegate (AiutoCampi alla fine del Load e GestisciTasto nel KeyDown)")
     if any(m.testo(i, "Chiave") for i in marche) and "Marca_MouseEnter" not in m.codice and tipo != "pannello":
         no("aiuto", "la «i» non si apre passandoci sopra")
@@ -162,6 +164,7 @@ def main():
     maschere = [Maschera(f) for f in sorted(radice.rglob("*.[Dd]esigner.vb")) if "obj" not in f.parts
                 and re.search(r"As (?:New )?KeepStore\.(BarraPulsantiCarta|CorniceCarta|IntestazioneCarta)\b", f.read_text("utf-8-sig", errors="replace"))]
     codici = "\n".join(m.codice for m in maschere)
+    codici += "\n".join(f.read_text("utf-8-sig", errors="replace") for f in radice.rglob("*Finestre.vb") if "obj" not in f.parts)
     ignote = (set(regole) | scelte) - {m.nome for m in maschere}
     errori = len(ignote)
     for n in sorted(ignote):
