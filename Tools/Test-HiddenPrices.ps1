@@ -21,7 +21,7 @@ function Note([bool]$ok, [string]$name) { if ($ok) { Write-Host ('  ok   ' + $na
 $skipPages = @{
     'bancasella.aspx' = 'pagamento'; 'bancasella/comunication.aspx' = 'pagamento'; 'bancasella/responseclient.aspx' = 'pagamento'; 'pagamento.aspx' = 'pagamento'
     'paypalcheckout.aspx' = 'pagamento'; 'paypalpay.aspx' = 'pagamento'; 'paypalrecheck.aspx' = 'pagamento'; 'paypalreturn.aspx' = 'pagamento'; 'paypalwebhook.aspx' = 'pagamento'
-    'banner-click.ashx' = 'conta un clic'; 'click.aspx' = 'conta un clic'; 'invito-accesso.ashx' = 'collegamento personale'; 'posta-negozio.ashx' = 'casella del negozio'; 'logout.aspx' = 'chiude la sessione'
+    'banner-click.ashx' = 'conta un clic'; 'click.aspx' = 'conta un clic'; 'invito-accesso.ashx' = 'collegamento personale'; 'posta-negozio.ashx' = 'casella del negozio'; 'posta-recessi.ashx' = 'spedisce le e-mail dei resi'; 'logout.aspx' = 'chiude la sessione'
     'coupon.aspx' = 'fermo PO'; 'coupon_dettagli.aspx' = 'fermo PO'; 'coupon_esito_acquisto.aspx' = 'fermo PO'; 'coupon_opzioni.aspx' = 'fermo PO'; 'coupon_stampa.aspx' = 'fermo PO'
     'coupon_utente.aspx' = 'fermo PO'; 'lista_coupon.aspx' = 'fermo PO'; 'ordine_coupon.aspx' = 'fermo PO'; 'carrello_groupon.aspx' = 'fermo PO'; 'ok_groupon.aspx' = 'fermo PO'
     'consent.aspx' = 'registra il consenso'; 'newsletter-conferma.aspx' = 'collegamento personale'; 'resetpassword.aspx' = 'collegamento personale'
