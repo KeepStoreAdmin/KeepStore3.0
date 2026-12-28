@@ -696,9 +696,20 @@ In `master` `824c79a` (28/12/2026), **non rilasciato**. Prima del rilascio serve
 
 **Limiti.** Non provati: stampante termica, lettore e tavoletta veri, il telefono del cliente sul sito pubblicato. Il testo della dichiarazione di ritiro va visto dal consulente.
 
-### 13.8 Ordine aggiornato (28/12/2026)
+### 13.8 Permessi, interventi dal cliente e ricambi dal magazzino (5 e 6): che cosa c'è
 
-Secondo rilascio: permessi operatore per operatore, documento dei ricambi, interventi a domicilio.
+Tutto in un solo rilascio, insieme al lotto 4 (decisione del PO del 28/12/2026). Il database sta negli stessi due script: [accettazione e lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md) e [consegna](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md).
+
+| Parte | Che cosa fa | Dove |
+| --- | --- | --- |
+| Permessi | niente archivio di operatori né password in più: vale l'utente con cui si entra nel gestionale. In «Permessi operatori» quattro voci: usa l'assistenza, vede i prezzi, consegna e incassa, cambia impostazioni e gettoni. L'ultima serve scritta: senza un sì esplicito vale no. Sostituisce i tre livelli del 13.6 | `frmPermessiAssistenza` |
+| Una sola accettazione | in alto «In laboratorio» o «Dal cliente»; stesso elenco, stessi numeri | `frmAccettazione` |
+| Tariffario | seconda scheda di «Tabelle e prezzi»: chiamata con minuti compresi, scatto, km compresi, prezzo al km. Nasce con 50 euro con la prima ora, 25 euro ogni 30 minuti, 5 km compresi, più IVA; il prezzo al km è vuoto e lo scrive il PO. Si copia nella scheda e lì si cambia | `schedatariffe` |
+| Tempo e km | dalle, alle, km: il conto lo fa il database, IVA compresa; ogni scatto iniziato si paga; gli importi si possono cambiare | `AssistenzaEsterno` |
+| Modulo dal cliente | foglio A4 da compilare e firmare a mano | `AssistenzaEsterno.frx` |
+| Ricambi dal magazzino | con un documento e un cliente generico scelti nelle impostazioni, il ricambio preso dal magazzino esce subito dalla giacenza, su un documento a prezzo zero, uno per riparazione. Se si toglie dalla lavorazione, torna. Il tasto «Crea» prepara il tipo di documento | `AssistenzaRicambio`, `AssistenzaRicambiTipo` |
+
+**Da sapere.** I permessi valgono per tutte le aziende dello stesso database. Il ricambio esce quando si usa, non alla consegna come scritto nella sezione 7: un pezzo già montato non deve risultare vendibile sul sito. Il documento dei ricambi è di tipo «Interno»: non conta fra le vendite, non va in contabilità, non compare nell'elenco Documenti; il numero si legge in basso nella lavorazione. Il ricambio scritto a mano non muove niente. Un articolo con taglie e colori resta solo sulla scheda e la schermata lo dice. Se qualcuno cambia il documento fuori dall'assistenza, il programma si rifiuta di muovere altri pezzi invece di sbagliare la giacenza.
 
 ## 14. Decisioni del PO
 
@@ -754,10 +765,16 @@ Risposte del PO del 26/12/2026: sono le regole del progetto.
 | 46 | Link (28/12/2026) | abbreviato con funzioni interne, gratis e senza iscrizioni |
 | 47 | Tagliando 80 mm (28/12/2026) | rifatto con un aspetto professionale |
 | 48 | Script (28/12/2026) | si eseguono tutti insieme, alla fine |
+| 49 | Permessi (28/12/2026, sostituisce la 43) | quelli del gestionale, legati all'utente con cui si entra; nessun operatore separato nell'assistenza |
+| 50 | Tariffe dal cliente (28/12/2026) | tariffario modificabile, richiamato nella scheda; di partenza 50 euro più IVA con la prima ora e 25 euro più IVA ogni 30 minuti; oltre 5 km un tanto al km, variabile |
+| 51 | Dal cliente (28/12/2026) | modulo stampato e firmato a mano |
+| 52 | Una maschera sola (28/12/2026) | assistenza interna ed esterna insieme |
+| 53 | QR nella lavorazione (28/12/2026) | in «Scrivi al cliente», accanto al messaggio col link, si vede anche il codice QR; compare da solo se la riparazione ha già il suo codice |
+| 54 | Operatori e permessi (28/12/2026) | la revisione di tutta la schermata operatori è un lavoro a parte; qui restano solo le quattro voci dell'assistenza |
 
 **Ancora aperto:**
 
-- interventi a domicilio: importi letti dal modulo cartaceo del PO e da confermare (50 euro più IVA con la prima ora, 25 euro più IVA ogni 30 minuti); importo del rimborso oltre 5 km; modulo stampato o telefono del tecnico;
+- interventi dal cliente: prezzo al km oltre i 5 km compresi;
 - importi del registro e del listino in Excel: se sono con o senza IVA, da cui dipende il guadagno mostrato;
 - testi delle garanzie per tipo, che il PO consegna (fase 3); listino delle altre marche oltre ad Apple, se esiste;
 - condizioni e privacy del modulo: testo definitivo dopo il consulente (non blocca le prove);

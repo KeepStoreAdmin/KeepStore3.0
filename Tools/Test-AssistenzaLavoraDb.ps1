@@ -77,7 +77,7 @@ function Lab-Script([string]$k, [string]$d = $doc, [string]$t = $tag) {
 $ident = Invoke-Sql "SELECT CONCAT(@@server_uuid, '|', DATABASE(), '|', SUBSTRING_INDEX(VERSION(), '.', 2)) AS ksval;"
 if ((Get-Value $ident 'ksval') -ne ('1167ebae-d0c0-11f1-b348-9c7bef540c10|' + $labDb + '|8.4')) { Write-Host 'ASSISTENZA_LAVORA_DB STOP: LAB non riconosciuto o non 8.4'; $lucchetto.Dispose(); exit 1 }
 $tabelle = "'schedeinterventoin', 'schedelavorazione', 'schedainterventoin_varianti', 'schedadocumenti', 'schedeinterventoout', 'tokencollaboratori', 'schedatipobenevariante', 'schedatipobene', 'marche'"
-$nuove = "'schedeinterventopezzi', 'schedamodelli', 'schedalistino', 'schedatipobenevoci', 'schedaimpostazioni'"
+$nuove = "'schedeinterventopezzi', 'schedamodelli', 'schedalistino', 'schedatipobenevoci', 'schedaimpostazioni', 'schedatariffe'"
 $stateSql = @"
 SET SESSION group_concat_max_len = 1000000;
 SET SESSION information_schema_stats_expiry = 0;
@@ -96,10 +96,11 @@ function Get-State {
     return ((Get-Value $o 'ksval') + '|' + (@([regex]::Matches($o, '(?m)^\S+\.(\w+)\t(\d+)\s*$') | ForEach-Object { $_.Groups[1].Value + ':' + $_.Groups[2].Value }) -join ','))
 }
 $mie = "(SELECT id FROM (SELECT id FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT %') ks)"
-function Remove-TestData([string]$autoInc, [switch]$Nuove) {
+function Remove-TestData([string]$autoInc, [switch]$Nuove, [switch]$Tariffe) {
     $sql = "DELETE FROM schedelavorazione WHERE SchedaId IN $mie;`nDELETE FROM schedadocumenti WHERE SchedaId IN $mie;`n"
     $sql += "DELETE FROM schedainterventoin_varianti WHERE schedeinterventoinid IN $mie;`n"
     if ($Nuove) { $sql += "DELETE FROM schedatipobenevoci;`nDELETE FROM schedalistino;`nDELETE FROM schedamodelli;`n" }
+    if ($Tariffe) { $sql += "DELETE FROM schedatariffe;`n" }
     $sql += "DELETE FROM schedatipobenevariante WHERE Variante LIKE 'KSAT %';`n"
     $sql += "DELETE FROM schedeinterventoin WHERE Nominativo LIKE 'KSAT %';`nDELETE FROM marche WHERE Descrizione LIKE 'KSAT %';`n"
     foreach ($p in ($autoInc -split ',')) { $kv = $p -split '='; if ($kv.Count -eq 2 -and $kv[1] -match '^\d+$' -and $kv[0] -match '^(schedeinterventoin|schedelavorazione|schedadocumenti|schedainterventoin_varianti|schedatipobenevariante|marche)$') { $sql += 'ALTER TABLE ' + $kv[0] + ' AUTO_INCREMENT = ' + $kv[1] + ";`n" } }
@@ -107,7 +108,7 @@ function Remove-TestData([string]$autoInc, [switch]$Nuove) {
 }
 function Lavora([string]$azione, [string]$vers, [string]$resto, [string]$az = '1', [string]$id = '@a', [string]$coda = 'NULL, NULL, NULL') { return "CALL AssistenzaLavora($id, $vers, $az, 7, '$azione', $resto, $coda, @n);`n" }
 # coda: da prezzare, riparazione concordata, modo del consenso
-function Salva([string]$id, [string]$vers, [string]$nome, [string]$rip, [string]$spesa = '50', [string]$difetto = "'Rotto'", [string]$tel = "'081 000.0002'", [string]$nota = 'NULL', [string]$noteOgg = 'NULL', [string]$marca = 'NULL', [string]$modello = 'NULL', [string]$marcaId = 'NULL') { return "CALL AssistenzaSalva($id, $vers, 1, 7, 0, 'KSAT $nome', '333 0000001', $tel, NULL, (SELECT MIN(id) FROM schedatipobene), $marcaId, NULL, 'Prova', NULL, $difetto, NULL, NULL, NULL, $nota, $noteOgg, 1, $spesa, 0, NULL, 0, NULL, 0, NULL, '[]', '$rip', UUID(), NULL, NULL, $marca, $modello, @a);`n" }
+function Salva([string]$id, [string]$vers, [string]$nome, [string]$rip, [string]$spesa = '50', [string]$difetto = "'Rotto'", [string]$tel = "'081 000.0002'", [string]$nota = 'NULL', [string]$noteOgg = 'NULL', [string]$marca = 'NULL', [string]$modello = 'NULL', [string]$marcaId = 'NULL', [string]$est = 'NULL', [string]$acc = '1') { return "CALL AssistenzaSalva($id, $vers, 1, 7, 0, 'KSAT $nome', '333 0000001', $tel, NULL, (SELECT MIN(id) FROM schedatipobene), $marcaId, NULL, 'Prova', NULL, $difetto, NULL, NULL, NULL, $nota, $noteOgg, $acc, $spesa, 0, NULL, 0, NULL, 0, NULL, '[]', '$rip', UUID(), NULL, NULL, $marca, $modello, $est, @a);`n" }
 # resto: stato, tipo, riga, articolo, descrizione, qnt, prezzo, costo, minuti, nota cliente, nota interna, importo, collaudo
 function Riga([string]$tipo, [string]$d, [string]$q, [string]$p, [string]$nc = 'NULL', [string]$ni = 'NULL') { return "NULL, $tipo, NULL, NULL, $d, $q, $p, 1.5, 10, $nc, $ni, NULL, NULL" }
 function Stato([string]$st, [string]$imp = 'NULL', [string]$col = 'NULL', [string]$nc = 'NULL', [string]$ni = 'NULL') { return "$st, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, $nc, $ni, $imp, $col" }
@@ -242,13 +243,36 @@ try {
     $o = Invoke-Sql (((Salva '0' '0' 'Lunghi' '[]').Replace("'Rotto', NULL, NULL, NULL,", "'Rotto', REPEAT('d', 1000), REPEAT('l', 1000), REPEAT('r', 1000),")) + "SELECT CONCAT_WS('|', CHAR_LENGTH(StatoUsura), CHAR_LENGTH(Accessori), CHAR_LENGTH(Richieste)) AS ksval FROM schedeinterventoin WHERE id = @a;") -Write -Force
     $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
     Check ($x -eq '1000|1000|1000 ') 'M06 danni, cose lasciate e chiede anche da 1000 lettere' ($x + $o)
+    # Interventi dal cliente: luogo, appuntamento, tariffa copiata sulla scheda
+    $tar = '"TariffaNome":"KSAT A chiamata","PrezzoChiamata":50,"MinutiCompresi":60,"PrezzoScatto":25,"MinutiScatto":30,"KmCompresi":5'
+    $es = "'{""Esterno"":1,""Indirizzo"":"" Via di Prova 10 "",""Referente"":""Sig. Prova"",""Appuntamento"":""2026-12-30 11:20:00"",""Contratto"":0,$tar}'"
+    $de = "(SELECT CONCAT_WS('|', Esterno, COALESCE(Indirizzo, 'NULL'), COALESCE(Referente, 'NULL'), COALESCE(Appuntamento, 'NULL'), Contratto, COALESCE(TariffaNome, 'NULL'), COALESCE(PrezzoChiamata, 'NULL'), COALESCE(MinutiScatto, 'NULL'), COALESCE(PrezzoKm, 'NULL')) FROM schedeinterventoin WHERE id = @a)"
+    function Esterna([string]$id, [string]$v, [string]$nome, [string]$e, [string]$acc) { return (Salva $id $v $nome '[]' '0' "'Rete ferma'" "'081 1'" 'NULL' 'NULL' 'NULL' 'NULL' 'NULL' $e $acc) }
+    $o = Invoke-Sql ((Esterna '0' '0' 'Est1' $es '5') + "SELECT $de AS ksval;`n" + (Esterna '@a' '0' 'Est1' 'NULL' '1') + ($chi -f 'Est1') + "SELECT $de AS ksval2;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Value $o 'ksval2') + ' ' + (Get-Errors $o)
+    Check ($x -eq '1|Via di Prova 10|Sig. Prova|2026-12-30 11:20:00|0|KSAT A chiamata|50.00|30|NULL 0|NULL|NULL|NULL|0|NULL|NULL|NULL|NULL ') 'E01 dal cliente: luogo, giorno e tariffa sulla scheda; rimessa in laboratorio non resta niente' ($x + $o)
+    $n0 = Get-Value (Invoke-Sql "SELECT COUNT(*) AS ksval FROM schedeinterventoin;") 'ksval'
+    $o = Invoke-Sql ((Esterna '0' '0' 'Est2' $es.Replace(' Via di Prova 10 ', ' ') '5') + (Esterna '0' '0' 'Est2' 'NULL' '5') + (Esterna '0' '0' 'Est2' $es.Replace('"MinutiScatto":30', '"MinutiScatto":0') '5') + (Esterna '0' '0' 'Est2' $es.Replace('"PrezzoChiamata":50,', '') '5') + (Esterna '0' '0' 'Est2' "'{no'" '1') + (Esterna '0' '0' 'Est2' $es '6') + "SELECT COUNT(*) AS ksval FROM schedeinterventoin;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -eq ($n0 + ' MANCA_IL_LUOGO,ACCORDO_NON_VALIDO,TARIFFA_NON_VALIDA,TARIFFA_NON_VALIDA,ELENCHI_NON_VALIDI,ACCORDO_NON_VALIDO')) 'E02 senza luogo, a tariffa in laboratorio, tariffa sbagliata: niente scritto' ($x + $o)
+    [void](Invoke-Sql ((Esterna '0' '0' 'Est3' $es '5') + "UPDATE schedeinterventoin SET Esterno = 2 WHERE id = @a;") -Write -Force)
+    $o = Invoke-Sql (($chi -f 'Est3') + (Esterna '@a' '0' 'Est3' 'NULL' '5') + ($chi -f 'Est3') + "SELECT $de AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -eq '2|Via di Prova 10|Sig. Prova|2026-12-30 11:20:00|0|KSAT A chiamata|50.00|30|NULL ') 'E03 portata in laboratorio: la correzione non cancella luogo e tariffa' ($x + $o)
+    $o = Invoke-Sql "INSERT INTO schedatariffe (AziendeId, Nome) VALUES (1, 'KSAT T');`nINSERT INTO schedatariffe (AziendeId, Nome) VALUES (1, 'ksat t');`nSELECT CONCAT_WS('|', COUNT(*), MAX(MinutiScatto), COALESCE(MAX(PrezzoKm), 'NULL'), MAX(Attiva)) AS ksval FROM schedatariffe;" -Write -Force
+    Check ((Get-Value $o 'ksval') -eq '1|30|NULL|1' -and $o.Contains('ERROR 1062')) 'E04 tariffario: un nome una volta sola per azienda' $o
+    # Osservazione della PR 1155, stesso difetto nell accettazione: risposta persa, poi si corregge un dato e si salva ancora
+    $rq5 = "'55555555-5555-5555-5555-555555555555'"
+    $o = Invoke-Sql ((Salva '0' '0' 'Ripeti' '[]').Replace('UUID()', $rq5) + "SET @p = @a;`n" + (Salva '0' '0' 'Ripeti' '[]').Replace('UUID()', $rq5) + "SET @s = @a;`n" + (Salva '0' '0' 'Ripeti' '[]' '50' "'Rotto'" "'081 9'").Replace('UUID()', $rq5) + (Salva '0' '0' 'Ripeti' '[]' '70').Replace('UUID()', $rq5) + "SELECT CONCAT_WS('|', @p = @s, (SELECT COUNT(*) FROM schedeinterventoin WHERE Nominativo = 'KSAT Ripeti'), (SELECT TelefonoNorm FROM schedeinterventoin WHERE id = @p)) AS ksval;") -Write -Force
+    $x = (Get-Value $o 'ksval') + ' ' + (Get-Errors $o)
+    Check ($x -eq '1|1|0810000002 RICHIESTA_GIA_USATA,RICHIESTA_GIA_USATA') 'E05 salvataggio ripetuto: identico rende la stessa scheda, con un dato diverso lo dice invece di perderlo' ($x + $o)
     $s3 = Get-State
     $o = (Invoke-Sql $rbk -Write -Force) + (Invoke-Sql (Lab-Script 'rollback') -Write -Force)
     Check ($o.Contains($stopPre) -and $o.Contains('KEEPSTORE_STOP_CONFERMA_MANCANTE') -and $s3 -eq (Get-State)) 'B01 rollback con dati nuovi o senza conferma: nessuna scrittura' $o
 } catch {
     Write-Host ('  FAIL prova interrotta: ' + $_.Exception.Message); $labFails.Add('prova interrotta')
 } finally {
-    if ($fatto1) { Remove-TestData $auto -Nuove }
+    if ($fatto1) { Remove-TestData $auto -Nuove -Tariffe:$fatto2 }
     if ($fatto2) { $o = Invoke-Sql $rbk -Write; Check ($o.Contains('ASSISTENZA_LAVORA_ROLLBACK_OK') -and $s1 -eq (Get-State)) 'B02 rollback OK' $o }
     if ($fatto1) { $o = Invoke-Sql ("SET @KeepStoreConfirmAssistenzaRollback = 1;`n" + (Lab-Script 'rollback' $doc1 $tag1)) -Write; Check ($o.Contains('ASSISTENZA_DB_ROLLBACK_OK')) 'B03 rollback della fase 1' $o; Remove-TestData $auto }
     $end = Get-State
