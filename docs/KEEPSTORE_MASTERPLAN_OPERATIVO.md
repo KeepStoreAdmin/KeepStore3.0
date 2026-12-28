@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RESI-RIPARAZIONE-1A — 29/12/2026 — GESTIONALE («Lo ripariamo noi» collegato alla riparazione in negozio)
+
+- **Esito A nel sorgente. Livello L; [#1183](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1183);** `KeepStoreRepo` `master` `d1f066f32ee876802687252a1a28df9034f52d55`, **non rilasciato**, nessuno script in più: usa quelli dell'assistenza e senza di loro «Resi» lavora come prima. Esecutore Opus 5.6.
+- **Fatto:** da una garanzia «Lo ripariamo noi» si apre la riparazione già compilata, «Resi» mostra a che punto è il laboratorio e la chiude quando il cliente ha avuto altro; QR sulla ricevuta; i 12 mesi in più si danno una volta sola, mai per una riparazione pagata, e si correggono da soli sulle garanzie successive dello stesso prodotto. Chiude il punto aperto di `GESTIONALE-GARANZIA-DATE-1A`.
+- **Revisioni eseguite:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5 (xhigh), con risposta sui punti respinti. Accolti cinque punti bloccanti (annullamento su un caso già consegnato, scadenza proposta prima del turno, 12 mesi senza via d'uscita, acconto, ricevuta con più prodotti). Scartato, col sì del revisore: vietare al laboratorio la consegna di una riparazione tornata ai resi.
+- **Prove (LAB, poi rimesso identico):** garanzie e riparazioni con gli script dell'assistenza 344 su 344 sul codice finale; 5 mutazioni prese su 5; senza database 80 su 80 e 22 su 22. Il LAB ha trovato due difetti, corretti: riparazione aperta non letta e 12 mesi non corretti dopo un pezzo nuovo tolto.
+- **Non ripetuti dopo l'ultima correzione** (solo in `CorreggiSuccessive`): garanzie senza gli script dell'assistenza (267 su 267) e resi interi (411 su 412; l'unico rosso era una frase attesa vecchia, aggiornata e ripetuta da sola: verde).
+- **Non provati:** stampante, lettore e QR letto da un telefono; due postazioni vere insieme. **Limite:** tolta una riconsegna, la riparazione già chiusa non si riapre.
+
 ## SITE-TEMPORARY-PASSWORD-REUSE-1A — 28/12/2026 — SOURCE (la password provvisoria non torna come definitiva)
 
 - **Esito A nel sorgente. Livello L; [#1182](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1182);** da pubblicare **insieme** ai file di `SITE-SIGNUP-NOTICES-1A`, mai pubblicati senza. Esecutore Opus 5.6.
