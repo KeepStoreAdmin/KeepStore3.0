@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## ORDER-WITHDRAWAL-PRINT-1A e ORDER-WITHDRAWAL-STATE-EMAIL-1A — 28/12/2026 — SOURCE + GESTIONALE (foglio del reso ed e-mail al cliente)
+
+- **Esito A nel sorgente. Livello L; [#1153](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1153);** `KeepStoreRepo` `master` `@@SHA@@`, **non pubblicato, non rilasciato**. Richiesta del PO (28/12): stampe dei resi professionali, con logo e istruzioni per imballare «come fa AMAZON», e i tre punti rimasti sui resi.
+- **Foglio:** sei passi illustrati, etichetta e tagliando col codice a barre, uguali su sito e gestionale. Solo finché il pacco non è arrivato; senza indirizzo di reso nessuna etichetta; nessun dato del cliente su etichetta e tagliando.
+- **E-mail:** decide l'operatore al salvataggio; il gestionale scrive «da inviare» nella stessa transazione del passo, il sito la prende con un solo UPDATE e la spedisce una volta. Un esito incerto resta incerto; «Riprova» solo dopo cinque minuti e con avviso. Mai al banco, mai a un indirizzo diverso da quello dell'ordine.
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5. Scartati con motivo: tabella delle notifiche, autenticazione dedicata (il sito spedisce solo ciò che il negozio ha già deciso).
+- **Prove:** foglio del sito 5 mutazioni; recesso 46 casi e stati 20 casi col servizio di posta vero e spedizione simulata; banco di «Resi» @@N@@ controlli e 5 mutazioni prese, LAB identico alla fine. Difetto trovato nelle immagini e corretto: l'elenco diceva «E-mail non partita» dopo l'invio.
+- **Limiti:** nessuna e-mail vera, stampante o lettore vero; Safari e Firefox non provati; con 31 prodotti il foglio può avere una pagina in più.
+
 ## GESTIONALE-SCADENZA-ELIMINA-1A — 28/12/2026 — GESTIONALE («Elimina» in Lista scadenze guarda il database)
 
 - **Esito A nel sorgente. Livello L; [#1152](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1152);** `KeepStoreRepo` `master` `6182eb75de029319af65b13d8ca25b7226d20936`, **non rilasciato**. Richiesta del PO (28/12): «ok procedi con il punto 1». Esecutore Fable 5.2. Solo `frmListaScadenze.vb` (`Elimina`, nuova `MotivoNonEliminabile`). Nessuno script.
