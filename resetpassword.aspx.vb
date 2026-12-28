@@ -1,4 +1,4 @@
-Partial Class resetpassword
+﻿Partial Class resetpassword
     Inherits System.Web.UI.Page
 
     Protected Sub Page_Load(ByVal sender As Object, ByVal e As System.EventArgs) Handles Me.Load
@@ -18,7 +18,7 @@ Partial Class resetpassword
         End If
 
         Dim message As String = ""
-        If PasswordResetTokenService.CompleteReset(CurrentToken(), Convert.ToString(tbPasswordNuova.Text), Convert.ToString(tbPasswordConferma.Text), message) Then
+        If PasswordResetTokenService.CompleteReset(CurrentToken(), Convert.ToString(tbPasswordNuova.Text), Convert.ToString(tbPasswordConferma.Text), message, CurrentCompanyId()) Then
             tbPasswordNuova.Text = ""
             tbPasswordConferma.Text = ""
             pnlResetForm.Visible = False
@@ -43,8 +43,9 @@ Partial Class resetpassword
         End If
 
         Dim info As PasswordResetTokenInfo = Nothing
-        If PasswordResetTokenService.TryValidateToken(token, info) Then
+        If PasswordResetTokenService.TryValidateToken(token, info, CurrentCompanyId()) Then
             If info.IsInvite Then ShowInviteTexts()
+            If info.IsTemporary Then ShowTemporaryTexts()
             ShowForm()
         Else
             ShowInvalid()
@@ -67,6 +68,18 @@ Partial Class resetpassword
         litIntro.Text = "Scegli la password per entrare nel sito con il nome utente scritto nell'invito."
         btnReset.Text = "Salva la password"
     End Sub
+
+    ' SITE-TEMPORARY-PASSWORD-1A: chi ha usato la password provvisoria deve sceglierne una sua prima di entrare.
+    Private Sub ShowTemporaryTexts()
+        litTitle.Text = "Scegli la tua password"
+        litIntro.Text = "La password provvisoria era giusta e non serve più. Adesso scegline una tua: la userai da ora in poi con il tuo nome utente."
+        btnReset.Text = "Salva la password"
+    End Sub
+
+    ' L'azienda e quella del sito aperto, mai dalla richiesta.
+    Private Function CurrentCompanyId() As Integer
+        Return StorefrontCommercialIsolationPolicy.PositiveInteger(Session("AziendaID"))
+    End Function
 
     Private Sub ShowForm()
         pnlInvalid.Visible = False

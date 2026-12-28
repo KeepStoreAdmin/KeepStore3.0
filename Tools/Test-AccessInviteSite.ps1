@@ -11,7 +11,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteGuard.ps1')
 . (Join-Path $PSScriptRoot 'KeepStoreLabSiteHttp.ps1')
-$siteFiles = @('invito-accesso.ashx', 'resetpassword.aspx', 'resetpassword.aspx.vb', 'App_Code\KeepStoreAccessInvite.vb', 'App_Code\KeepStoreAccessInviteHandler.vb', 'App_Code\PasswordResetTokenService.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb')
+$siteFiles = @('invito-accesso.ashx', 'resetpassword.aspx', 'resetpassword.aspx.vb', 'App_Code\KeepStoreAccessInvite.vb', 'App_Code\KeepStoreAccessInviteHandler.vb', 'App_Code\PasswordResetTokenService.vb', 'App_Code\KeepStoreTemporaryPassword.vb', 'App_Code\KeepStoreEmailTemplate.vb', 'App_Code\TenantEmailTransportContracts.vb', 'App_Code\KeepStoreAccountSecurityNotice.vb', 'App_Code\KeepStoreSignupNotice.vb', 'App_Code\TenantEmailDeliveryService.vb', 'App_Code\MailKitEmailTransport.vb', 'App_Code\KeepStoreAccessHistory.vb')
 if (-not (Enter-LabSiteTest -OwnFiles $siteFiles -SiteRoot $SitePath)) { exit 1 }
 $original = @{}
 foreach ($f in $siteFiles) { $p = Join-Path $SitePath $f; $original[$f] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }

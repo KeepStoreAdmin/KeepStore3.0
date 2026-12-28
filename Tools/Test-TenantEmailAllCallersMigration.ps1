@@ -328,7 +328,102 @@ End Class
     End Sub
 
     Private Function TryLoadValidTokenForUpdate(ByVal conn As MySqlConnection,
-'@ + "`n") }
+'@ + "`n") },
+    # SITE-TEMPORARY-PASSWORD-1A: la password provvisoria non apre la pagina da sola, il suo titolo vale solo sul sito della sua azienda, non puo diventare la password.
+    @{ Old = (@'
+    Public Property IsInvite As Boolean
+'@ + "`n"); New = (@'
+    Public Property IsInvite As Boolean
+    Public Property IsTemporary As Boolean
+'@ + "`n") },
+    @{ Old = (@'
+Public Function TryValidateToken(ByVal clearToken As String, ByRef info As PasswordResetTokenInfo) As Boolean
+'@); New = (@'
+Public Function TryValidateToken(ByVal clearToken As String, ByRef info As PasswordResetTokenInfo, Optional ByVal companyId As Integer = 0) As Boolean
+'@) },
+    @{ Old = (@'
+t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " LIMIT 1", conn)
+                    cmd.CommandType = CommandType.Text
+                    cmd.Parameters.AddWithValue("@hash", tokenHash)
+'@ + "`n"); New = (@'
+t.ExpiresAt >= NOW() AND " & EnabledAccountCondition & " AND " & KeepStoreTemporaryPassword.PageCondition & " LIMIT 1", conn)
+                    cmd.CommandType = CommandType.Text
+                    cmd.Parameters.AddWithValue("@hash", tokenHash)
+                    cmd.Parameters.AddWithValue("@companyId", companyId)
+'@ + "`n") },
+    @{ Old = (@'
+Convert.ToString(dr("CreatedBy")))
+                        Return True
+'@); New = (@'
+Convert.ToString(dr("CreatedBy")))
+                        info.IsTemporary = String.Equals(Convert.ToString(dr("CreatedBy")), KeepStoreTemporaryPassword.OriginTitle, StringComparison.Ordinal)
+                        Return True
+'@) },
+    @{ Old = (@'
+ByRef userMessage As String) As Boolean
+'@); New = (@'
+ByRef userMessage As String, Optional ByVal companyId As Integer = 0) As Boolean
+'@) },
+    @{ Old = (@'
+TryLoadValidTokenForUpdate(conn, tx, tokenHash, loginId, currentPassword)
+'@); New = (@'
+TryLoadValidTokenForUpdate(conn, tx, tokenHash, companyId, loginId, currentPassword)
+'@) },
+    @{ Old = (@'
+                    If Not UpdateLegacyPassword(
+'@); New = (@'
+                    ' SITE-TEMPORARY-PASSWORD-1A: la provvisoria l'ha letta anche il negozio, non puo diventare la password del cliente.
+                    If KeepStoreTemporaryPassword.IsOwnCode(conn, tx, loginId, newPassword) Then
+                        tx.Rollback()
+                        userMessage = "La nuova password deve essere diversa da quella provvisoria."
+                        Return False
+                    End If
+
+                    If Not UpdateLegacyPassword(
+'@) },
+    @{ Old = (@'
+ByVal tokenHash As String,
+                                                ByRef loginId
+'@); New = (@'
+ByVal tokenHash As String,
+                                                ByVal companyId As Integer,
+                                                ByRef loginId
+'@) },
+    @{ Old = (@'
+EnabledAccountCondition & " " &
+'@ + "`n"); New = (@'
+EnabledAccountCondition & " AND " & KeepStoreTemporaryPassword.PageCondition & " " &
+'@ + "`n") },
+    @{ Old = (@'
+conn, tx)
+            cmd.CommandType = CommandType.Text
+            cmd.Parameters.AddWithValue("@hash", tokenHash)
+
+            Using dr
+'@); New = (@'
+conn, tx)
+            cmd.CommandType = CommandType.Text
+            cmd.Parameters.AddWithValue("@hash", tokenHash)
+            cmd.Parameters.AddWithValue("@companyId", companyId)
+
+            Using dr
+'@) },
+    @{ Old = (@'
+                    RevokeActiveTokens(conn, tx, loginId)
+
+                    tx.Commit()
+'@); New = (@'
+                    RevokeActiveTokens(conn, tx, loginId)
+
+                    Dim account As KeepStoreSecurityRecipient = KeepStoreAccountSecurityNotice.ReadRecipient(conn, tx, loginId)
+                    tx.Commit()
+'@) },
+    @{ Old = (@'
+                    KeepStoreAuthAttemptLimitWeb.ClearLogin(HttpContext.Current, loginId)
+'@); New = (@'
+                    KeepStoreAuthAttemptLimitWeb.ClearLogin(HttpContext.Current, loginId)
+                    KeepStoreAccountSecurityNotice.Send(HttpContext.Current, account, KeepStoreAccountSecurityNotice.PasswordChange)
+'@) }
 )
 $expectedReset = $baselineReset
 $resetTransformsExact = $true

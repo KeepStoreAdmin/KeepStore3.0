@@ -11,6 +11,10 @@ Public Class KeepStoreAccessInviteHandler
     Implements IHttpHandler
 
     Private Const MaximumBodyBytes As Integer = 160
+    ' SITE-TEMPORARY-PASSWORD-1A: il gestionale chiede se questo sito sa usare la password provvisoria prima di crearla. Un sito vecchio risponde non_valido.
+    Private Const TemporaryCheckBody As String = "verifica=provvisoria"
+    Private Const ResultTemporaryReady As String = "provvisoria_pronta"
+    Private Const ResultTemporaryOff As String = "provvisoria_spenta"
 
     Public ReadOnly Property IsReusable As Boolean Implements IHttpHandler.IsReusable
         Get
@@ -40,23 +44,32 @@ Public Class KeepStoreAccessInviteHandler
     Private Shared Function SendInvite(ByVal context As HttpContext) As String
         Dim request As HttpRequest = context.Request
         If request.QueryString.Count <> 0 OrElse Not IsHttps(request) Then Return KeepStoreAccessInvite.ResultInvalid
+        Dim body As String = ReadBody(request)
+        If String.Equals(body, TemporaryCheckBody, StringComparison.Ordinal) Then Return CheckTemporaryPassword(context)
         Dim ticket As String = Nothing
         Dim recipientHash As String = Nothing
-        If Not KeepStoreAccessInvite.TryParseBody(ReadBody(request), ticket, recipientHash) Then Return KeepStoreAccessInvite.ResultInvalid
+        ' SITE-SIGNUP-NOTICES-1A: stesso canale, altro biglietto: avvisa il cliente appena approvato, senza far nascere nessun codice.
+        Dim approval As Boolean = KeepStoreAccessInvite.TryParseApprovalBody(body, ticket, recipientHash)
+        If Not approval AndAlso Not KeepStoreAccessInvite.TryParseBody(body, ticket, recipientHash) Then Return KeepStoreAccessInvite.ResultInvalid
         Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(context)
         If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return KeepStoreAccessInvite.ResultInvalid
 
-        Dim brand As New KeepStoreEmailBrandInfo()
-        brand.CompanyName = tenant.CompanyName
-        brand.SupportEmail = tenant.SupportEmail
-        brand.Phone = tenant.SupportPhone
-        brand.SiteUrl = tenant.CanonicalBaseUrl
-        brand.LogoWeb = tenant.LogoFileName
+        Dim brand As KeepStoreEmailBrandInfo = KeepStoreAccountSecurityNotice.BrandOf(tenant)
         ' Senza pool: PasswordResetTokenIssuance.TryIssue cambia l'attesa dei blocchi di questa connessione.
         Using conn As New MySqlConnection(KeepStoreEmailUniqueness.WithoutPooling(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString))
             conn.Open()
+            If approval Then Return KeepStoreAccessInvite.SendApproval(conn, tenant.CompanyId, ticket, recipientHash, tenant.CanonicalBaseUrl, brand, New TenantEmailDeliveryService())
             Return KeepStoreAccessInvite.Send(conn, tenant.CompanyId, ticket, recipientHash, tenant.CanonicalBaseUrl, brand, New TenantEmailDeliveryService())
         End Using
+    End Function
+
+    ' Pronta = azienda riconosciuta dall'host e limite dei tentativi acceso. Non legge e non dice niente di clienti o accessi.
+    Private Shared Function CheckTemporaryPassword(ByVal context As HttpContext) As String
+        Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(context)
+        If tenant Is Nothing OrElse tenant.CompanyId <= 0 Then Return KeepStoreAccessInvite.ResultInvalid
+        If Not KeepStoreAuthAttemptLimitWeb.IsEnabled() Then Return ResultTemporaryOff
+        Dim ready As Boolean = KeepStoreTemporaryPassword.HasAttemptTable(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+        Return If(ready, ResultTemporaryReady, ResultTemporaryOff)
     End Function
 
     ' Stessa regola di KeepStoreSecurity.RequireHttps (proxy davanti al sito).

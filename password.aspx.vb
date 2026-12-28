@@ -73,7 +73,8 @@ Partial Class password
                     Exit Sub
                 End If
 
-                If Not UpdatePassword(conn, loginIdValue, currentPassword, newPwd, newPwd2) Then
+                Dim account As KeepStoreSecurityRecipient = Nothing
+                If Not UpdatePassword(conn, loginIdValue, currentPassword, newPwd, newPwd2, account) Then
                     ShowPasswordMessage("Nessuna modifica eseguita.", False)
                     Exit Sub
                 End If
@@ -82,6 +83,7 @@ Partial Class password
                 Session("DataPassword") = DateTime.Today
                 ' "Resta collegato": con la password nuova tutti i dispositivi ricordati di questo accesso si scollegano.
                 KeepStoreStaySignedInWeb.PasswordChanged(HttpContext.Current, loginIdValue)
+                KeepStoreAccountSecurityNotice.Send(HttpContext.Current, account, KeepStoreAccountSecurityNotice.PasswordChange)
                 tbPasswordAttuale.Text = ""
                 tbPasswordNuova.Text = ""
                 tbPasswordConferma.Text = ""
@@ -186,7 +188,8 @@ Partial Class password
                                     ByVal loginIdValue As Integer,
                                     ByVal currentPassword As String,
                                     ByVal newPwd As String,
-                                    ByVal confirmPwd As String) As Boolean
+                                    ByVal confirmPwd As String,
+                                    ByRef account As KeepStoreSecurityRecipient) As Boolean
 
         Const sql As String = "UPDATE login " &
                               "SET Password = @newpwd, DataPassword = @dataPassword " &
@@ -223,6 +226,7 @@ Partial Class password
                 cmdCodes.ExecuteNonQuery()
             End Using
 
+            account = KeepStoreAccountSecurityNotice.ReadRecipient(conn, tx, loginIdValue)
             tx.Commit()
             Return True
         End Using
