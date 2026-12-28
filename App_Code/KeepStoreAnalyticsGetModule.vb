@@ -177,6 +177,8 @@ Public Class KeepStoreAnalyticsGetModule
             deny.Add("auth")
             deny.Add("session")
             deny.Add("phpsessid")
+            deny.Add("")
+            deny.Add("c")
 
             Dim sb As New StringBuilder()
 
