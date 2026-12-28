@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SITE-ACCESS-HISTORY-1A — 28/12/2026 — SOURCE + DATABASE + PRIVACY (storico di iscrizioni, accessi e ordini con l'indirizzo IP)
+
+- **Esito A nel sorgente. Livello L; PR in apertura; non pubblicato, script non eseguito.** Richiesta del PO (28/12): «mi occorrono, si devono fare». Esecutore Opus 5.6 al posto di Fable 5.2 (modello della chat).
+- **Fatto:** una riga nella tabella `log` (esisteva, vuota e non usata) per iscrizione, accesso, accesso automatico, ordine, preventivo e avvio della carta pagata prima: data, IP intero, porta, negozio, accesso, cliente, documento. [Script](ACCESSI_SITO_DB_SCRIPTS.md); righe nuove nella pagina Privacy; cancellazione automatica dopo 12 mesi.
+- **Regole:** si scrive solo a operazione riuscita; un errore non ferma mai accesso, iscrizione o ordine; senza lo script il sito lavora come prima; nessun IP nei file di registro.
+- **Revisioni eseguite:** ChatGPT Astra xhigh e Opus 5.5. Accolto: accesso scritto dopo il cambio di sessione, carta avviata (l'ordine nasce dalla risposta della banca), cancellazione solo delle righe nostre. Scartato: durata diversa per negozio.
+- **Prove:** `Tools/Test-AccessHistory.ps1` su MySQL privato, script veri e classe vera, 5 mutazioni prese; precompile; test correlati 28, nessun rosso nuovo (un falso rosso di `Test-MetaPixelConsent` dipende solo dal percorso della copia di lavoro).
+- **Limiti:** porta e indirizzo dietro un eventuale proxy non provati su IIS; lo storico parte dalla pubblicazione. **Prima di pubblicare** il PO conferma i 12 mesi e il testo della Privacy.
+
 ## GESTIONALE-RILASCIO-20261228-1A — 28/12/2026 — GESTIONALE + DOCS (versione intermedia 2026.12.28.1)
 
 - **Esito A per il programma, passi del database e dei siti aperti. Lavoro solo documentale, nessuna modifica al prodotto; revisioni non richieste.** Richiesta del PO (28/12): pubblicare subito quello che è in `master`.

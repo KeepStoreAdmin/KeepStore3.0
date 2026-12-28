@@ -709,6 +709,7 @@ Partial Class PageMaster
         _deviceRestoreRenewed = False
 
         LoginAccessAuditRecorder.TryRecordSuccessfulLogin(current, account.LoginId)
+        KeepStoreAccessHistory.Record(current, KeepStoreAccessHistory.EventDevice, companyId, account.LoginId, account.UtentiId)
         Try
             AggiornaDati()
         Catch ex As Exception

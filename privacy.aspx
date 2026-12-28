@@ -33,6 +33,7 @@
                             <li>Dati di registrazione e account (nome, email, indirizzi).</li>
                             <li>Dati di acquisto e fatturazione per evadere ordini e adempimenti fiscali.</li>
                             <li>Dati tecnici di navigazione (log, cookie tecnici, sicurezza).</li>
+                            <li>Per iscrizioni, accessi all’account, ordini e preventivi: data, ora, indirizzo IP e porta di connessione.</li>
                         </ul>
 
                         <h5 class="mt-4 mb-2">Finalità e basi giuridiche</h5>
@@ -98,6 +99,7 @@
 
                         <h5 class="mt-4 mb-2">Conservazione</h5>
                         <p class="text-main-2">I dati sono conservati per il tempo necessario alle finalità e agli obblighi di legge.</p>
+                        <p class="text-main-2 mt-2">Lo storico di iscrizioni, accessi e ordini con l’indirizzo IP serve alla sicurezza degli account, a prevenire le frodi e a difendere un diritto. Si cancella dopo 12 mesi, salvo le informazioni necessarie a una segnalazione o a un procedimento in corso. L’indirizzo IP dell’ultimo accesso resta nei dati dell’account finché l’account esiste. Può essere comunicato alle autorità quando la legge lo prevede.</p>
                         <p class="text-main-2 mt-2">La persistenza tecnica del carrello anonimo è limitata a 30 giorni dall’ultima attività effettiva sul carrello, salvo precedente svuotamento o trasferimento all’account.</p>
 
                         <h5 class="mt-4 mb-2">Diritti</h5>
