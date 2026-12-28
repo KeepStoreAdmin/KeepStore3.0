@@ -4,6 +4,10 @@ Task `SITE-CONTROL-PANEL-3A`, richiesta del PO del 27/12/2026; corretta il 28/12
 
 **Che cosa è cambiato il 28/12:** il cambio di listino in blocco esce dal piano; corretti i numeri delle aziende e la frase sugli IP degli ordini; aggiunta la password provvisoria; avvisi spenti all'inizio anche nella bozza; ogni negozio coi suoi numeri.
 
+> **28/12/2026, decisione del PO, PREVALENTE sul resto di questo documento.** Alla proposta di togliere alcune funzioni ha risposto: «mi occorrono, si devono fare. […] Tutte queste funzioni non devono sparire o essere accantonate […] vai avanti nel creare schermata e codice». Sono quindi **tutte autorizzate e da costruire**: storico degli accessi con gli IP, «Accessi al sito», password provvisoria, elenco delle aziende, **cambio di listino in blocco** ed e-mail di avviso. Dove sotto si legge «proposta», «non si costruisce ora» o «resta fuori», vale questa riga; le cautele e i numeri restano validi.
+>
+> Difetti trovati lo stesso giorno, letti nel codice, da correggere nel pannello: chi aspetta l'approvazione da più di 60 giorni non compare; per approvare serve anche il permesso di cambiare il pannello; «Ha il sito» sta su ogni pagina ma vale solo per il gestionale; l'avviso sui file dei cataloghi non si chiude mai; «Accesso Utenti Web» si può ancora salvare. Disposizione nuova: Da fare, Vendita, Aspetto (con le scelte di «Catalogo»), E-mail, senza togliere funzioni.
+
 ## 1. Catalogo: disponibilità sul sito (fatta il 28/12/2026)
 
 ![Bozza della pagina Catalogo, dati d'esempio](site-control-panel-3a-catalogo.png)

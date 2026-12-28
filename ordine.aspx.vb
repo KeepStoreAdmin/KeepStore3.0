@@ -294,6 +294,8 @@ Private Sub StartCardPayFirst(ByVal identity As OrderStorefrontIdentity, ByVal c
         ReturnToCartWithReviewMessage("Pagamento con carta non disponibile in questo momento. Non e stato creato nessun ordine: riprova piu tardi o scegli un altro metodo.")
         Return
     End If
+    ' SITE-ACCESS-HISTORY-1A: qui il cliente c'e; l'ordine lo creera la risposta della banca.
+    KeepStoreAccessHistory.Record(HttpContext.Current, KeepStoreAccessHistory.EventCardStart, identity.CompanyId, identity.LoginId, identity.UtentiId)
     Me.SafeRedirect("/bancasella.aspx?pf=" & HttpUtility.UrlEncode(attempt.Key))
 End Sub
 
@@ -1557,6 +1559,10 @@ CheckoutFailureRecoveryService.TracePhase(
                 trns = Nothing
                 CheckoutFailureRecoveryService.TracePhase(
                     HttpContext.Current, checkoutRequestId, "17-commit", "completed")
+                ' SITE-ACCESS-HISTORY-1A: ordine gia confermato; un errore qui non lo tocca.
+                KeepStoreAccessHistory.RecordOn(conn, HttpContext.Current,
+                    If(TipoDoc = KeepStoreGoogleCustomerReviews.OrderDocumentType, KeepStoreAccessHistory.EventOrder, KeepStoreAccessHistory.EventQuote),
+                    orderIdentity.CompanyId, CInt(LoginId), orderIdentity.UtentiId, id)
 
                 If Not payFirst AndAlso lblOrderReceiptStatus IsNot Nothing Then
                     lblOrderReceiptStatus.Text = "Ordine ricevuto"
