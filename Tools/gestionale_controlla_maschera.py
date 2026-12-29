@@ -25,6 +25,11 @@ TRATTO_CARATTERI = {11.0, 12.0, 15.0, 22.0}
 TRATTO_TINTA = ("TastoCarta", "IntestazioneCarta", "BarraPulsantiCarta", "BarraStatoCarta", "RicercaCarta", "SegmentiCarta", "TargaCarta", "TestoGuidaCarta", "SchedaAiutoCampo")
 
 
+def senza_commenti(codice):
+    """Un commento non e una prova: si guardano solo le righe di codice."""
+    return "\n".join(r for r in codice.splitlines() if not r.lstrip().startswith("'"))
+
+
 class Maschera:
     def __init__(self, designer):
         self.file, self.nome = designer, re.sub(r"\.designer$", "", designer.stem, flags=re.I)
@@ -38,8 +43,7 @@ class Maschera:
             self.padre[c] = p
         vb = designer.with_name(self.nome + ".vb")
         codice = vb.read_text("utf-8-sig", errors="replace") if vb.exists() else ""
-        # Un commento non e una prova: si guardano solo le righe di codice
-        self.codice = "\n".join(r for r in codice.splitlines() if not r.lstrip().startswith("'"))
+        self.codice = senza_commenti(codice)
 
     def di(self, tipo):
         return [c for c, t in self.tipi.items() if t.split(".")[-1] == tipo]
@@ -109,7 +113,7 @@ def controlla(m, regola, tutti_i_codici):
     guida_comune = re.search(r"New GuidaFinestra\(Me, ", m.codice) and re.search(r"Class GuidaFinestra\b.*New AiutoCampi\(.*\.GestisciTasto\(", tutti_i_codici, re.S)
     if regola.get("aiuti_in"):  # un pannello di un'altra finestra, nella stessa cartella: le «i» le collega lei
         ospite = m.file.with_name(regola["aiuti_in"] + ".vb")
-        testo = ospite.read_text("cp1252", errors="replace") if ospite.exists() else ""
+        testo = senza_commenti(ospite.read_text("cp1252", errors="replace")) if ospite.exists() else ""
         guida_comune = guida_comune or re.search(r"New AiutoCampi\(Me, ", testo) and ".GestisciTasto(" in testo
     if any(m.testo(i, "Serve") for i in marche) and not guida_comune and not re.search(r"New AiutoCampi\(.*\.GestisciTasto\(", m.codice, re.S):
         no("aiuto", "le «i» non sono collegate (AiutoCampi alla fine del Load e GestisciTasto nel KeyDown)")
@@ -169,7 +173,9 @@ def tratto(m, regola):
                 rgb = re.findall(r"CType\((\d+), Byte\)", v) or re.findall(r"FromArgb\((\d+), (\d+), (\d+)\)", v)
                 rgb = list(rgb[0]) if rgb and isinstance(rgb[0], tuple) else rgb
                 esa = "".join(f"{int(x):02X}" for x in rgb[-3:]) if len(rgb) >= 3 else ""
-                if (esa and esa not in TRATTO_COLORI) or v.endswith((".Color.White", ".SystemColors.Control", ".SystemColors.Window")):
+                # I colori scritti per nome: soltanto nero e trasparente fanno parte del modello
+                nome = re.search(r"\b(?:Color|SystemColors)\.(?!FromArgb)(\w+)$", v)
+                if (esa and esa not in TRATTO_COLORI) or (nome and nome.group(1) not in ("Black", "Transparent", "Empty")):
                     no("tratto colore", f"{c}.{chiave}: {'#' + esa if esa else v} non e un colore del modello")
     in_basso = [t for t in m.di("TastoCarta") if m.padre.get(t) in m.di("BarraPulsantiCarta")]
     for t in in_basso:
