@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-MESSAGGI-GRAFICA-1A — 29/12/2026 — GESTIONALE (finestra comune dei messaggi: grafica nuova, il lettore di codici non risponde più)
+
+- **Esito A nel sorgente. Livello M; [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM);** `KeepStoreRepo` `master` `adbb9d17cb90431b73d0ae6e3932e9b50a5b8825`, **non rilasciato**, nessuno script. Grafica A scelta dal PO il 28/12/2026, unione confermata il 29/12. Esecutore Opus 5.6.
+- **Fatto:** `frmInformation` rifatta nel Designer: messaggio grande su fondo bianco, segno e colore per tipo, altezza misurata sul testo, scorrimento se non sta nello schermo, barretta del tempo. Vale per tutte le chiamate di `MyMsg` senza toccare altre maschere. S, N e Invio valgono solo se premuti a mano (pausa di 150 ms, ora di battuta del tasto); le frecce spostano davvero il giallo; vale solo la prima risposta (prima un «Sì» premuto mentre scadeva il tempo poteva diventare «No»).
+- **Revisioni eseguite:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5. Accolti: Invio e Spazio prima dei tasti, tasti disposti quando la finestra si vede, una sola chiusura, `Abort` e `Cancel` distinti, icone mai liberate tolte. Scartato il rinvio del lettore: ordine esplicito del PO.
+- **Prove (senza database, tasti veri su scrivania nascosta):** 75 controlli sulla versione unita; la finestra di prima ne sbagliava 10 su 41; 5 mutazioni prese su 5; immagini guardate; controllo dello standard rispettato.
+- **Limiti:** nessun lettore fisico provato; un lettore con pause oltre 150 ms fra i caratteri può ancora rispondere (`Produzione.Chiedi` toglie del tutto la tastiera e resta com'era).
+- **Proposte, NON AVVIATE:** portare qui le 56 finestre standard di Windows; lasciare aperti fino a OK i circa 1.850 errori che oggi si chiudono da soli.
+
 ## GESTIONALE-COLLEGA-SOVRAINCASSO-1A — 29/12/2026 — GESTIONALE («Collega scadenze» rilegge prima di collegare; in «Incassi» vietato l'importo più alto)
 
 - **Esito A nel sorgente. Livello L; [#1184](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1184);** `KeepStoreRepo` `master` `e8eab57368f3e50fe6751ed5372a64e6b6682890` (commit `ae32421` e `e8eab57`), **non rilasciato**, nessuno script. Richiesta del PO del 28/12/2026. Esecutore Fable 5.2.
