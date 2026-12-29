@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-MODELLO-TRATTO-1A — 29/12/2026 — DOCS (modello di grafica «KeepStore Tratto» del gestionale)
+
+- **Esito A per regole, logo e controllo. Livello M; __PR__.** Il PO ha approvato la grafica e il menu B, ha dato il logo nuovo e ha chiesto un nome e regole scritte una volta per tutte: [sezione 8](KEEPSTORE_GESTIONALE_SCHERMATE.md#8-modello-keepstore-tratto-decisione-po-29122026-prevalente), prevalente sulla 7. Esecutore Opus 5.6.
+- **Fatto:** colori, caratteri, misure, logo (`docs/modello-tratto/`), icone, «i», guida, menu, schermi e passi prima della consegna; il controllo automatico verifica anche tinta, colori, caratteri, icone, tasto principale ed Elimina delle schermate dichiarate «tratto».
+- **Revisioni eseguite sulle schermate campione:** ChatGPT GPT-6.3 Astra (xhigh) e revisore Opus 5.5. Accolti: Esc che non svuota la ricerca, colore scelto dall'operatore rispettato, stile Carta e Riposo invariati. Scartato: nascondere da codice le colonne tecniche (le decide il profilo).
+- **Prove delle schermate campione (copia locale, LAB in sola lettura):** 140 controlli senza errori sulle due schermate (32 nuovi su «i», filtri, riga sotto il mouse e guida), 4 errori voluti su 4 presi, le tinte Carta e Riposo identiche a prima, immagini a sette misure, cinque finestre aperte e salvate nel Designer. Controllo automatico: 5 errori voluti su 5 presi, e nessuna mancanza sul `master` attuale.
+- **Limiti:** schermate NON unite in `master` e non rilasciate, in attesa del sì del PO; monitor veri, desktop remoto e ingrandimento di Windows non provati.
+
 ## GESTIONALE-MESSAGGI-GRAFICA-1A — 29/12/2026 — GESTIONALE (finestra comune dei messaggi: grafica nuova, il lettore di codici non risponde più)
 
 - **Esito A nel sorgente. Livello M; [#1185](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1185);** `KeepStoreRepo` `master` `adbb9d17cb90431b73d0ae6e3932e9b50a5b8825`, **non rilasciato**, nessuno script. Grafica A scelta dal PO il 28/12/2026, unione confermata il 29/12. Esecutore Opus 5.6.

@@ -149,6 +149,7 @@ Modello: maschera Canali social, [KeepStoreRepo#1](https://github.com/KeepStoreA
 15. **Ogni maschera nuova ha la sua area nei permessi (28/12/2026, `GESTIONALE-OPERATORI-2A`, PERMANENTE).** Il PO: «stabilire man mano che rifacciamo le schermate, punti/agganci per utilizzarli per la schermata operatori». Chi crea o rifà una maschera la scrive nell'elenco `Aree` di `KeepStore/Forms/Utility/Permessi.vb`, nello stesso commit: in `Principali` se si apre dal menu ed è solo di quell'area, in `Altre` se si apre da un'altra maschera, in `Guardabili` soltanto se con «Solo vedere» non fa cambiare davvero niente. La maschera eredita da `stdForm`, che controlla il permesso all'apertura; un comando che scrive ricontrolla al momento di salvare con `Permessi.PuoLavorare` o `Permessi.Numero`. Se nessuna area va bene si chiede al PO, non se ne inventa una. I nomi e il significato di `PannelloSito.PuoScrivere`, `ClientiFornitori.PuoModificare` e `PuoGestireAccesso` non cambiano.
 
 ## 7. Stile KeepStore delle maschere (decisione PO 14/12/2026)
+**Dal 29/12/2026 ogni schermata nuova o rifatta segue il modello «KeepStore Tratto», [sezione 8](#8-modello-keepstore-tratto-decisione-po-29122026-prevalente): dove le due sezioni dicono cose diverse vince la 8** (colori, caratteri, misure, logo, icone, menu).
 Vale per ogni maschera nuova o restilizzata, sempre con il metodo della sezione 6 (si del PO per maschera). Tavole di riferimento (proposte, standard ed esempi Lista articoli e Modifica documento): tela privata del PO «Stile KeepStore per il gestionale». Il PO vuole uno stile originale e riconoscibile come KeepStore, mai copiato da Microsoft o da Windows 11. Chi usa il gestionale ha spesso piu di 40 anni e porta gli occhiali: niente bianco puro, niente colori accesi, testo scuro, ma senza ingrandimenti (testo a 15-16 px e righe da 38 px scartati: «sembra uno zoom»).
 1. **Identita (stile C+ «Argento KeepStore»).** Argento spazzolato nella barra del titolo e nella barra dei pulsanti; intestazione con anello argentato e K rossa, titolo, sottotitolo e linea rossa sotto; titoli dei riquadri come targhette con due rivetti; triangolo rosso nell'angolo in alto a destra di ogni riquadro e del tasto principale; due barre oblique rosse (dalla K) nell'intestazione e nella barra di stato; tasti in rilievo con icona, senza scorciatoie nuove (i tasti F, Canc e Ctrl/Alt arrivano anche a frmMain, vedi punto 14; la guida con Maiusc+F1, vedi punto 9); barra di stato in basso.
 2. **Colori.** Fondi grigio perla (finestra `#DCDFE3`, riquadri `#E9EBEE`), campi avorio `#F7F7F4`, mai `#FFFFFF`; testo `#15181F`, etichette `#2B303B`, note `#2F3541`, testo tenue al minimo `#343A46` (punto 15); rosso KeepStore tenue `#B5302A`; riga selezionata giallo tenue `#EFD674` con testo nero e barra rossa a sinistra (mai rosso o blu su giallo acceso). I «Colori Maschere» del gestionale (`frmImpostaColori`, tabella `sysvisualizzazione`: `coloreRGB`, `sfondogriglia`, `testogriglia` per azienda) danno solo una sfumatura all'argento e i colori delle righe alternate; rosso e giallo restano fissi. Righe consigliate: `#F8F7F2` e alternate `#EFEDE5`; righe non abilitate `#3F4550` (punto 15).
@@ -199,3 +200,86 @@ Vale per ogni maschera nuova o restilizzata, sempre con il metodo della sezione 
 47. **Ruoli pronti e voci da cambiare: «Permessi» (28/12/2026).** `KeepStoreRepo` `master` `403e749`, `frmOperatoriPermessi`, aperta da «Operatori». (a) **Prima il ruolo, poi le eccezioni:** si parte da Titolare, Banco, Magazzino, Contabilità o Tecnico e si cambia solo la voce che serve. (b) **Tre parole uguali ovunque:** «Nessun accesso», «Solo vedere», «Lavorare»; «Solo vedere» compare solo dove la maschera lo sa fare. (c) **Una colonna «Prima»** mostra il valore di partenza finché non si salva. (d) **Chi c'era resta com'era** finché il Titolare non sceglie un ruolo.
 48. **Una persona che lavora qui non è un cliente: «Operatori» (28/12/2026).** `KeepStoreRepo` `master` `5cfc19b`, `frmOperatori`. (a) **Stesso archivio, schermata a parte:** la tabella resta `utenti`, ma si chiedono solo Cognome, Nome, Telefono, E-mail e l'accesso. (b) **Cognome e Nome in due caselle,** e ovunque si legge «Cognome Nome». (c) **Se le parti sono due si confrontano due parti:** il nome intero uguale non vuol dire che non è cambiato niente. (d) **Un'etichetta va guardata nell'immagine:** `Segoe UI Semibold` 10 vuole circa 10 px in più della parola, altrimenti l'ultima lettera sparisce e il controllo automatico non lo vede.
 49. **La finestra dei messaggi (grafica scelta dal PO il 28/12/2026).** `KeepStoreRepo` `master` `adbb9d1`, `frmInformation`, aperta da `MyMsg`. (a) **Il messaggio è la cosa più grande:** 15,75 semigrassetto nero su bianco, 13,5 oltre sette righe; il tipo si legge una volta sola, nel titolo, e dal segno colorato. (b) **Il giallo è la risposta di Invio,** sempre, anche se un altro tasto ha il cursore. (c) **Un codice letto non risponde:** S, N e Invio valgono solo premuti a mano, e il tempo fra i tasti si misura sull'ora di battuta, non su quella in cui la maschera li elabora. (d) **Dove la conferma muove magazzino o soldi e si lavora col lettore** resta `Produzione.Chiedi`, che toglie del tutto la tastiera. (e) **I colori di un tipo si cambiano nel Designer,** sulla sua etichetta del segno.
+
+## 8. Modello «KeepStore Tratto» (decisione PO 29/12/2026, PREVALENTE)
+Nome del modello di grafica del gestionale, dal doppio tratto obliquo «//» della K. Il PO, 29/12/2026: «Approvo questa grafica, menù B compreso» e «Devi dare un nome a questo modello di grafica e memorizzare tutte le sue impostazioni … così quando devo rifare una schermata, ricordi come devi farla, senza sbagliare e senza che ti correggo sempre.»
+**Vale per ogni schermata nuova o rifatta.** Dove dice una cosa diversa dalla sezione 7 vince questa sezione; tutto il resto della sezione 7 (funzioni, tastiera, permessi, messaggi, «elenco e scheda») resta in vigore. Le schermate già fatte in stile Carta o Riposo restano come sono finché il PO non chiede di rifarle: nel codice sono tinte separate e non cambiano di un pixel. Schermate campione: finestra principale con menu e Dashboard, Lista articoli; **finché il PO non dà il sì all'unione stanno solo nella copia locale `C:\Temp\KeepStoreRepo-Restyling` (ramo `restyling-modello`), non in `master`** (stato nel [registro](KEEPSTORE_TASK_REGISTER.md)). Nel codice: tinta `TintaCarta.Modello` di `StileCarta.vb`, `IconeCarta.vb`, `MenuCarta.vb`.
+
+### 8.1 Colori
+| Uso | Colore |
+|---|---|
+| Fondo della finestra | `#E8E4DA` |
+| Riquadri, testata, menu, barra dei tasti, barra di stato (piatti, senza sfumature) | `#F6F5F0` |
+| Campi, guida, righe della griglia | `#FBFAF6` |
+| Righe alternate | `#F2F0E9` |
+| Titoli delle colonne | `#E4E2DA` |
+| Bordo di tasti, campi e cornice della griglia | `#A9A496` |
+| Bordo dei riquadri e filetti fra i titoli | `#CFCBC0` |
+| Linee della griglia, fra colonne e fra righe | `#C4BFB2` |
+| Testo ed etichette | nero |
+| Note, testo d'aiuto, barra di stato, testo spento | `#2E323A` |
+| Riga scelta, filtro scelto, voce di menu scelta | giallo `#EFD674`; `#F3E6AE` quando si lavora fuori dalla griglia |
+| Riga sotto il mouse | azzurro tenue `#EAF1F8` |
+| Rosso di stato: campo col cursore, barra della riga scelta, bordo sotto il mouse | `#B5302A` |
+| Rosso della firma: K, «//», icone, linea sotto la testata, tasto principale | `#7A232E` (bordeaux del logo); sotto il mouse `#641B25`, testo sopra `#FDFBF7` |
+| Riga disattivata | testo `#B71C1C` e cerchio barrato |
+| Modifica non ancora salvata | fondo `#DCE9F7`, grassetto, segno `#1D4ED8` |
+
+Mai bianco pieno come fondo fisso, mai fondi scuri, mai sfumature. Contrasto almeno 7 a 1 per ogni testo che si legge, 14 a 1 per le righe. Un significato non è mai detto dal solo colore: c'è sempre anche un segno o una parola.
+
+### 8.2 Caratteri
+Solo **Segoe UI**. Testi, campi, griglie, voci di menu e guida **12**; tasti 12 Semibold; titoli dei riquadri **15 Semibold**; titolo della schermata **22 Semibold**; etichette e titoli delle colonne 11 Semibold; note, percorso e barra di stato 11. **Mai sotto 11.** Niente corsivo, niente maiuscolo per intero. Nella guida lo spazio fra le righe è circa 1,5.
+
+### 8.3 Misure (scala 100 %)
+Testata 74; riga di ricerca 54 con casella e filtri da 38; riga della griglia 32; barra dei tasti 52 con tasti da 38; barra di stato 26; guida larga 380; menu largo 216, stretto 60; voci di menu fino a 38; schede della Dashboard 400 x 72; margini 12 ai lati della griglia e 20 nella Dashboard; 8 fra un tasto e l'altro; angoli 5.
+
+### 8.4 Firma e icone
+- **Logo (PO 29/12/2026: «Questo è il nuovo logo che dovrai memorizzare ed utilizzare»):** la **K a due colori**, bordeaux `#7A232E` con la gamba antracite `#22262B`. Il disegno è uno solo, [`docs/modello-tratto/keepstore-logo.svg`](modello-tratto/keepstore-logo.svg); non si ridisegna, non si inclina e non si cambia di colore. Nel programma sta una volta sola, in cima al menu, senza riquadro, col nome «KeepStore» e l'azienda sotto. Le icone (`keepstore.ico` per il programma, `keepstore-finestre.ico` per le finestre, stessa cartella) lo portano su una tessera chiara, perché la gamba scura si veda anche sulla barra scura di Windows. Sostituisce il logo del punto 17e.
+- Il doppio tratto **«//»** sta prima del titolo di ogni schermata e all'inizio della barra di stato, mai altrove.
+- Icone solo da `IconeCarta`: griglia 24 x 24, tratto 1,75, terminali squadrati, diagonali a 45°, tutte `#7A232E`, senza quadratini colorati. Ogni tasto e ogni voce ha l'icona **e** il nome. Un'icona che manca si disegna con la stessa griglia; non si prende dal carattere di Windows né dalle icone vecchie. Queste regole sostituiscono i colori del punto 17f.
+
+### 8.5 La schermata, dall'alto in basso
+1. **Testata:** percorso piccolo, «//», titolo, filo verticale, una frase che dice che cosa fare; a destra **Guida** con «Maiusc F1»; linea rossa sotto.
+2. **Riga di ricerca:** casella con la lente e la «×», filtri rapidi uniti col numero degli elementi, «Scegli colonne». Un solo filtro scelto, in giallo.
+3. **Filtri attivi:** se si filtra dai titoli delle colonne compare una striscia (fra la ricerca e la griglia, `FiltriCarta`) con un'etichetta per filtro in parole («Marca contiene «SAMSUNG»», «Foto: sì»), che si toglie con la «×» senza perdere gli altri filtri né la ricerca, e «Azzera filtri». La ricerca non è un filtro di colonna e non vi compare. Senza filtri la striscia non c'è.
+4. **Griglia:** riga per raggruppare e riga dei filtri sempre presenti; cornice da 1; linee nei due sensi; maniglia «‖» che diventa rossa sotto il mouse; numeri a destra, importi con due decimali; nomi e non codici interni; niente colonne tecniche in vista; titoli mai tagliati.
+5. **Barra dei tasti, sempre in basso:** **un solo tasto pieno**, l'azione principale (Nuovo, oppure Salva in modifica); gli altri chiari; **Elimina staccato a destra**; sotto al nome un aiuto breve quando serve («in Excel», «Spazio»). Il triangolo solo sui tasti che aprono davvero un menu.
+6. **Barra di stato:** quanti elementi, filtro in uso, esito dell'ultima azione, spiegazione del campo in cui si scrive.
+
+Le schermate con molti campi usano «elenco e scheda» (punto 27) e i riquadri con titolo e contorno (punto 28), così ogni area si riconosce.
+
+### 8.6 Le «i» e la guida: obbligatorie
+- **«i» blu** accanto a ogni campo importante, a ricerca e filtri, e nei titoli delle colonne che non si spiegano da soli. I campi ovvi non la hanno, ma vanno dichiarati ovvi nell'elenco del controllo automatico.
+- Il riquadro dice, in frasi semplici: nome, a che cosa serve, come si usa, «Attenzione» solo se serve. Si apre col mouse o con un clic e si chiude con Esc; non riceve il Tab. Esc chiude prima la «i», poi la guida, e solo dopo svuota la ricerca. Una «i» che spiega un gruppo di tasti o un riquadro, e non un campo, si dichiara in `i_senza_campo`. Entrando nel campo la stessa frase compare nella barra di stato.
+- **Maiusc+F1** dentro un campo spiegato apre la sua «i»; negli altri casi, e nella casella di ricerca, apre la guida.
+- **Guida** in ogni schermata, Dashboard compresa: A cosa serve, Come si usa (passi numerati), Colonne o Campi principali, Tasti.
+- Nel codice: `MarcaAiuto` nel Designer, `AiutoCampi` a fine `Load`, `GestisciTasto` per primo nel `KeyDown`; per le colonne `HeaderToolTip` con `StileCarta.LarghezzaTitolo`.
+
+### 8.7 Finestra principale
+- **Menu a sinistra** (menu B): K e azienda, «Cerca una voce» (trova anche i nomi di prima), Dashboard, aree, operatore ed Esci. Un clic su un'area apre il pannello accanto con le voci divise in gruppi; la stella mette la voce nei **Preferiti** di quell'operatore in quell'azienda.
+- Si vede solo ciò che i permessi consentono, nel menu, nella ricerca, nei preferiti e nella Dashboard; il permesso si ricontrolla all'apertura.
+- **Dashboard:** Preferiti e Documenti, con Guida e «i».
+- Barra in fondo coi colori del modello (se l'operatore ha scelto un suo colore in «Colori Maschere» vale il suo): finestre aperte a sinistra, azienda collegata a destra.
+- Nome e posto delle voci non si cambiano senza il sì del PO; «Accesso Utenti Web» resta così.
+
+### 8.8 Schermi
+Si prova sempre su **14, 15,6, 22, 24 e 27 pollici** (misure utili 1280 x 672, 1366 x 720, 1536 x 816, 1920 x 1032, 2560 x 1392) e con la finestra stretta a 1008 x 640. Quando lo spazio manca, nell'ordine: spariscono gli aiuti brevi dei tasti, si stringono i margini, la barra va su due righe; sotto 1120 il menu diventa una striscia di icone con «Mostra il menu». Mai un nome tagliato o abbreviato, mai un tasto fuori vista.
+
+### 8.9 Regole che non si toccano
+- **Nessuna funzione, campo, colonna o tasto si toglie o si accantona:** semplificare vuol dire disporre meglio.
+- Restano ordine del Tab, tasti di sempre, permessi, filtro ricordato, Riattiva, anteprima con lo Spazio solo sulla griglia. Nessuna scorciatoia nuova, niente Ctrl+K, niente che porti via il cursore mentre si scrive.
+- Tutto nel **Designer** (sezione 6, punto 10); nessuna dipendenza nuova; niente `.exe` o `.pdb`.
+- Messaggi: finestra dei messaggi grafica A (punto 49); gli esiti buoni vanno nella barra di stato, senza finestre. Parole semplici; si dice «Assistenza esterna».
+- Stampe col logo del sito (`LogoStampe.DelSito`).
+- Ogni maschera nuova va nella sua area di `Permessi.vb` (sezione 6, punto 15).
+
+### 8.10 Idee approvate e non ancora costruite (da non perdere)
+Si propongono, una per una, quando si rifà la schermata adatta: schede collegate (8b); viste salvate (8c, 11f); stato e riepilogo dei documenti (8f); avvisi dal sito (11b); numeri chiave che filtrano (11c, 17g); controlli mentre si scrive (11d); «Fatto · Annulla» (11e); storico della scheda (11g); assistente (11h); perché un articolo non si vede sul sito, azioni su più righe, giro guidato, avviso se un altro sta modificando, margine dal listino, ultimi elementi aperti (17g).
+
+### 8.11 Prima di consegnare una schermata
+1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione.
+2. Scrivere l'elenco delle funzioni di oggi e ritrovarle tutte alla fine.
+3. In `Tools/gestionale_standard.json` dichiarare la maschera con `"modello": "tratto"`, i campi ovvi (`ovvi`) e le «i» senza campo (`i_senza_campo`).
+4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
+5. Guardare le immagini a tutte le misure di 8.8, con due profili di permesso, e aprire la maschera nel Designer.
+6. Mostrare le immagini al PO; si unisce in `master` solo col suo sì.

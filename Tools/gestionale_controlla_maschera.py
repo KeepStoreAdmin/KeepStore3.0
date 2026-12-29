@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Controllo delle maschere del gestionale contro lo standard (KEEPSTORE_GESTIONALE_SCHERMATE.md, sezione 7, punto 37).
+"""Controllo delle maschere del gestionale contro lo standard (KEEPSTORE_GESTIONALE_SCHERMATE.md, sezione 7, punto 37, e sezione 8 «KeepStore Tratto»).
 
   py -3 -I Tools/gestionale_controlla_maschera.py <cartella KeepStore del gestionale> [nome maschera ...]
 
@@ -16,6 +16,13 @@ CAMPI = ("EditBox", "TextBox", "UIComboBox", "UICheckBox", "CheckBox", "ComboBox
 TIPI = {"elenco", "scheda", "dialogo", "pannello", "domanda"}
 # Sigle d'uso comune ammesse (punto 25d); tutto il resto si scrive intero
 ABBREVIATI = re.compile(r"(?<![\w.])(Cod|Prov|Rag|Soc|Descr|Desc|Tel|Num|Nr|Qta|Q\.t|Ind|Rif|Imp|Tot|Abil|Dest|Mag|Cat|Forn|Cli|Art|Ns|Vs|Pag|Val|Perc)\.(?!\w)|\bmax\b", re.I)
+
+
+# Modello «KeepStore Tratto» (sezione 8): vale per le maschere con "modello": "tratto" in gestionale_standard.json
+TRATTO_COLORI = {"E8E4DA", "F6F5F0", "FBFAF6", "F2F0E9", "E4E2DA", "A9A496", "9C9585", "CFCBC0", "C4BFB2", "2E323A", "EFD674", "F3E6AE", "EAF1F8", "B5302A", "7A232E", "22262B",
+                 "641B25", "FDFBF7", "B71C1C", "DCE9F7", "1D4ED8", "000000"}
+TRATTO_CARATTERI = {11.0, 12.0, 15.0, 22.0}
+TRATTO_TINTA = ("TastoCarta", "IntestazioneCarta", "BarraPulsantiCarta", "BarraStatoCarta", "RicercaCarta", "SegmentiCarta", "TargaCarta", "TestoGuidaCarta", "SchedaAiutoCampo")
 
 
 class Maschera:
@@ -50,7 +57,7 @@ def controlla(m, regola, tutti_i_codici):
     def no(punto, frase):
         if punto not in regola.get("deroghe", {}):
             e.append(f"[{punto}] {frase}")
-    for elenco in ("ovvi", "deroghe"):
+    for elenco in ("ovvi", "deroghe", "i_senza_campo"):
         for voce, motivo in regola.get(elenco, {}).items():
             if len(str(motivo).strip()) < 8:
                 e.append(f"[elenco] {elenco}: «{voce}» senza il motivo")
@@ -93,12 +100,17 @@ def controlla(m, regola, tutti_i_codici):
         fratelli = [c for c, p in m.padre.items() if p == m.padre.get(i)]
         coperti.update([campo.group(1)] if campo else fratelli)
         chiave = m.testo(i, "Chiave")
-        if m.testo(i, "Serve") and not campo:
+        # Una «i» che spiega un gruppo di tasti o un riquadro non ha un campo: si dichiara, col suo motivo
+        if m.testo(i, "Serve") and not campo and i not in regola.get("i_senza_campo", {}):
             no("aiuto", f"{i}: la «i» non dice a quale campo appartiene (Campo)")
         if not m.testo(i, "Serve") and not (chiave and f'Case "{chiave}"' in tutti_i_codici):
             no("aiuto", f"{i}: la «i» non ha il suo testo")
     # Le finestre piccole possono collegarle con GuidaFinestra, che crea AiutoCampi e gestisce i tasti per tutte
     guida_comune = re.search(r"New GuidaFinestra\(Me, ", m.codice) and re.search(r"Class GuidaFinestra\b.*New AiutoCampi\(.*\.GestisciTasto\(", tutti_i_codici, re.S)
+    if regola.get("aiuti_in"):  # un pannello di un'altra finestra, nella stessa cartella: le «i» le collega lei
+        ospite = m.file.with_name(regola["aiuti_in"] + ".vb")
+        testo = ospite.read_text("cp1252", errors="replace") if ospite.exists() else ""
+        guida_comune = guida_comune or re.search(r"New AiutoCampi\(Me, ", testo) and ".GestisciTasto(" in testo
     if any(m.testo(i, "Serve") for i in marche) and not guida_comune and not re.search(r"New AiutoCampi\(.*\.GestisciTasto\(", m.codice, re.S):
         no("aiuto", "le «i» non sono collegate (AiutoCampi alla fine del Load e GestisciTasto nel KeyDown)")
     if any(m.testo(i, "Chiave") for i in marche) and "Marca_MouseEnter" not in m.codice and tipo != "pannello":
@@ -135,6 +147,54 @@ def controlla(m, regola, tutti_i_codici):
         no("conteggio", "si conta con RowCount, che conta anche i gruppi: usare RecordCount o StileCarta.Conteggio")
     if re.search(r"New (?:TastoCarta|MarcaAiuto|CorniceCarta|BarraPulsantiCarta|IntestazioneCarta)\b(?!\(\) \{)", m.codice):
         no("designer", "un controllo dello stile e creato nel codice: deve stare nel Designer")
+    return e
+
+
+def tratto(m, regola):
+    """Colori, caratteri, icone e tasti del modello «KeepStore Tratto»."""
+    e = []
+    def no(punto, frase):
+        if punto not in regola.get("deroghe", {}):
+            e.append(f"[{punto}] {frase}")
+    for tipo in TRATTO_TINTA:
+        for c in m.di(tipo):
+            if not m.valore(c, "Tinta").endswith("TintaCarta.Modello"):
+                no("tratto tinta", f"{c}: la tinta non e quella del modello")
+    for c, p in m.prop.items():
+        for chiave, v in p.items():
+            f = re.search(r'Font\("([^"]+)", ([\d.]+)!?', v) if chiave.endswith("Font") else None
+            if f and (not f.group(1) in ("Segoe UI", "Segoe UI Semibold") or float(f.group(2)) not in TRATTO_CARATTERI):
+                no("tratto carattere", f"{c}.{chiave}: {f.group(1)} {f.group(2)} (Segoe UI 11, 12, 15 o 22)")
+            if chiave in ("BackColor", "ForeColor", "ColoreIcona") and m.tipi.get(c, "").startswith(("KeepStore.", "System.Windows.Forms.")):
+                rgb = re.findall(r"CType\((\d+), Byte\)", v) or re.findall(r"FromArgb\((\d+), (\d+), (\d+)\)", v)
+                rgb = list(rgb[0]) if rgb and isinstance(rgb[0], tuple) else rgb
+                esa = "".join(f"{int(x):02X}" for x in rgb[-3:]) if len(rgb) >= 3 else ""
+                if (esa and esa not in TRATTO_COLORI) or v.endswith((".Color.White", ".SystemColors.Control", ".SystemColors.Window")):
+                    no("tratto colore", f"{c}.{chiave}: {'#' + esa if esa else v} non e un colore del modello")
+    in_basso = [t for t in m.di("TastoCarta") if m.padre.get(t) in m.di("BarraPulsantiCarta")]
+    for t in in_basso:
+        if not re.search(r"IconaCarta\.(?!Nessuna)\w+$", m.valore(t, "Icona")):
+            no("tratto icona", f"{t}: manca l'icona del modello")
+        if m.testo(t).startswith("Elimina") and m.valore(t, "ADestra") != "True":
+            no("tratto tasti", f"{t}: Elimina non e staccato a destra")
+        if m.testo(t).startswith("Elimina") and m.valore(t, "Primario") == "True":
+            no("tratto tasti", f"{t}: Elimina non puo essere il tasto pieno")
+    # Due tasti pieni solo se non si vedono mai insieme (Nuovo e Salva): si dichiarano nella deroga
+    if in_basso and sum(m.valore(t, "Primario") == "True" for t in in_basso) != 1:
+        no("tratto tasto pieno", "nella barra in basso ci vuole un solo tasto pieno, l'azione principale")
+    for g in m.di("GuidaCarta"):
+        if not re.search(r"Size\(380, ", m.valore(g, "Size")):
+            no("tratto guida", f"{g}: la guida e larga 380")
+    if regola.get("tipo") not in ("domanda", None):
+        if not m.di("TestoGuidaCarta"):
+            no("tratto guida", "manca la guida")
+        if not m.di("MarcaAiuto"):
+            no("tratto aiuto", "manca la «i» delle informazioni")
+        for t in m.di("IntestazioneCarta"):
+            if not m.testo(t, "Titolo") or not m.testo(t, "Frase"):
+                no("tratto testata", f"{t}: servono titolo e frase")
+    if re.search(r"Segoe MDL2|\.Glifo = ", m.codice):
+        no("tratto icona", "il codice usa le icone di Windows")
     return e
 
 
@@ -177,7 +237,14 @@ def main():
     for m in maschere:
         if scelte and m.nome not in scelte:
             continue
-        e = controlla(m, regole.get(m.nome, {}), codici)
+        regola = regole.get(m.nome, {})
+        e = controlla(m, regola, codici)
+        # Chi usa la tinta del modello deve dichiararlo, e chi lo dichiara deve rispettarlo tutto
+        usa = any(m.valore(c, "Tinta").endswith("TintaCarta.Modello") for c in m.prop)
+        if regola.get("modello") == "tratto":
+            e += tratto(m, regola)
+        elif usa or regola.get("modello"):
+            e.append('[elenco] usa la tinta del modello: dichiarare "modello": "tratto" in gestionale_standard.json')
         errori += len(e)
         print(f"{'OK     ' if not e else 'MANCA  '} {m.nome}: {len(m.di('MarcaAiuto'))} «i»" + (f", {len(e)} mancanze" if e else ""))
         for x in e:
