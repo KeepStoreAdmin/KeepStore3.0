@@ -38,6 +38,7 @@ class Maschera:
         self.prop = {}
         for c, p, v in re.findall(r"^\s*Me\.(\w+)\.([\w.]+) = (.*)$", testo, re.M):
             self.prop.setdefault(c, {})[p] = v.strip()
+        self.finestra = {p: v.strip() for p, v in re.findall(r"^\s*Me\.(BackColor|ForeColor|Font) = (.*)$", testo, re.M)}
         self.padre = {}
         for p, c in re.findall(r"^\s*Me\.(\w+)(?:\.\w+)?\.Controls\.Add\(Me\.(\w+)[,)]", testo, re.M):
             self.padre[c] = p
@@ -164,12 +165,16 @@ def tratto(m, regola):
         for c in m.di(tipo):
             if not m.valore(c, "Tinta").endswith("TintaCarta.Modello"):
                 no("tratto tinta", f"{c}: la tinta non e quella del modello")
-    for c, p in m.prop.items():
+    # Fondo e carattere della maschera stessa: i controlli li ereditano
+    for chiave in ("BackColor", "Font"):
+        if chiave not in m.finestra:
+            no("tratto finestra", f"la maschera non dichiara {chiave} nel Designer")
+    for c, p in [("maschera", m.finestra), *m.prop.items()]:
         for chiave, v in p.items():
             f = re.search(r'Font\("([^"]+)", ([\d.]+)!?', v) if chiave.endswith("Font") else None
             if f and (not f.group(1) in ("Segoe UI", "Segoe UI Semibold") or float(f.group(2)) not in TRATTO_CARATTERI):
                 no("tratto carattere", f"{c}.{chiave}: {f.group(1)} {f.group(2)} (Segoe UI 11, 12, 15 o 22)")
-            if chiave in ("BackColor", "ForeColor", "ColoreIcona") and m.tipi.get(c, "").startswith(("KeepStore.", "System.Windows.Forms.")):
+            if chiave in ("BackColor", "ForeColor", "ColoreIcona") and (c == "maschera" or m.tipi.get(c, "").startswith(("KeepStore.", "System.Windows.Forms."))):
                 rgb = re.findall(r"CType\((\d+), Byte\)", v) or re.findall(r"FromArgb\((\d+), (\d+), (\d+)\)", v)
                 rgb = list(rgb[0]) if rgb and isinstance(rgb[0], tuple) else rgb
                 esa = "".join(f"{int(x):02X}" for x in rgb[-3:]) if len(rgb) >= 3 else ""
