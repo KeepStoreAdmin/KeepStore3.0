@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-DASHBOARD-SEZIONI-1A — 30/12/2026 — GESTIONALE (Dashboard con le sezioni divise)
+
+- **Esito A nel sorgente. Livello S; [#1192](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1192);** `KeepStoreRepo` `master` `46960d2`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
+- **Fatto:** Preferiti e Documenti in due riquadri; voci, permessi, tasti e guida invariati. Entra in `master` anche `SezioneCarta`, fatta dal lavoro Operatori.
+- **Revisioni:** ChatGPT Astra high e Opus 5.5 high. Accolto: la prova pretendeva due file di schede con la guida aperta (sono quattro) e si giustificava da sola sui permessi; margini e altezze distinti. Scartato: scala DPI (il programma non la dichiara).
+- **Prove:** 436 controlli verdi, cinque mutazioni scoperte, Designer aperto, controllo dello standard. L'AutoSize dei pannelli interni restava indietro: ora l'altezza si calcola.
+- **Limiti:** nessuna prova su monitor veri o con lo zoom di Windows. Aperto: nome «ShortCut Documenti», in attesa del PO.
+
 ## GESTIONALE-TRATTO-INTUITIVA-1A — 30/12/2026 — DOCS (si capisce al primo sguardo)
 
 - **Esito A; [#1191](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1191).** Il PO, scrivendo del Marketplace, ha chiesto di portare nel manuale le regole di intuitività per tutte le schermate. Solo documenti: revisioni non richieste.

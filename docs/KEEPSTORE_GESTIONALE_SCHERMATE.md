@@ -254,7 +254,7 @@ Mai bianco pieno come fondo fisso, mai fondi scuri, mai sfumature. Contrasto alm
 Solo **Segoe UI**. Testi, campi, griglie, voci di menu e guida **12**; tasti 12 Semibold; titoli dei riquadri **15 Semibold**; titolo della schermata **22 Semibold**; etichette e titoli delle colonne 11 Semibold; note, percorso e barra di stato 11. **Mai sotto 11.** Niente corsivo, niente maiuscolo per intero. Nella guida lo spazio fra le righe è circa 1,5.
 
 ### 8.3 Misure (scala 100 %)
-Testata 74; riga di ricerca 54 con casella e filtri da 38; riga della griglia 32; **barra dei tasti in basso 60 con tasti da 46** (PO 30/12/2026: «più alti di un 20%»; prima 52 e 38), icona 24 e carattere 12 invariati; barra di stato 26; guida larga 380; menu largo 216, stretto 60; voci di menu fino a 38; schede della Dashboard 400 x 72; margini 12 ai lati della griglia e 20 nella Dashboard; 8 fra un tasto e l'altro; angoli 5.
+Testata 74; riga di ricerca 54 con casella e filtri da 38; riga della griglia 32; **barra dei tasti in basso 60 con tasti da 46** (PO 30/12/2026: «più alti di un 20%»; prima 52 e 38), icona 24 e carattere 12 invariati; barra di stato 26; guida larga 380; menu largo 216, stretto 60; voci di menu fino a 38; schede della Dashboard 400 x 72; margini 12 ai lati della griglia e della Dashboard; 8 fra un tasto e l'altro; angoli 5.
 
 ### 8.4 Firma e icone
 - **Logo definitivo (PO 30/12/2026: «Ecco il nuovo logo definitivo … Questo logo lo userai ovunque e anche il colore del nero e rosso, rispetterai ovunque»):** logo bicolore, **bordeaux `#762C42` e nero grafite `#17171A`**. Tutto il progetto è in [`docs/modello-tratto/logo/`](modello-tratto/logo/Indicazioni-d-uso.txt) (vettoriali, immagini, icone, stampa); sostituisce ogni logo di prima. Si usano quei file così come sono: non si ridisegna, non si inclina, non si cambia di colore. Quale usare:
@@ -288,7 +288,7 @@ Sono un aiuto in più, mai il rimedio a una schermata poco chiara (8.0).
 ### 8.7 Finestra principale
 - **Menu a sinistra** (menu B): logo e azienda, «Cerca una voce» (trova anche i nomi di prima), Dashboard, aree, operatore ed Esci. Un clic su un'area apre il pannello accanto con le voci divise in gruppi; la stella mette la voce nei **Preferiti** di quell'operatore in quell'azienda.
 - Si vede solo ciò che i permessi consentono, nel menu, nella ricerca, nei preferiti e nella Dashboard; il permesso si ricontrolla all'apertura.
-- **Dashboard:** Preferiti e Documenti, con Guida e «i».
+- **Dashboard:** Preferiti e Documenti, ognuno nel suo riquadro (8.8 quater), con Guida e «i»; le quattro schede dei documenti in fila dai 1920 punti in su, altrimenti due e due.
 - Barra in fondo coi colori del modello (se l'operatore ha scelto un suo colore in «Colori Maschere» vale il suo): finestre aperte a sinistra, azienda collegata a destra.
 - Nome e posto delle voci non si cambiano senza il sì del PO; «Accesso Utenti Web» resta così.
 
@@ -331,7 +331,7 @@ Il PO: «Delimitare meglio le sezioni, graficamente, altrimenti non si riesce a 
 - **Il nome dice che cosa contiene** («Ingresso nel programma», «Dove lavora»), non «Dati» o «Altro». Un riquadro, un argomento: più di 8 campi si dividono.
 - **Elenchi:** testata, riga di ricerca, griglia nella sua cornice e barra dei tasti sono già aree distinte; se accanto alla griglia c'è una scheda, la scheda è un riquadro. I filtri di un elenco fuori dalla casella di ricerca si dichiarano in `filtri`, col motivo, in `gestionale_standard.json`.
 - **Prova dell'occhio:** guardando l'immagine rimpicciolita a un quarto si devono contare le sezioni senza leggere.
-- **Nel codice** un solo controllo per tutte, `SezioneCarta` in `StileCarta.vb` (Titolo, Icona, Tinta): lo crea la prima schermata che lo usa, Operatori; le altre lo prendono da lì e non ne fanno un secondo. Questa sezione sostituisce i colori del punto 28 per le schermate «Tratto».
+- **Nel codice** un solo controllo per tutte, `SezioneCarta` in `StileCarta.vb` (Titolo, Icona, Tinta), in `master` da `46960d2`: si usa quello e non se ne fa un secondo. Esempio con schede: `Cruscotto`. Se un riquadro deve seguire il suo contenuto, l'altezza si calcola con `GetPreferredSize` (come in `Cruscotto.AdattaSezioni`), non con l'AutoSize dei pannelli interni, che resta indietro (misurato). Questa sezione sostituisce i colori del punto 28 per le schermate «Tratto».
 
 ### 8.9 Regole che non si toccano
 - **Nessuna funzione, campo, colonna o tasto si toglie o si accantona:** semplificare vuol dire disporre meglio.
