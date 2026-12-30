@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-OFFERTE-SALVA-1A — 30/12/2026 — GESTIONALE (la modifica di un'offerta toglie le righe vecchie)
+
+- **Esito A nel sorgente. Livello L; [#1199](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1199);** `KeepStoreRepo` `master` `93d90c9`, solo `frmOfferta2.vb`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
+- **Fatto:** ogni modifica lasciava le righe vecchie, perché la cancellazione nominava una tabella che non esiste (`offertadettaglio`) e l'errore era ignorato. Una riga non scritta dava comunque «salvata». Ora l'offerta si salva intera o resta com'era, e il messaggio dice perché.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolto: numero nuovo tenuto solo dopo la conferma, altrimenti riprovando nasceva una seconda offerta; esito della conferma controllato.
+- **Prove:** maschera vera sul LAB, 10 controlli su 18 rossi prima, tutti verdi dopo; tre mutazioni scoperte; LAB rimesso identico.
+- **Limiti:** connessione persa proprio alla conferma: solo letta nel codice, non provata.
+
 ## CART-FREE-SHIPPING-LIST-EXACT-1A — 30/12/2026 — SITO (carrello: spedizione gratis col listino esatto)
 
 - **Esito A nel sorgente. Livello L; [#1195](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1195);** un file da pubblicare, `App_Code/CartAuthoritativeReadModel.vb`. Esecutore Opus 5.6.
