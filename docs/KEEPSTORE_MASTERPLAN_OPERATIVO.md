@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PANNELLO-TRATTO-2A — 30/12/2026 — GESTIONALE (Pannello del sito nel modello Tratto)
+
+- **Esito A nel sorgente. Livello L; [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM);** `KeepStoreRepo` `master` `5b196af`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
+- **Fatto:** pagine Da fare, Vendita, Aspetto, E-mail; si approvano più clienti insieme col listino di ognuno; «Rifiuta» spegne la scheda solo senza documenti; password della posta in una pagina sua.
+- **Revisioni:** ChatGPT Astra e Opus 5.5, eseguite, otto punti bloccanti tutti accolti: permessi delle finestre unite, scheda occupata non leggibile, inviti legati al loro negozio, esito della password detto solo se si sa.
+- **Prove:** maschere vere sul LAB, 202 controlli verdi ripetuti dopo il riallineamento ai listini, otto mutazioni scoperte, 16 tabelle rimesse identiche, sei misure di finestra, standard rispettato.
+- **Limiti:** sito e invii solo finti nelle prove; Designer di Visual Studio non aperto; alla misura più piccola alcune pagine si scorrono. Seguono Accessi al sito con password provvisoria, poi Aziende e listini.
+
 ## GESTIONALE-LISTINI-TRATTO-1A — 30/12/2026 — GESTIONALE (Gestione listini: cambio dei prezzi, controllo e storico)
 
 - **Esito A nel sorgente. Livello L; [#1194](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1194);** `KeepStoreRepo` `master` `05c0d0b`, **non rilasciato**, script in attesa. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
