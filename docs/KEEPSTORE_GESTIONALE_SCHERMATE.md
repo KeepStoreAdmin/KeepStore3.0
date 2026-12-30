@@ -277,6 +277,24 @@ Il PO: «tutte le schermate che realizzeremo devono aprirsi e adattarsi nello sp
 - **Restano piccole solo le domande e i messaggi:** una sola scelta da fare, tutta scritta (tipo `domanda` nel controllo automatico). Se ci sono campi da compilare è una schermata. Un caso diverso serve il sì del PO, scritto col motivo nella deroga `tratto spazio`.
 - **Nel codice:** `DisegnaForm(Me)` come prima riga del `Load`, sia per le schermate aperte dal menu sia per quelle aperte con `ShowDialog`; mai `DisegnaForm(Me, True)`, `MaximumSize` o un bordo fisso; `MinimumSize` al massimo 938 x 572, lo spazio che resta nella finestra stretta. Misurato il 30/12/2026 a 1920, 1366 e 1008 di larghezza: occupa tutto lo spazio in entrambi i casi.
 
+### 8.8 ter Campi con spazio e incolonnati (regola del PO, 30/12/2026)
+Il PO, sulla bozza di Operatori: «Considerando che c'è lo spazio, nome, cognome, hai fatto tutti i campi appiccicati, dai un pò di spazio, magari mettili incolonnati.»
+- **Un campo per riga, incolonnati:** nome del campo a sinistra, casella a destra. Le caselle dello stesso riquadro cominciano tutte nello stesso punto e finiscono tutte al bordo interno del riquadro. Sulla stessa riga stanno solo i dati che si leggono insieme («Lavora dal … al …»), con 16 in mezzo.
+- **Misure (scala 100 %):**
+
+| | Schermo normale | 1280 x 672 e finestra stretta |
+|---|---|---|
+| Spazio vuoto fra una riga e l'altra | **22** | **12, mai meno** |
+| Colonna dei nomi | 210 | 170 |
+| Fra il nome e la casella | 16 | 16 |
+| Altezza della casella | 38 | 38 |
+| Margine interno del riquadro | 16 | 16 |
+| Fra due riquadri | 12 | 12 |
+
+- **Lo spazio che c'è si usa:** due riquadri affiancati, caselle che si allargano, note grandi quanto lo spazio libero. Non si stringono i campi in alto lasciando vuoto il resto.
+- **Se i campi non ci stanno comodi** si dividono in schede («Persona», «Accesso e azienda»), senza toglierne nessuno: non si riduce lo spazio sotto 12.
+- Le misure vengono dalla bozza rifatta di Operatori, che il PO deve ancora vedere: se le cambia, si aggiornano qui e nel controllo automatico. Non valgono per le righe delle griglie.
+
 ### 8.9 Regole che non si toccano
 - **Nessuna funzione, campo, colonna o tasto si toglie o si accantona:** semplificare vuol dire disporre meglio.
 - Restano ordine del Tab, tasti di sempre, permessi, filtro ricordato, Riattiva, anteprima con lo Spazio solo sulla griglia. Nessuna scorciatoia nuova, niente Ctrl+K, niente che porti via il cursore mentre si scrive.
@@ -289,10 +307,10 @@ Il PO: «tutte le schermate che realizzeremo devono aprirsi e adattarsi nello sp
 Si propongono, una per una, quando si rifà la schermata adatta: schede collegate (8b); viste salvate (8c, 11f); stato e riepilogo dei documenti (8f); avvisi dal sito (11b); numeri chiave che filtrano (11c, 17g); controlli mentre si scrive (11d); «Fatto · Annulla» (11e); storico della scheda (11g); assistente (11h); perché un articolo non si vede sul sito, azioni su più righe, giro guidato, avviso se un altro sta modificando, margine dal listino, ultimi elementi aperti (17g).
 
 ### 8.11 Prima di consegnare una schermata
-1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione. **La bozza si disegna già a tutto spazio (8.8 bis).**
+1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione. **La bozza si disegna già a tutto spazio (8.8 bis), coi campi incolonnati e distanziati (8.8 ter) e i tasti in basso da 46 (8.3).**
 2. Scrivere l'elenco delle funzioni di oggi e ritrovarle tutte alla fine.
 3. In `Tools/gestionale_standard.json` dichiarare la maschera con `"modello": "tratto"`, i campi ovvi (`ovvi`) e le «i» senza campo (`i_senza_campo`).
-4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla apertura a tutto spazio, tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
+4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla apertura a tutto spazio, spazio e allineamento dei campi, altezza dei tasti in basso, tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
 5. Guardare le immagini a tutte le misure di 8.8, con due profili di permesso, e aprire la maschera nel Designer.
 6. Mostrare le immagini al PO; si unisce in `master` solo col suo sì.
 
@@ -304,6 +322,6 @@ La grafica è stabilita qui una volta per tutte; **ogni schermata si rifà in un
 4. **Intelligenza artificiale solo se è gratis**, senza canoni né consumi a pagamento, e senza mandare fuori dati di clienti o dell'azienda.
 5. **Più depositi:** oggi se ne gestisce uno solo; nelle schermate che mostrano quantità si lascia il posto al deposito, secondo il progetto «KeepStore 3.0».
 
-La schermata nuova, e ogni scheda o inserimento che ne parte, **si apre a tutto lo spazio fra il menu e il bordo, mai in miniatura** (8.8 bis).
+La schermata nuova, e ogni scheda o inserimento che ne parte, **si apre a tutto lo spazio fra il menu e il bordo, mai in miniatura** (8.8 bis), **coi campi incolonnati e distanziati** (8.8 ter).
 
 Poi bozza, sì del PO, lavoro e consegna secondo 8.11.

@@ -155,6 +155,39 @@ def controlla(m, regola, tutti_i_codici):
     return e
 
 
+def campi_vicini(m):
+    """Coppie di campi troppo vicini o fuori colonna (sezione 8.8 ter), dalle posizioni scritte nel Designer.
+
+    Si confrontano solo i campi dello stesso contenitore; un campo da solo nella sua cornice vale con la misura della cornice.
+    Spunte e pulsanti di scelta restano fuori: un gruppo di spunte sta giustamente piu stretto."""
+    def e_campo(c):
+        return m.tipi.get(c, "").split(".")[-1] in CAMPI and not re.search(r"Check|Radio", m.tipi[c])
+    def posto(c):
+        p, d = (re.search(r"\((-?\d+), (-?\d+)\)", m.valore(c, k)) for k in ("Location", "Size"))
+        return tuple(int(x) for x in p.groups() + d.groups()) if p and d else None
+    gruppi = {}
+    for c in filter(e_campo, m.tipi):
+        p = m.padre.get(c)
+        if p in m.di("RicercaCarta"):
+            continue
+        if p in m.di("CorniceCarta") and sum(q == p for q in m.padre.values()) == 1:
+            c, p = p, m.padre.get(p)
+        if posto(c):
+            gruppi.setdefault(p, []).append((c, *posto(c)))
+    for campi in gruppi.values():
+        for i, (a, ax, ay, al, ah) in enumerate(campi):
+            for b, bx, by, bl, bh in campi[i + 1:]:
+                sopra, accanto = min(ax + al, bx + bl) - max(ax, bx), min(ay + ah, by + bh) - max(ay, by)
+                if sopra > 0 and accanto > 0:
+                    continue  # stesso posto: si vedono uno alla volta
+                if sopra > 0 and -accanto < 12:
+                    yield f"{a} e {b}: {-accanto} di spazio fra le righe, ne servono almeno 12"
+                elif accanto > 0 and -sopra < 16:
+                    yield f"{a} e {b}: {-sopra} di spazio sulla stessa riga, ne servono almeno 16"
+                if sopra > 0 and 0 < abs(ax - bx) < 24:
+                    yield f"{a} e {b}: non incolonnati, cominciano a {ax} e {bx}"
+
+
 def tratto(m, regola):
     """Colori, caratteri, icone e tasti del modello «KeepStore Tratto»."""
     e = []
@@ -179,6 +212,8 @@ def tratto(m, regola):
         minima = re.search(r"Size\((\d+), (\d+)\)", m.finestra.get("MinimumSize", ""))
         if minima and (int(minima.group(1)) > 938 or int(minima.group(2)) > 572):
             no("tratto spazio", f"MinimumSize {minima.group(1)} x {minima.group(2)}: nella finestra stretta ci sono 938 x 572")
+    for frase in campi_vicini(m):
+        no("tratto campi", frase)
     # Fondo e carattere della maschera stessa: i controlli li ereditano
     for chiave in ("BackColor", "Font"):
         if chiave not in m.finestra:

@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-TRATTO-CAMPI-1A — 30/12/2026 — DOCS (campi incolonnati e distanziati)
+
+- **Esito A; [#1190](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1190).** Richiesta del PO sulla bozza di Operatori: «hai fatto tutti i campi appiccicati, dai un pò di spazio, magari mettili incolonnati». Solo documenti e strumenti: revisioni non richieste.
+- **Fatto:** sezione 8.8 ter del manuale delle schermate, richiami in 8.11 e 8.12; il controllo automatico segnala campi con meno di 12 fra le righe, meno di 16 sulla stessa riga o fuori colonna.
+- **Prove:** nessun falso allarme sul `master`; 4 disposizioni sbagliate su 4 segnalate, 2 giuste su 2 accettate.
+- **Limiti:** misure dalla bozza di Operatori, da confermare col PO. Il controllo legge le posizioni del Designer: ciò che il codice sposta mentre il programma gira si guarda nelle immagini.
+
 ## GESTIONALE-TRATTO-TUTTO-SPAZIO-1A — 30/12/2026 — DOCS (ogni schermata si apre a tutto spazio)
 
 - **Esito A; [#1189](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1189).** Regola del PO: «tutte le schermate che realizzeremo devono aprirsi e adattarsi nello spazio intero fra il menù e il bordo … e non in miniatura». Solo documenti e strumenti: revisioni non richieste.
