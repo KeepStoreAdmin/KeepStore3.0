@@ -6,4 +6,4 @@ Database?Taikun/Migrations/20261113_ORDER_CHAIN_UNIVERSAL_1A_rollback.sql whites
 Tools/hooks/pre-push text eol=lf
 
 # Il progetto del logo KeepStore (docs/modello-tratto/logo) resta identico byte per byte ai file ufficiali.
-docs/modello-tratto/logo/** binary
+docs/modello-tratto/logo/** -text -whitespace
