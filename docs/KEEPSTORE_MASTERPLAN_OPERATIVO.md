@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## CART-FREE-SHIPPING-LIST-EXACT-1A — 30/12/2026 — SITO (carrello: spedizione gratis col listino esatto)
+
+- **Esito A nel sorgente. Livello L; [#NNNN](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NNNN);** un file da pubblicare, `App_Code/CartAuthoritativeReadModel.vb`. Esecutore Opus 5.6.
+- **Fatto:** il carrello cercava «1;» come testo, quindi un articolo gratis solo per il listino 11 lo era anche per il listino 1. Ora confronta numeri interi, come scheda prodotto ed esportazioni.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolto: pezzi separati, spazi tolti, segni e pezzi non validi ignorati.
+- **Prove:** `Test-CartFreeShippingListino` rosso prima (6 su 19), verde dopo, tre mutazioni scoperte; test correlati senza fallimenti nuovi; sul LAB 49 elenchi e 11 listini, zero differenze.
+- **Limiti:** nessuna prova nel browser. Senza data di fine il carrello dà ancora la spedizione gratis, la scheda prodotto no (20 articoli): decide il PO.
+
 ## GESTIONALE-LISTINI-TRATTO-1A — 30/12/2026 — GESTIONALE (Gestione listini: cambio dei prezzi, controllo e storico)
 
 - **Esito A nel sorgente. Livello L; [#1194](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1194);** `KeepStoreRepo` `master` `05c0d0b`, **non rilasciato**, script in attesa. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.

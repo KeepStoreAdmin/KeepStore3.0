@@ -179,9 +179,7 @@ Public NotInheritable Class CartAuthoritativeReadModel
     Private Function IsFreeShipping(ByVal row As DataRow) As Boolean
         Dim configuredLists As String = Convert.ToString(ReadColumn(row, "SpedizioneGratis_Listini"))
         If configuredLists.Length = 0 OrElse _owner Is Nothing OrElse _owner.Listino <= 0 Then Return False
-
-        Dim listToken As String = _owner.Listino.ToString(CultureInfo.InvariantCulture) & ";"
-        If configuredLists.IndexOf(listToken, StringComparison.Ordinal) < 0 Then Return False
+        If Not ContainsExactListino(configuredLists, _owner.Listino) Then Return False
 
         Dim startDate As DateTime
         If Not TryReadDate(ReadColumn(row, "SpedizioneGratis_Data_Inizio"), startDate) OrElse startDate.Date > DateTime.Today Then
@@ -193,6 +191,15 @@ Public NotInheritable Class CartAuthoritativeReadModel
 
         Dim endDate As DateTime
         Return TryReadDate(endValue, endDate) AndAlso endDate.Date >= DateTime.Today
+    End Function
+
+    ' Numeri interi separati da ";": cercare il testo "1;" troverebbe il listino 1 anche dentro "11;".
+    Private Shared Function ContainsExactListino(ByVal configuredLists As String, ByVal listino As Integer) As Boolean
+        For Each token As String In configuredLists.Split(";"c)
+            Dim value As Integer
+            If Integer.TryParse(token.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, value) AndAlso value = listino Then Return True
+        Next
+        Return False
     End Function
 
     Private Function SumLineAmount(ByVal amountColumn As String, ByVal unitPriceColumn As String) As Decimal
