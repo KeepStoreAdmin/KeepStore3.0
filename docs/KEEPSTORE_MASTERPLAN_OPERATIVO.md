@@ -2,10 +2,10 @@
 
 ## SITO-AGENTI-CALCOLO-1A — 30/12/2026 — DATABASE (compenso dell'agente negli ordini del sito)
 
-- **Esito A nel sorgente. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193);** nessun file del sito, script in attesa. Esecutore Opus 5.6.
+- **Esito B: mancano prove. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193);** nessun file del sito, script in attesa. Esecutore Opus 5.6.
 - **Fatto:** `Carrello_Documento` chiede ogni riga a `ProvvigioneAgente`; prima copiava su tutte la percentuale del cliente. Senza agente la regola non viene chiamata; senza percentuale l'ordine si salva a zero.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh. Accolto: il ritorno indietro dei compensi si ferma se l'ordine del sito usa la regola; routine ricreata col suo modo SQL e i suoi caratteri; firma e proprietario controllati; articolo mancante escluso. Scartato: annullamento da aggiungere (c'è, `ordine.aspx.vb`), due precedenze insieme (la maschera lo impedisce, zero casi).
-- **Prove:** dieci ordini finti annullati, vecchia e nuova routine: percentuali attese, righe, totali e giacenze uguali; script completi provati, andata e ritorno, su copie con un altro nome.
+- **Prove:** dieci ordini finti annullati, vecchia e nuova routine: percentuali attese, righe, totali e giacenze uguali; script completi provati, andata e ritorno, su copie con un altro nome, prima dell'ultima correzione (lo script riparte anche se interrotto a metà, osservazione sulla PR), **ancora da provare**.
 - **Limiti:** la matrice generale degli ordini non è partita (vuole il carrello del LAB vuoto); attesa sui blocchi col gestionale che salva percentuali non provata.
 
 ## GESTIONALE-AGENTI-CALCOLO-1A — 30/12/2026 — GESTIONALE (compenso dell'agente, mai zero in silenzio)
