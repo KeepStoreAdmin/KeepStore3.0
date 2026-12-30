@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-TRATTO-LOGO-TASTI-4A — 30/12/2026 — DOCS (modello «KeepStore Tratto»: logo definitivo e tasti più alti)
+
+- **Esito A per regole, logo e controllo. Livello S; [#1187](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1187).** Richiesta del PO del 30/12/2026: tasti in basso più alti di un quinto, logo bicolore definitivo e suoi colori ovunque, ogni schermata rifatta in un suo thread. Esecutore Opus 5.6.
+- **Fatto:** sezione 8 con bordeaux `#762C42`, nero `#17171A`, tasti 46 e barra 60, uso del logo e metodo 8.12; progetto del logo in `docs/modello-tratto/logo/` (senza lo zip, che ripete gli stessi file); il controllo automatico rifiuta altezze e colori di prima. Il rosso vivo resta solo alle righe disattivate e ai segnali.
+- **Revisioni:** ChatGPT GPT-6.3 Astra (high) e revisore Opus 5.5 eseguite. Accolti: colore d'accento per tinta, selezione e barra della riga corrente, icona da provare (difetto confermato: `ToBitmap` sbagliato coi quadri PNG, icona rifatta coi quadri BMP). Scartati: prove a DPI diversi (il programma non le gestisce), Esci a 46 (è una voce del menu).
+- **Prove delle schermate campione (copia locale, LAB in sola lettura):** 169 controlli senza errori (29 nuovi, visti rossi prima), 5 errori voluti su 5 presi, logo confrontato coi file ufficiali, tinte Carta e Riposo identiche, immagini a sette misure, sei schermate aperte e salvate nel Designer.
+- **Limiti:** schermate non unite in `master`, in attesa del sì del PO; monitor veri, desktop remoto e ingrandimento di Windows non provati.
+
 ## GESTIONALE-MODELLO-TRATTO-1A — 29/12/2026 — DOCS (modello di grafica «KeepStore Tratto» del gestionale)
 
 - **Esito A per regole, logo e controllo. Livello M; [#1186](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1186).** Il PO ha approvato la grafica e il menu B, ha dato il logo nuovo e ha chiesto un nome e regole scritte una volta per tutte: [sezione 8](KEEPSTORE_GESTIONALE_SCHERMATE.md#8-modello-keepstore-tratto-decisione-po-29122026-prevalente), prevalente sulla 7. Esecutore Opus 5.6.

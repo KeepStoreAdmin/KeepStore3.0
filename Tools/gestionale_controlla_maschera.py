@@ -19,8 +19,8 @@ ABBREVIATI = re.compile(r"(?<![\w.])(Cod|Prov|Rag|Soc|Descr|Desc|Tel|Num|Nr|Qta|
 
 
 # Modello «KeepStore Tratto» (sezione 8): vale per le maschere con "modello": "tratto" in gestionale_standard.json
-TRATTO_COLORI = {"E8E4DA", "F6F5F0", "FBFAF6", "F2F0E9", "E4E2DA", "A9A496", "9C9585", "CFCBC0", "C4BFB2", "2E323A", "EFD674", "F3E6AE", "EAF1F8", "B5302A", "7A232E", "22262B",
-                 "641B25", "FDFBF7", "B71C1C", "DCE9F7", "1D4ED8", "000000"}
+TRATTO_COLORI = {"E8E4DA", "F6F5F0", "FBFAF6", "F2F0E9", "E4E2DA", "A9A496", "9C9585", "CFCBC0", "C4BFB2", "2E323A", "EFD674", "F3E6AE", "EAF1F8", "762C42",
+                 "5F2235", "FDFBF7", "B71C1C", "DCE9F7", "1D4ED8", "17171A"}
 TRATTO_CARATTERI = {11.0, 12.0, 15.0, 22.0}
 TRATTO_TINTA = ("TastoCarta", "IntestazioneCarta", "BarraPulsantiCarta", "BarraStatoCarta", "RicercaCarta", "SegmentiCarta", "TargaCarta", "TestoGuidaCarta", "SchedaAiutoCampo")
 
@@ -178,11 +178,16 @@ def tratto(m, regola):
                 rgb = re.findall(r"CType\((\d+), Byte\)", v) or re.findall(r"FromArgb\((\d+), (\d+), (\d+)\)", v)
                 rgb = list(rgb[0]) if rgb and isinstance(rgb[0], tuple) else rgb
                 esa = "".join(f"{int(x):02X}" for x in rgb[-3:]) if len(rgb) >= 3 else ""
-                # I colori scritti per nome: soltanto nero e trasparente fanno parte del modello
+                # I colori scritti per nome: soltanto il trasparente: il nero e quello del logo, #17171A
                 nome = re.search(r"\b(?:Color|SystemColors)\.(?!FromArgb)(\w+)$", v)
-                if (esa and esa not in TRATTO_COLORI) or (nome and nome.group(1) not in ("Black", "Transparent", "Empty")):
+                if (esa and esa not in TRATTO_COLORI) or (nome and nome.group(1) not in ("Transparent", "Empty")):
                     no("tratto colore", f"{c}.{chiave}: {'#' + esa if esa else v} non e un colore del modello")
     in_basso = [t for t in m.di("TastoCarta") if m.padre.get(t) in m.di("BarraPulsantiCarta")]
+    # Tasti in basso alti 46 nella barra da 60 (PO 30/12/2026: un quinto piu alti di prima)
+    for c, alto in [(t, 46) for t in in_basso] + [(b, 60) for b in m.di("BarraPulsantiCarta")]:
+        misura = re.search(r"Size\((\d+), (\d+)\)", m.valore(c, "Size"))
+        if not misura or int(misura.group(2)) != alto:
+            no("tratto altezza", f"{c}: alto {misura.group(2) if misura else '?'}, il modello vuole {alto}")
     for t in in_basso:
         if not re.search(r"IconaCarta\.(?!Nessuna)\w+$", m.valore(t, "Icona")):
             no("tratto icona", f"{t}: manca l'icona del modello")

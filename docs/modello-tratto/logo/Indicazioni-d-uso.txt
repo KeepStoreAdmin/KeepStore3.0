@@ -1,0 +1,22 @@
+KEEPSTORE · LOGO BICOLORE
+
+Keep e la parte superiore del simbolo usano il bordeaux RGB #762C42.
+Store e la diagonale inferiore usano il nero grafite RGB #17171A.
+Il sottotitolo termina in corrispondenza dell'ultima lettera di KeepStore.
+
+VETTORIALI
+Usare gli SVG per scalare liberamente e per l'importazione nei programmi di grafica.
+Le scritte sono tracciati. Non è richiesta l'installazione di caratteri.
+Nel formato compatto resta il solo nome. Per fondi scuri scegliere la versione bianca.
+
+DIGITALE
+PNG trasparenti ad alta risoluzione e WebP trasparenti più leggeri.
+I JPG hanno fondo bianco. Per le trasparenze scegliere PNG, WebP o SVG.
+Nella cartella Icone-e-favicon sono disponibili SVG, PNG da 16 a 1024 px e ICO multirisoluzione.
+Il favicon ha fondo trasparente. L'icona-app ha fondo bordeaux e simbolo bianco.
+
+STAMPA
+PDF vettoriali CMYK con riferimento FOGRA39 (patinata) o FOGRA29 (non patinata).
+PDF monocromatici K100 per il solo nero. TIFF CMYK FOGRA39 a 300 ppi come alternativa raster. Il TIFF usa la normale conversione ICC.
+Per i colori in tipografia usare i PDF CMYK. Il profilo di stampa va concordato con il fornitore.
+Per carta termica, timbri e ricamo provare la variante compatta o il monogramma in un solo nero.

@@ -216,13 +216,12 @@ Nome del modello di grafica del gestionale, dal doppio tratto obliquo «//» del
 | Bordo di tasti, campi e cornice della griglia | `#A9A496` |
 | Bordo dei riquadri e filetti fra i titoli | `#CFCBC0` |
 | Linee della griglia, fra colonne e fra righe | `#C4BFB2` |
-| Testo ed etichette | nero |
+| Testo ed etichette | nero del logo `#17171A`, mai `#000000` |
 | Note, testo d'aiuto, barra di stato, testo spento | `#2E323A` |
 | Riga scelta, filtro scelto, voce di menu scelta | giallo `#EFD674`; `#F3E6AE` quando si lavora fuori dalla griglia |
 | Riga sotto il mouse | azzurro tenue `#EAF1F8` |
-| Rosso di stato: campo col cursore, barra della riga scelta, bordo sotto il mouse | `#B5302A` |
-| Rosso della firma: K, «//», icone, linea sotto la testata, tasto principale | `#7A232E` (bordeaux del logo); sotto il mouse `#641B25`, testo sopra `#FDFBF7` |
-| Riga disattivata | testo `#B71C1C` e cerchio barrato |
+| Rosso del logo, **l'unico rosso di accento**: logo, «//», icone, linea sotto la testata, tasto principale, campo col cursore, bordo sotto il mouse, maniglie | `#762C42`; tasto principale sotto il mouse `#5F2235`, testo sopra `#FDFBF7` |
+| Riga disattivata e segnali di pericolo (non sono il marchio: devono distinguersi dal bordeaux) | testo `#B71C1C` e cerchio barrato |
 | Modifica non ancora salvata | fondo `#DCE9F7`, grassetto, segno `#1D4ED8` |
 
 Mai bianco pieno come fondo fisso, mai fondi scuri, mai sfumature. Contrasto almeno 7 a 1 per ogni testo che si legge, 14 a 1 per le righe. Un significato non è mai detto dal solo colore: c'è sempre anche un segno o una parola.
@@ -231,18 +230,24 @@ Mai bianco pieno come fondo fisso, mai fondi scuri, mai sfumature. Contrasto alm
 Solo **Segoe UI**. Testi, campi, griglie, voci di menu e guida **12**; tasti 12 Semibold; titoli dei riquadri **15 Semibold**; titolo della schermata **22 Semibold**; etichette e titoli delle colonne 11 Semibold; note, percorso e barra di stato 11. **Mai sotto 11.** Niente corsivo, niente maiuscolo per intero. Nella guida lo spazio fra le righe è circa 1,5.
 
 ### 8.3 Misure (scala 100 %)
-Testata 74; riga di ricerca 54 con casella e filtri da 38; riga della griglia 32; barra dei tasti 52 con tasti da 38; barra di stato 26; guida larga 380; menu largo 216, stretto 60; voci di menu fino a 38; schede della Dashboard 400 x 72; margini 12 ai lati della griglia e 20 nella Dashboard; 8 fra un tasto e l'altro; angoli 5.
+Testata 74; riga di ricerca 54 con casella e filtri da 38; riga della griglia 32; **barra dei tasti in basso 60 con tasti da 46** (PO 30/12/2026: «più alti di un 20%»; prima 52 e 38), icona 24 e carattere 12 invariati; barra di stato 26; guida larga 380; menu largo 216, stretto 60; voci di menu fino a 38; schede della Dashboard 400 x 72; margini 12 ai lati della griglia e 20 nella Dashboard; 8 fra un tasto e l'altro; angoli 5.
 
 ### 8.4 Firma e icone
-- **Logo (PO 29/12/2026: «Questo è il nuovo logo che dovrai memorizzare ed utilizzare»):** la **K a due colori**, bordeaux `#7A232E` con la gamba antracite `#22262B`. Il disegno è uno solo, [`docs/modello-tratto/keepstore-logo.svg`](modello-tratto/keepstore-logo.svg); non si ridisegna, non si inclina e non si cambia di colore. Nel programma sta una volta sola, in cima al menu, senza riquadro, col nome «KeepStore» e l'azienda sotto. Le icone (`keepstore.ico` per il programma, `keepstore-finestre.ico` per le finestre, stessa cartella) lo portano su una tessera chiara, perché la gamba scura si veda anche sulla barra scura di Windows. Sostituisce il logo del punto 17e.
+- **Logo definitivo (PO 30/12/2026: «Ecco il nuovo logo definitivo … Questo logo lo userai ovunque e anche il colore del nero e rosso, rispetterai ovunque»):** logo bicolore, **bordeaux `#762C42` e nero grafite `#17171A`**. Tutto il progetto è in [`docs/modello-tratto/logo/`](modello-tratto/logo/Indicazioni-d-uso.txt) (vettoriali, immagini, icone, stampa); sostituisce ogni logo di prima. Si usano quei file così come sono: non si ridisegna, non si inclina, non si cambia di colore. Quale usare:
+  - **in cima al menu:** `orizzontale-compatto-colore` (K e nome), con l'azienda sotto; menu stretto: `monogramma-colore`;
+  - **icona del programma e delle finestre:** `KeepStore-icona-app` (K bianca su bordeaux), già pronta in [`KeepStore-gestionale.ico`](modello-tratto/KeepStore-gestionale.ico) e `KeepStore-gestionale-finestre.ico`: stesso disegno, ma leggibile da .NET Framework (il `.ico` originale nel gestionale dà colori sbagliati);
+  - nel codice il logo sta solo in `LogoKeepStore.vb`, coi tracciati dei file ufficiali;
+  - **accesso, avvio, «Informazioni», presentazioni:** `orizzontale-colore` o `verticale-colore`, col sottotitolo;
+  - **fondo scuro:** le versioni `bianco`; **carta termica ed etichette:** `orizzontale-compatto-nero` o monogramma nero; **tipografia:** i PDF CMYK della cartella `Stampa`.
+  - Il logo KeepStore è del programma: sui documenti e sulle stampe dei negozi resta il logo del negozio (8.9).
 - Il doppio tratto **«//»** sta prima del titolo di ogni schermata e all'inizio della barra di stato, mai altrove.
-- Icone solo da `IconeCarta`: griglia 24 x 24, tratto 1,75, terminali squadrati, diagonali a 45°, tutte `#7A232E`, senza quadratini colorati. Ogni tasto e ogni voce ha l'icona **e** il nome. Un'icona che manca si disegna con la stessa griglia; non si prende dal carattere di Windows né dalle icone vecchie. Queste regole sostituiscono i colori del punto 17f.
+- Icone solo da `IconeCarta`: griglia 24 x 24, tratto 1,75, terminali squadrati, diagonali a 45°, tutte `#762C42`, senza quadratini colorati. Ogni tasto e ogni voce ha l'icona **e** il nome. Un'icona che manca si disegna con la stessa griglia; non si prende dal carattere di Windows né dalle icone vecchie. Queste regole sostituiscono i colori del punto 17f.
 
 ### 8.5 La schermata, dall'alto in basso
 1. **Testata:** percorso piccolo, «//», titolo, filo verticale, una frase che dice che cosa fare; a destra **Guida** con «Maiusc F1»; linea rossa sotto.
 2. **Riga di ricerca:** casella con la lente e la «×», filtri rapidi uniti col numero degli elementi, «Scegli colonne». Un solo filtro scelto, in giallo.
 3. **Filtri attivi:** se si filtra dai titoli delle colonne compare una striscia (fra la ricerca e la griglia, `FiltriCarta`) con un'etichetta per filtro in parole («Marca contiene «SAMSUNG»», «Foto: sì»), che si toglie con la «×» senza perdere gli altri filtri né la ricerca, e «Azzera filtri». La ricerca non è un filtro di colonna e non vi compare. Senza filtri la striscia non c'è.
-4. **Griglia:** riga per raggruppare e riga dei filtri sempre presenti; cornice da 1; linee nei due sensi; maniglia «‖» che diventa rossa sotto il mouse; numeri a destra, importi con due decimali; nomi e non codici interni; niente colonne tecniche in vista; titoli mai tagliati.
+4. **Griglia:** riga per raggruppare e riga dei filtri sempre presenti; cornice da 1; linee nei due sensi; maniglia «‖» che diventa bordeaux sotto il mouse; numeri a destra, importi con due decimali; nomi e non codici interni; niente colonne tecniche in vista; titoli mai tagliati.
 5. **Barra dei tasti, sempre in basso:** **un solo tasto pieno**, l'azione principale (Nuovo, oppure Salva in modifica); gli altri chiari; **Elimina staccato a destra**; sotto al nome un aiuto breve quando serve («in Excel», «Spazio»). Il triangolo solo sui tasti che aprono davvero un menu.
 6. **Barra di stato:** quanti elementi, filtro in uso, esito dell'ultima azione, spiegazione del campo in cui si scrive.
 
@@ -256,7 +261,7 @@ Le schermate con molti campi usano «elenco e scheda» (punto 27) e i riquadri c
 - Nel codice: `MarcaAiuto` nel Designer, `AiutoCampi` a fine `Load`, `GestisciTasto` per primo nel `KeyDown`; per le colonne `HeaderToolTip` con `StileCarta.LarghezzaTitolo`.
 
 ### 8.7 Finestra principale
-- **Menu a sinistra** (menu B): K e azienda, «Cerca una voce» (trova anche i nomi di prima), Dashboard, aree, operatore ed Esci. Un clic su un'area apre il pannello accanto con le voci divise in gruppi; la stella mette la voce nei **Preferiti** di quell'operatore in quell'azienda.
+- **Menu a sinistra** (menu B): logo e azienda, «Cerca una voce» (trova anche i nomi di prima), Dashboard, aree, operatore ed Esci. Un clic su un'area apre il pannello accanto con le voci divise in gruppi; la stella mette la voce nei **Preferiti** di quell'operatore in quell'azienda.
 - Si vede solo ciò che i permessi consentono, nel menu, nella ricerca, nei preferiti e nella Dashboard; il permesso si ricontrolla all'apertura.
 - **Dashboard:** Preferiti e Documenti, con Guida e «i».
 - Barra in fondo coi colori del modello (se l'operatore ha scelto un suo colore in «Colori Maschere» vale il suo): finestre aperte a sinistra, azienda collegata a destra.
@@ -283,3 +288,13 @@ Si propongono, una per una, quando si rifà la schermata adatta: schede collegat
 4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
 5. Guardare le immagini a tutte le misure di 8.8, con due profili di permesso, e aprire la maschera nel Designer.
 6. Mostrare le immagini al PO; si unisce in `master` solo col suo sì.
+
+### 8.12 Come si rifà ogni schermata (PO 30/12/2026)
+La grafica è stabilita qui una volta per tutte; **ogni schermata si rifà in un suo thread**, che parte leggendo questa sezione e la applica senza ridiscuterla. Prima di toccare il codice il thread porta al PO, in poche righe semplici:
+1. **Che cosa fa oggi** la schermata: funzioni, chi la usa, da dove si apre.
+2. **Che cosa si può raggruppare:** quali vecchie schermate sullo stesso lavoro entrano in quella nuova (elenco e scheda, linguette), così tutto sta in un solo posto. Una vecchia schermata si elimina solo quando ogni sua funzione si ritrova nella nuova e il PO ha detto sì a quella eliminazione.
+3. **Funzioni nuove e comode**, comprese quelle in 8.10 e nel progetto «KeepStore 3.0»: per ognuna il vantaggio, l'impegno e un consiglio. Anche idee sorprendenti, purché facciano risparmiare tempo o errori.
+4. **Intelligenza artificiale solo se è gratis**, senza canoni né consumi a pagamento, e senza mandare fuori dati di clienti o dell'azienda.
+5. **Più depositi:** oggi se ne gestisce uno solo; nelle schermate che mostrano quantità si lascia il posto al deposito, secondo il progetto «KeepStore 3.0».
+
+Poi bozza, sì del PO, lavoro e consegna secondo 8.11.

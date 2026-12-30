@@ -4,3 +4,6 @@ Database?Taikun/Migrations/20261113_ORDER_CHAIN_UNIVERSAL_1A_rollback.sql whites
 
 # KS-GOV-TEAM-1A: il hook pre-push e uno script sh, deve restare con fine riga LF anche dopo il checkout su Windows.
 Tools/hooks/pre-push text eol=lf
+
+# Il progetto del logo KeepStore (docs/modello-tratto/logo) resta identico byte per byte ai file ufficiali.
+docs/modello-tratto/logo/** binary
