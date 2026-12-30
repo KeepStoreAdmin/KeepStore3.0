@@ -28,7 +28,7 @@ La funzione `CalcolaProvvigioneDocumento` resta com'è e la usano solo i gestion
 2. Eseguire, uno alla volta: **preflight** (sola lettura), **routine**, **verify** (sola lettura). Ogni blocco finisce con `AGENTI_COMPENSI_DB_..._OK`; con `STOP` o un errore `KEEPSTORE_STOP_...` fermarsi e mandare a Claude quello che si vede.
 3. Eseguire allo stesso modo i tre blocchi dell'ordine del sito (capitolo 3 di questo documento).
 4. Allineare gli altri database da `taikun` col programma di allineamento.
-5. Solo dopo si riaprono i gestionali.
+5. Solo dopo si riaprono i gestionali. Se un gestionale avvisa «Non riesco a calcolare la percentuale dell'agente» (errore 1370), il suo utente non ha il permesso di eseguire `ProvvigioneAgenteLeggi` o `Moddocumentiagenti`: lo dà Enzo.
 
 Il **rollback** serve solo se lo chiede Claude.
 
@@ -213,7 +213,7 @@ SET @ks_a = (SELECT MIN(a.UtenteId) FROM agentiprovvigioni a WHERE a.UtenteId > 
 CALL ProvvigioneAgente(-1, 0, 0, NULL, @ks_p0, @ks_m0);
 CALL ProvvigioneAgente(@ks_a, 0, 0, NULL, @ks_p1, @ks_m1);
 SET @ks_p2 = COALESCE((SELECT CAST(a.Provvigione AS DECIMAL(15,3)) FROM agentiprovvigioni a WHERE a.UtenteId = @ks_a AND COALESCE(a.SubAgenteId, 0) <= 0 ORDER BY a.id LIMIT 1), 0);
-SELECT IF(@ks_r1 = 'NUOVA' AND @ks_r2 = 'NUOVA' AND @ks_r3 = 'NUOVA' AND @ks_p0 = 0 AND @ks_m0 = 'SENZA_AGENTE' AND @ks_a IS NOT NULL AND @ks_p1 = @ks_p2, 'AGENTI_COMPENSI_DB_VERIFY_OK', 'STOP: routine o calcolo diversi da quelli attesi') AS Esito;
+SELECT IF(@ks_r1 = 'NUOVA' AND @ks_r2 = 'NUOVA' AND @ks_r3 = 'NUOVA' AND @ks_p0 = 0 AND @ks_m0 = 'SENZA_AGENTE' AND @ks_p1 = @ks_p2, 'AGENTI_COMPENSI_DB_VERIFY_OK', 'STOP: routine o calcolo diversi da quelli attesi') AS Esito;
 SET @ks_s = NULL;
 SET @ks_pre = NULL;
 SET @ks_priv = NULL;

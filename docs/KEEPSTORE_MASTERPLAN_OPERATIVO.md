@@ -10,10 +10,10 @@
 
 ## GESTIONALE-AGENTI-CALCOLO-1A — 30/12/2026 — GESTIONALE (compenso dell'agente, mai zero in silenzio)
 
-- **Esito A nel sorgente. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193);** `KeepStoreRepo` `master` `7f807ee`, **non rilasciato**; script `AGENTI_COMPENSI_DB_SCRIPTS` in attesa. Esecutore Opus 5.6.
+- **Esito B: manca una prova. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193);** `KeepStoreRepo` `master` `7f807ee`, **non rilasciato**; script `AGENTI_COMPENSI_DB_SCRIPTS` in attesa. Esecutore Opus 5.6.
 - **Fatto:** una sola regola nel database (`ProvvigioneAgente`, procedura: su `taikun` le funzioni danno errore 1419) per documenti, evasione, Excel e documento guidato. Causa principale degli zeri: riga appena inserita e ritoccata prima di salvare, col sub agente vuoto.
-- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh sul piano dell'intero lavoro Agenti; il codice finale è stato riletto solo dall'esecutore, che ha corretto il sub agente rimasto da una riga all'altra.
-- **Prove:** maschere vere sul LAB, 114 controlli verdi e cinque mutazioni scoperte con la regola come funzione; con la procedura 111 su 114, i tre rossi chiedono la `Moddocumentiagenti` nuova, non sostituita in quel giro (testo invariato); script provato con account sbagliato, ripetizione e ritorno indietro.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh sul piano dell'intero lavoro Agenti; il codice finale è stato riletto da Opus 5.5: nessun difetto bloccante nel codice, bloccante la prova mancante.
+- **Prove:** maschere vere sul LAB, 114 controlli verdi e cinque mutazioni scoperte con la regola come funzione; con la procedura 111 su 114, i tre rossi chiedono la `Moddocumentiagenti` nuova, non sostituita in quel giro: **da rifare con le routine finali prima del rilascio**; script provato con account sbagliato, ripetizione e ritorno indietro.
 - **Limiti:** niente su `taikun`; dopo il riallineamento alla Dashboard solo compilazione.
 
 ## GESTIONALE-DASHBOARD-SEZIONI-1A — 30/12/2026 — GESTIONALE (Dashboard con le sezioni divise)
