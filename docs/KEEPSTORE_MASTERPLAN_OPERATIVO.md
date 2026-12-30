@@ -4,7 +4,7 @@
 
 - **Esito A; [#1190](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1190).** Richiesta del PO sulla bozza di Operatori: «hai fatto tutti i campi appiccicati, dai un pò di spazio, magari mettili incolonnati». Solo documenti e strumenti: revisioni non richieste.
 - **Fatto:** sezione 8.8 ter del manuale delle schermate, richiami in 8.11 e 8.12; il controllo automatico segnala campi con meno di 12 fra le righe, meno di 16 sulla stessa riga o fuori colonna.
-- **Prove:** nessun falso allarme sul `master`; 6 disposizioni sbagliate su 6 segnalate, 4 giuste su 4 accettate; corretti tre casi trovati dalla revisione sulla PR.
+- **Prove:** nessun falso allarme sul `master`; 6 disposizioni sbagliate su 6 segnalate, 5 giuste su 5 accettate; corretti quattro casi trovati dalla revisione sulla PR.
 - **Limiti:** misure dalla bozza di Operatori, da confermare col PO. Il controllo legge le posizioni del Designer: ciò che il codice sposta mentre il programma gira si guarda nelle immagini.
 
 ## GESTIONALE-TRATTO-TUTTO-SPAZIO-1A — 30/12/2026 — DOCS (ogni schermata si apre a tutto spazio)

@@ -158,7 +158,8 @@ def controlla(m, regola, tutti_i_codici):
 def campi_vicini(m):
     """Coppie di campi troppo vicini o fuori colonna (sezione 8.8 ter), dalle posizioni scritte nel Designer.
 
-    Si confrontano solo i campi dello stesso contenitore; un campo da solo nella sua cornice vale con la misura della cornice.
+    Si confrontano solo i campi dello stesso contenitore; un campo da solo nella sua cornice (alta come una casella)
+    vale con la misura della cornice; una cornice piu alta e un riquadro, che dagli altri riquadri dista 12.
     Spunte e pulsanti di scelta restano fuori: un gruppo di spunte sta giustamente piu stretto."""
     def e_campo(c):
         return m.tipi.get(c, "").split(".")[-1] in CAMPI and not re.search(r"Check|Radio", m.tipi[c])
@@ -170,7 +171,7 @@ def campi_vicini(m):
         p = m.padre.get(c)
         if p in m.di("RicercaCarta"):
             continue
-        if p in m.di("CorniceCarta") and sum(q == p for q in m.padre.values()) == 1:
+        if p in m.di("CorniceCarta") and sum(q == p for q in m.padre.values()) == 1 and posto(p) and posto(p)[3] <= 46:
             c, p = p, m.padre.get(p)
         if posto(c):
             gruppi.setdefault((p, m.lato.get(c, "")), []).append((c, *posto(c)))
