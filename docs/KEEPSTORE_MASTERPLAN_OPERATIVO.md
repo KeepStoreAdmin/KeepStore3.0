@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-LISTINI-TRATTO-1A — 30/12/2026 — GESTIONALE (Gestione listini: cambio dei prezzi, controllo e storico)
+
+- **Esito A nel sorgente. Livello L; [#1194](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1194);** `KeepStoreRepo` `master` `05c0d0b`, **non rilasciato**, script in attesa. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
+- **Fatto:** cinque pagine: Listino, Cambia prezzi (da oggi, da un altro listino o dal costo, con anteprima), Da controllare, Confronta, Storico con «Annulla questo cambio». La scheda articolo scrive solo i listini cambiati e si ferma se un prezzo è cambiato nel frattempo.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolto: storico anche delle offerte dal primo giorno, controllo riga per riga col blocco prima di scrivere, protezione della scheda.
+- **Prove:** maschere vere sul LAB, 154 controlli verdi e cinque mutazioni scoperte, LAB rimesso identico; 11.365 prezzi cambiati in circa 2 secondi e annullati uguali; prova del nuovo operatore (aggiunto «Altro listino»); script provato con l'errore 1419 su un MySQL usa e getta.
+- **Limiti:** niente su `taikun`; senza lo script «Cambia prezzi» e «Storico» restano spenti; le offerte non cambiano col listino, la schermata lo dice; dopo il riallineamento agli agenti solo compilazione (nessun file in comune).
+
 ## SITO-AGENTI-CALCOLO-1A — 30/12/2026 — DATABASE (compenso dell'agente negli ordini del sito)
 
 - **Esito B: mancano prove. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193);** nessun file del sito, script in attesa. Esecutore Opus 5.6.
