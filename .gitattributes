@@ -7,3 +7,4 @@ Tools/hooks/pre-push text eol=lf
 
 # Il progetto del logo KeepStore (docs/modello-tratto/logo) resta identico byte per byte ai file ufficiali.
 docs/modello-tratto/logo/** -text -whitespace
+docs/modello-tratto/logo/**/*.pdf binary
