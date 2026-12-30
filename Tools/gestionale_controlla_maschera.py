@@ -38,7 +38,7 @@ class Maschera:
         self.prop = {}
         for c, p, v in re.findall(r"^\s*Me\.(\w+)\.([\w.]+) = (.*)$", testo, re.M):
             self.prop.setdefault(c, {})[p] = v.strip()
-        self.finestra = {p: v.strip() for p, v in re.findall(r"^\s*Me\.(BackColor|ForeColor|Font) = (.*)$", testo, re.M)}
+        self.finestra = {p: v.strip() for p, v in re.findall(r"^\s*Me\.(BackColor|ForeColor|Font|MinimumSize|MaximumSize|FormBorderStyle) = (.*)$", testo, re.M)}
         self.padre = {}
         for p, c in re.findall(r"^\s*Me\.(\w+)(?:\.\w+)?\.Controls\.Add\(Me\.(\w+)[,)]", testo, re.M):
             self.padre[c] = p
@@ -165,6 +165,19 @@ def tratto(m, regola):
         for c in m.di(tipo):
             if not m.valore(c, "Tinta").endswith("TintaCarta.Modello"):
                 no("tratto tinta", f"{c}: la tinta non e quella del modello")
+    # A tutto lo spazio fra il menu e il bordo (PO 30/12/2026): restano piccole solo le domande; un pannello sta dentro un'altra schermata
+    if regola.get("tipo") not in ("pannello", "domanda"):
+        if not re.search(r"^\s*(?:Call )?DisegnaForm\(Me\)", m.codice, re.M | re.I):
+            no("tratto spazio", "si apre in miniatura: manca DisegnaForm(Me) nel Load")
+        if re.search(r"DisegnaForm\(Me,", m.codice, re.I):
+            no("tratto spazio", "DisegnaForm con un secondo valore non usa tutta la larghezza")
+        if "MaximumSize" in m.finestra or re.search(r"^\s*(?:Me\.)?MaximumSize = ", m.codice, re.M):
+            no("tratto spazio", "MaximumSize impedisce di usare tutto lo spazio")
+        if "Fixed" in m.finestra.get("FormBorderStyle", ""):
+            no("tratto spazio", "il bordo fisso e solo per domande e messaggi")
+        minima = re.search(r"Size\((\d+), (\d+)\)", m.finestra.get("MinimumSize", ""))
+        if minima and (int(minima.group(1)) > 938 or int(minima.group(2)) > 572):
+            no("tratto spazio", f"MinimumSize {minima.group(1)} x {minima.group(2)}: nella finestra stretta ci sono 938 x 572")
     # Fondo e carattere della maschera stessa: i controlli li ereditano
     for chiave in ("BackColor", "Font"):
         if chiave not in m.finestra:

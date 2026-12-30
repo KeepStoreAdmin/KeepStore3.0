@@ -270,6 +270,13 @@ Le schermate con molti campi usano «elenco e scheda» (punto 27) e i riquadri c
 ### 8.8 Schermi
 Si prova sempre su **14, 15,6, 22, 24 e 27 pollici** (misure utili 1280 x 672, 1366 x 720, 1536 x 816, 1920 x 1032, 2560 x 1392) e con la finestra stretta a 1008 x 640. Quando lo spazio manca, nell'ordine: spariscono gli aiuti brevi dei tasti, si stringono i margini, la barra va su due righe; sotto 1120 il menu diventa una striscia di icone con «Mostra il menu». Mai un nome tagliato o abbreviato, mai un tasto fuori vista.
 
+### 8.8 bis Ogni schermata si apre a tutto spazio (regola del PO, 30/12/2026)
+Il PO: «tutte le schermate che realizzeremo devono aprirsi e adattarsi nello spazio intero fra il menù e il bordo, come si aprono attualmente, e non in miniatura … crea regola.»
+- **Vale per tutte:** elenchi, schede, inserimento e modifica di una voce, impostazioni, e anche per quelle aperte con un tasto da un'altra schermata. L'esempio da non ripetere è l'inserimento di un nuovo operatore, aperto piccolo.
+- **Si adattano davvero:** griglie, riquadri e campi lunghi si allargano con la finestra, i tasti restano in basso; niente isole piccole in mezzo al vuoto e niente misure massime. Sotto la larghezza utile valgono le regole di 8.8.
+- **Restano piccole solo le domande e i messaggi:** una sola scelta da fare, tutta scritta (tipo `domanda` nel controllo automatico). Se ci sono campi da compilare è una schermata. Un caso diverso serve il sì del PO, scritto col motivo nella deroga `tratto spazio`.
+- **Nel codice:** `DisegnaForm(Me)` come prima riga del `Load`, sia per le schermate aperte dal menu sia per quelle aperte con `ShowDialog`; mai `DisegnaForm(Me, True)`, `MaximumSize` o un bordo fisso; `MinimumSize` al massimo 938 x 572, lo spazio che resta nella finestra stretta. Misurato il 30/12/2026 a 1920, 1366 e 1008 di larghezza: occupa tutto lo spazio in entrambi i casi.
+
 ### 8.9 Regole che non si toccano
 - **Nessuna funzione, campo, colonna o tasto si toglie o si accantona:** semplificare vuol dire disporre meglio.
 - Restano ordine del Tab, tasti di sempre, permessi, filtro ricordato, Riattiva, anteprima con lo Spazio solo sulla griglia. Nessuna scorciatoia nuova, niente Ctrl+K, niente che porti via il cursore mentre si scrive.
@@ -282,10 +289,10 @@ Si prova sempre su **14, 15,6, 22, 24 e 27 pollici** (misure utili 1280 x 672, 1
 Si propongono, una per una, quando si rifà la schermata adatta: schede collegate (8b); viste salvate (8c, 11f); stato e riepilogo dei documenti (8f); avvisi dal sito (11b); numeri chiave che filtrano (11c, 17g); controlli mentre si scrive (11d); «Fatto · Annulla» (11e); storico della scheda (11g); assistente (11h); perché un articolo non si vede sul sito, azioni su più righe, giro guidato, avviso se un altro sta modificando, margine dal listino, ultimi elementi aperti (17g).
 
 ### 8.11 Prima di consegnare una schermata
-1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione.
+1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione. **La bozza si disegna già a tutto spazio (8.8 bis).**
 2. Scrivere l'elenco delle funzioni di oggi e ritrovarle tutte alla fine.
 3. In `Tools/gestionale_standard.json` dichiarare la maschera con `"modello": "tratto"`, i campi ovvi (`ovvi`) e le «i» senza campo (`i_senza_campo`).
-4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
+4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla apertura a tutto spazio, tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
 5. Guardare le immagini a tutte le misure di 8.8, con due profili di permesso, e aprire la maschera nel Designer.
 6. Mostrare le immagini al PO; si unisce in `master` solo col suo sì.
 
@@ -296,5 +303,7 @@ La grafica è stabilita qui una volta per tutte; **ogni schermata si rifà in un
 3. **Funzioni nuove e comode**, comprese quelle in 8.10 e nel progetto «KeepStore 3.0»: per ognuna il vantaggio, l'impegno e un consiglio. Anche idee sorprendenti, purché facciano risparmiare tempo o errori.
 4. **Intelligenza artificiale solo se è gratis**, senza canoni né consumi a pagamento, e senza mandare fuori dati di clienti o dell'azienda.
 5. **Più depositi:** oggi se ne gestisce uno solo; nelle schermate che mostrano quantità si lascia il posto al deposito, secondo il progetto «KeepStore 3.0».
+
+La schermata nuova, e ogni scheda o inserimento che ne parte, **si apre a tutto lo spazio fra il menu e il bordo, mai in miniatura** (8.8 bis).
 
 Poi bozza, sì del PO, lavoro e consegna secondo 8.11.

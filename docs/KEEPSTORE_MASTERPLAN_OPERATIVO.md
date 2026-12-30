@@ -1,5 +1,12 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-TRATTO-TUTTO-SPAZIO-1A — 30/12/2026 — DOCS (ogni schermata si apre a tutto spazio)
+
+- **Esito A; [#1189](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1189).** Regola del PO: «tutte le schermate che realizzeremo devono aprirsi e adattarsi nello spazio intero fra il menù e il bordo … e non in miniatura». Solo documenti e strumenti: revisioni non richieste.
+- **Fatto:** sezione 8.8 bis e punti 8.11 e 8.12 del manuale delle schermate; il controllo automatico la verifica sulle schermate «KeepStore Tratto». Restano piccole solo domande e messaggi.
+- **Prove:** misurato nel programma a tre larghezze che `DisegnaForm(Me)` riempie lo spazio sia dal menu sia con `ShowDialog`; sul `master` nessun falso allarme; 5 errori voluti su 5 presi.
+- **Limite:** le schermate già fatte in stile Carta o Riposo non sono controllate finché non si rifanno.
+
 ## GESTIONALE-RESTYLING-MODELLO-1A — 30/12/2026 — GESTIONALE (finestra principale col menu nuovo e Lista articoli)
 
 - **Esito A nel sorgente. Livello M; [#1188](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1188);** `KeepStoreRepo` `master` `11abffc9b13acaded6a0d4e6f353a639746e911b`, **non rilasciato**, nessuno script. Unione voluta dal PO: «ok unisci». Esecutore Opus 5.6.
