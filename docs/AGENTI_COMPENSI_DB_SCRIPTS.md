@@ -4,7 +4,7 @@ La percentuale dell'agente si calcola in un punto solo, la procedura nuova `Prov
 
 È una procedura e non una funzione perché su `taikun` l'utente `ks_taikun` non può creare funzioni (errore 1419, visto col preflight del PO del 30/12/2026): così non si cambia nessuna impostazione del server.
 
-**Stato: NON PRONTO,** manca l'ultimo giro di prova sul LAB con le routine definitive. **IN ATTESA:** si esegue con tutti gli altri, al passo 3 della [lista di rilascio](KEEPSTORE_GESTIONALE_RILASCIO.md#9-assistenza-tecnica-ordine-alla-fine-del-progetto-28122026), a gestionali chiusi. Il gestionale nuovo senza questo script avvisa e lascia il compenso a zero: fra l'installazione e l'allineamento **non si salvano documenti con un agente**. Il gestionale di oggi funziona anche con lo script già eseguito (provato).
+**Stato:** provato sul LAB sulle routine vere il 30/12/2026 (due volte di seguito, ripartenza se interrotto, ritorno indietro); mai su `taikun`. Il ritorno rimette le routine di prima, a parte uno spazio a fine riga in `Moddocumentiagenti`, senza effetto. **IN ATTESA:** si esegue con tutti gli altri, al passo 3 della [lista di rilascio](KEEPSTORE_GESTIONALE_RILASCIO.md#9-assistenza-tecnica-ordine-alla-fine-del-progetto-28122026), a gestionali chiusi. Il gestionale nuovo senza questo script avvisa e lascia il compenso a zero: fra l'installazione e l'allineamento **non si salvano documenti con un agente**. Il gestionale di oggi funziona anche con lo script già eseguito (provato).
 
 ## 1. Che cosa cambia
 
@@ -29,6 +29,8 @@ La funzione `CalcolaProvvigioneDocumento` resta com'è e la usano solo i gestion
 3. Eseguire allo stesso modo i tre blocchi dell'ordine del sito (capitolo 3 di questo documento).
 4. Allineare gli altri database da `taikun` col programma di allineamento.
 5. Solo dopo si riaprono i gestionali. Se un gestionale avvisa «Non riesco a calcolare la percentuale dell'agente» (errore 1370), il suo utente non ha il permesso di eseguire `ProvvigioneAgenteLeggi` o `Moddocumentiagenti`: lo dà Enzo.
+
+Se il verify dei compensi finisce con `_OK_SENZA_ESEMPIO` le routine sono giuste, ma nessun agente ha una percentuale abituale e il calcolo non è stato provato: dirlo a Claude.
 
 Il **rollback** serve solo se lo chiede Claude.
 
@@ -63,6 +65,10 @@ SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
 SET @ks_modo = NULL;
+SET @ks_cs = NULL;
+SET @ks_co = NULL;
+SET @ks_cs_prima = NULL;
+SET @ks_co_prima = NULL;
 SET @ks_sql_mode_prima = NULL;
 ```
 
@@ -98,7 +104,13 @@ EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
 SET @ks_sql_mode_prima = @@session.sql_mode;
 SET @ks_modo = COALESCE((SELECT CONVERT(r.SQL_MODE USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE'), 'NO_AUTO_VALUE_ON_ZERO');
--- le routine restano nel modo SQL che hanno gia su questo database
+SET @ks_cs = COALESCE((SELECT CONVERT(r.CHARACTER_SET_CLIENT USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE'), 'utf8mb3');
+SET @ks_co = COALESCE((SELECT CONVERT(r.COLLATION_CONNECTION USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE'), 'utf8mb3_general_ci');
+SET @ks_cs_prima = @@session.character_set_client;
+SET @ks_co_prima = @@session.collation_connection;
+SET SESSION character_set_client = @ks_cs;
+SET SESSION collation_connection = @ks_co;
+-- le routine restano nel modo SQL e nei caratteri che hanno gia su questo database
 SET SESSION sql_mode = @ks_modo;
 
 -- prima le procedure nuove: se MySQL le rifiuta, quella in uso non e ancora stata toccata
@@ -177,6 +189,8 @@ END$$
 DELIMITER ;
 
 SET SESSION sql_mode = @ks_sql_mode_prima;
+SET SESSION character_set_client = @ks_cs_prima;
+SET SESSION collation_connection = @ks_co_prima;
 SET @ks_r1 = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('10e762c856723be5c7640a2f8ce073f70a3a28aca8cb0ba3f3d8e9d072c47531' USING utf8mb4) THEN 'NUOVA' ELSE 'ALTRA' END FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'ProvvigioneAgente' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_r2 = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('bf81a391d30dc9a673a30b8db08b40b28b5b29bd3b4f2b233f7fe00b07939138' USING utf8mb4) THEN 'NUOVA' ELSE 'ALTRA' END FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'ProvvigioneAgenteLeggi' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_r3 = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('fa44b0e06c2f579cd36c6c8232e9939b9ea24324b810bf4a5147ffddb8023400' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('74328f1ae0a91ce7c4bdb74fdc6c6ab69783943076f83fef9ba11125a1a29388' USING utf8mb4) THEN 'NUOVA' ELSE 'ALTRA' END FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE');
@@ -190,6 +204,10 @@ SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
 SET @ks_modo = NULL;
+SET @ks_cs = NULL;
+SET @ks_co = NULL;
+SET @ks_cs_prima = NULL;
+SET @ks_co_prima = NULL;
 SET @ks_sql_mode_prima = NULL;
 ```
 
@@ -213,7 +231,7 @@ SET @ks_a = (SELECT MIN(a.UtenteId) FROM agentiprovvigioni a WHERE a.UtenteId > 
 CALL ProvvigioneAgente(-1, 0, 0, NULL, @ks_p0, @ks_m0);
 CALL ProvvigioneAgente(@ks_a, 0, 0, NULL, @ks_p1, @ks_m1);
 SET @ks_p2 = COALESCE((SELECT CAST(a.Provvigione AS DECIMAL(15,3)) FROM agentiprovvigioni a WHERE a.UtenteId = @ks_a AND COALESCE(a.SubAgenteId, 0) <= 0 ORDER BY a.id LIMIT 1), 0);
-SELECT IF(@ks_r1 = 'NUOVA' AND @ks_r2 = 'NUOVA' AND @ks_r3 = 'NUOVA' AND @ks_p0 = 0 AND @ks_m0 = 'SENZA_AGENTE' AND @ks_p1 = @ks_p2, 'AGENTI_COMPENSI_DB_VERIFY_OK', 'STOP: routine o calcolo diversi da quelli attesi') AS Esito;
+SELECT IF(@ks_r1 = 'NUOVA' AND @ks_r2 = 'NUOVA' AND @ks_r3 = 'NUOVA' AND @ks_p0 = 0 AND @ks_m0 = 'SENZA_AGENTE' AND @ks_p1 = @ks_p2, IF(@ks_a IS NULL, 'AGENTI_COMPENSI_DB_VERIFY_OK_SENZA_ESEMPIO', 'AGENTI_COMPENSI_DB_VERIFY_OK'), 'STOP: routine o calcolo diversi da quelli attesi') AS Esito;
 SET @ks_s = NULL;
 SET @ks_pre = NULL;
 SET @ks_priv = NULL;
@@ -223,6 +241,10 @@ SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
 SET @ks_modo = NULL;
+SET @ks_cs = NULL;
+SET @ks_co = NULL;
+SET @ks_cs_prima = NULL;
+SET @ks_co_prima = NULL;
 SET @ks_sql_mode_prima = NULL;
 SET @ks_a = NULL;
 SET @ks_p0 = NULL;
@@ -265,7 +287,13 @@ EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
 SET @ks_sql_mode_prima = @@session.sql_mode;
 SET @ks_modo = COALESCE((SELECT CONVERT(r.SQL_MODE USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE'), 'NO_AUTO_VALUE_ON_ZERO');
--- le routine restano nel modo SQL che hanno gia su questo database
+SET @ks_cs = COALESCE((SELECT CONVERT(r.CHARACTER_SET_CLIENT USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE'), 'utf8mb3');
+SET @ks_co = COALESCE((SELECT CONVERT(r.COLLATION_CONNECTION USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE'), 'utf8mb3_general_ci');
+SET @ks_cs_prima = @@session.character_set_client;
+SET @ks_co_prima = @@session.collation_connection;
+SET SESSION character_set_client = @ks_cs;
+SET SESSION collation_connection = @ks_co;
+-- le routine restano nel modo SQL e nei caratteri che hanno gia su questo database
 SET SESSION sql_mode = @ks_modo;
 
 DELIMITER $$
@@ -284,6 +312,8 @@ DROP PROCEDURE IF EXISTS `ProvvigioneAgente`$$
 DELIMITER ;
 
 SET SESSION sql_mode = @ks_sql_mode_prima;
+SET SESSION character_set_client = @ks_cs_prima;
+SET SESSION collation_connection = @ks_co_prima;
 SET @ks_r1 = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('10e762c856723be5c7640a2f8ce073f70a3a28aca8cb0ba3f3d8e9d072c47531' USING utf8mb4) THEN 'NUOVA' ELSE 'ALTRA' END FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'ProvvigioneAgente' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_r2 = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('bf81a391d30dc9a673a30b8db08b40b28b5b29bd3b4f2b233f7fe00b07939138' USING utf8mb4) THEN 'NUOVA' ELSE 'ALTRA' END FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'ProvvigioneAgenteLeggi' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_r3 = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('fa44b0e06c2f579cd36c6c8232e9939b9ea24324b810bf4a5147ffddb8023400' USING utf8mb4) THEN 'VECCHIA' WHEN MAX(SHA2(REGEXP_REPLACE(REGEXP_REPLACE(CONVERT(r.ROUTINE_DEFINITION USING utf8mb4), '/[*][^*]*[*]/', ''), '[[:space:]]+', ''), 256)) = CONVERT('74328f1ae0a91ce7c4bdb74fdc6c6ab69783943076f83fef9ba11125a1a29388' USING utf8mb4) THEN 'NUOVA' ELSE 'ALTRA' END FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Moddocumentiagenti' AND r.ROUTINE_TYPE = 'PROCEDURE');
@@ -298,6 +328,10 @@ SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
 SET @ks_modo = NULL;
+SET @ks_cs = NULL;
+SET @ks_co = NULL;
+SET @ks_cs_prima = NULL;
+SET @ks_co_prima = NULL;
 SET @ks_sql_mode_prima = NULL;
 ```
 
@@ -332,11 +366,13 @@ SET @ks_co = COALESCE((SELECT CONVERT(r.COLLATION_CONNECTION USING utf8mb4) FROM
 SET @ks_sic = (SELECT CONVERT(r.SECURITY_TYPE USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_prop = (SELECT CONVERT(r.DEFINER USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_propok = IF(@ks_prop = CONVERT(CURRENT_USER() USING utf8mb4), 1, 0);
-SET @ks_pre = IF(@ks_r1 = 'NUOVA' AND (@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_ritorno = IF((@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_pre = IF(@ks_ritorno = 1 AND @ks_r1 = 'NUOVA', 1, 0);
 SELECT @ks_r1 AS ProvvigioneAgente, @ks_r4 AS Carrello_Documento, @ks_firmaok AS FirmaOk, @ks_sic AS Sicurezza, @ks_propok AS ProprietarioOk, @ks_modo AS ModoSql, @ks_cs AS Caratteri;
 SELECT IF(@ks_r4 = 'ASSENTE', 'STOP: manca Carrello_Documento e il sito non accetta ordini: eseguire subito il blocco routine', IF(@ks_pre = 1, 'AGENTI_ORDINE_SITO_DB_PREFLIGHT_OK', IF(@ks_r1 <> 'NUOVA', 'STOP: prima eseguire i blocchi dei compensi', 'STOP: mandare a Claude la tabella qui sopra'))) AS Esito;
 SET @ks_s = NULL;
 SET @ks_pre = NULL;
+SET @ks_ritorno = NULL;
 SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
@@ -380,7 +416,8 @@ SET @ks_co = COALESCE((SELECT CONVERT(r.COLLATION_CONNECTION USING utf8mb4) FROM
 SET @ks_sic = (SELECT CONVERT(r.SECURITY_TYPE USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_prop = (SELECT CONVERT(r.DEFINER USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_propok = IF(@ks_prop = CONVERT(CURRENT_USER() USING utf8mb4), 1, 0);
-SET @ks_pre = IF(@ks_r1 = 'NUOVA' AND (@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_ritorno = IF((@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_pre = IF(@ks_ritorno = 1 AND @ks_r1 = 'NUOVA', 1, 0);
 SELECT @ks_r1 AS ProvvigioneAgente, @ks_r4 AS Carrello_Documento, @ks_firmaok AS FirmaOk, @ks_sic AS Sicurezza, @ks_propok AS ProprietarioOk, @ks_modo AS ModoSql, @ks_cs AS Caratteri;
 -- MySQL non accetta DROP e CREATE di routine in PREPARE: se il controllo non passa la sessione resta in SOLA LETTURA e MySQL li rifiuta (errore 1792).
 SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1, 'SET SESSION TRANSACTION READ WRITE', 'SET SESSION TRANSACTION READ ONLY');
@@ -760,6 +797,7 @@ SET @ks_r4 = (SELECT CASE WHEN COUNT(*) = 0 THEN 'ASSENTE' WHEN MAX(SHA2(REGEXP_
 SELECT IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_r4 = 'NUOVA', 'AGENTI_ORDINE_SITO_DB_ROUTINE_OK', 'STOP: routine non aggiornata') AS Esito;
 SET @ks_s = NULL;
 SET @ks_pre = NULL;
+SET @ks_ritorno = NULL;
 SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
@@ -802,11 +840,13 @@ SET @ks_co = COALESCE((SELECT CONVERT(r.COLLATION_CONNECTION USING utf8mb4) FROM
 SET @ks_sic = (SELECT CONVERT(r.SECURITY_TYPE USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_prop = (SELECT CONVERT(r.DEFINER USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_propok = IF(@ks_prop = CONVERT(CURRENT_USER() USING utf8mb4), 1, 0);
-SET @ks_pre = IF(@ks_r1 = 'NUOVA' AND (@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_ritorno = IF((@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_pre = IF(@ks_ritorno = 1 AND @ks_r1 = 'NUOVA', 1, 0);
 SELECT @ks_r1 AS ProvvigioneAgente, @ks_r4 AS Carrello_Documento, @ks_firmaok AS FirmaOk, @ks_sic AS Sicurezza, @ks_propok AS ProprietarioOk, @ks_modo AS ModoSql, @ks_cs AS Caratteri;
 SELECT IF(@ks_pre = 1 AND @ks_r4 = 'NUOVA', 'AGENTI_ORDINE_SITO_DB_VERIFY_OK', 'STOP: routine diversa da quella attesa') AS Esito;
 SET @ks_s = NULL;
 SET @ks_pre = NULL;
+SET @ks_ritorno = NULL;
 SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
@@ -851,14 +891,15 @@ SET @ks_co = COALESCE((SELECT CONVERT(r.COLLATION_CONNECTION USING utf8mb4) FROM
 SET @ks_sic = (SELECT CONVERT(r.SECURITY_TYPE USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_prop = (SELECT CONVERT(r.DEFINER USING utf8mb4) FROM information_schema.ROUTINES r WHERE r.ROUTINE_SCHEMA = DATABASE() AND r.ROUTINE_NAME = 'Carrello_Documento' AND r.ROUTINE_TYPE = 'PROCEDURE');
 SET @ks_propok = IF(@ks_prop = CONVERT(CURRENT_USER() USING utf8mb4), 1, 0);
-SET @ks_pre = IF(@ks_r1 = 'NUOVA' AND (@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_ritorno = IF((@ks_r4 = 'ASSENTE' OR (@ks_r4 IN ('VECCHIA', 'NUOVA') AND @ks_firmaok = 1 AND @ks_sic = 'DEFINER' AND @ks_propok = 1)) AND @ks_modo NOT LIKE '%ANSI_QUOTES%', 1, 0);
+SET @ks_pre = IF(@ks_ritorno = 1 AND @ks_r1 = 'NUOVA', 1, 0);
 SELECT @ks_r1 AS ProvvigioneAgente, @ks_r4 AS Carrello_Documento, @ks_firmaok AS FirmaOk, @ks_sic AS Sicurezza, @ks_propok AS ProprietarioOk, @ks_modo AS ModoSql, @ks_cs AS Caratteri;
 -- MySQL non accetta DROP e CREATE di routine in PREPARE: se il controllo non passa la sessione resta in SOLA LETTURA e MySQL li rifiuta (errore 1792).
-SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND COALESCE(@KeepStoreConfirmAgentiOrdineRollback, 0) = 1, 'SET SESSION TRANSACTION READ WRITE', 'SET SESSION TRANSACTION READ ONLY');
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_ritorno = 1 AND COALESCE(@KeepStoreConfirmAgentiOrdineRollback, 0) = 1, 'SET SESSION TRANSACTION READ WRITE', 'SET SESSION TRANSACTION READ ONLY');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
-SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_pre = 1 AND COALESCE(@KeepStoreConfirmAgentiOrdineRollback, 0) = 1, 'SELECT ''PRECONDIZIONI_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_CONFERMA_O_PRECONDIZIONI_MANCANTI');
+SET @ks_s = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY) AND @ks_ritorno = 1 AND COALESCE(@KeepStoreConfirmAgentiOrdineRollback, 0) = 1, 'SELECT ''PRECONDIZIONI_OK'' AS Controllo', 'SELECT * FROM information_schema.KEEPSTORE_STOP_CONFERMA_O_PRECONDIZIONI_MANCANTI');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
@@ -1220,6 +1261,7 @@ SELECT IF(@ks_r4 = 'VECCHIA', 'AGENTI_ORDINE_SITO_DB_ROLLBACK_OK', 'STOP: routin
 SET @KeepStoreConfirmAgentiOrdineRollback = NULL;
 SET @ks_s = NULL;
 SET @ks_pre = NULL;
+SET @ks_ritorno = NULL;
 SET @ks_r1 = NULL;
 SET @ks_r2 = NULL;
 SET @ks_r3 = NULL;
