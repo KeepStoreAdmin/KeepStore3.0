@@ -39,9 +39,9 @@ class Maschera:
         for c, p, v in re.findall(r"^\s*Me\.(\w+)\.([\w.]+) = (.*)$", testo, re.M):
             self.prop.setdefault(c, {})[p] = v.strip()
         self.finestra = {p: v.strip() for p, v in re.findall(r"^\s*Me\.(BackColor|ForeColor|Font|MinimumSize|MaximumSize|FormBorderStyle) = (.*)$", testo, re.M)}
-        self.padre = {}
-        for p, c in re.findall(r"^\s*Me\.(\w+)(?:\.\w+)?\.Controls\.Add\(Me\.(\w+)[,)]", testo, re.M):
-            self.padre[c] = p
+        self.padre, self.lato = {}, {}  # lato: Panel1 o Panel2 di uno SplitContainer, ognuno con le sue coordinate
+        for p, lato, c in re.findall(r"^\s*Me\.(\w+)(?:\.(\w+))?\.Controls\.Add\(Me\.(\w+)[,)]", testo, re.M):
+            self.padre[c], self.lato[c] = p, lato
         vb = designer.with_name(self.nome + ".vb")
         codice = vb.read_text("utf-8-sig", errors="replace") if vb.exists() else ""
         self.codice = senza_commenti(codice)
@@ -173,18 +173,23 @@ def campi_vicini(m):
         if p in m.di("CorniceCarta") and sum(q == p for q in m.padre.values()) == 1:
             c, p = p, m.padre.get(p)
         if posto(c):
-            gruppi.setdefault(p, []).append((c, *posto(c)))
+            gruppi.setdefault((p, m.lato.get(c, "")), []).append((c, *posto(c)))
+    nascosto = lambda c: m.valore(c, "Visible") == "False"
     for campi in gruppi.values():
+        # Il primo campo di ogni riga: sono loro a formare la colonna («dal … al …» ha un secondo campo che comincia piu a destra)
+        primi = {c for c, x, y, l, h in campi if not any(x2 < x and min(y + h, y2 + h2) > max(y, y2) for _, x2, y2, _, h2 in campi)}
         for i, (a, ax, ay, al, ah) in enumerate(campi):
             for b, bx, by, bl, bh in campi[i + 1:]:
                 sopra, accanto = min(ax + al, bx + bl) - max(ax, bx), min(ay + ah, by + bh) - max(ay, by)
                 if sopra > 0 and accanto > 0:
-                    continue  # stesso posto: si vedono uno alla volta
+                    if not nascosto(a) and not nascosto(b):
+                        yield f"{a} e {b}: uno sopra l'altro (se si vedono uno alla volta, uno dei due nasce con Visible = False)"
+                    continue
                 if sopra > 0 and -accanto < 12:
                     yield f"{a} e {b}: {-accanto} di spazio fra le righe, ne servono almeno 12"
                 elif accanto > 0 and -sopra < 16:
                     yield f"{a} e {b}: {-sopra} di spazio sulla stessa riga, ne servono almeno 16"
-                if sopra > 0 and 0 < abs(ax - bx) < 24:
+                if sopra > 0 and ax != bx and (abs(ax - bx) < 24 or {a, b} <= primi):
                     yield f"{a} e {b}: non incolonnati, cominciano a {ax} e {bx}"
 
 
