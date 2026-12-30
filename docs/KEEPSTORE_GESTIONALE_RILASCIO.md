@@ -171,13 +171,17 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 
 | N. | Chi | Che cosa |
 |---|---|---|
-| 1 | **Enzo** | Versione finale da `master` (almeno `5b196af`), compilata e pubblicata |
+| 1 | **Enzo** | Dopo l'audit della [sezione 10](#10-prima-di-ogni-rilascio-audit-critico) e il sì di GERMANO: versione finale da `master`, al commit scritto nell'audit (almeno `5b196af`), compilata e pubblicata |
 | 2 | PO | Ogni postazione di ogni negozio: aprire KeepStore, rispondere **Sì** all'aggiornamento, controllare il numero di versione, chiudere. Spuntare l'elenco qui sotto: con un No resta la versione vecchia. **Poi, una volta per ogni negozio, prima di riaprire:** in «Operatori» il proprietario sceglie sé stesso, mette la spunta «Titolare» e salva (`GESTIONALE-OPERATORI-1A`); da quel momento solo il Titolare gestisce gli operatori. Subito dopo il Titolare guarda ogni persona: Cognome e Nome devono stare ognuno nella sua casella (nei dati di prima possono essere insieme o scambiati), poi «Salva» (`GESTIONALE-OPERATORI-SCHEDA-1A`) |
 | 3 | PO, gestionali chiusi, `taikun` come `ks_taikun` | Tutti gli script, uno dopo l'altro, ognuno col suo verify e mai i rollback: [accettazione e lavorazione](ASSISTENZA_LAVORAZIONE_DB_SCRIPTS.md) (`ASSISTENZA_LAVORA_VERIFY_OK`); [consegna](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md) (`ASSISTENZA_CONSEGNA_VERIFY_OK`); [e-mail dei resi](RECESSO_EMAIL_STATI_DB_SCRIPTS.md); [garanzie](GARANZIA_DB_SCRIPTS.md) (`GARANZIA_VERIFY_OK`); voci di menu [«Resi»](GESTIONALE_RESI_MENU_DB_SCRIPTS.md) e [«Pannello del sito»](GESTIONALE_PANNELLO_SITO_MENU_DB_SCRIPTS.md). Poi [storico degli accessi](ACCESSI_SITO_DB_SCRIPTS.md) (`ACCESSI_VERIFY_OK`) e [avvisi per le iscrizioni](AVVISI_ISCRIZIONE_DB_SCRIPTS.md) (`AVVISI_VERIFY_OK`), poi [compensi degli agenti](AGENTI_COMPENSI_DB_SCRIPTS.md) (`AGENTI_COMPENSI_DB_VERIFY_OK`) e, nello stesso documento, l'ordine del sito (`AGENTI_ORDINE_SITO_DB_VERIFY_OK`), poi [storico dei listini](LISTINI_STORICO_DB_SCRIPTS.md) (`LISTINI_STORICO_VERIFY_OK`): **solo per questo serve Enzo** prima e dopo, perché crea trigger (errore 1419, come scritto nel documento). Gli script dei lavori ancora aperti si aggiungono qui |
-| 4 | PO | **Un solo allineamento** da `taikun`, prima di `001-schema.sql` del Marketplace; poi di nuovo «Confronta»: non deve restare niente da applicare. Per i trigger dello storico dei listini Enzo riaccende la fiducia ai creatori anche per questi minuti |
+| 4 | PO | Prima solo «Confronta», su ogni database: vedi «Funzioni e trigger» qui sotto. Poi **un solo allineamento** da `taikun`, prima di `001-schema.sql` del Marketplace; poi di nuovo «Confronta»: non deve restare niente da applicare. Per i trigger dello storico dei listini Enzo riaccende la fiducia ai creatori anche per questi minuti |
 | 5 | PO (deciso il 28/12/2026). In ogni altro database, con il suo utente, prima di riaprire | Blocco `20261228_ASSISTENZA_DB_4_dati.sql` di [ASSISTENZA_CONSEGNA_DB_SCRIPTS](ASSISTENZA_CONSEGNA_DB_SCRIPTS.md), cambiando solo le due righe in alto: deve uscire `ASSISTENZA_DATI_OK`; senza, la numerazione dell'anno ripartirebbe da 1. Poi le due voci di menu: l'allineamento copia la struttura, non i dati |
 | 6 | PO, tutti i negozi | I 9 file del sito di `ASSISTENZA-CONSEGNA-WEB-4` e i 7 del passo 4c della sezione 8 (righe del registro). Poi, tutti insieme, i 17 file di `SITE-ACCESS-HISTORY-1A` e `SITE-SIGNUP-NOTICES-1A` (registro), **presi solo da una versione che contiene `SITE-TEMPORARY-PASSWORD-REUSE-1A`** ([#1182](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1182), corregge `password.aspx.vb`): prima di allora la password provvisoria e gli avvisi non funzionano. L'utente del database del sito deve poter eseguire `AssistenzaStatoWeb` |
 | 7 | PO | In «Permessi operatori»: dare a sé «Impostazioni e gettoni», ai tecnici togliere i prezzi e la schermata dei permessi. In «Impostazioni» dell'assistenza: tipo di documento dei ricambi («Crea») e cliente generico; in «Tabelle e prezzi» il prezzo al km. Prova a mano, poi si riapre |
+
+**Funzioni e trigger: due avvisi (30/12/2026).** Un server può rifiutare la creazione di funzioni e trigger.
+1. **Prima della serata** ripetere la lettura di controllo su **ogni server** che ospita un database, non solo su quello di `taikun`: l'esito di uno non vale per gli altri.
+2. **Prima di allineare** fare «Confronta». Se elenca funzioni o trigger e su quel server la creazione è bloccata, **fermarsi e non applicare**: il programma prima toglie l'oggetto e poi lo ricrea, e se la seconda parte viene rifiutata l'oggetto manca. Si riparte quando il blocco è tolto.
 
 **Perché un allineamento solo.** Garanzie e voce «Pannello del sito» vogliono tutte le postazioni aggiornate: installando prima, la condizione vale già quando partono gli script, e l'allineamento li porta tutti insieme. Il programma nuovo si apre anche senza script (controllato leggendo il codice, da provare): Resi, garanzie e operatori controllano che cosa c'è nel database; l'assistenza avvisa e non salva, e resta ferma fino al passo 5.
 
@@ -192,3 +196,22 @@ Richiesta del PO: «metti tutto in modo che Enzo possa solo fare la pubblicazion
 | | | | ☐ | ☐ |
 | | | | ☐ | ☐ |
 | | | | ☐ | ☐ |
+
+## 10. Prima di ogni rilascio: audit critico
+
+Regola di GERMANO del 30/12/2026, PERMANENTE. Prima di pubblicare, Claude rilegge il lavoro in modo critico e indipendente, senza dare per buone le proprie conclusioni, e consegna a GERMANO un rapporto breve in parole semplici. **Il rilascio lo decide solo GERMANO:** un verdetto «Pronto» non è un permesso di pubblicare.
+
+**Verdetto, uno solo:**
+- **PRONTO:** nessun problema aperto che tocchi dati, soldi, accessi o il lavoro di ogni giorno.
+- **CONDIZIONATO:** si può pubblicare solo dopo le condizioni elencate, ognuna con chi la fa e come si controlla.
+- **BLOCCATO:** c'è almeno un problema grave, oppure manca una prova indispensabile. Una prova non eseguita non vale mai come superata.
+
+**Che cosa contiene il rapporto:**
+1. Commit esatto e script compresi.
+2. Problemi trovati, dal più grave, con l'effetto pratico.
+3. Prove **superate**, **fallite** e **non eseguite**, in tre elenchi separati; per le ultime, il motivo.
+4. Rischi che restano, distinguendo ciò che è verificato da ciò che è supposto.
+5. Backup: di che cosa, chi lo fa, e se è stato controllato che si possa riaprire.
+6. Ripristino: i passi per tornare indietro, chi li fa, e se sono stati provati.
+
+Se dopo il rapporto cambiano il commit o gli script, il verdetto decade: si ricontrolla ciò che è cambiato e se ne dà uno nuovo.
