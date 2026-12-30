@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RESTYLING-MODELLO-1A — 30/12/2026 — GESTIONALE (finestra principale col menu nuovo e Lista articoli)
+
+- **Esito A nel sorgente. Livello M; [#1188](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1188);** `KeepStoreRepo` `master` `11abffc9b13acaded6a0d4e6f353a639746e911b`, **non rilasciato**, nessuno script. Unione voluta dal PO: «ok unisci». Esecutore Opus 5.6.
+- **Fatto:** menu B a sinistra per aree, «Cerca una voce», Preferiti per operatore e azienda, Dashboard; Lista articoli con ricerca, filtri rapidi, «Scegli colonne», guida e «i»; ordine nuovo delle colonne; logo, icona, colori e tasti da 46. Da ora le due schermate sono dichiarate `"modello": "tratto"` nel controllo automatico.
+- **Revisioni:** eseguite sui tre passi (ChatGPT GPT-6.3 Astra e revisore Opus 5.5), sintesi nelle voci `GESTIONALE-MODELLO-TRATTO-1A` e `GESTIONALE-TRATTO-LOGO-TASTI-4A`.
+- **Prove:** una copia pulita del commit compila in Release e passa 169 controlli su 169, a sette misure di finestra.
+- **Limiti e residuo:** monitor veri, desktop remoto e ingrandimento di Windows non provati. I tre commit locali di `GESTIONALE-OPERATORI` (3A, 3B, 3C) vanno riallineati sopra: conflitto in `frmMain.vb` (`ApriVoce`) e controllo dei permessi da aggiornare anche in `VociMenu.vb`.
+
 ## GESTIONALE-TRATTO-LOGO-TASTI-4A — 30/12/2026 — DOCS (modello «KeepStore Tratto»: logo definitivo e tasti più alti)
 
 - **Esito A per regole, logo e controllo. Livello S; [#1187](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1187).** Richiesta del PO del 30/12/2026: tasti in basso più alti di un quinto, logo bicolore definitivo e suoi colori ovunque, ogni schermata rifatta in un suo thread. Esecutore Opus 5.6.

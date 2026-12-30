@@ -1,5 +1,8 @@
 {"maschere": {
- "frmListaArticoli": {"tipo": "elenco", "griglia": "jProducts",
+ "Cruscotto": {"tipo": "pannello", "modello": "tratto", "aiuti_in": "frmMain",
+  "i_senza_campo": {"aiutoPreferiti": "spiega il riquadro dei preferiti", "aiutoDocumenti": "spiega il riquadro dei documenti"}},
+ "frmListaArticoli": {"tipo": "elenco", "modello": "tratto", "griglia": "jProducts",
+  "i_senza_campo": {"aiutoRicerca": "nella ricerca Maiusc+F1 apre la guida", "aiutoFiltri": "spiega i tre filtri insieme", "aiutoColonne": "spiega un tasto, non un campo"},
   "colonne_con_i": ["prezzoacquisto", "Giacenza"]},
  "frmBollini": {"tipo": "elenco", "griglia": "jVetrina",
   "con_i": ["cmbListino", "txtTrova", "cmbBollinoNuovo", "cmbBollino"],
