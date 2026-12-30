@@ -158,7 +158,7 @@ CREATE PROCEDURE `Moddocumentiagenti`(in parDocumentiId int(11),in parDocumentiR
 BEGIN
   /* la riga senza compenso scritto lo riceve adesso, se ha un agente */
   IF COALESCE(parAgenteId,0) > 0 AND NOT EXISTS (SELECT 1 FROM documentiagenti WHERE DocumentiRigheId=parDocumentiRigheId AND DocumentiId=parDocumentiId) THEN
-    Insert into documentiagenti set 
+    Insert into documentiagenti set
       DocumentiId=parDocumentiId,
       DocumentiRigheId=parDocumentiRigheId,
       AgenteId=parAgenteId,
@@ -166,7 +166,7 @@ BEGIN
       SubAgenteId=parSubAgenteId,
       Provvigione2=parProvvigione2;
   ELSE
-    Update documentiagenti set 
+    Update documentiagenti set
       AgenteId=parAgenteId,
       Provvigione1=parProvvigione1,
       SubAgenteId=parSubAgenteId,
@@ -272,7 +272,7 @@ DELIMITER $$
 DROP PROCEDURE IF EXISTS `Moddocumentiagenti`$$
 CREATE PROCEDURE `Moddocumentiagenti`(in parDocumentiId int(11),in parDocumentiRigheId int(11),in parAgenteId int(11),in parProvvigione1 double(15,3),in parSubAgenteId int(11),in parProvvigione2 double(15,3), out parRetVal int(11))
 BEGIN
-  Update documentiagenti set 
+  Update documentiagenti set
     AgenteId=parAgenteId,
     Provvigione1=parProvvigione1,
     SubAgenteId=parSubAgenteId,
