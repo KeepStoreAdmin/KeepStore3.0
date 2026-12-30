@@ -205,6 +205,30 @@ Vale per ogni maschera nuova o restilizzata, sempre con il metodo della sezione 
 Nome del modello di grafica del gestionale, dal doppio tratto obliquo «//» della K. Il PO, 29/12/2026: «Approvo questa grafica, menù B compreso» e «Devi dare un nome a questo modello di grafica e memorizzare tutte le sue impostazioni … così quando devo rifare una schermata, ricordi come devi farla, senza sbagliare e senza che ti correggo sempre.»
 **Vale per ogni schermata nuova o rifatta.** Dove dice una cosa diversa dalla sezione 7 vince questa sezione; tutto il resto della sezione 7 (funzioni, tastiera, permessi, messaggi, «elenco e scheda») resta in vigore. Le schermate già fatte in stile Carta o Riposo restano come sono finché il PO non chiede di rifarle: nel codice sono tinte separate e non cambiano di un pixel. Schermate campione: finestra principale con menu e Dashboard, Lista articoli, nel `master` del gestionale dal 30/12/2026 (`11abffc`; rilascio nel [registro](KEEPSTORE_TASK_REGISTER.md)). Nel codice: tinta `TintaCarta.Modello` di `StileCarta.vb`, `IconeCarta.vb`, `MenuCarta.vb`.
 
+### 8.0 Si capisce al primo sguardo (regola del PO, 30/12/2026, viene prima di tutte le altre)
+Il PO: «Ogni schermata deve essere progettata pensando a un operatore che la utilizza per la prima volta, senza formazione e senza conoscere il funzionamento del sistema.» E ancora: «La qualità di una schermata non si misura dal numero di funzioni disponibili, ma dalla facilità con cui permette di completare correttamente il lavoro.»
+
+**L'operatore capisce subito, senza aprire la guida e senza premere le «i»:** che cosa deve fare, dove, quali dati servono, che cosa succederà, come si finisce. Le «i» e la guida restano obbligatorie (8.6), ma sono un aiuto in più: **se per lavorare serve leggerle, la schermata è da rifare.**
+
+1. **Ogni cosa dove te l'aspetti:** campi, tasti e funzioni nel posto naturale.
+2. **Ordine del lavoro vero:** i campi seguono la sequenza in cui si usano; niente salti fra una sezione e l'altra.
+3. **Parole dell'operatore:** nomi semplici, sempre gli stessi per la stessa cosa; niente termini tecnici o nomi del database.
+4. **Niente di superfluo:** via doppioni, passaggi inutili e schermate ripetute. Un campo o una funzione che esiste si sposta, si raggruppa o si automatizza; **si toglie solo col sì del PO** (8.9).
+5. **Il programma scrive ciò che sa già:** non si chiede due volte un dato, si propone il valore più probabile.
+6. **Si vede quello che serve adesso:** le cose avanzate stanno a un clic, con un nome chiaro, non nascoste.
+7. **Tutto uguale dappertutto:** stessi tasti, colori, posti e comportamenti in ogni schermata.
+8. **L'errore si evita prima:** scelte guidate e valori giusti già pronti, non finestre di avviso a ogni passo.
+9. **Meno clic, conferme e cambi di schermata,** senza togliere sicurezza a soldi, documenti e cancellazioni.
+
+La complessità tecnica resta dietro le quinte. Se una funzione chiede spiegazioni continue, troppi passaggi o decisioni inutili, si ripensa.
+
+**Prova del nuovo operatore (obbligatoria, sulla bozza e di nuovo sulla schermata finita).** Si scelgono i 3-5 lavori più comuni della schermata e, per ognuno, si scrive una riga:
+
+| Lavoro | Passi oggi | Passi nella nuova | Dove potrebbe fermarsi chi non l'ha mai vista | Come si risolve |
+|---|---|---|---|---|
+
+La domanda è del PO: «Un operatore che non ha mai visto questa schermata riuscirebbe a utilizzarla correttamente, senza spiegazioni e senza commettere errori?» Se la risposta non convince, la bozza non si mostra: si rifà. La tabella si porta al PO con la bozza, dicendo che cosa è provato e che cosa è un parere. Il controllo automatico non può giudicare questa regola.
+
 ### 8.1 Colori
 | Uso | Colore |
 |---|---|
@@ -254,6 +278,7 @@ Testata 74; riga di ricerca 54 con casella e filtri da 38; riga della griglia 32
 Le schermate con molti campi usano «elenco e scheda» (punto 27) e i riquadri con titolo e contorno (punto 28), così ogni area si riconosce.
 
 ### 8.6 Le «i» e la guida: obbligatorie
+Sono un aiuto in più, mai il rimedio a una schermata poco chiara (8.0).
 - **«i» blu** accanto a ogni campo importante, a ricerca e filtri, e nei titoli delle colonne che non si spiegano da soli. I campi ovvi non la hanno, ma vanno dichiarati ovvi nell'elenco del controllo automatico.
 - Il riquadro dice, in frasi semplici: nome, a che cosa serve, come si usa, «Attenzione» solo se serve. Si apre col mouse o con un clic e si chiude con Esc; non riceve il Tab. Esc chiude prima la «i», poi la guida, e solo dopo svuota la ricerca. Una «i» che spiega un gruppo di tasti o un riquadro, e non un campo, si dichiara in `i_senza_campo`. Entrando nel campo la stessa frase compare nella barra di stato.
 - **Maiusc+F1** dentro un campo spiegato apre la sua «i»; negli altri casi, e nella casella di ricerca, apre la guida.
@@ -320,12 +345,13 @@ Il PO: «Delimitare meglio le sezioni, graficamente, altrimenti non si riesce a 
 Si propongono, una per una, quando si rifà la schermata adatta: schede collegate (8b); viste salvate (8c, 11f); stato e riepilogo dei documenti (8f); avvisi dal sito (11b); numeri chiave che filtrano (11c, 17g); controlli mentre si scrive (11d); «Fatto · Annulla» (11e); storico della scheda (11g); assistente (11h); perché un articolo non si vede sul sito, azioni su più righe, giro guidato, avviso se un altro sta modificando, margine dal listino, ultimi elementi aperti (17g).
 
 ### 8.11 Prima di consegnare una schermata
-1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione. **La bozza si disegna già a tutto spazio (8.8 bis), coi campi incolonnati e distanziati (8.8 ter), le sezioni ben delimitate (8.8 quater) e i tasti in basso da 46 (8.3).**
+1. Leggere questa sezione, a partire da 8.0, e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione. **La bozza si disegna già a tutto spazio (8.8 bis), coi campi incolonnati e distanziati (8.8 ter), le sezioni ben delimitate (8.8 quater) e i tasti in basso da 46 (8.3).**
 2. Scrivere l'elenco delle funzioni di oggi e ritrovarle tutte alla fine.
 3. In `Tools/gestionale_standard.json` dichiarare la maschera con `"modello": "tratto"`, i campi ovvi (`ovvi`) e le «i» senza campo (`i_senza_campo`).
 4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla apertura a tutto spazio, spazio e allineamento dei campi, sezioni, altezza dei tasti in basso, tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
 5. Guardare le immagini a tutte le misure di 8.8, con due profili di permesso, e aprire la maschera nel Designer.
-6. Mostrare le immagini al PO; si unisce in `master` solo col suo sì.
+6. Rifare la **prova del nuovo operatore** (8.0) sulla schermata finita.
+7. Mostrare le immagini al PO; si unisce in `master` solo col suo sì.
 
 ### 8.12 Come si rifà ogni schermata (PO 30/12/2026)
 La grafica è stabilita qui una volta per tutte; **ogni schermata si rifà in un suo thread**, che parte leggendo questa sezione e la applica senza ridiscuterla. Prima di toccare il codice il thread porta al PO, in poche righe semplici:
@@ -334,6 +360,7 @@ La grafica è stabilita qui una volta per tutte; **ogni schermata si rifà in un
 3. **Funzioni nuove e comode**, comprese quelle in 8.10 e nel progetto «KeepStore 3.0»: per ognuna il vantaggio, l'impegno e un consiglio. Anche idee sorprendenti, purché facciano risparmiare tempo o errori.
 4. **Intelligenza artificiale solo se è gratis**, senza canoni né consumi a pagamento, e senza mandare fuori dati di clienti o dell'azienda.
 5. **Più depositi:** oggi se ne gestisce uno solo; nelle schermate che mostrano quantità si lascia il posto al deposito, secondo il progetto «KeepStore 3.0».
+6. **La prova del nuovo operatore** (8.0): i lavori più comuni, i passi di oggi e quelli nuovi.
 
 La schermata nuova, e ogni scheda o inserimento che ne parte, **si apre a tutto lo spazio fra il menu e il bordo, mai in miniatura** (8.8 bis), **coi campi incolonnati e distanziati** (8.8 ter) e **le sezioni ben delimitate** (8.8 quater).
 

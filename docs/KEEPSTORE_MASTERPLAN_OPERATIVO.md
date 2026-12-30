@@ -1,5 +1,11 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-TRATTO-INTUITIVA-1A — 30/12/2026 — DOCS (si capisce al primo sguardo)
+
+- **Esito A; [#1191](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1191).** Il PO, scrivendo del Marketplace, ha chiesto di portare nel manuale le regole di intuitività per tutte le schermate. Solo documenti: revisioni non richieste.
+- **Fatto:** sezione 8.0 del manuale delle schermate, prima di ogni altra regola: nove regole e la «prova del nuovo operatore», richiesta in 8.11 e 8.12.
+- **Limite:** nessun controllo automatico può giudicarla; vale la tabella portata al PO con la bozza. La revisione del Marketplace è un lavoro a parte, nel suo thread.
+
 ## GESTIONALE-TRATTO-CAMPI-1A — 30/12/2026 — DOCS (campi distanziati e sezioni ben delimitate)
 
 - **Esito A; [#1190](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1190).** Richiesta del PO sulla bozza di Operatori: «hai fatto tutti i campi appiccicati, dai un pò di spazio, magari mettili incolonnati». Solo documenti e strumenti: revisioni non richieste.
