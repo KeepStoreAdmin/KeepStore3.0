@@ -62,7 +62,7 @@ def controlla(m, regola, tutti_i_codici):
     def no(punto, frase):
         if punto not in regola.get("deroghe", {}):
             e.append(f"[{punto}] {frase}")
-    for elenco in ("ovvi", "deroghe", "i_senza_campo"):
+    for elenco in ("ovvi", "deroghe", "i_senza_campo", "filtri"):
         for voce, motivo in regola.get(elenco, {}).items():
             if len(str(motivo).strip()) < 8:
                 e.append(f"[elenco] {elenco}: «{voce}» senza il motivo")
@@ -194,8 +194,9 @@ def campi_vicini(m):
                     yield f"{a} e {b}: non incolonnati, cominciano a {ax} e {bx}"
 
 
-def sezioni(m, tipo):
-    """Ogni gruppo di campi sta in un riquadro col suo nome (sezione 8.8 quater)."""
+def sezioni(m, tipo, filtri=()):
+    """Ogni gruppo di campi sta in un riquadro col suo nome (sezione 8.8 quater). In un elenco i filtri fuori dalla ricerca si dichiarano
+    in "filtri", col motivo: gli altri campi sono della scheda accanto alla griglia."""
     tutte = m.di("SezioneCarta")
     def dentro(c):
         visti = set()
@@ -205,8 +206,8 @@ def sezioni(m, tipo):
             if c in tutte or c in m.di("RicercaCarta"):
                 return True
         return False
-    if tipo in ("scheda", "dialogo"):
-        sciolti = [c for c, t in m.tipi.items() if t.split(".")[-1] in CAMPI and not dentro(c)]
+    if tipo in ("elenco", "scheda", "dialogo"):
+        sciolti = [c for c, t in m.tipi.items() if t.split(".")[-1] in CAMPI and c not in filtri and not dentro(c)]
         if sciolti:
             yield f"campi fuori da una sezione (SezioneCarta): {', '.join(sciolti[:4])}{' ...' if len(sciolti) > 4 else ''}"
     for s in tutte:
@@ -242,7 +243,7 @@ def tratto(m, regola):
             no("tratto spazio", f"MinimumSize {minima.group(1)} x {minima.group(2)}: nella finestra stretta ci sono 938 x 572")
     for frase in campi_vicini(m):
         no("tratto campi", frase)
-    for frase in sezioni(m, regola.get("tipo")):
+    for frase in sezioni(m, regola.get("tipo"), regola.get("filtri", {})):
         no("tratto sezioni", frase)
     # Fondo e carattere della maschera stessa: i controlli li ereditano
     for chiave in ("BackColor", "Font"):

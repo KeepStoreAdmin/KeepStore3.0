@@ -304,7 +304,7 @@ Il PO: «Delimitare meglio le sezioni, graficamente, altrimenti non si riesce a 
   - **contorno** da 1 in `#A9A496`, interno `#FBFAF6` (`#F6F5F0` se dentro ci sono schede o tasti chiari);
   - fondo della finestra `#E8E4DA` che si vede tutto attorno: **16 fra un riquadro e l'altro**, 12 dai bordi della finestra; margine interno 16.
 - **Il nome dice che cosa contiene** («Ingresso nel programma», «Dove lavora»), non «Dati» o «Altro». Un riquadro, un argomento: più di 8 campi si dividono.
-- **Elenchi:** testata, riga di ricerca, griglia nella sua cornice e barra dei tasti sono già aree distinte; se accanto alla griglia c'è una scheda, la scheda è un riquadro.
+- **Elenchi:** testata, riga di ricerca, griglia nella sua cornice e barra dei tasti sono già aree distinte; se accanto alla griglia c'è una scheda, la scheda è un riquadro. I filtri di un elenco fuori dalla casella di ricerca si dichiarano in `filtri`, col motivo, in `gestionale_standard.json`.
 - **Prova dell'occhio:** guardando l'immagine rimpicciolita a un quarto si devono contare le sezioni senza leggere.
 - **Nel codice** un solo controllo per tutte, `SezioneCarta` in `StileCarta.vb` (Titolo, Icona, Tinta): lo crea la prima schermata che lo usa, Operatori; le altre lo prendono da lì e non ne fanno un secondo. Questa sezione sostituisce i colori del punto 28 per le schermate «Tratto».
 
