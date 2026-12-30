@@ -167,8 +167,9 @@ def tratto(m, regola):
                 no("tratto tinta", f"{c}: la tinta non e quella del modello")
     # A tutto lo spazio fra il menu e il bordo (PO 30/12/2026): restano piccole solo le domande; un pannello sta dentro un'altra schermata
     if regola.get("tipo") not in ("pannello", "domanda"):
-        if not re.search(r"^\s*(?:Call )?DisegnaForm\(Me\)", m.codice, re.M | re.I):
-            no("tratto spazio", "si apre in miniatura: manca DisegnaForm(Me) nel Load")
+        # Prima istruzione del gestore di Load: altrove potrebbe non partire mai
+        if not re.search(r"^[^\n]*\bSub \w+\([^\n]*\bHandles [^\n]*\b(?:Me|MyBase)\.Load\b[^\n]*\n\s*(?:Call )?DisegnaForm\(Me\)", m.codice, re.M | re.I):
+            no("tratto spazio", "si apre in miniatura: DisegnaForm(Me) non e la prima riga del Load")
         if re.search(r"DisegnaForm\(Me,", m.codice, re.I):
             no("tratto spazio", "DisegnaForm con un secondo valore non usa tutta la larghezza")
         if "MaximumSize" in m.finestra or re.search(r"^\s*(?:Me\.)?MaximumSize = ", m.codice, re.M):
