@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-AGENTI-CALCOLO-1A — 30/12/2026 — GESTIONALE (compenso dell'agente, mai zero in silenzio)
+
+- **Esito A nel sorgente. Livello L; PR_LINK;** `KeepStoreRepo` `master` `caa5020`, **non rilasciato**; script `AGENTI_COMPENSI_DB_SCRIPTS` in attesa. Esecutore Opus 5.6.
+- **Fatto:** una sola regola nel database (`ProvvigioneAgente`) per documenti, evasione, Excel e documento guidato. Causa principale degli zeri: riga appena inserita e ritoccata prima di salvare, col sub agente vuoto.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh sul piano dell'intero lavoro Agenti; il codice finale è stato riletto solo dall'esecutore, che ha corretto il sub agente rimasto da una riga all'altra.
+- **Prove:** maschere vere sul LAB, 114 controlli verdi, cinque mutazioni scoperte, database ripristinato identico; script provato con account sbagliato, ripetizione e ritorno indietro.
+- **Limiti:** niente su `taikun`; dopo il riallineamento alla Dashboard solo compilazione. Il sito calcola ancora per conto suo.
+
 ## GESTIONALE-DASHBOARD-SEZIONI-1A — 30/12/2026 — GESTIONALE (Dashboard con le sezioni divise)
 
 - **Esito A nel sorgente. Livello S; [#1192](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1192);** `KeepStoreRepo` `master` `46960d2`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
