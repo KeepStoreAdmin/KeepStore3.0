@@ -212,9 +212,9 @@ Nome del modello di grafica del gestionale, dal doppio tratto obliquo «//» del
 | Riquadri, testata, menu, barra dei tasti, barra di stato (piatti, senza sfumature) | `#F6F5F0` |
 | Campi, guida, righe della griglia | `#FBFAF6` |
 | Righe alternate | `#F2F0E9` |
-| Titoli delle colonne | `#E4E2DA` |
-| Bordo di tasti, campi e cornice della griglia | `#A9A496` |
-| Bordo dei riquadri e filetti fra i titoli | `#CFCBC0` |
+| Titoli delle colonne e striscia del titolo delle sezioni | `#E4E2DA` |
+| Bordo di tasti, campi, sezioni (8.8 quater) e cornice della griglia | `#A9A496` |
+| Bordo del menu e filetti fra i titoli | `#CFCBC0` |
 | Linee della griglia, fra colonne e fra righe | `#C4BFB2` |
 | Testo ed etichette | nero del logo `#17171A`, mai `#000000` |
 | Note, testo d'aiuto, barra di stato, testo spento | `#2E323A` |
@@ -289,11 +289,24 @@ Il PO, sulla bozza di Operatori: «Considerando che c'è lo spazio, nome, cognom
 | Fra il nome e la casella | 16 | 16 |
 | Altezza della casella | 38 | 38 |
 | Margine interno del riquadro | 16 | 16 |
-| Fra due riquadri | 12 | 12 |
+| Fra due riquadri | 16 | 16 |
 
 - **Lo spazio che c'è si usa:** due riquadri affiancati, caselle che si allargano, note grandi quanto lo spazio libero. Non si stringono i campi in alto lasciando vuoto il resto.
 - **Se i campi non ci stanno comodi** si dividono in schede («Persona», «Accesso e azienda»), senza toglierne nessuno: non si riduce lo spazio sotto 12.
 - Le misure vengono dalla bozza rifatta di Operatori, che il PO deve ancora vedere: se le cambia, si aggiornano qui e nel controllo automatico. Non valgono per le righe delle griglie.
+
+### 8.8 quater Sezioni ben delimitate (regola del PO, 30/12/2026)
+Il PO: «Delimitare meglio le sezioni, graficamente, altrimenti non si riesce a capire fra un'area ed un'altra, sembra tutto uno e gli occhi non riescono a focalizzare.»
+- **Ogni gruppo di dati sta nel suo riquadro, col suo nome.** Mai campi sciolti sul fondo, mai due gruppi divisi solo da un filo o da un po' di spazio, mai un riquadro dello stesso colore di ciò che ha intorno.
+- **Com'è fatto un riquadro (scala 100 %), sempre uguale:**
+  - linea **bordeaux `#762C42` alta 3** in cima;
+  - **striscia del titolo** alta 40, fondo `#E4E2DA`, icona 24 e nome della sezione 15 Semibold, linea `#A9A496` sotto;
+  - **contorno** da 1 in `#A9A496`, interno `#FBFAF6` (`#F6F5F0` se dentro ci sono schede o tasti chiari);
+  - fondo della finestra `#E8E4DA` che si vede tutto attorno: **16 fra un riquadro e l'altro**, 12 dai bordi della finestra; margine interno 16.
+- **Il nome dice che cosa contiene** («Ingresso nel programma», «Dove lavora»), non «Dati» o «Altro». Un riquadro, un argomento: più di 8 campi si dividono.
+- **Elenchi:** testata, riga di ricerca, griglia nella sua cornice e barra dei tasti sono già aree distinte; se accanto alla griglia c'è una scheda, la scheda è un riquadro.
+- **Prova dell'occhio:** guardando l'immagine rimpicciolita a un quarto si devono contare le sezioni senza leggere.
+- **Nel codice** un solo controllo per tutte, `SezioneCarta` in `StileCarta.vb` (Titolo, Icona, Tinta): lo crea la prima schermata che lo usa, Operatori; le altre lo prendono da lì e non ne fanno un secondo. Questa sezione sostituisce i colori del punto 28 per le schermate «Tratto».
 
 ### 8.9 Regole che non si toccano
 - **Nessuna funzione, campo, colonna o tasto si toglie o si accantona:** semplificare vuol dire disporre meglio.
@@ -307,10 +320,10 @@ Il PO, sulla bozza di Operatori: «Considerando che c'è lo spazio, nome, cognom
 Si propongono, una per una, quando si rifà la schermata adatta: schede collegate (8b); viste salvate (8c, 11f); stato e riepilogo dei documenti (8f); avvisi dal sito (11b); numeri chiave che filtrano (11c, 17g); controlli mentre si scrive (11d); «Fatto · Annulla» (11e); storico della scheda (11g); assistente (11h); perché un articolo non si vede sul sito, azioni su più righe, giro guidato, avviso se un altro sta modificando, margine dal listino, ultimi elementi aperti (17g).
 
 ### 8.11 Prima di consegnare una schermata
-1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione. **La bozza si disegna già a tutto spazio (8.8 bis), coi campi incolonnati e distanziati (8.8 ter) e i tasti in basso da 46 (8.3).**
+1. Leggere questa sezione e i punti della sezione 7 sulla stessa funzione; guardare le due schermate campione. **La bozza si disegna già a tutto spazio (8.8 bis), coi campi incolonnati e distanziati (8.8 ter), le sezioni ben delimitate (8.8 quater) e i tasti in basso da 46 (8.3).**
 2. Scrivere l'elenco delle funzioni di oggi e ritrovarle tutte alla fine.
 3. In `Tools/gestionale_standard.json` dichiarare la maschera con `"modello": "tratto"`, i campi ovvi (`ovvi`) e le «i» senza campo (`i_senza_campo`).
-4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla apertura a tutto spazio, spazio e allineamento dei campi, altezza dei tasti in basso, tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
+4. `py -3 Tools/gestionale_controlla_maschera.py <copia del gestionale> <maschera>` deve rispondere `STANDARD RISPETTATO`: controlla apertura a tutto spazio, spazio e allineamento dei campi, sezioni, altezza dei tasti in basso, tinta, colori, caratteri, icone, tasto principale, Elimina, guida e «i».
 5. Guardare le immagini a tutte le misure di 8.8, con due profili di permesso, e aprire la maschera nel Designer.
 6. Mostrare le immagini al PO; si unisce in `master` solo col suo sì.
 
@@ -322,6 +335,6 @@ La grafica è stabilita qui una volta per tutte; **ogni schermata si rifà in un
 4. **Intelligenza artificiale solo se è gratis**, senza canoni né consumi a pagamento, e senza mandare fuori dati di clienti o dell'azienda.
 5. **Più depositi:** oggi se ne gestisce uno solo; nelle schermate che mostrano quantità si lascia il posto al deposito, secondo il progetto «KeepStore 3.0».
 
-La schermata nuova, e ogni scheda o inserimento che ne parte, **si apre a tutto lo spazio fra il menu e il bordo, mai in miniatura** (8.8 bis), **coi campi incolonnati e distanziati** (8.8 ter).
+La schermata nuova, e ogni scheda o inserimento che ne parte, **si apre a tutto lo spazio fra il menu e il bordo, mai in miniatura** (8.8 bis), **coi campi incolonnati e distanziati** (8.8 ter) e **le sezioni ben delimitate** (8.8 quater).
 
 Poi bozza, sì del PO, lavoro e consegna secondo 8.11.

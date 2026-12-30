@@ -159,7 +159,7 @@ def campi_vicini(m):
     """Coppie di campi troppo vicini o fuori colonna (sezione 8.8 ter), dalle posizioni scritte nel Designer.
 
     Si confrontano solo i campi dello stesso contenitore; un campo da solo nella sua cornice (alta come una casella)
-    vale con la misura della cornice; una cornice piu alta e un riquadro, che dagli altri riquadri dista 12.
+    vale con la misura della cornice; una cornice piu alta e un riquadro, che ha la sua regola (8.8 quater).
     Spunte e pulsanti di scelta restano fuori: un gruppo di spunte sta giustamente piu stretto."""
     def e_campo(c):
         return m.tipi.get(c, "").split(".")[-1] in CAMPI and not re.search(r"Check|Radio", m.tipi[c])
@@ -194,6 +194,28 @@ def campi_vicini(m):
                     yield f"{a} e {b}: non incolonnati, cominciano a {ax} e {bx}"
 
 
+def sezioni(m, tipo):
+    """Ogni gruppo di campi sta in un riquadro col suo nome (sezione 8.8 quater)."""
+    tutte = m.di("SezioneCarta")
+    def dentro(c):
+        visti = set()
+        while c in m.padre and c not in visti:
+            visti.add(c)
+            c = m.padre[c]
+            if c in tutte or c in m.di("RicercaCarta"):
+                return True
+        return False
+    if tipo in ("scheda", "dialogo"):
+        sciolti = [c for c, t in m.tipi.items() if t.split(".")[-1] in CAMPI and not dentro(c)]
+        if sciolti:
+            yield f"campi fuori da una sezione (SezioneCarta): {', '.join(sciolti[:4])}{' ...' if len(sciolti) > 4 else ''}"
+    for s in tutte:
+        if not m.testo(s, "Titolo"):
+            yield f"{s}: sezione senza nome"
+        if not re.search(r"IconaCarta\.(?!Nessuna)\w+$", m.valore(s, "Icona")):
+            yield f"{s}: sezione senza icona"
+
+
 def tratto(m, regola):
     """Colori, caratteri, icone e tasti del modello «KeepStore Tratto»."""
     e = []
@@ -220,6 +242,8 @@ def tratto(m, regola):
             no("tratto spazio", f"MinimumSize {minima.group(1)} x {minima.group(2)}: nella finestra stretta ci sono 938 x 572")
     for frase in campi_vicini(m):
         no("tratto campi", frase)
+    for frase in sezioni(m, regola.get("tipo")):
+        no("tratto sezioni", frase)
     # Fondo e carattere della maschera stessa: i controlli li ereditano
     for chiave in ("BackColor", "Font"):
         if chiave not in m.finestra:

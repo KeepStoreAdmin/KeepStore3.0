@@ -1,8 +1,9 @@
 # KeepStore Masterplan Operativo
 
-## GESTIONALE-TRATTO-CAMPI-1A — 30/12/2026 — DOCS (campi incolonnati e distanziati)
+## GESTIONALE-TRATTO-CAMPI-1A — 30/12/2026 — DOCS (campi distanziati e sezioni ben delimitate)
 
 - **Esito A; [#1190](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1190).** Richiesta del PO sulla bozza di Operatori: «hai fatto tutti i campi appiccicati, dai un pò di spazio, magari mettili incolonnati». Solo documenti e strumenti: revisioni non richieste.
+- **Seconda richiesta del PO:** «Delimitare meglio le sezioni, graficamente … sembra tutto uno»: sezione 8.8 quater, riquadro unico `SezioneCarta` (da creare con Operatori), controllo dei campi sciolti e delle sezioni senza nome o icona. Lista articoli va già bene; per la Dashboard correzione proposta al PO con immagine.
 - **Fatto:** sezione 8.8 ter del manuale delle schermate, richiami in 8.11 e 8.12; il controllo automatico segnala campi con meno di 12 fra le righe, meno di 16 sulla stessa riga o fuori colonna.
 - **Prove:** nessun falso allarme sul `master`; 6 disposizioni sbagliate su 6 segnalate, 5 giuste su 5 accettate; corretti quattro casi trovati dalla revisione sulla PR.
 - **Limiti:** misure dalla bozza di Operatori, da confermare col PO. Il controllo legge le posizioni del Designer: ciò che il codice sposta mentre il programma gira si guarda nelle immagini.
