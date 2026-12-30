@@ -34,7 +34,7 @@
 
 ## SITO-AGENTI-CALCOLO-1A — 30/12/2026 — DATABASE (compenso dell'agente negli ordini del sito)
 
-- **Esito A nel sorgente. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193), poi PR_LINK;** nessun file del sito, script in attesa. Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193), poi [#1201](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1201);** nessun file del sito, script in attesa. Esecutore Opus 5.6.
 - **Fatto:** `Carrello_Documento` chiede ogni riga a `ProvvigioneAgente`; prima copiava su tutte la percentuale del cliente. Senza agente la regola non viene chiamata; senza percentuale l'ordine si salva a zero.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh. Accolto: il ritorno indietro dei compensi si ferma se l'ordine del sito usa la regola; routine ricreata col suo modo SQL e i suoi caratteri; firma e proprietario controllati; articolo mancante escluso. Scartato: annullamento da aggiungere (c'è, `ordine.aspx.vb`), due precedenze insieme (la maschera lo impedisce, zero casi).
 - **Prove:** dieci ordini finti annullati, vecchia e nuova routine: percentuali attese, righe, totali e giacenze uguali; script provati sulle routine vere del LAB, col permesso del PO e ripristino identico: due volte di seguito, ripartenza con la routine mancante, ritorno indietro anche senza la regola nuova.
@@ -42,7 +42,7 @@
 
 ## GESTIONALE-AGENTI-CALCOLO-1A — 30/12/2026 — GESTIONALE (compenso dell'agente, mai zero in silenzio)
 
-- **Esito A nel sorgente. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193), poi PR_LINK;** `KeepStoreRepo` `master` `7f807ee`, **non rilasciato**; script `AGENTI_COMPENSI_DB_SCRIPTS` in attesa. Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1193](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1193), poi [#1201](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1201);** `KeepStoreRepo` `master` `7f807ee`, **non rilasciato**; script `AGENTI_COMPENSI_DB_SCRIPTS` in attesa. Esecutore Opus 5.6.
 - **Fatto:** una sola regola nel database (`ProvvigioneAgente`, procedura: su `taikun` le funzioni danno errore 1419) per documenti, evasione, Excel e documento guidato. Causa principale degli zeri: riga appena inserita e ritoccata prima di salvare, col sub agente vuoto.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh sul piano dell'intero lavoro Agenti; il codice finale è stato riletto da Opus 5.5: nessun difetto bloccante nel codice. Audit prima del rilascio con ChatGPT: **CONDIZIONATO**; corretti ritorno indietro, caratteri delle routine e verify senza esempi.
 - **Prove:** maschere vere sul LAB, 114 controlli verdi e cinque mutazioni scoperte con la regola come funzione; con le routine definitive e `master` `93d90c9` di nuovo 114 su 114, e dopo la correzione dello script i 36 che usano le routine; script provato con account sbagliato, ripetizione e ritorno indietro.
