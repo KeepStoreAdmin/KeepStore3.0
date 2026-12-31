@@ -2,7 +2,7 @@
 
 ## GESTIONALE-ESPORTA-ARTICOLI-RIGA-1A — 01/01/2027 — GESTIONALE (Esportazione articoli, scelta «Export»)
 
-- **Esito A nel sorgente. Livello L; [#0000](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/0000);** `KeepStoreRepo` `master` `a326c9b`, solo `frmExportArticoli.vb`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: «si correggi». Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1222](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1222);** `KeepStoreRepo` `master` `a326c9b`, solo `frmExportArticoli.vb`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: «si correggi». Esecutore Opus 5.6.
 - **Problema:** il tasto riscriveva tutte le righe visibili. L'elenco ha una riga per articolo e listino (nel LAB 48.180 righe per 4.380 articoli), quindi la scelta fatta su una riga veniva annullata dalle altre dello stesso articolo; si perdeva anche quella dei colleghi.
 - **Fatto:** si scrive solo l'articolo cambiato, una volta; le sue righe mostrano subito la scelta nuova; chi non riesce resta da salvare ed è detto. «Export» è una casella vera, prima era una cella di testo.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti tutti i punti: modifica in sospeso, righe discordanti, id originale, articolo non più in archivio, valori diversi da 0 e 1. Gate di certezza: PASS.
