@@ -398,7 +398,7 @@ Private Sub RunGuided(ByVal payloadPath As String)
         relationalRows = RawRows(commercial)
         relationalRows.Rows(0)("Export") = 0
         Dim output = Result(commercial)
-        Assert(CInt(output("total")) = If(candidate, 1, 0), "F02 same enabled Export=0 row " & If(candidate, "reproduces admission", "excluded"))
+        Assert(CInt(output("total")) = 1, "F02 same enabled Export=0 row suggested (CATALOG-EXPORT-FLAG-SITE-1A: the flag hides only from price comparison feeds)")
 
         relationalRows = Nothing
         Dim caller = DirectCast(callerCases(0), Dictionary(Of String, Object))
@@ -449,11 +449,11 @@ Private Sub RunGuided(ByVal payloadPath As String)
                 For Each list As Integer In {1, 10}
                     relationalRows = RawRows(commercial)
                     relationalRows.Rows(0)("Export") = publish : relationalRows.Rows(0)("Enabled") = enabled : relationalRows.Rows(0)("SuggestPriceList") = list
-                    Dim expected As Integer = If(Not Convert.IsDBNull(publish) AndAlso Convert.ToInt32(If(Convert.IsDBNull(publish), 0, publish)) <> 0 AndAlso enabled = 1 AndAlso list = 10, 1, 0)
+                    Dim expected As Integer = If(enabled = 1 AndAlso list = 10, 1, 0)
                     For Each recent As Boolean In {False, True}
                         Dim output = Result(commercial, recent, 1)
                         Assert(CInt(output("total")) = expected, "F02 relational publication matrix " & Convert.ToString(publish) & "/" & enabled & "/" & list & "/recent=" & recent)
-                        Assert(LastProductSql().Contains("COALESCE(vsuperarticoli.Export,0)<>0") AndAlso LastProductSql().Contains("AS SuggestInvalidCount"), "F02 the single candidate query is publication scoped and carries the integrity window")
+                        Assert(Not LastProductSql().Contains("vsuperarticoli.Export,") AndAlso LastProductSql().Contains("AS SuggestInvalidCount"), "F02 the single candidate query ignores the export flag and carries the integrity window")
                     Next
                 Next
             Next
@@ -462,7 +462,7 @@ Private Sub RunGuided(ByVal payloadPath As String)
             ctx = Context(2, 10, False, "mode=" & mode) : commercial = MakeSupport(ctx)
             relationalRows = RawRows(commercial) : relationalRows.Rows(0)("Export") = 0
             Dim output = Result(commercial, False, 1)
-            Assert(CInt(output("total")) = 0 AndAlso Not CBool(DirectCast(output("strong"), Dictionary(Of String, Object))("canRedirect")), "F02 mode and exact redirect excludes hidden row " & mode)
+            Assert(CInt(output("total")) = 1, "F02 every mode suggests the Export=0 row " & mode)
         Next
         ctx = Context(2, 10) : ctx.Session("TC") = 1 : commercial = MakeSupport(ctx)
         For Each fact As String In {"Prezzo", "PrezzoIvato", "IdIvaRC", "ValoreIvaRC", "Giacenza", "Impegnata", "Disponibilita", "InOrdine", "ScortaMinima"}

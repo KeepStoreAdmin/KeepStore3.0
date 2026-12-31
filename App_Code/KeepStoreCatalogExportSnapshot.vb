@@ -159,7 +159,7 @@ Public NotInheritable Class CatalogExportSnapshotProvider
         "v.GruppiId,v.GruppiDEscrizione,v.GruppiOrdinamento,v.Img1,v.Img2,v.Img3,v.Img4,v.Prezzo,v.PrezzoIvato,v.IdIvaRC,v.ValoreIvaRC,v.Giacenza,v.Disponibilita,v.Impegnata,v.InOrdine,v.ScortaMinima," &
         RowRankSql &
         " FROM vsuperarticoli v INNER JOIN articoli a ON a.id=v.id" &
-        " WHERE v.NListino=@listino AND COALESCE(a.Abilitato,0)=1 AND COALESCE(v.Export,0)<>0) x" &
+        " WHERE v.NListino=@listino AND COALESCE(a.Abilitato,0)=1) x" &
         " WHERE x.CatalogRowRank=1" &
         " ORDER BY (x.SettoriId IS NULL OR x.SettoriId<=0),COALESCE(x.SettoriOrdINamento,0),x.SettoriDescrizione,x.SettoriId," &
         "(x.CategorieId IS NULL OR x.CategorieId<=0),COALESCE(x.CategorieOrdiNAmento,0),x.CategorieDescrizione,x.CategorieId," &
