@@ -312,9 +312,50 @@ Private Sub RedirectAfterCommit(ByVal requestId As String, ByVal identity As Ord
             RedirectToPayFirstFinish(identity, latest.AttemptKey)
             Return
         End If
+    ElseIf TryLaunchCardForCompletedOrder(requestId, identity) Then
+        Return
     End If
     RedirectToOrderConfirmation(requestId, identity)
 End Sub
+
+' SITE-CARD-PAYMENTS-1A: ordine gia registrato ma carta non ancora avviata (doppio invio, errore dopo il commit): si va alla banca, non alla sola conferma.
+' Fatti riletti per cliente e azienda. Niente banca se l'ordine e pagato, annullato, gia avviato da poco, un preventivo o un coupon.
+Private Function TryLaunchCardForCompletedOrder(ByVal requestId As String, ByVal identity As OrderStorefrontIdentity) As Boolean
+    If PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session("Coupon_Codice_Controllo"), CultureInfo.InvariantCulture), GetSessionInt("Coupon_idArticolo", 0)) Then Return False
+    Dim target As String = String.Empty
+    Try
+        Dim completed As OrderDurableIdempotencyRecord = Nothing
+        Using connection As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
+            connection.Open()
+            completed = OrderDurableIdempotencyService.TryReadCompleted(connection, requestId, identity.LoginId, identity.CompanyId)
+        End Using
+        If completed Is Nothing OrElse completed.Status <> OrderDurableClaimStatus.CompletedReplay OrElse completed.DocumentiId <= 0 Then Return False
+        Dim documentId As Integer = Convert.ToInt32(completed.DocumentiId)
+        Dim facts As RemotePaymentFacts = KeepStoreRemotePaymentStore.LoadFacts(documentId, identity.UtentiId, identity.CompanyId)
+        If facts Is Nothing OrElse facts.OnlineMethod <> BancaSellaCallback.CardOnlineValue Then Return False
+        ' Nel giorno dell'ordine e ancora il primo pagamento, non un pagamento successivo.
+        If facts.DocumentDate.Date = facts.Today.Date Then facts.AllowLater = 1
+        If Not InternalOrderRemotePaymentPolicy.CanPayNow(facts, True, True) Then Return False
+        target = BuildCardLaunchUrl(documentId, completed.DocumentoMemorizzato, facts.DocumentDate.Year, facts.Total, identity, requestId)
+    Catch ex As Exception
+        LogDurableCheckoutFailure(ex, "card-launch-after-commit")
+        Return False
+    End Try
+    Me.SafeRedirect(target)
+    Return True
+End Function
+
+' Unico indirizzo di avvio della carta: importo = totale del documento, uguale nell'indirizzo e nel contesto di lancio.
+Private Function BuildCardLaunchUrl(ByVal documentId As Integer, ByVal documentNumber As Long, ByVal documentYear As Integer, ByVal total As Decimal,
+                                    ByVal identity As OrderStorefrontIdentity, ByVal requestId As String) As String
+    Dim amount As Decimal = Math.Round(total, 2, MidpointRounding.AwayFromZero)
+    PayPalWebLaunchContext.Issue(HttpContext.Current, documentId, identity, requestId, "SELLA", amount)
+    Return "/bancasella.aspx?currency=" & BancaSellaCallback.CurrencyEuro &
+           "&amount=" & HttpUtility.UrlEncode(amount.ToString("0.00", CultureInfo.InvariantCulture)) &
+           "&shopTransactionId=" & HttpUtility.UrlEncode(documentNumber.ToString(CultureInfo.InvariantCulture) & "/" & documentYear.ToString(CultureInfo.InvariantCulture)) &
+           "&iddocumento=" & documentId.ToString(CultureInfo.InvariantCulture) &
+           "&sitoweb=" & HttpUtility.UrlEncode(If(TryCast(Me.Session("AziendaUrl"), String), ""))
+End Function
 
 ' LockForDocument ha trovato un tentativo non utilizzabile (o diverso dalla bozza): mai un annullo qui, si riprende dallo stato.
 Private Sub RedirectPayFirstAfterLockFailure(ByVal identity As OrderStorefrontIdentity, ByVal attempt As PayPalAttemptRecord)
@@ -487,18 +528,6 @@ End Sub
             Dim v As Double
             If Double.TryParse(s, NumberStyles.Any, CultureInfo.CurrentCulture, v) Then Return v
             If Double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, v) Then Return v
-        Catch
-        End Try
-        Return defaultValue
-    End Function
-
-    Private Function GetSessionDecimal(ByVal key As String, Optional ByVal defaultValue As Decimal = 0D) As Decimal
-        Try
-            Dim raw As Object = Session(key)
-            If raw Is Nothing OrElse raw Is DBNull.Value Then Return defaultValue
-            Dim parsed As Decimal
-            If Decimal.TryParse(Convert.ToString(raw), NumberStyles.Any, CultureInfo.CurrentCulture, parsed) Then Return parsed
-            If Decimal.TryParse(Convert.ToString(raw), NumberStyles.Any, CultureInfo.InvariantCulture, parsed) Then Return parsed
         Catch
         End Try
         Return defaultValue
@@ -1043,6 +1072,8 @@ CheckoutFailureRecoveryService.TracePhase(
             Dim documento_memorizzato As Long = 0
             Dim id As Integer = 0
             Dim DataDoc As String = ""
+            Dim documentYear As Integer = 0
+            Dim documentTotal As Decimal = 0D
             Dim Note As String = String.Empty
 
             Dim NumDoc As Long = 0
@@ -1500,6 +1531,7 @@ CheckoutFailureRecoveryService.TracePhase(
                             matchedDocuments += 1
                             id = Convert.ToInt32(dr("id"))
                             DataDoc = KeepStoreDates.IsoText(dr("DataDocumento"))
+                            documentYear = Convert.ToDateTime(dr("DataDocumento"), CultureInfo.InvariantCulture).Year
                         End If
                         If dr.Read() Then matchedDocuments += 1
                         If matchedDocuments <> 1 OrElse id <= 0 Then
@@ -1533,6 +1565,29 @@ CheckoutFailureRecoveryService.TracePhase(
                         PayPalPaymentState.MarkPending(id, "PayPal: in attesa di avvio pagamento", conn, trns)
                     End If
                 End If
+
+                ' SITE-CARD-PAYMENTS-1A: la carta incassa il totale del documento, che deve essere quello confermato dal cliente: altrimenti nessun ordine.
+                documentTotal = ReadDocumentTotal(conn, trns, id)
+                If Not payFirst AndAlso PagamentoOnLine = BancaSellaCallback.CardOnlineValue AndAlso
+                   Not PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session("Coupon_Codice_Controllo"), CultureInfo.InvariantCulture), GetSessionInt("Coupon_idArticolo", 0)) AndAlso
+                   documentTotal <> Math.Round(checkoutDraft.Total, 2, MidpointRounding.AwayFromZero) Then
+                    trns.Rollback()
+                    trns.Dispose()
+                    trns = Nothing
+                    Dim totalRetryPersisted As Boolean = OrderDurableIdempotencyService.RecordRetryRequired(
+                        conn, checkoutRequestId, LoginId, orderIdentity.CompanyId,
+                        TipoDoc, payloadFingerprint)
+                    CheckoutFailureRecoveryService.TracePhase(
+                        HttpContext.Current, checkoutRequestId, "11-retry-state",
+                        If(totalRetryPersisted, "persisted", "session-tombstone"))
+                    CheckoutFailureRecoveryService.RetireRequest(HttpContext.Current, checkoutRequestId)
+                    ReturnToCartWithReviewMessage("Il totale dell'ordine è cambiato. Non è stato creato nessun ordine e non hai pagato nulla: controlla il carrello e conferma di nuovo.")
+                    Exit Sub
+                End If
+
+                ' Spunte del piede e porto sempre franco (2): nella stessa transazione dell'ordine, come nel pagamento anticipato.
+                set_check_documento_pie(conn, trns, id)
+                set_porto_spedizione(conn, trns, id, 2)
 
                 OrderDurableIdempotencyService.Complete(
                     conn, trns, checkoutRequestId, LoginId, orderIdentity.CompanyId,
@@ -1609,12 +1664,6 @@ CheckoutFailureRecoveryService.TracePhase(
                 Me.Session("Ordine_PermettiPagamentoSuccessivo") = Nothing
                 Me.Session("Ordine_InviaEmailOrdinePrimaPagamento") = Nothing
 
-                ' Imposto i check nel DocumentoPie
-                set_check_documento_pie(id)
-
-                ' Porto corriere sempre Franco = 2
-                set_porto_spedizione(id, 2)
-
                 ' Coupon flow
                 If (If(TryCast(Session("Coupon_Codice_Controllo"), String), "")) <> "" Then
                     Dim codice_controllo As String = If(TryCast(Session("Coupon_Codice_Controllo"), String), "")
@@ -1662,22 +1711,7 @@ CheckoutFailureRecoveryService.TracePhase(
                     ElseIf (If(TryCast(Me.Session("Ordine_BancaSellaGestPay_ShopId"), String), "")) <> "" Then
                         ServicePointManager.SecurityProtocol = Tls12
 
-                        Dim totaleDocumento As Decimal = GetSessionDecimal("Ordine_Totale_Documento", 0D)
                         Me.Session("Ordine_Totale_Documento") = 0
-
-                        Dim currency As String = "242"
-
-                        Dim totBuono As Decimal = GetSessionDecimal("Ordine_TotaleBuonoSconto", 0D)
-                        Dim totBuonoImp As Decimal = GetSessionDecimal("Ordine_TotaleBuonoScontoImponibile", 0D)
-                        Dim ivaBuonoSconto As Decimal = (totBuono - totBuonoImp)
-
-                        Dim amountVal As Decimal = totaleDocumento - ivaBuonoSconto
-                        Dim amount As String = HttpUtility.UrlEncode(amountVal.ToString("0.00", CultureInfo.InvariantCulture))
-
-                        Dim shopTransactionId As String = HttpUtility.UrlEncode(NumDoc.ToString() & "/" & Date.Now.Year.ToString())
-                        Dim idDocumento As String = HttpUtility.UrlEncode(id.ToString())
-
-                        Dim sitoWeb As String = HttpUtility.UrlEncode(If(TryCast(Me.Session("AziendaUrl"), String), ""))
 
                         ' Log diagnostico minimale (no PII): init chiamata GestPay/Banca Sella.
                         ' Salva su DB (bancasella_log) solo dati tecnici utili (idDocumento, shopTransactionId, amount, currency).
@@ -1687,16 +1721,10 @@ CheckoutFailureRecoveryService.TracePhase(
                                 If ipClient Is Nothing Then ipClient = ""
                                 If ipClient.Length > 20 Then ipClient = ipClient.Substring(0, 20)
 
-                                Dim shopTrIdDecoded As String = ""
-                                Try
-                                    shopTrIdDecoded = System.Web.HttpUtility.UrlDecode(shopTransactionId)
-                                Catch
-                                End Try
-
                                 Dim logMsg As String = "INIT GestPay: idDocumento=" & id.ToString() &
-                                                       "; shopTransactionId=" & shopTrIdDecoded &
-                                                       "; amount=" & amountVal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) &
-                                                       "; currency=" & currency
+                                                       "; shopTransactionId=" & NumDoc.ToString(CultureInfo.InvariantCulture) & "/" & documentYear.ToString(CultureInfo.InvariantCulture) &
+                                                       "; amount=" & documentTotal.ToString("0.00", CultureInfo.InvariantCulture) &
+                                                       "; currency=" & BancaSellaCallback.CurrencyEuro
                                 If logMsg.Length > 1000 Then logMsg = logMsg.Substring(0, 1000)
 
                                 cmdLog.Parameters.AddWithValue("?ip", ipClient)
@@ -1708,12 +1736,7 @@ CheckoutFailureRecoveryService.TracePhase(
                             ' non bloccare il checkout per problemi di logging
                         End Try
 
-                        redirect = "/bancasella.aspx?currency=" & currency &
-                                   "&amount=" & amount &
-                                   "&shopTransactionId=" & shopTransactionId &
-                                   "&iddocumento=" & idDocumento &
-                                   "&sitoweb=" & sitoWeb
-                        PayPalWebLaunchContext.Issue(HttpContext.Current, id, orderIdentity, checkoutRequestId, "SELLA", amountVal)
+                        redirect = BuildCardLaunchUrl(id, NumDoc, documentYear, documentTotal, orderIdentity, checkoutRequestId)
                     Else
                         redirect = ""
                     End If
@@ -2177,26 +2200,30 @@ CheckoutFailureRecoveryService.TracePhase(
         Return HttpUtility.HtmlEncode(value)
     End Function
 
-    Private Sub set_check_documento_pie(ByVal idDocumento As Integer)
-        Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
-            conn.Open()
-            Using cmd As New MySqlCommand("UPDATE documentiplus SET Assicurazione=1, Spedizione=1, Pagamento=1 WHERE DocumentiId=?id", conn)
-                cmd.Parameters.AddWithValue("?id", idDocumento)
-                cmd.ExecuteNonQuery()
-            End Using
+    Private Sub set_check_documento_pie(ByVal conn As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal idDocumento As Integer)
+        Using cmd As New MySqlCommand("UPDATE documentiplus SET Assicurazione=1, Spedizione=1, Pagamento=1 WHERE DocumentiId=?id", conn, transaction)
+            cmd.Parameters.Add("?id", MySqlDbType.Int32).Value = idDocumento
+            cmd.ExecuteNonQuery()
         End Using
     End Sub
 
-    Private Sub set_porto_spedizione(ByVal idDocumento As Integer, ByVal porto As Integer)
-        Using conn As New MySqlConnection(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString)
-            conn.Open()
-            Using cmd As New MySqlCommand("UPDATE documentipie SET CausaliPortoId=?porto WHERE DocumentiId=?id", conn)
-                cmd.Parameters.AddWithValue("?porto", porto)
-                cmd.Parameters.AddWithValue("?id", idDocumento)
-                cmd.ExecuteNonQuery()
-            End Using
+    Private Sub set_porto_spedizione(ByVal conn As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal idDocumento As Integer, ByVal porto As Integer)
+        Using cmd As New MySqlCommand("UPDATE documentipie SET CausaliPortoId=?porto WHERE DocumentiId=?id", conn, transaction)
+            cmd.Parameters.Add("?porto", MySqlDbType.Int32).Value = porto
+            cmd.Parameters.Add("?id", MySqlDbType.Int32).Value = idDocumento
+            cmd.ExecuteNonQuery()
         End Using
     End Sub
+
+    ' Totale del documento appena scritto, al centesimo (mezzo centesimo verso l'alto). Senza totale l'ordine non si registra.
+    Private Function ReadDocumentTotal(ByVal conn As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal idDocumento As Integer) As Decimal
+        Using cmd As New MySqlCommand("SELECT TotaleDocumento FROM documentipie WHERE DocumentiId=?id", conn, transaction)
+            cmd.Parameters.Add("?id", MySqlDbType.Int32).Value = idDocumento
+            Dim value As Object = cmd.ExecuteScalar()
+            If value Is Nothing OrElse value Is DBNull.Value Then Throw New DataException("Totale del documento non disponibile.")
+            Return Math.Round(Convert.ToDecimal(value, CultureInfo.InvariantCulture), 2, MidpointRounding.AwayFromZero)
+        End Using
+    End Function
 
     Function recupera_stato_default_Documento(ByVal TipoDocumento As Integer,
                                                ByVal conn As MySqlConnection,

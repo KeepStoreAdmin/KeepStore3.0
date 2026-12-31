@@ -16,8 +16,13 @@ Partial Class BancaSella_comunication
             If String.IsNullOrWhiteSpace(shopLogin) OrElse String.IsNullOrWhiteSpace(encrypted) Then Exit Sub
             shopLogin = shopLogin.Trim()
 
+            ' SITE-CARD-PAYMENTS-1A: finche l'esito non e registrato la risposta e 500, cosi un errore temporaneo (database, servizio della banca) non passa
+            ' per "ricevuto" e la notifica si puo ripetere. 200 = registrato, gia registrato o rifiutato in modo definitivo.
+            Response.StatusCode = 500
+
             ' Il servizio della banca si chiama solo per un negozio configurato: nessuna decifratura per conto di altri.
-            If Not BancaSellaCallback.IsKnownLogin(connectionString, shopLogin) Then
+            If Not BancaSellaCallback.LoginIsConfigured(connectionString, shopLogin) Then
+                Response.StatusCode = 200
                 BancaSellaCallback.WriteLog(connectionString, ipClient, "BancaSella S2S rifiutato: negozio non configurato")
                 Exit Sub
             End If
@@ -25,12 +30,15 @@ Partial Class BancaSella_comunication
             Dim objCrypt As New WSCryptDecrypt()
             Dim decryptedData As XmlNode = objCrypt.Decrypt(shopLogin, encrypted)
             Dim fields As BancaSellaDecrypted = BancaSellaCallback.ReadFields(decryptedData)
+            If Not BancaSellaCallback.HasPaymentData(fields) Then
+                BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("S2S risposta della banca senza dati del pagamento", Nothing, fields))
+                Exit Sub
+            End If
             ' BANCASELLA-PAY-FIRST-S2S-1A: pagamento avviato senza documento: la conferma della banca crea l'ordine.
             Dim attemptKey As String = Nothing
             Dim site As String = Nothing
             If BancaSellaPayFirst.TryParseCustomInfo(fields.CustomInfo, attemptKey, site) Then
-                ' Resta 500 se la registrazione fallisce o l'ordine e da riprovare: la banca richiama.
-                Response.StatusCode = 500
+                ' Resta 500 se la registrazione fallisce o l'ordine e da riprovare.
                 Dim payFirst As CardPayFirstResult = BancaSellaPayFirst.ProcessBankResult(connectionString, shopLogin, fields)
                 BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog(
                     "S2S ordine dopo il pagamento tentativo=" & payFirst.AttemptId.ToString() & " stato=" & payFirst.Outcome.ToString() & " " & payFirst.Reason, Nothing, fields))
@@ -38,9 +46,11 @@ Partial Class BancaSella_comunication
                 If payFirst.Outcome <> CardPayFirstOutcome.Pending Then Response.StatusCode = 200
             Else
                 Dim decision As BancaSellaCallbackDecision = BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)
+                Response.StatusCode = 200
                 BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("S2S", decision, fields))
                 ' BANCASELLA-EMAIL-AFTER-PAYMENT-1A: conferma d'ordine rinviata al pagamento (solo sulla transizione a pagato, non lancia mai).
                 KeepStoreCardOrderEmail.TrySendAfterPayment(connectionString, decision)
+                BancaSellaPayFirstEmail.TrySendCallbackNotice(connectionString, decision, fields)
             End If
             ' A ogni notifica si riprovano i pagamenti rimasti senza ordine (non lancia mai).
             BancaSellaPayFirstEmail.SweepAndDispatch(connectionString, 0)

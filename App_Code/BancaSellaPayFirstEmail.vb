@@ -72,7 +72,38 @@ Public NotInheritable Class BancaSellaPayFirstEmail
         KeepStoreLog.Info("ordine-email", OrderEmailDeliveryDiagnostics.BuildResultLog(request.AziendaId, result.DocumentId, delivery), HttpContext.Current)
     End Sub
 
+    ' SITE-CARD-PAYMENTS-1A: avviso al negozio per l'ordine nato prima del pagamento (regole in BancaSellaCallback.ShopNotice). Non lancia mai.
+    Public Shared Sub TrySendCallbackNotice(ByVal connectionString As String, ByVal decision As BancaSellaCallbackDecision, ByVal fields As BancaSellaDecrypted)
+        Dim result As New CardPayFirstResult()
+        Try
+            Dim explanation As String = BancaSellaCallback.ShopNotice(decision, fields)
+            If explanation.Length = 0 Then Return
+            result.CompanyId = decision.NoticeCompanyId
+            result.DocumentId = decision.DocumentId
+            Dim reference As String = BancaSellaCallback.SanitizeOutcome(fields.ShopTransactionId)
+            DeliverShopNotice(connectionString, result, reference, {
+                "Un pagamento con carta richiede un tuo controllo.",
+                explanation,
+                "Ordine: " & reference,
+                "Importo confermato dalla banca: " & BancaSellaCallback.SanitizeOutcome(fields.Amount) & " euro",
+                "Operazione della banca: " & BancaSellaCallback.SanitizeOutcome(fields.BankTransactionId)})
+        Catch ex As Exception
+            Log("result=failed code=CARD_NOTICE type=" & ex.GetType().Name, result)
+        End Try
+    End Sub
+
     Private Shared Function SendShopNotice(ByVal connectionString As String, ByVal result As CardPayFirstResult, ByVal explanation As String) As Boolean
+        Dim reference As String = BancaSellaPayFirst.ShopTransactionId(result.AttemptId)
+        Return DeliverShopNotice(connectionString, result, reference, {
+            "Un pagamento con carta richiede un tuo controllo.",
+            explanation,
+            "Riferimento del pagamento in Banca Sella: " & reference,
+            "Importo: " & result.Amount.ToString("0.00", CultureInfo.InvariantCulture) & " euro",
+            "Codice cliente: " & result.UtentiId.ToString(CultureInfo.InvariantCulture),
+            "Se l'ordine non si puo evadere, rimborsa il pagamento dal pannello della banca; altrimenti inserisci l'ordine dal gestionale."})
+    End Function
+
+    Private Shared Function DeliverShopNotice(ByVal connectionString As String, ByVal result As CardPayFirstResult, ByVal reference As String, ByVal lines As String()) As Boolean
         Dim shopAddress As String = String.Empty
         Using connection As New MySqlConnection(connectionString)
             connection.Open()
@@ -82,14 +113,6 @@ Public NotInheritable Class BancaSellaPayFirstEmail
             End Using
         End Using
         If shopAddress.Length = 0 Then Log("result=failed code=PAYFIRST_NOTICE_NO_ADDRESS", result) : Return False
-        Dim reference As String = BancaSellaPayFirst.ShopTransactionId(result.AttemptId)
-        Dim lines As String() = {
-            "Un pagamento con carta richiede un tuo controllo.",
-            explanation,
-            "Riferimento del pagamento in Banca Sella: " & reference,
-            "Importo: " & result.Amount.ToString("0.00", CultureInfo.InvariantCulture) & " euro",
-            "Codice cliente: " & result.UtentiId.ToString(CultureInfo.InvariantCulture),
-            "Se l'ordine non si puo evadere, rimborsa il pagamento dal pannello della banca; altrimenti inserisci l'ordine dal gestionale."}
         Dim request As New TenantEmailDeliveryRequest() With {
             .AziendaId = result.CompanyId,
             .CorrelationId = "cardpayfirst-" & reference & "-" & Guid.NewGuid().ToString("N"),
