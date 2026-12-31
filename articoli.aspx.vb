@@ -1061,10 +1061,9 @@ End Sub
             ' CATALOG-SEARCH-AVAILABILITY-SCORE-1A: premio sul netto da 1 pezzo (come card, sfaccettature e suggerimenti); la colonna
             ' memorizzata Disponibilita il gestionale la scrive sempre a 0 e il premio non scattava mai.
             ' SITE-SEARCH-LEARNING-1A: la parte del punteggio che dipende solo dal testo (sopra) si separa da quella variabile (qui sotto:
-            ' giacenza, esportazione, offerta, vetrina, visite), che resta sempre calcolata dal vivo. Il percorso di sempre usa lo stesso SQL di prima.
+            ' giacenza, offerta, vetrina, visite; Non esporta non conta: CATALOG-EXPORT-FLAG-SITE-1A), che resta sempre calcolata dal vivo. Il percorso di sempre usa lo stesso SQL di prima.
             Dim searchLiveScoreSql As String =
                 " + (CASE WHEN ROUND(COALESCE(vsuperarticoli.Giacenza,0)-COALESCE(vsuperarticoli.Impegnata,0),5)>=1 THEN 600 ELSE 0 END)" &
-                " + (CASE WHEN COALESCE(Export,1)<>0 THEN 500 ELSE 0 END)" &
                 " + (CASE WHEN COALESCE(InOfferta,0)<>0 THEN 450 ELSE 0 END)" &
                 " + (CASE WHEN COALESCE(Vetrina,0)<>0 THEN 250 ELSE 0 END)" &
                 " + LEAST(COALESCE(visite,0),999)"

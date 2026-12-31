@@ -31,7 +31,7 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     T ($p -match 'Dim searchTextScoreSql As String = scoreBuilder\.ToString\(\) & "\)"') 'S03 punteggio testuale separato'
     T ($p -match 'scoreBuilder\.Append\(searchLiveScoreSql\)\.Append\("\)"\)') 'S04 punteggio completo = testo + parte variabile'
     T ($p -match '"\(ks_ready\.KsReadyText" & searchLiveScoreSql & "\) AS SearchScore') 'S05 risultato pronto: parte variabile dal vivo'
-    foreach ($live in @('Giacenza', 'Export', 'InOfferta', 'Vetrina', 'visite')) {
+    foreach ($live in @('Giacenza', 'InOfferta', 'Vetrina', 'visite')) {
         $m = [regex]::Match($p, '(?s)Dim searchLiveScoreSql As String =\s*(.*?)\r?\n\s*\r?\n')
         T ($m.Success -and $m.Groups[1].Value.Contains($live)) ('S06 parte variabile contiene ' + $live)
     }

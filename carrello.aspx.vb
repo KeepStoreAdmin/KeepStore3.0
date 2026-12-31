@@ -2258,7 +2258,7 @@ Private Function CartRecommendationSelectFields() As String
             "INNER JOIN (SELECT ArticoliId,TCId,MAX(COALESCE(Giacenza,0)) AS Giacenza,MAX(COALESCE(Impegnata,0)) AS Impegnata " &
             "FROM articoli_giacenze WHERE MagazziniId=1 GROUP BY ArticoliId,TCId HAVING COUNT(*)=1) stk " &
             "ON stk.ArticoliId=v.id AND stk.TCId=COALESCE(v.TCid,-1) " &
-            "WHERE v.NListino=@listino AND aBase.Abilitato=1 AND COALESCE(v.Export,0)<>0 AND v.id>0 " &
+            "WHERE v.NListino=@listino AND aBase.Abilitato=1 AND v.id>0 " &
             "AND (COALESCE(v.TCid,-1)=-1 OR (v.TCid>0 AND EXISTS(SELECT 1 FROM articoli_tagliecolori validTc " &
             "WHERE validTc.id=v.TCid AND validTc.ArticoliId=v.id))) AND " & CartRecommendationStockWhere() &
             " AND " & selectedBase & ">0 " & exclusion & "AND (" & filter & ") " &
