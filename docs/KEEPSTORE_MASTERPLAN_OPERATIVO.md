@@ -2,7 +2,7 @@
 
 ## GESTIONALE-CONTABILITA-DIFETTI-1A — 01/01/2027 — GESTIONALE (Prima nota manuale e Corrispettivi)
 
-- **Esito A nel sorgente. Livello L; PR in apertura;** `KeepStoreRepo` `master` `2c04ee4`, cinque file (`frmCorrispettivi`, `frmInsPn`, `frmPN`, `frmAllineaContabilita`, `HelpMe`), **non rilasciato**, nessuno script. Sì del PO del 31/12/2026 all'unione, dopo il confronto con Archimede. Esecutori Fable 5.2 e Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1223](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1223);** `KeepStoreRepo` `master` `2c04ee4`, cinque file (`frmCorrispettivi`, `frmInsPn`, `frmPN`, `frmAllineaContabilita`, `HelpMe`), **non rilasciato**, nessuno script. Sì del PO del 31/12/2026 all'unione, dopo il confronto con Archimede. Esecutori Fable 5.2 e Opus 5.6.
 - **Fatto:** prima nota e corrispettivi si salvano per intero o per niente; un giorno non si contabilizza due volte da due postazioni; un mese nuovo non nasce doppio; la prima nota di un documento non cancella più i vecchi incassi dei corrispettivi; «Modifica» da Prima nota non fa perdere al movimento il legame col giorno.
 - **Dai dati veri (LAB, sola lettura):** 278 giorni hanno una sola registrazione su due e 16 usano la colonna 6. Le prime regole li bloccavano: ora «Cancella» dice che cosa trova e annulla, e la colonna 6 chiede conferma.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite; seconda lettura di Opus sulla sola parte cambiata, tre punti accolti. Gate di certezza: PASS.
