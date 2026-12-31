@@ -1,12 +1,21 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ESPORTA-ARTICOLI-RIGA-1A — 01/01/2027 — GESTIONALE (Esportazione articoli, scelta «Export»)
+
+- **Esito A nel sorgente. Livello L; [#0000](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/0000);** `KeepStoreRepo` `master` `a326c9b`, solo `frmExportArticoli.vb`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: «si correggi». Esecutore Opus 5.6.
+- **Problema:** il tasto riscriveva tutte le righe visibili. L'elenco ha una riga per articolo e listino (nel LAB 48.180 righe per 4.380 articoli), quindi la scelta fatta su una riga veniva annullata dalle altre dello stesso articolo; si perdeva anche quella dei colleghi.
+- **Fatto:** si scrive solo l'articolo cambiato, una volta; le sue righe mostrano subito la scelta nuova; chi non riesce resta da salvare ed è detto. «Export» è una casella vera, prima era una cella di testo.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti tutti i punti: modifica in sospeso, righe discordanti, id originale, articolo non più in archivio, valori diversi da 0 e 1. Gate di certezza: PASS.
+- **Prove:** maschera vera, 9 casi su 9 compreso un clic del mouse; i cinque casi provati sulla versione di prima erano rossi; quattro errori voluti scoperti; file Excel uguale a prima. LAB solo letto.
+- **Limiti:** `taikun` non toccato; provata con 10 righe, non con le 48.180 vere.
+
 ## GESTIONALE-SCHEDA-NON-ESPORTA-1A — 01/01/2027 — GESTIONALE (Scheda articolo, «Non esporta»)
 
 - **Esito A nel sorgente. Livello L; [#1221](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1221);** `KeepStoreRepo` `master` `2ff784b`, solo `frmArticoli2.vb`, **non rilasciato**, nessuno script. Sì del PO del 31/12/2026 alla correzione e all'unione. Esecutore Opus 5.6.
 - **Fatto:** ogni salvataggio della Scheda rimetteva `Export` a 1. Ora il valore si rilegge nella transazione del salvataggio e resta com'è; articolo nuovo e duplicato nascono a 1, come prima. Giacenze e tasti «Azzera impegnato» e «Azzera ordinato» restano per la schermata nuova (soluzione A del PO).
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolte le prove su persistenza, NULL, seconda postazione e nuovo ripetuto dopo un errore; scartata la mutazione senza `FOR UPDATE` (la transazione è già Serializable). Gate di certezza: PASS.
 - **Prove:** maschera vera, 33 casi su 33; tre nuovi rossi sulla versione di prima; due errori voluti scoperti. LAB solo letto.
-- **Limiti:** `taikun` non toccato. Visto e non toccato: `frmExportArticoli` riscrive tutte le righe a ogni spunta; proposta la correzione al PO.
+- **Limiti:** `taikun` non toccato. `frmExportArticoli` corretto in GESTIONALE-ESPORTA-ARTICOLI-RIGA-1A.
 
 ## SITE-PAYPAL-FINISH-1A — 31/12/2026 — SITO (PayPal, lavoro 2 di 2)
 
