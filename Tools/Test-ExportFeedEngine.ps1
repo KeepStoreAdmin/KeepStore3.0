@@ -1001,7 +1001,7 @@ try {
     # ---------------- mutazioni sul sito ----------------
     if (-not $SkipMutants) {
         $siteMutants = @(
-            @('giacenza-letta-dagli-ordini', 'App_Code\KeepStoreFeedService.vb', 'NetStockSql & " AS Netta, g.InOrdine, "', '"g.InOrdine AS Netta, g.InOrdine, "', 'E1'),
+            @('giacenza-letta-dagli-ordini', 'App_Code\KeepStoreFeedService.vb', 'NetStockSql & " AS Netta, g.InOrdine, ', '"g.InOrdine AS Netta, g.InOrdine, ', 'E1'),
             @('feed-spento-servito', 'App_Code\KeepStoreFeedService.vb', 'If cfg Is Nothing OrElse Not cfg.Enabled Then', 'If cfg Is Nothing Then', 'V1'),
             @('altra-azienda-servita', 'App_Code\KeepStoreFeedService.vb', 'tenant.CompanyId <> cfg.CompanyId', 'tenant.CompanyId < 0', 'T1'),
             @('vecchi-file-restano', 'App_Code\KeepStoreFeedService.vb', 'RemoveStaleFiles(cfg, Path.GetFileName(finalPath))', 'Dim keepOld As Integer = 0', 'V2'),
