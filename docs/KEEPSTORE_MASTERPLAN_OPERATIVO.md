@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-VETRINA-INTERNA-TRATTO-1A — 31/12/2026 — GESTIONALE (Vetrina interna nel modello Tratto)
+
+- **Esito A nel sorgente. Livello L; [#1203](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1203);** `KeepStoreRepo` `master` `aaa5eb8`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
+- **Fatto:** «Rimetti» riporta gli articoli dell'ultima rimozione con numero, frequenza e bollino di prima; «Apri articolo» apre la scheda col blocco fra operatori; filtri attivi scritti sopra l'elenco; riga per raggruppare sempre visibile al posto del tasto.
+- **Revisioni:** ChatGPT Astra e Opus 5.5, eseguite. Accolti: lettura non riuscita mai presa per riga già tolta, memoria svuotata solo a cosa fatta, permesso di aggiungere anche per rimettere. Scartato, col consenso di ChatGPT: rifiutare gli articoli disattivati.
+- **Prove:** maschera vera sul LAB. Giro completo di 250 controlli con 2 rossi (uno del banco, uno di grafica), corretti e ripetuti verdi nei soli casi toccati; sei mutazioni su sei scoperte; 10 tabelle rimesse identiche; sei misure di finestra; standard rispettato.
+- **Limiti:** lettore vero, TV, `taikun` e schermi oltre 1920 non provati; «Rimetti» vale finché la maschera resta aperta; sotto i 440 punti di altezza la colonna di destra scorre.
+
 ## SITE-ACCESS-FIXES-1A — 31/12/2026 — SOURCE + DATABASE (storico accessi senza righe doppie, script piu sicuri)
 
 **Esito: A (SOURCE). Livello L. PR [#1202](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1202).** Dopo l'audit prima del rilascio e il si del PO: lo storico scrive una riga sola per richiesta e per evento; lo script dello storico ha un quinto indice (negozio e data); il ritorno indietro dei due script parte da un valore sconosciuto e si ferma se il conteggio non riesce. Script mai eseguiti su `taikun`: aggiornati sul posto.
