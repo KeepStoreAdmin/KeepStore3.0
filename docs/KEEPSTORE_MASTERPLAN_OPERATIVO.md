@@ -51,6 +51,14 @@
 - **Prove:** 735 controlli verdi sul commit unito, in tre parti su copie separate del LAB; standard rispettato; errori messi apposta tutti scoperti; script eseguito due volte, tolto e rimesso sulla copia.
 - **Limiti:** ingresso vero in Release, aggiornamento vero, privilegi di `ks_taikun` e dati reali non provati.
 
+## CATALOG-EXPORT-FLAG-SITE-1A — 01/01/2027 — SITO («Non esporta» solo per i comparatori)
+
+- **Esito A nel sorgente. Livello L; [#1224](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1224);** cinque file (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: «farlo comparire dappertutto nel sito, con la stessa posizione degli altri». Esecutore Fable 5.2.
+- **Fatto:** quattro letture del sito scartavano gli articoli con `Export = 0` (suggerimenti, confronto, consigliati del carrello, listino da scaricare) e la ricerca dava 500 punti in piu agli altri. Tolte le condizioni e il premio; il feed pretende ancora `Export = 1`.
+- **Revisioni:** ChatGPT Astra xhigh (senza accesso ai sorgenti: tre BLOCCANTI ipotetici, scartati con la riga di codice) e Opus 5.5 xhigh, eseguite. Accolto: harness completo, test nuovo su condizioni e punteggio, mutazione del feed, Blueprint aggiornati. Gate di certezza: PASS.
+- **Prove:** `Test-ExportFlagSiteScope` rosso prima e verde dopo, 7 mutazioni; `Test-SearchSuggestCommercialContext` verde.
+- **Limiti:** nel LAB nessun articolo abilitato e «Non esporta»; un articolo oggi nascosto con righe di giacenza doppie puo spegnere i suggerimenti che lo trovano (rischio gia presente per gli altri articoli).
+
 ## GESTIONALE-ESPORTA-ARTICOLI-RIGA-1A — 01/01/2027 — GESTIONALE (Esportazione articoli, scelta «Export»)
 
 - **Esito A nel sorgente. Livello L; [#1222](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1222);** `KeepStoreRepo` `master` `a326c9b`, solo `frmExportArticoli.vb`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: «si correggi». Esecutore Opus 5.6.
