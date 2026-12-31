@@ -197,6 +197,7 @@ Per taikun la stessa cosa la fa il PO nella fase 1 con `forward` (che crea anche
 | `DELIMITATORE_NON_AMMESSO` | Delimitatore non ammesso |
 | `NOME_XML_NON_VALIDO` | Un titolo di colonna non e valido come nome XML |
 | `PROMOZIONI_NON_DISPONIBILI` | Promozioni non leggibili: riprova fra qualche minuto |
+| `NESSUN_ARTICOLO` | Nessun articolo da pubblicare: controlla selezione, giacenza minima e prezzi (il gestionale di oggi mostra il codice cosi com'e) |
 | `TETTO_RIGHE`, `TETTO_BYTE`, `TETTO_TEMPO` | File troppo grande: restringi la selezione degli articoli |
 | `PUBBLICAZIONE_NON_RIUSCITA`, `CARTELLA_NON_SCRIVIBILE` | Il server non riesce a scrivere il file: avvisare il PO |
 | `ERRORE_<tipo>` | Errore tecnico: avvisare il PO |

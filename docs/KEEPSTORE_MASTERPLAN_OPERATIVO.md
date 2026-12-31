@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## FEED-NET-STOCK-1A — 31/12/2026 — SITO (i feed contano solo i pezzi vendibili)
+
+- **Esito A nel sorgente. Livello L; __PR__;** due file da pubblicare, `App_Code/KeepStoreFeedEngine.vb` e `App_Code/KeepStoreFeedService.vb`, **non pubblicati**, nessuno script. Mandato del PO del 31/12: «ok correggi ti autorizzo». Esecutore Opus 5.6.
+- **Fatto:** il feed usava la giacenza fisica, quindi dichiarava disponibili articoli tutti impegnati (nel LAB 1.717 dichiarati, 1.696 vendibili). Ora usa giacenza meno impegnato del magazzino web, come scheda e carrello, per filtro, parola e quantita. Se non resta nessun articolo risponde 503 e toglie il file di prima (`NESSUN_ARTICOLO`), invece di pubblicare un file vuoto.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolto: mai sotto zero, quantita mai arrotondata in su, solo il magazzino 1, 503 e file di prima cancellato solo per questo errore. Scartato (opzionale): due codici separati. Gate di certezza: PASS.
+- **Prove:** su copia privata di dati e sito, rosse prima e verdi dopo; sei errori voluti sul netto scoperti, 30 su 30 nel sorgente.
+- **Limiti:** taglie e colori non distinti nei feed (oggi nessuno); con soglia 0 un articolo esaurito resta nel file come non disponibile; nessuna prova dentro Google. Visto e non toccato: con il database fermo `sitemap.aspx` puo tenere in memoria una mappa senza prodotti.
+
 ## SITE-ACCESS-FIXES-1A — 31/12/2026 — SOURCE + DATABASE (storico accessi senza righe doppie, script piu sicuri)
 
 **Esito: A (SOURCE). Livello L. PR [#1202](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1202).** Dopo l'audit prima del rilascio e il si del PO: lo storico scrive una riga sola per richiesta e per evento; lo script dello storico ha un quinto indice (negozio e data); il ritorno indietro dei due script parte da un valore sconosciuto e si ferma se il conteggio non riesce. Script mai eseguiti su `taikun`: aggiornati sul posto.

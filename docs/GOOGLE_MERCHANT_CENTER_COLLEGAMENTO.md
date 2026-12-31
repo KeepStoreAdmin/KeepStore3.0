@@ -1,6 +1,6 @@
 # GOOGLE_MERCHANT_CENTER_COLLEGAMENTO - guida passo passo per collegare il feed a Google Merchant Center
 
-Task `GOOGLE-MERCHANT-CENTER-FEED-1A` (26/11/2026). Stato (27/12/2026): motore pubblicato sui siti e feed Google gia creati nel database di taikun (92 per taikun, 93 per webaffare); collegamento a Google **da fare**, sezione 3. Il feed 93 richiede prima il permesso di scrittura sulla cartella `Public/assets/images/export` di webaffare. Questa guida dice che cosa fare, in ordine, per far leggere a Google il feed di prodotti del negozio. Non promette l'approvazione degli articoli ne tempi: decide Google. Le regole di Google citate sono quelle pubblicate il 26/11/2026 (Aiuto di Merchant Center: specifica dei dati prodotto, file con tabulazioni, titolo, GTIN); possono cambiare.
+Task `GOOGLE-MERCHANT-CENTER-FEED-1A` (26/11/2026). Stato (27/12/2026): motore pubblicato sui siti e feed Google gia creati nel database di taikun (92 per taikun, 93 per webaffare); collegamento a Google **da fare**, sezione 3, **solo dopo aver pubblicato `FEED-NET-STOCK-1A`** (31/12/2026: prima il feed dichiarava disponibili anche gli articoli tutti impegnati). Il feed 93 richiede prima il permesso di scrittura sulla cartella `Public/assets/images/export` di webaffare. Questa guida dice che cosa fare, in ordine, per far leggere a Google il feed di prodotti del negozio. Non promette l'approvazione degli articoli ne tempi: decide Google. Le regole di Google citate sono quelle pubblicate il 26/11/2026 (Aiuto di Merchant Center: specifica dei dati prodotto, file con tabulazioni, titolo, GTIN); possono cambiare.
 
 ## 0. Prima di tutto: due avvertenze
 
@@ -46,6 +46,7 @@ Task `GOOGLE-MERCHANT-CENTER-FEED-1A` (26/11/2026). Stato (27/12/2026): motore p
 | Titolo con maiuscole eccessive | resta un titolo troppo maiuscolo | di norma corretto dal feed; segnala quali articoli restano |
 | Problemi del file (colonne in meno) | Google non ha letto bene una riga (in particolare per le virgolette nei titoli, 549 titoli contengono `"` dentro il testo) | mandami l'esempio della riga segnalata |
 | Prezzo diverso dalla pagina | Google confronta il prezzo con la scheda articolo | il feed usa la stessa regola della scheda (offerta per 1 pezzo valida oggi, altrimenti listino): se Google segnala differenze, controlla le promozioni scadute di recente |
+| Disponibilita diversa dalla pagina | l'articolo si e esaurito dopo l'ultima lettura | normale per qualche ora; se resta il giorno dopo, segnala l'articolo |
 | Immagine non raggiungibile | `image_link` non si apre dal pubblico | controlla che le immagini articolo siano online (cartella immagini del sito) |
 
 Se tutto e a posto sulla prova, estendi la selezione del feed (o usa il feed completo) e ripeti **Recupera ora**.

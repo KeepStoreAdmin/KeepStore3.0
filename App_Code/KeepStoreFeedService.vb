@@ -62,6 +62,10 @@ Public NotInheritable Class KeepStoreFeedService
     Public Const RequestStampMinutes As Integer = 10
     Public Const MinMinutesCache As Integer = 15
     Public Const MaxMinutesCache As Integer = 1440
+    Private Const NoRowsCode As String = "NESSUN_ARTICOLO"
+    ' Come il carrello (OrderInventoryAvailabilityService): si vende solo dal magazzino web, tolti i pezzi impegnati, mai sotto zero.
+    Private Const WebWarehouseId As Integer = 1
+    Private Const NetStockSql As String = "GREATEST(0, ROUND(COALESCE(g.Giacenza,0)-COALESCE(g.Impegnata,0),5))"
 
     ' Il file pronto non si serve mai staticamente: nessuna estensione ammessa nella cartella, tutto passa da feed.aspx.
     Public Const GuardConfigText As String = "<?xml version=""1.0"" encoding=""utf-8""?>" & vbCrLf &
@@ -507,6 +511,8 @@ Public NotInheritable Class KeepStoreFeedService
             Publish(tmp, finalPath)
         Catch ex As KeepStoreFeedException
             TryDelete(tmp)
+            ' Nessun articolo da pubblicare: il file di prima dichiarerebbe disponibile merce finita. Si risponde 503; gli altri errori tengono il file di prima.
+            If ex.Code = NoRowsCode Then TryDelete(finalPath)
             MarkFailure(cfg)
             WriteState(cfg, 0, 0, ex.Code, False)
             Return False
@@ -674,7 +680,8 @@ Public NotInheritable Class KeepStoreFeedService
             Dim sql As New StringBuilder()
             sql.Append("SELECT x.* FROM (SELECT v.id, v.TCid, v.Codice, v.Ean, v.Descrizione1, v.Descrizione2, v.DescrizioneLunga, v.DescrizioneHTML, v.MarcheDescrizione, ")
             sql.Append("v.SettoriId, v.SettoriDescrizione, v.CategorieId, v.CategorieDescrizione, v.TipologieId, v.TipologieDescrizione, v.GruppiId, v.GruppiDEscrizione, v.SottoGrupPIId, ")
-            sql.Append("v.MarcheId, v.Peso, v.Img1, v.Img2, v.Img3, v.Img4, v.Mesi, v.Garanzia, v.Giacenza, v.InOrdine, v.Ricondizionato, v.iva, v.Prezzo, v.PrezzoIvato, ")
+            sql.Append("v.MarcheId, v.Peso, v.Img1, v.Img2, v.Img3, v.Img4, v.Mesi, v.Garanzia, ")
+            sql.Append(NetStockSql & " AS Netta, g.InOrdine, v.Ricondizionato, v.iva, v.Prezzo, v.PrezzoIvato, ")
             sql.Append("v.SpedizioneGratis_Listini, v.SpedizioneGratis_Data_Inizio, v.SpedizioneGratis_Data_Fine, ")
             If needPrice2 AndAlso cfg.Listino2 > 0 Then
                 sql.Append("(SELECT al2.Prezzo FROM articoli_listini al2 WHERE al2.NListino=@lst2 AND al2.ArticoliId=v.id ORDER BY al2.id LIMIT 1) AS Prezzo2Net, ")
@@ -683,15 +690,16 @@ Public NotInheritable Class KeepStoreFeedService
                 sql.Append("NULL AS Prezzo2Net, NULL AS Prezzo2Gross, ")
             End If
             sql.Append("ROW_NUMBER() OVER (PARTITION BY v.id ORDER BY CASE WHEN COALESCE(v.TCid,0)>0 THEN 0 ELSE 1 END, COALESCE(v.TCid,-1), COALESCE(v.ArticoliListiniId,0), COALESCE(v.OfferteDettagliId,0)) AS KsRank ")
-            sql.Append("FROM vsuperarticoli v INNER JOIN articoli a ON a.id=v.id WHERE v.NListino=@lst AND COALESCE(v.Export,0)=1 AND COALESCE(a.Abilitato,0)=1")
+            sql.Append("FROM vsuperarticoli v INNER JOIN articoli a ON a.id=v.id LEFT JOIN articoli_giacenze g ON g.ArticoliId=v.id AND g.MagazziniId=@mag AND g.TCid=COALESCE(v.TCid,-1) WHERE v.NListino=@lst AND COALESCE(v.Export,0)=1 AND COALESCE(a.Abilitato,0)=1")
 
             Using main As New MySqlCommand()
                 main.Connection = conn
                 main.CommandTimeout = KeepStoreFeedEngine.MaxSeconds
                 main.Parameters.Add("@lst", MySqlDbType.Int32).Value = cfg.Listino
+                main.Parameters.Add("@mag", MySqlDbType.Int32).Value = WebWarehouseId
                 If needPrice2 AndAlso cfg.Listino2 > 0 Then main.Parameters.Add("@lst2", MySqlDbType.Int32).Value = cfg.Listino2
                 If cfg.MinStock >= 0 Then
-                    sql.Append(" AND v.Giacenza >= @gia")
+                    sql.Append(" AND " & NetStockSql & " >= @gia")
                     main.Parameters.Add("@gia", MySqlDbType.Double).Value = cfg.MinStock
                 End If
                 If filters.Count > 0 Then
@@ -754,7 +762,7 @@ Public NotInheritable Class KeepStoreFeedService
                                 row.GroupName = RowText(reader, "GruppiDEscrizione")
                                 row.SubgroupId = RowInt(reader, "SottoGrupPIId", 0)
                                 row.Weight = RowDec(reader, "Peso")
-                                row.Stock = RowDec(reader, "Giacenza")
+                                row.Stock = RowDec(reader, "Netta")
                                 row.Incoming = RowDec(reader, "InOrdine")
                                 row.Refurbished = RowInt(reader, "Ricondizionato", 0)
                                 row.WarrantyMonths = RowText(reader, "Mesi")
@@ -824,6 +832,7 @@ Public NotInheritable Class KeepStoreFeedService
                                 End If
                             End While
                         End Using
+                        If rowCount = 0 Then Throw New KeepStoreFeedException(NoRowsCode)
 
                         If isXml Then
                             xw.WriteEndElement()

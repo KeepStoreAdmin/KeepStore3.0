@@ -63,6 +63,7 @@ Public NotInheritable Class KeepStoreFeedRow
     Public Property GroupName As String = ""
     Public Property SubgroupId As Integer
     Public Property Weight As Decimal
+    ' Netto vendibile del magazzino web (giacenza meno impegnato, mai negativo), non la giacenza fisica.
     Public Property Stock As Decimal
     Public Property Incoming As Decimal
     Public Property Refurbished As Integer
@@ -110,7 +111,7 @@ Public NotInheritable Class KeepStoreFeedEngine
     Private Shared ReadOnly TokenCodeRegex As New Regex("^[0-9A-F]{48}$", RegexOptions.Compiled)
 
     ' Versione del formato dei file pronti: fa parte dell'impronta (cambiandola si rigenerano tutti).
-    Public Const EngineVersion As String = "E4"
+    Public Const EngineVersion As String = "E5"
     Public Const PreviewTextLines As Integer = 20
     Public Const PreviewXmlLines As Integer = 80
     Public Const PreviewMaxBytes As Integer = 32768
@@ -525,6 +526,11 @@ Public NotInheritable Class KeepStoreFeedEngine
         Return value.ToString("0.###", Invariant).Replace(".", decimalSeparator)
     End Function
 
+    ' Quantita vendibile: tronca a tre decimali, non arrotonda mai in su (0,99999 non diventa 1).
+    Public Shared Function FormatStock(ByVal value As Decimal) As String
+        Return FormatNumber(Decimal.Truncate(Math.Max(value, 0D) * 1000D) / 1000D, ".")
+    End Function
+
     ' Importo (spedizione) come lo scrive il feed: senza IVA oppure con l'IVA del vettore.
     Public Shared Function MoneyWithTax(ByVal net As Decimal, ByVal includeTax As Boolean, ByVal carrierVat As Decimal, ByVal decimalSeparator As String) As String
         If includeTax Then Return FormatMoney(net * (1D + carrierVat / 100D), decimalSeparator)
@@ -556,8 +562,9 @@ Public NotInheritable Class KeepStoreFeedEngine
 
     ' ---------- valore di un campo ----------
 
+    ' Come la scheda: disponibile soltanto con almeno un pezzo intero da vendere.
     Private Shared Function Words(ByVal row As KeepStoreFeedRow, ByVal opts As KeepStoreFeedOptions) As String
-        If row.Stock > 0D Then Return opts.WordAvailable
+        If row.Stock >= 1D Then Return opts.WordAvailable
         If row.Incoming > 0D Then Return opts.WordIncoming
         Return opts.WordUnavailable
     End Function
@@ -595,7 +602,7 @@ Public NotInheritable Class KeepStoreFeedEngine
             Case "descrizione_garanzia" : Return CleanText(row.WarrantyText, False)
             Case "disponibilita" : Return Words(row, opts)
             Case "ean" : Return CleanText(row.Ean, False)
-            Case "giacenza" : Return FormatNumber(Math.Max(row.Stock, 0D), ".")
+            Case "giacenza" : Return FormatStock(row.Stock)
             Case "giornispedizione" : Return ctx.ShippingDays
             Case "gruppo", "gruppidesrizione" : Return CleanText(row.GroupName, False)
             Case "id" : Return row.Id.ToString(Invariant)
