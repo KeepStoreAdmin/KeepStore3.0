@@ -42,7 +42,6 @@ Test-PersistentCartLoginMerge # richiede il parametro obbligatorio -ScratchConfi
 Test-HomePerfCaches # CACHE_HELPER_USED_ONLY_BY_THE_TWO_REVIEWED_CALLERS: App_Code/KeepStoreContactChannels.vb usa la cache dalla PR 551 (3e59d2ff), gia sulla stable 632e2bb6
 Test-HomeDeadCodeC # D05_CACHE_BUSTERS_OF_THE_CLEANED_ASSETS_UPDATED: versioni dei fogli cambiate da task successivi (verificato su 6d683503, worktree pulito)
 Test-AccountProfileTenantScope # fallisce gia sulla stable (verificato il 2026-11-24 su dc80fac8, worktree pulito, con -EvidenceDirectory e node di Codex): SYNTHETIC-SQL-ERROR, il carattere BOM iniziale non e JSON valido nel dialogo con node
-Test-LoginSessionRenew # M02_NO_COOKIE_EXPIRY punto della mutazione non unico, poi il test non termina: fallisce gia sulla stable (verificato il 2026-11-24 su dc80fac8, worktree pulito)
 Test-GoogleCustomerReviewsOptIn # B20 cerca 'AllowGoogleCustomerReviews' in tutto il repository: con Get-ChildItem -LiteralPath -Include (PowerShell 5.1) legge anche i documenti e trova la voce storica del Masterplan (verificato su 00649f64: la parola c'e gia nella stable)
 Test-StaySignedIn # B1 'chiamanti non previsti: KeepStoreCookieCatalog.vb' (il catalogo dei cookie cita il cookie di Resta collegato): fallisce gia sulla stable (verificato il 01/12/2026 su b2f8c34d, worktree pulito)
 Test-SessionTimeoutPages # sorgente ok, prova nel browser 'NON PROVATO: errore del browser: ORIGINE_INATTESA': fallisce gia sulla stable (verificato il 01/12/2026 su b2f8c34d, worktree pulito)
