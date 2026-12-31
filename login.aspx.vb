@@ -148,9 +148,9 @@ Partial Class Login
     '================================================================
     ' CLICK DEL BOTTONE DI LOGIN
     '================================================================
-    Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles btnLogin.Click
+    Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs)
         If Not EnsureLoginPostOrigin() Then Return
-        ' SITE-TEMPORARY-PASSWORD-1A: il gestore gira due volte per clic; se la prima ha gia consumato la password provvisoria, la seconda non fa niente.
+        ' SITE-LOGIN-SINGLE-RUN-1A: il tasto e collegato una volta sola (OnClick nella pagina); questa difesa della password provvisoria resta se il gestore fosse richiamato.
         If HttpContext.Current.Items(TemporaryPasswordItemKey) IsNot Nothing Then Return
         ' Rispetto i RequiredFieldValidator
         If Not Page.IsValid Then
@@ -316,7 +316,7 @@ Partial Class Login
                         limitScope = If(rowFound, KeepStoreAuthAttemptLimit.ScopeLogin, KeepStoreAuthAttemptLimit.ScopeUnknownUser)
                         limitKeyText = If(rowFound, KeepStoreAuthAttemptLimitWeb.LoginKey(Convert.ToInt32(dr.Item("id"))), KeepStoreAuthAttemptLimit.NormalizeUnknownName(user))
                         limitCompany = aziendaId
-                        ' Il pulsante e collegato due volte (OnClick nella pagina e Handles nel codice): il gestore gira due volte per clic. Il tentativo si conta UNA volta
+                        ' SITE-LOGIN-SINGLE-RUN-1A: il pulsante e collegato una volta sola; la difesa resta se il gestore fosse richiamato. Il tentativo si conta UNA volta
                         ' per richiesta; la seconda chiamata confronta la stessa password gia contata e, se la prima era bloccata, resta bloccata.
                         Dim limitMarker As Object = HttpContext.Current.Items(LimitRequestItemKey)
                         Dim limitDecision As AttemptLimitDecision

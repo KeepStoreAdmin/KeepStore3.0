@@ -13,7 +13,19 @@ Si riusa la tabella `log`, che esiste gia ed era vuota e non usata. Nessuna tabe
 
 Indici: cliente e data, indirizzo e data, documento, accesso e data, negozio e data (`IX_log_AziendeId_DataOra`, per l'elenco degli ultimi accessi di un negozio).
 
-Valori di `Evento`: `Iscrizione`, `Accesso`, `Accesso automatico` (dispositivo ricordato), `Ordine`, `Preventivo`, `Pagamento con carta avviato` (carta pagata prima: l'ordine nasce dopo, con la risposta della banca). `UserName` resta vuota.
+Valori di `Evento`: `Iscrizione`, `Accesso`, `Accesso automatico` (dispositivo ricordato), `Ordine`, `Preventivo`, `Pagamento con carta avviato` (carta pagata prima: l'ordine nasce dopo, con la risposta della banca). Nelle righe scritte dal sito `UserName` resta vuota.
+
+**Righe scritte dal gestionale (decisione del PO, 31/12/2026).** Le azioni fatte da un operatore sugli accessi dei clienti si scrivono nella stessa tabella, una riga per ogni cliente davvero cambiato. Valori di `Evento`: `Approvato dal gestionale`, `Rifiutato dal gestionale`, `Bloccato dal gestionale`, `Riattivato dal gestionale`, `Listino cambiato dal gestionale`, `Negozio cambiato dal gestionale`, `Password provvisoria creata`. Nessun nome inizia con `Accesso`: quei nomi restano agli accessi veri del cliente.
+
+| Colonna | Che cosa ci va nelle righe del gestionale |
+| --- | --- |
+| `UserName` | Nome dell'operatore che ha fatto l'azione |
+| `AziendeId`, `UtentiId` | Negozio e cliente toccati |
+| `LoginId` | Accesso toccato; vuota (NULL) se non si conosce, mai 0 |
+| `Ip`, `Porta`, `DocumentiId` | Vuote (NULL) |
+| `DataOra` | Ora del database |
+
+Se le colonne non ci sono ancora il gestionale salta la scrittura e l'azione riesce lo stesso. La password, anche provvisoria, non si scrive mai.
 
 **Chi e come.** Il PO, solo su `taikun`, collegato in SQLyog come `ks_taikun`, con «Halt Execution of Queries on Error» attivo. Ordine: preflight, forward, verify. Poi il programma di allineamento. Ripetibile.
 

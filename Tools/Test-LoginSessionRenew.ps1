@@ -183,12 +183,39 @@ function Invoke-Checks([string]$sessionName, [string]$loginId, [string]$only) {
     $r4 = Invoke-Login $jarD '/login.aspx' 'password-sbagliata-ks'
     if ((Get-SetCookie $r4.Headers $ticketName).Found) { $bad.Add('R14 password sbagliata: emesso un biglietto') }
     if ((Get-JarValue $jarD $sessionName) -ne $dOld) { $bad.Add('R14 password sbagliata: la sessione e cambiata') }
+    # R24 (SITE-LOGIN-SINGLE-RUN-1A): dopo la password sbagliata, quella giusta dallo stesso browser entra
+    $r4b = Invoke-Login $jarD '/login.aspx'
+    if ($r4b.Status -ne 302 -or $r4b.Location -notmatch '(?i)login\.aspx\?k=1$' -or -not (Get-SetCookie $r4b.Headers $ticketName).Found) { $bad.Add('R24 password giusta dopo quella sbagliata: stato ' + [string]$r4b.Status + ' verso [' + $r4b.Location + ']') }
+    else { $null = Invoke-Http '/login.aspx?k=1' $jarD }
 
     # R15: la destinazione richiesta prima dell'accesso si conserva
     $jarE = Start-Fresh 'e'
     $r5 = Invoke-Login $jarE '/login.aspx?ReturnUrl=%2Fdocumenti.aspx%3Ft%3D4'
     $hop5 = Invoke-Http '/login.aspx?k=1' $jarE
     if ($hop5.Status -ne 302 -or $hop5.Location -notmatch '(?i)documenti\.aspx\?t=4') { $bad.Add('R15 destinazione dopo l''accesso: [' + $hop5.Location + '] invece di documenti.aspx?t=4') }
+
+    # R18 (SITE-LOGIN-SINGLE-RUN-1A): la destinazione ricordata in sessione si conserva anche quando l'accesso parte da /login.aspx senza ReturnUrl.
+    # Con il gestore del tasto eseguito due volte il secondo giro la ricalcola dopo che il primo l'ha consumata e si finisce in Home.
+    if (Want 'R18') {
+        $jarK = Start-Fresh 'k'
+        $null = Invoke-Http '/myaccount.aspx' $jarK
+        $null = Invoke-Http '/accessonegato.aspx' $jarK
+        $r8 = Invoke-Login $jarK '/login.aspx'
+        $hop8 = Invoke-Http '/login.aspx?k=1' $jarK
+        if ($r8.Status -ne 302 -or $hop8.Status -ne 302 -or $hop8.Location -notmatch '(?i)myaccount\.aspx') { $bad.Add('R18 destinazione ricordata dopo l''accesso senza ReturnUrl: [' + $hop8.Location + '] invece di myaccount.aspx (stati ' + [string]$r8.Status + ' e ' + [string]$hop8.Status + ')') }
+    }
+
+    # R19 (SITE-LOGIN-SINGLE-RUN-1A): un accesso emette un solo biglietto. Dopo tre accessi di fila il biglietto del primo vale ancora (tetto 3);
+    # con due emissioni per accesso i biglietti sarebbero sei e il primo sarebbe gia stato sostituito.
+    if (Want 'R19') {
+        $three = @()
+        for ($i = 0; $i -lt 3; $i++) { $j = Start-Fresh ('n' + $i); $null = Invoke-Http '/login.aspx' $j; $rr = Invoke-Login $j '/login.aspx'; $three += (Get-SetCookie $rr.Headers $ticketName).Value }
+        if ($three[0] -eq '') { $bad.Add('R19 NON PROVATO: nessun biglietto al primo accesso') }
+        else {
+            $firstOfThree = Invoke-Http '/login.aspx?k=1' '' '' '' ($ticketName + '=' + $three[0])
+            if ($firstOfThree.Status -ne 302) { $bad.Add('R19 dopo tre accessi il biglietto del primo non vale piu (stato ' + [string]$firstOfThree.Status + '): piu di un biglietto per accesso') }
+        }
+    }
 
     # R16: scadenza (si usa il cookie scritto a mano: il jar di curl lo scarterebbe da solo)
     if (Want 'R16') {
@@ -213,24 +240,56 @@ function Invoke-Checks([string]$sessionName, [string]$loginId, [string]$only) {
     return $bad
 }
 # Caso di fallimento chiuso: nella sola copia LAB l'emissione del biglietto fallisce; la sessione vecchia non deve restare collegata.
-function Invoke-FailClosed([string]$sessionName) {
+function Invoke-FailClosed([string]$sessionName, [string]$loginId = '', [switch]$FirstOnly) {
     $bad = New-Object Collections.Generic.List[string]
     $svc = Get-Text $repoBytes['App_Code\KeepStoreSignInSessionRenew.vb']
     $key = "        If Not IsSupported(context) Then Return SignInRenewOutcome.NotSupported`r`n        Try"
     $key2 = "        If Not IsSupported(context) Then Return SignInRenewOutcome.NotSupported`n        Try"
-    $mut = if ($svc.Contains($key)) { $svc.Replace($key, "        If Not IsSupported(context) Then Return SignInRenewOutcome.NotSupported`r`n        If True Then Return SignInRenewOutcome.Failed`r`n        Try") } elseif ($svc.Contains($key2)) { $svc.Replace($key2, "        If Not IsSupported(context) Then Return SignInRenewOutcome.NotSupported`n        If True Then Return SignInRenewOutcome.Failed`n        Try") } else { '' }
+    $inject = if ($FirstOnly) { 'If context.Items("KeepStoreTestFirstRenewFails") Is Nothing Then' + "`r`n" + '            context.Items("KeepStoreTestFirstRenewFails") = True' + "`r`n" + '            Return SignInRenewOutcome.Failed' + "`r`n" + '        End If' } else { 'If True Then Return SignInRenewOutcome.Failed' }
+    $mut = if ($svc.Contains($key)) { $svc.Replace($key, "        If Not IsSupported(context) Then Return SignInRenewOutcome.NotSupported`r`n        " + $inject + "`r`n        Try") } elseif ($svc.Contains($key2)) { $svc.Replace($key2, "        If Not IsSupported(context) Then Return SignInRenewOutcome.NotSupported`n        " + $inject.Replace("`r`n", "`n") + "`n        Try") } else { '' }
     if ($mut -eq '') { $bad.Add('R20 NON PROVATO: punto del servizio non trovato'); return $bad }
     Write-SiteText 'App_Code\KeepStoreSignInSessionRenew.vb' $mut
     try {
         Start-Sleep -Seconds 8; $null = Invoke-Http '/login.aspx' (Start-Fresh 'warm'); Start-Sleep -Seconds 2
         $jar = Start-Fresh 'h'
         $null = Invoke-Http '/login.aspx' $jar
+        $countBefore = if ($loginId -ne '') { Get-Scalar "SELECT COALESCE(NumeroAccessi,0) AS ksval FROM login WHERE id=$loginId;" } else { '' }
         $r = Invoke-Login $jar '/login.aspx'
+        if ($loginId -ne '') {
+            $countAfter = Get-Scalar "SELECT COALESCE(NumeroAccessi,0) AS ksval FROM login WHERE id=$loginId;"
+            if ($countBefore -notmatch '^\d+$' -or $countAfter -notmatch '^\d+$') { $bad.Add('R22 NON PROVATO: contatore degli accessi non leggibile') }
+            elseif (([int]$countAfter - [int]$countBefore) -ne 1) { $bad.Add('R22 un solo clic ha contato ' + [string]([int]$countAfter - [int]$countBefore) + ' accessi invece di 1: il codice dell''accesso gira piu di una volta') }
+        }
         if ((Get-SetCookie $r.Headers $ticketName).Found) { $bad.Add('R20 NON PROVATO: emesso un biglietto con l''emissione forzata in errore') }
         if ($r.Status -eq 302) { $bad.Add('R20 con il rinnovo fallito l''accesso prosegue lo stesso (stato 302)') }
         $mine = Invoke-Http '/myaccount.aspx' $jar
         if ($mine.Status -eq 200) { $bad.Add('R21 con il rinnovo fallito la sessione vecchia resta collegata') }
     } finally { Write-Site 'App_Code\KeepStoreSignInSessionRenew.vb' $repoBytes['App_Code\KeepStoreSignInSessionRenew.vb']; Start-Sleep -Seconds 8; $null = Invoke-Http '/login.aspx' (Start-Fresh 'warm2') }
+    return $bad
+}
+# R25 (SITE-LOGIN-SINGLE-RUN-1A): conta, nella sola copia LAB, quante volte per richiesta girano il controllo delle credenziali e l'emissione
+# del biglietto: ciascuno aggiunge un'intestazione di prova alla risposta. $loginText permette di provare una copia mutata del codice dell'accesso.
+function Invoke-RunCount([string]$loginText = '') {
+    $bad = New-Object Collections.Generic.List[string]
+    $loginRel = 'login.aspx.vb'; $svcRel = 'App_Code\KeepStoreSignInSessionRenew.vb'
+    $src = if ($loginText -ne '') { $loginText } else { Get-Text $repoBytes[$loginRel] }
+    $svc = Get-Text $repoBytes[$svcRel]
+    $k1 = 'Private Function EseguiLogin(ByVal user As String, ByVal pass As String) As Boolean'
+    $k2 = 'If Not IsSupported(context) Then Return SignInRenewOutcome.NotSupported'
+    if ($src.IndexOf($k1, [StringComparison]::Ordinal) -lt 0 -or $svc.IndexOf($k2, [StringComparison]::Ordinal) -lt 0) { $bad.Add('R25 NON PROVATO: punti del conteggio non trovati'); return $bad }
+    Write-SiteText $loginRel $src.Replace($k1, $k1 + "`r`n" + '        HttpContext.Current.Response.AppendHeader("X-KeepStore-Test-Login-Runs", "1")')
+    Write-SiteText $svcRel $svc.Replace($k2, $k2 + "`r`n" + '        context.Response.AppendHeader("X-KeepStore-Test-Renew-Runs", "1")')
+    try {
+        Start-Sleep -Seconds 8; $null = Invoke-Http '/login.aspx' (Start-Fresh 'warm'); Start-Sleep -Seconds 2
+        $jar = Start-Fresh 'c'
+        $r = Invoke-Login $jar '/login.aspx'
+        $nLogin = [regex]::Matches($r.Headers, '(?im)^X-KeepStore-Test-Login-Runs:').Count
+        $nRenew = [regex]::Matches($r.Headers, '(?im)^X-KeepStore-Test-Renew-Runs:').Count
+        if ($r.Status -ne 302) { $bad.Add('R25 NON PROVATO: accesso non riuscito (stato ' + [string]$r.Status + ')') }
+        if ($nLogin -ne 1) { $bad.Add('R25 il controllo delle credenziali gira ' + [string]$nLogin + ' volte per clic invece di 1') }
+        if ($nRenew -ne 1) { $bad.Add('R25 l''emissione del biglietto gira ' + [string]$nRenew + ' volte per clic invece di 1') }
+        $null = Invoke-Http '/login.aspx?k=1' $jar
+    } finally { Write-Site $loginRel $repoBytes[$loginRel]; Write-Site $svcRel $repoBytes[$svcRel]; Start-Sleep -Seconds 8; $null = Invoke-Http '/login.aspx' (Start-Fresh 'warm2') }
     return $bad
 }
 
@@ -245,10 +304,15 @@ try {
     if ($loginId -notmatch '^\d+$') { Write-Host 'LOGIN_SESSION_RENEW FAIL utente di prova assente sul LAB'; exit 1 }
 
     $bad = @(Invoke-Checks $sessionName $loginId $Cases)
-    if ($bad.Count -eq 0) { Write-Host '  ok   accesso con sessione nuova (R01-R17)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
+    if ($bad.Count -eq 0) { Write-Host '  ok   accesso con sessione nuova (R01-R19)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
     if ($Cases -eq '' -or $Cases -match 'R20') {
-        $bad = @(Invoke-FailClosed $sessionName)
-        if ($bad.Count -eq 0) { Write-Host '  ok   fallimento chiuso (R20-R21)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
+        $bad = @(Invoke-FailClosed $sessionName $loginId)
+        if ($bad.Count -eq 0) { Write-Host '  ok   fallimento chiuso, un solo conteggio (R20-R22)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
+        # R23: fallisce solo la PRIMA emissione della richiesta; un secondo giro del gestore farebbe entrare lo stesso
+        $bad = @(Invoke-FailClosed $sessionName '' -FirstOnly | ForEach-Object { ([string]$_) -replace '^R2[01] ', 'R23 (solo la prima emissione fallisce) ' })
+        if ($bad.Count -eq 0) { Write-Host '  ok   prima emissione fallita: non si entra (R23)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
+        $bad = @(Invoke-RunCount)
+        if ($bad.Count -eq 0) { Write-Host '  ok   un clic = un controllo delle credenziali e una emissione (R25)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
     }
 
     if (-not $SkipMutants -and $exit -eq 0 -and $Cases -eq '') {
@@ -262,17 +326,20 @@ try {
             @{ Id = 'M06_NO_EXPIRY'; File = $svcRel; Expect = 'R16'; Old = 'Public Const LifetimeSeconds As Integer = 60'; New = 'Public Const LifetimeSeconds As Integer = 3600' },
             @{ Id = 'M07_NO_PER_ACCOUNT_CAP'; File = $svcRel; Expect = 'R17'; Old = 'Public Const MaxPendingPerAccount As Integer = 3'; New = 'Public Const MaxPendingPerAccount As Integer = 3000' },
             @{ Id = 'M08_RENEWAL_NOT_USED'; File = $loginRel; Expect = 'R01'; Old = 'If renewal = SignInRenewOutcome.Renewed Then'; New = 'If False Then' },
-            @{ Id = 'M09_DESTINATION_LOST'; File = $svcRel; Expect = 'R15'; Old = '.Target = If(String.IsNullOrWhiteSpace(target), "~/Default.aspx", target),'; New = '.Target = "~/Default.aspx",' }
+            @{ Id = 'M09_DESTINATION_LOST'; File = $svcRel; Expect = 'R15'; Old = '.Target = If(String.IsNullOrWhiteSpace(target), "~/Default.aspx", target),'; New = '.Target = "~/Default.aspx",' },
+            @{ Id = 'M11_DOUBLE_WIRING_DESTINATION'; File = $loginRel; Expect = 'R18'; Old = 'Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs)'; New = 'Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles btnLogin.Click' },
+            @{ Id = 'M12_DOUBLE_WIRING_TICKETS'; File = $loginRel; Expect = 'R19'; Old = 'Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs)'; New = 'Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs) Handles btnLogin.Click' }
         )
         foreach ($mu in $mutants) {
             if ($MutantFilter -ne '' -and $mu.Id -notmatch $MutantFilter) { continue }
             $src = (Get-Text $repoBytes[$mu.File])
+            if ($src.IndexOf($mu.Old, [StringComparison]::Ordinal) -lt 0 -and $mu.Old.EndsWith("`n")) { $mu.Old = $mu.Old.Replace("`n", "`r`n") }
             $i0 = $src.IndexOf($mu.Old, [StringComparison]::Ordinal)
             if ($i0 -lt 0 -or $i0 -ne $src.LastIndexOf($mu.Old, [StringComparison]::Ordinal)) { Write-Host ('  FAIL ' + $mu.Id + ': punto della mutazione non unico'); $exit = 1; continue }
             Write-SiteText $mu.File $src.Replace($mu.Old, $mu.New)
             try {
                 Start-Sleep -Seconds 8; $null = Invoke-Http '/login.aspx' (Start-Fresh 'warm'); Start-Sleep -Seconds 2
-                $mb = @(Invoke-Checks $sessionName $loginId $(if ($mu.Expect -match 'R16|R17') { $mu.Expect } else { '' }))
+                $mb = @(Invoke-Checks $sessionName $loginId $(if ($mu.Expect -match 'R16|R17|R18|R19') { $mu.Expect } else { '' }))
                 if (@($mb | Where-Object { ([string]$_).StartsWith($mu.Expect) }).Count -gt 0) { Write-Host ('  ok   mutazione uccisa ' + $mu.Id) } else { Write-Host ('  FAIL mutazione sopravvissuta ' + $mu.Id + ' :: ' + (($mb | Select-Object -First 2) -join ' ; ')); $exit = 1 }
             } catch { Write-Host ('  FAIL ' + $mu.Id + ': ' + $_.Exception.Message); $exit = 1 }
             finally { Write-Site $mu.File $repoBytes[$mu.File] }
@@ -288,6 +355,30 @@ try {
                 } catch { Write-Host ('  FAIL M10_FAIL_OPEN: ' + $_.Exception.Message); $exit = 1 } finally { Write-Site $loginRel $repoBytes[$loginRel] }
             }
         }
+        # mutazione del doppio collegamento sul fallimento: due conteggi (R22) e ingresso al secondo giro (R23)
+        if ($MutantFilter -eq '' -or 'M13_DOUBLE_WIRING_FAILURE' -match $MutantFilter) {
+            $src = (Get-Text $repoBytes[$loginRel]); $old = 'Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs)'
+            if ($src.IndexOf($old, [StringComparison]::Ordinal) -lt 0 -or $src.IndexOf($old + ' Handles', [StringComparison]::Ordinal) -ge 0) { Write-Host '  FAIL M13_DOUBLE_WIRING_FAILURE: punto non trovato'; $exit = 1 }
+            else {
+                Write-SiteText $loginRel $src.Replace($old, $old + ' Handles btnLogin.Click')
+                try { Start-Sleep -Seconds 8; $null = Invoke-Http '/login.aspx' (Start-Fresh 'warm'); Start-Sleep -Seconds 2
+                    $mb = @(Invoke-FailClosed $sessionName $loginId)
+                    $mb2 = @(Invoke-FailClosed $sessionName '' -FirstOnly)
+                    $mb3 = @(Invoke-RunCount ($src.Replace($old, $old + ' Handles btnLogin.Click')))
+                    if (@($mb | Where-Object { ([string]$_).StartsWith('R22') }).Count -gt 0 -and $mb2.Count -gt 0 -and @($mb3 | Where-Object { ([string]$_).StartsWith('R25 il controllo') }).Count -gt 0 -and @($mb3 | Where-Object { ([string]$_).StartsWith('R25 l''emissione') }).Count -gt 0) { Write-Host '  ok   mutazione uccisa M13_DOUBLE_WIRING_FAILURE' } else { Write-Host ('  FAIL mutazione sopravvissuta M13_DOUBLE_WIRING_FAILURE :: ' + (($mb + $mb2 | Select-Object -First 2) -join ' ; ')); $exit = 1 }
+                } catch { Write-Host ('  FAIL M13_DOUBLE_WIRING_FAILURE: ' + $_.Exception.Message); $exit = 1 } finally { Write-Site $loginRel $repoBytes[$loginRel] }
+            }
+        }
+        # mutazione: solo il controllo delle credenziali ripetuto (destinazione, biglietto e conteggio restano giusti)
+        if ($MutantFilter -eq '' -or 'M14_CREDENTIALS_CHECKED_TWICE' -match $MutantFilter) {
+            $src = (Get-Text $repoBytes[$loginRel]); $old = 'Dim ok As Boolean = EseguiLogin(user, pass)'
+            if ($src.IndexOf($old, [StringComparison]::Ordinal) -lt 0) { Write-Host '  FAIL M14_CREDENTIALS_CHECKED_TWICE: punto non trovato'; $exit = 1 }
+            else {
+                try { $mb = @(Invoke-RunCount ($src.Replace($old, $old + ' : ok = EseguiLogin(user, pass)')))
+                    if (@($mb | Where-Object { ([string]$_).StartsWith('R25 il controllo') }).Count -gt 0) { Write-Host '  ok   mutazione uccisa M14_CREDENTIALS_CHECKED_TWICE' } else { Write-Host ('  FAIL mutazione sopravvissuta M14_CREDENTIALS_CHECKED_TWICE :: ' + (($mb | Select-Object -First 2) -join ' ; ')); $exit = 1 }
+                } catch { Write-Host ('  FAIL M14_CREDENTIALS_CHECKED_TWICE: ' + $_.Exception.Message); $exit = 1 }
+            }
+        }
     }
 } catch { Write-Host ('  FAIL ' + $_.Exception.Message); $exit = 1 }
 finally {
@@ -295,5 +386,5 @@ finally {
     foreach ($f in $files) { if ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $SitePath $f))) -ne [Convert]::ToBase64String($repoBytes[$f])) { Write-Host ('  ATTENZIONE: file del LAB non ripristinato: ' + $f); $exit = 1 } }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
-if ($exit -eq 0) { Write-Host ('LOGIN_SESSION_RENEW PASS' + $(if ($SkipMutants -or $Cases -ne '') { ' (senza mutazioni)' } elseif ($MutantFilter -ne '') { ' (mutazioni filtrate)' } else { ' (10 mutazioni uccise sul sito LAB)' })) } else { Write-Host 'LOGIN_SESSION_RENEW FAIL' }
+if ($exit -eq 0) { Write-Host ('LOGIN_SESSION_RENEW PASS' + $(if ($SkipMutants -or $Cases -ne '') { ' (senza mutazioni)' } elseif ($MutantFilter -ne '') { ' (mutazioni filtrate)' } else { ' (14 mutazioni uccise sul sito LAB)' })) } else { Write-Host 'LOGIN_SESSION_RENEW FAIL' }
 exit $exit
