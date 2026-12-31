@@ -2,7 +2,7 @@
 
 ## FEED-NET-STOCK-1A — 31/12/2026 — SITO (i feed contano solo i pezzi vendibili)
 
-- **Esito A nel sorgente. Livello L; __PR__;** due file da pubblicare, `App_Code/KeepStoreFeedEngine.vb` e `App_Code/KeepStoreFeedService.vb`, **non pubblicati**, nessuno script. Mandato del PO del 31/12: «ok correggi ti autorizzo». Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1205](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1205);** due file da pubblicare, `App_Code/KeepStoreFeedEngine.vb` e `App_Code/KeepStoreFeedService.vb`, **non pubblicati**, nessuno script. Mandato del PO del 31/12: «ok correggi ti autorizzo». Esecutore Opus 5.6.
 - **Fatto:** il feed usava la giacenza fisica, quindi dichiarava disponibili articoli tutti impegnati (nel LAB 1.717 dichiarati, 1.696 vendibili). Ora usa giacenza meno impegnato del magazzino web, come scheda e carrello, per filtro, parola e quantita. Se non resta nessun articolo risponde 503 e toglie il file di prima (`NESSUN_ARTICOLO`), invece di pubblicare un file vuoto.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolto: mai sotto zero, quantita mai arrotondata in su, solo il magazzino 1, 503 e file di prima cancellato solo per questo errore. Scartato (opzionale): due codici separati. Gate di certezza: PASS.
 - **Prove:** su copia privata di dati e sito, rosse prima e verdi dopo; sei errori voluti sul netto scoperti, 30 su 30 nel sorgente.
