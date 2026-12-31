@@ -252,7 +252,7 @@ Public NotInheritable Class CompareCommercialSnapshotProvider
         command.CommandText = "SELECT DISTINCT v.id AS ArticleId," & NormalizedTC & " AS TCId," &
             " v.Prezzo,v.PrezzoIvato,v.IdIvaRC,v.ValoreIvaRC,v.Giacenza,v.Disponibilita,v.Impegnata,v.InOrdine,v.ScortaMinima" &
             " FROM vsuperarticoli v INNER JOIN articoli a ON a.id=v.id" &
-            " WHERE v.NListino=@listino AND COALESCE(a.Abilitato,0)=1 AND COALESCE(v.Export,0)<>0" &
+            " WHERE v.NListino=@listino AND COALESCE(a.Abilitato,0)=1" &
             " AND (" & String.Join(" OR ", predicates.ToArray()) & ")" &
             " AND ((" & NormalizedTC & "=-1 AND NOT EXISTS" &
             " (SELECT 1 FROM articoli_tagliecolori t WHERE t.ArticoliId=v.id))" &

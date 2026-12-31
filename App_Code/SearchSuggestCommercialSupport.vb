@@ -228,7 +228,6 @@ Public NotInheritable Class SearchSuggestCommercialSupport
             StorefrontPromotionCatalogProvider.BuildSuggestPromotionJoin() &
             " LEFT JOIN immagini i ON i.id=vsuperarticoli.id" &
             " WHERE vsuperarticoli.NListino=?promoListino" &
-            " AND COALESCE(vsuperarticoli.Export,0)<>0" &
             " AND (?suggestVariants=1 OR COALESCE(vsuperarticoli.TCId,-1)<=0)" &
             " AND (COALESCE(vsuperarticoli.TCId,-1)<=0 OR EXISTS(SELECT 1 FROM articoli_tagliecolori valid_tc" &
             " WHERE valid_tc.id=vsuperarticoli.TCId AND valid_tc.ArticoliId=vsuperarticoli.id))" &
