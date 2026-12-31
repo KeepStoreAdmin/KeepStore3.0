@@ -1567,8 +1567,9 @@ CheckoutFailureRecoveryService.TracePhase(
                 End If
 
                 ' SITE-CARD-PAYMENTS-1A: la carta incassa il totale del documento, che deve essere quello confermato dal cliente: altrimenti nessun ordine.
-                documentTotal = ReadDocumentTotal(conn, trns, id)
-                If Not payFirst AndAlso PagamentoOnLine = BancaSellaCallback.CardOnlineValue AndAlso
+                Dim cardAfterOrder As Boolean = Not payFirst AndAlso PagamentoOnLine = BancaSellaCallback.CardOnlineValue
+                If cardAfterOrder Then documentTotal = ReadDocumentTotal(conn, trns, id)
+                If cardAfterOrder AndAlso
                    Not PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session("Coupon_Codice_Controllo"), CultureInfo.InvariantCulture), GetSessionInt("Coupon_idArticolo", 0)) AndAlso
                    documentTotal <> Math.Round(checkoutDraft.Total, 2, MidpointRounding.AwayFromZero) Then
                     trns.Rollback()
@@ -1708,7 +1709,7 @@ CheckoutFailureRecoveryService.TracePhase(
                         PayPalWebLaunchContext.Issue(HttpContext.Current, id, orderIdentity, checkoutRequestId)
                         Me.SafeRedirect("/paypalcheckout.aspx?id=" & id.ToString(CultureInfo.InvariantCulture))
                         Exit Sub
-                    ElseIf (If(TryCast(Me.Session("Ordine_BancaSellaGestPay_ShopId"), String), "")) <> "" Then
+                    ElseIf documentTotal > 0D AndAlso (If(TryCast(Me.Session("Ordine_BancaSellaGestPay_ShopId"), String), "")) <> "" Then
                         ServicePointManager.SecurityProtocol = Tls12
 
                         Me.Session("Ordine_Totale_Documento") = 0

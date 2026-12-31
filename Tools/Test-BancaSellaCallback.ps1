@@ -176,6 +176,9 @@ Public Module BancaSellaProbe
         T("T16_KO_vecchio_avvio_con_tentativo_aperto", A(True, True, ko, DA(0, 0, False, "", True, True, True)) = BancaSellaCallbackAction.NoChange)
         T("T17_KO_vecchio_avvio_senza_tentativi", A(True, True, ko, DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkFailed)
         T("T18_OK_vecchio_avvio_importo_giusto_o_da_controllare", A(True, True, F("OK", "c", "339/2026", "242", "57.90"), DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkPaid AndAlso A(True, True, F("OK", "c", "339/2026", "242", "50.00"), DA(0, 0, False, "")) = BancaSellaCallbackAction.RecordForReview)
+        Dim changedTotal As BancaSellaDocumentFacts = DA(0, 9, True, "AVVIATO")
+        changedTotal.TotalDocument = 50D
+        T("T19_OK_uguale_al_totale_ma_diverso_dal_tentativo", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), changedTotal) = BancaSellaCallbackAction.RecordForReview)
         T("P13_secondo_id_nel_sito_ignorato", P("iddocumento=5*P1*iddocumento=9", 5, "", False, True))
         ' Negozi
         T("L01_stesso_negozio", BancaSellaCallback.SameLogin(" GESPAY1 ", "gespay1") AndAlso Not BancaSellaCallback.SameLogin("GESPAY1", "GESPAY2") AndAlso Not BancaSellaCallback.SameLogin("", "") AndAlso Not BancaSellaCallback.SameLogin(Nothing, Nothing))
@@ -321,7 +324,7 @@ $behaviourMutants = @(
     @{ Id = 'N24_RETURN_ALWAYS_OK'; Old = '& "&payreturn=" & If(paid, "ok", "ko")'; New = '& "&payreturn=ok"' },
     @{ Id = 'N25_LOG_WITH_CODE_VALUE'; Old = 'If(If(fields.AuthorizationCode, String.Empty).Trim().Length > 0, "presente", "assente")'; New = 'fields.AuthorizationCode & " "' },
     @{ Id = 'N26_OUTCOME_NOT_TRUNCATED'; Old = 'If sanitized.Length > 255 Then sanitized = sanitized.Substring(0, 255)'; New = '' },
-    @{ Id = 'N27_KNOWN_LOGIN_ON_ERROR_TRUE'; Old = "        Catch$nl            Return False$nl        End Try$nl    End Function$nl$nl    ' Blocca la riga"; New = "        Catch$nl            Return True$nl        End Try$nl    End Function$nl$nl    ' Blocca la riga" }
+    @{ Id = 'N27_KNOWN_LOGIN_ON_ERROR_TRUE'; Old = "        Catch$nl            Return False$nl        End Try$nl    End Function$nl$nl    ' Come IsKnownLogin"; New = "        Catch$nl            Return True$nl        End Try$nl    End Function$nl$nl    ' Come IsKnownLogin" }
     @{ Id = 'N28_ATTEMPT_AMOUNT_NOT_COMPARED'; Old = 'Return amount = facts.AttemptAmount AndAlso String.Equals('; New = 'Return String.Equals(' },
     @{ Id = 'N29_ATTEMPT_CURRENCY_NOT_COMPARED'; Old = ' AndAlso String.Equals(If(fields.Currency, String.Empty).Trim(), facts.AttemptCurrency, StringComparison.Ordinal)'; New = '' },
     @{ Id = 'N30_UNKNOWN_ATTEMPT_PAYS'; Old = 'If Not facts.AttemptFound OrElse Not facts.AttemptShopMatches Then Return False'; New = 'If False Then Return False' },
