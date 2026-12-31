@@ -1,9 +1,11 @@
 [CmdletBinding()]
-param([switch]$SkipMutants, [string]$MutantFilter = '', [string]$Cases = '', [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
+param([switch]$SkipMutants, [string]$MutantFilter = '', [string]$Cases = '', [int]$MutantBudgetSec = 400, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
 
 # AUTH-LOGIN-SESSION-RENEW-1A. Dopo l'accesso con password il cliente riceve un identificativo di sessione NUOVO e quello vecchio non vale piu
 # (contro la fissazione della sessione). Prova HTTP sul sito LAB (https, 127.0.0.1, porta 18843, utente di prova, curl con cookie separati:
 # i rinvii si seguono a mano). Si registrano solo impronte dei cookie, mai i valori. Mutazioni sulla copia LAB, file rimessi alla fine.
+# Le mutazioni si fermano dopo -MutantBudgetSec secondi dall'inizio (0 = senza limite): quelle rimaste si dichiarano NON ESEGUITE e si lanciano
+# con -MutantFilter; cosi il test non viene interrotto a meta da chi lo lancia con un limite di tempo, lasciando un file mutato sul sito LAB.
 # Sola lettura sul database salvo il normale registro degli accessi dell'utente di prova. Solo ASCII.
 
 Set-StrictMode -Version Latest
@@ -294,6 +296,9 @@ function Invoke-RunCount([string]$loginText = '') {
 }
 
 $exit = 0
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$skipped = New-Object Collections.Generic.List[string]
+function Test-Budget([string]$id) { if ($MutantBudgetSec -gt 0 -and $clock.Elapsed.TotalSeconds -gt $MutantBudgetSec) { $skipped.Add($id); return $false }; return $true }
 try {
     if (-not (Test-Path -LiteralPath $secretFile)) { Write-Host 'LOGIN_SESSION_RENEW FAIL credenziale di prova assente'; exit 1 }
     Sync-Site
@@ -332,6 +337,7 @@ try {
         )
         foreach ($mu in $mutants) {
             if ($MutantFilter -ne '' -and $mu.Id -notmatch $MutantFilter) { continue }
+            if (-not (Test-Budget $mu.Id)) { continue }
             $src = (Get-Text $repoBytes[$mu.File])
             if ($src.IndexOf($mu.Old, [StringComparison]::Ordinal) -lt 0 -and $mu.Old.EndsWith("`n")) { $mu.Old = $mu.Old.Replace("`n", "`r`n") }
             $i0 = $src.IndexOf($mu.Old, [StringComparison]::Ordinal)
@@ -345,7 +351,7 @@ try {
             finally { Write-Site $mu.File $repoBytes[$mu.File] }
         }
         # mutazione del fallimento chiuso: l'identita non viene tolta
-        if ($MutantFilter -eq '' -or 'M10_FAIL_OPEN' -match $MutantFilter) {
+        if (($MutantFilter -eq '' -or 'M10_FAIL_OPEN' -match $MutantFilter) -and (Test-Budget 'M10_FAIL_OPEN')) {
             $src = (Get-Text $repoBytes[$loginRel]); $old = 'If Not renewalFinished AndAlso KeepStoreSignInSessionRenew.IsSupported(HttpContext.Current) Then FailSignInRenewalClosed()'
             if ($src.IndexOf($old, [StringComparison]::Ordinal) -lt 0) { Write-Host '  FAIL M10_FAIL_OPEN: punto non trovato'; $exit = 1 }
             else {
@@ -356,7 +362,7 @@ try {
             }
         }
         # mutazione del doppio collegamento sul fallimento: due conteggi (R22) e ingresso al secondo giro (R23)
-        if ($MutantFilter -eq '' -or 'M13_DOUBLE_WIRING_FAILURE' -match $MutantFilter) {
+        if (($MutantFilter -eq '' -or 'M13_DOUBLE_WIRING_FAILURE' -match $MutantFilter) -and (Test-Budget 'M13_DOUBLE_WIRING_FAILURE')) {
             $src = (Get-Text $repoBytes[$loginRel]); $old = 'Protected Sub btnLogin_Click(ByVal sender As Object, ByVal e As System.EventArgs)'
             if ($src.IndexOf($old, [StringComparison]::Ordinal) -lt 0 -or $src.IndexOf($old + ' Handles', [StringComparison]::Ordinal) -ge 0) { Write-Host '  FAIL M13_DOUBLE_WIRING_FAILURE: punto non trovato'; $exit = 1 }
             else {
@@ -370,7 +376,7 @@ try {
             }
         }
         # mutazione: solo il controllo delle credenziali ripetuto (destinazione, biglietto e conteggio restano giusti)
-        if ($MutantFilter -eq '' -or 'M14_CREDENTIALS_CHECKED_TWICE' -match $MutantFilter) {
+        if (($MutantFilter -eq '' -or 'M14_CREDENTIALS_CHECKED_TWICE' -match $MutantFilter) -and (Test-Budget 'M14_CREDENTIALS_CHECKED_TWICE')) {
             $src = (Get-Text $repoBytes[$loginRel]); $old = 'Dim ok As Boolean = EseguiLogin(user, pass)'
             if ($src.IndexOf($old, [StringComparison]::Ordinal) -lt 0) { Write-Host '  FAIL M14_CREDENTIALS_CHECKED_TWICE: punto non trovato'; $exit = 1 }
             else {
@@ -386,5 +392,5 @@ finally {
     foreach ($f in $files) { if ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $SitePath $f))) -ne [Convert]::ToBase64String($repoBytes[$f])) { Write-Host ('  ATTENZIONE: file del LAB non ripristinato: ' + $f); $exit = 1 } }
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
-if ($exit -eq 0) { Write-Host ('LOGIN_SESSION_RENEW PASS' + $(if ($SkipMutants -or $Cases -ne '') { ' (senza mutazioni)' } elseif ($MutantFilter -ne '') { ' (mutazioni filtrate)' } else { ' (14 mutazioni uccise sul sito LAB)' })) } else { Write-Host 'LOGIN_SESSION_RENEW FAIL' }
+if ($exit -eq 0) { Write-Host ('LOGIN_SESSION_RENEW PASS' + $(if ($SkipMutants -or $Cases -ne '') { ' (senza mutazioni)' } elseif ($MutantFilter -ne '') { ' (mutazioni filtrate)' } elseif ($skipped.Count -gt 0) { ' (mutazioni NON ESEGUITE per il limite di tempo: ' + ($skipped -join ', ') + '; lanciale con -MutantFilter)' } else { ' (14 mutazioni uccise sul sito LAB)' })) } else { Write-Host 'LOGIN_SESSION_RENEW FAIL' }
 exit $exit
