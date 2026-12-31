@@ -2,7 +2,7 @@
 
 ## GESTIONALE-SCHEDA-ARTICOLO-DIFETTI-1A e GESTIONALE-CONTO-VENDITE-DATI-1A — 31/12/2026 — GESTIONALE (Scheda articolo, errori di salvataggio) e DATI
 
-- **Esito A nel sorgente per il programma; script pronto e NON eseguito. Livello L; #PRNUM#;** `KeepStoreRepo` `master` `ca21f73`, solo `frmArticoli2`, **non rilasciato**. Esecutore Opus 5.6.
+- **Esito A nel sorgente per il programma; script pronto e NON eseguito. Livello L; [#1210](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1210);** `KeepStoreRepo` `master` `ca21f73`, solo `frmArticoli2`, **non rilasciato**. Esecutore Opus 5.6.
 - **Fatto:** il conto vendite veniva salvato uguale al conto acquisti; ora è quello scelto. Gli articoli correlati, le visite e la spedizione gratis (anche la data di fine) non si perdono più salvando. Se una foto non arriva sul server il programma lo chiede prima di salvare. Controlli su EAN, costo zero con sconti e dati presi da IceCat.
 - **Dati:** 782 articoli abilitati da riportare al conto predefinito delle vendite (copia del 23/12/2026), con [CONTO_VENDITE_DATI_DB_SCRIPTS](CONTO_VENDITE_DATI_DB_SCRIPTS.md) dopo il rilascio. Le righe dei documenti non si toccano: all'importazione il gestionale rilegge il conto dall'articolo.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: numero atteso, impronta dell'elenco, esiti condizionati. Scartata la transazione esplicita: una sola UPDATE è già tutta o niente.
