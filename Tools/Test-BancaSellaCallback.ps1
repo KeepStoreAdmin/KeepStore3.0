@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SkipLab)
+param([switch]$SkipLab, [switch]$PrivateMySql)
 
 # BANCASELLA-CALLBACK-AUTH-1A. La conferma di pagamento della carta (server-to-server e ritorno del cliente) deve provare chi parla e non tornare
 # indietro: negozio configurato e dell'azienda del documento, un pagamento segnato una volta sola, mai un KO sopra un OK, una riga per incasso,
@@ -7,6 +7,7 @@ param([switch]$SkipLab)
 # produttivo sul LAB locale (transazioni vere, trigger veri, quattro conferme concorrenti) e mutazioni del livello dati sul LAB. Solo ASCII.
 
 Set-StrictMode -Version Latest
+$script:PmPipe = ''
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
@@ -254,14 +255,17 @@ function Invoke-Lab([string]$moduleText) {
         $ref = '/reference:' + (Join-Path $bin 'MySql.Data.dll')
         $build = & $vbc /nologo /target:exe /optionstrict+ /optionexplicit+ /out:$exe $ref /reference:System.dll /reference:System.Data.dll /reference:System.Core.dll /reference:System.Xml.dll (Join-Path $root 'Tools\BancaSellaCallbackLabHarness.vb') $modFile $remFile 2>&1
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { return ('COMPILE_ERROR ' + (($build | Select-Object -First 3) -join ' | ')) }
+        if ($script:PmPipe) { $held = $false } else {
         try { $held = $labMutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $held = $true }
-        if (-not $held) { return 'LAB_BUSY' }
-        $cred = Import-Clixml -LiteralPath $credFile
-        $plain = $cred.GetNetworkCredential().Password
+        if (-not $held) { return 'LAB_BUSY' } }
+        $cred = $null; $plain = $null
+        if (-not $script:PmPipe) { $cred = Import-Clixml -LiteralPath $credFile; $plain = $cred.GetNetworkCredential().Password }
         $info = New-Object Diagnostics.ProcessStartInfo
         $info.FileName = $exe; $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true; $info.CreateNoWindow = $true
-        $info.EnvironmentVariables['KS_LAB_USER'] = $cred.UserName
-        $info.EnvironmentVariables['KS_LAB_PWD'] = $plain
+        if ($script:PmPipe) { $info.EnvironmentVariables['KS_PRIVATE_PIPE'] = $script:PmPipe } else {
+            $info.EnvironmentVariables['KS_LAB_USER'] = $cred.UserName
+            $info.EnvironmentVariables['KS_LAB_PWD'] = $plain
+        }
         $proc = [Diagnostics.Process]::Start($info)
         $stdout = $proc.StandardOutput.ReadToEnd(); $stderr = $proc.StandardError.ReadToEnd(); $proc.WaitForExit()
         if ($plain) { $stdout = $stdout.Replace($plain, '<hidden>'); $stderr = $stderr.Replace($plain, '<hidden>') }
@@ -365,7 +369,41 @@ if ($bad -gt 0) { Write-Host 'BANCASELLA_CALLBACK FAIL (mutanti)'; exit 1 }
 
 # ---- (D) LAB ----
 $labNote = 'LAB saltato'
-if (-not $SkipLab) {
+if ($PrivateMySql) {
+    . (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')
+    $seed = @'
+CREATE TABLE documenti (id INT PRIMARY KEY, AziendeId INT, UtentiId INT, TipoDocumentiId INT, NDocumento INT, DataDocumento DATE, PagamentiTipoId INT, Pagato INT, StatiId INT, StatoPagamentoWeb INT, DataStatoPagamentoWeb DATETIME, UltimoEsitoPagamentoWeb VARCHAR(255), OrigineOrdine VARCHAR(20), Ordine_Web INT);
+CREATE TABLE documentipie (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, TotaleDocumento DOUBLE, KEY (DocumentiId));
+CREATE TABLE pagamentitipo (id INT PRIMARY KEY, OnLine INT);
+CREATE TABLE aziende (id INT PRIMARY KEY, URL1 VARCHAR(100), URL2 VARCHAR(100));
+CREATE TABLE bancasella_impostazioni_azienda (id INT AUTO_INCREMENT PRIMARY KEY, AziendeId INT, PagamentiTipoId INT, shopLogin VARCHAR(50), Attivo INT);
+CREATE TABLE bancasella_ordini_pagati (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, numeroDocumento VARCHAR(20), codiceAutorizzazione VARCHAR(50));
+CREATE TABLE bancasella_tentativi (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, AziendeId INT, UtentiId INT, ShopLogin VARCHAR(20), Importo DECIMAL(15,2), Valuta VARCHAR(3), Stato VARCHAR(12), CodiceAutorizzazione VARCHAR(50), DataAvvio DATETIME DEFAULT CURRENT_TIMESTAMP, DataEsito DATETIME, KEY (DocumentiId));
+INSERT INTO aziende VALUES (1,'www.uno.test','uno.test'),(2,'www.due.test','due.test');
+INSERT INTO pagamentitipo VALUES (47,3);
+INSERT INTO bancasella_impostazioni_azienda (AziendeId,PagamentiTipoId,shopLogin,Attivo) VALUES (1,47,'NEGOZIO',1),(2,47,'NEGOZIO',1);
+INSERT INTO documenti (id,AziendeId,UtentiId,TipoDocumentiId,NDocumento,DataDocumento,PagamentiTipoId,Pagato,StatiId,StatoPagamentoWeb,OrigineOrdine,Ordine_Web)
+ VALUES (1,1,5,4,1,CURDATE(),47,0,1,1,'WEB',1),(2,1,5,4,2,CURDATE(),47,0,1,1,'WEB',1),(3,1,5,4,3,CURDATE(),47,0,1,1,'WEB',1),(4,1,6,4,4,CURDATE(),47,0,1,1,'WEB',1),(5,1,6,4,5,CURDATE(),47,0,1,1,'WEB',1),(6,1,6,4,6,CURDATE(),47,0,1,1,'WEB',1),(7,1,6,4,7,CURDATE(),47,0,1,1,'WEB',1),(8,2,7,4,8,CURDATE(),47,0,1,1,'WEB',1);
+INSERT INTO documentipie (DocumentiId,TotaleDocumento) SELECT id,20+id FROM documenti;
+'@
+    $script:PmPipe = ''
+    try {
+        Start-PrivateMySql -Database 'prova_notifica'
+        $made = Invoke-PrivateSql $seed -Write
+        if ($made -notmatch 'client exit=0') { throw ('schema: ' + $made) }
+        $result = Invoke-Lab $files.module
+        if ($result -notmatch '(?m)^BANCASELLA_CALLBACK_LAB CHECKS=\d+ FAIL=0$') { Write-Host $result; $bad++ }
+        else {
+            foreach ($mu in $labMutants) {
+                if (-not $files.module.Contains($mu.Old)) { Write-Host ('  MUTANT_NOT_APPLICABLE ' + $mu.Id); $bad++; continue }
+                $r = Invoke-Lab ($files.module.Replace($mu.Old, $mu.New))
+                if ($r -match 'COMPILE_ERROR') { Write-Host ('  MUTANT_INVALID ' + $mu.Id + ' ' + $r); $bad++ } elseif ($r -match 'FAIL=0$') { Write-Host ('  MUTANT_SURVIVED ' + $mu.Id); $bad++ }
+            }
+        }
+    } finally { $stop = Stop-PrivateMySql; if ($stop) { Write-Host ('  ' + $stop); $bad++ } }
+    if ($bad -gt 0) { Write-Host 'BANCASELLA_CALLBACK FAIL (MySQL privato)'; exit 1 }
+    $labNote = $result.Trim() + ' su MySQL privato, LAB non usato'
+} elseif (-not $SkipLab) {
     $labUp = $false
     try { $t = New-Object Net.Sockets.TcpClient; $t.Connect('127.0.0.1', 13317); $labUp = $t.Connected; $t.Close() } catch { $labUp = $false }
     if (-not ((Test-Path -LiteralPath (Join-Path $env:APPDATA 'KeepStore\lab-13317-claude.clixml')) -and (Test-Path -LiteralPath (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe')) -and $labUp)) {

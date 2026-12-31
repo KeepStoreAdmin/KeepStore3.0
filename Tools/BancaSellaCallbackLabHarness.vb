@@ -100,9 +100,12 @@ Module BancaSellaCallbackLabHarness
             csb.ConnectionTimeout = 8UI
             csb.DefaultCommandTimeout = 60UI
             connectionString = csb.ConnectionString
+            ' MySQL privato e temporaneo (Test-BancaSellaCallback.ps1 -PrivateMySql): stessa prova su dati inventati, il LAB non si tocca.
+            Dim privatePipe As String = If(Environment.GetEnvironmentVariable("KS_PRIVATE_PIPE"), "")
+            If privatePipe.Length > 0 Then connectionString = "Server=.;Protocol=pipe;Pipe Name=" & privatePipe & ";User Id=ks_prova;Database=prova_notifica;SslMode=None;Connection Timeout=8;Default Command Timeout=60"
             Using connection As New MySqlConnection(connectionString)
                 connection.Open()
-                Check(Convert.ToString(Scalar(connection, "SELECT @@server_uuid")) = LabUuid AndAlso IntOf(connection, "SELECT @@port") = 13317 AndAlso
+                If privatePipe.Length = 0 Then Check(Convert.ToString(Scalar(connection, "SELECT @@server_uuid")) = LabUuid AndAlso IntOf(connection, "SELECT @@port") = 13317 AndAlso
                       Convert.ToString(Scalar(connection, "SELECT DATABASE()")) = LabSchema, "guardia: identita del LAB")
                 If failed > 0 Then
                     Console.WriteLine("BANCASELLA_CALLBACK_LAB CHECKS=" & total.ToString() & " FAIL=" & failed.ToString())
