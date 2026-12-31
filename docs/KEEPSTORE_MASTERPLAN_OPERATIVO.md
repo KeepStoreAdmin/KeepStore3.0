@@ -1,5 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## SITE-LOGIN-SINGLE-RUN-1A — 31/12/2026 — SOURCE (il tasto «Accedi» gira una volta sola)
+
+**Esito: A (SOURCE). Livello L. PR PRNUM.** Tolto il secondo collegamento del tasto (`Handles` in `login.aspx.vb`); resta `OnClick` nella pagina. Le difese nate dal doppio giro restano.
+
+**Fatti e causa (DIFETTO RIPRODOTTO sul sito LAB).** Un clic eseguiva due volte il codice dell'accesso: due controlli delle credenziali, due biglietti, due conteggi nel fallimento; la pagina ricordata in sessione si perdeva (arrivo in Home); se la prima emissione falliva la seconda faceva entrare lo stesso.
+
+**Revisioni.** ChatGPT (gpt-6.3-astra, xhigh): accolti la rimozione di `Handles` al posto della guardia (che rompeva A01 di `Test-TemporaryPassword`), i codici nuovi, il conteggio per richiesta (respinto nella forma, rimandato, mantenuto da ChatGPT, poi accolto: R25 e M14), errata poi giusta; scartato il «falso verde» dei biglietti con la prova. Claude (Opus 5.5, xhigh): stessa correzione; accolti i limiti dichiarati; rimandati al PO «Resta collegato» dopo un rinnovo fallito e i doppi collegamenti di carrello e registrazione. Esecutore Opus 5.6. Gate di certezza PASS.
+
+**Prove.** `Tools/Test-LoginSessionRenew.ps1` sul sito LAB: R18, R19, R22, R23, R25 rossi prima e verdi dopo, 14 mutazioni uccise (M02 ora riconosce CRLF, tolto dai fallimenti noti; limite di tempo per le mutazioni). `Tools/Test-LoginSingleRun.ps1` sui sorgenti.
+
+**Limiti.** Solo sito LAB; nessuna prova con browser vero e tasto Invio; `LoginUltimoAccesso` in sessione ora vale l'accesso precedente (non mostrato). Non pubblicato.
+
 ## FEED-NET-STOCK-1A — 31/12/2026 — SITO (i feed contano solo i pezzi vendibili)
 
 - **Esito A nel sorgente. Livello L; [#1212](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1212);** due file da pubblicare, `App_Code/KeepStoreFeedEngine.vb` e `App_Code/KeepStoreFeedService.vb`, **non pubblicati**, nessuno script. Mandato del PO del 31/12: «ok correggi ti autorizzo». Esecutore Opus 5.6.

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SkipMutants, [string]$MutantFilter = '', [string]$Cases = '', [int]$MutantBudgetSec = 400, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
+param([switch]$SkipMutants, [string]$MutantFilter = '', [string]$Cases = '', [int]$MutantBudgetSec = 330, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
 
 # AUTH-LOGIN-SESSION-RENEW-1A. Dopo l'accesso con password il cliente riceve un identificativo di sessione NUOVO e quello vecchio non vale piu
 # (contro la fissazione della sessione). Prova HTTP sul sito LAB (https, 127.0.0.1, porta 18843, utente di prova, curl con cookie separati:
