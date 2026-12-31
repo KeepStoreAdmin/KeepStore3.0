@@ -1,6 +1,6 @@
 # Script `CONTO-VENDITE-DATI-1A`: conto vendite degli articoli
 
-La Scheda articolo del gestionale, fino alla correzione del 31/12/2026, salvando un articolo scriveva il conto degli acquisti anche come conto delle vendite. Questi script rimettono il conto vendite predefinito negli articoli abilitati rimasti sbagliati. Non toccano documenti, fatture ne prima nota: quelle le decide il commercialista.
+La Scheda articolo del gestionale, fino alla correzione del 31/12/2026, salvando un articolo scriveva il conto degli acquisti anche come conto delle vendite. Questi script rimettono il conto vendite predefinito negli articoli abilitati rimasti sbagliati. Non toccano documenti, fatture né prima nota: quelle le decide il commercialista.
 
 **Quando:** solo dopo che il gestionale corretto (`master` da `ca21f73` in poi) è installato su **tutte** le postazioni, coi gestionali chiusi. Prima non serve: la versione vecchia li rovinerebbe di nuovo.
 
@@ -46,7 +46,7 @@ SELECT @ks_acq AS ContoAcquisti, (SELECT Descrizione FROM conti2 WHERE id = @ks_
 
 ```sql
 -- CONTO-VENDITE-DATI-1A (forward). SOLO DOPO il rilascio del gestionale corretto su tutte le postazioni, coi gestionali chiusi.
--- Negli articoli abilitati col conto acquisti scritto anche nelle vendite rimette il conto vendite predefinito. Nient'altro cambia. 
+-- Negli articoli abilitati col conto acquisti scritto anche nelle vendite rimette il conto vendite predefinito. Nient'altro cambia.
 -- UNICA RIGA DA SCRIVERE: al posto di 0 il numero ArticoliDaCorreggere visto nel preflight di oggi.
 SET @ks_articoli_attesi = 0;
 -- Mostra ElencoId e ImprontaElenco: copiarli e conservarli, servono soltanto per tornare indietro. Esito atteso: CONTO_VENDITE_FORWARD_OK.
