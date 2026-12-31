@@ -7,7 +7,7 @@
 - Prezzi, giacenze e ogni altro campo degli articoli restano uguali; settori e categorie non cambiano. Se anche uno solo dei 20 ha la spedizione gratis cambiata, o è stato disattivato, lo script si ferma senza scrivere.
 - Errore 1213 o 1205: un'altra scrittura era in corso, niente è stato cambiato; rilanciare il forward.
 - Il rollback serve solo la stessa sera, se qualcosa non torna.
-- Il 20941 è disattivo e ha la stessa vecchia promozione: resta com'è. Prima di riattivarlo va tolta
+- Il 20941 è disattivo e ha la stessa vecchia promozione: resta com'è. Prima di riattivarlo va tolta.
 - È uno script di dati: vale per gli articoli di `taikun`; il programma di allineamento non lo porta negli altri archivi.
 
 ## 20261231_SPEDIZIONE_GRATIS_SCADUTA_1A_preflight.sql

@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## SPEDIZIONE-GRATIS-SCADUTA-1A — 31/12/2026 — DATI (spedizione gratis senza data di fine)
+
+- **Esito A nel sorgente; script pronto e NON eseguito. Livello L; [#1211](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1211).** Esecutore Opus 5.6. Sì del PO del 31/12/2026 per 20 articoli.
+- **Problema:** la vecchia Scheda articolo cancellava la data di fine a ogni salvataggio (corretta in `ca21f73`); 20 articoli attivi risultano gratis da spedire senza scadenza nel conto del carrello.
+- **Fatto:** [SPEDIZIONE_GRATIS_SCADUTA_DB_SCRIPTS](SPEDIZIONE_GRATIS_SCADUTA_DB_SCRIPTS.md), quattro blocchi. I 20 articoli cambiano tutti insieme o nessuno, solo se hanno ancora i valori vecchi; il ritorno indietro parte solo se nessuno li ha toccati dopo.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: una sola UPDATE, stato uniforme, stesse guardie nel ritorno indietro, articoli attivi. Scartati con prova: spazi finali e tabelle senza transazioni.
+- **Prove:** MySQL usa e getta con articoli veri, 20 su 20; sei mutazioni su sei scoperte.
+- **Limiti:** SQLyog, `taikun` e i trigger a catena di settori e categorie non provati. Aperto: il 20941, disattivo.
+
 ## GESTIONALE-SCHEDA-ARTICOLO-DIFETTI-1A e GESTIONALE-CONTO-VENDITE-DATI-1A — 31/12/2026 — GESTIONALE (Scheda articolo, errori di salvataggio) e DATI
 
 - **Esito A nel sorgente per il programma; script pronto e NON eseguito. Livello L; [#1210](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1210);** `KeepStoreRepo` `master` `ca21f73`, solo `frmArticoli2`, **non rilasciato**. Esecutore Opus 5.6.
