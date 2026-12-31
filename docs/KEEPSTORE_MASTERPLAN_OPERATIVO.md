@@ -118,7 +118,7 @@
 
 ## SITE-LOGIN-SINGLE-RUN-1A — 31/12/2026 — SOURCE (il tasto «Accedi» gira una volta sola)
 
-**Esito: A (SOURCE). Livello L. PR PRNUM.** Tolto il secondo collegamento del tasto (`Handles` in `login.aspx.vb`); resta `OnClick` nella pagina. Le difese nate dal doppio giro restano.
+**Esito: A (SOURCE). Livello L. PR [#1214](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1214).** Tolto il secondo collegamento del tasto (`Handles` in `login.aspx.vb`); resta `OnClick` nella pagina. Le difese nate dal doppio giro restano.
 
 **Fatti e causa (DIFETTO RIPRODOTTO sul sito LAB).** Un clic eseguiva due volte il codice dell'accesso: due controlli delle credenziali, due biglietti, due conteggi nel fallimento; la pagina ricordata in sessione si perdeva (arrivo in Home); se la prima emissione falliva la seconda faceva entrare lo stesso.
 
