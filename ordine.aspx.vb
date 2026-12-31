@@ -35,9 +35,13 @@ End Sub
 
     ' PAYPAL-VOID-ON-STOCK-1A: tentativo pay-first esatto (chiave) della richiesta e, se la giacenza lo rifiuta dopo il rollback, tentativo da annullare fuori dal lock.
     Private payFirstAttemptKey As String = String.Empty
+    Private payFirstSweepCompanyId As Integer = 0
     Private payFirstVoidKey As String = String.Empty
     Private payFirstVoidCompanyId As Integer = 0
     Private payFirstVoidLoginId As Long = 0
+    Private payFirstFinishKey As String = String.Empty
+    Private payFirstFinishCompanyId As Integer = 0
+    Private payFirstFinishLoginId As Long = 0
 
     Public redirect As String = ""
 
@@ -274,6 +278,7 @@ Private Sub StartPayFirst(ByVal identity As OrderStorefrontIdentity,
                           ByVal payloadFingerprint As String,
                           ByVal draft As CheckoutDraftState)
     If Not AccountMayOrder(identity) Then Return
+    If StopForOpenPayment(identity, requestId) Then Return
     Dim context As New PayPalPayFirstContext With {
         .DraftRequestId = requestId, .PayloadFingerprint = payloadFingerprint, .CheckoutToken = GetQueryString(CHECKOUT_TOKEN_QS_KEY, 1024),
         .DatabaseScopeKey = identity.DatabaseScopeKey, .AziendeId = identity.CompanyId, .LoginId = identity.LoginId, .UtentiId = identity.UtentiId,
@@ -287,6 +292,7 @@ End Sub
 
 ' BANCASELLA-PAY-FIRST-S2S-1A: negozio della banca scelto come nell'avvio di sempre; senza negozio non si salva nulla.
 Private Sub StartCardPayFirst(ByVal identity As OrderStorefrontIdentity, ByVal connectionString As String, ByVal draft As CheckoutDraftState)
+    If StopForOpenPayment(identity, draft.RequestId) Then Return
     Dim shopLogin As String = BancaSellaCallback.SelectStartLogin(BancaSellaCallback.LoadStartRows(connectionString, identity.CompanyId), identity.CompanyId, draft.PaymentMethodId)
     Dim attempt As CardPayFirstAttempt = Nothing
     If shopLogin IsNot Nothing Then attempt = BancaSellaPayFirst.StartOrReuse(connectionString, draft, shopLogin)
@@ -300,6 +306,10 @@ Private Sub StartCardPayFirst(ByVal identity As OrderStorefrontIdentity, ByVal c
 End Sub
 
 Private Sub RedirectToPayFirstFinish(ByVal identity As OrderStorefrontIdentity, ByVal attemptKey As String)
+    ' SITE-PAYPAL-FINISH-1A: l'incasso parte comunque a fine richiesta, anche se il cliente chiude il browser prima di seguire il rinvio.
+    payFirstFinishKey = attemptKey
+    payFirstFinishCompanyId = identity.CompanyId
+    payFirstFinishLoginId = identity.LoginId
     Dim token As String = PayPalPayFirstToken.Create(attemptKey, identity)
     Me.SafeRedirect(VirtualPathUtility.ToAbsolute("~/ordine.aspx") & "?" & PayPalPayFirstToken.QueryKey & "=" & HttpUtility.UrlEncode(token))
 End Sub
@@ -417,6 +427,37 @@ Private Sub ReleasePayFirstAfterStockFailure(ByVal sender As Object, ByVal e As 
         End Try
     End Try
 End Sub
+
+' SITE-PAYPAL-FINISH-1A: fine richiesta, fuori dal SyncLock e con il rinvio gia impostato. Conclude l'incasso dell'ordine appena creato; quando non ce n'e uno,
+' riprende un incasso della stessa azienda rimasto a meta. Il protocollo e quello di sempre (stato durevole e locazione): il ritorno del cliente non ripete nulla.
+Private Sub CompletePayFirstAfterRequest(ByVal sender As Object, ByVal e As EventArgs) Handles Me.Unload
+    Try
+        If Not String.IsNullOrEmpty(payFirstFinishKey) Then
+            Dim attempt As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForOwner(payFirstFinishKey, payFirstFinishCompanyId, payFirstFinishLoginId)
+            payFirstFinishKey = String.Empty
+            PayPalPayFirstRecovery.CompleteOnServer(attempt, AddressOf LoadPayFirstConfig, Function(cfg) New PayPalOrdersV2Client(cfg))
+        ElseIf payFirstSweepCompanyId > 0 Then
+            PayPalPayFirstRecovery.ResumeStalled(payFirstSweepCompanyId, AddressOf LoadPayFirstConfig, Function(cfg) New PayPalOrdersV2Client(cfg))
+        End If
+    Catch ex As Exception
+        PayPalPaymentState.LogCheckoutFailure("paypal-payfirst", 0, "Incasso a fine richiesta non riuscito", ex.GetType().Name)
+    End Try
+End Sub
+
+' Solo per l'azienda del sito che risponde: la politica confronta l'azienda del tentativo con quella dell'host.
+Private Function LoadPayFirstConfig(ByVal attempt As PayPalAttemptRecord) As PayPalCheckoutConfig
+    Dim cfg As PayPalCheckoutConfig = PayPalCheckoutConfig.LoadForCompanyPayment(attempt.AziendeId, attempt.PagamentiTipoId)
+    If cfg Is Nothing OrElse Not PayPalCheckoutSafetyPolicy.CanUseLiveCheckout(HttpContext.Current, cfg) Then Return Nothing
+    Return cfg
+End Function
+
+' Un altro pagamento aperto da poco (altra scheda o altro dispositivo): si avvisa una volta e decide il cliente, confermando di nuovo dal carrello.
+Private Function StopForOpenPayment(ByVal identity As OrderStorefrontIdentity, ByVal requestId As String) As Boolean
+    If Not OpenPaymentNotice.ShouldWarn(New HttpSessionStateWrapper(Session), OpenPaymentNotice.FindOpen(
+        ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString, identity.CompanyId, identity.LoginId, requestId)) Then Return False
+    ReturnToCartWithReviewMessage(OpenPaymentNotice.Message)
+    Return True
+End Function
 
 ' Ripresa dell'incasso (GET, fuori dal lock). Riprendibile: un rinfresco, «indietro» o un secondo invio ricadono qui e l'incasso non si ripete mai.
 Private Sub HandlePayFirstFinishGet(ByVal identity As OrderStorefrontIdentity)
@@ -1050,6 +1091,7 @@ CheckoutFailureRecoveryService.TracePhase(
         End If
 
         ' BANCASELLA-PAY-FIRST-S2S-1A: pagamenti con carta riusciti e rimasti senza ordine (errore temporaneo) si completano qui, prima di leggere il carrello.
+        payFirstSweepCompanyId = orderIdentity.CompanyId
         BancaSellaPayFirstEmail.SweepAndDispatch(ConfigurationManager.ConnectionStrings("EntropicConnectionString").ConnectionString, orderIdentity.CompanyId)
 
         SyncLock Semaforo

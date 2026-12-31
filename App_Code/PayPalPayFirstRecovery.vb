@@ -90,7 +90,38 @@ Public NotInheritable Class PayPalPayFirstRecovery
         Return "NO_CHANGE"
     End Function
 
+    ' ----- SITE-PAYPAL-FINISH-1A: l'incasso lo conclude il server, senza aspettare il ritorno del cliente -----
+    ' Nothing = niente da fare (nessun ordine legato, gia concluso, configurazione non disponibile). L'e-mail resta unica: la presa sta in TrySend.
+    Public Shared Function CompleteOnServer(ByVal attempt As PayPalAttemptRecord, ByVal configFor As Func(Of PayPalAttemptRecord, PayPalCheckoutConfig),
+                                            ByVal clientFor As Func(Of PayPalCheckoutConfig, PayPalOrdersV2Client)) As PayFirstFinishResult
+        If attempt Is Nothing OrElse attempt.DocumentiId <= 0 OrElse PayPalPayFirstPolicy.RouteFor(attempt) <> PayFirstRoute.Finish Then Return Nothing
+        Dim cfg As PayPalCheckoutConfig = configFor(attempt)
+        If cfg Is Nothing Then Return Nothing
+        Dim outcome As PayFirstFinishResult = PayPalPayFirstFinishService.Run(attempt, cfg, clientFor(cfg))
+        If outcome.Outcome = PayFirstFinishOutcome.Completed Then
+            PayPalPayFirstOrderEmail.TrySend(attempt.DocumentiId)
+        Else
+            Log("server finish attempt=" & attempt.Id.ToString(CultureInfo.InvariantCulture) & " reason=" & outcome.Reason)
+        End If
+        Return outcome
+    End Function
+
+    ' Un incasso rimasto a meta (processo fermato, risposta persa): uno per richiesta. Restituisce quanti ne ha conclusi.
+    Public Shared Function ResumeStalled(ByVal aziendeId As Integer, ByVal configFor As Func(Of PayPalAttemptRecord, PayPalCheckoutConfig),
+                                         ByVal clientFor As Func(Of PayPalCheckoutConfig, PayPalOrdersV2Client)) As Integer
+        Dim outcome As PayFirstFinishResult = CompleteOnServer(PayPalPaymentAttempts.LoadStalledCapture(aziendeId), configFor, clientFor)
+        Return If(outcome IsNot Nothing AndAlso outcome.Outcome = PayFirstFinishOutcome.Completed, 1, 0)
+    End Function
+
     ' ----- dettaglio ordine: ricontrollo di un ordine pay-first (riprende un incasso fermo) -----
+    ' Il ricontrollo si offre solo se c'e qualcosa da ricontrollare: PayPal, non pagato, non annullato, da confermare (1) o da completare (5), pagamento avviato.
+    Public Shared Function CanOfferRecheck(ByVal documentId As Integer, ByVal paymentOnline As Integer, ByVal paid As Integer, ByVal orderStatus As Integer, ByVal paymentState As Integer) As Boolean
+        If documentId <= 0 OrElse paymentOnline <> PayPalPayFirstPolicy.PayPalOnlineValue OrElse paid = 1 OrElse orderStatus = 3 OrElse (paymentState <> 1 AndAlso paymentState <> 5) Then Return False
+        If PayPalPaymentAttempts.LoadForSystemByDocumentId(documentId) IsNot Nothing Then Return True
+        Dim tx As PayPalCheckoutTransactionInfo = PayPalCheckoutRepository.LoadTransactionForDocument(documentId)
+        Return tx IsNot Nothing AndAlso tx.Exists AndAlso Not String.IsNullOrWhiteSpace(tx.PayPalOrderId)
+    End Function
+
     Public Shared Function RecheckDocument(ByVal attempt As PayPalAttemptRecord, ByVal cfg As PayPalCheckoutConfig, ByVal client As PayPalOrdersV2Client) As PayPalPendingRecheckResult
         Dim result As New PayPalPendingRecheckResult With {.DocumentId = If(attempt Is Nothing, 0, attempt.DocumentiId)}
         Dim run As PayFirstFinishResult = PayPalPayFirstFinishService.Run(attempt, cfg, client)

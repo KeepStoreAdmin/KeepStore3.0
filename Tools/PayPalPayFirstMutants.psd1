@@ -127,5 +127,14 @@ Mutants = @(
     @{ Name='V05-void-with-document'; File='ordine.aspx.vb'; Source=$true; Find='attempt.DocumentiId > 0 OrElse attempt.Stato <> PayPalPaymentAttemptStates.Authorized'; Replace='attempt.Stato <> PayPalPaymentAttemptStates.Authorized'; ExpectedKill=@('G31') }
     @{ Name='V06-void-inside-lock'; File='ordine.aspx.vb'; Source=$true; Find='SyncLock Semaforo'; Replace='SyncLock Semaforo : Dim unusedVoid As Boolean = PayPalPayFirstService.VoidAuthorized(Nothing, Nothing, Nothing)'; ExpectedKill=@('G09','G31','G32') }
     @{ Name='V07-retired-replay-guard'; File='ordine.aspx.vb'; Source=$true; Find='If CheckoutFailureRecoveryService.IsRetiredRequest(HttpContext.Current, checkoutRequestId) Then'; Replace='If False Then'; ExpectedKill=@('G33') }
+    @{ Name='S01-finish-not-booked'; File='ordine.aspx.vb'; Source=$true; Find='payFirstFinishKey = attemptKey'; Replace='payFirstFinishCompanyId = 0'; ExpectedKill=@('G37') }
+    @{ Name='S02-card-no-notice'; File='ordine.aspx.vb'; Source=$true; Find='If StopForOpenPayment(identity, draft.RequestId) Then Return'; Replace=''; ExpectedKill=@('G38') }
+    @{ Name='S03-server-no-capture'; File='PayPalPayFirstRecovery.vb'; Find='OrElse PayPalPayFirstPolicy.RouteFor(attempt) <> PayFirstRoute.Finish Then Return Nothing'; Replace='OrElse True Then Return Nothing'; ExpectedKill=@('S01') }
+    @{ Name='S04-resume-cancelled'; File='PayPalPaymentAttempts.vb'; Find=' AND COALESCE(d.StatiId,0)<>3'; Replace=''; ExpectedKill=@('S08') }
+    @{ Name='S05-capture-cancelled'; File='PayPalPaymentAttempts.vb'; Find=' AND COALESCE(StatiId,0)<>3 FOR UPDATE'; Replace=' FOR UPDATE'; ExpectedKill=@('S09') }
+    @{ Name='S06-resume-no-limit'; File='PayPalPaymentAttempts.vb'; Find='AND t.CreatedAt >= NOW() - INTERVAL 1 DAY '; Replace=''; ExpectedKill=@('S06','S07','S08','S10') }
+    @{ Name='S07-notice-own-request'; File='OpenPaymentNotice.vb'; Find='AND DraftRequestId<>?richiesta '; Replace=''; ExpectedKill=@('O02') }
+    @{ Name='S08-notice-every-time'; File='OpenPaymentNotice.vb'; Find='            Acknowledge(session, key)'; Replace=''; ExpectedKill=@('O03') }
+    @{ Name='S09-recheck-always'; File='PayPalPayFirstRecovery.vb'; Find='OrElse orderStatus = 3 '; Replace=''; ExpectedKill=@('R02') }
 )
 }

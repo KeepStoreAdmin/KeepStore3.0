@@ -588,6 +588,9 @@ Public NotInheritable Class PayPalPayFirstGlue
             ReturnToCart(context, PayPalPayFirstService.MsgNotStarted)
             Return
         End If
-        Apply(context, PayPalPayFirstService.HandleReturn(attempt, action, rawToken, payCtx, cfg, New PayPalOrdersV2Client(cfg), UrlBuilder(context), DateTime.UtcNow), payCtx, owner)
+        Dim result As PayFirstResult = PayPalPayFirstService.HandleReturn(attempt, action, rawToken, payCtx, cfg, New PayPalOrdersV2Client(cfg), UrlBuilder(context), DateTime.UtcNow)
+        ' Chi ha appena annullato sa gia di non avere pagato: nessun avviso di pagamento aperto alla prossima conferma.
+        If result.Reason = "CUSTOMER_CANCELED" Then OpenPaymentNotice.Acknowledge(New HttpSessionStateWrapper(context.Session), OpenPaymentNotice.PayPalKey(attempt.Id))
+        Apply(context, result, payCtx, owner)
     End Sub
 End Class

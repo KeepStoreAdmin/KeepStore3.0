@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## SITE-PAYPAL-FINISH-1A — 31/12/2026 — SITO (PayPal, lavoro 2 di 2)
+
+- **Esito A nel sorgente. Livello L; PR_DA_SCRIVERE;** sette file da pubblicare insieme a quelli della carta (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: «procedi con la soluzione B». Esecutore Opus 5.6.
+- **Fatto:** con PayPal prima dell'ordine l'incasso lo conclude il server a fine richiesta, fuori dal blocco del checkout, senza aspettare il ritorno del cliente; un incasso rimasto a metà si riprende alle conferme successive della stessa azienda (da 2 minuti a 24 ore, mai per un ordine annullato). Nel dettaglio ordine c'è «Ricontrolla il pagamento». Chi ha un altro pagamento aperto da meno di 20 minuti, carta o PayPal, viene avvisato una volta prima di aprirne un secondo.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite sul piano unico dei pagamenti. Accolto: nessuna chiamata a PayPal dentro il blocco, protocollo esistente riusato, ripresa limitata all'azienda del sito. Gate di certezza: PASS.
+- **Prove:** `Test-PayPalPayFirst -PrivateMySql`, 165 su 165 con PayPal finto e la struttura vera delle tabelle; nove errori voluti nuovi, tutti scoperti. LAB solo letto.
+- **Limiti:** nessun pagamento vero, IIS o browser; l'avviso non copre due conferme nello stesso istante né i metodi che creano prima l'ordine.
+
 ## GESTIONALE-LISTA-DOCUMENTI-TRATTO-1B — 31/12/2026 — GESTIONALE (Lista documenti in uscita e in ingresso nel modello Tratto)
 
 - **Esito A nel sorgente. Livello L; [#1218](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1218);** `KeepStoreRepo` `master` `dae8a3f`, **non rilasciato**, nessuno script. Bozza approvata dal PO il 30/12, grafica e unione il 31/12. Esecutore Opus 5.6.

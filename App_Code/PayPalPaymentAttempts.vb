@@ -289,6 +289,17 @@ Public NotInheritable Class PayPalPaymentAttempts
                         End Sub, "ListLiveByOwner")
     End Function
 
+    ' SITE-PAYPAL-FINISH-1A: incasso fermo da 2 minuti a 24 ore di un ordine ancora valido (non pagato, non annullato, stesso metodo). Uno a caso:
+    ' un incasso che fallisce sempre non deve impedire di riprendere gli altri.
+    Public Shared Function LoadStalledCapture(ByVal aziendeId As Integer) As PayPalAttemptRecord
+        If aziendeId <= 0 Then Return Nothing
+        Dim found As List(Of PayPalAttemptRecord) = ReadMany("SELECT " & SelectColumns & " FROM paypal_checkout_tentativi t WHERE t.AziendeId=@az AND t.Stato IN ('DOC_COMMITTED','CAPTURING') " &
+            "AND t.UpdatedAt <= NOW() - INTERVAL 2 MINUTE AND t.CreatedAt >= NOW() - INTERVAL 1 DAY AND EXISTS (SELECT 1 FROM documenti d WHERE d.id=t.DocumentiId AND d.AziendeId=t.AziendeId " &
+            "AND d.UtentiId=t.UtentiId AND d.PagamentiTipoId=t.PagamentiTipoId AND COALESCE(d.Pagato,0)=0 AND COALESCE(d.StatiId,0)<>3) ORDER BY RAND() LIMIT 1",
+            Sub(cmd) cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId, "LoadStalledCapture")
+        Return If(found.Count = 0, Nothing, found(0))
+    End Function
+
     Private Shared Function ReadMany(ByVal sql As String, ByVal bind As Action(Of MySqlCommand), ByVal operation As String) As List(Of PayPalAttemptRecord)
         Dim list As New List(Of PayPalAttemptRecord)()
         Try
@@ -462,8 +473,9 @@ Public NotInheritable Class PayPalPaymentAttempts
                             pagamento = Convert.ToInt32(reader(2), CultureInfo.InvariantCulture)
                         End Using
                     End Using
+                    ' Un ordine annullato (StatiId 3) non si incassa piu.
                     Dim documentOk As Boolean = False
-                    Using cmd As New MySqlCommand("SELECT COALESCE(Pagato,0) FROM documenti WHERE Id=@doc AND AziendeId=@az AND UtentiId=@utenti AND PagamentiTipoId=@pagamento FOR UPDATE", conn, tx)
+                    Using cmd As New MySqlCommand("SELECT COALESCE(Pagato,0) FROM documenti WHERE Id=@doc AND AziendeId=@az AND UtentiId=@utenti AND PagamentiTipoId=@pagamento AND COALESCE(StatiId,0)<>3 FOR UPDATE", conn, tx)
                         cmd.Parameters.Add("@doc", MySqlDbType.Int32).Value = documentId
                         cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
                         cmd.Parameters.Add("@utenti", MySqlDbType.Int64).Value = utenti

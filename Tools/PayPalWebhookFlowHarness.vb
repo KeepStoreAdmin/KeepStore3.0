@@ -153,6 +153,18 @@ Public NotInheritable Class PayPalPayFirstService
     End Function
 End Class
 
+Public Enum PayFirstRoute
+    Finish = 3
+End Enum
+
+Public NotInheritable Class PayPalPayFirstPolicy
+    Public Const PayPalOnlineValue As Integer = 2
+    Public Shared Function RouteFor(ByVal attempt As PayPalAttemptRecord) As PayFirstRoute
+        ' L'incasso dal server a fine ordine lo prova Test-PayPalPayFirst.
+        Throw New InvalidOperationException("SERVER_FINISH_NOT_EXPECTED")
+    End Function
+End Class
+
 Public NotInheritable Class PayPalPayFirstGlue
     Public Shared Sub RunReturn(ByVal context As HttpContext, ByVal attemptKey As String,
                                 ByVal actionName As String, ByVal orderId As String)

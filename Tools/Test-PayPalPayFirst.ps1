@@ -2,6 +2,7 @@
 param(
     [string]$RepositoryRoot,
     [switch]$SkipMutations,
+    [switch]$PrivateMySql,
     [string[]]$OnlyMutants = @(),
     [string]$MysqlRoot = 'C:\Temp\KeepStoreRegOrderLab-20261025\mysql',
     [string]$Schema = 'keepstore_regorder_lab_20261025',
@@ -157,6 +158,17 @@ function Get-SourceChecks([string]$pf, [string]$ret, [string]$pay, [string]$ord,
     $iClaim = $snd.IndexOf('If Not PayPalPaymentAttempts.ClaimOrderEmail(attempt.Id, attempt.AziendeId) Then Return False', [StringComparison]::Ordinal)
     $iDeliver = $snd.IndexOf('New TenantEmailDeliveryService().Deliver(request)', [StringComparison]::Ordinal)
     [void]$list.Add(@{ Name = 'G36 la presa sta fra il messaggio pronto e il trasporto'; Ok = (($iBuild -gt 0) -and ($iClaim -gt $iBuild) -and ($iDeliver -gt $iClaim)) })
+    # SITE-PAYPAL-FINISH-1A: incasso dal server a fine richiesta e avviso prima di aprire un secondo pagamento.
+    $iTo = $ord.IndexOf('Private Sub RedirectToPayFirstFinish(', [StringComparison]::Ordinal)
+    $iKey = $ord.IndexOf('payFirstFinishKey = attemptKey', [StringComparison]::Ordinal)
+    $iToEnd = $ord.IndexOf('End Sub', [Math]::Max(0, $iTo), [StringComparison]::Ordinal)
+    [void]$list.Add(@{ Name = 'G37 ogni rinvio alla ripresa prenota l''incasso a fine richiesta, fuori dal lock'; Ok = (($iTo -gt 0) -and ($iKey -gt $iTo) -and ($iKey -lt $iToEnd) -and ($ord -match 'Private Sub CompletePayFirstAfterRequest\([^\r\n]*Handles Me\.Unload') -and (-not $inLock.Contains('CompleteOnServer(')) -and (-not $inLock.Contains('ResumeStalled('))) })
+    $okStop = $true
+    foreach ($pair in @(@('Private Sub StartPayFirst(', 'PayPalPayFirstContext.Issue('), @('Private Sub StartCardPayFirst(', 'BancaSellaPayFirst.StartOrReuse('))) {
+        $s0 = $ord.IndexOf($pair[0], [StringComparison]::Ordinal); $s1 = $ord.IndexOf($pair[1], [Math]::Max(0, $s0), [StringComparison]::Ordinal)
+        if (($s0 -lt 0) -or ($s1 -lt $s0) -or (-not $ord.Substring($s0, $s1 - $s0).Contains('If StopForOpenPayment(identity, '))) { $okStop = $false }
+    }
+    [void]$list.Add(@{ Name = 'G38 carta e PayPal avvisano di un pagamento gia aperto prima di aprirne un altro'; Ok = $okStop })
     return $list}
 
 $pf = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\PayPalPayFirst.vb'))
@@ -169,6 +181,9 @@ $snd = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\PayPalPayFirs
 $hostPolicy = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\StorefrontCanonicalHostPolicy.vb'))
 $returnPolicy = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'App_Code\StorefrontReturnUrlPolicy.vb'))
 foreach ($c in @(Get-SourceChecks $pf $ret $pay $ord $wh $st $hostPolicy $returnPolicy $snd)) { Test-Source $c.Name $c.Ok }
+$det = [IO.File]::ReadAllText((Join-Path $RepositoryRoot 'documentidettaglio.aspx.vb'))
+$iShow = $det.IndexOf('ShowPayPalRecheck(info)', [StringComparison]::Ordinal)
+Test-Source 'D01 dettaglio ordine: il ricontrollo si offre prima della regola "paga ora" e porta a paypalrecheck' (($iShow -gt 0) -and ($iShow -lt $det.IndexOf('If Not CanShowPayNow(info) Then', [StringComparison]::Ordinal)) -and $det.Contains('PayPalPayFirstRecovery.CanOfferRecheck(') -and $det.Contains('"paypalrecheck.aspx?id="'))
 # --- compilazione ---
 $work = Join-Path ([IO.Path]::GetTempPath()) ('ks-paypal-payfirst-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -ErrorAction Stop | Out-Null
@@ -230,6 +245,20 @@ function Invoke-Run([string]$Exe, [switch]$FailFast) {
 
 $plain = $null
 try {
+    if ($PrivateMySql) {
+        # La struttura vera si legge dal LAB in sola lettura; si tolgono solo i legami con tabelle che qui non servono.
+        . (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')
+        $tables = 'documenti', 'documentipie', 'pagamentitipo', 'tipodocumenti', 'bancasella_ordini_pagati', 'bancasella_checkout_tentativi', 'paypal_checkout_account', 'paypal_checkout_azienda', 'paypal_checkout_tentativi', 'paypal_checkout_transazioni', 'paypal_checkout_eventi'
+        $ddl = foreach ($t in $tables) {
+            $line = @((Invoke-Lab "SHOW CREATE TABLE $t;") -split "`r?`n" | Where-Object { $_.StartsWith($t + "`tCREATE TABLE") })
+            if ($line.Count -ne 1) { Write-Output ('STRUTTURA_NON_LETTA: ' + $t); if ($t -eq 'bancasella_checkout_tentativi') { continue }; exit 1 }
+            ($line[0].Substring($t.Length + 1).Replace('\n', "`n") -replace ',\s*CONSTRAINT `[^`]+` FOREIGN KEY \([^)]*\) REFERENCES `[^`]+` \([^)]*\)( ON (DELETE|UPDATE) (CASCADE|RESTRICT|SET NULL|NO ACTION))*', '') + ';'
+        }
+        Start-PrivateMySql -Database 'prova_paypal'
+        $made = Invoke-PrivateSql ($ddl -join "`n") -Write
+        if ($made -notmatch 'client exit=0') { Write-Output ('STRUTTURA_NON_CREATA: ' + $made); exit 1 }
+        [Environment]::SetEnvironmentVariable('KS_PRIVATE_PIPE', $script:PmPipe, 'Process')
+    }
     $cred = Import-Clixml -LiteralPath $credFile
     if ($cred -isnot [pscredential]) { Write-Output 'CREDENTIAL_FILE_NOT_PSCREDENTIAL'; exit 1 }
     $plain = $cred.GetNetworkCredential().Password
@@ -312,9 +341,10 @@ try {
 
     # Nessun residuo sul LAB a fine corsa (sola lettura).
     $res = Invoke-Lab "SELECT (SELECT COUNT(*) FROM paypal_checkout_tentativi WHERE DatabaseScopeKey='KS_TEST_PF_SCOPE' OR AziendeId IN (9301,9302))+(SELECT COUNT(*) FROM pagamentitipo WHERE id IN (9301,9302))+(SELECT COUNT(*) FROM paypal_checkout_azienda WHERE AziendeId IN (9301,9302))+(SELECT COUNT(*) FROM paypal_checkout_account WHERE CredentialKey='KS_TEST_PF_A') AS residue;"
-    if ($res -notmatch "residue\s+0\s*$" -and $res -notmatch "residue\r?\n0") { Write-Output ('LAB_RESIDUE_FOUND: ' + $res); $overall = 1 }
+    if (-not $PrivateMySql -and $res -notmatch "residue\s+0\s*$" -and $res -notmatch "residue\r?\n0") { Write-Output ('LAB_RESIDUE_FOUND: ' + $res); $overall = 1 }
 } finally {
-    foreach ($n in @('KS_LAB_USER', 'KS_LAB_PWD', 'KS_LAB_SCHEMA', 'KS_LAB_PORT')) { [Environment]::SetEnvironmentVariable($n, $null, 'Process') }
+    if ($PrivateMySql -and $script:PmPipe) { $stop = Stop-PrivateMySql; if ($stop) { Write-Output $stop; $overall = 1 } }
+    foreach ($n in @('KS_PRIVATE_PIPE', 'KS_LAB_USER', 'KS_LAB_PWD', 'KS_LAB_SCHEMA', 'KS_LAB_PORT')) { [Environment]::SetEnvironmentVariable($n, $null, 'Process') }
     $plain = $null
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

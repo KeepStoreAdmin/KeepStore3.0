@@ -443,6 +443,14 @@ Public Module PayFirstHarness
         Dim labCredential As String = Env("KS_LAB_PWD")
         Dim schema As String = Env("KS_LAB_SCHEMA")
         Dim port As String = Env("KS_LAB_PORT")
+        ' MySQL privato e temporaneo (Test-PayPalPayFirst.ps1 -PrivateMySql): stessa struttura del LAB, dati inventati, il LAB non si scrive.
+        Dim privatePipe As String = Env("KS_PRIVATE_PIPE")
+        If privatePipe <> "" Then
+            user = "-"
+            labCredential = "-"
+            schema = "prova_paypal"
+            port = "0"
+        End If
         If user = "" OrElse labCredential = "" OrElse schema = "" OrElse port = "" Then
             Console.WriteLine("ENV_NOT_READY")
             Return 2
@@ -457,13 +465,14 @@ Public Module PayFirstHarness
         sb.TreatTinyAsBoolean = True
         sb.MaximumPoolSize = 32
         _cs = sb.ConnectionString
+        If privatePipe <> "" Then _cs = "Server=.;Protocol=pipe;Pipe Name=" & privatePipe & ";User Id=ks_prova;Database=prova_paypal;SslMode=None;Connection Timeout=8;Default Command Timeout=60;Treat Tiny As Boolean=true;Min Pool Size=8;Max Pool Size=32"
         labCredential = String.Empty
         Dim coll As ConnectionStringSettingsCollection = ConfigurationManager.ConnectionStrings
         Dim readOnlyField As FieldInfo = GetType(ConfigurationElementCollection).GetField("bReadOnly", BindingFlags.Instance Or BindingFlags.NonPublic)
         readOnlyField.SetValue(coll, False)
         coll.Add(New ConnectionStringSettings("EntropicConnectionString", _cs))
         Try
-            If Scalar("SELECT @@server_uuid") <> LabUuid OrElse Scalar("SELECT @@port") <> port OrElse Scalar("SELECT DATABASE()") <> schema OrElse Not schema.StartsWith("keepstore_regorder_lab", StringComparison.Ordinal) Then
+            If privatePipe = "" AndAlso (Scalar("SELECT @@server_uuid") <> LabUuid OrElse Scalar("SELECT @@port") <> port OrElse Scalar("SELECT DATABASE()") <> schema OrElse Not schema.StartsWith("keepstore_regorder_lab", StringComparison.Ordinal)) Then
                 Console.WriteLine("LAB_IDENTITY_MISMATCH")
                 Return 2
             End If
@@ -492,6 +501,8 @@ Public Module PayFirstHarness
             RunTransaction()
             RunToken()
             RunRecovery()
+            RunServerFinish()
+            RunOpenPayments()
         Catch ex As FailFastException
         Catch ex As Exception
             _fail += 1
@@ -511,6 +522,7 @@ Public Module PayFirstHarness
     End Function
 
     Private Sub Cleanup()
+        If Scalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='bancasella_checkout_tentativi'") = "1" Then Exec("DELETE FROM bancasella_checkout_tentativi WHERE AziendeId IN (9301,9302)")
         Exec("DELETE FROM paypal_checkout_eventi WHERE TransazioniId IN (SELECT Id FROM paypal_checkout_transazioni WHERE DocumentiId BETWEEN 9310 AND 9499 OR AziendeId IN (9301,9302))")
         Exec("DELETE FROM paypal_checkout_transazioni WHERE DocumentiId BETWEEN 9310 AND 9499 OR AziendeId IN (9301,9302)")
         Exec("DELETE FROM documentipie WHERE DocumentiId BETWEEN 9310 AND 9499")
@@ -1336,6 +1348,101 @@ Public Module PayFirstHarness
         Check("E05 la bozza corrente non si tocca anche se scaduta", Reload(e5).Stato = "AUTHORIZED")
         Check("E06 il conteggio e esatto", swept = 2)
         Check("E07 il tentativo di un altro login non si tocca", Reload(stranger).Stato = "AUTHORIZED" AndAlso PayPalPayFirstRecovery.SweepOwner(9301, 7305, "", Cfg(9302), Client(fs), DateTime.UtcNow) = 0)
+    End Sub
+
+    ' ----- SITE-PAYPAL-FINISH-1A: incasso concluso dal server, ripresa, ricontrollo -----
+    Private Function OnServer(ByVal a As PayPalAttemptRecord, ByVal fake As FakePayPal, Optional ByVal available As Boolean = True) As PayFirstFinishResult
+        Return PayPalPayFirstRecovery.CompleteOnServer(a, Function(x) If(available, Cfg(), Nothing), Function(c) Client(fake))
+    End Function
+
+    Private Function ResumeIt(ByVal fake As FakePayPal, Optional ByVal company As Integer = 9301) As Integer
+        Return PayPalPayFirstRecovery.ResumeStalled(company, Function(x) Cfg(), Function(c) Client(fake))
+    End Function
+
+    Private Sub RunServerFinish()
+        Dim f As New FakePayPal()
+        Dim d As Integer
+        Dim a As PayPalAttemptRecord = CommittedAttempt(f, d)
+        Dim r As PayFirstFinishResult = OnServer(a, f)
+        Check("S01 il server incassa senza il ritorno del cliente", r IsNot Nothing AndAlso r.Outcome = PayFirstFinishOutcome.Completed AndAlso DocState(d).StartsWith("1|2|TXN:", StringComparison.Ordinal) AndAlso f.Count("capture") = 1)
+        Dim back As PayFirstFinishResult = FinishIt(a, f)
+        Check("S02 il cliente che torna dopo trova l'ordine pagato, nessun secondo incasso", back.Outcome = PayFirstFinishOutcome.Completed AndAlso Not back.FirstCompletion AndAlso f.Count("capture") = 1)
+        Check("S03 gia concluso: il server non fa nulla", OnServer(Reload(a), f) Is Nothing AndAlso OnServer(Nothing, f) Is Nothing)
+        Dim noDocument As PayPalAttemptRecord = Authorized(NewCtx(), f)
+        Check("S04 autorizzato ma senza ordine: nessun incasso", OnServer(noDocument, f) Is Nothing AndAlso Reload(noDocument).Stato = "AUTHORIZED" AndAlso f.Count("capture") = 1)
+
+        ' Ripresa: si escludono i tentativi delle prove precedenti (piu vecchi di un giorno).
+        Exec("UPDATE paypal_checkout_tentativi SET CreatedAt=NOW() - INTERVAL 2 DAY WHERE AziendeId=9301")
+        Dim g As New FakePayPal()
+        Dim dg As Integer
+        Dim b As PayPalAttemptRecord = CommittedAttempt(g, dg)
+        Check("S05 configurazione non disponibile per questo sito: nessun incasso", OnServer(b, g, False) Is Nothing AndAlso Reload(b).Stato = "DOC_COMMITTED" AndAlso g.Count("capture") = 0)
+        Check("S06 un incasso appena nato non e fermo", ResumeIt(g) = 0 AndAlso g.Count("capture") = 0)
+        Age(b.Id)
+        Check("S07 la ripresa resta nell'azienda della richiesta", ResumeIt(g, 9302) = 0 AndAlso g.Count("capture") = 0)
+        Exec("UPDATE documenti SET StatiId=3 WHERE Id=" & dg)
+        Check("S08 ordine annullato: la ripresa non lo tocca", PayPalPaymentAttempts.LoadStalledCapture(9301) Is Nothing AndAlso ResumeIt(g) = 0 AndAlso g.Count("capture") = 0)
+        Dim cancelled As PayFirstFinishResult = FinishIt(b, g)
+        Check("S09 ordine annullato: nessun incasso nemmeno dal ricontrollo", cancelled.Outcome = PayFirstFinishOutcome.Manual AndAlso g.Count("capture") = 0 AndAlso Reload(b).Stato = "DOC_COMMITTED")
+        Exec("UPDATE documenti SET StatiId=0 WHERE Id=" & dg)
+        Exec("UPDATE paypal_checkout_tentativi SET CreatedAt=NOW() - INTERVAL 2 DAY,UpdatedAt=NOW() - INTERVAL 10 MINUTE WHERE Id=" & b.Id)
+        Check("S10 oltre 24 ore non si incassa da soli", ResumeIt(g) = 0 AndAlso g.Count("capture") = 0)
+        Exec("UPDATE paypal_checkout_tentativi SET CreatedAt=NOW(),UpdatedAt=NOW() - INTERVAL 10 MINUTE WHERE Id=" & b.Id)
+        Check("S11 incasso rimasto a meta: ripreso e pagato una volta", ResumeIt(g) = 1 AndAlso DocState(dg).StartsWith("1|2|TXN:", StringComparison.Ordinal) AndAlso g.Count("capture") = 1 AndAlso ResumeIt(g) = 0)
+        Dim lost As New FakePayPal()
+        Dim dl As Integer
+        Dim c1 As PayPalAttemptRecord = CommittedAttempt(lost, dl)
+        lost.LoseResponseOn = "capture"
+        OnServer(c1, lost)
+        lost.LoseResponseOn = ""
+        Age(c1.Id)
+        ResumeIt(lost)
+        Check("S12 risposta persa: la ripresa registra il pagamento senza un secondo incasso", DocState(dl).StartsWith("1|2|TXN:", StringComparison.Ordinal) AndAlso lost.Count("capture") = 1)
+
+        Check("R01 ricontrollo offerto per un ordine PayPal avviato e da confermare o completare", PayPalPayFirstRecovery.CanOfferRecheck(dg, 2, 0, 0, 1) AndAlso PayPalPayFirstRecovery.CanOfferRecheck(dg, 2, 0, 0, 5))
+        Check("R02 ricontrollo non offerto se pagato, annullato, non riuscito o con un altro metodo", Not PayPalPayFirstRecovery.CanOfferRecheck(dg, 2, 1, 0, 1) AndAlso Not PayPalPayFirstRecovery.CanOfferRecheck(dg, 2, 0, 3, 1) AndAlso
+              Not PayPalPayFirstRecovery.CanOfferRecheck(dg, 2, 0, 0, 3) AndAlso Not PayPalPayFirstRecovery.CanOfferRecheck(dg, 3, 0, 0, 1))
+        Dim plain As Integer = NextDoc()
+        InsertStandaloneDoc(plain)
+        Check("R03 ricontrollo non offerto se il pagamento non e mai partito", Not PayPalPayFirstRecovery.CanOfferRecheck(plain, 2, 0, 0, 1))
+    End Sub
+
+    Private Function OpenFor(ByVal login As Long, ByVal request As String, Optional ByVal company As Integer = 9301) As String
+        Return String.Join(",", OpenPaymentNotice.FindOpen(_cs, company, login, request).ToArray())
+    End Function
+
+    Private Sub RunOpenPayments()
+        Dim f As New FakePayPal()
+        Dim ctx As PayPalPayFirstContext = NewCtxFor(7310)
+        StartIt(ctx, f)
+        Dim a As PayPalAttemptRecord = Latest(ctx)
+        Dim key As String = OpenPaymentNotice.PayPalKey(a.Id)
+        Check("O01 un pagamento PayPal aperto in un'altra scheda si vede", OpenFor(7310, Next32()) = key)
+        Check("O02 la stessa conferma, un altro cliente e un'altra azienda non contano", OpenFor(7310, ctx.DraftRequestId) = "" AndAlso OpenFor(7311, Next32()) = "" AndAlso OpenFor(7310, Next32(), 9302) = "")
+        Dim session As New FakeSession()
+        Dim found As List(Of String) = OpenPaymentNotice.FindOpen(_cs, 9301, 7310, Next32())
+        Check("O03 si avvisa una volta, alla seconda conferma si prosegue", OpenPaymentNotice.ShouldWarn(session, found) AndAlso Not OpenPaymentNotice.ShouldWarn(session, found))
+        found.Add("C1")
+        Check("O04 un nuovo pagamento aperto avvisa di nuovo", OpenPaymentNotice.ShouldWarn(session, found))
+        Dim canceled As New FakeSession()
+        OpenPaymentNotice.Acknowledge(canceled, key)
+        Check("O05 chi ha appena annullato su PayPal non viene avvisato", Not OpenPaymentNotice.ShouldWarn(canceled, New List(Of String) From {key}) AndAlso Not OpenPaymentNotice.ShouldWarn(canceled, New List(Of String)()))
+        Exec("UPDATE paypal_checkout_tentativi SET UpdatedAt=NOW() - INTERVAL 21 MINUTE WHERE Id=" & a.Id)
+        Check("O06 un pagamento vecchio non avvisa", OpenFor(7310, Next32()) = "")
+        Dim withOrder As PayPalAttemptRecord = Authorized(NewCtxFor(7312), f)
+        Dim before As String = OpenFor(7312, Next32())
+        CommitPayFirst(withOrder, "12.34", NextDoc())
+        Check("O07 autorizzato avvisa, con l'ordine creato non piu", before = OpenPaymentNotice.PayPalKey(withOrder.Id) AndAlso OpenFor(7312, Next32()) = "")
+        If Scalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='bancasella_checkout_tentativi'") <> "1" Then
+            Check("O08 tabella della carta assente: nessun avviso e nessun errore", OpenFor(7313, Next32()) = "")
+            Return
+        End If
+        Dim request As String = Next32()
+        Exec("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati) VALUES ('" & Next32() & "','" & request & "',9301,7313,1,'KSTEST',12.34,'242','AVVIATO','-')")
+        Dim card As String = "C" & Scalar("SELECT Id FROM bancasella_checkout_tentativi WHERE RequestId='" & request & "'")
+        Check("O08 un pagamento con carta aperto in un'altra scheda si vede", OpenFor(7313, Next32()) = card AndAlso OpenFor(7313, request) = "")
+        Exec("UPDATE bancasella_checkout_tentativi SET Stato='KO' WHERE RequestId='" & request & "'")
+        Check("O09 carta rifiutata: nessun avviso", OpenFor(7313, Next32()) = "")
     End Sub
 
     Private Function NewCtxFor(ByVal login As Long) As PayPalPayFirstContext

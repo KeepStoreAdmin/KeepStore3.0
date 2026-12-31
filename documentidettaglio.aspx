@@ -68,6 +68,17 @@
                                 <asp:Button ID="btPayPal" runat="server" Visible="false" Text="PAGA ADESSO" Font-Bold="true" CommandName="PagamentoPayPal" idDocumento='<%# Eval("id") %>' nDocumento='<%# Eval("NDocumento") %>' totaleDocumento='<%# Replace(Replace(Eval("TotaleDocumento", "{0:N}"), ".", ""), ",", ".") %>' dataDocumento='<%# Eval("DataDocumento") %>' ToolTip="Paga con PayPal" CssClass="tf-btn ks-pay-now__btn" />
                             </div>
                         </div>
+                        <div id="pnlPayRecheck" runat="server" visible="false" class="ks-pay-now" role="region" aria-labelledby="ksPayRecheckTitle">
+                            <div class="ks-pay-now__notice">
+                                <div class="ks-pay-now__text">
+                                    <h2 id="ksPayRecheckTitle">Hai già pagato con PayPal?</h2>
+                                    <p class="ks-pay-now__lead">Ricontrolliamo il pagamento di questo ordine con PayPal. Non serve pagare di nuovo.</p>
+                                </div>
+                            </div>
+                            <div class="ks-pay-now__actions">
+                                <asp:HyperLink ID="hlPayRecheck" runat="server" CssClass="tf-btn ks-pay-now__btn" Text="Ricontrolla il pagamento" rel="nofollow" />
+                            </div>
+                        </div>
                         <section class="ks-order-confirmation" data-order-number='<%# HtmlAttr(Eval("NDocumento")) %>'>
                             <div class="ks-confirm-hero <%# GetOrderHero(Eval("DettaglioPagato"), Eval("DettaglioStatoPagamentoWeb"), Eval("StatiId")).CssClass %>">
                                 <div class="ks-confirm-hero-main">

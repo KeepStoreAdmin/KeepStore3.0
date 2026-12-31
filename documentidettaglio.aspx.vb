@@ -604,6 +604,7 @@ Partial Class documentidettaglio
             End If
 
             Dim info As PayNowDocumentInfo = LoadPayNowDocumentInfo(documentId)
+            ShowPayPalRecheck(info)
             If Not CanShowPayNow(info) Then
                 Return
             End If
@@ -624,6 +625,15 @@ Partial Class documentidettaglio
         Catch
             ' Fail-safe: non interrompere la pagina.
         End Try
+    End Sub
+
+    ' SITE-PAYPAL-FINISH-1A: ordine PayPal ancora da confermare con un pagamento gia avviato. Il controllo lo fa paypalrecheck.aspx, che verifica proprietario e azienda.
+    Private Sub ShowPayPalRecheck(ByVal info As PayNowDocumentInfo)
+        Dim link As HyperLink = TryCast(FindFormViewControl("hlPayRecheck"), HyperLink)
+        If link Is Nothing OrElse info Is Nothing OrElse Not PayPalPayFirstRecovery.CanOfferRecheck(
+            info.DocumentId, info.PagamentiTipoOnline, info.Pagato, info.StatiId, info.StatoPagamentoWeb) Then Return
+        link.NavigateUrl = "paypalrecheck.aspx?id=" & info.DocumentId.ToString(CultureInfo.InvariantCulture)
+        SetVisible(FindFormViewControl("pnlPayRecheck"), True)
     End Sub
 
     Private Sub ConfigureBancaSellaPayNowLink(ByVal hlSella As Control, ByVal navigateUrl As String)
