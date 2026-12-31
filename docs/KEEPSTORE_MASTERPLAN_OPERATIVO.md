@@ -2,7 +2,7 @@
 
 ## GESTIONALE-SCHEDA-NON-ESPORTA-1A — 01/01/2027 — GESTIONALE (Scheda articolo, «Non esporta»)
 
-- **Esito A nel sorgente. Livello L; [#0000](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/0000);** `KeepStoreRepo` `master` `2ff784b`, solo `frmArticoli2.vb`, **non rilasciato**, nessuno script. Sì del PO del 31/12/2026 alla correzione e all'unione. Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1221](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1221);** `KeepStoreRepo` `master` `2ff784b`, solo `frmArticoli2.vb`, **non rilasciato**, nessuno script. Sì del PO del 31/12/2026 alla correzione e all'unione. Esecutore Opus 5.6.
 - **Fatto:** ogni salvataggio della Scheda rimetteva `Export` a 1. Ora il valore si rilegge nella transazione del salvataggio e resta com'è; articolo nuovo e duplicato nascono a 1, come prima. Giacenze e tasti «Azzera impegnato» e «Azzera ordinato» restano per la schermata nuova (soluzione A del PO).
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolte le prove su persistenza, NULL, seconda postazione e nuovo ripetuto dopo un errore; scartata la mutazione senza `FOR UPDATE` (la transazione è già Serializable). Gate di certezza: PASS.
 - **Prove:** maschera vera, 33 casi su 33; tre nuovi rossi sulla versione di prima; due errori voluti scoperti. LAB solo letto.
