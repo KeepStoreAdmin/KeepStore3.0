@@ -4,8 +4,9 @@ param([switch]$SkipMutants, [string]$MutantFilter = '', [string]$Cases = '', [in
 # AUTH-LOGIN-SESSION-RENEW-1A. Dopo l'accesso con password il cliente riceve un identificativo di sessione NUOVO e quello vecchio non vale piu
 # (contro la fissazione della sessione). Prova HTTP sul sito LAB (https, 127.0.0.1, porta 18843, utente di prova, curl con cookie separati:
 # i rinvii si seguono a mano). Si registrano solo impronte dei cookie, mai i valori. Mutazioni sulla copia LAB, file rimessi alla fine.
-# Le mutazioni si fermano dopo -MutantBudgetSec secondi dall'inizio (0 = senza limite): quelle rimaste si dichiarano NON ESEGUITE e si lanciano
-# con -MutantFilter; cosi il test non viene interrotto a meta da chi lo lancia con un limite di tempo, lasciando un file mutato sul sito LAB.
+# Senza parametri i casi R01-R25 girano sempre tutti; le mutazioni (che provano la prova, non il sito) si fermano dopo -MutantBudgetSec secondi
+# dall'inizio e quelle rimaste sono dichiarate NON ESEGUITE nell'ultima riga. Il giro completo, obbligatorio quando cambia questo file o il codice
+# dell'accesso, e -MutantBudgetSec 0; con -MutantFilter il limite non vale. Cosi il test non viene interrotto a meta da chi lo lancia con un limite di tempo, lasciando un file mutato sul sito LAB.
 # Sola lettura sul database salvo il normale registro degli accessi dell'utente di prova. Solo ASCII.
 
 Set-StrictMode -Version Latest
@@ -298,7 +299,7 @@ function Invoke-RunCount([string]$loginText = '') {
 $exit = 0
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $skipped = New-Object Collections.Generic.List[string]
-function Test-Budget([string]$id) { if ($MutantBudgetSec -gt 0 -and $clock.Elapsed.TotalSeconds -gt $MutantBudgetSec) { $skipped.Add($id); return $false }; return $true }
+function Test-Budget([string]$id) { if ($MutantFilter -eq '' -and $MutantBudgetSec -gt 0 -and $clock.Elapsed.TotalSeconds -gt $MutantBudgetSec) { $skipped.Add($id); return $false }; return $true }
 try {
     if (-not (Test-Path -LiteralPath $secretFile)) { Write-Host 'LOGIN_SESSION_RENEW FAIL credenziale di prova assente'; exit 1 }
     Sync-Site
