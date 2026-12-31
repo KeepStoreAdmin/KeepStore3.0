@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-ACCESSI-TRATTO-1A — 31/12/2026 — GESTIONALE (Accessi al sito e Password provvisoria nel modello Tratto)
+
+- **Esito A nel sorgente. Livello L; [#1208](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1208);** `KeepStoreRepo` `master` `b5d05ae`, **non rilasciato**, nessuno script nuovo. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
+- **Fatto:** una casella che cerca per nome, e-mail, indirizzo IP o ordine; salvataggio della sola riga scelta; storico del cliente; password provvisoria da leggere al telefono, valida 72 ore.
+- **Revisioni:** ChatGPT Astra (xhigh) e Opus 5.5, eseguite: accolti i punti su rilettura prima di scrivere, scheda occupata, permessi per nome ed esito incerto; scartato solo il fuso orario inventato per i pagamenti con carta.
+- **Prove:** maschere vere su un archivio separato con la struttura del LAB e 15.000 clienti inventati: 409 controlli verdi (uno fallito per una colonna corta dell'archivio di prova, corretta, e quel caso rifatto verde); cinque mutazioni scoperte, 24 tabelle rimesse identiche, sei misure di finestra, standard rispettato. Riallineato a master, sono state rifatte la compilazione e 152 prove, tutte verdi.
+- **Limiti:** la password non è mai stata provata sul sito vero; Designer di Visual Studio non aperto; alla misura 1210x604 una pagina si scorre.
+
 ## GESTIONALE-NOMI-MENU-1A — 31/12/2026 — GESTIONALE (due nomi del menu che si capiscono)
 
 - **Esito A nel sorgente. Livello S; [#1206](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1206);** `KeepStoreRepo` `master` `0cfa0ad`, **non rilasciato**, nessuno script. Unione voluta dal PO. Esecutore Opus 5.6.
