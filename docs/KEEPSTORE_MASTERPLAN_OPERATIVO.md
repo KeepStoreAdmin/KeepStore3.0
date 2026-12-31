@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-NOMI-MENU-1A — 31/12/2026 — GESTIONALE (due nomi del menu che si capiscono)
+
+- **Esito A nel sorgente. Livello S; [#1206](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1206);** `KeepStoreRepo` `master` `0cfa0ad`, **non rilasciato**, nessuno script. Unione voluta dal PO. Esecutore Opus 5.6.
+- **Fatto:** «Tasti rapidi documenti» al posto di «ShortCut Documenti» (menu e Dashboard), «Accessi al sito» al posto di «Accesso Utenti Web» (menu). Solo il nome mostrato: chiavi, permessi, preferiti e `sysmenuitems` invariati; la ricerca trova anche i nomi vecchi.
+- **Revisioni:** ChatGPT Astra high e Opus 5.5 high, nessun bloccante. Accolto: la prova controlla che la scheda si veda e i nomi vecchi a pannello aperto.
+- **Prove:** 453 controlli verdi sul LAB in sola lettura, 43 ripetuti dopo i Resi; togliendo i nomi nuovi la prova diventa rossa.
+- **Limiti:** la finestra dei tasti rapidi si intitola ancora «Configurazione Rapida Documenti».
+
 ## GESTIONALE-RESI-TRATTO-1A — 31/12/2026 — GESTIONALE (Resi nel modello Tratto, passo 1 di 4)
 
 - **Esito A nel sorgente. Livello L; [#1204](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1204);** `KeepStoreRepo` `master` `72f7be0`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
@@ -82,7 +90,7 @@
 - **Fatto:** Preferiti e Documenti in due riquadri; voci, permessi, tasti e guida invariati. Entra in `master` anche `SezioneCarta`, fatta dal lavoro Operatori.
 - **Revisioni:** ChatGPT Astra high e Opus 5.5 high. Accolto: la prova pretendeva due file di schede con la guida aperta (sono quattro) e si giustificava da sola sui permessi; margini e altezze distinti. Scartato: scala DPI (il programma non la dichiara).
 - **Prove:** 436 controlli verdi, cinque mutazioni scoperte, Designer aperto, controllo dello standard. L'AutoSize dei pannelli interni restava indietro: ora l'altezza si calcola.
-- **Limiti:** nessuna prova su monitor veri o con lo zoom di Windows. Aperto: nome «ShortCut Documenti», in attesa del PO.
+- **Limiti:** nessuna prova su monitor veri o con lo zoom di Windows.
 
 ## GESTIONALE-TRATTO-INTUITIVA-1A — 30/12/2026 — DOCS (si capisce al primo sguardo)
 
@@ -5999,7 +6007,6 @@ Per il checkout stable copiate temporaneamente nel LAB carrello.aspx, articoli.a
 **Estensione PO esplicita:** allowlist source-only dei quattro nomi SQL esatti nel guard; contenuti sempre scansionati, stessi SQL negli artifact e ogni altro SQL/dump sempre bloccati.41 unitari +23 entrypoint Git +22 artifact PASS, inclusi SQL ammesso con segreto e SQL diverso rifiutati. Nessun bypass CI. Precompile locale non ripetuta (nessun WebForms/App_Code canonico modificato); run CI sullo SHA push/PR effettivo resta obbligatorio.
 
 Evidenze private: C:/Temp/KeepStoreOrderVatFix-20261027-e7a91c2d, backup precedente KeepStoreOrderVatDbaMemory-20261027-64ec82f1. Nessuna credenziale/cookie/token in Git o rapporto. Casi speciali allo0%, nessuna certificazione di aliquote/regimi ulteriori, fiscalita generale o produzione; review indipendente e integrazione restano successive. Coupon/Groupon STANDBY, SOMEC escluso. CONSEGNA SERVER SOSPESA.
-
 
 ## STOREFRONT-PRODUCT-IMAGE-SLOTS-1A — 2026-10-27
 

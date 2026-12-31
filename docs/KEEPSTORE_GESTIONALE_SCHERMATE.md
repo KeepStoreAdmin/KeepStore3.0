@@ -290,7 +290,7 @@ Sono un aiuto in più, mai il rimedio a una schermata poco chiara (8.0).
 - Si vede solo ciò che i permessi consentono, nel menu, nella ricerca, nei preferiti e nella Dashboard; il permesso si ricontrolla all'apertura.
 - **Dashboard:** Preferiti e Documenti, ognuno nel suo riquadro (8.8 quater), con Guida e «i»; le quattro schede dei documenti in fila dai 1920 punti in su, altrimenti due e due.
 - Barra in fondo coi colori del modello (se l'operatore ha scelto un suo colore in «Colori Maschere» vale il suo): finestre aperte a sinistra, azienda collegata a destra.
-- Nome e posto delle voci non si cambiano senza il sì del PO; «Accesso Utenti Web» resta così.
+- Nome e posto delle voci non si cambiano senza il sì del PO; il nome nuovo si scrive in `VociMenu.vb`, mai in `sysmenuitems`. Dal 31/12/2026 (sì del PO): «Tasti rapidi documenti» e «Accessi al sito».
 
 ### 8.8 Schermi
 Si prova sempre su **14, 15,6, 22, 24 e 27 pollici** (misure utili 1280 x 672, 1366 x 720, 1536 x 816, 1920 x 1032, 2560 x 1392) e con la finestra stretta a 1008 x 640. Quando lo spazio manca, nell'ordine: spariscono gli aiuti brevi dei tasti, si stringono i margini, la barra va su due righe; sotto 1120 il menu diventa una striscia di icone con «Mostra il menu». Mai un nome tagliato o abbreviato, mai un tasto fuori vista.
