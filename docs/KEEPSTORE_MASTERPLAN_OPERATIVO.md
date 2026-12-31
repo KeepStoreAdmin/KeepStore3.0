@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CONTI-MAGAZZINO-1A — 31/12/2026 — GESTIONALE (si corregge solo cio che e stato contato)
+
+- **Esito A nel sorgente. Livello L; [#1209](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1209);** `KeepStoreRepo` `master` `5d68b53`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.
+- **Fatto:** in Rettifica Inventario «Aggiorna Giacenze» tocca solo gli articoli contati; prima «Accetta» portava a zero gli altri. Un articolo che si muove durante la conta non si scrive e risulta «da ricontare». In arrivo e riservati si scrivono solo se cambiati a mano. «Correggi» diventa «Conta questo articolo». Ogni correzione lascia il suo movimento oppure non avviene (`Moduli/ContaMagazzino.vb`); la vendita al banco si registra come scarico.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Accolto: vendita e reso che si compensano visti dal registro, una transazione breve per riga, registro obbligatorio, tipo ricavato dal segno. Rimandata la modifica delle routine del database.
+- **Prove:** maschere vere su MySQL usa e getta, 20 casi e 52 controlli verdi; sul programma di prima 17 casi rossi su 19; cinque mutazioni scoperte.
+- **Limiti:** non provati la rete che cade durante il salvataggio, taglie e colori attivi e una vendita completa dalla maschera del banco.
+
 ## GESTIONALE-ACCESSI-TRATTO-1A — 31/12/2026 — GESTIONALE (Accessi al sito e Password provvisoria nel modello Tratto)
 
 - **Esito A nel sorgente. Livello L; [#1208](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1208);** `KeepStoreRepo` `master` `b5d05ae`, **non rilasciato**, nessuno script nuovo. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
