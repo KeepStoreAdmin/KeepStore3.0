@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-AZIENDE-TRATTO-1A — 31/12/2026 — GESTIONALE (Aziende e listini nel modello Tratto)
+
+- **Esito A nel sorgente. Livello L; [#NUMPR](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NUMPR);** `KeepStoreRepo` `master` `686836b`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
+- **Fatto:** conti sempre delle aziende spuntate, spunte sempre in vista prima di cambiare, permessi riletti a ogni azienda, ritorno al listino di prima limitato a quell'operazione, esito con quattro numeri distinti.
+- **Revisioni:** ChatGPT Astra (xhigh) e Opus 5.5 (xhigh), eseguite: accolti tutti i punti bloccanti e consigliati, nessuno scartato.
+- **Prove:** maschera vera su un archivio separato con 7.000 aziende inventate. Riallineata a `master` `d0f4cf0`, compilata e riprovata: 195 controlli, tutti verdi, a sei misure di finestra; standard rispettato. Le sei mutazioni, provate sullo stesso codice prima del riallineamento, sono state tutte scoperte.
+- **Limiti:** dati inventati; cambio di listino mai provato su un cliente vero né sul sito; Designer di Visual Studio non aperto.
+
 ## FEED-NET-STOCK-1A — 31/12/2026 — SITO (i feed contano solo i pezzi vendibili)
 
 - **Esito A nel sorgente. Livello L; [#1212](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1212);** due file da pubblicare, `App_Code/KeepStoreFeedEngine.vb` e `App_Code/KeepStoreFeedService.vb`, **non pubblicati**, nessuno script. Mandato del PO del 31/12: «ok correggi ti autorizzo». Esecutore Opus 5.6.
