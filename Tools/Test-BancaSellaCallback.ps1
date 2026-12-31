@@ -29,9 +29,9 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
         if ($pair[1] -match 'StackTrace') { $fail.Add('B1 stack nel registro di ' + $pair[0]) }
     }
     # B2 server-to-server: negozio configurato PRIMA di Decrypt, Decrypt PRIMA della transazione del modulo
-    $iKnown = $s.IndexOf('If Not BancaSellaCallback.IsKnownLogin(connectionString, shopLogin) Then'); $iDec = $s.IndexOf('objCrypt.Decrypt(shopLogin, encrypted)'); $iProc = $s.IndexOf('BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)')
+    $iKnown = $s.IndexOf('If Not BancaSellaCallback.LoginIsConfigured(connectionString, shopLogin) Then'); $iDec = $s.IndexOf('objCrypt.Decrypt(shopLogin, encrypted)'); $iProc = $s.IndexOf('BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)')
     if (-not ($iKnown -gt 0 -and $iDec -gt $iKnown -and $iProc -gt $iDec)) { $fail.Add('B2 ordine controllo negozio, Decrypt, transazione') }
-    if ($s -notmatch 'If Not BancaSellaCallback\.IsKnownLogin\(connectionString, shopLogin\) Then\s+BancaSellaCallback\.WriteLog\([^\r\n]+\)\s+Exit Sub') { $fail.Add('B2 negozio non configurato non esce') }
+    if ($s -notmatch 'If Not BancaSellaCallback\.LoginIsConfigured\(connectionString, shopLogin\) Then\s+Response\.StatusCode = 200\s+BancaSellaCallback\.WriteLog\([^\r\n]+\)\s+Exit Sub') { $fail.Add('B2 negozio non configurato non esce') }
     if ($m -match 'Decrypt\(' -or $m -match 'it\.sella') { $fail.Add('B2 il modulo chiama la banca') }
     # B3 ritorno del cliente: nessuna scrittura di stato, negozio configurato prima di Decrypt, destinazione solo dal modulo
     if ($c -match 'ProcessServerCallback') { $fail.Add('B3 il ritorno del cliente scrive lo stato') }
@@ -133,7 +133,7 @@ Public Module BancaSellaProbe
         T("A31_metodo_non_carta_paga_lo_stesso", A(True, True, F("OK", "c"), D(0, 2)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c"), D(0, 2)).Contains("metodo"))
         T("A32_numero_diverso_paga_lo_stesso", A(True, True, F("OK", "c", "340/2026"), D(0)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c", "340/2026"), D(0)).Contains("numero ordine"))
         T("A33_valuta_diversa_paga_lo_stesso", A(True, True, F("OK", "c", "339/2026", "1"), D(0)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c", "339/2026", "1"), D(0)).Contains("valuta"))
-        T("A34_importo_diverso_paga_lo_stesso", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), D(0)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c", "339/2026", "242", "50.00"), D(0)).Contains("importo"))
+        T("A34_importo_diverso_da_controllare", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), D(0)) = BancaSellaCallbackAction.RecordForReview AndAlso W(F("OK", "c", "339/2026", "242", "50.00"), D(0)).Contains("importo"))
         T("A35_valuta_e_importo_assenti_senza_avviso", W(F("OK", "c", "339/2026", "", ""), D(0)) = "")
         T("A36_gia_pagato_avvisa", W(F("OK", "c"), D(1)).Contains("gia pagato"))
         ' CustomInfo
@@ -175,7 +175,7 @@ Public Module BancaSellaProbe
         T("T15_KO_tentativo_sconosciuto", A(True, True, ko, DA(0, 9, False, "")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, -1, False, "")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, 9, True, "AVVIATO", False)) = BancaSellaCallbackAction.NoChange)
         T("T16_KO_vecchio_avvio_con_tentativo_aperto", A(True, True, ko, DA(0, 0, False, "", True, True, True)) = BancaSellaCallbackAction.NoChange)
         T("T17_KO_vecchio_avvio_senza_tentativi", A(True, True, ko, DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkFailed)
-        T("T18_OK_vecchio_avvio_regola_di_oggi", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkPaid)
+        T("T18_OK_vecchio_avvio_importo_giusto_o_da_controllare", A(True, True, F("OK", "c", "339/2026", "242", "57.90"), DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkPaid AndAlso A(True, True, F("OK", "c", "339/2026", "242", "50.00"), DA(0, 0, False, "")) = BancaSellaCallbackAction.RecordForReview)
         T("P13_secondo_id_nel_sito_ignorato", P("iddocumento=5*P1*iddocumento=9", 5, "", False, True))
         ' Negozi
         T("L01_stesso_negozio", BancaSellaCallback.SameLogin(" GESPAY1 ", "gespay1") AndAlso Not BancaSellaCallback.SameLogin("GESPAY1", "GESPAY2") AndAlso Not BancaSellaCallback.SameLogin("", "") AndAlso Not BancaSellaCallback.SameLogin(Nothing, Nothing))
@@ -278,7 +278,7 @@ if (-not ($okSource -and $okBehaviour)) { Write-Host 'BANCASELLA_CALLBACK FAIL';
 # --- (C) mutazioni (devono tutte fallire) ---
 $nl = "`r`n"
 $mutants = @(
-    @{ Id = 'M01_S2S_DECRYPT_UNKNOWN_SHOP'; File = 's2s'; Old = 'If Not BancaSellaCallback.IsKnownLogin(connectionString, shopLogin) Then'; New = 'If False Then' },
+    @{ Id = 'M01_S2S_DECRYPT_UNKNOWN_SHOP'; File = 's2s'; Old = 'If Not BancaSellaCallback.LoginIsConfigured(connectionString, shopLogin) Then'; New = 'If False Then' },
     @{ Id = 'M02_S2S_NO_EXIT_ON_UNKNOWN'; File = 's2s'; Old = "`"BancaSella S2S rifiutato: negozio non configurato`")$nl                Exit Sub"; New = "`"BancaSella S2S rifiutato: negozio non configurato`")" },
     @{ Id = 'M03_S2S_STACK_IN_LOG'; File = 's2s'; Old = 'BancaSellaCallback.SanitizeOutcome(ex.Message))'; New = 'BancaSellaCallback.SanitizeOutcome(ex.Message) & ex.StackTrace)' },
     @{ Id = 'M04_S2S_DIRECT_SQL'; File = 's2s'; Old = 'Dim objCrypt As New WSCryptDecrypt()'; New = 'Dim sqlMut As String = "UPDATE documenti SET pagato=1" : Dim objCrypt As New WSCryptDecrypt()' },

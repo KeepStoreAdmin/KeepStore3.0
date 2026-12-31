@@ -149,7 +149,7 @@ function Start-Compile([string]$id, [string]$file, [string]$old, [string]$new) {
     [IO.File]::WriteAllText((Join-Path $dir 'page.vb'), $text['BancaSella/comunication.aspx.vb'].Replace('Handles form1.Load', ''))
     [IO.File]::WriteAllText((Join-Path $dir 'callback.vb'), $text['App_Code/BancaSellaCallback.vb'])
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'App_Code') -Filter *.vb -File | Where-Object { $_.Name -ne 'BancaSellaCallback.vb' } | ForEach-Object { '"' + $_.FullName + '"' })
-    $list = @('/nologo', '/target:exe', '/main:SiteCardPayments', ('/out:"' + (Join-Path $dir 'p.exe') + '"'), '/imports:System,System.Web,System.Collections.Generic,System.Configuration,Microsoft.VisualBasic') + $framework + $references +
+    $list = @('/nologo', '/target:exe', '/optioninfer+', '/main:SiteCardPayments', ('/out:"' + (Join-Path $dir 'p.exe') + '"'), '/imports:System,System.Web,System.Collections.Generic,System.Configuration,Microsoft.VisualBasic') + $framework + $references +
         @('"' + (Join-Path $PSScriptRoot 'SiteCardPaymentsHarness.vb') + '"') + @('tail.vb', 'page.vb', 'callback.vb' | ForEach-Object { '"' + (Join-Path $dir $_) + '"' }) + $sources
     [IO.File]::WriteAllLines((Join-Path $dir 'list.rsp'), [string[]]$list)
     $config = '<configuration><connectionStrings><clear/><add name="EntropicConnectionString" connectionString="x"/></connectionStrings><runtime><assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">' +
