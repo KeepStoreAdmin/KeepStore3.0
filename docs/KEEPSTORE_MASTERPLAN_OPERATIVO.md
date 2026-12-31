@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RESI-TRATTO-1A — 31/12/2026 — GESTIONALE (Resi nel modello Tratto, passo 1 di 4)
+
+- **Esito A nel sorgente. Livello L; [#1204](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1204);** `KeepStoreRepo` `master` `72f7be0`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
+- **Fatto:** l'elenco dice per ogni riga che cosa fare, dalla più urgente (una regola sola, `CosaFare.vb`); scheda con la situazione a sinistra e i passi del negozio a destra. Corretti: note di una garanzia pronta non salvabili, soldi al banco segnati «dati» senza chiederlo, chiusura senza rimborso senza un perché, dati del cliente di un'altra azienda, limite di 5.000 che nascondeva resi aperti.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Scartato: fornitori filtrati per azienda (oggi si cercano in tutte apposta; lo decide il PO).
+- **Prove:** 344 controlli senza database; maschere vere sul LAB, resi 429 su 429 e garanzie 271 su 271 sulla versione unita; errori messi apposta tutti scoperti; 13 tabelle rimesse identiche; tre misure di finestra; standard rispettato.
+- **Limiti:** «Nuovo reso» e «Nuova garanzia» hanno ancora la grafica di prima; Designer di Visual Studio non aperto; nessun operatore inesperto ha provato. Seguono: una sola porta «Nuovo reso», pratica con i passi, più articoli nello stesso reso.
+
 ## GESTIONALE-VETRINA-INTERNA-TRATTO-1A — 31/12/2026 — GESTIONALE (Vetrina interna nel modello Tratto)
 
 - **Esito A nel sorgente. Livello L; [#1203](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1203);** `KeepStoreRepo` `master` `aaa5eb8`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
