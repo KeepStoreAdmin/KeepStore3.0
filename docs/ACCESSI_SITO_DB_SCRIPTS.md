@@ -15,13 +15,13 @@ Indici: cliente e data, indirizzo e data, documento, accesso e data, negozio e d
 
 Valori di `Evento`: `Iscrizione`, `Accesso`, `Accesso automatico` (dispositivo ricordato), `Ordine`, `Preventivo`, `Pagamento con carta avviato` (carta pagata prima: l'ordine nasce dopo, con la risposta della banca). Nelle righe scritte dal sito `UserName` resta vuota.
 
-**Righe scritte dal gestionale (decisione del PO, 31/12/2026).** Le azioni fatte da un operatore sugli accessi dei clienti si scrivono nella stessa tabella, una riga per ogni cliente davvero cambiato. Valori di `Evento`: `Approvato dal gestionale`, `Rifiutato dal gestionale`, `Bloccato dal gestionale`, `Riattivato dal gestionale`, `Listino cambiato dal gestionale`, `Negozio cambiato dal gestionale`, `Password provvisoria creata`. Nessun nome inizia con `Accesso`: quei nomi restano agli accessi veri del cliente.
+**Righe scritte dal gestionale (decisione del PO, 31/12/2026).** Le azioni fatte da un operatore sugli accessi dei clienti si scrivono nella stessa tabella, una riga per ogni cosa davvero cambiata a un cliente (un'approvazione che cambia anche il listino scrive due righe, con la stessa ora). Valori di `Evento`: `Approvato dal gestionale`, `Rifiutato dal gestionale`, `Bloccato dal gestionale`, `Riattivato dal gestionale`, `Listino cambiato dal gestionale`, `Negozio cambiato dal gestionale`, `Ordini tolti dal gestionale` (al cliente si toglie il permesso di ordinare: non e `Bloccato`, perche entra ancora nel sito), `Ordini ridati dal gestionale` (il permesso torna), `Password provvisoria creata`. Nessun nome inizia con `Accesso`: quei nomi restano agli accessi veri del cliente. I nomi sono fissi e stanno nei 50 caratteri della colonna.
 
 | Colonna | Che cosa ci va nelle righe del gestionale |
 | --- | --- |
-| `UserName` | Nome dell'operatore che ha fatto l'azione |
-| `AziendeId`, `UtentiId` | Negozio e cliente toccati |
-| `LoginId` | Accesso toccato; vuota (NULL) se non si conosce, mai 0 |
+| `UserName` | Nome dell'operatore che ha fatto l'azione, tagliato a 50 caratteri |
+| `AziendeId`, `UtentiId` | Negozio e cliente toccati; vuote (NULL) tutte e due se l'accesso non ha una scheda cliente, mai 0 |
+| `LoginId` | Accesso toccato; vuota (NULL) se non si conosce, mai 0. Obbligatoria quando manca la scheda cliente: senza cliente e senza accesso la riga non si ritrova piu |
 | `Ip`, `Porta`, `DocumentiId` | Vuote (NULL) |
 | `DataOra` | Ora del database |
 
