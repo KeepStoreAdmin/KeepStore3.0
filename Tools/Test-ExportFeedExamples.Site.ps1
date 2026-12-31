@@ -156,8 +156,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'ICACLS_FAILED' }
     Reset-App
 
-    # oracolo: articoli del listino con le stesse regole del feed (esportabile, abilitato, giacenza >= 1, prima immagine, prezzo > 0)
-    $ora = @(Get-Rows ('SELECT v.id AS id, IFNULL(v.Descrizione1, '''') AS t, IFNULL(v.MarcheDescrizione, '''') AS b, IFNULL(v.Ean, '''') AS e, IFNULL(v.Codice, '''') AS c, v.PrezzoIvato AS p, IFNULL(v.Img1, '''') AS i, COALESCE(v.Ricondizionato, 0) AS rc FROM vsuperarticoli v INNER JOIN articoli a ON a.id = v.id WHERE v.NListino = ' + $c1.Listino + ' AND COALESCE(v.Export, 0) = 1 AND COALESCE(a.Abilitato, 0) = 1 AND v.Giacenza >= 1 AND TRIM(COALESCE(v.Img1, '''')) <> '''' AND COALESCE(v.PrezzoIvato, 0) > 0;'))
+    # oracolo: articoli del listino con le stesse regole del feed (esportabile, abilitato, netto vendibile >= 1 nel magazzino web, prima immagine, prezzo > 0)
+    $ora = @(Get-Rows ('SELECT v.id AS id, IFNULL(v.Descrizione1, '''') AS t, IFNULL(v.MarcheDescrizione, '''') AS b, IFNULL(v.Ean, '''') AS e, IFNULL(v.Codice, '''') AS c, v.PrezzoIvato AS p, IFNULL(v.Img1, '''') AS i, COALESCE(v.Ricondizionato, 0) AS rc FROM vsuperarticoli v INNER JOIN articoli a ON a.id = v.id WHERE v.NListino = ' + $c1.Listino + ' AND COALESCE(v.Export, 0) = 1 AND COALESCE(a.Abilitato, 0) = 1 AND EXISTS (SELECT 1 FROM articoli_giacenze g WHERE g.ArticoliId = v.id AND g.MagazziniId = 1 AND g.TCid = COALESCE(v.TCid, -1) AND ROUND(COALESCE(g.Giacenza, 0) - COALESCE(g.Impegnata, 0), 5) >= 1) AND TRIM(COALESCE(v.Img1, '''')) <> '''' AND COALESCE(v.PrezzoIvato, 0) > 0;'))
     # Le immagini dei prodotti stanno sul server vero, non sul sito LAB: si creano file segnaposto (1 byte) per i primi 800 articoli con un nome di file semplice;
     # il motore scarta gli articoli la cui immagine non esiste (come sul server), quindi l'insieme atteso e quello degli articoli con file segnaposto o con indirizzo http/https.
     $imgDir = Join-Path $SitePath 'Public\assets\images\articoli'

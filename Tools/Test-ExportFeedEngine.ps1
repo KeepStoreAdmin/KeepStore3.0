@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SkipMutants, [string]$MutantFilter = '', [switch]$OnlyUnit, [switch]$SkipSite, [switch]$OnlySite, [switch]$Cleanup, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
+param([switch]$SkipMutants, [string]$MutantFilter = '', [switch]$OnlyUnit, [switch]$SkipSite, [switch]$OnlySite, [switch]$OnlyStock, [switch]$Cleanup, [string]$SitePath = 'C:\Temp\KeepStoreRegOrderLab-20261025\site')
 
 # EXPORT-FEED-ENGINE-1A. Prova del motore dei feed (App_Code\KeepStoreFeedEngine.vb, KeepStoreFeedService.vb, feed.aspx):
 #  (A) prova unitaria del motore puro (formati, escape, nomi XML, spedizione a token esatti, arrotondamenti, scarti) + mutazioni del motore;
@@ -66,7 +66,8 @@ $engineMutants = @(
     @('token-minuscolo', '^[0-9A-F]{48}$', '^[0-9A-Fa-f]{48}$'),
     @('nome-xml-riservato', 'If name.StartsWith("xml", StringComparison.OrdinalIgnoreCase) Then Return False', ''),
     @('tsv-senza-tab', 'If NormalizeFormat(opts.Format) = "tsv" Then Return vbTab', ''),
-    @('giacenza-zero-disponibile', 'If row.Stock > 0D Then Return opts.WordAvailable', 'If row.Stock >= 0D Then Return opts.WordAvailable'),
+    @('giacenza-sotto-un-pezzo-disponibile', 'If row.Stock >= 1D Then Return opts.WordAvailable', 'If row.Stock > 0D Then Return opts.WordAvailable'),
+    @('quantita-arrotondata', 'Case "giacenza" : Return FormatStock(row.Stock)', 'Case "giacenza" : Return FormatNumber(Math.Max(row.Stock, 0D), ".")'),
     @('percorso-con-vuoti', 'If c.Length > 0 Then parts.Add(c)', 'parts.Add(c)'),
     @('minuscolo-su-vuoto', "Private Shared Function CapitalizeLower(ByVal text As String) As String`n        If String.IsNullOrEmpty(text) Then Return `"`"", "Private Shared Function CapitalizeLower(ByVal text As String) As String`n        If text Is Nothing Then Return `"`""),
     @('latin1-eccezione', 'Return Encoding.GetEncoding(28591, New EncoderReplacementFallback("?"), DecoderFallback.ReplacementFallback)', 'Return Encoding.GetEncoding(28591, New EncoderExceptionFallback(), DecoderFallback.ReplacementFallback)'),
@@ -114,7 +115,7 @@ $engineMutants = @(
     @('titolo-token-primo-doppio-sempre', 'Case "titolonormalizzato" : Return NormalizeTitle(row.Title1, PrimeAllowed(opts))', 'Case "titolonormalizzato" : Return NormalizeTitle(row.Title1, True)'),
     @('descrizione1-con-virgolette-sistemate', 'Dim t As String = CleanText(row.Title1, False)', 'Dim t As String = FixTitleQuotes(CleanText(row.Title1, False), True)'),
     @('descrizione-solo-testo-con-virgolette-sistemate', 'Case "descrizionesolotesto" : Return PlainText(row.LongText)', 'Case "descrizionesolotesto" : Return FixTitleQuotes(PlainText(row.LongText), True)'),
-    @('versione-motore-vecchia', 'EngineVersion As String = "E4"', 'EngineVersion As String = "E3"'),
+    @('versione-motore-vecchia', 'EngineVersion As String = "E5"', 'EngineVersion As String = "E4"'),
     @('icone-lunga-scollegata', 'Case "descrizionelunga" : Return AbsoluteIconUrls(CleanText(row.LongText, False), IconSiteBase(ctx.Domain, ctx.AppBasePath))', 'Case "descrizionelunga" : Return CleanText(row.LongText, False)'),
     @('icone-html-scollegata', 'Return AbsoluteIconUrls(CleanText(row.HtmlText, opts.StripHtml), IconSiteBase(ctx.Domain, ctx.AppBasePath))', 'Return CleanText(row.HtmlText, opts.StripHtml)'),
     @('icone-ancora-tolta', '([""''])\s*(?:(?:https?:)?//', '([""''])[^""'']*?(?:(?:https?:)?//'),
@@ -130,7 +131,7 @@ $engineMutants = @(
     @('descrizione-lunga-esistente-cambiata', 'Return AbsoluteIconUrls(CleanText(row.LongText, False), IconSiteBase', 'Return AbsoluteIconUrls(PlainText(row.LongText), IconSiteBase'),
     @('condizione-esistente-cambiata', 'Case "condizione" : Return If(row.Refurbished = 1, "RICONDIZIONATO", "NUOVO")', 'Case "condizione" : Return If(row.Refurbished = 1, "refurbished", "new")')
 )
-if (-not $SkipMutants -and -not $OnlySite -and $u.Compiled) {
+if (-not $SkipMutants -and -not $OnlySite -and -not $OnlyStock -and $u.Compiled) {
     $killed = 0; $total = 0
     foreach ($m in $engineMutants) {
         if ($MutantFilter -ne '' -and $m[0] -notlike ('*' + $MutantFilter + '*')) { continue }
@@ -242,7 +243,7 @@ $svcMutants = @(
     @('configurazione-dal-vecchio-schema', 'FROM export_opzioni o JOIN export e ON e.ID = o.ExportId', 'FROM export e JOIN export_opzioni o ON e.ID = o.ExportId'),
     @('eta-massima-tolta', 'Math.Max(24.0R * 60.0R, 3.0R * cfg.Options.MinutesCache)', '1.0E+30')
 )
-if (-not $SkipMutants -and -not $OnlySite) {
+if (-not $SkipMutants -and -not $OnlySite -and -not $OnlyStock) {
     $killed = 0; $total = 0
     foreach ($m in $svcMutants) {
         if ($MutantFilter -ne '' -and $m[0] -notlike ('*' + $MutantFilter + '*')) { continue }
@@ -398,6 +399,9 @@ if ($Cleanup) {
 if ((Get-Scalar 'SELECT @@server_uuid AS ksval;') -ne '1167ebae-d0c0-11f1-b348-9c7bef540c10') { Stop-Feed 'NOT_THE_LAB' }
 foreach ($rel in $siteFiles) { $p = Join-Path $SitePath $rel; $orig[$rel] = if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllBytes($p) } else { $null } }
 
+# Giacenze della prova del netto: tornano dalla loro fotografia; il magazzino 990099 esiste solo nella prova.
+$stockRestoreSql = 'UPDATE articoli_giacenze g JOIN ks_feedengine_stock s ON s.id=g.id SET g.Giacenza=s.Giacenza, g.Impegnata=s.Impegnata, g.InOrdine=s.InOrdine, g.Disponibilita=s.Disponibilita; DELETE g FROM articoli_giacenze g JOIN ks_feedengine_stock s ON s.ArticoliId=g.ArticoliId WHERE g.MagazziniId=990099; DROP TABLE ks_feedengine_stock;'
+$stockHeld = $false
 if ($Cleanup) {
     # Recupero dopo una prova interrotta, soltanto di cio che la prova crea: offerte sintetiche, articoli dalle loro fotografie,
     # migrazione solo se c'e il marcatore della prova, file del sito riscritti dalla copia di lavoro (com'erano col LAB allineato).
@@ -411,6 +415,7 @@ if ($Cleanup) {
         [void]$q.AppendLine('UPDATE articoli a JOIN ks_feedengine_trick t ON t.id=a.id SET a.Descrizione1=t.Descrizione1, a.Descrizione2=t.Descrizione2, a.Ean=t.Ean, a.DescrizioneHTML=t.DescrizioneHTML, a.SpedizioneGratis_Listini=t.SpedizioneGratis_Listini, a.SpedizioneGratis_Data_Inizio=t.SpedizioneGratis_Data_Inizio, a.SpedizioneGratis_Data_Fine=t.SpedizioneGratis_Data_Fine;')
         [void]$q.AppendLine('DROP TABLE ks_feedengine_trick;')
     }
+    if ((Get-TableCount "'ks_feedengine_stock'") -eq '1') { [void]$q.AppendLine($stockRestoreSql) }
     [void]$q.AppendLine('DELETE FROM voffertearticoli WHERE OfferteID BETWEEN 9990101 AND 9990140;')
     [void]$q.AppendLine('DELETE FROM offertedettaglio WHERE id BETWEEN 9990101 AND 9990140;')
     [void]$q.AppendLine('DELETE FROM offerte WHERE id BETWEEN 9990101 AND 9990140;')
@@ -436,7 +441,7 @@ if ($Cleanup) {
 if (Test-Path -LiteralPath $folder) { Stop-Feed 'FEED_FOLDER_ALREADY_ON_SITE' }
 if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM `export` WHERE ID BETWEEN 9301 AND 9330;') -ne '0') { Stop-Feed 'FIXTURE_IDS_NOT_FREE' }
 if ((Get-Scalar 'SELECT COUNT(*) AS ksval FROM offerte WHERE id BETWEEN 9990101 AND 9990140;') -ne '0') { Stop-Feed 'FIXTURE_OFFERS_NOT_FREE' }
-if ((Get-TableCount "'ks_feedengine_mig', 'ks_feedengine_trick', 'ks_feedengine_nopromo'") -ne '0') { Stop-Feed 'LAB_NOT_CLEAN (migrazione o fotografie di una prova precedente: rilanciare con -Cleanup)' }
+if ((Get-TableCount "'ks_feedengine_mig', 'ks_feedengine_trick', 'ks_feedengine_nopromo', 'ks_feedengine_stock'") -ne '0') { Stop-Feed 'LAB_NOT_CLEAN (migrazione o fotografie di una prova precedente: rilanciare con -Cleanup)' }
 # Dal 23/12/2026 il LAB nasce da una copia di taikun che ha gia la struttura dei feed: in quel caso si usa cosi com'e, senza forward ne rollback.
 $preMigrated = (Get-TableCount "'export_opzioni'") -eq '1'
 $othersSql = "SELECT CONCAT((SELECT CONCAT(COUNT(*), '-', COALESCE(BIT_XOR(CRC32(CONCAT_WS('|', ID, Descrizione, FormatString, NListino, Azienda, Tipo, Abilitato))),0)) FROM ``export``), '/', (SELECT CONCAT(COUNT(*), '-', COALESCE(BIT_XOR(CRC32(CONCAT_WS('|', ExportId, TokenAccesso, Separatore, MinutiCache))),0)) FROM export_opzioni), '/', (SELECT COUNT(*) FROM export_colonne), '/', (SELECT COUNT(*) FROM export_filtri), '/', (SELECT COUNT(*) FROM export_stato)) AS ksval;"
@@ -457,6 +462,100 @@ try {
     Check ($vf -match 'EXPORT_FEED_DB_VERIFY_OK') 'C0 verify della migrazione'
 
     Deploy-Repo
+
+    # ---------------- FEED-NET-STOCK-1A: netto vendibile (magazzino web, tolti gli impegnati) e mai un file senza articoli ----------------
+    $sk = @(Get-Rows ('SELECT g.id AS gid, a.id AS id FROM articoli a JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 AND g.TCid=-1 WHERE COALESCE(a.Abilitato,0)=1 AND (SELECT COUNT(*) FROM articoli_giacenze x WHERE x.ArticoliId=a.id)=1 ' +
+        'AND EXISTS (SELECT 1 FROM articoli_listini al WHERE al.ArticoliId=a.id AND al.NListino=10 AND al.Prezzo>=5) AND EXISTS (SELECT 1 FROM vsuperarticoli v WHERE v.id=a.id AND v.nlistino=10 AND v.export=1) ORDER BY a.id LIMIT 6;'))
+    if ($sk.Count -lt 6) { throw 'NO_STOCK_ARTICLES' }
+    $zeroId = Get-Scalar 'SELECT v.id AS ksval FROM vsuperarticoli v JOIN articoli a ON a.id=v.id WHERE v.nlistino=10 AND v.export=1 AND a.Abilitato=1 AND COALESCE(v.Prezzo,0)=0 AND COALESCE(v.PrezzoIvato,0)=0 LIMIT 1;'
+    # articolo: giacenza, impegnata, in ordine
+    $skVal = @(@('5', '5', '0'), @('1', '2', '4'), @('3', '2', '0'), @('1', '0.00001', '0'), @('10', '0', '0'), @('0', '0', '0'))
+    $skSql = New-Object Text.StringBuilder
+    [void]$skSql.AppendLine('CREATE TABLE ks_feedengine_stock AS SELECT id, ArticoliId, Giacenza, Impegnata, InOrdine, Disponibilita FROM articoli_giacenze WHERE id IN (' + ((@($sk | ForEach-Object { $_['gid'] })) -join ',') + ');')
+    for ($i = 0; $i -lt 6; $i++) { [void]$skSql.AppendLine('UPDATE articoli_giacenze SET Giacenza=' + $skVal[$i][0] + ', Impegnata=' + $skVal[$i][1] + ', InOrdine=' + $skVal[$i][2] + ' WHERE id=' + $sk[$i]['gid'] + ';') }
+    # merce soltanto in un altro magazzino: il carrello non la vende, il feed non deve dichiararla
+    [void]$skSql.AppendLine('INSERT INTO articoli_giacenze (ArticoliId, MagazziniId, TCid, Giacenza, Impegnata, InOrdine) VALUES (' + $sk[5]['id'] + ', 990099, -1, 7, 0, 0);')
+    $skFeeds = @(@(9315, '1', 'txt'), @(9316, '-1', 'txt'), @(9317, '0', 'txt'), @(9318, '1', 'txt'), @(9319, '-1', 'xml'), @(9320, '1', 'txt'))
+    foreach ($sf in $skFeeds) { [void]$skSql.AppendLine('INSERT INTO `export` (ID, Descrizione, `Password`, FormatString, NListino, IvaTipo, Giacenza, SpeseSpedizione, GiorniSpedizione, Azienda, Tipo, IdVettore, NListino2, Tutto_in_minuscolo, Google, Amazon, NoVettoreSuGratis, Abilitato) VALUES (' + $sf[0] + ', ''KSFEEDENGINE' + $sf[0] + ''', ''KsEngine-1'', ''#id#|#Disponibilita#|#Giacenza#'', 10, 2, ' + $sf[1] + ', 5, 2, ''www.taikun.it'', ''' + $sf[2] + ''', 0, 0, 0, 0, 0, 0, 1);') }
+    [void]$skSql.AppendLine('INSERT INTO export_opzioni (ExportId) SELECT ID FROM export WHERE ID BETWEEN 9315 AND 9320;')
+    foreach ($sf in @(9315, 9316, 9317)) { foreach ($a in $sk) { [void]$skSql.AppendLine('INSERT INTO export_filtri (ExportId, MarcheId, SettoriId, CategorieId, TipologieId, GruppiId, SottogruppiId, ArticoliId) VALUES (' + $sf + ', -1, -1, -1, -1, -1, -1, ' + $a['id'] + ');') } }
+    foreach ($pair in @(@(9318, $sk[4]['id']), @(9319, $zeroId))) { [void]$skSql.AppendLine('INSERT INTO export_filtri (ExportId, MarcheId, SettoriId, CategorieId, TipologieId, GruppiId, SottogruppiId, ArticoliId) VALUES (' + $pair[0] + ', -1, -1, -1, -1, -1, -1, ' + $pair[1] + ');') }
+    $stockHeld = $true
+    $r = Invoke-Sql $skSql.ToString() -Write
+    if (Sql-Failed $r) { throw ('FIXTURE_STOCK_FAILED ' + ($r -join ' ')) }
+    $skTok = @{}
+    foreach ($row in @(Get-Rows 'SELECT ExportId AS i, TokenAccesso AS t FROM export_opzioni WHERE ExportId BETWEEN 9315 AND 9320;')) { $skTok[[int]$row['i']] = $row['t'] }
+    New-Item -ItemType Directory -Path $folder | Out-Null
+    $null = & icacls.exe $folder /grant ('IIS APPPOOL\KeepStoreRegOrderLabPool-20261025:(OI)(CI)M') 2>&1
+    if ($LASTEXITCODE -ne 0) { throw 'ICACLS_FAILED' }
+    Reset-App
+    function Stock-Lines($resp) { return ((@($resp.Body -split "`r?`n" | Select-Object -Skip 1 | Where-Object { $_ -ne '' }) | Sort-Object) -join ' ') }
+    $skAll = @(($sk[0]['id'] + '|Non Disponibile|0'), ($sk[1]['id'] + '|In Arrivo|0'), ($sk[2]['id'] + '|Disponibile|1'), ($sk[3]['id'] + '|Non Disponibile|0.999'), ($sk[4]['id'] + '|Disponibile|10'), ($sk[5]['id'] + '|Non Disponibile|0'))
+    $skWantAll = ($skAll | Sort-Object) -join ' '; $skWantOne = (@($skAll[2], $skAll[4]) | Sort-Object) -join ' '
+    function Test-NetStock([string]$tag) {
+        foreach ($sf in @(@(9315, $skWantOne, 'soglia 1: solo gli articoli con almeno un pezzo vendibile'), @(9316, $skWantAll, 'nessuna soglia: tutti, con la parola e la quantita del netto'), @(9317, $skWantAll, 'soglia 0: resta anche chi ha impegnato piu della giacenza'))) {
+            $q = Get-Feed $skTok[$sf[0]]; $seen = Stock-Lines $q
+            Check ($q.Status -eq 200 -and $seen -ceq $sf[1]) ($tag + 'G1 ' + $sf[2] + $(if ($seen -cne $sf[1]) { ' (atteso ' + $sf[1] + ' visto ' + $q.Status + ' ' + $seen + ')' } else { '' }))
+        }
+    }
+    function Feed-Files([int]$id) { return @(Get-ChildItem -LiteralPath $folder -File | Where-Object { $_.Name -match ('^[0-9a-f]{8}-' + $id + '-') }) }
+    # Il file buono scade e l'unico articolo si esaurisce: niente file vuoto, niente file vecchio, 503 finche non torna.
+    function Test-NoRows([string]$tag) {
+        $e1 = Get-Feed $skTok[9318]; $f = @(Feed-Files 9318)
+        Check ($e1.Status -eq 200 -and $f.Count -eq 1 -and (Stock-Lines $e1) -ceq $skAll[4]) ($tag + 'G2 con un articolo vendibile il file c e')
+        $null = Invoke-Sql ('UPDATE articoli_giacenze SET Impegnata=Giacenza WHERE id=' + $sk[4]['gid'] + ';') -Write
+        if ($f.Count -eq 1) { $f[0].LastWriteTime = (Get-Date).AddMinutes(-90) }
+        $e2 = Get-Feed $skTok[9318]
+        $s = Get-Scalar 'SELECT IFNULL(UltimoErrore, ''-'') AS ksval FROM export_stato WHERE ExportId=9318;'
+        Check ($e2.Status -eq 503 -and $s -eq 'NESSUN_ARTICOLO' -and @(Feed-Files 9318).Count -eq 0) ($tag + 'G2 ultimo articolo impegnato: 503, codice NESSUN_ARTICOLO, nessun file (visto ' + $e2.Status + ' ' + $s + ' file ' + @(Feed-Files 9318).Count + ')')
+        $h = Get-Feed $skTok[9318] @() 'HEAD'; $c = Get-Feed $skTok[9318] @('If-None-Match: *'); $pv = Get-Feed ($skTok[9318] + '&anteprima=1')
+        Check ($h.Status -eq 503 -and $c.Status -eq 503 -and $pv.Status -eq 503) ($tag + 'G2 anche HEAD, richiesta condizionale e anteprima rispondono 503 (' + $h.Status + ' ' + $c.Status + ' ' + $pv.Status + ')')
+        $null = Invoke-Sql ('UPDATE articoli_giacenze SET Impegnata=0 WHERE id=' + $sk[4]['gid'] + ';') -Write
+        Reset-App
+        $e3 = Get-Feed $skTok[9318]
+        $s3 = Get-Scalar 'SELECT IFNULL(UltimoErrore, ''-'') AS ksval FROM export_stato WHERE ExportId=9318;'
+        Check ($e3.Status -eq 200 -and (Stock-Lines $e3) -ceq $skAll[4] -and $s3 -eq '-') ($tag + 'G2 merce tornata: file nuovo ed errore azzerato (' + $e3.Status + ' ' + $s3 + ')')
+    }
+    Test-NetStock ''
+    Test-NoRows ''
+    $g3 = Get-Feed $skTok[9319]; $g3s = Get-Scalar 'SELECT IFNULL(UltimoErrore, ''-'') AS ksval FROM export_stato WHERE ExportId=9319;'
+    Check ($zeroId -ne '' -and $g3.Status -eq 503 -and $g3s -eq 'NESSUN_ARTICOLO') ('G3 xml, tutte le righe scartate per prezzo zero: 503 e nessun file (visto ' + $g3.Status + ' ' + $g3s + ')')
+    # Insieme esatto su tutto il listino, contro le tabelle (magazzino web, netto di almeno un pezzo, prezzo maggiore di zero).
+    $g4 = Get-Feed $skTok[9320]; $g4ids = @($g4.Body -split "`r?`n" | Select-Object -Skip 1 | Where-Object { $_ -ne '' } | ForEach-Object { $_.Split('|')[0] } | Sort-Object)
+    $g4want = @(Get-Rows 'SELECT DISTINCT v.id AS id FROM vsuperarticoli v JOIN articoli a ON a.id=v.id JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 AND g.TCid=COALESCE(v.TCid,-1) WHERE v.export=1 AND v.nlistino=10 AND a.Abilitato=1 AND ROUND(COALESCE(g.Giacenza,0)-COALESCE(g.Impegnata,0),5)>=1 AND COALESCE(v.PrezzoIvato,0)>0;' | ForEach-Object { $_['id'] } | Sort-Object)
+    $g4diff = @(Compare-Object $g4want $g4ids)
+    Check ($g4want.Count -gt 500 -and $g4diff.Count -eq 0) ('G4 soglia 1 su tutto il listino: esattamente gli articoli vendibili (attesi ' + $g4want.Count + ', visti ' + $g4ids.Count + ', differenze ' + $g4diff.Count + ')')
+    if (-not $SkipMutants) {
+        $svc = 'App_Code\KeepStoreFeedService.vb'
+        $stockMutants = @(
+            @('soglia-sul-lordo', 'sql.Append(" AND " & NetStockSql & " >= @gia")', 'sql.Append(" AND v.Giacenza >= @gia")', 'G1'),
+            @('valore-lordo', 'NetStockSql & " AS Netta', '"v.Giacenza AS Netta', 'G1'),
+            @('netto-senza-minimo-zero', '"GREATEST(0, ROUND(COALESCE(g.Giacenza,0)-COALESCE(g.Impegnata,0),5))"', '"ROUND(COALESCE(g.Giacenza,0)-COALESCE(g.Impegnata,0),5)"', 'G1'),
+            @('ogni-magazzino', 'AND g.MagazziniId=@mag AND', 'AND g.MagazziniId=(SELECT MAX(m.MagazziniId) FROM articoli_giacenze m WHERE m.ArticoliId=v.id) AND @mag=@mag AND', 'G1'),
+            @('file-vuoto-pubblicato', 'If rowCount = 0 Then Throw New KeepStoreFeedException(NoRowsCode)', '', 'G2'),
+            @('file-vecchio-resta', 'If ex.Code = NoRowsCode Then TryDelete(finalPath)', '', 'G2')
+        )
+        $sKilled = 0; $sTotal = 0
+        $svcText = [IO.File]::ReadAllText((Join-Path $root $svc), $utf8).Replace("`r`n", "`n")
+        foreach ($m in $stockMutants) {
+            if ($MutantFilter -ne '' -and @($MutantFilter -split ',' | Where-Object { $m[0] -like ('*' + $_ + '*') }).Count -eq 0) { continue }
+            $sTotal++
+            if (-not $svcText.Contains($m[1])) { Write-Host ('  FAIL mutante ' + $m[0] + ': testo da mutare non trovato'); $e2e.Add('mutante ' + $m[0] + ' non applicabile'); continue }
+            $before = $e2e.Count
+            [IO.File]::WriteAllText((Join-Path $SitePath $svc), $svcText.Replace($m[1], $m[2]), $utf8); Start-Sleep -Seconds 3; Wait-Site
+            Clear-FeedFiles
+            if ($m[3] -eq 'G1') { Test-NetStock ('[' + $m[0] + '] ') } else { Test-NoRows ('[' + $m[0] + '] ') }
+            $null = Invoke-Sql ('UPDATE articoli_giacenze SET Impegnata=0 WHERE id=' + $sk[4]['gid'] + ';') -Write
+            if ($e2e.Count -gt $before) { $sKilled++; Write-Host ('  ok   mutante ' + $m[0] + ' ucciso'); while ($e2e.Count -gt $before) { $e2e.RemoveAt($e2e.Count - 1) } }
+            else { Write-Host ('  FAIL mutante ' + $m[0] + ' sopravvissuto'); $e2e.Add('mutante ' + $m[0] + ' sopravvissuto') }
+        }
+        Deploy-Repo
+        Write-Host ('  mutanti del netto uccisi ' + $sKilled + '/' + $sTotal)
+    }
+    Clear-FeedFolder
+    if (Sql-Failed (Invoke-Sql $stockRestoreSql -Write)) { throw 'STOCK_RESTORE_FAILED' }
+    $stockHeld = $false
+    if (-not $OnlyStock) {
 
     # --- articoli di prova: non variante, un solo prezzo nel listino 10, nessuna offerta, esportabili ---
     $cand = @(Get-Rows ('SELECT al.ArticoliId AS id, al.Prezzo AS net, al.PrezzoIvato AS gross FROM articoli_listini al JOIN articoli a ON a.id=al.ArticoliId WHERE al.NListino=10 AND COALESCE(a.Abilitato,0)=1 AND a.NoPromo=0 AND al.Prezzo>=5 AND COALESCE(al.TCid,-1)<=0 ' +
@@ -541,7 +640,7 @@ try {
     $cols = @(@('sku', '#Codice#', '', '', '', 0, ''), @('title', '#Descrizione1#', '', '', '', 0, ''), @('price', '#Prezzo#', '', ' EUR', '', 0, ''), @('description', '#DescrizioneHtml#', '', '', '', 0, 'nessuna'), @('desc2', '#Descrizione2#', '', '', '', 0, ''), @('link', '#Link#', '', '', '', 0, ''), @('availability', '#Disponibilita#', '', '', '', 0, ''), @('fisso', '', '', '', 'IT', 0, ''), @('path', '#CategoriaPercorso#', '', '', '', 0, ''))
     $pos = 0
     foreach ($c in $cols) { $pos++; [void]$ins.AppendLine('INSERT INTO export_colonne (ExportId, Posizione, TitoloColonna, Campo, Prefisso, Suffisso, ValoreFisso, MassimoCaratteri, SeVuoto) VALUES (9304, ' + $pos + ', ''' + $c[0] + ''', ' + (Sql-Text ($c[1] -replace '^#|#$', '')) + ', ''' + $c[2] + ''', ' + (Sql-Text $c[3]) + ', ''' + $c[4] + ''', NULL, ' + (Sql-Text $c[6]) + ');') }
-    [void]$ins.AppendLine("INSERT INTO export_opzioni (ExportId) SELECT ID FROM export WHERE ID BETWEEN 9301 AND 9330;")
+    [void]$ins.AppendLine("INSERT INTO export_opzioni (ExportId) SELECT ID FROM export WHERE ID BETWEEN 9301 AND 9314;")
     [void]$ins.AppendLine("UPDATE export_opzioni SET XmlRadice='catalogo', XmlElemento='item', SeparatoreDecimale='.' WHERE ExportId=9304;")
     # tsv 9305: titolo e prezzo con virgola decimale
     [void]$ins.AppendLine("INSERT INTO export_colonne (ExportId, Posizione, TitoloColonna, Campo, Prefisso, Suffisso, ValoreFisso, MassimoCaratteri, SeVuoto) VALUES (9305, 1, 'id', 'id', '', '', '', NULL, ''), (9305, 2, 'prezzo', 'Prezzo', '', '', '', NULL, '');")
@@ -663,7 +762,7 @@ try {
 
     # ---------------- codice, EAN e disponibilita contro le tabelle (EXPORT-LEGACY-RETIRE-1A: prima si confrontava col vecchio feed, ora ritirato) ----------------
     $dataMap = @{}
-    foreach ($d in @(Get-RowsRange 'SELECT a.id AS id, a.Codice AS cod, a.Ean AS ean, COALESCE(g.Giacenza,0) AS gia, COALESCE(g.InOrdine,0) AS ord FROM articoli a LEFT JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 WHERE a.id {RANGE};' $maxArt)) {
+    foreach ($d in @(Get-RowsRange 'SELECT a.id AS id, a.Codice AS cod, a.Ean AS ean, GREATEST(0, ROUND(COALESCE(g.Giacenza,0)-COALESCE(g.Impegnata,0),5)) AS gia, COALESCE(g.InOrdine,0) AS ord FROM articoli a LEFT JOIN articoli_giacenze g ON g.ArticoliId=a.id AND g.MagazziniId=1 WHERE a.id {RANGE};' $maxArt)) {
         if ($dataMap.ContainsKey($d['id'])) { $dataMap[$d['id']] = $null } else { $dataMap[$d['id']] = $d }   # piu righe di giacenza (varianti): fuori dal confronto
     }
     # Confronta codice, EAN e parola della disponibilita; salta gli articoli con piu varianti e i testi che la pulizia puo cambiare (contati a parte).
@@ -673,7 +772,7 @@ try {
             $d = $dataMap[$row[0]]; if ($null -eq $d -or -not $baseMap.ContainsKey($row[0])) { continue }
             $cod = ([string]$d['cod']).Trim(); $ean = ([string]$d['ean']).Trim(); if ($ean -eq 'NULL') { $ean = '' }
             if (($cod + $ean) -match '[|&<>\\]|\s\s') { continue }
-            $w = if ((Dec $d['gia']) -gt 0) { 'Disponibile' } elseif ((Dec $d['ord']) -gt 0) { 'In Arrivo' } else { 'Non Disponibile' }
+            $w = if ((Dec $d['gia']) -ge 1) { 'Disponibile' } elseif ((Dec $d['ord']) -gt 0) { 'In Arrivo' } else { 'Non Disponibile' }
             $n++; $seen[$w] = $true
             if ($row[1].Trim() -cne $cod -or $row[2].Trim() -cne $ean -or $row[3] -cne $w) { $bad += ('id ' + $row[0] + ' atteso ' + $cod + '|' + $ean + '|' + $w + ' visto ' + $row[1] + '|' + $row[2] + '|' + $row[3]) }
         }
@@ -902,7 +1001,7 @@ try {
     # ---------------- mutazioni sul sito ----------------
     if (-not $SkipMutants) {
         $siteMutants = @(
-            @('giacenza-letta-dagli-ordini', 'App_Code\KeepStoreFeedService.vb', 'v.Garanzia, v.Giacenza, v.InOrdine,', 'v.Garanzia, v.InOrdine AS Giacenza, v.InOrdine,', 'E1'),
+            @('giacenza-letta-dagli-ordini', 'App_Code\KeepStoreFeedService.vb', 'NetStockSql & " AS Netta, g.InOrdine, ', '"g.InOrdine AS Netta, g.InOrdine, ', 'E1'),
             @('feed-spento-servito', 'App_Code\KeepStoreFeedService.vb', 'If cfg Is Nothing OrElse Not cfg.Enabled Then', 'If cfg Is Nothing Then', 'V1'),
             @('altra-azienda-servita', 'App_Code\KeepStoreFeedService.vb', 'tenant.CompanyId <> cfg.CompanyId', 'tenant.CompanyId < 0', 'T1'),
             @('vecchi-file-restano', 'App_Code\KeepStoreFeedService.vb', 'RemoveStaleFiles(cfg, Path.GetFileName(finalPath))', 'Dim keepOld As Integer = 0', 'V2'),
@@ -953,11 +1052,13 @@ try {
         }
         Write-Host ('  mutanti sul sito uccisi ' + $killed + '/' + $total)
     }
+    }
 } catch {
     Write-Host ('  FAIL ' + $_.Exception.Message); Write-Host ('  in: ' + ($_.InvocationInfo.PositionMessage -replace '\s+', ' ')); $e2e.Add('eccezione: ' + $_.Exception.Message)
 } finally {
     try { Clear-FeedFolder } catch { Write-Host ('  ATTENZIONE: cartella dei feed non ripulita: ' + $_.Exception.Message) }
     try { Restore-Site } catch { Write-Host ('  ATTENZIONE: ripristino del sito non riuscito: ' + $_.Exception.Message); $e2e.Add('ripristino del sito') }
+    if ($stockHeld) { if (Sql-Failed (Invoke-Sql $stockRestoreSql -Write)) { Write-Host '  ATTENZIONE: giacenze della prova non ripristinate: rilanciare con -Cleanup'; $e2e.Add('ripristino giacenze') } }
     if ($fixtures) {
         try {
             $q = New-Object Text.StringBuilder

@@ -174,6 +174,18 @@ Public Module ExportFeedEngineHarness
         Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "In Arrivo", "in arrivo")
         r.Incoming = 0D
         Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "Non Disponibile", "non disponibile")
+        ' FEED-NET-STOCK-1A: Stock e il netto vendibile; come la scheda, disponibile solo con almeno un pezzo intero; la quantita non cresce mai per arrotondamento.
+        r.Stock = 1D
+        Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "Disponibile" AndAlso KeepStoreFeedEngine.TokenValue("Giacenza", r, cx, o) = "1", "netto 1: disponibile")
+        r.Stock = 0.99999D
+        Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "Non Disponibile" AndAlso KeepStoreFeedEngine.TokenValue("Giacenza", r, cx, o) = "0.999", "netto 0,99999: non disponibile e quantita troncata")
+        r.Incoming = 2D
+        Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "In Arrivo", "netto sotto un pezzo con ordini in corso: in arrivo")
+        r.Incoming = 0D : r.Stock = -1D
+        Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "Non Disponibile" AndAlso KeepStoreFeedEngine.TokenValue("Giacenza", r, cx, o) = "0", "netto negativo: non disponibile, quantita 0")
+        r.Weight = 0.9996D
+        Check(KeepStoreFeedEngine.TokenValue("Peso", r, cx, o) = "1", "il peso si arrotonda come prima")
+        r.Stock = 0D
         o.WordUnavailable = "out_of_stock"
         Check(KeepStoreFeedEngine.TokenValue("Disponibilita", r, cx, o) = "out_of_stock", "parola scelta per la disponibilita")
         ' FEED-DESCRIPTION-IMAGES-1A: icone si/no delle descrizioni verso l'asset del sito (solo src di img, percorso ancorato, idempotente)
@@ -365,7 +377,7 @@ Public Module ExportFeedEngineHarness
         Check(KeepStoreFeedEngine.NormalizeTitle("Monitor 15.6" & qd & " " & qd & "Pro" & qd & " nero", False) = "Monitor 15.6" & qd & " " & lq & "Pro" & rq & " nero", "titolo: pollici senza primo doppio, citazione sempre rappresentabile")
         Check(KeepStoreFeedEngine.NormalizeTitle("HARD DISK " & qd & "OUT" & qd & " 2TB", True) = "Hard Disk " & lq & "Out" & rq & " 2TB", "titolo: urlato con citazione")
         Check(KeepStoreFeedEngine.NormalizeTitle(ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & " ALPHA beta", True) = ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & ChrW(&H6587) & ChrW(&H4E2D) & " Alpha beta", "titolo: le lettere senza maiuscola non contano nel rapporto")
-        Check(KeepStoreFeedEngine.EngineVersion = "E4", "versione del motore E4: i file pronti con le icone vecchie si rigenerano")
+        Check(KeepStoreFeedEngine.EngineVersion = "E5", "versione del motore E5: i file pronti con la giacenza lorda si rigenerano")
         Dim idem As String() = New String() {"CAVO DI RETE (NERO) ORIGINALE", "HARD DISK 2.5" & qd & " USB-C", "Monitor 15.6" & qd & " " & qd & "Pro" & qd & " nero", "ALPHA BRAVO CHARL delta echoo", "SCHEDA S-ATA KDI/ANYCOOL"}
         Dim idemOk As Boolean = True
         For Each it As String In idem
