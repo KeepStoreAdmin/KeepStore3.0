@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SkipLab)
+param([switch]$SkipLab, [switch]$PrivateMySql)
 
 # BANCASELLA-CALLBACK-AUTH-1A. La conferma di pagamento della carta (server-to-server e ritorno del cliente) deve provare chi parla e non tornare
 # indietro: negozio configurato e dell'azienda del documento, un pagamento segnato una volta sola, mai un KO sopra un OK, una riga per incasso,
@@ -7,6 +7,7 @@ param([switch]$SkipLab)
 # produttivo sul LAB locale (transazioni vere, trigger veri, quattro conferme concorrenti) e mutazioni del livello dati sul LAB. Solo ASCII.
 
 Set-StrictMode -Version Latest
+$script:PmPipe = ''
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
@@ -29,9 +30,9 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
         if ($pair[1] -match 'StackTrace') { $fail.Add('B1 stack nel registro di ' + $pair[0]) }
     }
     # B2 server-to-server: negozio configurato PRIMA di Decrypt, Decrypt PRIMA della transazione del modulo
-    $iKnown = $s.IndexOf('If Not BancaSellaCallback.IsKnownLogin(connectionString, shopLogin) Then'); $iDec = $s.IndexOf('objCrypt.Decrypt(shopLogin, encrypted)'); $iProc = $s.IndexOf('BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)')
+    $iKnown = $s.IndexOf('If Not BancaSellaCallback.LoginIsConfigured(connectionString, shopLogin) Then'); $iDec = $s.IndexOf('objCrypt.Decrypt(shopLogin, encrypted)'); $iProc = $s.IndexOf('BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)')
     if (-not ($iKnown -gt 0 -and $iDec -gt $iKnown -and $iProc -gt $iDec)) { $fail.Add('B2 ordine controllo negozio, Decrypt, transazione') }
-    if ($s -notmatch 'If Not BancaSellaCallback\.IsKnownLogin\(connectionString, shopLogin\) Then\s+BancaSellaCallback\.WriteLog\([^\r\n]+\)\s+Exit Sub') { $fail.Add('B2 negozio non configurato non esce') }
+    if ($s -notmatch 'If Not BancaSellaCallback\.LoginIsConfigured\(connectionString, shopLogin\) Then\s+Response\.StatusCode = 200\s+BancaSellaCallback\.WriteLog\([^\r\n]+\)\s+Exit Sub') { $fail.Add('B2 negozio non configurato non esce') }
     if ($m -match 'Decrypt\(' -or $m -match 'it\.sella') { $fail.Add('B2 il modulo chiama la banca') }
     # B3 ritorno del cliente: nessuna scrittura di stato, negozio configurato prima di Decrypt, destinazione solo dal modulo
     if ($c -match 'ProcessServerCallback') { $fail.Add('B3 il ritorno del cliente scrive lo stato') }
@@ -133,7 +134,7 @@ Public Module BancaSellaProbe
         T("A31_metodo_non_carta_paga_lo_stesso", A(True, True, F("OK", "c"), D(0, 2)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c"), D(0, 2)).Contains("metodo"))
         T("A32_numero_diverso_paga_lo_stesso", A(True, True, F("OK", "c", "340/2026"), D(0)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c", "340/2026"), D(0)).Contains("numero ordine"))
         T("A33_valuta_diversa_paga_lo_stesso", A(True, True, F("OK", "c", "339/2026", "1"), D(0)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c", "339/2026", "1"), D(0)).Contains("valuta"))
-        T("A34_importo_diverso_paga_lo_stesso", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), D(0)) = BancaSellaCallbackAction.MarkPaid AndAlso W(F("OK", "c", "339/2026", "242", "50.00"), D(0)).Contains("importo"))
+        T("A34_importo_diverso_da_controllare", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), D(0)) = BancaSellaCallbackAction.RecordForReview AndAlso W(F("OK", "c", "339/2026", "242", "50.00"), D(0)).Contains("importo"))
         T("A35_valuta_e_importo_assenti_senza_avviso", W(F("OK", "c", "339/2026", "", ""), D(0)) = "")
         T("A36_gia_pagato_avvisa", W(F("OK", "c"), D(1)).Contains("gia pagato"))
         ' CustomInfo
@@ -175,7 +176,10 @@ Public Module BancaSellaProbe
         T("T15_KO_tentativo_sconosciuto", A(True, True, ko, DA(0, 9, False, "")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, -1, False, "")) = BancaSellaCallbackAction.NoChange AndAlso A(True, True, ko, DA(0, 9, True, "AVVIATO", False)) = BancaSellaCallbackAction.NoChange)
         T("T16_KO_vecchio_avvio_con_tentativo_aperto", A(True, True, ko, DA(0, 0, False, "", True, True, True)) = BancaSellaCallbackAction.NoChange)
         T("T17_KO_vecchio_avvio_senza_tentativi", A(True, True, ko, DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkFailed)
-        T("T18_OK_vecchio_avvio_regola_di_oggi", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkPaid)
+        T("T18_OK_vecchio_avvio_importo_giusto_o_da_controllare", A(True, True, F("OK", "c", "339/2026", "242", "57.90"), DA(0, 0, False, "")) = BancaSellaCallbackAction.MarkPaid AndAlso A(True, True, F("OK", "c", "339/2026", "242", "50.00"), DA(0, 0, False, "")) = BancaSellaCallbackAction.RecordForReview)
+        Dim changedTotal As BancaSellaDocumentFacts = DA(0, 9, True, "AVVIATO")
+        changedTotal.TotalDocument = 50D
+        T("T19_OK_uguale_al_totale_ma_diverso_dal_tentativo", A(True, True, F("OK", "c", "339/2026", "242", "50.00"), changedTotal) = BancaSellaCallbackAction.RecordForReview)
         T("P13_secondo_id_nel_sito_ignorato", P("iddocumento=5*P1*iddocumento=9", 5, "", False, True))
         ' Negozi
         T("L01_stesso_negozio", BancaSellaCallback.SameLogin(" GESPAY1 ", "gespay1") AndAlso Not BancaSellaCallback.SameLogin("GESPAY1", "GESPAY2") AndAlso Not BancaSellaCallback.SameLogin("", "") AndAlso Not BancaSellaCallback.SameLogin(Nothing, Nothing))
@@ -251,14 +255,17 @@ function Invoke-Lab([string]$moduleText) {
         $ref = '/reference:' + (Join-Path $bin 'MySql.Data.dll')
         $build = & $vbc /nologo /target:exe /optionstrict+ /optionexplicit+ /out:$exe $ref /reference:System.dll /reference:System.Data.dll /reference:System.Core.dll /reference:System.Xml.dll (Join-Path $root 'Tools\BancaSellaCallbackLabHarness.vb') $modFile $remFile 2>&1
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) { return ('COMPILE_ERROR ' + (($build | Select-Object -First 3) -join ' | ')) }
+        if ($script:PmPipe) { $held = $false } else {
         try { $held = $labMutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $held = $true }
-        if (-not $held) { return 'LAB_BUSY' }
-        $cred = Import-Clixml -LiteralPath $credFile
-        $plain = $cred.GetNetworkCredential().Password
+        if (-not $held) { return 'LAB_BUSY' } }
+        $cred = $null; $plain = $null
+        if (-not $script:PmPipe) { $cred = Import-Clixml -LiteralPath $credFile; $plain = $cred.GetNetworkCredential().Password }
         $info = New-Object Diagnostics.ProcessStartInfo
         $info.FileName = $exe; $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true; $info.CreateNoWindow = $true
-        $info.EnvironmentVariables['KS_LAB_USER'] = $cred.UserName
-        $info.EnvironmentVariables['KS_LAB_PWD'] = $plain
+        if ($script:PmPipe) { $info.EnvironmentVariables['KS_PRIVATE_PIPE'] = $script:PmPipe } else {
+            $info.EnvironmentVariables['KS_LAB_USER'] = $cred.UserName
+            $info.EnvironmentVariables['KS_LAB_PWD'] = $plain
+        }
         $proc = [Diagnostics.Process]::Start($info)
         $stdout = $proc.StandardOutput.ReadToEnd(); $stderr = $proc.StandardError.ReadToEnd(); $proc.WaitForExit()
         if ($plain) { $stdout = $stdout.Replace($plain, '<hidden>'); $stderr = $stderr.Replace($plain, '<hidden>') }
@@ -278,7 +285,7 @@ if (-not ($okSource -and $okBehaviour)) { Write-Host 'BANCASELLA_CALLBACK FAIL';
 # --- (C) mutazioni (devono tutte fallire) ---
 $nl = "`r`n"
 $mutants = @(
-    @{ Id = 'M01_S2S_DECRYPT_UNKNOWN_SHOP'; File = 's2s'; Old = 'If Not BancaSellaCallback.IsKnownLogin(connectionString, shopLogin) Then'; New = 'If False Then' },
+    @{ Id = 'M01_S2S_DECRYPT_UNKNOWN_SHOP'; File = 's2s'; Old = 'If Not BancaSellaCallback.LoginIsConfigured(connectionString, shopLogin) Then'; New = 'If False Then' },
     @{ Id = 'M02_S2S_NO_EXIT_ON_UNKNOWN'; File = 's2s'; Old = "`"BancaSella S2S rifiutato: negozio non configurato`")$nl                Exit Sub"; New = "`"BancaSella S2S rifiutato: negozio non configurato`")" },
     @{ Id = 'M03_S2S_STACK_IN_LOG'; File = 's2s'; Old = 'BancaSellaCallback.SanitizeOutcome(ex.Message))'; New = 'BancaSellaCallback.SanitizeOutcome(ex.Message) & ex.StackTrace)' },
     @{ Id = 'M04_S2S_DIRECT_SQL'; File = 's2s'; Old = 'Dim objCrypt As New WSCryptDecrypt()'; New = 'Dim sqlMut As String = "UPDATE documenti SET pagato=1" : Dim objCrypt As New WSCryptDecrypt()' },
@@ -321,7 +328,7 @@ $behaviourMutants = @(
     @{ Id = 'N24_RETURN_ALWAYS_OK'; Old = '& "&payreturn=" & If(paid, "ok", "ko")'; New = '& "&payreturn=ok"' },
     @{ Id = 'N25_LOG_WITH_CODE_VALUE'; Old = 'If(If(fields.AuthorizationCode, String.Empty).Trim().Length > 0, "presente", "assente")'; New = 'fields.AuthorizationCode & " "' },
     @{ Id = 'N26_OUTCOME_NOT_TRUNCATED'; Old = 'If sanitized.Length > 255 Then sanitized = sanitized.Substring(0, 255)'; New = '' },
-    @{ Id = 'N27_KNOWN_LOGIN_ON_ERROR_TRUE'; Old = "        Catch$nl            Return False$nl        End Try$nl    End Function$nl$nl    ' Blocca la riga"; New = "        Catch$nl            Return True$nl        End Try$nl    End Function$nl$nl    ' Blocca la riga" }
+    @{ Id = 'N27_KNOWN_LOGIN_ON_ERROR_TRUE'; Old = "        Catch$nl            Return False$nl        End Try$nl    End Function$nl$nl    ' Come IsKnownLogin"; New = "        Catch$nl            Return True$nl        End Try$nl    End Function$nl$nl    ' Come IsKnownLogin" }
     @{ Id = 'N28_ATTEMPT_AMOUNT_NOT_COMPARED'; Old = 'Return amount = facts.AttemptAmount AndAlso String.Equals('; New = 'Return String.Equals(' },
     @{ Id = 'N29_ATTEMPT_CURRENCY_NOT_COMPARED'; Old = ' AndAlso String.Equals(If(fields.Currency, String.Empty).Trim(), facts.AttemptCurrency, StringComparison.Ordinal)'; New = '' },
     @{ Id = 'N30_UNKNOWN_ATTEMPT_PAYS'; Old = 'If Not facts.AttemptFound OrElse Not facts.AttemptShopMatches Then Return False'; New = 'If False Then Return False' },
@@ -362,7 +369,41 @@ if ($bad -gt 0) { Write-Host 'BANCASELLA_CALLBACK FAIL (mutanti)'; exit 1 }
 
 # ---- (D) LAB ----
 $labNote = 'LAB saltato'
-if (-not $SkipLab) {
+if ($PrivateMySql) {
+    . (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')
+    $seed = @'
+CREATE TABLE documenti (id INT PRIMARY KEY, AziendeId INT, UtentiId INT, TipoDocumentiId INT, NDocumento INT, DataDocumento DATE, PagamentiTipoId INT, Pagato INT, StatiId INT, StatoPagamentoWeb INT, DataStatoPagamentoWeb DATETIME, UltimoEsitoPagamentoWeb VARCHAR(255), OrigineOrdine VARCHAR(20), Ordine_Web INT);
+CREATE TABLE documentipie (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, TotaleDocumento DOUBLE, KEY (DocumentiId));
+CREATE TABLE pagamentitipo (id INT PRIMARY KEY, OnLine INT);
+CREATE TABLE aziende (id INT PRIMARY KEY, URL1 VARCHAR(100), URL2 VARCHAR(100));
+CREATE TABLE bancasella_impostazioni_azienda (id INT AUTO_INCREMENT PRIMARY KEY, AziendeId INT, PagamentiTipoId INT, shopLogin VARCHAR(50), Attivo INT);
+CREATE TABLE bancasella_ordini_pagati (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, numeroDocumento VARCHAR(20), codiceAutorizzazione VARCHAR(50), UNIQUE KEY (DocumentiId, codiceAutorizzazione));
+CREATE TABLE bancasella_tentativi (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, AziendeId INT, UtentiId INT, ShopLogin VARCHAR(20), Importo DECIMAL(15,2), Valuta VARCHAR(3), Stato VARCHAR(12), CodiceAutorizzazione VARCHAR(50), DataAvvio DATETIME DEFAULT CURRENT_TIMESTAMP, DataEsito DATETIME, KEY (DocumentiId));
+INSERT INTO aziende VALUES (1,'www.uno.test','uno.test'),(2,'www.due.test','due.test');
+INSERT INTO pagamentitipo VALUES (47,3);
+INSERT INTO bancasella_impostazioni_azienda (AziendeId,PagamentiTipoId,shopLogin,Attivo) VALUES (1,47,'NEGOZIO',1),(2,47,'NEGOZIO',1);
+INSERT INTO documenti (id,AziendeId,UtentiId,TipoDocumentiId,NDocumento,DataDocumento,PagamentiTipoId,Pagato,StatiId,StatoPagamentoWeb,OrigineOrdine,Ordine_Web)
+ VALUES (1,1,5,4,1,CURDATE(),47,0,1,1,'WEB',1),(2,1,5,4,2,CURDATE(),47,0,1,1,'WEB',1),(3,1,5,4,3,CURDATE(),47,0,1,1,'WEB',1),(4,1,6,4,4,CURDATE(),47,0,1,1,'WEB',1),(5,1,6,4,5,CURDATE(),47,0,1,1,'WEB',1),(6,1,6,4,6,CURDATE(),47,0,1,1,'WEB',1),(7,1,6,4,7,CURDATE(),47,0,1,1,'WEB',1),(8,2,7,4,8,CURDATE(),47,0,1,1,'WEB',1);
+INSERT INTO documentipie (DocumentiId,TotaleDocumento) SELECT id,20+id FROM documenti;
+'@
+    $script:PmPipe = ''
+    try {
+        Start-PrivateMySql -Database 'prova_notifica'
+        $made = Invoke-PrivateSql $seed -Write
+        if ($made -notmatch 'client exit=0') { throw ('schema: ' + $made) }
+        $result = Invoke-Lab $files.module
+        if ($result -notmatch '(?m)^BANCASELLA_CALLBACK_LAB CHECKS=\d+ FAIL=0$') { Write-Host $result; $bad++ }
+        else {
+            foreach ($mu in $labMutants) {
+                if (-not $files.module.Contains($mu.Old)) { Write-Host ('  MUTANT_NOT_APPLICABLE ' + $mu.Id); $bad++; continue }
+                $r = Invoke-Lab ($files.module.Replace($mu.Old, $mu.New))
+                if ($r -match 'COMPILE_ERROR') { Write-Host ('  MUTANT_INVALID ' + $mu.Id + ' ' + $r); $bad++ } elseif ($r -match 'FAIL=0$') { Write-Host ('  MUTANT_SURVIVED ' + $mu.Id); $bad++ }
+            }
+        }
+    } finally { $stop = Stop-PrivateMySql; if ($stop) { Write-Host ('  ' + $stop); $bad++ } }
+    if ($bad -gt 0) { Write-Host 'BANCASELLA_CALLBACK FAIL (MySQL privato)'; exit 1 }
+    $labNote = $result.Trim() + ' su MySQL privato, LAB non usato'
+} elseif (-not $SkipLab) {
     $labUp = $false
     try { $t = New-Object Net.Sockets.TcpClient; $t.Connect('127.0.0.1', 13317); $labUp = $t.Connected; $t.Close() } catch { $labUp = $false }
     if (-not ((Test-Path -LiteralPath (Join-Path $env:APPDATA 'KeepStore\lab-13317-claude.clixml')) -and (Test-Path -LiteralPath (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe')) -and $labUp)) {

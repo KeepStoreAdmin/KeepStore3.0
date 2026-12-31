@@ -7,7 +7,10 @@
 2. Il negozio deve essere uno di quelli dell'azienda del documento. Non contano `Attivo` ne `PagamentiTipoId`: disattivare la riga dopo un pagamento non fa perdere l'incasso.
 3. Esito OK con codice di autorizzazione: il documento passa a pagato una volta sola (solo da `Pagato = 0`) e nasce una riga in `bancasella_ordini_pagati` per coppia documento e codice. Se il documento era gia pagato la riga viene aggiunta lo stesso e il registro avvisa: e la prova per un rimborso.
 4. Esito KO: stato «fallito» solo se il documento non e pagato. Esito in sospeso: nessuna scrittura.
-5. Importo, valuta, numero dell'ordine e metodo diversi dall'atteso: solo un avviso in `bancasella_log` (campo `Log`, testo «avvisi=»).
+5. Valuta, numero dell'ordine e metodo diversi dall'atteso: solo un avviso in `bancasella_log` (campo `Log`, testo «avvisi=»).
+6. Importo diverso dal totale del documento (`SITE-CARD-PAYMENTS-1A`, 31/12/2026): l'incasso si registra, l'ordine non diventa pagato e resta da controllare.
+7. Il negozio riceve un'e-mail per un importo diverso, per un secondo incasso e per un pagamento che non si collega all'ordine; una volta sola per incasso.
+8. Il sito risponde «ricevuto» alla banca solo dopo aver registrato l'esito, o se il rifiuto è definitivo.
 
 ## Controllo periodico consigliato (sola lettura)
 ```sql

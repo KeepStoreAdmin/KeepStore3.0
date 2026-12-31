@@ -100,9 +100,13 @@ Module BancaSellaCallbackLabHarness
             csb.ConnectionTimeout = 8UI
             csb.DefaultCommandTimeout = 60UI
             connectionString = csb.ConnectionString
+            ' MySQL privato e temporaneo (Test-BancaSellaCallback.ps1 -PrivateMySql): stessa prova su dati inventati, il LAB non si tocca.
+            ' Connessioni aperte prima: una named pipe non ne accetta quattro nello stesso istante.
+            Dim privatePipe As String = If(Environment.GetEnvironmentVariable("KS_PRIVATE_PIPE"), "")
+            If privatePipe.Length > 0 Then connectionString = "Server=.;Protocol=pipe;Pipe Name=" & privatePipe & ";User Id=ks_prova;Database=prova_notifica;SslMode=None;Connection Timeout=8;Default Command Timeout=60;Min Pool Size=8"
             Using connection As New MySqlConnection(connectionString)
                 connection.Open()
-                Check(Convert.ToString(Scalar(connection, "SELECT @@server_uuid")) = LabUuid AndAlso IntOf(connection, "SELECT @@port") = 13317 AndAlso
+                If privatePipe.Length = 0 Then Check(Convert.ToString(Scalar(connection, "SELECT @@server_uuid")) = LabUuid AndAlso IntOf(connection, "SELECT @@port") = 13317 AndAlso
                       Convert.ToString(Scalar(connection, "SELECT DATABASE()")) = LabSchema, "guardia: identita del LAB")
                 If failed > 0 Then
                     Console.WriteLine("BANCASELLA_CALLBACK_LAB CHECKS=" & total.ToString() & " FAIL=" & failed.ToString())
@@ -117,9 +121,10 @@ Module BancaSellaCallbackLabHarness
                 Dim docC As Integer = IntOf(connection, String.Format(pick, company1, 1))
                 Dim docD As Integer = IntOf(connection, String.Format(pick, company1, 2))
                 Dim docB As Integer = IntOf(connection, String.Format(pick, company2, 0))
-                Dim docE As Integer = IntOf(connection, String.Format(pick, company1, 3))
-                Dim docF As Integer = IntOf(connection, String.Format(pick, company1, 4))
-                Dim docG As Integer = IntOf(connection, String.Format(pick, company1, 5))
+                ' Il documento del tentativo pagato deve avere un totale: la carta incassa il totale del documento (SITE-CARD-PAYMENTS-1A).
+                Dim docE As Integer = IntOf(connection, String.Format(pick.Replace("ORDER BY", "AND d.id NOT IN (" & docA.ToString() & "," & docC.ToString() & "," & docD.ToString() & ") AND EXISTS (SELECT 1 FROM documentipie p WHERE p.DocumentiId=d.id AND p.TotaleDocumento>0) ORDER BY"), company1, 0))
+                Dim docF As Integer = IntOf(connection, String.Format(pick.Replace("ORDER BY", "AND d.id<>" & docE.ToString() & " ORDER BY"), company1, 3))
+                Dim docG As Integer = IntOf(connection, String.Format(pick.Replace("ORDER BY", "AND d.id<>" & docE.ToString() & " ORDER BY"), company1, 4))
                 Dim missing As Integer = IntOf(connection, "SELECT MAX(id)+100000 FROM documenti")
                 Check(company1 > 0 AndAlso company2 > 0 AndAlso docA > 0 AndAlso docB > 0 AndAlso docC > 0 AndAlso docD > 0 AndAlso docE > 0 AndAlso docF > 0 AndAlso docG > 0 AndAlso
                       IntOf(connection, "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='bancasella_tentativi'") = 1, "dati del LAB: due aziende con negozio, sette documenti non pagati, tabella dei tentativi")
@@ -185,7 +190,8 @@ Module BancaSellaCallbackLabHarness
                                                          SyncLock results
                                                              results.Add(action)
                                                          End SyncLock
-                                                     Catch
+                                                     Catch ex As Exception
+                                                         Console.WriteLine("FAIL conferma insieme alle altre: " & ex.GetType().Name & " " & ex.Message)
                                                          Interlocked.Increment(errors)
                                                      End Try
                                                  End Sub)
@@ -221,11 +227,13 @@ Module BancaSellaCallbackLabHarness
                           BancaSellaCallback.ChooseReturnHost(url2Other, hosts) = "" AndAlso BancaSellaCallback.LoadCompanyHosts(connectionString, missing).Count = 0, "host di ritorno: solo quelli dell'azienda del documento")
 
                     ' ---- BANCASELLA-ATTEMPTS-1A: tentativi legati alla conferma ----
+                    Dim totE As Decimal = Math.Round(Convert.ToDecimal(Scalar(connection, "SELECT TotaleDocumento FROM documentipie WHERE DocumentiId=" & docE.ToString() & " LIMIT 1")), 2, MidpointRounding.AwayFromZero)
+                    Dim textE As String = totE.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
                     Dim uE As Long = IntOf(connection, "SELECT UtentiId FROM documenti WHERE id=" & docE.ToString())
                     Dim uF As Long = IntOf(connection, "SELECT UtentiId FROM documenti WHERE id=" & docF.ToString())
                     Dim started As String = KeepStoreRemotePayment.SellaStartedOutcome
-                    Check(BancaSellaCallback.StartAttempt(connectionString, docE, uE + 1000000, company1, login1, 12.34D, "242") = 0 AndAlso
-                          BancaSellaCallback.StartAttempt(connectionString, docE, uE, company2, login1, 12.34D, "242") = 0, "avvio con cliente o azienda diversi: rifiutato")
+                    Check(BancaSellaCallback.StartAttempt(connectionString, docE, uE + 1000000, company1, login1, totE, "242") = 0 AndAlso
+                          BancaSellaCallback.StartAttempt(connectionString, docE, uE, company2, login1, totE, "242") = 0, "avvio con cliente o azienda diversi: rifiutato")
                     ' quattro avvii insieme: un solo tentativo
                     Dim starts As New List(Of Long)()
                     Dim startErrors As Integer = 0
@@ -235,7 +243,7 @@ Module BancaSellaCallbackLabHarness
                         Dim starter As New Thread(Sub()
                                                       gate2.WaitOne()
                                                       Try
-                                                          Dim id As Long = BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, 12.34D, "242")
+                                                          Dim id As Long = BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, totE, "242")
                                                           SyncLock starts
                                                               starts.Add(id)
                                                           End SyncLock
@@ -269,7 +277,7 @@ Module BancaSellaCallbackLabHarness
                           IntOf(connection, "SELECT COUNT(*) FROM bancasella_tentativi WHERE DocumentiId=" & docE.ToString()) = 1, "quattro avvii insieme: un solo tentativo (concessi=" & granted.ToString() & ", errori=" & startErrors.ToString() & ")")
                     ' il testo cancellato da un salvataggio del gestionale non toglie la guardia: la tiene la tabella
                     Exec(connection, "UPDATE documenti SET UltimoEsitoPagamentoWeb='salvato dal gestionale' WHERE id=" & docE.ToString())
-                    Check(BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, 12.34D, "242") = 0, "tentativo aperto: nuovo avvio rifiutato anche senza testo sul documento")
+                    Check(BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, totE, "242") = 0, "tentativo aperto: nuovo avvio rifiutato anche senza testo sul documento")
                     Exec(connection, "UPDATE documenti SET UltimoEsitoPagamentoWeb='" & started & "' WHERE id=" & docE.ToString())
                     ' rilascio: solo l'id giusto e solo da AVVIATO
                     BancaSellaCallback.ReleaseAttempt(connectionString, tA + 1000000, docE, uE, company1)
@@ -277,20 +285,20 @@ Module BancaSellaCallbackLabHarness
                     BancaSellaCallback.ReleaseAttempt(connectionString, tA, docE, uE, company1)
                     Check(AttemptState(connection, tA) = "RILASCIATO" AndAlso Outcome(connection, docE) = KeepStoreRemotePayment.SellaReleasedOutcome, "rilascio per id: tentativo rilasciato, testo tolto")
                     ' nuovo avvio B; il KO tardivo di A e un KO senza tentativo non toccano il documento
-                    Dim tB As Long = BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, 12.34D, "242")
+                    Dim tB As Long = BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, totE, "242")
                     Check(tB > tA AndAlso AttemptState(connection, tB) = "AVVIATO", "dopo il rilascio un nuovo avvio riesce")
                     BancaSellaCallback.ReleaseAttempt(connectionString, tA, docE, uE, company1)
                     Check(AttemptState(connection, tB) = "AVVIATO" AndAlso Outcome(connection, docE) = started, "rilascio ripetuto di A: B intatto")
-                    Check(Run(login1, FieldsT("KO", docE, "", tA, "12.34")) = BancaSellaCallbackAction.NoChange AndAlso State(connection, docE) = "0/1" AndAlso Outcome(connection, docE) = started AndAlso AttemptState(connection, tA) = "RILASCIATO",
+                    Check(Run(login1, FieldsT("KO", docE, "", tA, textE)) = BancaSellaCallbackAction.NoChange AndAlso State(connection, docE) = "0/1" AndAlso Outcome(connection, docE) = started AndAlso AttemptState(connection, tA) = "RILASCIATO",
                           "KO tardivo del tentativo A con B aperto: documento intatto")
                     Check(Run(login1, Fields("KO", docE, "")) = BancaSellaCallbackAction.NoChange AndAlso State(connection, docE) = "0/1" AndAlso Outcome(connection, docE) = started, "KO di un vecchio avvio con B aperto: documento intatto")
                     ' KO di B: fallito; poi OK di B (altra carta sulla stessa pagina): pagato; poi KO: resta pagato
-                    Check(Run(login1, FieldsT("KO", docE, "", tB, "12.34")) = BancaSellaCallbackAction.MarkFailed AndAlso State(connection, docE) = "0/3" AndAlso AttemptState(connection, tB) = "KO", "KO del tentativo aperto: fallito")
+                    Check(Run(login1, FieldsT("KO", docE, "", tB, textE)) = BancaSellaCallbackAction.MarkFailed AndAlso State(connection, docE) = "0/3" AndAlso AttemptState(connection, tB) = "KO", "KO del tentativo aperto: fallito")
                     Dim c4 As String = CodePrefix & Guid.NewGuid().ToString("N").Substring(0, 12)
-                    Check(Run(login1, FieldsT("OK", docE, c4, tB, "12.34")) = BancaSellaCallbackAction.MarkPaid AndAlso State(connection, docE) = "1/2" AndAlso Rows(connection, docE) = 1 AndAlso AttemptState(connection, tB) = "OK" AndAlso
+                    Check(Run(login1, FieldsT("OK", docE, c4, tB, textE)) = BancaSellaCallbackAction.MarkPaid AndAlso State(connection, docE) = "1/2" AndAlso Rows(connection, docE) = 1 AndAlso AttemptState(connection, tB) = "OK" AndAlso
                           Convert.ToString(Scalar(connection, "SELECT CodiceAutorizzazione FROM bancasella_tentativi WHERE id=" & tB.ToString())) = c4, "OK dopo KO dello stesso tentativo, importo uguale: pagato")
-                    Check(Run(login1, FieldsT("KO", docE, "", tB, "12.34")) = BancaSellaCallbackAction.NoChange AndAlso State(connection, docE) = "1/2" AndAlso AttemptState(connection, tB) = "OK", "KO dopo OK: tentativo e documento intatti")
-                    Check(BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, 12.34D, "242") = 0, "avvio su documento pagato: rifiutato")
+                    Check(Run(login1, FieldsT("KO", docE, "", tB, textE)) = BancaSellaCallbackAction.NoChange AndAlso State(connection, docE) = "1/2" AndAlso AttemptState(connection, tB) = "OK", "KO dopo OK: tentativo e documento intatti")
+                    Check(BancaSellaCallback.StartAttempt(connectionString, docE, uE, company1, login1, totE, "242") = 0, "avvio su documento pagato: rifiutato")
                     ' importo diverso da quello inviato: incasso registrato, documento da verificare, mai pagato
                     Dim tC As Long = BancaSellaCallback.StartAttempt(connectionString, docF, uF, company1, login1, 10D, "242")
                     Dim c5 As String = CodePrefix & Guid.NewGuid().ToString("N").Substring(0, 12)

@@ -12,8 +12,9 @@ Imports MySql.Data.MySqlClient
 ' - Il negozio che parla deve essere configurato, e deve essere un negozio dell'azienda del documento: altrimenti nessuna scrittura.
 ' - Un pagamento riuscito segna "pagato" una volta sola; un esito negativo non torna mai indietro su un documento pagato; un esito non definitivo non scrive.
 ' - Ogni incasso autentico lascia la sua riga (documento, codice di autorizzazione), anche su un documento gia pagato: serve per un eventuale rimborso.
-' - Importo, valuta, numero dell'ordine e metodo diversi dall'atteso sono solo AVVISI: un falso rifiuto lascerebbe non pagato un ordine pagato davvero
-'   (il gestionale modifica i documenti dopo il pagamento).
+' - Valuta, numero dell'ordine e metodo diversi dall'atteso sono solo AVVISI: un falso rifiuto lascerebbe non pagato un ordine pagato davvero.
+' - SITE-CARD-PAYMENTS-1A (decisione PO 31/12/2026): un importo diverso dal totale del documento registra l'incasso ma non segna pagato: il documento
+'   resta da verificare e il negozio riceve un avviso. L'avviso parte anche per un secondo incasso e per un pagamento riuscito che non si collega all'ordine.
 ' - BANCASELLA-ATTEMPTS-1A: ogni avvio e una riga di bancasella_tentativi e la banca riceve il suo numero (terza parte di customInfo). Con il tentativo:
 '   un OK con importo e valuta del tentativo segna pagato, altrimenti l'incasso si registra e il documento resta da verificare (mai pagato); un KO vale
 '   solo da AVVIATO e solo per il tentativo piu recente senza altri avvii aperti; OK e finale. Gli avvii precedenti ai tentativi seguono la regola di prima,
@@ -71,6 +72,9 @@ Public NotInheritable Class BancaSellaCallbackDecision
     Public Property Action As BancaSellaCallbackAction = BancaSellaCallbackAction.Rejected
     Public Property Reason As String = String.Empty
     Public Property DocumentId As Integer
+    ' SITE-CARD-PAYMENTS-1A: riga di incasso scritta adesso (una notifica ripetuta la trova gia) e azienda a cui mandare l'eventuale avviso.
+    Public Property NewCharge As Boolean
+    Public Property NoticeCompanyId As Integer
     Public ReadOnly Warnings As New List(Of String)()
 End Class
 
@@ -214,8 +218,9 @@ Public NotInheritable Class BancaSellaCallback
         Dim currency As String = If(fields.Currency, String.Empty).Trim()
         If currency.Length > 0 AndAlso Not String.Equals(currency, CurrencyEuro, StringComparison.Ordinal) Then decision.Warnings.Add("valuta diversa da euro")
         Dim amount As Decimal
-        If Decimal.TryParse(If(fields.Amount, String.Empty).Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, amount) AndAlso
-           amount <> Math.Round(facts.TotalDocument, 2, MidpointRounding.AwayFromZero) Then decision.Warnings.Add("importo diverso dal totale del documento")
+        Dim amountDiffers As Boolean = Decimal.TryParse(If(fields.Amount, String.Empty).Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, amount) AndAlso
+           amount <> Math.Round(facts.TotalDocument, 2, MidpointRounding.AwayFromZero)
+        If amountDiffers Then decision.Warnings.Add("importo diverso dal totale del documento")
 
         Select Case If(fields.TransactionResult, String.Empty).Trim().ToUpperInvariant()
             Case "OK"
@@ -223,11 +228,14 @@ Public NotInheritable Class BancaSellaCallback
                     decision.Action = BancaSellaCallbackAction.NoChange
                     decision.Reason = "esito OK senza codice di autorizzazione"
                 ElseIf facts.Pagato = 0 Then
-                    If facts.AttemptRef = 0 OrElse AttemptMatches(fields, facts) Then
-                        decision.Action = BancaSellaCallbackAction.MarkPaid
-                    Else
+                    If facts.AttemptRef <> 0 AndAlso Not AttemptMatches(fields, facts) Then
                         decision.Action = BancaSellaCallbackAction.RecordForReview
                         decision.Reason = "incasso diverso dal tentativo o tentativo non riconosciuto"
+                    ElseIf amountDiffers Then
+                        decision.Action = BancaSellaCallbackAction.RecordForReview
+                        decision.Reason = "importo diverso dal totale dell'ordine"
+                    Else
+                        decision.Action = BancaSellaCallbackAction.MarkPaid
                     End If
                 Else
                     decision.Action = BancaSellaCallbackAction.RecordOnlyAlreadyPaid
@@ -266,6 +274,46 @@ Public NotInheritable Class BancaSellaCallback
                 decision.Reason = "esito non definitivo"
         End Select
         Return decision
+    End Function
+
+    ' La banca ha risposto con i dati di un pagamento. Una risposta di solo errore (servizio, decifratura) non li contiene: la notifica va ripetuta.
+    Public Shared Function HasPaymentData(ByVal fields As BancaSellaDecrypted) As Boolean
+        If fields Is Nothing OrElse String.IsNullOrWhiteSpace(fields.TransactionResult) Then Return False
+        Return Not String.IsNullOrWhiteSpace(fields.ShopTransactionId) OrElse Not String.IsNullOrWhiteSpace(fields.CustomInfo)
+    End Function
+
+    ' Testo dell'avviso al negozio; stringa vuota = nessun avviso. Solo pagamenti riusciti: un incasso ripetuto (stesso codice) non avvisa due volte.
+    ' Coupon e riferimenti non del sito hanno DocumentId = 0 e non avvisano.
+    Public Shared Function ShopNotice(ByVal decision As BancaSellaCallbackDecision, ByVal fields As BancaSellaDecrypted) As String
+        If decision Is Nothing OrElse fields Is Nothing OrElse decision.DocumentId <= 0 Then Return String.Empty
+        If Not String.Equals(If(fields.TransactionResult, String.Empty).Trim(), "OK", StringComparison.OrdinalIgnoreCase) Then Return String.Empty
+        Select Case decision.Action
+            Case BancaSellaCallbackAction.RecordForReview
+                If decision.NewCharge Then Return "La banca ha incassato un importo che non corrisponde all'ordine. L'ordine non risulta pagato: controllalo prima di spedire."
+            Case BancaSellaCallbackAction.RecordOnlyAlreadyPaid
+                If decision.NewCharge Then Return "La banca ha confermato un incasso su un ordine che risultava gia pagato: controlla se va rimborsato."
+            Case BancaSellaCallbackAction.Rejected, BancaSellaCallbackAction.NoChange
+                Return "La banca ha confermato un pagamento che il sito non ha potuto collegare all'ordine: controlla l'ordine e il pannello della banca."
+        End Select
+        Return String.Empty
+    End Function
+
+    ' Un pagamento non collegato all'ordine non lascia una riga d'incasso: l'avviso gia partito si riconosce dal registro, per azienda e operazione della banca.
+    Public Shared Function UnlinkedNoticeKey(ByVal decision As BancaSellaCallbackDecision, ByVal fields As BancaSellaDecrypted) As String
+        If decision.Action <> BancaSellaCallbackAction.Rejected AndAlso decision.Action <> BancaSellaCallbackAction.NoChange Then Return String.Empty
+        Return "BancaSella avviso al negozio inviato: azienda=" & decision.NoticeCompanyId.ToString(CultureInfo.InvariantCulture) &
+            " documento=" & decision.DocumentId.ToString(CultureInfo.InvariantCulture) & " operazione=" & SanitizeOutcome(fields.BankTransactionId)
+    End Function
+
+    Public Shared Function NoticeAlreadySent(ByVal connectionString As String, ByVal key As String) As Boolean
+        If String.IsNullOrEmpty(key) Then Return False
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            Using command As New MySqlCommand("SELECT EXISTS(SELECT 1 FROM bancasella_log WHERE Log=?chiave)", connection)
+                command.Parameters.Add("?chiave", MySqlDbType.VarChar, 1000).Value = key
+                Return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture) <> 0
+            End Using
+        End Using
     End Function
 
     Public Shared Function SanitizeOutcome(ByVal value As String) As String
@@ -334,15 +382,28 @@ Public NotInheritable Class BancaSellaCallback
 
     ' Prima di chiamare il servizio della banca: il negozio ricevuto deve essere uno di quelli configurati. Ogni errore = False.
     Public Shared Function IsKnownLogin(ByVal connectionString As String, ByVal login As String) As Boolean
-        If String.IsNullOrWhiteSpace(connectionString) OrElse String.IsNullOrWhiteSpace(login) Then Return False
         Try
-            Using connection As New MySqlConnection(connectionString)
-                connection.Open()
-                Return ContainsLogin(LoadLogins(connection, Nothing, 0), login)
-            End Using
+            Return LoginIsConfigured(connectionString, login)
         Catch
             Return False
         End Try
+    End Function
+
+    ' Come IsKnownLogin, ma un errore di lettura esce a chi chiama: per la notifica "non lo so" non e "negozio sconosciuto".
+    Public Shared Function LoginIsConfigured(ByVal connectionString As String, ByVal login As String) As Boolean
+        If String.IsNullOrWhiteSpace(connectionString) OrElse String.IsNullOrWhiteSpace(login) Then Return False
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            Return ContainsLogin(LoadLogins(connection, Nothing, 0), login)
+        End Using
+    End Function
+
+    ' Azienda del negozio che ha incassato, solo se e una sola: serve all'avviso quando il documento non si riconosce.
+    Private Shared Function CompanyOfLogin(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal login As String) As Integer
+        Using command As New MySqlCommand("SELECT CASE WHEN COUNT(DISTINCT AziendeId)=1 THEN MAX(AziendeId) ELSE 0 END FROM bancasella_impostazioni_azienda WHERE UPPER(TRIM(shopLogin))=UPPER(?negozio)", connection, transaction)
+            command.Parameters.Add("?negozio", MySqlDbType.VarChar, 50).Value = If(login, String.Empty).Trim()
+            Return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture)
+        End Using
     End Function
 
     ' Blocca la riga del documento per chiave primaria e ne legge i fatti. I dati di contorno (metodo, totale) servono solo agli avvisi.
@@ -395,6 +456,7 @@ Public NotInheritable Class BancaSellaCallback
                 If facts.Exists Then LoadAttemptFacts(connection, transaction, facts, receivedLogin)
                 Dim decision As BancaSellaCallbackDecision = Decide(known, ofCompany, fields, facts)
                 decision.DocumentId = documentId
+                decision.NoticeCompanyId = If(ofCompany, facts.AziendeId, CompanyOfLogin(connection, transaction, receivedLogin))
                 Select Case decision.Action
                     Case BancaSellaCallbackAction.MarkPaid
                         RecordPayment(connection, transaction, documentId, fields)
@@ -403,10 +465,10 @@ Public NotInheritable Class BancaSellaCallback
                         End If
                         CloseAttempt(connection, transaction, facts, True, fields.AuthorizationCode)
                     Case BancaSellaCallbackAction.RecordOnlyAlreadyPaid
-                        RecordPayment(connection, transaction, documentId, fields)
+                        decision.NewCharge = RecordPayment(connection, transaction, documentId, fields)
                         CloseAttempt(connection, transaction, facts, True, fields.AuthorizationCode)
                     Case BancaSellaCallbackAction.RecordForReview
-                        RecordPayment(connection, transaction, documentId, fields)
+                        decision.NewCharge = RecordPayment(connection, transaction, documentId, fields)
                         UpdateDocument(connection, transaction, facts, "StatoPagamentoWeb=1", ReviewOutcome)
                         CloseAttempt(connection, transaction, facts, True, fields.AuthorizationCode)
                     Case BancaSellaCallbackAction.MarkFailed
@@ -429,8 +491,8 @@ Public NotInheritable Class BancaSellaCallback
         End Using
     End Function
 
-    ' Una riga per coppia (documento, codice di autorizzazione): la stessa conferma ripetuta non raddoppia, un incasso diverso si aggiunge.
-    Private Shared Sub RecordPayment(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal documentId As Integer, ByVal fields As BancaSellaDecrypted)
+    ' Una riga per coppia (documento, codice di autorizzazione): la stessa conferma ripetuta non raddoppia, un incasso diverso si aggiunge. True = riga nuova.
+    Private Shared Function RecordPayment(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal documentId As Integer, ByVal fields As BancaSellaDecrypted) As Boolean
         Dim code As String = If(fields.AuthorizationCode, String.Empty).Trim()
         If code.Length > 50 Then code = code.Substring(0, 50)
         Dim number As String = If(fields.ShopTransactionId, String.Empty).Trim()
@@ -438,7 +500,7 @@ Public NotInheritable Class BancaSellaCallback
         Using check As New MySqlCommand("SELECT COUNT(*) FROM bancasella_ordini_pagati WHERE DocumentiId=?id AND codiceAutorizzazione=?codice", connection, transaction)
             check.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
             check.Parameters.Add("?codice", MySqlDbType.VarChar, 50).Value = code
-            If Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L Then Return
+            If Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L Then Return False
         End Using
         Using insert As New MySqlCommand("INSERT INTO bancasella_ordini_pagati (DocumentiId,numeroDocumento,codiceAutorizzazione) VALUES (?id,?numero,?codice)", connection, transaction)
             insert.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
@@ -446,7 +508,8 @@ Public NotInheritable Class BancaSellaCallback
             insert.Parameters.Add("?codice", MySqlDbType.VarChar, 50).Value = code
             insert.ExecuteNonQuery()
         End Using
-    End Sub
+        Return True
+    End Function
 
     ' Lo stato cambia solo su un documento della stessa azienda ancora in attesa (Pagato = 0): mai un passo indietro.
     Private Shared Function UpdateDocument(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal facts As BancaSellaDocumentFacts,
