@@ -1,5 +1,17 @@
 # KeepStore Masterplan Operativo
 
+## SITE-ACCESS-FIXES-1A — 31/12/2026 — SOURCE + DATABASE (storico accessi senza righe doppie, script piu sicuri)
+
+**Esito: A (SOURCE). Livello L. PR PR_DA_SCRIVERE.** Dopo l'audit prima del rilascio e il si del PO: lo storico scrive una riga sola per richiesta e per evento; lo script dello storico ha un quinto indice (negozio e data); il ritorno indietro dei due script parte da un valore sconosciuto e si ferma se il conteggio non riesce. Script mai eseguiti su `taikun`: aggiornati sul posto.
+
+**Fatti e causa.** `login.aspx` 290 e `login.aspx.vb` 151 collegano due volte il tasto: il secondo giro arriva fino alla scrittura dello storico (letto riga per riga dal revisore, non misurato sul sito). Sei soli chiamanti della classe, nessuno ripete la stessa chiave, nessuno dentro una transazione.
+
+**Revisioni.** ChatGPT (gpt-6.3-astra, xhigh): accolti azzeramento delle variabili, regola dei gestionali chiusi, prova senza pausa; scartati «deduplica generalizzata» e «transazione esterna» con le prove, rimandati a ChatGPT che ha accettato lo scarto. Claude (Opus 5.5, xhigh): accolti controllo dell'ordine delle colonne, `@ks_righe` azzerata, costruzione delle prove, controllo anticipato; rimandata a un task a parte la guardia d'ingresso nel tasto «Accedi». Esecutore Opus 5.6. Gate di certezza: PASS.
+
+**Prove.** `Tools/Test-AccessHistory.ps1` (D9-D12, B12, B13, mutazioni M6-M8) e `Tools/Test-SignupNotices.ps1` (S10): rossi prima, verdi dopo, su MySQL privato; rimesso `= 0` nei due rollback: visto.
+
+**Limiti e residuo (NON AVVIATO).** `SITE-LOGIN-SINGLE-RUN-1A`: il tasto «Accedi» esegue ancora due volte il suo codice, da correggere e provare sul sito LAB; riga doppia non misurata sul sito; allineatore non provato sul quinto indice. CONSEGNA SERVER SOSPESA.
+
 ## GESTIONALE-OFFERTE-SALVA-1A — 30/12/2026 — GESTIONALE (la modifica di un'offerta toglie le righe vecchie)
 
 - **Esito A nel sorgente. Livello L; [#1199](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1199);** `KeepStoreRepo` `master` `93d90c9`, solo `frmOfferta2.vb`, **non rilasciato**, nessuno script. Esecutore Opus 5.6.

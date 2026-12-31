@@ -118,6 +118,16 @@ try {
         $null = Invoke-PrivateSql "UPDATE aziende_ecommerce SET AvvisoIscrizione = 2, AvvisoIscrizioneEmail = 'vendite@alfa.example.it' WHERE AziendeId = 1;" -Write
         Invoke-Database 'nuovo'
         Check ((Invoke-Script 'rollback') -match 'KEEPSTORE_STOP_SCELTE_PRESENTI') 'S8 rollback fermo con le scelte'
+        # S10: il conteggio delle scelte fallisce e il client prosegue dopo l'errore (come SQLyog senza «Halt on error»): le colonne e le scelte restano.
+        $broken = ([regex]::Match($doc, '(?s)## 20261228_SITE_SIGNUP_NOTICES_1A_rollback\.sql\n\n```sql\n(.*?)```').Groups[1].Value).Replace("@ks_account_atteso = 'ks_taikun'", "@ks_account_atteso = 'ks_prova'")
+        Check ([regex]::Matches($broken, 'FROM aziende_ecommerce WHERE AvvisoIscrizione <> 0').Count -eq 1) 'S10 punto del conteggio trovato'
+        $forced = New-PrivateSqlClient; $forced.Arguments = $forced.Arguments.Replace(' --batch ', ' --batch --force ')
+        $fp = [Diagnostics.Process]::Start($forced); $fo = $fp.StandardOutput.ReadToEndAsync(); $fe = $fp.StandardError.ReadToEndAsync()
+        $fb = (New-Object Text.UTF8Encoding($false)).GetBytes($broken.Replace('FROM aziende_ecommerce WHERE AvvisoIscrizione <> 0', 'FROM aziende_ecommerce_manca WHERE AvvisoIscrizione <> 0'))
+        $fp.StandardInput.BaseStream.Write($fb, 0, $fb.Length); $fp.StandardInput.Close(); $null = $fp.WaitForExit(120000); $forcedText = $fo.Result + "`n" + $fe.Result; $fp.Dispose()
+        Check ($forcedText -match 'aziende_ecommerce_manca' -and $forcedText -match 'AVVISI_ROLLBACK') 'S10 conteggio fallito e script proseguito fino in fondo'
+        Check ($forcedText -match 'KEEPSTORE_STOP_SCELTE_PRESENTI') 'S10 conteggio fallito: lo script si ferma da solo'
+        Check ((Invoke-PrivateSql "SELECT CONCAT('colonne=', (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce' AND COLUMN_NAME LIKE 'Avviso%'), ' scelta=', (SELECT AvvisoIscrizione FROM aziende_ecommerce WHERE AziendeId = 1));") -match 'colonne=3 scelta=2') 'S10 colonne e scelte intatte'
         $null = Invoke-PrivateSql "UPDATE aziende_ecommerce SET AvvisoIscrizione = 0, AvvisoIscrizioneEmail = NULL;" -Write
         Check ((Invoke-Script 'rollback') -match 'AVVISI_ROLLBACK_OK' -and (Invoke-Script 'rollback') -match 'AVVISI_ROLLBACK_OK') 'S9 rollback'
     } finally { $end = Stop-PrivateMySql; if ($end -ne '') { Write-Warning ('MySQL privato: ' + $end) } }

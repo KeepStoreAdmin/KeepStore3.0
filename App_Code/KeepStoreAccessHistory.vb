@@ -35,6 +35,8 @@ Public NotInheritable Class KeepStoreAccessHistory
     Public Shared Sub Record(ByVal context As HttpContext, ByVal eventName As String, ByVal companyId As Integer, ByVal loginId As Integer, ByVal utentiId As Integer)
         Try
             If IsPaused() Then Return
+            ' Stessa riga gia scritta in questa richiesta: non si apre nemmeno la connessione.
+            If context IsNot Nothing AndAlso AlreadyWritten(context, BuildRequestKey(eventName, companyId, loginId, 0)) Then Return
             Dim settings As ConnectionStringSettings = ConfigurationManager.ConnectionStrings("EntropicConnectionString")
             If settings Is Nothing Then Return
             Using connection As New MySqlConnection(settings.ConnectionString)
@@ -51,11 +53,25 @@ Public NotInheritable Class KeepStoreAccessHistory
                                     ByVal loginId As Integer, ByVal utentiId As Integer, ByVal documentId As Integer) As Boolean
         Try
             If IsPaused() OrElse context Is Nothing OrElse companyId <= 0 Then Return False
-            Return Insert(connection, eventName, companyId, loginId, utentiId, documentId, context.Request.UserHostAddress, context.Request.ServerVariables("REMOTE_PORT"))
+            ' SITE-ACCESS-FIXES-1A: una riga sola per richiesta e per evento (la pagina di accesso esegue il suo gestore due volte per clic).
+            Dim requestKey As String = BuildRequestKey(eventName, companyId, loginId, documentId)
+            If AlreadyWritten(context, requestKey) Then Return True
+            Dim written As Boolean = Insert(connection, eventName, companyId, loginId, utentiId, documentId, context.Request.UserHostAddress, context.Request.ServerVariables("REMOTE_PORT"))
+            ' Il segno si mette solo a riga scritta: dopo un errore il tentativo successivo riprova.
+            If written Then context.Items(requestKey) = True
+            Return written
         Catch ex As Exception
             Report(ex, context)
             Return False
         End Try
+    End Function
+
+    Private Shared Function BuildRequestKey(ByVal eventName As String, ByVal companyId As Integer, ByVal loginId As Integer, ByVal documentId As Integer) As String
+        Return "KeepStore:AccessHistory:" & eventName & "|" & companyId.ToString(CultureInfo.InvariantCulture) & "|" & loginId.ToString(CultureInfo.InvariantCulture) & "|" & documentId.ToString(CultureInfo.InvariantCulture)
+    End Function
+
+    Private Shared Function AlreadyWritten(ByVal context As HttpContext, ByVal requestKey As String) As Boolean
+        Return context.Items(requestKey) IsNot Nothing
     End Function
 
     Public Shared Function Insert(ByVal connection As MySqlConnection, ByVal eventName As String, ByVal companyId As Integer, ByVal loginId As Integer,

@@ -103,6 +103,21 @@ Module Harness
             KeepStoreAccessHistory.Record(context, KeepStoreAccessHistory.EventRegistration, 1, 2, 3)
             Say("D7 due righe nuove scritte dal percorso vero, le vecchie restano tutte", One(c, "SELECT COUNT(*) FROM `log`") = (before + 2).ToString() AndAlso One(c, "SELECT COUNT(*) FROM `log` WHERE DataOra < NOW() - INTERVAL 39 MONTH") = "50")
             Say("D8 storico di un accesso senza scheda cliente: usa il suo indice", One(c, "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'log' AND INDEX_NAME = 'IX_log_LoginId_DataOra' AND ((SEQ_IN_INDEX = 1 AND COLUMN_NAME = 'LoginId') OR (SEQ_IN_INDEX = 2 AND COLUMN_NAME = 'DataOra'))") = "2")
+            Dim rows As Integer = Integer.Parse(One(c, "SELECT COUNT(*) FROM `log`"))
+            KeepStoreAccessHistory.Record(context, KeepStoreAccessHistory.EventSignIn, 1, 2, 3)
+            Say("D9 stessa richiesta, stesso evento: una riga sola e chi chiama riceve si", KeepStoreAccessHistory.RecordOn(c, context, KeepStoreAccessHistory.EventOrder, 1, 2, 3, 4) AndAlso One(c, "SELECT COUNT(*) FROM `log`") = rows.ToString())
+            Dim other As New HttpContext(New FakeWorker())
+            KeepStoreAccessHistory.Record(other, KeepStoreAccessHistory.EventSignIn, 1, 2, 3)
+            KeepStoreAccessHistory.RecordOn(c, context, KeepStoreAccessHistory.EventOrder, 1, 2, 3, 5)
+            KeepStoreAccessHistory.RecordOn(c, context, KeepStoreAccessHistory.EventQuote, 1, 2, 3, 4)
+            KeepStoreAccessHistory.RecordOn(c, context, KeepStoreAccessHistory.EventOrder, 1, 9, 3, 4)
+            KeepStoreAccessHistory.RecordOn(c, context, KeepStoreAccessHistory.EventOrder, 7, 2, 3, 4)
+            Say("D10 richiesta nuova, documento, evento, accesso o negozio diverso: riga nuova", One(c, "SELECT COUNT(*) FROM `log`") = (rows + 5).ToString())
+            Dim retry As New HttpContext(New FakeWorker())
+            Using closed As New MySqlConnection(args(1))
+                Say("D11 scrittura non riuscita: nessun segno, la seconda riprova e scrive", Not KeepStoreAccessHistory.RecordOn(closed, retry, KeepStoreAccessHistory.EventSignIn, 1, 2, 3, 0) AndAlso KeepStoreAccessHistory.RecordOn(c, retry, KeepStoreAccessHistory.EventSignIn, 1, 2, 3, 0) AndAlso One(c, "SELECT COUNT(*) FROM `log`") = (rows + 6).ToString())
+            End Using
+            Say("D12 ultimi accessi di un negozio: usa il suo indice", One(c, "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'log' AND INDEX_NAME = 'IX_log_AziendeId_DataOra' AND ((SEQ_IN_INDEX = 1 AND COLUMN_NAME = 'AziendeId') OR (SEQ_IN_INDEX = 2 AND COLUMN_NAME = 'DataOra'))") = "2")
         End Using
     End Sub
 End Module
@@ -156,6 +171,15 @@ try {
     $new = @(Test-Harness (Invoke-Harness $class 'nuovo'))
     Check ($new.Count -eq 0) ('B9 classe vera ' + ($new -join ' '))
     Check ((Invoke-Script 'rollback') -match 'KEEPSTORE_STOP_STORICO_PRESENTE') 'B10 rollback fermo con lo storico'
+    # B13: valore rimasto da una corsa precedente nella stessa finestra, conteggio fallito e client che prosegue: lo storico resta.
+    $broken = (Get-Script 'rollback').Replace("@ks_account_atteso = 'ks_taikun'", "@ks_account_atteso = 'ks_prova'")
+    Check ([regex]::Matches($broken, [regex]::Escape('(SELECT COUNT(*) FROM `log`)')).Count -eq 1) 'B13 punto del conteggio trovato'
+    $forced = New-PrivateSqlClient; $forced.Arguments = $forced.Arguments.Replace(' --batch ', ' --batch --force ')
+    $fp = [Diagnostics.Process]::Start($forced); $fo = $fp.StandardOutput.ReadToEndAsync(); $fe = $fp.StandardError.ReadToEndAsync()
+    $fb = (New-Object Text.UTF8Encoding($false)).GetBytes("SET @ks_righe = 0;`n" + $broken.Replace('(SELECT COUNT(*) FROM `log`)', '(SELECT COUNT(*) FROM `log_manca`)'))
+    $fp.StandardInput.BaseStream.Write($fb, 0, $fb.Length); $fp.StandardInput.Close(); $null = $fp.WaitForExit(120000); $forcedText = $fo.Result + "`n" + $fe.Result; $fp.Dispose()
+    Check ($forcedText -match 'log_manca' -and $forcedText -match 'KEEPSTORE_STOP_STORICO_PRESENTE') 'B13 conteggio fallito: lo script si ferma da solo'
+    Check ((Invoke-PrivateSql "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_NAME = 'log' AND TABLE_SCHEMA = 'taikun' AND COLUMN_NAME = 'UtentiId';") -match '\n1\s*$') 'B13 colonne intatte'
 
     # ------------------------------------------------------------ (C)
     if (-not $SkipMutants) {
@@ -170,7 +194,10 @@ try {
         $classMutants = @(
             @{ Id = 'M3_TORNA_A_CANCELLARE'; Old = '                RecordOn(connection, context, eventName, companyId, loginId, utentiId, 0)'; New = "                RecordOn(connection, context, eventName, companyId, loginId, utentiId, 0)`n                Using d As New MySqlCommand(""DELETE FROM ``log`` WHERE DataOra < NOW() - INTERVAL 12 MONTH"", connection)`n                    d.ExecuteNonQuery()`n                End Using" },
             @{ Id = 'M4_INDIRIZZO_CORTO'; Old = 'Private Const IpCapacity As Integer = 45'; New = 'Private Const IpCapacity As Integer = 15' },
-            @{ Id = 'M5_PORTA_LIBERA'; Old = ' OrElse port > 65535'; New = '' })
+            @{ Id = 'M5_PORTA_LIBERA'; Old = ' OrElse port > 65535'; New = '' },
+            @{ Id = 'M6_SENZA_GUARDIA'; Old = 'If AlreadyWritten(context, requestKey) Then Return True'; New = '' },
+            @{ Id = 'M7_CHIAVE_SENZA_DOCUMENTO'; Old = ' & "|" & documentId.ToString(CultureInfo.InvariantCulture)'; New = '' },
+            @{ Id = 'M8_SEGNO_PRIMA_DI_SCRIVERE'; Old = '            Dim written As Boolean = Insert('; New = "            context.Items(requestKey) = True`n            Dim written As Boolean = Insert(" })
         foreach ($m in $classMutants) {
             if (-not $class.Contains($m.Old)) { Check $false ($m.Id + ' ancora assente'); continue }
             $null = Invoke-PrivateSql 'TRUNCATE TABLE `log`;' -Write
@@ -180,6 +207,7 @@ try {
     }
     $null = Invoke-PrivateSql 'TRUNCATE TABLE `log`;' -Write
     Check ((Invoke-Script 'rollback') -match 'ACCESSI_ROLLBACK_OK') 'B11 rollback a tabella vuota'
+    Check ((Invoke-PrivateSql "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = 'taikun' AND TABLE_NAME = 'log' AND INDEX_NAME <> 'PRIMARY';") -match '\n0\s*$') 'B12 rollback: nessun indice rimasto'
 } catch { Check $false ('errore del test: ' + $_.Exception.Message) }
 finally { $end = Stop-PrivateMySql; Check ($end -eq '') ('MySQL privato chiuso ' + $end) }
 if ($fails.Count -gt 0) { Write-Host ('ACCESS_HISTORY FAIL=' + $fails.Count); exit 1 }

@@ -14,7 +14,7 @@ Tre colonne nella tabella `aziende_ecommerce`, una riga per negozio. Nessuna tab
 
 **Copia nascosta.** Con `AvvisoIscrizione` = 0 il negozio continua a ricevere, com'e oggi, la copia nascosta della conferma che va al cliente. Quando l'avviso parte, quella copia non serve e non parte.
 
-**Ritorno indietro.** Basta rimettere le scelte a 0. Il rollback toglie le colonne solo se nessun negozio ha fatto una scelta.
+**Ritorno indietro.** Basta rimettere le scelte a 0. Il rollback toglie le colonne solo se nessun negozio ha fatto una scelta. Si esegue solo dopo aver rimesso il sito e il gestionale di prima e con i gestionali chiusi: una scelta salvata fra il conteggio e la cancellazione delle colonne andrebbe persa. Se il conteggio non riesce, lo script si ferma.
 
 Prova: `Tools/Test-SignupNotices.ps1` (MySQL privato e temporaneo, mai il LAB condiviso).
 
@@ -90,7 +90,7 @@ PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
 DEALLOCATE PREPARE ks_st;
 SET SESSION lock_wait_timeout = 10;
-SET @ks_scelte = 0;
+SET @ks_scelte = NULL;
 SET @ks_s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'aziende_ecommerce' AND ((COLUMN_NAME = 'AvvisoIscrizione' AND DATA_TYPE = 'tinyint' AND IS_NULLABLE = 'NO') OR (COLUMN_NAME = 'AvvisoIscrizioneEmail' AND DATA_TYPE = 'varchar' AND CHARACTER_MAXIMUM_LENGTH = 100 AND IS_NULLABLE = 'YES') OR (COLUMN_NAME = 'AvvisoApprovazione' AND DATA_TYPE = 'tinyint' AND IS_NULLABLE = 'NO'))) = 3, 'SELECT COUNT(*) INTO @ks_scelte FROM aziende_ecommerce WHERE AvvisoIscrizione <> 0 OR AvvisoApprovazione <> 0 OR COALESCE(AvvisoIscrizioneEmail, '''') <> ''''', 'SELECT ''NIENTE_DA_CONTARE'' AS Passo');
 PREPARE ks_st FROM @ks_s;
 EXECUTE ks_st;
