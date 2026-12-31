@@ -2,7 +2,7 @@
 
 ## GESTIONALE-LISTA-DOCUMENTI-TRATTO-1B — 31/12/2026 — GESTIONALE (Lista documenti in uscita e in ingresso nel modello Tratto)
 
-- **Esito A nel sorgente. Livello L; [#NUMPR](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/NUMPR);** `KeepStoreRepo` `master` `dae8a3f`, **non rilasciato**, nessuno script. Bozza approvata dal PO il 30/12, grafica e unione il 31/12. Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1218](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1218);** `KeepStoreRepo` `master` `dae8a3f`, **non rilasciato**, nessuno script. Bozza approvata dal PO il 30/12, grafica e unione il 31/12. Esecutore Opus 5.6.
 - **Fatto:** elenco e dettaglio insieme, percorso del documento, filtri accanto al titolo, una sola richiesta al server per elenco e per dettaglio, percentuale nella colonna Iva. Corretti: tracking scritto sul documento sbagliato, e-mail non partite senza avviso, controllo Amazon saltato nel cambio di stato multiplo.
 - **Revisioni:** ChatGPT Astra e Opus 5.5, eseguite; scartato il filtro per azienda nelle liste (il gestionale lavora con le aziende 1 e 2 insieme, perimetro di oggi conservato), rifiuto accettato da ChatGPT.
 - **Prove sul LAB:** lettura 248 su 248 sul commit unito; scrittura 78 su 78 sugli stessi file della schermata, prima del riallineamento a `686836b`, con ripristino identico. La versione di prima e una versione guastata apposta danno rosso.
