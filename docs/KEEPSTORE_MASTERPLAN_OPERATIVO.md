@@ -2,7 +2,7 @@
 
 ## SITE-PAYPAL-FINISH-1A — 31/12/2026 — SITO (PayPal, lavoro 2 di 2)
 
-- **Esito A nel sorgente. Livello L; PR_DA_SCRIVERE;** sette file da pubblicare insieme a quelli della carta (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: «procedi con la soluzione B». Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1220](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1220);** sette file da pubblicare insieme a quelli della carta (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: «procedi con la soluzione B». Esecutore Opus 5.6.
 - **Fatto:** con PayPal prima dell'ordine l'incasso lo conclude il server a fine richiesta, fuori dal blocco del checkout, senza aspettare il ritorno del cliente; un incasso rimasto a metà si riprende alle conferme successive della stessa azienda (da 2 minuti a 24 ore, mai per un ordine annullato). Nel dettaglio ordine c'è «Ricontrolla il pagamento». Chi ha un altro pagamento aperto da meno di 20 minuti, carta o PayPal, viene avvisato una volta prima di aprirne un secondo.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite sul piano unico dei pagamenti. Accolto: nessuna chiamata a PayPal dentro il blocco, protocollo esistente riusato, ripresa limitata all'azienda del sito. Gate di certezza: PASS.
 - **Prove:** `Test-PayPalPayFirst -PrivateMySql`, 165 su 165 con PayPal finto e la struttura vera delle tabelle; nove errori voluti nuovi, tutti scoperti. LAB solo letto.
