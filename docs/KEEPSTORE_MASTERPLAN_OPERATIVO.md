@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-SCHEDA-ARTICOLO-DIFETTI-1A e GESTIONALE-CONTO-VENDITE-DATI-1A — 31/12/2026 — GESTIONALE (Scheda articolo, errori di salvataggio) e DATI
+
+- **Esito A nel sorgente per il programma; script pronto e NON eseguito. Livello L; #PRNUM#;** `KeepStoreRepo` `master` `ca21f73`, solo `frmArticoli2`, **non rilasciato**. Esecutore Opus 5.6.
+- **Fatto:** il conto vendite veniva salvato uguale al conto acquisti; ora è quello scelto. Gli articoli correlati, le visite e la spedizione gratis (anche la data di fine) non si perdono più salvando. Se una foto non arriva sul server il programma lo chiede prima di salvare. Controlli su EAN, costo zero con sconti e dati presi da IceCat.
+- **Dati:** 782 articoli abilitati da riportare al conto predefinito delle vendite (copia del 23/12/2026), con [CONTO_VENDITE_DATI_DB_SCRIPTS](CONTO_VENDITE_DATI_DB_SCRIPTS.md) dopo il rilascio. Le righe dei documenti non si toccano: all'importazione il gestionale rilegge il conto dall'articolo.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolti: numero atteso, impronta dell'elenco, esiti condizionati. Scartata la transazione esplicita: una sola UPDATE è già tutta o niente.
+- **Prove:** maschera vera, 21 casi su 21 (2 su 19 prima), 8 su 8 dopo il riallineamento; script 13 su 13.
+- **Limiti:** FTP e IceCat veri, SQLyog e `taikun` non provati.
+
 ## GESTIONALE-RESI-TRATTO-1A — 31/12/2026 — GESTIONALE (Resi nel modello Tratto, passo 1 di 4)
 
 - **Esito A nel sorgente. Livello L; [#1204](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1204);** `KeepStoreRepo` `master` `72f7be0`, **non rilasciato**, nessuno script. Unione voluta dal PO dopo le immagini vere. Esecutore Opus 5.6.
