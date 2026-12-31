@@ -11,6 +11,7 @@
 **Prove.** `Tools/Test-LoginSessionRenew.ps1` sul sito LAB: R18, R19, R22, R23, R25 rossi prima e verdi dopo, 14 mutazioni uccise (M02 ora riconosce CRLF, tolto dai fallimenti noti; limite di tempo per le mutazioni). `Tools/Test-LoginSingleRun.ps1` sui sorgenti.
 
 **Limiti.** Solo sito LAB; nessuna prova con browser vero e tasto Invio; `LoginUltimoAccesso` in sessione ora vale l'accesso precedente (non mostrato). Non pubblicato.
+
 ## GESTIONALE-LISTA-DOCUMENTI-TRATTO-1B — 31/12/2026 — GESTIONALE (Lista documenti in uscita e in ingresso nel modello Tratto)
 
 - **Esito A nel sorgente. Livello L; [#1218](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1218);** `KeepStoreRepo` `master` `dae8a3f`, **non rilasciato**, nessuno script. Bozza approvata dal PO il 30/12, grafica e unione il 31/12. Esecutore Opus 5.6.
