@@ -2,7 +2,7 @@
 
 ## SITE-ACCESS-FIXES-1A — 31/12/2026 — SOURCE + DATABASE (storico accessi senza righe doppie, script piu sicuri)
 
-**Esito: A (SOURCE). Livello L. PR PR_DA_SCRIVERE.** Dopo l'audit prima del rilascio e il si del PO: lo storico scrive una riga sola per richiesta e per evento; lo script dello storico ha un quinto indice (negozio e data); il ritorno indietro dei due script parte da un valore sconosciuto e si ferma se il conteggio non riesce. Script mai eseguiti su `taikun`: aggiornati sul posto.
+**Esito: A (SOURCE). Livello L. PR [#1202](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1202).** Dopo l'audit prima del rilascio e il si del PO: lo storico scrive una riga sola per richiesta e per evento; lo script dello storico ha un quinto indice (negozio e data); il ritorno indietro dei due script parte da un valore sconosciuto e si ferma se il conteggio non riesce. Script mai eseguiti su `taikun`: aggiornati sul posto.
 
 **Fatti e causa.** `login.aspx` 290 e `login.aspx.vb` 151 collegano due volte il tasto: il secondo giro arriva fino alla scrittura dello storico (letto riga per riga dal revisore, non misurato sul sito). Sei soli chiamanti della classe, nessuno ripete la stessa chiave, nessuno dentro una transazione.
 
