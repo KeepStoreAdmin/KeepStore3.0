@@ -739,6 +739,11 @@ Public NotInheritable Class BancaSellaCallback
 
     ' Il registro usa una connessione propria, cosi resta anche se la transazione del pagamento viene annullata. Non interrompe mai il flusso.
     Public Shared Sub WriteLog(ByVal connectionString As String, ByVal ip As String, ByVal text As String)
+        TryWriteLog(connectionString, ip, text)
+    End Sub
+
+    ' True solo se la riga e scritta: serve a chi usa il registro per ricordare un avviso gia inviato.
+    Public Shared Function TryWriteLog(ByVal connectionString As String, ByVal ip As String, ByVal text As String) As Boolean
         Try
             Dim safeIp As String = If(ip, String.Empty)
             If safeIp.Length > 20 Then safeIp = safeIp.Substring(0, 20)
@@ -749,12 +754,13 @@ Public NotInheritable Class BancaSellaCallback
                 Using command As New MySqlCommand("INSERT INTO bancasella_log (IP, Log, XML) VALUES (?ip, ?log, '')", connection)
                     command.Parameters.Add("?ip", MySqlDbType.VarChar, 20).Value = safeIp
                     command.Parameters.Add("?log", MySqlDbType.VarChar, 1000).Value = safeText
-                    command.ExecuteNonQuery()
+                    Return command.ExecuteNonQuery() = 1
                 End Using
             End Using
         Catch
+            Return False
         End Try
-    End Sub
+    End Function
 
     ' ---------------------------------------------------------------- avvio della carta (BANCASELLA-START-CONFIG-1A)
 

@@ -370,7 +370,8 @@ Public NotInheritable Class BancaSellaPayFirst
             Dim retry As New List(Of Long)()
             Using connection As New MySqlConnection(connectionString)
                 connection.Open()
-                Using command As New MySqlCommand("SELECT Id FROM bancasella_checkout_tentativi WHERE Stato=?stato AND (?azienda=0 OR AziendeId=?azienda) AND DataPagamento < DATE_SUB(NOW(), INTERVAL ?minuti MINUTE) ORDER BY Id LIMIT 3", connection)
+                Using command As New MySqlCommand("SELECT Id FROM bancasella_checkout_tentativi WHERE Stato=?stato AND (?azienda=0 OR AziendeId=?azienda) AND DataPagamento < DATE_SUB(NOW(), INTERVAL ?minuti MINUTE) ORDER BY (Id>?ultimo) DESC, Id LIMIT 3", connection)
+                    command.Parameters.Add("?ultimo", MySqlDbType.Int64).Value = LastSeen("ordine", companyId)
                     command.Parameters.Add("?stato", MySqlDbType.VarChar, 16).Value = StatePaid
                     command.Parameters.Add("?azienda", MySqlDbType.Int32).Value = companyId
                     command.Parameters.Add("?minuti", MySqlDbType.Int32).Value = RetryAfterMinutes
@@ -380,7 +381,8 @@ Public NotInheritable Class BancaSellaPayFirst
                         End While
                     End Using
                 End Using
-                Using command As New MySqlCommand("SELECT " & Columns & " FROM bancasella_checkout_tentativi WHERE Stato=?stato AND (?azienda=0 OR AziendeId=?azienda) AND AvvisoInviato=0 ORDER BY Id LIMIT 3", connection)
+                Using command As New MySqlCommand("SELECT " & Columns & " FROM bancasella_checkout_tentativi WHERE Stato=?stato AND (?azienda=0 OR AziendeId=?azienda) AND AvvisoInviato=0 ORDER BY (Id>?ultimo) DESC, Id LIMIT 3", connection)
+                    command.Parameters.Add("?ultimo", MySqlDbType.Int64).Value = LastSeen("avviso", companyId)
                     command.Parameters.Add("?stato", MySqlDbType.VarChar, 16).Value = StateNoOrder
                     command.Parameters.Add("?azienda", MySqlDbType.Int32).Value = companyId
                     Using reader As MySqlDataReader = command.ExecuteReader()
@@ -390,6 +392,8 @@ Public NotInheritable Class BancaSellaPayFirst
                     End Using
                 End Using
             End Using
+            If results.Count > 0 Then Remember("avviso", companyId, results(results.Count - 1).AttemptId)
+            If retry.Count > 0 Then Remember("ordine", companyId, retry(retry.Count - 1))
             For Each id As Long In retry
                 results.Add(CreateOrder(connectionString, id))
             Next
@@ -399,6 +403,23 @@ Public NotInheritable Class BancaSellaPayFirst
         End Try
         Return results
     End Function
+
+    ' SITE-STALLED-PAYMENTS-1A: ogni ripresa parte da dopo l'ultimo gia visto e poi ricomincia da capo: tre pagamenti sempre in errore non fermano gli altri.
+    Private Shared ReadOnly SweepCursors As New Dictionary(Of String, Long)()
+
+    Private Shared Function LastSeen(ByVal queue As String, ByVal companyId As Integer) As Long
+        Dim value As Long = 0
+        SyncLock SweepCursors
+            SweepCursors.TryGetValue(queue & companyId.ToString(CultureInfo.InvariantCulture), value)
+        End SyncLock
+        Return value
+    End Function
+
+    Private Shared Sub Remember(ByVal queue As String, ByVal companyId As Integer, ByVal id As Long)
+        SyncLock SweepCursors
+            SweepCursors(queue & companyId.ToString(CultureInfo.InvariantCulture)) = id
+        End SyncLock
+    End Sub
 
     ' Un solo avviso per tentativo: True solo per chi lo prende. Con release = True l'avviso torna da consegnare (invio non riuscito).
     Public Shared Function ClaimNotice(ByVal connectionString As String, ByVal attemptId As Long, ByVal release As Boolean) As Boolean

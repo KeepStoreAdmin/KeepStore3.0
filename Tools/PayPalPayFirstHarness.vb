@@ -503,6 +503,7 @@ Public Module PayFirstHarness
             RunRecovery()
             RunServerFinish()
             RunOpenPayments()
+            If privatePipe <> "" Then RunStalled()
         Catch ex As FailFastException
         Catch ex As Exception
             _fail += 1
@@ -1444,6 +1445,194 @@ Public Module PayFirstHarness
         Exec("UPDATE bancasella_checkout_tentativi SET Stato='KO' WHERE RequestId='" & request & "'")
         Check("O09 carta rifiutata: nessun avviso", OpenFor(7313, Next32()) = "")
     End Sub
+
+    ' ----- SITE-STALLED-PAYMENTS-1A: controllo dei pagamenti fermi (solo con il MySQL privato: scrive anche nelle tabelle della carta) -----
+    Private Sub Stale(ByVal id As Long, Optional ByVal minutes As Integer = 40)
+        Exec("UPDATE paypal_checkout_tentativi SET DraftExpiresAt=UTC_TIMESTAMP() - INTERVAL 30 MINUTE,UpdatedAt=NOW() - INTERVAL " & minutes & " MINUTE WHERE Id=" & id)
+    End Sub
+
+    Private Sub ForgetStale()
+        Exec("UPDATE paypal_checkout_tentativi SET UpdatedAt=NOW() WHERE AziendeId IN (9301,9302)")
+    End Sub
+
+    ' Autorizzato su PayPal, ma il sito e rimasto a CREATED (risposta e rilettura perse).
+    Private Function AuthorizedOnlyRemotely(ByVal fake As FakePayPal, Optional ByVal login As Long = 7320) As PayPalAttemptRecord
+        Dim a As PayPalAttemptRecord = StartedAndApproved(NewCtxFor(login), fake)
+        Client(fake).AuthorizeOrder(a.PayPalOrderId, Next32())
+        Return Reload(a)
+    End Function
+
+    Private Function Release(ByVal a As PayPalAttemptRecord, ByVal fake As FakePayPal) As String
+        Return PayPalPayFirstRecovery.ReleaseAbandoned(Reload(a), Cfg(), Client(fake)) & "/" & Reload(a).Stato
+    End Function
+
+    Private _mails As New List(Of String)()
+    Private _mailOk As Boolean = True
+
+    Private Function RunAll(ByVal fake As FakePayPal, Optional ByVal company As Integer = 9301, Optional ByVal hours As Integer = 0) As Integer
+        Dim before As Integer = _mails.Count
+        KeepStoreStalledPayments.Run(_cs, company,
+            Function(subject, lines)
+                _mails.Add(subject & vbLf & String.Join(vbLf, lines))
+                Return _mailOk
+            End Function, Function(x) Cfg(), Function(c) Client(fake), DateTime.UtcNow.AddHours(hours))
+        Return _mails.Count - before
+    End Function
+
+    Private Function CardRow(ByVal state As String, ByVal hoursOld As Integer, Optional ByVal company As Integer = 9301) As String
+        Dim request As String = Next32()
+        Exec("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati,DataAvvio,DataPagamento) VALUES ('" & Next32() & "','" & request & "'," & company &
+             ",7330,1,'KSTEST',12.34,'242','" & state & "','-',NOW() - INTERVAL " & hoursOld & " HOUR,NOW() - INTERVAL " & hoursOld & " HOUR)")
+        Return Scalar("SELECT Id FROM bancasella_checkout_tentativi WHERE RequestId='" & request & "'")
+    End Function
+
+    Private Function OrderFirstRow(ByVal doc As Integer, ByVal hoursOld As Integer) As String
+        InsertStandaloneDoc(doc)
+        Exec("INSERT INTO bancasella_tentativi (DocumentiId,AziendeId,UtentiId,ShopLogin,Importo,Valuta,Stato,DataAvvio) VALUES (" & doc & ",9301,1,'KSTEST',50,'242','AVVIATO',NOW() - INTERVAL " & hoursOld & " HOUR)")
+        Return Scalar("SELECT id FROM bancasella_tentativi WHERE DocumentiId=" & doc)
+    End Function
+
+    Private Function SweptIds() As String
+        Dim ids As New List(Of String)()
+        For Each r As CardPayFirstResult In BancaSellaPayFirst.Sweep(_cs, 9302)
+            ids.Add(r.AttemptId.ToString(CultureInfo.InvariantCulture))
+        Next
+        Return String.Join(",", ids.ToArray())
+    End Function
+
+    Private Sub RunStalled()
+        Dim f As New FakePayPal()
+        ' --- fondi PayPal di chi abbandona ---
+        Dim never As PayPalPayFirstContext = NewCtxFor(7320)
+        StartIt(never, f)
+        Check("T01 mai autorizzato: letto su PayPal e chiuso, nessun annullo", Release(Latest(never), f) = "CLOSED/FAILED" AndAlso f.Count("void") = 0 AndAlso f.Count("get") = 1)
+        Dim remote As PayPalAttemptRecord = AuthorizedOnlyRemotely(f)
+        Check("T02 autorizzato su PayPal ma non sul sito: fondi liberati", remote.Stato = "CREATED" AndAlso Release(remote, f) = "VOIDED/VOIDED" AndAlso f.Orders(remote.PayPalOrderId).AuthStatus = "VOIDED")
+        Dim unread As PayPalAttemptRecord = AuthorizedOnlyRemotely(f)
+        f.FailOAuth = True
+        Check("T03 PayPal non risponde: non cambia nulla", Release(unread, f) = "READ_UNAVAILABLE/CREATED")
+        f.FailOAuth = False
+        Dim u1 As PayPalAttemptRecord = Authorized(NewCtxFor(7320), f)
+        PayPalPaymentAttempts.RecordVoidingUnbound(u1.Id, u1.AziendeId, "T")
+        PayPalPaymentAttempts.RecordUnknown(u1.Id, u1.AziendeId, "T")
+        Dim u2 As PayPalAttemptRecord = ForceOnly(Authorized(NewCtxFor(7320), f), "UNKNOWN", "AUTHORIZED")
+        Dim u3 As PayPalAttemptRecord = ForceOnly(AuthorizedOnlyRemotely(f), "UNKNOWN", "CREATED")
+        Check("T04 esito incerto: si rilegge e si conclude", Release(u1, f) = "VOIDED/VOIDED" AndAlso Release(u2, f) = "VOIDED/VOIDED" AndAlso Release(u3, f) = "VOIDED/VOIDED")
+        Dim voids As Integer = f.Count("void")
+        Dim e1 As PayPalAttemptRecord = Authorized(NewCtxFor(7320), f)
+        f.Orders(e1.PayPalOrderId).AuthExpires = DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
+        Dim e2 As PayPalAttemptRecord = ForceOnly(Authorized(NewCtxFor(7320), f), "UNKNOWN", "VOIDING")
+        f.Orders(e2.PayPalOrderId).AuthStatus = "VOIDED"
+        Check("T05 autorizzazione scaduta o gia annullata: chiuso senza un altro annullo", Release(e1, f) = "CLOSED/FAILED" AndAlso Release(e2, f) = "CLOSED/VOIDED" AndAlso f.Count("void") = voids)
+        Dim cap As PayPalAttemptRecord = ForceOnly(Authorized(NewCtxFor(7320), f), "UNKNOWN", "VOIDING")
+        Dim co As FakeOrder = f.Orders(cap.PayPalOrderId)
+        co.AuthStatus = "CAPTURED" : co.CaptureId = "KSCAPT06" : co.CaptureStatus = "COMPLETED" : co.CaptureAmount = co.Amount
+        Check("T06 gia incassato: registrato come incasso senza ordine, mai annullato", Release(cap, f) = "ORPHAN_CAPTURE/CAPTURED_ORPHAN" AndAlso Reload(cap).PayPalCaptureId = "KSCAPT06" AndAlso f.Count("void") = voids)
+        Dim other As PayPalAttemptRecord = Authorized(NewCtxFor(7320), f)
+        Dim changed As PayPalCheckoutConfig = Cfg()
+        changed.AccountId += 1
+        Dim calls As Integer = f.Requests.Count
+        Check("T07 conto PayPal cambiato: nessuna chiamata", PayPalPayFirstRecovery.ReleaseAbandoned(other, changed, Client(f)) = "CONFIGURATION_CHANGED" AndAlso
+              Not PayPalPayFirstService.VoidAuthorized(other, changed, Client(f)) AndAlso Reload(other).Stato = "AUTHORIZED" AndAlso f.Requests.Count = calls)
+        Dim d As Integer
+        Dim ordered As PayPalAttemptRecord = CommittedAttempt(f, d)
+        ForgetStale()
+        Stale(ordered.Id)
+        Check("T08 con l'ordine creato non si tocca mai", Release(ordered, f) = "HAS_DOCUMENT/DOC_COMMITTED" AndAlso PayPalPaymentAttempts.TakeAbandoned(9301, 15) Is Nothing)
+
+        ForgetStale()
+        Dim q1 As PayPalAttemptRecord = Authorized(NewCtxFor(7321), f)
+        Dim q2 As PayPalAttemptRecord = Authorized(NewCtxFor(7321), f)
+        Exec("UPDATE paypal_checkout_tentativi SET UpdatedAt=NOW() - INTERVAL 40 MINUTE WHERE Id=" & q1.Id)
+        Check("T09 una bozza ancora valida non e abbandonata", PayPalPaymentAttempts.TakeAbandoned(9301, 15) Is Nothing)
+        Stale(q1.Id, 40)
+        Stale(q2.Id, 90)
+        Dim q3 As PayPalAttemptRecord = Authorized(NewCtxFor(7321), f)
+        Exec("UPDATE paypal_checkout_tentativi SET AziendeId=9302 WHERE Id=" & q3.Id)
+        Stale(q3.Id, 20)
+        Dim mine As PayPalAttemptRecord = PayPalPaymentAttempts.TakeAbandoned(9302, 15)
+        Check("T10 si resta nell'azienda della richiesta", mine IsNot Nothing AndAlso mine.Id = q3.Id AndAlso PayPalPaymentAttempts.TakeAbandoned(9302, 15) Is Nothing)
+        Dim t1 As PayPalAttemptRecord = PayPalPaymentAttempts.TakeAbandoned(9301, 15)
+        Dim t2 As PayPalAttemptRecord = PayPalPaymentAttempts.TakeAbandoned(9301, 15)
+        Check("T11 a rotazione, uno per volta: chi e preso non si riprende subito", t1 IsNot Nothing AndAlso t1.Id = q2.Id AndAlso t2 IsNot Nothing AndAlso t2.Id = q1.Id AndAlso PayPalPaymentAttempts.TakeAbandoned(9301, 15) Is Nothing)
+        Dim back As PayPalAttemptRecord = AuthorizedOnlyRemotely(f, 7322)
+        Expire(back.Id)
+        Check("T12 nuovo acquisto: il vecchio pagamento si legge prima di chiuderlo", PayPalPayFirstRecovery.SweepOwner(9301, 7322, "", Cfg(), Client(f), DateTime.UtcNow) = 1 AndAlso Reload(back).Stato = "VOIDED")
+
+        ' --- incasso PayPal senza ordine ---
+        Dim w1 As PayPalAttemptRecord = ForceOnly(Authorized(NewCtxFor(7323), f), "UNKNOWN", "VOIDING")
+        Dim w2 As PayPalAttemptRecord = AuthorizedOnlyRemotely(f, 7323)
+        Check("T13 incasso su un annullo incerto o su un pagamento mai registrato: non si perde", PayPalPayFirstRecovery.SyncAfterCaptureEvent(w1.PayPalOrderId, "KSCAPT13A", "COMPLETED") = "ORPHAN_CAPTURE" AndAlso
+              PayPalPayFirstRecovery.SyncAfterCaptureEvent(w2.PayPalOrderId, "KSCAPT13B", "COMPLETED") = "ORPHAN_CAPTURE" AndAlso Reload(w1).Stato = "CAPTURED_ORPHAN" AndAlso Reload(w2).PayPalCaptureId = "KSCAPT13B")
+        ForgetStale()
+        _mailOk = False
+        Check("T14 avviso non partito: resta da inviare", RunAll(f) = 1 AndAlso PayPalPaymentAttempts.ListOrphansToNotify(9301, 50).Count > 0)
+        _mailOk = True
+        Check("T15 avviso al negozio con operazione e importo", RunAll(f) = 1 AndAlso _mails(_mails.Count - 1).Contains("KSCAPT13A") AndAlso _mails(_mails.Count - 1).Contains("KSCAPT13B") AndAlso _mails(_mails.Count - 1).Contains("12,34 euro"))
+        Check("T16 un solo avviso", RunAll(f) = 0 AndAlso Scalar("SELECT UltimoEsito FROM paypal_checkout_tentativi WHERE Id=" & w1.Id) = "ORPHAN_NOTIFIED")
+        Dim w3 As PayPalAttemptRecord = Authorized(NewCtxFor(7323), f)
+        PayPalPayFirstRecovery.SyncAfterCaptureEvent(w3.PayPalOrderId, "KSCAPT17", "COMPLETED")
+        ForgetStale()
+        Check("T17 l'avviso resta all'azienda del pagamento", RunAll(f, 9302) = 0)
+        Exec("CREATE TRIGGER ks_blocca BEFORE UPDATE ON paypal_checkout_tentativi FOR EACH ROW SIGNAL SQLSTATE '45000'")
+        Dim firstRun As Integer = RunAll(f), secondRun As Integer = RunAll(f)
+        Exec("DROP TRIGGER ks_blocca")
+        Check("T18 inviato ma non segnato: non si rispedisce, si riprova a segnarlo", firstRun = 1 AndAlso secondRun = 0 AndAlso RunAll(f) = 0 AndAlso Scalar("SELECT UltimoEsito FROM paypal_checkout_tentativi WHERE Id=" & w3.Id) = "ORPHAN_NOTIFIED")
+
+        ' --- carta: la banca non ha detto nulla ---
+        Exec("DELETE FROM bancasella_checkout_tentativi WHERE AziendeId IN (9301,9302)")
+        Dim c1 As String = CardRow("AVVIATO", 24 * 90), recent As String = CardRow("AVVIATO", 1), refused As String = CardRow("KO", 5), foreign As String = CardRow("AVVIATO", 5, 9302)
+        Dim docA As Integer = NextDoc(), docB As Integer = NextDoc(), docC As Integer = NextDoc()
+        Dim o1 As String = OrderFirstRow(docA, 5)
+        OrderFirstRow(docB, 5)
+        OrderFirstRow(docC, 5)
+        Exec("UPDATE documenti SET Pagato=1 WHERE Id=" & docB)
+        Exec("UPDATE documenti SET StatiId=3 WHERE Id=" & docC)
+        Dim sent As Integer = RunAll(f)
+        Dim text As String = If(sent = 1, _mails(_mails.Count - 1), "")
+        Check("T19 elenco dei pagamenti senza esito, anche vecchi; esclusi recenti, rifiutati, di altre aziende, ordini pagati o annullati", text.Split(ChrW(10)).Length = 5 AndAlso
+              text.Contains("PF" & c1 & " (nessun ordine)") AndAlso text.Contains("(ordine gia registrato, non pagato)"))
+        Check("T20 segnati solo dopo l'invio", Scalar("SELECT Motivo FROM bancasella_checkout_tentativi WHERE Id=" & c1) = "AVVISATO" AndAlso Scalar("SELECT COUNT(*) FROM bancasella_log WHERE Log LIKE '%tentativo=" & o1 & "'") = "1" AndAlso
+              Scalar("SELECT Stato FROM bancasella_checkout_tentativi WHERE Id=" & c1) = "AVVIATO")
+        Dim c2 As String = CardRow("AVVIATO", 5)
+        Check("T21 al massimo una e-mail al giorno", RunAll(f) = 0 AndAlso RunAll(f, 9301, 23) = 0)
+        _mailOk = False
+        Check("T22 invio fallito: nessun segno", RunAll(f, 9301, 25) = 1 AndAlso Scalar("SELECT COALESCE(Motivo,'') FROM bancasella_checkout_tentativi WHERE Id=" & c2) = "")
+        _mailOk = True
+        Check("T23 il giorno dopo arriva solo il nuovo", RunAll(f, 9301, 25) = 1 AndAlso _mails(_mails.Count - 1).Contains("PF" & c2) AndAlso Not _mails(_mails.Count - 1).Contains("PF" & c1 & " ") AndAlso RunAll(f, 9301, 60) = 0)
+
+        ' --- carta: pagamenti sempre in errore ---
+        Dim p As New List(Of String)()
+        For i As Integer = 1 To 5
+            p.Add(CardRow("PAGATO", 1, 9302))
+        Next
+        ' Bozza integra: qui l'ordine si ferma su una tabella che manca, come con un errore del database che non passa mai.
+        Dim draft As New CheckoutDraftState() With {.Version = 1, .DatabaseScopeKey = StorefrontSeoTenantContext.ConfiguredDatabaseScopeKey(), .CompanyId = 9302, .LoginId = 7330, .UtentiId = 1, .Total = 12.34D}
+        draft.Fingerprint = CheckoutDraftService.ComputeFingerprint(draft)
+        Exec("UPDATE bancasella_checkout_tentativi SET Dati='" & BancaSellaPayFirst.SerializeDraft(draft).Replace("'", "''") & "' WHERE AziendeId=9302 AND Stato='PAGATO'")
+        Dim s1 As String = SweptIds(), s2 As String = SweptIds()
+        Check("T24 tre pagamenti sempre in errore non fermano gli altri", s1 = p(0) & "," & p(1) & "," & p(2) AndAlso s2 = p(3) & "," & p(4) & "," & p(0))
+
+        ' --- freno e un solo esecutore ---
+        Dim t As DateTime = DateTime.UtcNow
+        Check("T25 al massimo un controllo ogni 5 minuti per azienda", KeepStoreStalledPayments.TryEnter(9301, t) AndAlso Not KeepStoreStalledPayments.TryEnter(9301, t.AddMinutes(4)) AndAlso
+              KeepStoreStalledPayments.TryEnter(9302, t) AndAlso KeepStoreStalledPayments.TryEnter(9301, t.AddMinutes(5)) AndAlso Not KeepStoreStalledPayments.TryEnter(0, t))
+        Dim inner As Boolean = True, otherCompany As Boolean = False
+        Dim outer As Boolean = KeepStoreStalledPayments.RunLocked(_cs, 9301, Sub()
+                                                                                 inner = KeepStoreStalledPayments.RunLocked(_cs, 9301, Sub() Return)
+                                                                                 otherCompany = KeepStoreStalledPayments.RunLocked(_cs, 9302, Sub() Return)
+                                                                             End Sub)
+        Check("T26 un solo esecutore per azienda, poi si libera", outer AndAlso Not inner AndAlso otherCompany AndAlso KeepStoreStalledPayments.RunLocked(_cs, 9301, Sub() Return))
+        Exec("DELETE FROM bancasella_tentativi WHERE AziendeId=9301")
+        Check("T27 indirizzo: solo POST, e senza HTTPS non parte nulla", Handle("GET") = "405" AndAlso Handle("POST") = "204")
+    End Sub
+
+    Private Function Handle(ByVal method As String) As String
+        Dim context As New HttpContext(New HttpRequest("controllo-pagamenti.ashx", "http://prova.test/controllo-pagamenti.ashx", ""), New HttpResponse(New System.IO.StringWriter()))
+        GetType(HttpRequest).GetField("_httpMethod", BindingFlags.NonPublic Or BindingFlags.Instance).SetValue(context.Request, method)
+        Call New KeepStoreStalledPaymentsHandler().ProcessRequest(context)
+        Return context.Response.StatusCode.ToString(CultureInfo.InvariantCulture)
+    End Function
 
     Private Function NewCtxFor(ByVal login As Long) As PayPalPayFirstContext
         Dim c As PayPalPayFirstContext = NewCtx()

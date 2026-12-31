@@ -34,6 +34,7 @@ Partial Class BancaSella_comunication
                 BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("S2S risposta della banca senza dati del pagamento", Nothing, fields))
                 Exit Sub
             End If
+            Dim noticeCompany As Integer = 0
             ' BANCASELLA-PAY-FIRST-S2S-1A: pagamento avviato senza documento: la conferma della banca crea l'ordine.
             Dim attemptKey As String = Nothing
             Dim site As String = Nothing
@@ -44,6 +45,7 @@ Partial Class BancaSella_comunication
                     "S2S ordine dopo il pagamento tentativo=" & payFirst.AttemptId.ToString() & " stato=" & payFirst.Outcome.ToString() & " " & payFirst.Reason, Nothing, fields))
                 BancaSellaPayFirstEmail.Dispatch(connectionString, payFirst)
                 If payFirst.Outcome <> CardPayFirstOutcome.Pending Then Response.StatusCode = 200
+                noticeCompany = payFirst.CompanyId
             Else
                 Dim decision As BancaSellaCallbackDecision = BancaSellaCallback.ProcessServerCallback(connectionString, shopLogin, fields)
                 Response.StatusCode = 200
@@ -51,9 +53,10 @@ Partial Class BancaSella_comunication
                 ' BANCASELLA-EMAIL-AFTER-PAYMENT-1A: conferma d'ordine rinviata al pagamento (solo sulla transizione a pagato, non lancia mai).
                 KeepStoreCardOrderEmail.TrySendAfterPayment(connectionString, decision)
                 BancaSellaPayFirstEmail.TrySendCallbackNotice(connectionString, decision, fields)
+                noticeCompany = decision.NoticeCompanyId
             End If
-            ' A ogni notifica si riprovano i pagamenti rimasti senza ordine (non lancia mai).
-            BancaSellaPayFirstEmail.SweepAndDispatch(connectionString, 0)
+            ' A ogni notifica si riprovano i pagamenti rimasti senza ordine della stessa azienda (non lancia mai).
+            If noticeCompany > 0 Then BancaSellaPayFirstEmail.SweepAndDispatch(connectionString, noticeCompany)
         Catch ex As Exception
             ' Solo il tipo e il messaggio dell'errore, mai lo stack ne i dati della richiesta.
             BancaSellaCallback.WriteLog(connectionString, ipClient, "Errore comunication -> " & ex.GetType().Name & ": " & BancaSellaCallback.SanitizeOutcome(ex.Message))

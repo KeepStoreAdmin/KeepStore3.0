@@ -21,7 +21,7 @@ Source-Check 'A03 niente secondo pagamento con uno in attesa' ($ord -match 'If c
 Source-Check 'A04 ripresa a ogni invio del checkout' ($ord -match "BancaSellaPayFirstEmail\.SweepAndDispatch\([^\n]+orderIdentity\.CompanyId\)\n\n\s+SyncLock Semaforo")
 $s2s = Read-Repo 'BancaSella/comunication.aspx.vb'
 Source-Check 'A05 notifica: 500 finche non e registrato' ($s2s -match '(?s)Response\.StatusCode = 500\s(?:(?!Response\.StatusCode = 200\s+(?!\s|BancaSellaCallback\.WriteLog)).)*?Dim payFirst As CardPayFirstResult = BancaSellaPayFirst\.ProcessBankResult\(connectionString, shopLogin, fields\)' -and $s2s -match 'If payFirst\.Outcome <> CardPayFirstOutcome\.Pending Then Response\.StatusCode = 200')
-Source-Check 'A06 notifica: e-mail e ripresa' ($s2s -match 'BancaSellaPayFirstEmail\.Dispatch\(connectionString, payFirst\)' -and $s2s -match 'BancaSellaPayFirstEmail\.SweepAndDispatch\(connectionString, 0\)')
+Source-Check 'A06 notifica: e-mail e ripresa' ($s2s -match 'BancaSellaPayFirstEmail\.Dispatch\(connectionString, payFirst\)' -and $s2s -match 'If noticeCompany > 0 Then BancaSellaPayFirstEmail\.SweepAndDispatch\(connectionString, noticeCompany\)')
 $back = Read-Repo 'BancaSella/responseClient.aspx.vb'
 $iPf = $back.IndexOf('ReturnFromPayFirst(connectionString, payFirst, site)')
 $iOld = $back.IndexOf('If Not parsed Then Return')

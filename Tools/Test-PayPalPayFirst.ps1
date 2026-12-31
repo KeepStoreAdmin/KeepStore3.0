@@ -211,7 +211,10 @@ function Build-Harness([string]$AppCodeDir, [string]$ExeName) {
     $exe = Join-Path $work $ExeName
     $files = @(Get-ChildItem -LiteralPath $AppCodeDir -Filter *.vb -File | ForEach-Object { $_.FullName })
     $harness = Join-Path $RepositoryRoot 'Tools\PayPalPayFirstHarness.vb'
-    $log = & $vbc /nologo /target:exe /out:$exe /imports:System.Collections.Generic,System.Configuration /r:System.dll /r:System.Data.dll /r:System.Configuration.dll /r:System.Web.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Core.dll /r:System.Runtime.Serialization.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.ComponentModel.DataAnnotations.dll @($compileRefs.ToArray()) $harness @files 2>&1
+    # Elenco in un file: con tutta App_Code la riga di comando supera il limite di Windows.
+    $list = $exe + '.rsp'
+    [IO.File]::WriteAllLines($list, [string[]]@($files | ForEach-Object { '"' + $_ + '"' }))
+    $log = & $vbc /nologo /target:exe /out:$exe /imports:System.Collections.Generic,System.Configuration /r:System.dll /r:System.Data.dll /r:System.Configuration.dll /r:System.Web.dll /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Core.dll /r:System.Runtime.Serialization.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.ComponentModel.DataAnnotations.dll @($compileRefs.ToArray()) $harness ("@" + $list) 2>&1
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exe)) {
         $first = @($log | Where-Object { $_.ToString() -match 'error' } | Select-Object -First 4 | ForEach-Object { $_.ToString().Substring(0, [Math]::Min(240, $_.ToString().Length)) })
         return @{ ok = $false; exe = $null; log = ($first -join ' | ') }
@@ -248,7 +251,7 @@ try {
     if ($PrivateMySql) {
         # La struttura vera si legge dal LAB in sola lettura; si tolgono solo i legami con tabelle che qui non servono.
         . (Join-Path $PSScriptRoot 'KeepStorePrivateMySql.ps1')
-        $tables = 'documenti', 'documentipie', 'pagamentitipo', 'tipodocumenti', 'bancasella_ordini_pagati', 'bancasella_checkout_tentativi', 'paypal_checkout_account', 'paypal_checkout_azienda', 'paypal_checkout_tentativi', 'paypal_checkout_transazioni', 'paypal_checkout_eventi'
+        $tables = 'documenti', 'documentipie', 'pagamentitipo', 'tipodocumenti', 'bancasella_ordini_pagati', 'bancasella_checkout_tentativi', 'bancasella_tentativi', 'bancasella_log', 'paypal_checkout_account', 'paypal_checkout_azienda', 'paypal_checkout_tentativi', 'paypal_checkout_transazioni', 'paypal_checkout_eventi'
         $ddl = foreach ($t in $tables) {
             $line = @((Invoke-Lab "SHOW CREATE TABLE $t;") -split "`r?`n" | Where-Object { $_.StartsWith($t + "`tCREATE TABLE") })
             if ($line.Count -ne 1) { Write-Output ('STRUTTURA_NON_LETTA: ' + $t); if ($t -eq 'bancasella_checkout_tentativi') { continue }; exit 1 }

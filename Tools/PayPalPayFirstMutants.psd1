@@ -136,5 +136,17 @@ Mutants = @(
     @{ Name='S07-notice-own-request'; File='OpenPaymentNotice.vb'; Find='AND DraftRequestId<>?richiesta '; Replace=''; ExpectedKill=@('O02') }
     @{ Name='S08-notice-every-time'; File='OpenPaymentNotice.vb'; Find='            Acknowledge(session, key)'; Replace=''; ExpectedKill=@('O03') }
     @{ Name='S09-recheck-always'; File='PayPalPayFirstRecovery.vb'; Find='OrElse orderStatus = 3 '; Replace=''; ExpectedKill=@('R02') }
+    @{ Name='T01-created-closed-blind'; File='PayPalPayFirstRecovery.vb'; Find='If empty Then Return If('; Replace='If True Then Return If('; ExpectedKill=@('T02') }
+    @{ Name='T02-unknown-ignored'; File='PayPalPayFirstRecovery.vb'; Find='Dim state As String = If(isUnknown, attempt.StatoPrecedente, attempt.Stato)'; Replace='Dim state As String = attempt.Stato'; ExpectedKill=@('T04') }
+    @{ Name='T03-account-ignored'; File='PayPalPayFirstRecovery.vb'; Find='OrElse cfg.AccountId <> attempt.PayPalAccountId Then Return "CONFIGURATION_CHANGED"'; Replace='Then Return "CONFIGURATION_CHANGED"'; ExpectedKill=@('T07') }
+    @{ Name='T04-company-ignored'; File='PayPalPaymentAttempts.vb'; Find='WHERE AziendeId=@az AND DocumentiId IS NULL'; Replace='WHERE @az>0 AND DocumentiId IS NULL'; ExpectedKill=@('T10') }
+    @{ Name='T05-local-time'; File='PayPalPaymentAttempts.vb'; Find='DraftExpiresAt <= UTC_TIMESTAMP() - INTERVAL @m MINUTE'; Replace='DraftExpiresAt <= NOW() - INTERVAL @m MINUTE'; ExpectedKill=@('T09') }
+    @{ Name='T06-no-rotation'; File='PayPalPaymentAttempts.vb'; Find='ORDER BY UpdatedAt, Id LIMIT 1'; Replace='ORDER BY Id LIMIT 1'; ExpectedKill=@('T11') }
+    @{ Name='T07-capture-lost'; File='PayPalPayFirstRecovery.vb'; Find='                   attempt.StatoPrecedente = PayPalPaymentAttemptStates.Authorized OrElse attempt.StatoPrecedente = PayPalPaymentAttemptStates.Voiding) Then'; Replace='                   False) Then'; ExpectedKill=@('T13') }
+    @{ Name='T08-orphan-marked-anyway'; File='KeepStoreStalledPayments.vb'; Find='If Not send("Pagamento PayPal senza ordine da controllare", lines.ToArray()) Then Return'; Replace='send("Pagamento PayPal senza ordine da controllare", lines.ToArray())'; ExpectedKill=@('T14') }
+    @{ Name='T09-resend-unmarked'; File='KeepStoreStalledPayments.vb'; Find='Then Remember(OrphanKey(attempt))'; Replace='Then Forget(OrphanKey(attempt))'; ExpectedKill=@('T18') }
+    @{ Name='T10-card-mark-before-send'; File='KeepStoreStalledPayments.vb'; Find='If Not send("Pagamenti con carta da verificare nel pannello della banca", lines.ToArray()) Then Return'; Replace='send("Pagamenti con carta da verificare nel pannello della banca", lines.ToArray())'; ExpectedKill=@('T22') }
+    @{ Name='T11-card-no-rotation'; File='BancaSellaPayFirst.vb'; Find='INTERVAL ?minuti MINUTE) ORDER BY (Id>?ultimo) DESC, Id LIMIT 3'; Replace='INTERVAL ?minuti MINUTE) ORDER BY (Id>?ultimo)*0, Id LIMIT 3'; ExpectedKill=@('T24') }
+    @{ Name='T12-no-brake'; File='KeepStoreStalledPayments.vb'; Find='nowUtc < last.AddMinutes(IntervalMinutes) Then Return False'; Replace='False Then Return False'; ExpectedKill=@('T25') }
 )
 }

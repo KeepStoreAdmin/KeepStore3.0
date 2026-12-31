@@ -37,11 +37,17 @@ Public NotInheritable Class PayPalPayFirstRecovery
         Select Case status
             Case "COMPLETED"
                 If String.IsNullOrWhiteSpace(captureId) Then Return "NO_CAPTURE_ID"
-                If attempt.Stato = PayPalPaymentAttemptStates.Unknown AndAlso (attempt.StatoPrecedente = PayPalPaymentAttemptStates.DocCommitted OrElse attempt.StatoPrecedente = PayPalPaymentAttemptStates.Capturing) Then
+                If attempt.Stato = PayPalPaymentAttemptStates.Unknown AndAlso (attempt.StatoPrecedente = PayPalPaymentAttemptStates.DocCommitted OrElse attempt.StatoPrecedente = PayPalPaymentAttemptStates.Capturing OrElse
+                   attempt.StatoPrecedente = PayPalPaymentAttemptStates.Authorized OrElse attempt.StatoPrecedente = PayPalPaymentAttemptStates.Voiding) Then
                     ' UNKNOWN esce solo verso lo stato precedente: poi la capture si registra normalmente.
                     If Not PayPalPaymentAttempts.ResolveUnknown(attempt.Id, attempt.AziendeId, attempt.StatoPrecedente, "WEBHOOK_CAPTURE") Then Return "UNKNOWN_NOT_RESOLVED"
                     ' Appena risolto, il tentativo c'e: non trovarlo e un errore, non un'assenza.
                     If Not PayPalPaymentAttempts.TryLoadForSystemByOrderId(orderId, attempt) OrElse attempt Is Nothing Then Return "LOOKUP_FAILED"
+                End If
+                ' Autorizzato e incassato su PayPal senza che il sito lo abbia registrato: si chiude e si registra l'incasso (se si ferma a meta, PayPal ripete l'evento).
+                If attempt.Stato = PayPalPaymentAttemptStates.Created Then
+                    If Not PayPalPaymentAttempts.RecordFailed(attempt.Id, attempt.AziendeId, "WEBHOOK_CAPTURE") Then Return "NOT_RECORDED"
+                    attempt.Stato = PayPalPaymentAttemptStates.Failed
                 End If
                 Select Case attempt.Stato
                     Case PayPalPaymentAttemptStates.DocCommitted, PayPalPaymentAttemptStates.Capturing, PayPalPaymentAttemptStates.CaptureRefused
@@ -156,6 +162,7 @@ Public NotInheritable Class PayPalPayFirstRecovery
                                       ByVal client As PayPalOrdersV2Client, ByVal nowUtc As DateTime) As Integer
         If aziendeId <= 0 OrElse loginId <= 0 OrElse cfg Is Nothing OrElse client Is Nothing Then Return 0
         Dim swept As Integer = 0
+        Dim reads As Integer = 0
         For Each a As PayPalAttemptRecord In PayPalPaymentAttempts.ListLiveByOwner(aziendeId, loginId)
             If String.Equals(a.DraftRequestId, currentDraftRequestId, StringComparison.Ordinal) Then Continue For
             If a.DocumentiId > 0 Then Continue For
@@ -164,10 +171,87 @@ Public NotInheritable Class PayPalPayFirstRecovery
             Select Case a.Stato
                 Case PayPalPaymentAttemptStates.Authorized
                     If PayPalPayFirstService.VoidAuthorized(a, cfg, client) Then swept += 1
-                Case PayPalPaymentAttemptStates.Creating, PayPalPaymentAttemptStates.Created
+                Case PayPalPaymentAttemptStates.Created
+                    ' Il cliente sta aspettando: una sola lettura per volta, gli altri li prende il controllo dei pagamenti fermi.
+                    If reads = 0 Then
+                        reads = 1
+                        If IsReleased(ReleaseAbandoned(a, cfg, client)) Then swept += 1
+                    End If
+                Case PayPalPaymentAttemptStates.Creating
                     If PayPalPaymentAttempts.RecordFailed(a.Id, a.AziendeId, "DRAFT_EXPIRED") Then swept += 1
             End Select
         Next
         Return swept
+    End Function
+
+    ' ----- SITE-STALLED-PAYMENTS-1A: un pagamento abbandonato si chiude solo dopo aver letto PayPal -----
+    ' Stati in cui PayPal non trattiene piu fondi.
+    Public Shared Function HoldsNoFunds(ByVal remoteStatus As String) As Boolean
+        Dim status As String = Convert.ToString(remoteStatus).Trim().ToUpperInvariant()
+        Return status = "VOIDED" OrElse status = "EXPIRED" OrElse status = "DENIED"
+    End Function
+
+    Public Shared Function IsReleased(ByVal outcome As String) As Boolean
+        Return outcome = "CLOSED" OrElse outcome = "VOIDED"
+    End Function
+
+    ' CLOSED = nessun fondo trattenuto; VOIDED = fondi liberati ora; ORPHAN_CAPTURE = incassato senza ordine; ogni altro codice = si riprova.
+    ' Mai su un tentativo con ordine, di un'altra azienda o di un altro conto PayPal. Una lettura non riuscita non cambia nulla.
+    Public Shared Function ReleaseAbandoned(ByVal attempt As PayPalAttemptRecord, ByVal cfg As PayPalCheckoutConfig, ByVal client As PayPalOrdersV2Client) As String
+        If attempt Is Nothing OrElse cfg Is Nothing OrElse client Is Nothing Then Return "NOT_AVAILABLE"
+        If attempt.DocumentiId > 0 Then Return "HAS_DOCUMENT"
+        If cfg.AziendeId <> attempt.AziendeId OrElse cfg.PagamentiTipoId <> attempt.PagamentiTipoId OrElse cfg.AccountId <> attempt.PayPalAccountId Then Return "CONFIGURATION_CHANGED"
+        Dim isUnknown As Boolean = attempt.Stato = PayPalPaymentAttemptStates.Unknown
+        Dim state As String = If(isUnknown, attempt.StatoPrecedente, attempt.Stato)
+
+        If state = PayPalPaymentAttemptStates.Created Then
+            Dim order As PayPalOrdersV2Result = client.GetOrder(attempt.PayPalOrderId)
+            If order Is Nothing Then Return "READ_UNAVAILABLE"
+            Dim gone As Boolean = Not order.Success AndAlso order.StatusCode = 404
+            If Not gone AndAlso (Not order.Success OrElse order.Snapshot Is Nothing OrElse Not String.Equals(order.Snapshot.OrderId, attempt.PayPalOrderId, StringComparison.Ordinal)) Then Return "READ_UNAVAILABLE"
+            Dim empty As Boolean = gone OrElse (order.Snapshot.AuthorizationCount = 0 AndAlso order.Snapshot.CaptureCount = 0 AndAlso
+                Not String.Equals(order.Snapshot.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase))
+            If Not empty AndAlso PayPalOrdersV2Client.CheckApprovedAuthorizeOrder(PayPalPayFirstService.ToInfo(attempt), cfg, attempt.PayPalOrderId, order.Snapshot).Length > 0 Then Return "ORDER_UNEXPECTED"
+            If isUnknown AndAlso Not PayPalPaymentAttempts.ResolveUnknown(attempt.Id, attempt.AziendeId, state, "RELEASE") Then Return "NOT_RECORDED"
+            If empty Then Return If(PayPalPaymentAttempts.RecordFailed(attempt.Id, attempt.AziendeId, "DRAFT_EXPIRED"), "CLOSED", "NOT_RECORDED")
+            ' L'autorizzazione c'era e il sito non l'aveva registrata: ora si registra e si libera.
+            If Not PayPalPaymentAttempts.RecordAuthorized(attempt.Id, attempt.AziendeId, attempt.LoginId, attempt.PayPalOrderId, order.Snapshot.Authorization.Id, DateTime.UtcNow.AddDays(3)) Then Return "NOT_RECORDED"
+            attempt = PayPalPaymentAttempts.LoadForOwner(attempt.AttemptKey, attempt.AziendeId, attempt.LoginId)
+            If attempt Is Nothing OrElse attempt.Stato <> PayPalPaymentAttemptStates.Authorized Then Return "NOT_RECORDED"
+            isUnknown = False
+            state = attempt.Stato
+        End If
+        If state <> PayPalPaymentAttemptStates.Authorized AndAlso state <> PayPalPaymentAttemptStates.Voiding Then Return "NO_CHANGE"
+
+        Dim read As PayPalPaymentsResult = client.GetAuthorization(attempt.PayPalAuthorizationId)
+        If read Is Nothing OrElse Not read.Success OrElse read.Authorization Is Nothing Then Return "READ_UNAVAILABLE"
+        Dim remote As String = Convert.ToString(read.Authorization.Status).Trim().ToUpperInvariant()
+        ' Un'autorizzazione oltre la scadenza puo risultare ancora CREATED: non trattiene piu nulla e l'annullo verrebbe sempre rifiutato.
+        Dim expiration As DateTime
+        If remote = "CREATED" AndAlso DateTime.TryParse(read.Authorization.ExpirationTime, CultureInfo.InvariantCulture,
+               DateTimeStyles.AdjustToUniversal Or DateTimeStyles.AssumeUniversal, expiration) AndAlso expiration <= DateTime.UtcNow Then remote = "EXPIRED"
+        Dim captureId As String = String.Empty
+        If remote = "CAPTURED" OrElse remote = "PARTIALLY_CAPTURED" Then
+            Dim captured As PayPalOrdersV2Result = client.GetOrder(attempt.PayPalOrderId)
+            If captured Is Nothing OrElse Not captured.Success OrElse captured.Snapshot Is Nothing OrElse Not String.Equals(captured.Snapshot.OrderId, attempt.PayPalOrderId, StringComparison.Ordinal) Then Return "READ_UNAVAILABLE"
+            If Not String.Equals(captured.Snapshot.CaptureStatus, "COMPLETED", StringComparison.OrdinalIgnoreCase) OrElse String.IsNullOrWhiteSpace(captured.Snapshot.CaptureId) Then Return "CAPTURE_NOT_FINAL"
+            captureId = captured.Snapshot.CaptureId
+        ElseIf Not HoldsNoFunds(remote) AndAlso remote <> "CREATED" Then
+            Return "AUTHORIZATION_" & remote
+        End If
+        If isUnknown Then
+            If Not PayPalPaymentAttempts.ResolveUnknown(attempt.Id, attempt.AziendeId, state, "RELEASE") Then Return "NOT_RECORDED"
+            attempt.Stato = state
+        End If
+        If captureId.Length > 0 Then
+            Log("ORPHAN_CAPTURE attempt=" & attempt.Id.ToString(CultureInfo.InvariantCulture) & " capture=" & PayPalPaymentState.SanitizeExternalId(captureId))
+            Return If(PayPalPaymentAttempts.RecordOrphanCapture(attempt.Id, attempt.AziendeId, captureId), "ORPHAN_CAPTURE", "NOT_RECORDED")
+        End If
+        If HoldsNoFunds(remote) Then
+            Dim closed As Boolean = If(state = PayPalPaymentAttemptStates.Voiding, PayPalPaymentAttempts.RecordVoided(attempt.Id, attempt.AziendeId),
+                                       PayPalPaymentAttempts.RecordAuthorizationLost(attempt.Id, attempt.AziendeId, remote))
+            Return If(closed, "CLOSED", "NOT_RECORDED")
+        End If
+        Return If(PayPalPayFirstService.VoidAuthorized(attempt, cfg, client), "VOIDED", "VOID_UNCERTAIN")
     End Function
 End Class

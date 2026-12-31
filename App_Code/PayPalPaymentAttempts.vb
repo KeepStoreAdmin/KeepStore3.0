@@ -300,6 +300,57 @@ Public NotInheritable Class PayPalPaymentAttempts
         Return If(found.Count = 0, Nothing, found(0))
     End Function
 
+    ' SITE-STALLED-PAYMENTS-1A: un pagamento abbandonato dell'azienda (bozza scaduta da N minuti, nessun ordine). UpdatedAt fa da presa: chi lo prende lo mette in
+    ' fondo alla fila per N minuti, quindi un solo esecutore per volta e nessun tentativo sempre in errore davanti agli altri. DraftExpiresAt e in ora UTC.
+    Public Shared Function TakeAbandoned(ByVal aziendeId As Integer, ByVal minutes As Integer) As PayPalAttemptRecord
+        If aziendeId <= 0 OrElse minutes <= 0 Then Return Nothing
+        Dim bind As Action(Of MySqlCommand) = Sub(cmd)
+                                                  cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
+                                                  cmd.Parameters.Add("@m", MySqlDbType.Int32).Value = minutes
+                                              End Sub
+        Dim found As List(Of PayPalAttemptRecord) = ReadMany("SELECT " & SelectColumns & " FROM paypal_checkout_tentativi WHERE AziendeId=@az AND DocumentiId IS NULL " &
+            "AND (Stato IN ('CREATED','AUTHORIZED','VOIDING') OR (Stato='UNKNOWN' AND StatoPrecedente IN ('CREATED','AUTHORIZED','VOIDING'))) " &
+            "AND DraftExpiresAt <= UTC_TIMESTAMP() - INTERVAL @m MINUTE AND UpdatedAt <= NOW() - INTERVAL @m MINUTE ORDER BY UpdatedAt, Id LIMIT 1", bind, "TakeAbandoned")
+        If found.Count = 0 Then Return Nothing
+        Return If(UpdateOne("UPDATE paypal_checkout_tentativi SET UpdatedAt=NOW() WHERE Id=@id AND AziendeId=@az AND Stato=@s AND UpdatedAt <= NOW() - INTERVAL @m MINUTE",
+            Sub(cmd)
+                bind(cmd)
+                cmd.Parameters.Add("@id", MySqlDbType.Int64).Value = found(0).Id
+                cmd.Parameters.Add("@s", MySqlDbType.String).Value = found(0).Stato
+            End Sub, "TakeAbandoned"), found(0), Nothing)
+    End Function
+
+    ' Incassi senza ordine non ancora segnalati al negozio. Se l'ordine collegato risulta pagato non c'e nulla da segnalare.
+    Public Shared Function ListOrphansToNotify(ByVal aziendeId As Integer, ByVal maxRows As Integer) As List(Of PayPalAttemptRecord)
+        If aziendeId <= 0 Then Return New List(Of PayPalAttemptRecord)()
+        Return ReadMany("SELECT " & SelectColumns & " FROM paypal_checkout_tentativi t WHERE t.AziendeId=@az AND t.Stato='CAPTURED_ORPHAN' AND t.UltimoEsito='ORPHAN_CAPTURE' " &
+            "AND NOT EXISTS (SELECT 1 FROM documenti d WHERE d.id=t.DocumentiId AND d.AziendeId=t.AziendeId AND d.Pagato=1) ORDER BY t.Id LIMIT " & Math.Max(1, maxRows).ToString(CultureInfo.InvariantCulture),
+            Sub(cmd) cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId, "ListOrphansToNotify")
+    End Function
+
+    Public Shared Function MarkOrphanNotified(ByVal attemptId As Long, ByVal aziendeId As Integer) As Boolean
+        Return UpdateOne("UPDATE paypal_checkout_tentativi SET UltimoEsito='ORPHAN_NOTIFIED' WHERE Id=@id AND AziendeId=@az AND Stato='CAPTURED_ORPHAN' AND UltimoEsito='ORPHAN_CAPTURE'",
+            Sub(cmd)
+                cmd.Parameters.Add("@id", MySqlDbType.Int64).Value = attemptId
+                cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
+            End Sub, "MarkOrphanNotified")
+    End Function
+
+    Private Shared Function UpdateOne(ByVal sql As String, ByVal bind As Action(Of MySqlCommand), ByVal operation As String) As Boolean
+        Try
+            Using conn As New MySqlConnection(ConnectionString())
+                conn.Open()
+                Using cmd As New MySqlCommand(sql, conn)
+                    bind(cmd)
+                    Return cmd.ExecuteNonQuery() = 1
+                End Using
+            End Using
+        Catch ex As Exception
+            LogFailure(operation, ex)
+            Return False
+        End Try
+    End Function
+
     Private Shared Function ReadMany(ByVal sql As String, ByVal bind As Action(Of MySqlCommand), ByVal operation As String) As List(Of PayPalAttemptRecord)
         Dim list As New List(Of PayPalAttemptRecord)()
         Try

@@ -177,7 +177,7 @@ Public NotInheritable Class PayPalPayFirstService
         End Try
     End Sub
 
-    Private Shared Function ToInfo(ByVal attempt As PayPalAttemptRecord) As PayPalAttemptInfo
+    Friend Shared Function ToInfo(ByVal attempt As PayPalAttemptRecord) As PayPalAttemptInfo
         Return New PayPalAttemptInfo With {.AziendeId = attempt.AziendeId, .PagamentiTipoId = attempt.PagamentiTipoId, .AttemptId = attempt.Id, .Amount = attempt.Importo}
     End Function
 
@@ -305,6 +305,8 @@ Public NotInheritable Class PayPalPayFirstService
 
     Public Shared Function VoidAuthorized(ByVal attempt As PayPalAttemptRecord, ByVal cfg As PayPalCheckoutConfig, ByVal client As PayPalOrdersV2Client) As Boolean
         If attempt Is Nothing OrElse client Is Nothing OrElse String.IsNullOrEmpty(attempt.PayPalAuthorizationId) Then Return False
+        ' Il conto PayPal puo essere stato cambiato dopo l'autorizzazione: con quello nuovo l'annullo fallirebbe sempre.
+        If cfg Is Nothing OrElse cfg.AziendeId <> attempt.AziendeId OrElse cfg.AccountId <> attempt.PayPalAccountId Then Return False
         If Not PayPalPaymentAttempts.RecordVoidingUnbound(attempt.Id, attempt.AziendeId, "SUPERSEDED") Then
             Dim again As PayPalAttemptRecord = PayPalPaymentAttempts.LoadForOwner(attempt.AttemptKey, attempt.AziendeId, attempt.LoginId)
             If again Is Nothing OrElse again.Stato <> PayPalPaymentAttemptStates.Voiding Then Return False
@@ -313,7 +315,7 @@ Public NotInheritable Class PayPalPayFirstService
         If voided IsNot Nothing AndAlso voided.Success Then Return PayPalPaymentAttempts.RecordVoided(attempt.Id, attempt.AziendeId)
         Dim reread As PayPalPaymentsResult = client.GetAuthorization(attempt.PayPalAuthorizationId)
         If reread IsNot Nothing AndAlso reread.Success AndAlso reread.Authorization IsNot Nothing AndAlso
-           String.Equals(reread.Authorization.Status, "VOIDED", StringComparison.Ordinal) Then Return PayPalPaymentAttempts.RecordVoided(attempt.Id, attempt.AziendeId)
+           PayPalPayFirstRecovery.HoldsNoFunds(reread.Authorization.Status) Then Return PayPalPaymentAttempts.RecordVoided(attempt.Id, attempt.AziendeId)
         PayPalPaymentAttempts.RecordUnknown(attempt.Id, attempt.AziendeId, "VOID_UNCERTAIN")
         Return False
     End Function

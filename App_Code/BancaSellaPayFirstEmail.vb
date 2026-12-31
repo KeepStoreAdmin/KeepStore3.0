@@ -107,26 +107,35 @@ Public NotInheritable Class BancaSellaPayFirstEmail
     End Function
 
     Private Shared Function DeliverShopNotice(ByVal connectionString As String, ByVal result As CardPayFirstResult, ByVal reference As String, ByVal lines As String()) As Boolean
+        Return SendToShop(connectionString, result.CompanyId, result.DocumentId, "Pagamento con carta " & reference & " da controllare", "cardpayfirst-" & reference, lines)
+    End Function
+
+    ' E-mail all'indirizzo del negozio (aziende.email). True solo se consegnata al server di posta.
+    Public Shared Function SendToShop(ByVal connectionString As String, ByVal companyId As Integer, ByVal documentId As Integer, ByVal subject As String,
+                                      ByVal correlation As String, ByVal lines As String()) As Boolean
         Dim shopAddress As String = String.Empty
         Using connection As New MySqlConnection(connectionString)
             connection.Open()
             Using command As New MySqlCommand("SELECT COALESCE(email,'') FROM aziende WHERE id=?id", connection)
-                command.Parameters.Add("?id", MySqlDbType.Int32).Value = result.CompanyId
+                command.Parameters.Add("?id", MySqlDbType.Int32).Value = companyId
                 shopAddress = Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture).Trim()
             End Using
         End Using
-        If shopAddress.Length = 0 Then Log("result=failed code=PAYFIRST_NOTICE_NO_ADDRESS", result) : Return False
+        If shopAddress.Length = 0 Then
+            KeepStoreLog.Info("ordine-email", "result=failed code=PAYFIRST_NOTICE_NO_ADDRESS aziendaId=" & companyId.ToString(CultureInfo.InvariantCulture), HttpContext.Current)
+            Return False
+        End If
         Dim request As New TenantEmailDeliveryRequest() With {
-            .AziendaId = result.CompanyId,
-            .CorrelationId = "cardpayfirst-" & reference & "-" & Guid.NewGuid().ToString("N"),
+            .AziendaId = companyId,
+            .CorrelationId = correlation & "-" & Guid.NewGuid().ToString("N"),
             .Classification = TenantEmailMessageClassifications.OrderConfirmation,
-            .Subject = "Pagamento con carta " & reference & " da controllare",
+            .Subject = subject,
             .PlainTextBody = String.Join(Environment.NewLine, lines),
             .HtmlBody = "<p>" & String.Join("</p><p>", Array.ConvertAll(lines, Function(line) HttpUtility.HtmlEncode(line))) & "</p>"
         }
         request.ToRecipients.Add(New TenantEmailRecipient() With {.Address = shopAddress, .DisplayName = shopAddress})
         Dim delivery As EmailDeliveryResult = New TenantEmailDeliveryService().Deliver(request)
-        KeepStoreLog.Info("ordine-email", OrderEmailDeliveryDiagnostics.BuildResultLog(result.CompanyId, result.DocumentId, delivery), HttpContext.Current)
+        KeepStoreLog.Info("ordine-email", OrderEmailDeliveryDiagnostics.BuildResultLog(companyId, documentId, delivery), HttpContext.Current)
         Return delivery IsNot Nothing AndAlso delivery.Status = EmailTransportOperationStatus.Succeeded
     End Function
 

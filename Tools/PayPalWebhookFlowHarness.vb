@@ -147,6 +147,9 @@ End Class
 ' Bordi del pay-first compilati insieme ai sorgenti veri: il test del webhook non li esercita.
 Public NotInheritable Class PayPalPayFirstService
     Public Const MsgNotStarted As String = ""
+    Friend Shared Function ToInfo(ByVal attempt As PayPalAttemptRecord) As PayPalAttemptInfo
+        Return Nothing
+    End Function
     Public Shared Function VoidAuthorized(ByVal attempt As PayPalAttemptRecord, ByVal cfg As PayPalCheckoutConfig,
                                           ByVal client As PayPalOrdersV2Client) As Boolean
         Return False
