@@ -377,7 +377,7 @@ CREATE TABLE documentipie (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, T
 CREATE TABLE pagamentitipo (id INT PRIMARY KEY, OnLine INT);
 CREATE TABLE aziende (id INT PRIMARY KEY, URL1 VARCHAR(100), URL2 VARCHAR(100));
 CREATE TABLE bancasella_impostazioni_azienda (id INT AUTO_INCREMENT PRIMARY KEY, AziendeId INT, PagamentiTipoId INT, shopLogin VARCHAR(50), Attivo INT);
-CREATE TABLE bancasella_ordini_pagati (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, numeroDocumento VARCHAR(20), codiceAutorizzazione VARCHAR(50));
+CREATE TABLE bancasella_ordini_pagati (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, numeroDocumento VARCHAR(20), codiceAutorizzazione VARCHAR(50), UNIQUE KEY (DocumentiId, codiceAutorizzazione));
 CREATE TABLE bancasella_tentativi (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, AziendeId INT, UtentiId INT, ShopLogin VARCHAR(20), Importo DECIMAL(15,2), Valuta VARCHAR(3), Stato VARCHAR(12), CodiceAutorizzazione VARCHAR(50), DataAvvio DATETIME DEFAULT CURRENT_TIMESTAMP, DataEsito DATETIME, KEY (DocumentiId));
 INSERT INTO aziende VALUES (1,'www.uno.test','uno.test'),(2,'www.due.test','due.test');
 INSERT INTO pagamentitipo VALUES (47,3);

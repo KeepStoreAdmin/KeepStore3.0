@@ -101,8 +101,9 @@ Module BancaSellaCallbackLabHarness
             csb.DefaultCommandTimeout = 60UI
             connectionString = csb.ConnectionString
             ' MySQL privato e temporaneo (Test-BancaSellaCallback.ps1 -PrivateMySql): stessa prova su dati inventati, il LAB non si tocca.
+            ' Connessioni aperte prima: una named pipe non ne accetta quattro nello stesso istante.
             Dim privatePipe As String = If(Environment.GetEnvironmentVariable("KS_PRIVATE_PIPE"), "")
-            If privatePipe.Length > 0 Then connectionString = "Server=.;Protocol=pipe;Pipe Name=" & privatePipe & ";User Id=ks_prova;Database=prova_notifica;SslMode=None;Connection Timeout=8;Default Command Timeout=60"
+            If privatePipe.Length > 0 Then connectionString = "Server=.;Protocol=pipe;Pipe Name=" & privatePipe & ";User Id=ks_prova;Database=prova_notifica;SslMode=None;Connection Timeout=8;Default Command Timeout=60;Min Pool Size=8"
             Using connection As New MySqlConnection(connectionString)
                 connection.Open()
                 If privatePipe.Length = 0 Then Check(Convert.ToString(Scalar(connection, "SELECT @@server_uuid")) = LabUuid AndAlso IntOf(connection, "SELECT @@port") = 13317 AndAlso
@@ -189,7 +190,8 @@ Module BancaSellaCallbackLabHarness
                                                          SyncLock results
                                                              results.Add(action)
                                                          End SyncLock
-                                                     Catch
+                                                     Catch ex As Exception
+                                                         Console.WriteLine("FAIL conferma insieme alle altre: " & ex.GetType().Name & " " & ex.Message)
                                                          Interlocked.Increment(errors)
                                                      End Try
                                                  End Sub)

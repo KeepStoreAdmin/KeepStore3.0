@@ -2,7 +2,7 @@
 
 ## SITE-CARD-PAYMENTS-1A — 31/12/2026 — SITO (pagamento con carta, lavoro 1 di 2)
 
-- **Esito A nel sorgente. Livello L; [#PRNUM](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PRNUM);** quattro file da pubblicare insieme (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: «procedi con la soluzione B» (prima la carta, poi PayPal). Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1216](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1216);** quattro file da pubblicare insieme (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: «procedi con la soluzione B» (prima la carta, poi PayPal). Esecutore Opus 5.6.
 - **Fatto:** la carta incassa il totale del documento, anche col buono sconto, e l'ordine non nasce se quel totale non è quello confermato dal cliente. Dopo un doppio invio o un errore il cliente va al pagamento e non alla sola conferma. La notifica della banca risponde «ricevuto» solo quando l'esito è registrato o rifiutato in modo definitivo. Importo diverso dal totale: incasso registrato, ordine da controllare, avviso al negozio; avviso anche per un secondo incasso.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolto: totale letto nella transazione, risposta di errore solo per guasti temporanei, avvisi legati al codice di autorizzazione. Coupon fuori dal lavoro. Gate di certezza: PASS.
 - **Prove:** `Test-SiteCardPayments`, 36 su 36 su MySQL privato, undici errori voluti scoperti; `Test-BancaSellaCallback -PrivateMySql` con le sue mutazioni. LAB condiviso NON USATO.

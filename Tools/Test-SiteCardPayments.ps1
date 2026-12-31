@@ -177,7 +177,7 @@ CREATE TABLE documentiplus (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, 
 CREATE TABLE pagamentitipo (id INT PRIMARY KEY, OnLine INT, PermettiPagamentoSuccessivo INT);
 CREATE TABLE tipodocumenti (id INT PRIMARY KEY, Web INT, Abilitato INT, ImpegnaQnt INT);
 CREATE TABLE bancasella_impostazioni_azienda (id INT AUTO_INCREMENT PRIMARY KEY, AziendeId INT, PagamentiTipoId INT, shopLogin VARCHAR(50), Attivo INT);
-CREATE TABLE bancasella_ordini_pagati (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, numeroDocumento VARCHAR(20), codiceAutorizzazione VARCHAR(50));
+CREATE TABLE bancasella_ordini_pagati (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, numeroDocumento VARCHAR(20), codiceAutorizzazione VARCHAR(50), UNIQUE KEY (DocumentiId, codiceAutorizzazione));
 CREATE TABLE bancasella_tentativi (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, AziendeId INT, UtentiId INT, ShopLogin VARCHAR(20), Importo DECIMAL(15,2), Valuta VARCHAR(3), Stato VARCHAR(12), CodiceAutorizzazione VARCHAR(50), DataAvvio DATETIME DEFAULT CURRENT_TIMESTAMP, DataEsito DATETIME);
 CREATE TABLE bancasella_log (idLog INT AUTO_INCREMENT PRIMARY KEY, Ip VARCHAR(20), Log VARCHAR(1000), XML TEXT);
 CREATE TABLE paypal_checkout_transazioni (DocumentiId INT, Stato VARCHAR(20), PagamentiTipoId INT);
