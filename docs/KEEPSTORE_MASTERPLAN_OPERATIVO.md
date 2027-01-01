@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-TRATTO-24-POLLICI-1A — 01/01/2027 — DOCS (24 pollici schermo di riferimento, campo in cui si scrive)
+
+- **Richiesta del PO:** tutte le schermate, fatte e future, ottimizzate al 100 % per il 24 pollici; contorno sul campo in cui si scrive; campo di ricerca approvato («Si è perfetto»).
+- **Fatto:** sezione 8 delle schermate del gestionale (8.8 con misure e controllo, 8.8 quinquies, 8.11) e base di progetto del punto 12 della sezione 7.
+- **Prova:** area della schermata misurata sul programma a 1920 x 1032: 1676 x 920 col menu aperto. Finestra principale, menu e Dashboard si vedono interi.
+- **Revisioni:** non richieste (solo documenti).
+- **Limiti:** contorno e ricerca non sono ancora in `master` del gestionale; messaggi a 24 pollici da provare; il controllo automatico si aggiorna dopo l'unione.
+
 ## REVIEW-EMAIL-PREFILL-1A — 01/01/2027 — SITO (recensioni: e-mail gia scritta per il cliente collegato)
 
 - **Esito A nel sorgente. Livello S; [#1244](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1244);** un file, **non pubblicato**, nessuno script. Mandato del PO del 01/01 («procedi come da tuoi consigli»). Esecutore Fable 5.2.
