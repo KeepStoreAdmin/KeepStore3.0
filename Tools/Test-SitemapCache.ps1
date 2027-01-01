@@ -90,6 +90,8 @@ function Invoke-Checks($app) {
     Check 'S16' ($r.Status -eq 503 -and -not $r.Body.Contains('guasto di prova')) ('rapporto di controllo durante il guasto: atteso 503, avuto ' + $r.Status)
     $r = Get-Map $app 'ok' 'audit=1&token=prova-prova'
     Check 'S17' ($r.Status -eq 200 -and $r.Body.Contains('All URLs (pre-robots): 16')) 'rapporto di controllo normale'
+    # Global.asax vero non gira qui: si controlla che legga il segno del guasto (il suo effetto lo prova Tools/Test-PdpOutage.ps1, mutazione M7).
+    Check 'S21' ([IO.File]::ReadAllText((Join-Path $root 'Global.asax')).Contains('Context.Items("KeepStoreTransientUnavailable") Is Nothing') -and [IO.File]::ReadAllText((Join-Path $app.Dir 'sitemap.aspx.vb')).Contains('Context.Items("KeepStoreTransientUnavailable") = True')) 'il 503 passeggero non deve ricevere noindex'
     return , $fail.ToArray()
 }
 
@@ -98,7 +100,7 @@ try {
     $app = New-App 'base' $source
     $result = Invoke-Checks $app
     foreach ($f in $result) { Write-Host ('  FAIL ' + $f) }
-    if ($result.Count -gt 0) { $exit = 1 } else { Write-Host '  ok   S01-S20' }
+    if ($result.Count -gt 0) { $exit = 1 } else { Write-Host '  ok   S01-S21' }
     if ($exit -eq 0 -and -not $SkipMutants) {
         $seen = 0
         $mutants = @(
