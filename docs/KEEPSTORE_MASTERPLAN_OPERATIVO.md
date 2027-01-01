@@ -6,7 +6,7 @@
 - **Fatto:** un controllo in secondo piano (al massimo ogni 5 minuti per azienda, avviato dalle visite) riprende ordini e incassi fermi, libera i fondi PayPal di chi abbandona e avvisa il negozio una volta sola di un incasso PayPal senza ordine, di una carta senza esito e di un ordine PayPal non incassato da oltre 24 ore. Un pagamento sempre in errore non ferma più gli altri. Il doppio invio con PayPal porta a PayPal. L'avviso definitivo della carta parte anche dopo quello provvisorio. Se la notifica della banca si perde, il ritorno del cliente registra il pagamento riconosciuto.
 - **Regola cambiata:** la scelta del 19/11 (il ritorno non scrive) valeva finché non c'era un codice per ogni pagamento; ora scrive solo un pagamento riuscito e riconosciuto. Un ordine annullato, o un importo che non si legge, non diventa più pagato: l'incasso si registra e il negozio viene avvisato.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite. Accolte le regole uniche per notifica e ritorno; scartato il blocco per metodo diverso (rifarebbe un difetto già chiuso), rifiuto accettato dal revisore. Gate di certezza: PASS.
-- **Prove:** PayPal 200 su 200, carta 54 su 54, notifica della banca 40 su 40, su MySQL privato; tutti gli errori voluti scoperti. LAB solo letto.
+- **Prove:** PayPal 202 su 202, carta 54 su 54, notifica della banca 40 su 40, su MySQL privato; tutti gli errori voluti scoperti. LAB solo letto.
 - **Limiti:** nessun pagamento vero, IIS o browser; senza visite al sito il controllo non parte; non eseguite le prove che usano il sito LAB.
 
 ## GESTIONALE-BANCO-TRATTO-1A — 01/01/2027 — GESTIONALE (Vendita al Banco in Tratto)

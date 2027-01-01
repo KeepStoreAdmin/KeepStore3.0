@@ -1349,6 +1349,12 @@ Public Module PayFirstHarness
         Check("E05 la bozza corrente non si tocca anche se scaduta", Reload(e5).Stato = "AUTHORIZED")
         Check("E06 il conteggio e esatto", swept = 2)
         Check("E07 il tentativo di un altro login non si tocca", Reload(stranger).Stato = "AUTHORIZED" AndAlso PayPalPayFirstRecovery.SweepOwner(9301, 7305, "", Cfg(9302), Client(fs), DateTime.UtcNow) = 0)
+        Dim e8ctx As PayPalPayFirstContext = NewCtxFor(7307)
+        StartIt(e8ctx, fs)
+        Dim e8 As PayPalAttemptRecord = ForceOnly(Latest(e8ctx), "CREATING")
+        Expire(e8.Id)
+        Check("E08 configurazione di un'altra azienda: un avvio mai concluso non si tocca", PayPalPayFirstRecovery.SweepOwner(9301, 7307, "", Cfg(9302), Client(fs), DateTime.UtcNow) = 0 AndAlso Reload(e8).Stato = "CREATING")
+        Check("E09 avvio mai concluso con bozza scaduta: chiuso", PayPalPayFirstRecovery.SweepOwner(9301, 7307, "", Cfg(), Client(fs), DateTime.UtcNow) = 1 AndAlso Reload(e8).Stato = "FAILED")
     End Sub
 
     ' ----- SITE-PAYPAL-FINISH-1A: incasso concluso dal server, ripresa, ricontrollo -----
