@@ -17,6 +17,14 @@
 - **Prove:** maschere vere su archivio usa e getta, 32 casi su 32; due programmi separati nello stesso istante, 22 controlli su 22 (prima il giorno si raddoppiava 6 volte su 6); saldi per conto uguali prima e dopo; dieci errori voluti scoperti.
 - **Limiti:** mai eseguito su una copia dei dati veri né su due PC; `taikun` non toccato. I due giorni già doppi (2018 e 2021) e i giorni incompleti non sono stati corretti. Anno chiuso: nessun avviso, come prima.
 
+## GESTIONALE-XML-SPECIFICHE-110-1A — 01/01/2027 — GESTIONALE (file XML della fattura elettronica)
+
+- **Esito A nel sorgente. Livello L; PR_NUM;** `KeepStoreRepo` `master` `598e255`, solo `HelpMe.vb`, **non rilasciato**, nessuno script. Sì del PO del 01/01/2027: «ok accetto i consigli, procedi». Esecutore Opus 5.6.
+- **Fatto:** IVA vera su trasporto e assicurazione, norma di riferimento sulle righe senza IVA, fattura collegata nelle note di credito, contatti e banca dell'azienda. Codice SDI, partita IVA, conto della riga e date si controllano prima di creare il file; i clienti esteri hanno il loro identificativo.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Gate di certezza: PASS coi limiti sotto.
+- **Prove:** 59 fatture inventate, zero errori con gli schemi 1.2.3 e 1.2.4; errori messi apposta tutti scoperti; compilazione completa senza errori.
+- **Limiti:** nessun file caricato davvero su Aruba; creazione dalla schermata non provata. Nessun campo nuovo del 2027 riguarda le aziende del PO (regime RF01).
+
 ## GESTIONALE-OPERATORI-ARCHIVIO-1A — 01/01/2027 — GESTIONALE (operatori, permessi e finestre di avvio nel modello Tratto)
 
 - **Esito A nel sorgente. Livello L; [#1227](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1227);** `KeepStoreRepo` `master` `95206fc`, **non rilasciato**, uno script in attesa (nel deposito privato). Sì del PO del 31/12/2026: «controlla il codice e risolvi e pubblica»; letto come unione, il rilascio resta suo. Esecutore Opus 5.6.
