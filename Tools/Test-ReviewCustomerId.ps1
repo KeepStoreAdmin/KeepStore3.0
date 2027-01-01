@@ -54,7 +54,10 @@ function Send-Review([string]$tag, [bool]$logged) {
     $set[(Get-FieldName $page.Body 'txtReviewTitle')] = 'Prova ' + $tag
     $text = [regex]::Match($page.Body, '<textarea[^>]*name="([^"]*txtReviewText)"').Groups[1].Value
     $set[$text] = 'Commento di prova del test automatico, codice ' + $tag + '.'
-    $f = New-FullFormFile $page.Body $set
+    # La pagina del cliente collegato ha uno stato lungo: EscapeDataString si ferma a 65 mila caratteri, quindi lo stato si codifica a parte.
+    $vs = [regex]::Match($page.Body, '<input\b[^>]*\bname="__VIEWSTATE"[^>]*\bvalue="([^"]*)"')
+    $f = New-FullFormFile ($page.Body -replace '<input\b[^>]*\bname="__VIEWSTATE"[^>]*>', '') $set
+    if ($vs.Success) { [IO.File]::AppendAllText($f, '&__VIEWSTATE=' + [Net.WebUtility]::UrlEncode([Net.WebUtility]::HtmlDecode($vs.Groups[1].Value)), $utf8) }
     # intestazione scritta dal visitatore: non deve finire nell'indirizzo salvato
     $out = Join-Path $tmp ('b' + [Guid]::NewGuid().ToString('N') + '.html')
     $code2 = (& curl.exe --noproxy '*' -s --max-time 180 --resolve 'www.taikun.it:18843:127.0.0.1' -b $jar -c $jar -o $out -w '%{http_code}' -H ('Origin: ' + $base) -H ('Referer: ' + $base + $script:path) -H 'X-Forwarded-For: 203.0.113.77' --data ('@' + $f) ($base + $script:path)) -join ''
