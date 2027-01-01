@@ -1570,6 +1570,11 @@ Public Module PayFirstHarness
         Dim w2 As PayPalAttemptRecord = AuthorizedOnlyRemotely(f, 7323)
         Check("T13 incasso su un annullo incerto o su un pagamento mai registrato: non si perde", PayPalPayFirstRecovery.SyncAfterCaptureEvent(w1.PayPalOrderId, "KSCAPT13A", "COMPLETED") = "ORPHAN_CAPTURE" AndAlso
               PayPalPayFirstRecovery.SyncAfterCaptureEvent(w2.PayPalOrderId, "KSCAPT13B", "COMPLETED") = "ORPHAN_CAPTURE" AndAlso Reload(w1).Stato = "CAPTURED_ORPHAN" AndAlso Reload(w2).PayPalCaptureId = "KSCAPT13B")
+        Dim w0 As PayPalAttemptRecord = AuthorizedOnlyRemotely(f, 7323)
+        Exec("CREATE TRIGGER ks_blocca BEFORE UPDATE ON paypal_checkout_tentativi FOR EACH ROW BEGIN IF NEW.Stato='FAILED' THEN SIGNAL SQLSTATE '45000'; END IF; END")
+        Dim direct As String = PayPalPayFirstRecovery.SyncAfterCaptureEvent(w0.PayPalOrderId, "KSCAPT13C", "COMPLETED")
+        Exec("DROP TRIGGER ks_blocca")
+        Check("T13B incasso su un pagamento mai registrato: un solo passaggio, mai di nuovo pagabile", direct = "ORPHAN_CAPTURE" AndAlso Reload(w0).Stato = "CAPTURED_ORPHAN")
         ForgetStale()
         _mailOk = False
         Check("T14 avviso non partito: resta da inviare", RunAll(f) = 1 AndAlso PayPalPaymentAttempts.ListOrphansToNotify(9301, 50).Count > 0)

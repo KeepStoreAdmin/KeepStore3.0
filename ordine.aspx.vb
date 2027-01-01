@@ -347,7 +347,10 @@ Private Function TryLaunchPaymentForCompletedOrder(ByVal requestId As String, By
         If facts.DocumentDate.Date = facts.Today.Date Then facts.AllowLater = 1
         If Not InternalOrderRemotePaymentPolicy.CanPayNow(facts, True, True) Then Return False
         If facts.OnlineMethod = PAYMENT_ONLINE_PAYPAL Then
-            ' paypalcheckout.aspx riusa il tentativo gia aperto: nessun secondo ordine PayPal.
+            ' paypalcheckout.aspx riusa il primo tentativo ancora aperto: nessun secondo ordine PayPal. Dopo un annullo, un rifiuto o un altro tentativo si passa dal dettaglio ordine.
+            Dim open As PayPalCheckoutTransactionInfo = PayPalCheckoutRepository.LoadTransactionForDocument(documentId)
+            If open.LoadStatus = PayPalTransactionLookupStatus.TechnicalError Then Return False
+            If open.Exists AndAlso (open.TentativoNo <> 1 OrElse (open.Stato <> "CREATING" AndAlso open.Stato <> "CREATED")) Then Return False
             PayPalWebLaunchContext.Issue(HttpContext.Current, documentId, identity, requestId)
             target = "/paypalcheckout.aspx?id=" & documentId.ToString(CultureInfo.InvariantCulture)
         Else

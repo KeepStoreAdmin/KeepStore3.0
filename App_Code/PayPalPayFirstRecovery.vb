@@ -44,18 +44,14 @@ Public NotInheritable Class PayPalPayFirstRecovery
                     ' Appena risolto, il tentativo c'e: non trovarlo e un errore, non un'assenza.
                     If Not PayPalPaymentAttempts.TryLoadForSystemByOrderId(orderId, attempt) OrElse attempt Is Nothing Then Return "LOOKUP_FAILED"
                 End If
-                ' Autorizzato e incassato su PayPal senza che il sito lo abbia registrato: si chiude e si registra l'incasso (se si ferma a meta, PayPal ripete l'evento).
-                If attempt.Stato = PayPalPaymentAttemptStates.Created Then
-                    If Not PayPalPaymentAttempts.RecordFailed(attempt.Id, attempt.AziendeId, "WEBHOOK_CAPTURE") Then Return "NOT_RECORDED"
-                    attempt.Stato = PayPalPaymentAttemptStates.Failed
-                End If
                 Select Case attempt.Stato
                     Case PayPalPaymentAttemptStates.DocCommitted, PayPalPaymentAttemptStates.Capturing, PayPalPaymentAttemptStates.CaptureRefused
                         Return If(PayPalPaymentAttempts.RecordCaptureResult(attempt.Id, attempt.AziendeId, captureId, True, "WEBHOOK"), "COMPLETED", "NOT_RECORDED")
                     Case PayPalPaymentAttemptStates.Completed
                         Return "ALREADY_COMPLETED"
-                    Case PayPalPaymentAttemptStates.Authorized, PayPalPaymentAttemptStates.Voiding, PayPalPaymentAttemptStates.Voided, PayPalPaymentAttemptStates.Failed, PayPalPaymentAttemptStates.Canceled
+                    Case PayPalPaymentAttemptStates.Created, PayPalPaymentAttemptStates.Authorized, PayPalPaymentAttemptStates.Voiding, PayPalPaymentAttemptStates.Voided, PayPalPaymentAttemptStates.Failed, PayPalPaymentAttemptStates.Canceled
                         ' Incasso (dal pannello PayPal o tardivo) su un tentativo SENZA ordine: non si perde, si registra per la riconciliazione manuale.
+                        ' Da CREATED (autorizzato e incassato senza che il sito lo sapesse) in un solo passaggio: la bozza non torna mai pagabile.
                         Log("ORPHAN_CAPTURE attempt=" & attempt.Id.ToString(CultureInfo.InvariantCulture) & " capture=" & PayPalPaymentState.SanitizeExternalId(captureId))
                         Return If(PayPalPaymentAttempts.RecordOrphanCapture(attempt.Id, attempt.AziendeId, captureId), "ORPHAN_CAPTURE", "NOT_RECORDED")
                 End Select

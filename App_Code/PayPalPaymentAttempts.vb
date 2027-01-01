@@ -680,7 +680,7 @@ Public NotInheritable Class PayPalPaymentAttempts
     Public Shared Function RecordOrphanCapture(ByVal attemptId As Long, ByVal aziendeId As Integer, ByVal captureId As String) As Boolean
         If String.IsNullOrWhiteSpace(captureId) OrElse captureId.Length > 100 Then Return False
         Return Transition(attemptId, aziendeId, 0, PayPalPaymentAttemptStates.CapturedOrphan,
-                          New String() {PayPalPaymentAttemptStates.Authorized, PayPalPaymentAttemptStates.Voiding, PayPalPaymentAttemptStates.Voided, PayPalPaymentAttemptStates.Failed, PayPalPaymentAttemptStates.Canceled},
+                          New String() {PayPalPaymentAttemptStates.Created, PayPalPaymentAttemptStates.Authorized, PayPalPaymentAttemptStates.Voiding, PayPalPaymentAttemptStates.Voided, PayPalPaymentAttemptStates.Failed, PayPalPaymentAttemptStates.Canceled},
                           "ORPHAN_CAPTURE", "PayPalCaptureId=@cap", Sub(cmd) cmd.Parameters.Add("@cap", MySqlDbType.String).Value = captureId, "RecordOrphanCapture")
     End Function
 

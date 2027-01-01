@@ -222,6 +222,13 @@ Module SiteCardPayments
             Use(okText)
 
             Check("C12 PayPal con ordine creato prima, doppio invio: si va a PayPal", Replay(21), "paypal 21 contesto PAYPAL 21 0.00")
+            Q("INSERT INTO paypal_checkout_transazioni (DocumentiId,TentativoNo,CurrentSlot,AziendeId,PagamentiTipoId,PayPalAccountId,PayPalOrderId,Stato,Importo,Valuta,CreateRequestId,CaptureRequestId) VALUES (21,1,1,1,12,1,'O1','CREATED',50,'EUR','c','k')")
+            Check("C14 PayPal gia aperto: si riprende lo stesso", Replay(21), "paypal 21 contesto PAYPAL 21 0.00")
+            Q("UPDATE paypal_checkout_transazioni SET TentativoNo=2")
+            Check("C15 PayPal al secondo tentativo: dal dettaglio ordine", Replay(21), "conferma")
+            Q("UPDATE paypal_checkout_transazioni SET TentativoNo=1, Stato='CANCELED'")
+            Check("C16 PayPal annullato dal cliente: dal dettaglio ordine", Replay(21), "conferma")
+            Q("TRUNCATE paypal_checkout_transazioni")
             Q("UPDATE documenti SET Pagato=1 WHERE id=22")
             Check("C13 PayPal gia pagato", Replay(22), "conferma")
 
@@ -284,6 +291,6 @@ Module SiteCardPayments
             Console.WriteLine("HARNESS_ERROR " & ex.ToString())
         End Try
         Console.WriteLine("SITE_CARD_PAYMENTS CHECKS=" & total.ToString() & " FAIL=" & failed.ToString())
-        Return If(failed = 0 AndAlso total = 54, 0, 1)
+        Return If(failed = 0 AndAlso total = 57, 0, 1)
     End Function
 End Module

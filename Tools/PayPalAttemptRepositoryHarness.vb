@@ -212,7 +212,7 @@ Public Module AttemptRepositoryHarness
     Private Function ExpectedDirect() As Dictionary(Of String, String())
         Dim d As New Dictionary(Of String, String())()
         d("CREATING") = New String() {"CREATED", "FAILED", "UNKNOWN"}
-        d("CREATED") = New String() {"AUTHORIZED", "CANCELED", "FAILED", "UNKNOWN"}
+        d("CREATED") = New String() {"AUTHORIZED", "CANCELED", "FAILED", "CAPTURED_ORPHAN", "UNKNOWN"}
         d("AUTHORIZED") = New String() {"DOC_COMMITTED", "VOIDING", "FAILED", "CAPTURED_ORPHAN", "UNKNOWN"}
         d("VOIDING") = New String() {"VOIDED", "CAPTURED_ORPHAN", "UNKNOWN"}
         d("DOC_COMMITTED") = New String() {"CAPTURING", "COMPLETED", "VOIDING", "UNKNOWN"}
@@ -230,7 +230,7 @@ Public Module AttemptRepositoryHarness
     Private Function ExpectedResolve() As Dictionary(Of String, String())
         Dim d As New Dictionary(Of String, String())()
         d("CREATING") = New String() {"CREATING", "CREATED", "FAILED"}
-        d("CREATED") = New String() {"CREATED", "AUTHORIZED", "CANCELED", "FAILED"}
+        d("CREATED") = New String() {"CREATED", "AUTHORIZED", "CANCELED", "FAILED", "CAPTURED_ORPHAN"}
         d("AUTHORIZED") = New String() {"AUTHORIZED", "VOIDING", "CAPTURED_ORPHAN"}
         d("VOIDING") = New String() {"VOIDING", "VOIDED", "CAPTURED_ORPHAN"}
         d("DOC_COMMITTED") = New String() {"DOC_COMMITTED", "CAPTURING", "COMPLETED", "VOIDING"}

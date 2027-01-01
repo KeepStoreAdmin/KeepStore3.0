@@ -39,7 +39,7 @@ Public NotInheritable Class PayPalPaymentAttemptStates
             Case Creating
                 Return IsAnyOf(toState, Created, Failed, Unknown)
             Case Created
-                Return IsAnyOf(toState, Authorized, Canceled, Failed, Unknown)
+                Return IsAnyOf(toState, Authorized, Canceled, Failed, CapturedOrphan, Unknown)
             Case Authorized
                 Return IsAnyOf(toState, DocCommitted, Voiding, Failed, CapturedOrphan, Unknown)
             Case Voiding

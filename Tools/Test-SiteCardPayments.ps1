@@ -184,7 +184,7 @@ CREATE TABLE bancasella_impostazioni_azienda (id INT AUTO_INCREMENT PRIMARY KEY,
 CREATE TABLE bancasella_ordini_pagati (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, numeroDocumento VARCHAR(20), codiceAutorizzazione VARCHAR(50), UNIQUE KEY (DocumentiId, codiceAutorizzazione));
 CREATE TABLE bancasella_tentativi (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, AziendeId INT, UtentiId INT, ShopLogin VARCHAR(20), Importo DECIMAL(15,2), Valuta VARCHAR(3), Stato VARCHAR(12), CodiceAutorizzazione VARCHAR(50), DataAvvio DATETIME DEFAULT CURRENT_TIMESTAMP, DataEsito DATETIME);
 CREATE TABLE bancasella_log (idLog INT AUTO_INCREMENT PRIMARY KEY, Ip VARCHAR(20), Log VARCHAR(1000), XML TEXT);
-CREATE TABLE paypal_checkout_transazioni (DocumentiId INT, Stato VARCHAR(20), PagamentiTipoId INT);
+CREATE TABLE paypal_checkout_transazioni (Id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, TentativoNo INT, CurrentSlot INT, AziendeId INT, PagamentiTipoId INT, PayPalAccountId INT, PayPalOrderId VARCHAR(50), PayPalCaptureId VARCHAR(50), Stato VARCHAR(20), Importo DECIMAL(15,2), Valuta VARCHAR(3), PayeeEmail VARCHAR(50), MerchantId VARCHAR(50), CreateRequestId VARCHAR(50), CaptureRequestId VARCHAR(50));
 CREATE TABLE paypal_checkout_tentativi (DocumentiId INT);
 '@
 
@@ -202,6 +202,8 @@ $mutants = @(
     @{ Id = 'M10_AVVISO_RIPETUTO'; File = $K; Old = 'If Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L Then Return False'; New = 'If Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L Then Return True' },
     @{ Id = 'M12_AVVISO_NON_COLLEGATO_RIPETUTO'; File = $K; Old = 'If String.IsNullOrEmpty(key) Then Return False'; New = 'If True Then Return False' },
     @{ Id = 'M13_PAYPAL_SOLO_CONFERMA'; File = $O; Old = ' AndAlso facts.OnlineMethod <> PAYMENT_ONLINE_PAYPAL)'; New = ')' },
+    @{ Id = 'M20_PAYPAL_ALTRO_TENTATIVO'; File = $O; Old = 'If open.Exists AndAlso (open.TentativoNo <> 1 OrElse '; New = 'If open.Exists AndAlso (' },
+    @{ Id = 'M21_PAYPAL_ANNULLATO'; File = $O; Old = '(open.Stato <> "CREATING" AndAlso open.Stato <> "CREATED")'; New = 'False' },
     @{ Id = 'M14_RITORNO_NON_REGISTRATO'; File = $R; Old = 'If paid AndAlso parsed AndAlso Not isCoupon Then RecordReturn('; New = 'If False Then RecordReturn(' },
     @{ Id = 'M15_RITORNO_SENZA_TENTATIVO'; File = $K; Old = 'If customerReturn AndAlso Not (facts.AttemptFound AndAlso facts.AttemptShopMatches AndAlso '; New = 'If customerReturn AndAlso Not (' },
     @{ Id = 'M16_ANNULLATO_PAGATO'; File = $K; Old = 'ElseIf facts.Cancelled Then'; New = 'ElseIf False Then' },
