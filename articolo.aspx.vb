@@ -3433,9 +3433,11 @@ Partial Class articolo
         phReviewEmpty.Visible = True
         _reviewSummaryHidden = True
 
-        If Not IsPostBack Then
-            txtReviewName.Text = FirstNonEmpty(Convert.ToString(Session("Nome")), Convert.ToString(Session("NomeCliente")), Convert.ToString(Session("RagioneSociale")))
-            txtReviewEmail.Text = FirstNonEmpty(Convert.ToString(Session("Email")), Convert.ToString(Session("EmailCliente")), Convert.ToString(Session("UserName")))
+        ' REVIEW-EMAIL-PREFILL-1A: al cliente collegato si propone l'e-mail del suo accesso (la puo cambiare); il nome non si precompila
+        ' perche esce nella pagina. Prima si leggevano chiavi di sessione mai impostate.
+        If Not IsPostBack AndAlso AvailabilityDisplayHelper.IsAuthenticatedVisitor(Context) Then
+            Dim accountEmail As String = Convert.ToString(Session("LoginEmail")).Trim()
+            If IsValidEmail(accountEmail) Then txtReviewEmail.Text = accountEmail
         End If
     End Sub
 
