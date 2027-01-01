@@ -28,7 +28,7 @@
 
 ## SUGGEST-PRICE-INTENT-1A — 01/01/2027 — SITO (suggerimenti: numero letto come prezzo)
 
-- **Esito A nel sorgente. Livello L; [#1231](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1231);** due file (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: un numero e un prezzo solo con «euro» o «€». Esecutore Fable 5.2.
+- **Esito A nel sorgente. Livello L; [#1238](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1238);** due file (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: un numero e un prezzo solo con «euro» o «€». Esecutore Fable 5.2.
 - **Fatto:** «tv da 55» diventava «da 55 euro», «pro max 256» un prezzo massimo, «scheda 16 gb» perdeva lettere. Classe pura nuova con l'ordine intervallo, massimo, minimo, importo da solo; valuta obbligatoria; si toglie dal testo solo il tratto riconosciuto; «1.000 euro» vale mille; «max» ed «euro» restano nel testo quando non sono un prezzo; un prezzo dedotto che contraddice un filtro scelto si scarta.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 high (lanciato come M, livello poi salito a L), eseguite. Accolto: precedenze, migliaia nel punto nuovo e non in `ReadDecParam`, «da» minimo solo nell'intervallo, codici come ADA1234 non piu prezzi. Scartato con prova: rifiutare gli importi con le migliaia. Gate di certezza: PASS.
 - **Prove:** `Test-SuggestPriceIntent` 30 ricerche e 6 mutazioni; `Test-SearchSuggestCommercialContext`, `Test-SearchSuggestNarrow`, `Test-HiddenPrices` verdi; cinque ricerche vere sul sito LAB.
