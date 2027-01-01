@@ -1492,6 +1492,10 @@ Public Module PayFirstHarness
         Return Scalar("SELECT Id FROM bancasella_checkout_tentativi WHERE RequestId='" & request & "'")
     End Function
 
+    Private Function CardRef(ByVal id As String) As String
+        Return BancaSellaPayFirst.ShopTransactionId(Long.Parse(id), Scalar("SELECT Chiave FROM bancasella_checkout_tentativi WHERE Id=" & id))
+    End Function
+
     Private Function OrderFirstRow(ByVal doc As Integer, ByVal hoursOld As Integer) As String
         InsertStandaloneDoc(doc)
         Exec("INSERT INTO bancasella_tentativi (DocumentiId,AziendeId,UtentiId,ShopLogin,Importo,Valuta,Stato,DataAvvio) VALUES (" & doc & ",9301,1,'KSTEST',50,'242','AVVIATO',NOW() - INTERVAL " & hoursOld & " HOUR)")
@@ -1602,7 +1606,7 @@ Public Module PayFirstHarness
         Dim sent As Integer = RunAll(f)
         Dim text As String = If(sent = 1, _mails(_mails.Count - 1), "")
         Check("T19 elenco dei pagamenti senza esito, anche vecchi; esclusi recenti, rifiutati, di altre aziende e ordini pagati; l'ordine annullato e detto", text.Split(ChrW(10)).Length = 6 AndAlso text.Contains("(ordine annullato)") AndAlso
-              text.Contains("PF" & c1 & " (nessun ordine)") AndAlso text.Contains("(ordine gia registrato, non pagato)"))
+              text.Contains(CardRef(c1) & " (nessun ordine)") AndAlso text.Contains("(ordine gia registrato, non pagato)"))
         Check("T20 segnati solo dopo l'invio", Scalar("SELECT Motivo FROM bancasella_checkout_tentativi WHERE Id=" & c1) = "AVVISATO" AndAlso Scalar("SELECT COUNT(*) FROM bancasella_log WHERE Log LIKE '%tentativo=" & o1 & "'") = "1" AndAlso
               Scalar("SELECT Stato FROM bancasella_checkout_tentativi WHERE Id=" & c1) = "AVVIATO")
         Dim c2 As String = CardRow("AVVIATO", 5)
@@ -1610,7 +1614,7 @@ Public Module PayFirstHarness
         _mailOk = False
         Check("T22 invio fallito: nessun segno", RunAll(f, 9301, 25) = 1 AndAlso Scalar("SELECT COALESCE(Motivo,'') FROM bancasella_checkout_tentativi WHERE Id=" & c2) = "")
         _mailOk = True
-        Check("T23 il giorno dopo arriva solo il nuovo", RunAll(f, 9301, 25) = 1 AndAlso _mails(_mails.Count - 1).Contains("PF" & c2) AndAlso Not _mails(_mails.Count - 1).Contains("PF" & c1 & " ") AndAlso RunAll(f, 9301, 60) = 0)
+        Check("T23 il giorno dopo arriva solo il nuovo", RunAll(f, 9301, 25) = 1 AndAlso _mails(_mails.Count - 1).Contains(CardRef(c2)) AndAlso Not _mails(_mails.Count - 1).Contains(CardRef(c1)) AndAlso RunAll(f, 9301, 60) = 0)
 
         ' --- carta: pagamenti sempre in errore ---
         Dim p As New List(Of String)()
