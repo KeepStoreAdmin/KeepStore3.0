@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-BANCO-TRATTO-1A — 01/01/2027 — GESTIONALE (Vendita al Banco in Tratto)
+
+- **Esito A nel sorgente. Livello L; [#0000](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/0000);** `KeepStoreRepo` `master` `11d1c15`, solo i tre file di `frmVenditaBanco`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: correggere tutti i punti e procedere se le prove reggono. Esecutore Opus 5.6.
+- **Fatto:** schermata nuova (articoli, riga scelta, cliente, incasso); testata, righe, magazzino e totali si salvano insieme o niente; omaggio a zero; causale di trasporto e valori presi da Impostazione documenti; mai il prezzo del cliente di prima; numero mostrato uguale a quello del documento; codici letti nella casella sbagliata rifiutati o chiesti; permessi su ricerca e voce libera.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite, più il confronto col manuale di Archimede. Accolti tutti i difetti riprodotti; scartati il filtro azienda sulla rilettura per id e `@disable_triggers`, che nessun trigger legge. Gate di certezza: PASS per l'unione, non per il rilascio.
+- **Prove:** maschera vera su MySQL usa e getta, 62 casi di sempre e 17 nuovi verdi, mutazioni rosse, standard rispettato. LAB solo letto.
+- **Aperti, in funzioni comuni:** articolo senza riga di giacenza (movimento scritto, giacenza no); prima nota non in pari quando si usa «Arrotonda». Non provati: lettore, stampante, due postazioni vere, `taikun`.
+
 ## GESTIONALE-CONTABILITA-DIFETTI-1A — 01/01/2027 — GESTIONALE (Prima nota manuale e Corrispettivi)
 
 - **Esito A nel sorgente. Livello L; [#1223](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1223);** `KeepStoreRepo` `master` `2c04ee4`, cinque file (`frmCorrispettivi`, `frmInsPn`, `frmPN`, `frmAllineaContabilita`, `HelpMe`), **non rilasciato**, nessuno script. Sì del PO del 31/12/2026 all'unione, dopo il confronto con Archimede. Esecutori Fable 5.2 e Opus 5.6.
