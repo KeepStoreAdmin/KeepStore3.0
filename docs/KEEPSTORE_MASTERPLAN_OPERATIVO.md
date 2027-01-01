@@ -2,7 +2,7 @@
 
 ## GESTIONALE-BANCO-TRATTO-1A — 01/01/2027 — GESTIONALE (Vendita al Banco in Tratto)
 
-- **Esito A nel sorgente. Livello L; [#0000](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/0000);** `KeepStoreRepo` `master` `11d1c15`, solo i tre file di `frmVenditaBanco`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: correggere tutti i punti e procedere se le prove reggono. Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1226](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1226);** `KeepStoreRepo` `master` `11d1c15`, solo i tre file di `frmVenditaBanco`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: correggere tutti i punti e procedere se le prove reggono. Esecutore Opus 5.6.
 - **Fatto:** schermata nuova (articoli, riga scelta, cliente, incasso); testata, righe, magazzino e totali si salvano insieme o niente; omaggio a zero; causale di trasporto e valori presi da Impostazione documenti; mai il prezzo del cliente di prima; numero mostrato uguale a quello del documento; codici letti nella casella sbagliata rifiutati o chiesti; permessi su ricerca e voce libera.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite, più il confronto col manuale di Archimede. Accolti tutti i difetti riprodotti; scartati il filtro azienda sulla rilettura per id e `@disable_triggers`, che nessun trigger legge. Gate di certezza: PASS per l'unione, non per il rilascio.
 - **Prove:** maschera vera su MySQL usa e getta, 62 casi di sempre e 17 nuovi verdi, mutazioni rosse, standard rispettato. LAB solo letto.
