@@ -18,6 +18,14 @@
 - **Prove:** PayPal 203 su 203, carta 57 su 57, notifica della banca 40 su 40, su MySQL privato; tutti gli errori voluti scoperti. LAB solo letto.
 - **Limiti:** nessun pagamento vero, IIS o browser; senza visite al sito il controllo non parte; non eseguite le prove che usano il sito LAB.
 
+## PDP-OUTAGE-503-1A — 01/01/2027 — SITO (scheda articolo durante un guasto)
+
+- **Esito A nel sorgente. Livello M; [#1230](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1230);** tre file (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: rispondere «servizio non disponibile, riprova». Esecutore Fable 5.2.
+- **Fatto:** un errore nella lettura dell'articolo diventava «Prodotto non trovato» (404 con noindex) o un rinvio. Ora la scheda risponde 503 con `Retry-After`, senza noindex, con il tasto «Riprova»; `Global.asax` non aggiunge noindex alla sola risposta segnata dalla scheda.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 high, eseguite. Accolto: noindex automatico di `Global.asax`, controllo anche sulla lettura di ripiego, caroselli e avviso del carrello nascosti, prova senza scritture. Scartato con prova: togliere il noindex a ogni 503 (le pagine ferme dei coupon devono tenerlo). Gate di certezza: PASS.
+- **Prove:** `Test-PdpOutage` sul sito LAB, 13 controlli e 8 mutazioni; `Test-CatalogLoadGuard` verde.
+- **Limiti:** con il database del tutto spento la scheda non arriva a questo punto (si ferma prima la pagina madre): resta una miglioria a parte, proposta al PO. Guasto simulato. Letture delle varianti che ingoiano l'errore: task a parte.
+
 ## GESTIONALE-BANCO-TRATTO-1A — 01/01/2027 — GESTIONALE (Vendita al Banco in Tratto)
 
 - **Esito A nel sorgente. Livello L; [#1226](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1226);** `KeepStoreRepo` `master` `11d1c15`, solo i tre file di `frmVenditaBanco`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: correggere tutti i punti e procedere se le prove reggono. Esecutore Opus 5.6.
