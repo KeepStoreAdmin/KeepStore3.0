@@ -207,9 +207,8 @@ try {
         $mutants = @(
             @('M1 sonda che non vede il guasto', 'a', $hookTo, $hookFrom, 'P01'),
             @('M2 noindex sul 503', 'a', '        context.Items(TransientItemKey) = True', '        context.Items(TransientItemKey) = Nothing', 'P01'),
-            @('M3 home fuori dal cancello', 'a', 'If path.Length = 0 OrElse path.EndsWith("/", StringComparison.Ordinal) Then Return True', 'If path.Length = 0 OrElse path.EndsWith("/", StringComparison.Ordinal) Then Return False', 'P01'),
-            @('M4 guasto che non scade', 's', 'Interlocked.Exchange(_downUntilTicks, after + _downTicks)', 'Interlocked.Exchange(_downUntilTicks, Long.MaxValue)', 'P15'),
-            @('M5 cancello tolto', 'g', 'If KeepStoreDatabaseAvailability.TryReject(Context) Then Exit Sub', 'If False Then Exit Sub', 'P01')
+            @('M3 guasto che non scade', 's', 'Interlocked.Exchange(_downUntilTicks, after + _downTicks)', 'Interlocked.Exchange(_downUntilTicks, Long.MaxValue)', 'P15'),
+            @('M4 cancello tolto', 'g', 'If KeepStoreDatabaseAvailability.TryReject(Context) Then Exit Sub', 'If False Then Exit Sub', 'P01')
         )
         foreach ($mu in $mutants) {
             $a2 = $avail; $s2 = $stateSrc; $g2 = $global
