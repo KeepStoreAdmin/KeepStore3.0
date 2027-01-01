@@ -43,6 +43,7 @@ Public Module SearchSuggestCommercialContextHarness
                 RunRev1(False)
                 RunGuided(If(args.Length > 1, args(1), String.Empty))
                 RunRequestSource()
+                VerifyAvailabilityWords()
             End If
             Console.WriteLine("SEARCH_SUGGEST_ASSERTIONS=" & passed)
             Console.WriteLine("SQL_EXECUTED_ON_MYSQL=NO; REAL_ACCOUNT_LOGIN=NO; DATABASE_CONNECTIONS=0")
@@ -320,6 +321,44 @@ Private Sub RunGuided(ByVal payloadPath As String)
     End Sub
 
     ' SEARCH-SUGGEST-REQUEST-INDEXER-1A: i parametri arrivano solo dalla query (la pagina e solo GET), mai da cookie o variabili del server.
+    ' SUGGEST-STOCK-WORDS-1A: la quantita vera esce solo per il visitatore collegato di un'azienda che mostra i numeri; per tutti gli altri 1 o 0.
+    Private Function AvailabilityItem(ByVal authenticated As Boolean, ByVal dispoTipo As Integer, ByVal net As Decimal) As Dictionary(Of String, Object)
+        relationalRows = Nothing : offers.Clear()
+        batchStatus = ProductPromotionEligibilityLoadStatus.Success
+        Dim ctx = Context(2, 10, authenticated)
+        If dispoTipo > 0 Then ctx.Session("DispoTipo") = dispoTipo
+        If authenticated Then account = AccountRow(2, 13)
+        Dim s = MakeSupport(ctx)
+        Dim rows = ProductRows(s)
+        rows.Rows(0)("Giacenza") = net + 3D : rows.Rows(0)("Impegnata") = 3D : rows.Rows(0)("Disponibilita") = net
+        s.VerifyRows(rows)
+        Dim p = Endpoint(s)
+        Dim mapped = DirectCast(Invoke(p, "MapSuggestions", rows, "SKU120", Nothing), System.Collections.IList)
+        Return DirectCast(Invoke(p, "SerializeItem", mapped(0)), Dictionary(Of String, Object))
+    End Function
+
+    Private Sub AssertAvailability(ByVal name As String, ByVal item As Dictionary(Of String, Object), ByVal expected As Decimal, ByVal low As Boolean, ByVal badge As String)
+        Dim json = New System.Web.Script.Serialization.JavaScriptSerializer().Serialize(item)
+        Dim wanted = """availability"":" & expected.ToString(System.Globalization.CultureInfo.InvariantCulture) & ","
+        Dim badges = String.Join("|", DirectCast(item("badges"), IEnumerable(Of String)))
+        Assert(json.Contains(wanted) AndAlso CBool(item("lowStock")) = low AndAlso
+               (badges.Contains("Disponibile") = (badge = "Disponibile")) AndAlso (badges.Contains("Pochi pezzi") = (badge = "Pochi pezzi")),
+               "availability words: " & name)
+    End Sub
+
+    Private Sub VerifyAvailabilityWords()
+        AssertAvailability("ospite, azienda coi numeri, 7 pezzi", AvailabilityItem(False, 2, 7D), 1D, False, "Disponibile")
+        AssertAvailability("ospite, 2 pezzi", AvailabilityItem(False, 2, 2D), 1D, True, "Pochi pezzi")
+        AssertAvailability("ospite, 0,4", AvailabilityItem(False, 2, 0.4D), 0D, False, "")
+        AssertAvailability("ospite, 0,995", AvailabilityItem(False, 2, 0.995D), 0D, False, "")
+        AssertAvailability("ospite, 0,999996 come il filtro", AvailabilityItem(False, 2, 0.999996D), 1D, True, "Pochi pezzi")
+        AssertAvailability("ospite, 2,004", AvailabilityItem(False, 2, 2.004D), 1D, False, "Disponibile")
+        AssertAvailability("collegato, azienda coi numeri, 7 pezzi", AvailabilityItem(True, 2, 7D), 7D, False, "Disponibile")
+        AssertAvailability("collegato, azienda con le parole, 7 pezzi", AvailabilityItem(True, 1, 7D), 1D, False, "Disponibile")
+        AssertAvailability("collegato, modo assente, 7 pezzi", AvailabilityItem(True, 0, 7D), 1D, False, "Disponibile")
+        account = Nothing
+    End Sub
+
     Private Sub RunRequestSource()
         Dim cookies As String()() = {New String() {"q", "monitor"}, New String() {"limit", "9"}, New String() {"recent", "120,121"},
             New String() {"st", "7"}, New String() {"ct", "8"}, New String() {"tp", "9"}, New String() {"gr", "10"}, New String() {"sg", "11"},
