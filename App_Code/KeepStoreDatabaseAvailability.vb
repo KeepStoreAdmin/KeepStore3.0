@@ -106,10 +106,10 @@ Public NotInheritable Class KeepStoreDatabaseAvailability
         response.TrySkipIisCustomErrors = True
         response.SuppressFormsAuthenticationRedirect = True
         response.ContentType = If(kind = "json", "application/json", If(kind = "text", "text/plain", "text/html"))
-        response.ContentEncoding = Text.Encoding.UTF8
+        response.ContentEncoding = System.Text.Encoding.UTF8
         response.Cache.SetCacheability(HttpCacheability.NoCache)
         response.Cache.SetNoStore()
-        response.AppendHeader("Retry-After", RetryAfterSeconds.ToString(Globalization.CultureInfo.InvariantCulture))
+        response.AppendHeader("Retry-After", RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture))
         response.AppendHeader("X-KeepStore-Load", "database-unavailable")
         If Not String.Equals(context.Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase) Then response.Write(Body(kind))
         context.ApplicationInstance.CompleteRequest()
