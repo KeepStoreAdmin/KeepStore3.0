@@ -10,7 +10,9 @@
 5. Valuta, numero dell'ordine e metodo diversi dall'atteso: solo un avviso in `bancasella_log` (campo `Log`, testo «avvisi=»).
 6. Importo diverso dal totale del documento (`SITE-CARD-PAYMENTS-1A`, 31/12/2026): l'incasso si registra, l'ordine non diventa pagato e resta da controllare.
 7. Il negozio riceve un'e-mail per un importo diverso, per un secondo incasso e per un pagamento che non si collega all'ordine; una volta sola per incasso.
-8. Il sito risponde «ricevuto» alla banca solo dopo aver registrato l'esito, o se il rifiuto è definitivo.
+8. Ordine annullato o importo che non si legge (`SITE-STALLED-PAYMENTS-1A`, 01/01/2027): l'incasso si registra, l'ordine non diventa pagato, il negozio viene avvisato. Vale per la notifica e per il ritorno del cliente.
+9. Ritorno del cliente: registra il pagamento solo se è riuscito e riconosciuto (tentativo, documento, azienda e negozio), con le stesse regole. La notifica che arriva dopo non raddoppia nulla. Un rifiuto lo registra solo la notifica.
+10. Il sito risponde «ricevuto» alla banca solo dopo aver registrato l'esito, o se il rifiuto è definitivo.
 
 ## Controllo periodico consigliato (sola lettura)
 ```sql
