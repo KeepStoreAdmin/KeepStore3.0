@@ -148,7 +148,8 @@ Sub Application_PreSendRequestHeaders(ByVal sender As Object, ByVal e As EventAr
         End If
 
         If Request IsNot Nothing Then
-            Dim shouldNoIndex As Boolean = (Response.StatusCode >= 400 AndAlso Not KeepStoreCatalogLoadGuard.IsRejected(Context)) OrElse
+            ' PDP-OUTAGE-503-1A: il 503 di una scheda non letta per un guasto passeggero resta senza noindex, cosi il motore di ricerca ripassa.
+            Dim shouldNoIndex As Boolean = (Response.StatusCode >= 400 AndAlso Not KeepStoreCatalogLoadGuard.IsRejected(Context) AndAlso Context.Items("KeepStoreTransientUnavailable") Is Nothing) OrElse
                 StorefrontCanonicalHostPolicy.IsNoIndexPath(Request.Url.AbsolutePath) OrElse
                 StorefrontCanonicalHostPolicy.IsNoIndexPath(Request.FilePath)
             If shouldNoIndex Then Response.Headers("X-Robots-Tag") = "noindex, nofollow"

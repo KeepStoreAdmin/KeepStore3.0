@@ -32,6 +32,18 @@
         </div>
     </asp:Panel>
 
+    <asp:PlaceHolder ID="phUnavailable" runat="server" Visible="false">
+        <section class="flat-spacing-2">
+            <div class="container">
+                <div class="alert alert-warning" role="alert">
+                    <h1 class="h5">Servizio momentaneamente non disponibile</h1>
+                    <p class="mb-2">Non riusciamo a mostrare questo articolo in questo momento. Riprova tra qualche minuto.</p>
+                    <a class="tf-btn btn-fill" href="<%= HttpUtility.HtmlAttributeEncode(Request.RawUrl) %>">Riprova</a>
+                </div>
+            </div>
+        </section>
+    </asp:PlaceHolder>
+
     <asp:PlaceHolder ID="phNotFound" runat="server" Visible="false">
         <section class="flat-spacing-2">
             <div class="container">
