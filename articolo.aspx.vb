@@ -247,6 +247,7 @@ Partial Class articolo
 
     Private Sub BindPdpCartFailure()
         pnlPdpCartFailure.Visible = False
+        If _productReadFailed Then Return
         Dim feedback As String = Convert.ToString(Request.QueryString("cartfeedback"))
         Dim invalidQuantity As Boolean = String.Equals(feedback, "invalid-quantity", StringComparison.Ordinal)
         If Not invalidQuantity AndAlso Not String.Equals(feedback, "not-added", StringComparison.Ordinal) Then Return
@@ -319,6 +320,11 @@ Partial Class articolo
     Private Sub LoadPage()
         Dim row As DataRow = If(_variantChoicePending, GetVariantArticleRow(),
                                 GetProductRow(_id, _tcid, includeTcidFilter:=((_tcidPresent OrElse _variantOptions.Count > 0) AndAlso _tcEnabled AndAlso _tcid > 0)))
+        ' PDP-OUTAGE-503-1A: lettura dell'articolo fallita (guasto) = 503 con invito a riprovare, prima di ogni rinvio e mai 404.
+        If _productReadFailed Then
+            ShowUnavailable()
+            Return
+        End If
         If _variantChoicePending AndAlso row IsNot Nothing Then
             row.Table.Columns("TCid").ReadOnly = False
             row("TCid") = -1
@@ -333,6 +339,10 @@ Partial Class articolo
         ' Un TCid non trovato puo solo portare a un redirect esplicito verso una riga del listino corrente.
         If row Is Nothing AndAlso _tcEnabled AndAlso _tcidPresent Then
             Dim fallback As DataRow = GetProductRow(_id, -1, includeTcidFilter:=False)
+            If _productReadFailed Then
+                ShowUnavailable()
+                Return
+            End If
             If fallback IsNot Nothing Then
                 Dim defaultTcid As Integer = GetRowInt(fallback, "TCid", -1)
                 If defaultTcid <> _tcid Then
@@ -1646,6 +1656,7 @@ Partial Class articolo
             Return row
         Catch ex As Exception
             KeepStoreLog.Error("articolo.aspx", "Errore GetProductRow (id=" & id.ToString() & ", tcid=" & tcid.ToString() & ", listino=" & _listino.ToString() & ")", ex, HttpContext.Current)
+            _productReadFailed = True
             Return Nothing
         End Try
     End Function
@@ -3791,6 +3802,30 @@ Partial Class articolo
         End If
         Return ResolveUrl(rel)
     End Function
+
+    ' PDP-OUTAGE-503-1A: la lettura dell'articolo non e riuscita. Non si sa se l'articolo esiste: niente 404 e niente noindex.
+    Private _productReadFailed As Boolean
+
+    Private Sub ShowUnavailable()
+        pnlProduct.Visible = False
+        phNotFound.Visible = False
+        pnlPdpCartFailure.Visible = False
+        phSimilar.Visible = False
+        phRelated.Visible = False
+        phBrands.Visible = False
+        phRecentlyViewed.Visible = False
+        phUnavailable.Visible = True
+        ProductBreadcrumb.Bind(New CatalogTaxonomyContext().BreadcrumbItems("Articolo", "~/articolo.aspx"))
+
+        ' Global.asax non aggiunge noindex alle risposte con questo segno.
+        Context.Items("KeepStoreTransientUnavailable") = True
+        Response.StatusCode = 503
+        Response.StatusDescription = "Service Unavailable"
+        Response.TrySkipIisCustomErrors = True
+        Response.AppendHeader("Retry-After", "120")
+        Response.Cache.SetCacheability(HttpCacheability.NoCache)
+        Response.Cache.SetNoStore()
+    End Sub
 
     Private Sub ShowNotFound()
         pnlProduct.Visible = False
