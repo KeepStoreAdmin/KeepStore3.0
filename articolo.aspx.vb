@@ -3525,6 +3525,8 @@ Partial Class articolo
     Protected Sub btnReviewSubmit_Click(sender As Object, e As EventArgs)
         ' PDP-SECTIONS-RESTYLE-1A: se la recensione viene rifiutata la pagina resta dove si trova il messaggio (prima tornava in cima).
         Me.MaintainScrollPositionOnPostBack = True
+        ' Negozio non riconosciuto (Page_Load ha gia risposto 421): nessuna recensione si salva.
+        If Response.StatusCode = 421 Then Return
         Dim message As String = ""
         Dim rating As Integer = 0
         Dim reviewerName As String = ""
@@ -3716,21 +3718,15 @@ Partial Class articolo
         Return Regex.IsMatch(value, "^[^@\s]+@[^@\s]+\.[^@\s]+$")
     End Function
 
+    ' REVIEW-CUSTOMER-ID-1A: il cliente della recensione e quello dell'accesso (Session("UtentiId")), solo se collegato su questo negozio;
+    ' un ospite vale 0. Prima si leggevano chiavi di sessione mai impostate e il cliente era sempre 0.
     Private Function GetCurrentUserId() As Integer
-        Return FirstPositiveInt(GetSessionInt("UtenteId", 0),
-                                GetSessionInt("UserId", 0),
-                                GetSessionInt("ClienteId", 0),
-                                GetSessionInt("ClientiId", 0),
-                                GetSessionInt("IdUtente", 0),
-                                GetSessionInt("IDUtente", 0))
+        If Not AvailabilityDisplayHelper.IsAuthenticatedVisitor(Context) Then Return 0
+        Return StorefrontCommercialIsolationPolicy.PositiveInteger(Session("UtentiId"))
     End Function
 
+    ' REVIEW-CUSTOMER-ID-1A: solo l'indirizzo della connessione; l'intestazione X-Forwarded-For la scrive chi vuole.
     Private Function GetClientIp() As String
-        Dim forwarded As String = Convert.ToString(Request.ServerVariables("HTTP_X_FORWARDED_FOR"))
-        If Not String.IsNullOrWhiteSpace(forwarded) Then
-            Dim parts As String() = forwarded.Split(","c)
-            If parts.Length > 0 Then Return LimitText(parts(0).Trim(), 45)
-        End If
         Return LimitText(Convert.ToString(Request.UserHostAddress), 45)
     End Function
 
