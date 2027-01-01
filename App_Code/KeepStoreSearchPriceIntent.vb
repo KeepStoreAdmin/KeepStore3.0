@@ -24,7 +24,7 @@ Public NotInheritable Class KeepStoreSearchPriceIntent
     Private Shared ReadOnly Priced As String = "(?:(?:\u20AC|euro\b)\s*" & Num("n") & "(?!\w)|" & Num("n") & CurAfter & ")"
 
     Private Shared ReadOnly RangeRx As New Regex(
-        "\b(?:da|tra|fra)\s+(?:\u20AC\s*)?" & Num("a") & "(?:" & CurAfter & ")?\s*(?:(?:fino\s+)?a|e|-)\s*(?:\u20AC\s*)?" & Num("b") & "(?:" & CurAfter & ")?",
+        "\b(?:da|tra|fra)\s+(?:\u20AC\s*)?" & Num("a") & "(?:" & CurAfter & "|(?!\w))\s*(?:(?:fino\s+)?a|e|-)\s*(?:\u20AC\s*)?" & Num("b") & "(?:" & CurAfter & "|(?!\w))",
         RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
     Private Shared ReadOnly MaxRx As New Regex(
         "\b(?:sotto|entro|max|massimo|fino\s+ai?|meno\s+di|non\s+oltre|non\s+pi[u\u00F9]\s+di)\s*(?:i\s+)?" & Priced,

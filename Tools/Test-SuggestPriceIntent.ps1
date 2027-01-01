@@ -47,7 +47,9 @@ $cases = @(
     @('ssd 1.234,56 euro', 0, 1234.56, 'ssd'),
     @('cavo 20 euro 120 cm', 0, 20, 'cavo 120 cm'),
     @('telefono massimo 500 euro solo disponibili', 0, 500, 'telefono solo disponibili'),
-    @('toner 0 euro', 0, 0, 'toner 0 euro')
+    @('toner 0 euro', 0, 0, 'toner 0 euro'),
+    @('monitor da 100 euro a 144hz', 0, 100, 'monitor da a 144hz'),
+    @('ssd da 256gb a 90 euro', 0, 90, 'ssd da 256gb a')
 )
 
 function Invoke-Table([string]$code, [string]$tag) {
