@@ -28,7 +28,7 @@
 
 ## SUGGEST-STOCK-WORDS-1A — 01/01/2027 — SITO (suggerimenti: quantita esatta nella risposta)
 
-- **Esito A nel sorgente. Livello S; [#1232](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1232)** (sopra SUGGEST-PRICE-INTENT-1A, stesso file); un file, **non pubblicato**, nessuno script. Mandato del PO del 31/12: mandare solo «disponibile» o «pochi pezzi». Esecutore Fable 5.2.
+- **Esito A nel sorgente. Livello S; [#1239](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1239)** (sopra SUGGEST-PRICE-INTENT-1A, stesso file); un file, **non pubblicato**, nessuno script. Mandato del PO del 31/12: mandare solo «disponibile» o «pochi pezzi». Esecutore Fable 5.2.
 - **Fatto:** nell'unico punto da cui esce `availability` il numero vero va solo se `AvailabilityDisplayHelper.GetDisplayMode` vale 2 (regola del PO del 14/11); altrimenti 1 o 0. `lowStock` invariato. La quantita si legge a 5 decimali come il filtro SQL, non piu a 2 come i prezzi (0,995 risultava «Disponibile»).
 - **Revisioni:** ChatGPT Astra high e Opus 5.5 high, eseguite. Accolto: prova con ospite in azienda coi numeri, precisione a 5 decimali (non la lettura esatta, che avrebbe contraddetto il filtro), righe fissate dagli altri test lasciate. Rimandato al PO: campo Giacenza dei feed, ordine dei risultati per disponibilita. Gate di certezza: PASS.
 - **Prove:** `Test-SearchSuggestCommercialContext` con 9 casi nuovi sul JSON (visto rosso prima), 5 mutazioni viste; `Test-AvailabilityLegacyText`, `Test-SuggestPriceIntent`, `Test-SearchSuggestNarrow` verdi; `Test-AvailabilityFilterWholePiece` col solo fallimento noto S14.
