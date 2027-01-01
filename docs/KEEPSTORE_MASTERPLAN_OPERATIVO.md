@@ -20,7 +20,7 @@
 
 ## PDP-OUTAGE-503-1A — 01/01/2027 — SITO (scheda articolo durante un guasto)
 
-- **Esito A nel sorgente. Livello M; [#1230](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1230);** tre file (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: rispondere «servizio non disponibile, riprova». Esecutore Fable 5.2.
+- **Esito A nel sorgente. Livello M; [#1237](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1237);** tre file (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: rispondere «servizio non disponibile, riprova». Esecutore Fable 5.2.
 - **Fatto:** un errore nella lettura dell'articolo diventava «Prodotto non trovato» (404 con noindex) o un rinvio. Ora la scheda risponde 503 con `Retry-After`, senza noindex, con il tasto «Riprova»; `Global.asax` non aggiunge noindex alla sola risposta segnata dalla scheda.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 high, eseguite. Accolto: noindex automatico di `Global.asax`, controllo anche sulla lettura di ripiego, caroselli e avviso del carrello nascosti, prova senza scritture. Scartato con prova: togliere il noindex a ogni 503 (le pagine ferme dei coupon devono tenerlo). Gate di certezza: PASS.
 - **Prove:** `Test-PdpOutage` sul sito LAB, 13 controlli e 8 mutazioni; `Test-CatalogLoadGuard` verde.
