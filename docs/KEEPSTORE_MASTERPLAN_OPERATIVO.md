@@ -26,6 +26,14 @@
 - **Prove:** 76 casi su 76 su archivio usa e getta e 110 controlli su 110 sul LAB, ripristinato identico; gli errori voluti di ogni lavoro scoperti; script provato, ripetibile, fermo con utente o database sbagliato.
 - **Limiti:** mai provato su due PC veri né su una copia dei dati veri. Resi, Produzione e le altre schermate col blocco vecchio restano da portare al nuovo (F9, passo 1, sì del PO). Le registrazioni già scritte non sono state toccate.
 
+## SITE-CARD-STATUS-QUERY-1A — 01/01/2027 — SITO (il sito chiede alla banca l'esito delle carte senza risposta)
+
+**Esito: A nel sorgente. Livello L. PR @@PR@@.** Se la risposta della banca si perde, il sito la chiede da solo dopo 15 minuti, 2 ore e 24 ore. Un incasso certo diventa l'ordine pagato, come con la notifica; ogni dubbio resta al negozio, con la risposta della banca scritta nell'e-mail.
+**Fatti.** Fino a oggi il sito poteva solo chiedere al negozio di cercare nel pannello. Il servizio di lettura è nel manuale pubblico della banca; richiede l'autorizzazione del negozio.
+**Revisioni.** ChatGPT (xhigh, due repliche) e Claude Opus 5.5: accolti riferimento unico per installazione, ordine solo con incasso intero, avviso prenotato prima dell'invio, stesso movimento mai contato due volte. Rimandata al PO la conferma che arriva dopo un avviso già spedito (resta come prima).
+**Prove.** `Test-CardStatusQuery.ps1`: 46 controlli e 13 mutazioni, con banca finta e MySQL privato. @@LAB@@
+**Limiti.** La risposta vera della banca non è stata provata. Gli ordini con carta nati prima del pagamento restano al controllo del negozio, perché il loro riferimento si ripete.
+
 ## SITE-STALLED-PAYMENTS-1A — 01/01/2027 — SITO (pagamenti rimasti a metà, carta e PayPal)
 
 - **Esito A nel sorgente. Livello L; [#1229](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1229);** quindici file, **non pubblicati**, nessuno script. Mandato del PO del 31/12: quattro punti, poi altri quattro. Esecutore Opus 5.6.
