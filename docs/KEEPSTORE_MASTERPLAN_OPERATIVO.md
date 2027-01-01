@@ -17,6 +17,14 @@
 - **Prove:** maschere vere su archivio usa e getta, 32 casi su 32; due programmi separati nello stesso istante, 22 controlli su 22 (prima il giorno si raddoppiava 6 volte su 6); saldi per conto uguali prima e dopo; dieci errori voluti scoperti.
 - **Limiti:** mai eseguito su una copia dei dati veri né su due PC; `taikun` non toccato. I due giorni già doppi (2018 e 2021) e i giorni incompleti non sono stati corretti. Anno chiuso: nessun avviso, come prima.
 
+## GESTIONALE-OPERATORI-ARCHIVIO-1A — 01/01/2027 — GESTIONALE (operatori, permessi e finestre di avvio nel modello Tratto)
+
+- **Esito A nel sorgente. Livello L; [#1227](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1227);** `KeepStoreRepo` `master` `95206fc`, **non rilasciato**, uno script in attesa (nel deposito privato). Sì del PO del 31/12/2026: «controlla il codice e risolvi e pubblica»; letto come unione, il rilascio resta suo. Esecutore Opus 5.6.
+- **Fatto:** operatori in un archivio loro, con ruolo, date e reparto; permessi divisi per vendita e acquisto e «Solo vedere» per documenti, articoli e contabilità; avvio, primo codice e ingresso rifatti; nel blocco l'azienda resta quella in uso (scelta A del PO); primo codice con messaggi chiari; conferma quando si cambia nome a un operatore.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite; le ultime due correzioni riviste dal solo Opus. Nessun punto bloccante scartato. Gate di certezza: PASS coi limiti sotto.
+- **Prove:** 735 controlli verdi sul commit unito, in tre parti su copie separate del LAB; standard rispettato; errori messi apposta tutti scoperti; script eseguito due volte, tolto e rimesso sulla copia.
+- **Limiti:** ingresso vero in Release, aggiornamento vero, privilegi di `ks_taikun` e dati reali non provati.
+
 ## GESTIONALE-ESPORTA-ARTICOLI-RIGA-1A — 01/01/2027 — GESTIONALE (Esportazione articoli, scelta «Export»)
 
 - **Esito A nel sorgente. Livello L; [#1222](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1222);** `KeepStoreRepo` `master` `a326c9b`, solo `frmExportArticoli.vb`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: «si correggi». Esecutore Opus 5.6.
