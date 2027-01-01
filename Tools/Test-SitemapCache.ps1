@@ -13,6 +13,7 @@ if ($PagePath -eq '') { $PagePath = Join-Path $root 'sitemap.aspx.vb' }
 $source = [IO.File]::ReadAllText($PagePath)
 $work = Join-Path $env:TEMP ('ks-sitemap-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($work)
+$auditKey = [Guid]::NewGuid().ToString('N')
 $dll = Join-Path $work 'SitemapCacheHarness.dll'
 & (Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe') /nologo /target:library /optionstrict+ /optionexplicit+ ('/out:' + $dll) /r:System.dll,System.Core.dll,System.Web.dll (Join-Path $PSScriptRoot 'SitemapCacheHarness.vb')
 if ($LASTEXITCODE) { Write-Host 'SITEMAP_CACHE FAIL: compilazione'; exit 1 }
@@ -27,7 +28,7 @@ function New-App([string]$name, [string]$code) {
     Copy-Item -LiteralPath (Join-Path $root 'sitemap.aspx') -Destination $app
     [IO.File]::WriteAllText((Join-Path $app 'sitemap.aspx.vb'), $code, (New-Object Text.UTF8Encoding($true)))
     $tempDir = [Security.SecurityElement]::Escape((Join-Path $app 'temp'))
-    [IO.File]::WriteAllText((Join-Path $app 'web.config'), ('<configuration><appSettings><add key="KeepStore.Sitemap.Audit.Enabled" value="true"/><add key="KeepStore.Sitemap.Audit.Token" value="prova-prova"/></appSettings><connectionStrings><clear/><add name="EntropicConnectionString" connectionString="finta"/></connectionStrings><system.web><customErrors mode="Off"/><compilation targetFramework="4.8" tempDirectory="' + $tempDir + '"/><httpRuntime targetFramework="4.8"/><httpHandlers><add path="sitemap.xml" verb="GET,HEAD" type="StorefrontSeoEndpointHandler"/></httpHandlers></system.web></configuration>'), $utf8)
+    [IO.File]::WriteAllText((Join-Path $app 'web.config'), ('<configuration><appSettings><add key="KeepStore.Sitemap.Audit.Enabled" value="true"/><add key="KeepStore.Sitemap.Audit.Token" value="' + $auditKey + '"/></appSettings><connectionStrings><clear/><add name="EntropicConnectionString" connectionString="finta"/></connectionStrings><system.web><customErrors mode="Off"/><compilation targetFramework="4.8" tempDirectory="' + $tempDir + '"/><httpRuntime targetFramework="4.8"/><httpHandlers><add path="sitemap.xml" verb="GET,HEAD" type="StorefrontSeoEndpointHandler"/></httpHandlers></system.web></configuration>'), $utf8)
     $gate = [System.Web.Hosting.ApplicationHost]::CreateApplicationHost([SitemapTestHost], '/', ($app + '\'))
     return [pscustomobject]@{ Dir = $app; Gate = $gate; Maps = (Join-Path $app 'App_Data\Sitemaps') }
 }
@@ -86,9 +87,9 @@ function Invoke-Checks($app) {
     Check 'S14' ($r.Status -eq 404 -and $r.Urls -eq 0 -and @(Get-Copies $app).Count -eq $c) ('parte inesistente: atteso 404, avuto ' + $r.Status)
     Clear-Copies $app; $r = Get-Map $app 'azienda'
     Check 'S15' ($r.Status -eq 404) ('indirizzo senza azienda: atteso 404, avuto ' + $r.Status)
-    $r = Get-Map $app 'giu' 'audit=1&token=prova-prova'
+    $r = Get-Map $app 'giu' ('audit=1&token=' + $auditKey)
     Check 'S16' ($r.Status -eq 503 -and -not $r.Body.Contains('guasto di prova')) ('rapporto di controllo durante il guasto: atteso 503, avuto ' + $r.Status)
-    $r = Get-Map $app 'ok' 'audit=1&token=prova-prova'
+    $r = Get-Map $app 'ok' ('audit=1&token=' + $auditKey)
     Check 'S17' ($r.Status -eq 200 -and $r.Body.Contains('All URLs (pre-robots): 16')) 'rapporto di controllo normale'
     # Global.asax vero non gira qui: si controlla che legga il segno del guasto (il suo effetto lo prova Tools/Test-PdpOutage.ps1, mutazione M7).
     Check 'S21' ([IO.File]::ReadAllText((Join-Path $root 'Global.asax')).Contains('Context.Items("KeepStoreTransientUnavailable") Is Nothing') -and [IO.File]::ReadAllText((Join-Path $app.Dir 'sitemap.aspx.vb')).Contains('Context.Items("KeepStoreTransientUnavailable") = True')) 'il 503 passeggero non deve ricevere noindex'
