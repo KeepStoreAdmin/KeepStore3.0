@@ -311,8 +311,17 @@ Public NotInheritable Class KeepStoreStalledPayments
         Using connection As New MySqlConnection(connectionString)
             connection.Open()
             ' Prima si paga: il segno sta in Motivo, che la risposta della banca riscrive. IN_AVVISO qui = avviso interrotto a meta, si riprende.
-            ReadPayFirst(connection, companyId, cards, "SELECT " & PayFirstColumns & " FROM bancasella_checkout_tentativi WHERE AziendeId=@az AND COALESCE(Motivo,'') IN ('','" & BancaSellaPayFirst.MarkReserved & "') " &
-                "AND (Stato='AVVIATO' OR (Stato='KO' AND DataAvvio > DATE_SUB(NOW(), INTERVAL 7 DAY))) AND DataAvvio < DATE_SUB(NOW(), INTERVAL " & Number(SilentCardHours) & " HOUR) ORDER BY Stato, Id LIMIT @max")
+            ' Si leggono tutti, a blocchi: un pagamento da sistemare non resta nascosto dietro quelli che aspettano ancora.
+            Dim before As Long = Long.MaxValue
+            Dim block As List(Of SilentCard)
+            Do
+                block = New List(Of SilentCard)()
+                ReadPayFirst(connection, companyId, block, "SELECT " & PayFirstColumns & " FROM bancasella_checkout_tentativi WHERE AziendeId=@az AND Id<@prima AND COALESCE(Motivo,'') IN ('','" & BancaSellaPayFirst.MarkReserved & "') " &
+                    "AND (Stato='AVVIATO' OR (Stato='KO' AND DataAvvio > DATE_SUB(NOW(), INTERVAL 7 DAY))) AND DataAvvio < DATE_SUB(NOW(), INTERVAL " & Number(SilentCardHours) & " HOUR) ORDER BY Id DESC LIMIT @max", before)
+                If block.Count = 0 Then Exit Do
+                before = block(block.Count - 1).Id
+                cards.AddRange(block)
+            Loop While block.Count = MaxCards
             ' Prima l'ordine: solo ordini non pagati, anche annullati (il cliente puo aver pagato lo stesso); il segno sta nel registro.
             ' La banca non si interroga: il riferimento numero/anno si ripete a ogni tentativo.
             ReadOrderFirst(connection, companyId, cards)
@@ -326,6 +335,16 @@ Public NotInheritable Class KeepStoreStalledPayments
             End If
         Next
         If fresh.Count = 0 Then Return
+        ' Al massimo MaxCards tentativi per e-mail, prima quelli con del denaro da sistemare; gli altri nella prossima.
+        Dim chosen As List(Of SilentCard) = fresh.FindAll(Function(card) Not card.OrderFirst)
+        chosen.Sort(Function(x, y)
+                        Dim order As Integer = IsMoney(y.Answer).CompareTo(IsMoney(x.Answer))
+                        If order = 0 Then order = x.Refused.CompareTo(y.Refused)
+                        Return If(order <> 0, order, x.Id.CompareTo(y.Id))
+                    End Function)
+        If chosen.Count > MaxCards Then chosen.RemoveRange(MaxCards, chosen.Count - MaxCards)
+        chosen.AddRange(fresh.FindAll(Function(card) card.OrderFirst))
+        fresh = chosen
         If Not fresh.Exists(Function(card) IsMoney(card.Answer)) Then
             SyncLock LastSilentNotice
                 Dim last As DateTime

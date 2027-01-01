@@ -76,6 +76,8 @@ $mutants = @(
     @{ Id = 'M15_AVVISO_NON_PRENOTATO'; File = $W; Old = 'SetMark(connectionString, card, card.Mark, BancaSellaPayFirst.MarkReserved))'; New = 'True)'; Kill = 'G04' },
     @{ Id = 'M16_SOLO_IL_PRIMO_BLOCCO'; File = $W; Old = 'Loop While page.Count = MaxCards'; New = 'Loop While False'; Kill = 'G27' },
     @{ Id = 'M18_SEGNALATO_SOLO_RIFIUTI'; File = $F; Old = 'If(attempt.Reason = MarkReserved OrElse attempt.Reason = MarkNotified, ReasonNotified'; New = 'If(attempt.State = StateRefused AndAlso (attempt.Reason = MarkReserved OrElse attempt.Reason = MarkNotified), ReasonNotified'; Kill = 'G28' },
+    @{ Id = 'M19_AVVISI_SOLO_PRIMO_BLOCCO'; File = $W; Old = 'Loop While block.Count = MaxCards'; New = 'Loop While False'; Kill = 'G29' },
+    @{ Id = 'M20_DENARO_IN_CODA'; File = $W; Old = 'IsMoney(y.Answer).CompareTo(IsMoney(x.Answer))'; New = '0'; Kill = 'G29' },
     @{ Id = 'M17_RIFERIMENTO_VECCHIO_CHIESTO'; File = $W; Old = 'card.Unique AndAlso NoteOf'; New = 'NoteOf'; Kill = 'G26' }
 )
 if ($OnlyMutants) { $mutants = @($mutants | Where-Object { $_.Id.Substring(0, 3) -in $OnlyMutants.Split(',') }); if ($mutants.Count -eq 0) { throw 'nessuna mutazione scelta' } }

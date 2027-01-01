@@ -188,6 +188,16 @@ Module CardStatusQuery
         Return mails(mails.Count - 1)
     End Function
 
+    ' In una istruzione sola, per non aprire un collegamento per riga.
+    Private Sub Many(ByVal count As Integer, ByVal minutes As Integer, ByVal shop As String, ByVal old As Boolean)
+        Dim rows As New List(Of String)()
+        For i As Integer = 1 To count
+            customer += 1
+            rows.Add("('" & If(old, Guid.NewGuid().ToString("N"), BancaSellaPayFirst.NewKey()) & "','" & Guid.NewGuid().ToString("N") & "',1," & customer & "," & customer & ",'" & shop & "',12.34,'242','AVVIATO','-',NOW() - INTERVAL " & minutes & " MINUTE)")
+        Next
+        Sql("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati,DataAvvio) VALUES " & String.Join(",", rows.ToArray()))
+    End Sub
+
     Private Sub Clear()
         Sql("DELETE FROM bancasella_checkout_tentativi")
         answers.Clear()
@@ -350,16 +360,20 @@ Module CardStatusQuery
         Clear()
 
         Dim last1 As String = Row(20)
-        ' In una istruzione sola, per non aprire 205 collegamenti.
-        Dim many As New List(Of String)()
-        For i As Integer = 1 To 205
-            customer += 1
-            many.Add("('" & BancaSellaPayFirst.NewKey() & "','" & Guid.NewGuid().ToString("N") & "',1," & customer & "," & customer & ",'KSNO',12.34,'242','AVVIATO','-',NOW() - INTERVAL 20 MINUTE)")
-        Next
-        Sql("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati,DataAvvio) VALUES " & String.Join(",", many.ToArray()))
+        Many(205, 20, "KSNO", False)
         answers(Ref(last1)) = Answer(Ref(last1))
         Run(1400)
         Check("G27 oltre 200 tentativi: si arriva anche al piu vecchio", asked.Contains(Ref(last1)) AndAlso State(last1) <> "AVVIATO/")
+        Clear()
+
+        ' Il denaro da sistemare e il piu vecchio, dietro 205 tentativi da segnalare anche loro.
+        Dim urgent As String = Row(130, "KO", bank:="81")
+        answers(Ref(urgent)) = Answer(Ref(urgent), "OK", "AUT")
+        Many(205, 130, "KSTEST", True)
+        n = Run(1500)
+        Check("G29 oltre 200 da segnalare: il denaro da sistemare e nel primo avviso", n = 1 AndAlso Last().Contains(Ref(urgent)) AndAlso State(urgent) = "KO/AVVISATO" AndAlso Sql("SELECT COUNT(*) FROM bancasella_checkout_tentativi WHERE Motivo='AVVISATO'") = "200")
+        Run(1530)
+        Check("G30 gli altri nell'avviso dopo", Sql("SELECT COUNT(*) FROM bancasella_checkout_tentativi WHERE Motivo='AVVISATO'") = "206")
     End Sub
 
     Function Main(ByVal args As String()) As Integer
