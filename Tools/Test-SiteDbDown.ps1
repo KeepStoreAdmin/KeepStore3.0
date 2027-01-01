@@ -185,7 +185,7 @@ try {
         $text = [Text.Encoding]::UTF8.GetString($cfgBytes)
         $rx = New-Object Text.RegularExpressions.Regex('(?s)<connectionStrings\b.*?</connectionStrings>|<connectionStrings\b[^>]*/>')
         if (-not $rx.IsMatch($text)) { throw 'sezione connectionStrings non trovata nel web.config del sito LAB' }
-        $fake = '<connectionStrings><add name="EntropicConnectionString" connectionString="Server=127.0.0.1;Port=1;Database=ks_down;Uid=ks_down;Pwd=ks_down;Connection Timeout=3" providerName="MySql.Data.MySqlClient" /></connectionStrings>'
+        $fake = '<connectionStrings><add name="EntropicConnectionString" connectionString="Server=127.0.0.1;Port=1;Database=ks_down;Uid=ks_down;Connection Timeout=3" providerName="MySql.Data.MySqlClient" /></connectionStrings>'
         try {
             [IO.File]::WriteAllText($cfg, $rx.Replace($text, $fake, 1), $utf8)
             Start-Sleep -Seconds 6
