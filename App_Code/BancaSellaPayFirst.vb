@@ -314,9 +314,9 @@ Public NotInheritable Class BancaSellaPayFirst
                         End Using
                         attempt.State = StateRefused
                     Case CardPayFirstVerdict.Paid, CardPayFirstVerdict.Mismatch
-                        ' Un rifiuto gia segnalato al negozio: l'ordine puo essere stato inserito a mano, il sito non ne crea un altro.
+                        ' Gia segnalato al negozio: l'ordine puo essere stato inserito a mano, il sito non ne crea un altro.
                         Dim reason As String = If(verdict = CardPayFirstVerdict.Mismatch, "IMPORTO",
-                                                  If(attempt.State = StateRefused AndAlso (attempt.Reason = MarkReserved OrElse attempt.Reason = MarkNotified), ReasonNotified, String.Empty))
+                                                  If(attempt.Reason = MarkReserved OrElse attempt.Reason = MarkNotified, ReasonNotified, String.Empty))
                         SavePayment(connection, transaction, attempt, reason, code, Cut(If(fields.BankTransactionId, String.Empty).Trim(), 50))
                     Case CardPayFirstVerdict.SecondCharge
                         secondCharge = True

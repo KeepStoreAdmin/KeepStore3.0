@@ -259,6 +259,12 @@ Module CardStatusQuery
         Dim after As New BancaSellaDecrypted() With {.TransactionResult = "OK", .ShopTransactionId = Ref(other), .BankTransactionId = "901", .AuthorizationCode = "A9", .Currency = "242", .Amount = "12.34", .CustomInfo = BancaSellaPayFirst.BuildCustomInfo(Sql("SELECT Chiave FROM bancasella_checkout_tentativi WHERE Id=" & other), "x")}
         Dim noticed As CardPayFirstResult = BancaSellaPayFirst.ProcessBankResult(cs, "KSTEST", after)
         Check("G14 pagamento dopo un rifiuto segnalato: nessun ordine doppio, avviso", noticed.Outcome = CardPayFirstOutcome.NoOrder AndAlso State(other) = "SENZA_ORDINE/SEGNALATO" AndAlso BancaSellaPayFirstEmail.Explain(noticed).Contains("non inserirlo di nuovo"))
+        For Each mark As String In New String() {"AVVISATO", "IN_AVVISO"}
+            Dim warned As String = Row(130, mark:=mark)
+            after = New BancaSellaDecrypted() With {.TransactionResult = "OK", .ShopTransactionId = Ref(warned), .BankTransactionId = "902", .AuthorizationCode = "A8", .Currency = "242", .Amount = "12.34", .CustomInfo = BancaSellaPayFirst.BuildCustomInfo(Sql("SELECT Chiave FROM bancasella_checkout_tentativi WHERE Id=" & warned), "x")}
+            noticed = BancaSellaPayFirst.ProcessBankResult(cs, "KSTEST", after)
+            Check("G28 conferma arrivata dopo l'avviso al negozio (" & mark & "): nessun ordine doppio", noticed.Outcome = CardPayFirstOutcome.NoOrder AndAlso noticed.Reason = "SEGNALATO" AndAlso State(warned) = "SENZA_ORDINE/SEGNALATO")
+        Next
         Clear()
 
         ' Servizio negato: tutto come prima, con il motivo, e un giorno di pausa.
@@ -344,9 +350,13 @@ Module CardStatusQuery
         Clear()
 
         Dim last1 As String = Row(20)
+        ' In una istruzione sola, per non aprire 205 collegamenti.
+        Dim many As New List(Of String)()
         For i As Integer = 1 To 205
-            Row(20, shop:="KSNO")
+            customer += 1
+            many.Add("('" & BancaSellaPayFirst.NewKey() & "','" & Guid.NewGuid().ToString("N") & "',1," & customer & "," & customer & ",'KSNO',12.34,'242','AVVIATO','-',NOW() - INTERVAL 20 MINUTE)")
         Next
+        Sql("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati,DataAvvio) VALUES " & String.Join(",", many.ToArray()))
         answers(Ref(last1)) = Answer(Ref(last1))
         Run(1400)
         Check("G27 oltre 200 tentativi: si arriva anche al piu vecchio", asked.Contains(Ref(last1)) AndAlso State(last1) <> "AVVIATO/")
@@ -356,7 +366,7 @@ Module CardStatusQuery
         Try
             Answers1()
             Connection1()
-            cs = "Server=.;Protocol=pipe;Pipe Name=" & args(0) & ";User Id=ks_prova;Database=" & args(1) & ";SslMode=None;Connection Timeout=8"
+            cs = "Server=.;Protocol=pipe;Pipe Name=" & args(0) & ";User Id=ks_prova;Database=" & args(1) & ";SslMode=None;Connection Timeout=60"
             Rounds()
         Catch ex As Exception
             Check("Z00 eccezione " & ex.ToString().Replace(vbCr, " ").Replace(vbLf, " "), False)
