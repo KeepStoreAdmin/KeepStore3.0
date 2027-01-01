@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-RESI-TRATTO-2A — 01/01/2027 — GESTIONALE (Resi nel modello Tratto, passo 2 di 4: una porta sola)
+
+- **Esito A nel sorgente. Livello L; [#1249](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1249);** `KeepStoreRepo` `master` `49aa253`, **non rilasciato**, nessuno script. Unione voluta da GERMANO il 01/01/2027. Esecutore Opus 5.6.
+- **Fatto:** resi e garanzie nascono da «Nuovo reso», dall'elenco e dal tasto «Reso» della Vendita al Banco; si cerca per seriale, codice, numero, nome o telefono e compaiono solo le domande che servono. `frmGaranzia` tolta. «Motivi e regole» e «Collega l'ordine» in Tratto. Aprendo il documento, tolto un controllo che non trovava mai niente («Incassata/Pagata»); si ferma solo quello incassato di un tipo non contabile.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite.
+- **Prove:** 700 controlli senza database; maschere vere sul LAB 741 su 741, più 117 su 117 dopo il riporto sul blocco comune (F9), 17 tabelle rimesse identiche; dal banco con una vendita iniziata: annulla, reso, garanzia, pratica già aperta e operatore senza permesso.
+- **Limiti:** le quattro finestre della garanzia (invio, rientro, consegna, documento) hanno ancora la grafica di prima, si rifanno nel passo 3; il nome intero del prodotto a 24 pollici e la pratica di garanzia si sistemano nello stesso passo; nessun operatore inesperto ha provato.
+
 ## GESTIONALE-TRATTO-24-POLLICI-1A — 01/01/2027 — DOCS (24 pollici schermo di riferimento, campo in cui si scrive)
 
 - **Richiesta del PO:** tutte le schermate, fatte e future, ottimizzate al 100 % per il 24 pollici; contorno sul campo in cui si scrive; campo di ricerca approvato («Si è perfetto»).
