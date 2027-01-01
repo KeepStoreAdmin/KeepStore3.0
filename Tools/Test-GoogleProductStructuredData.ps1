@@ -5,12 +5,14 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $builderPath = Join-Path $repoRoot 'App_Code\ProductStructuredDataBuilder.vb'
 $harnessPath = Join-Path $PSScriptRoot 'GoogleProductStructuredDataHarness.vb'
+# PDP-GTIN-RESTRICTED-1A: la regola del codice a barre e quella dei feed, una sola.
+$feedEnginePath = Join-Path $repoRoot 'App_Code\KeepStoreFeedEngine.vb'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\vbc.exe'
 $frameworkRoot = Split-Path -Parent $compiler
 $systemWeb = Join-Path $frameworkRoot 'System.Web.dll'
 $systemWebExtensions = Join-Path $frameworkRoot 'System.Web.Extensions.dll'
 
-foreach ($required in @($compiler, $systemWeb, $systemWebExtensions, $builderPath, $harnessPath)) {
+foreach ($required in @($compiler, $systemWeb, $systemWebExtensions, $builderPath, $feedEnginePath, $harnessPath)) {
     if (-not (Test-Path -LiteralPath $required)) { throw ('STRUCTURED_DATA_REQUIRED_FILE_MISSING=' + $required) }
 }
 
@@ -19,7 +21,7 @@ $exePath = Join-Path $tempRoot 'GoogleProductStructuredDataHarness.exe'
 New-Item -ItemType Directory -Path $tempRoot | Out-Null
 
 try {
-    & $compiler /nologo /target:exe "/out:$exePath" "/reference:$systemWeb" "/reference:$systemWebExtensions" $builderPath $harnessPath
+    & $compiler /nologo /target:exe "/out:$exePath" "/reference:$systemWeb" "/reference:$systemWebExtensions" $builderPath $feedEnginePath $harnessPath
     if ($LASTEXITCODE -ne 0) { throw 'PRODUCT_STRUCTURED_DATA_COMPILE_FAILED' }
 
     & $exePath

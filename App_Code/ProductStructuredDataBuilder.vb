@@ -99,7 +99,6 @@ End Class
 
 Public NotInheritable Class ProductStructuredDataBuilder
     Private Const SchemaContext As String = "https://schema.org"
-    Private Shared ReadOnly GtinPattern As New Regex("^[0-9]+$", RegexOptions.CultureInvariant)
     Private Shared ReadOnly CurrencyPattern As New Regex("^[A-Z]{3}$", RegexOptions.CultureInvariant)
 
     Private Sub New()
@@ -255,31 +254,17 @@ Public NotInheritable Class ProductStructuredDataBuilder
         End Try
     End Function
 
+    ' PDP-GTIN-RESTRICTED-1A: una sola regola con i feed (KeepStoreFeedEngine.ValidGtin): 8, 12, 13 o 14 cifre, cifra di controllo giusta,
+    ' non tutto zero, non a uso interno (02, 04, 2) ne coupon (98, 99). Un codice interno non si dichiara come codice mondiale.
     Public Shared Function TryGetValidGtin(ByVal rawValue As String,
                                            ByRef propertyName As String,
                                            ByRef normalizedValue As String) As Boolean
         propertyName = String.Empty
-        normalizedValue = Convert.ToString(rawValue, CultureInfo.InvariantCulture).Trim()
-        If Not (normalizedValue.Length = 8 OrElse normalizedValue.Length = 12 OrElse
-                normalizedValue.Length = 13 OrElse normalizedValue.Length = 14) OrElse
-           Not GtinPattern.IsMatch(normalizedValue) OrElse Not HasValidGtinCheckDigit(normalizedValue) Then
-            normalizedValue = String.Empty
-            Return False
-        End If
+        normalizedValue = KeepStoreFeedEngine.ValidGtin(rawValue)
+        If normalizedValue.Length = 0 Then Return False
 
         propertyName = "gtin" & normalizedValue.Length.ToString(CultureInfo.InvariantCulture)
         Return True
-    End Function
-
-    Private Shared Function HasValidGtinCheckDigit(ByVal digits As String) As Boolean
-        Dim sum As Integer = 0
-        Dim weight As Integer = 3
-        For index As Integer = digits.Length - 2 To 0 Step -1
-            sum += (AscW(digits(index)) - AscW("0"c)) * weight
-            weight = If(weight = 3, 1, 3)
-        Next
-        Dim expected As Integer = (10 - (sum Mod 10)) Mod 10
-        Return expected = (AscW(digits(digits.Length - 1)) - AscW("0"c))
     End Function
 
     Private Shared Function TryCreateTenantHttpsUri(ByVal rawValue As String, ByRef value As Uri) As Boolean
