@@ -89,7 +89,7 @@ try {
         $mutants = @(
             @('M1 cliente = LoginId', 'PositiveInteger(Session("UtentiId"))', 'PositiveInteger(Session("LoginId"))', 'P02'),
             @('M2 chiave mai impostata', 'PositiveInteger(Session("UtentiId"))', 'PositiveInteger(Session("UtenteId"))', 'P02'),
-            @('M3 X-Forwarded-For rimesso', '        Return LimitText(Convert.ToString(Request.UserHostAddress), 45)', '        If Not String.IsNullOrWhiteSpace(Request.Headers("X-Forwarded-For")) Then Return LimitText(Request.Headers("X-Forwarded-For"), 45)' + "`r`n" + '        Return LimitText(Convert.ToString(Request.UserHostAddress), 45)', 'P03')
+            @('M3 X-Forwarded-For rimesso', '        Return LimitText(Convert.ToString(Request.UserHostAddress), 45)', ('        If Not String.IsNullOrWhiteSpace(Request.Headers("X-Forwarded-For")) Then Return LimitText(Request.Headers("X-Forwarded-For"), 45)' + "`r`n" + '        Return LimitText(Convert.ToString(Request.UserHostAddress), 45)'), 'P03')
         )
         foreach ($mu in $mutants) {
             if (-not $code.Contains($mu[1])) { Write-Host ('  FAIL ' + $mu[0] + ': punto di mutazione non trovato'); $exit = 1; break }
