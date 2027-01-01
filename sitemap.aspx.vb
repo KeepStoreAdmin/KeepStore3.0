@@ -823,17 +823,8 @@ Public Class sitemap
             End If
 
             Dim f As String = Path.Combine(dirPhys, cacheKey & ".xml")
-            Dim fresh As String = f & ".tmp"
-            Try
-                File.WriteAllText(fresh, content, Encoding.UTF8)
-                If File.Exists(f) Then
-                    File.Replace(fresh, f, Nothing)
-                Else
-                    File.Move(fresh, f)
-                End If
-            Finally
-                If File.Exists(fresh) Then File.Delete(fresh)
-            End Try
+            ' Chi legge durante la scrittura viene rifiutato dal sistema; una scrittura interrotta non passa il controllo di fine file.
+            File.WriteAllText(f, content, Encoding.UTF8)
         Catch
             ' ignore
         End Try
