@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CONTABILITA-UNIONE-1A — 01/01/2027 — GESTIONALE (scadenze, blocco fra due operatori, «Arrotonda»)
+
+- **Esito A nel sorgente. Livello L; PR in apertura;** `KeepStoreRepo` `master` `592b4d4` (`74a0dd9` scadenze, `7a6fdce` blocco, `be92d51` «Arrotonda», `592b4d4` nomi), otto file, **non rilasciato**. Sì del PO del 01/01/2027: «A, unisci tutte e tre». Esecutori Fable 5.2 e Opus 5.6.
+- **Fatto:** le scadenze di un documento si riscrivono tutte insieme o restano com'erano; due operatori non aprono più lo stesso documento da elenco, seriali, recupero e allineamento contabile, anche con nomi lunghi o con l'apostrofo; la prima nota di un documento si scrive solo se è in pari, con «Arrotonda» su «Abbuoni su vendite» o «Sconti, abbuoni, premi su acquisti».
+- **Script:** [PRIMA_NOTA_ARROTONDA_DB_SCRIPTS](PRIMA_NOTA_ARROTONDA_DB_SCRIPTS.md), in attesa della serata finale. Fino ad allora un documento con «Arrotonda» si salva con un avviso, senza prima nota.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite; due confronti di nome dimenticati trovati da Opus e corretti. Gate di certezza: PASS per l'unione, non per il rilascio.
+- **Prove:** 76 casi su 76 su archivio usa e getta e 110 controlli su 110 sul LAB, ripristinato identico; gli errori voluti di ogni lavoro scoperti; script provato, ripetibile, fermo con utente o database sbagliato.
+- **Limiti:** mai provato su due PC veri né su una copia dei dati veri. Resi, Produzione e le altre schermate col blocco vecchio restano da portare al nuovo (F9, passo 1, sì del PO). Le registrazioni già scritte non sono state toccate.
+
 ## SITE-STALLED-PAYMENTS-1A — 01/01/2027 — SITO (pagamenti rimasti a metà, carta e PayPal)
 
 - **Esito A nel sorgente. Livello L; [#1229](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1229);** quindici file, **non pubblicati**, nessuno script. Mandato del PO del 31/12: quattro punti, poi altri quattro. Esecutore Opus 5.6.
