@@ -20,6 +20,9 @@ Public Class sitemap
 
     Private Const MAX_URLS_PER_SITEMAP As Integer = 45000
 
+    ' SITEMAP-INCOMPLETE-CACHE-1A: se il catalogo non si legge si serve la mappa completa di prima, al massimo di un giorno.
+    Private Const STALE_COPY_MAX_MINUTES As Integer = 1440
+
     ' --- config ---
     Private _fileCacheEnabled As Boolean
     Private _fileCacheTtlMinutes As Integer
@@ -127,10 +130,18 @@ Public Class sitemap
                 Return
             End If
 
+            Dim report As String = ""
+            Try
+                report = BuildAuditReport(host)
+            Catch
+                WriteUnavailable()
+                Return
+            End Try
+
             Response.Clear()
             Response.ContentType = "text/plain"
             Response.ContentEncoding = Encoding.UTF8
-            Response.Write(BuildAuditReport(host))
+            Response.Write(report)
             Context.ApplicationInstance.CompleteRequest()
             Return
         End If
@@ -145,18 +156,15 @@ Public Class sitemap
 
         Dim cacheKey As String = BuildCacheKey(host, part)
         If _fileCacheEnabled Then
-            Dim cached As String = TryReadFromFileCache(cacheKey)
+            Dim cached As String = TryReadFromFileCache(cacheKey, _fileCacheTtlMinutes)
             If cached IsNot Nothing Then
-                Response.Clear()
-                Response.ContentType = "application/xml"
-                Response.ContentEncoding = Encoding.UTF8
-                Response.Write(cached)
-                Context.ApplicationInstance.CompleteRequest()
+                WriteSitemap(cached)
                 Return
             End If
         End If
 
         Dim xml As String = ""
+        Dim partNotFound As Boolean = False
 
         Try
             Dim allUrls As List(Of UrlEntry) = BuildAllUrls(host)
@@ -177,28 +185,45 @@ Public Class sitemap
             Else
                 If part <= 0 Then part = 1
                 If part > parts Then
-                    Response.StatusCode = 404
-                    Response.End()
-                    Return
+                    partNotFound = True
+                Else
+                    Dim startIndex As Integer = (part - 1) * MAX_URLS_PER_SITEMAP
+                    Dim count As Integer = Math.Min(MAX_URLS_PER_SITEMAP, allowed.Count - startIndex)
+                    Dim subset As List(Of UrlEntry) = allowed.GetRange(startIndex, count)
+                    xml = RenderUrlSet(subset)
                 End If
-
-                Dim startIndex As Integer = (part - 1) * MAX_URLS_PER_SITEMAP
-                Dim count As Integer = Math.Min(MAX_URLS_PER_SITEMAP, allowed.Count - startIndex)
-                Dim subset As List(Of UrlEntry) = allowed.GetRange(startIndex, count)
-                xml = RenderUrlSet(subset)
             End If
 
         Catch
-            ' In caso di eccezioni, restituisco sitemap minimale per non rompere l'intero sito.
-            Dim mini As New List(Of UrlEntry)()
-            mini.Add(New UrlEntry(StorefrontCanonicalHostPolicy.BuildCanonicalUrl(_tenant, "/"), Nothing))
-            xml = RenderUrlSet(mini)
+            ' Catalogo non letto per intero: mai una mappa incompleta e mai salvarla. Si serve la copia completa di prima
+            ' (senza rinnovarne la data, cosi alla prossima richiesta si riprova) oppure 503.
+            Dim previous As String = Nothing
+            If _fileCacheEnabled Then previous = TryReadFromFileCache(cacheKey, STALE_COPY_MAX_MINUTES)
+            If previous IsNot Nothing Then
+                WriteSitemap(previous)
+            Else
+                WriteUnavailable()
+            End If
+            Return
         End Try
+
+        If partNotFound Then
+            Response.Clear()
+            Response.StatusCode = 404
+            Response.TrySkipIisCustomErrors = True
+            Response.SuppressContent = True
+            Context.ApplicationInstance.CompleteRequest()
+            Return
+        End If
 
         If _fileCacheEnabled Then
             WriteToFileCache(cacheKey, xml)
         End If
 
+        WriteSitemap(xml)
+    End Sub
+
+    Private Sub WriteSitemap(ByVal xml As String)
         Response.Clear()
         Response.ContentType = "application/xml"
         Response.ContentEncoding = Encoding.UTF8
@@ -206,6 +231,26 @@ Public Class sitemap
             Response.SuppressContent = True
         Else
             Response.Write(xml)
+        End If
+        Context.ApplicationInstance.CompleteRequest()
+    End Sub
+
+    ' Guasto passeggero: 503 con invito a riprovare. Il segno evita il noindex che Global.asax mette sulle risposte di errore.
+    Private Sub WriteUnavailable()
+        Context.Items("KeepStoreTransientUnavailable") = True
+        Response.Clear()
+        Response.StatusCode = 503
+        Response.StatusDescription = "Service Unavailable"
+        Response.TrySkipIisCustomErrors = True
+        Response.AppendHeader("Retry-After", "120")
+        Response.Cache.SetCacheability(HttpCacheability.NoCache)
+        Response.Cache.SetNoStore()
+        Response.ContentType = "text/plain"
+        Response.ContentEncoding = Encoding.UTF8
+        If String.Equals(Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase) Then
+            Response.SuppressContent = True
+        Else
+            Response.Write("Mappa del sito momentaneamente non disponibile. Riprovare fra poco.")
         End If
         Context.ApplicationInstance.CompleteRequest()
     End Sub
@@ -260,34 +305,31 @@ Public Class sitemap
 
     Private Sub AddProductUrls(ByVal urls As List(Of UrlEntry))
         Dim cs As String = GetConnectionString()
-        If String.IsNullOrEmpty(cs) Then Return
+        If String.IsNullOrEmpty(cs) Then Throw New ConfigurationErrorsException("Connessione al catalogo assente.")
 
         Dim sql As String = "SELECT DISTINCT a.id FROM articoli a INNER JOIN articoli_listini al ON al.ArticoliId=a.id WHERE a.Abilitato>0"
         If _tenant IsNot Nothing AndAlso _tenant.DefaultPriceListId > 0 Then sql &= " AND al.NListino=@listino"
         sql &= " ORDER BY a.id"
 
-        Try
-            Using conn As New MySqlConnection(cs)
-                conn.Open()
-                Using cmd As New MySqlCommand(sql, conn)
-                    If _tenant IsNot Nothing AndAlso _tenant.DefaultPriceListId > 0 Then cmd.Parameters.AddWithValue("@listino", _tenant.DefaultPriceListId)
-                    Using reader As MySqlDataReader = cmd.ExecuteReader()
-                        While reader.Read()
-                            Dim productId As Integer = 0
-                            Integer.TryParse(Convert.ToString(reader("id")), productId)
-                            If productId > 0 Then urls.Add(New UrlEntry("/articolo.aspx?id=" & productId.ToString(), Nothing))
-                        End While
-                    End Using
+        ' Un errore di lettura sale a Page_Load: una parte degli indirizzi non e una mappa valida.
+        Using conn As New MySqlConnection(cs)
+            conn.Open()
+            Using cmd As New MySqlCommand(sql, conn)
+                If _tenant IsNot Nothing AndAlso _tenant.DefaultPriceListId > 0 Then cmd.Parameters.AddWithValue("@listino", _tenant.DefaultPriceListId)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    While reader.Read()
+                        Dim productId As Integer = 0
+                        Integer.TryParse(Convert.ToString(reader("id")), productId)
+                        If productId > 0 Then urls.Add(New UrlEntry("/articolo.aspx?id=" & productId.ToString(), Nothing))
+                    End While
                 End Using
             End Using
-        Catch
-            ' La sitemap resta valida con le sole URL statiche se il catalogo non e disponibile.
-        End Try
+        End Using
     End Sub
 
     Private Sub AddCatalogUrls(ByVal urls As List(Of UrlEntry))
         Dim cs As String = GetConnectionString()
-        If String.IsNullOrEmpty(cs) Then Return
+        If String.IsNullOrEmpty(cs) Then Throw New ConfigurationErrorsException("Connessione al catalogo assente.")
 
         Dim sql As String = "SELECT DISTINCT a.SettoriId, a.CategorieId, a.TipologieId " &
                             "FROM articoli a INNER JOIN articoli_listini al ON al.ArticoliId=a.id " &
@@ -298,30 +340,27 @@ Public Class sitemap
         If _tenant IsNot Nothing AndAlso _tenant.DefaultPriceListId > 0 Then sql &= " AND al.NListino=@listino"
         sql &= " ORDER BY a.SettoriId, a.CategorieId, a.TipologieId"
 
-        Try
-            Using conn As New MySqlConnection(cs)
-                conn.Open()
-                Using cmd As New MySqlCommand(sql, conn)
-                    If _tenant IsNot Nothing AndAlso _tenant.DefaultPriceListId > 0 Then cmd.Parameters.AddWithValue("@listino", _tenant.DefaultPriceListId)
-                    Using reader As MySqlDataReader = cmd.ExecuteReader()
-                        While reader.Read()
-                            Dim sectorId As Integer = 0
-                            Dim categoryId As Integer = 0
-                            Dim typeId As Integer = 0
-                            Integer.TryParse(Convert.ToString(reader("SettoriId")), sectorId)
-                            Integer.TryParse(Convert.ToString(reader("CategorieId")), categoryId)
-                            Integer.TryParse(Convert.ToString(reader("TipologieId")), typeId)
-                            If sectorId <= 0 OrElse categoryId <= 0 Then Continue While
-                            Dim path As String = "/articoli.aspx?st=" & sectorId.ToString() & "&ct=" & categoryId.ToString()
-                            If typeId > 0 Then path &= "&tp=" & typeId.ToString()
-                            urls.Add(New UrlEntry(path, Nothing))
-                        End While
-                    End Using
+        ' Un errore di lettura sale a Page_Load: una parte degli indirizzi non e una mappa valida.
+        Using conn As New MySqlConnection(cs)
+            conn.Open()
+            Using cmd As New MySqlCommand(sql, conn)
+                If _tenant IsNot Nothing AndAlso _tenant.DefaultPriceListId > 0 Then cmd.Parameters.AddWithValue("@listino", _tenant.DefaultPriceListId)
+                Using reader As MySqlDataReader = cmd.ExecuteReader()
+                    While reader.Read()
+                        Dim sectorId As Integer = 0
+                        Dim categoryId As Integer = 0
+                        Dim typeId As Integer = 0
+                        Integer.TryParse(Convert.ToString(reader("SettoriId")), sectorId)
+                        Integer.TryParse(Convert.ToString(reader("CategorieId")), categoryId)
+                        Integer.TryParse(Convert.ToString(reader("TipologieId")), typeId)
+                        If sectorId <= 0 OrElse categoryId <= 0 Then Continue While
+                        Dim path As String = "/articoli.aspx?st=" & sectorId.ToString() & "&ct=" & categoryId.ToString()
+                        If typeId > 0 Then path &= "&tp=" & typeId.ToString()
+                        urls.Add(New UrlEntry(path, Nothing))
+                    End While
                 End Using
             End Using
-        Catch
-            ' La sitemap resta valida con le sole URL statiche se le tassonomie non sono disponibili.
-        End Try
+        End Using
     End Sub
 
     Private Sub AddEntriesFromView(ByVal urls As List(Of UrlEntry), ByVal host As String, ByVal viewName As String)
@@ -750,10 +789,11 @@ Public Class sitemap
         Dim suffix As String = "index"
         If part > 0 Then suffix = "part" & part.ToString()
 
-        Return "sitemap_" & h & "_" & suffix
+        ' sitemap2: le copie salvate prima di SITEMAP-INCOMPLETE-CACHE-1A possono essere incomplete e non si leggono piu.
+        Return "sitemap2_" & h & "_" & suffix
     End Function
 
-    Private Function TryReadFromFileCache(ByVal cacheKey As String) As String
+    Private Function TryReadFromFileCache(ByVal cacheKey As String, ByVal maxAgeMinutes As Integer) As String
         Try
             Dim dirPhys As String = Server.MapPath(_fileCachePath)
             If String.IsNullOrEmpty(dirPhys) Then Return Nothing
@@ -762,9 +802,12 @@ Public Class sitemap
             If Not File.Exists(f) Then Return Nothing
 
             Dim age As TimeSpan = DateTime.UtcNow - File.GetLastWriteTimeUtc(f)
-            If age.TotalMinutes > CDbl(_fileCacheTtlMinutes) Then Return Nothing
+            If age.TotalMinutes > CDbl(maxAgeMinutes) Then Return Nothing
 
-            Return File.ReadAllText(f, Encoding.UTF8)
+            Dim content As String = File.ReadAllText(f, Encoding.UTF8)
+            Dim tail As String = content.TrimEnd()
+            If Not tail.EndsWith("</urlset>", StringComparison.Ordinal) AndAlso Not tail.EndsWith("</sitemapindex>", StringComparison.Ordinal) Then Return Nothing
+            Return content
         Catch
             Return Nothing
         End Try
@@ -780,7 +823,17 @@ Public Class sitemap
             End If
 
             Dim f As String = Path.Combine(dirPhys, cacheKey & ".xml")
-            File.WriteAllText(f, content, Encoding.UTF8)
+            Dim fresh As String = f & ".tmp"
+            Try
+                File.WriteAllText(fresh, content, Encoding.UTF8)
+                If File.Exists(f) Then
+                    File.Replace(fresh, f, Nothing)
+                Else
+                    File.Move(fresh, f)
+                End If
+            Finally
+                If File.Exists(fresh) Then File.Delete(fresh)
+            End Try
         Catch
             ' ignore
         End Try
