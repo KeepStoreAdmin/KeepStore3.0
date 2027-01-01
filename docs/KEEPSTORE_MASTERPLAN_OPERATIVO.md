@@ -26,6 +26,14 @@
 - **Prove:** `Test-PdpOutage` sul sito LAB, 13 controlli e 8 mutazioni; `Test-CatalogLoadGuard` verde.
 - **Limiti:** con il database del tutto spento la scheda non arriva a questo punto (si ferma prima la pagina madre): resta una miglioria a parte, proposta al PO. Guasto simulato. Letture delle varianti che ingoiano l'errore: task a parte.
 
+## SUGGEST-PRICE-INTENT-1A — 01/01/2027 — SITO (suggerimenti: numero letto come prezzo)
+
+- **Esito A nel sorgente. Livello L; [#1231](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1231);** due file (elenco nel registro), **non pubblicati**, nessuno script. Mandato del PO del 31/12: un numero e un prezzo solo con «euro» o «€». Esecutore Fable 5.2.
+- **Fatto:** «tv da 55» diventava «da 55 euro», «pro max 256» un prezzo massimo, «scheda 16 gb» perdeva lettere. Classe pura nuova con l'ordine intervallo, massimo, minimo, importo da solo; valuta obbligatoria; si toglie dal testo solo il tratto riconosciuto; «1.000 euro» vale mille; «max» ed «euro» restano nel testo quando non sono un prezzo; un prezzo dedotto che contraddice un filtro scelto si scarta.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 high (lanciato come M, livello poi salito a L), eseguite. Accolto: precedenze, migliaia nel punto nuovo e non in `ReadDecParam`, «da» minimo solo nell'intervallo, codici come ADA1234 non piu prezzi. Scartato con prova: rifiutare gli importi con le migliaia. Gate di certezza: PASS.
+- **Prove:** `Test-SuggestPriceIntent` 30 ricerche e 6 mutazioni; `Test-SearchSuggestCommercialContext`, `Test-SearchSuggestNarrow`, `Test-HiddenPrices` verdi; cinque ricerche vere sul sito LAB.
+- **Limiti:** «scarico 125 euro 4» da massimo 125; premere Invio e «Vedi tutti» restano diversi (task a parte); `Test-SearchSuggestPrefilter` pretende il sito LAB uguale alla stable e si rifara dopo l'unione.
+
 ## GESTIONALE-BANCO-TRATTO-1A — 01/01/2027 — GESTIONALE (Vendita al Banco in Tratto)
 
 - **Esito A nel sorgente. Livello L; [#1226](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1226);** `KeepStoreRepo` `master` `11d1c15`, solo i tre file di `frmVenditaBanco`, **non rilasciato**, nessuno script. Mandato del PO del 31/12/2026: correggere tutti i punti e procedere se le prove reggono. Esecutore Opus 5.6.
