@@ -20,7 +20,7 @@
 
 ## REVIEW-CUSTOMER-ID-1A — 01/01/2027 — SITO (recensioni salvate senza il cliente)
 
-- **Esito A nel sorgente. Livello S; [#1233](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1233)** (sopra PDP-OUTAGE-503-1A, stesso file); un file, **non pubblicato**, nessuno script. Mandato del PO del 31/12. Esecutore Fable 5.2.
+- **Esito A nel sorgente. Livello S; [#1240](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1240)** (sopra PDP-OUTAGE-503-1A, stesso file); un file, **non pubblicato**, nessuno script. Mandato del PO del 31/12. Esecutore Fable 5.2.
 - **Fatto:** `GetCurrentUserId` leggeva chiavi di sessione mai impostate, quindi `UtentiId` era sempre 0; ora e `Session("UtentiId")` solo se il visitatore e collegato su questo negozio (`IsAuthenticatedVisitor`). Indirizzo da `UserHostAddress`, non piu da `X-Forwarded-For` (regola di META-CAPI-1A). Guardia in testa al salvataggio per la risposta 421.
 - **Revisioni:** ChatGPT Astra high e Opus 5.5 high, eseguite. Accolto: guardia 421, controllo dell'accesso col contratto del carrello, prova con LoginId diverso da UtentiId, una riga per marcatore. Rimandato al PO: `CREATE TABLE` dal sito, e-mail precompilata, recensione su articolo fuori listino. Gestionale: `Recensioni.vb` non legge `UtentiId`. Gate di certezza: PASS.
 - **Prove:** `Tools/Test-ReviewCustomerId.ps1` (nuovo): controlli sul sorgente A1-A5 e invii veri sul sito LAB (cliente di prova e ospite, P01-P05) verdi, 3 mutazioni viste, righe di prova tolte. `Test-ReviewModeration` (sorgente) e `Test-PdpReviewStars` verdi.
