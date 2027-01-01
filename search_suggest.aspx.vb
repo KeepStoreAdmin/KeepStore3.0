@@ -46,6 +46,7 @@ Partial Public Class search_suggest
         Public Property Tokens As List(Of String)
         Public Property MaxPrice As Decimal
         Public Property MinPrice As Decimal
+        Public Property HasPrice As Boolean
         Public Property WantsPromo As Boolean
         Public Property WantsAvailable As Boolean
         Public Property WantsRefurbished As Boolean
@@ -538,8 +539,17 @@ Partial Public Class search_suggest
             intent.MaxPrice = 0D
             intent.MinPrice = 0D
         End If
+        Dim explicitMaxPrice As Decimal = filters.MaxPrice, explicitMinPrice As Decimal = filters.MinPrice
         If filters.MaxPrice <= 0D AndAlso intent.MaxPrice > 0D Then filters.MaxPrice = intent.MaxPrice
         If filters.MinPrice <= 0D AndAlso intent.MinPrice > 0D Then filters.MinPrice = intent.MinPrice
+        ' Un prezzo letto nel testo che contraddice un filtro scelto dal cliente (minimo sopra il massimo) si scarta: vale il filtro.
+        If filters.MaxPrice > 0D AndAlso filters.MinPrice > filters.MaxPrice Then
+            filters.MaxPrice = explicitMaxPrice
+            filters.MinPrice = explicitMinPrice
+            intent.MaxPrice = 0D
+            intent.MinPrice = 0D
+            intent.HasPrice = False
+        End If
         If intent.WantsAvailable Then filters.SoloDisponibili = True
         If intent.WantsPromo Then filters.SoloPromo = True
         If intent.WantsRefurbished Then filters.SoloRicondizionati = True
@@ -547,7 +557,7 @@ Partial Public Class search_suggest
         Dim tokens As List(Of String) = intent.Tokens
         If tokens.Count = 0 Then tokens = ExtractTokens(query)
         If tokens.Count = 0 Then tokens.Add(NormalizeSearchText(query))
-        Dim scoringTokens As List(Of String) = ExpandSearchTokens(tokens, query)
+        Dim scoringTokens As List(Of String) = ExpandSearchTokens(tokens, If(intent.HasPrice, intent.SearchText, query))
         If scoringTokens.Count = 0 Then scoringTokens = tokens
 
         Dim parameters As New List(Of SearchSuggestParameter)()
@@ -1069,18 +1079,12 @@ Partial Public Class search_suggest
         intent.Tokens = New List(Of String)()
         intent.IntentName = "catalogo"
 
-        Dim maxMatch As Match = Regex.Match(text, "(?:sotto|entro|max|massimo|fino a|meno di|non oltre)\s*(?:€|euro)?\s*(\d+(?:[\.,]\d+)?)", RegexOptions.IgnoreCase)
-        If Not maxMatch.Success Then maxMatch = Regex.Match(text, "(\d+(?:[\.,]\d+)?)\s*(?:€|euro)\s*(?:max|massimo|entro)?", RegexOptions.IgnoreCase)
-        If maxMatch.Success Then
-            intent.MaxPrice = ParseDecimal(maxMatch.Groups(1).Value, 0D)
-            text = text.Replace(maxMatch.Value.ToLowerInvariant(), " ")
-        End If
-
-        Dim minMatch As Match = Regex.Match(text, "(?:da|oltre|min|minimo)\s*(?:€|euro)?\s*(\d+(?:[\.,]\d+)?)", RegexOptions.IgnoreCase)
-        If minMatch.Success Then
-            intent.MinPrice = ParseDecimal(minMatch.Groups(1).Value, 0D)
-            text = text.Replace(minMatch.Value.ToLowerInvariant(), " ")
-        End If
+        ' SUGGEST-PRICE-INTENT-1A: un numero e un prezzo solo se accanto c'e scritto "euro" o il simbolo dell'euro ("tv da 55" resta testo).
+        Dim minPrice As Decimal = 0D, maxPrice As Decimal = 0D
+        text = KeepStoreSearchPriceIntent.Extract(text, minPrice, maxPrice)
+        intent.MinPrice = minPrice
+        intent.MaxPrice = maxPrice
+        intent.HasPrice = (minPrice > 0D OrElse maxPrice > 0D)
 
         intent.WantsPromo = Regex.IsMatch(text, "\b(offerta|offerte|promo|sconto|scontato|occasion[ei])\b", RegexOptions.IgnoreCase)
         intent.WantsAvailable = Regex.IsMatch(text, "\b(disponibile|disponibili|subito|pronta consegna|magazzino)\b", RegexOptions.IgnoreCase)
@@ -1091,7 +1095,7 @@ Partial Public Class search_suggest
         If Regex.IsMatch(text, "\b(notebook|computer|pc|desktop|ssd|ram|monitor|windows)\b", RegexOptions.IgnoreCase) Then intent.IntentName = "pc e notebook"
         If Regex.IsMatch(text, "\b(cavo|adattatore|hub|usb|usb-c|hdmi|alimentatore|caricatore)\b", RegexOptions.IgnoreCase) Then intent.IntentName = "cavi e accessori"
 
-        text = Regex.Replace(text, "\b(sotto|entro|max|massimo|fino|meno|oltre|euro|eur|con|per|il|la|lo|le|gli|un|una|uno|di|da|a|e|o|in|solo|cerca|cerco|trova|voglio|prodotto|prodotti|disponibile|disponibili|offerta|offerte|promo|ricondizionato|ricondizionati)\b", " ", RegexOptions.IgnoreCase)
+        text = Regex.Replace(text, "\b(sotto|entro|massimo|fino|meno|oltre|con|per|il|la|lo|le|gli|un|una|uno|di|da|a|e|o|in|solo|cerca|cerco|trova|voglio|prodotto|prodotti|disponibile|disponibili|offerta|offerte|promo|ricondizionato|ricondizionati)\b", " ", RegexOptions.IgnoreCase)
         intent.SearchText = Regex.Replace(text, "\s+", " ").Trim()
         If String.IsNullOrWhiteSpace(intent.SearchText) Then intent.SearchText = original
         intent.Tokens = ExtractTokens(intent.SearchText)
