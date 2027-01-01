@@ -105,13 +105,20 @@ Public NotInheritable Class BancaSellaPayFirst
     ' ---------------------------------------------------------------- funzioni pure
 
     ' Il riferimento mandato alla banca: numero del tentativo e una parte casuale, diversa in ogni installazione (anche con lo stesso negozio in banca).
+    ' I tentativi nati prima di SITE-CARD-STATUS-QUERY-1A tengono quello con cui sono partiti: il solo numero.
     Public Shared Function ShopTransactionId(ByVal attemptId As Long, ByVal attemptKey As String) As String
-        Return OldShopTransactionId(attemptId) & "X" & Cut(attemptKey, 12).ToUpperInvariant()
+        Dim number As String = ReferencePrefix & attemptId.ToString(CultureInfo.InvariantCulture)
+        Return If(HasUniqueReference(attemptKey), number & "X" & Cut(attemptKey, 12).ToUpperInvariant(), number)
     End Function
 
-    ' Il riferimento dei pagamenti partiti prima di SITE-CARD-STATUS-QUERY-1A.
-    Private Shared Function OldShopTransactionId(ByVal attemptId As Long) As String
-        Return ReferencePrefix & attemptId.ToString(CultureInfo.InvariantCulture)
+    ' Chiave casuale con un segno fisso: una chiave vecchia (Guid) in quella posizione ha sempre 4.
+    Public Shared Function NewKey() As String
+        Return Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture).Remove(12, 1).Insert(12, "f")
+    End Function
+
+    ' False = riferimento vecchio, che un'altra installazione con lo stesso negozio in banca potrebbe ripetere: non si chiede alla banca.
+    Public Shared Function HasUniqueReference(ByVal attemptKey As String) As Boolean
+        Return attemptKey IsNot Nothing AndAlso attemptKey.Length = 32 AndAlso attemptKey(12) = "f"c
     End Function
 
     Public Shared Function BuildCustomInfo(ByVal attemptKey As String, ByVal site As String) As String
@@ -138,10 +145,7 @@ Public NotInheritable Class BancaSellaPayFirst
                                  ByVal loginOfCompany As Boolean) As CardPayFirstVerdict
         If fields Is Nothing OrElse attempt Is Nothing Then Return CardPayFirstVerdict.Reject
         If Not loginOfCompany OrElse Not BancaSellaCallback.SameLogin(receivedLogin, attempt.ShopLogin) Then Return CardPayFirstVerdict.Reject
-        ' Anche il riferimento vecchio: qui la banca restituisce la chiave intera del tentativo, che lo identifica da sola.
-        Dim reference As String = If(fields.ShopTransactionId, String.Empty).Trim()
-        If Not String.Equals(reference, ShopTransactionId(attempt.Id, attempt.Key), StringComparison.Ordinal) AndAlso
-           Not String.Equals(reference, OldShopTransactionId(attempt.Id), StringComparison.Ordinal) Then Return CardPayFirstVerdict.Reject
+        If Not String.Equals(If(fields.ShopTransactionId, String.Empty).Trim(), ShopTransactionId(attempt.Id, attempt.Key), StringComparison.Ordinal) Then Return CardPayFirstVerdict.Reject
         Dim result As String = If(fields.TransactionResult, String.Empty).Trim().ToUpperInvariant()
         If result = "KO" Then Return If(attempt.State = StateStarted, CardPayFirstVerdict.Refuse, CardPayFirstVerdict.Ignore)
         If result <> "OK" Then Return CardPayFirstVerdict.Ignore
@@ -205,7 +209,7 @@ Public NotInheritable Class BancaSellaPayFirst
                 Dim open As CardPayFirstAttempt = ReadOne(find)
                 If open IsNot Nothing Then Return open
             End Using
-            Dim key As String = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)
+            Dim key As String = NewKey()
             Using insert As New MySqlCommand("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati) " &
                                              "VALUES (?chiave,?request,?azienda,?login,?utente,?negozio,?importo,?valuta,?stato,?dati)", connection)
                 insert.Parameters.Add("?chiave", MySqlDbType.VarChar, 32).Value = key
@@ -345,7 +349,7 @@ Public NotInheritable Class BancaSellaPayFirst
                 Dim attempt As CardPayFirstAttempt = LoadById(connection, transaction, attemptId, True)
                 If attempt Is Nothing OrElse attempt.CompanyId <> companyId OrElse attempt.Reason.Length > 0 OrElse
                    (attempt.State <> StateStarted AndAlso attempt.State <> StateRefused) Then Return Nothing
-                If Not String.Equals(answer.Reference, ShopTransactionId(attempt.Id, attempt.Key), StringComparison.Ordinal) OrElse
+                If Not HasUniqueReference(attempt.Key) OrElse Not String.Equals(answer.Reference, ShopTransactionId(attempt.Id, attempt.Key), StringComparison.Ordinal) OrElse
                    Not String.Equals(answer.Currency, attempt.Currency, StringComparison.Ordinal) OrElse answer.Amount <> attempt.Amount Then Return Nothing
                 If Not BancaSellaCallback.ContainsLogin(BancaSellaCallback.LoadLogins(connection, transaction, companyId), attempt.ShopLogin) Then Return Nothing
                 Using command As New MySqlCommand("SELECT COUNT(*) FROM bancasella_checkout_tentativi WHERE Id=?id AND DataAvvio >= DATE_SUB(NOW(), INTERVAL ?ore HOUR) " &

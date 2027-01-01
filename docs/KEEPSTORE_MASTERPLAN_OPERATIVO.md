@@ -31,8 +31,8 @@
 **Esito: A nel sorgente. Livello L. PR [#1245](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1245).** Se la risposta della banca si perde, il sito la chiede da solo dopo 15 minuti, 2 ore e 24 ore. Un incasso certo diventa l'ordine pagato, come con la notifica; ogni dubbio resta al negozio, con la risposta della banca scritta nell'e-mail.
 **Fatti.** Fino a oggi il sito poteva solo chiedere al negozio di cercare nel pannello. Il servizio di lettura è nel manuale pubblico della banca; richiede l'autorizzazione del negozio.
 **Revisioni.** ChatGPT (xhigh, due repliche) e Claude Opus 5.5: accolti riferimento unico per installazione, ordine solo con incasso intero, avviso prenotato prima dell'invio, stesso movimento mai contato due volte. Rimandata al PO la conferma che arriva dopo un avviso già spedito (resta come prima).
-**Prove.** `Test-CardStatusQuery.ps1`: 46 controlli e 13 mutazioni, con banca finta e MySQL privato. `Test-BancaSellaPayFirst.ps1` sul LAB: 52 controlli, ordine creato dalla domanda alla banca e una volta sola anche insieme alla notifica; impronte delle 304 tabelle uguali prima e dopo. PayPal 203 controlli, precompilazione PASS.
-**Limiti.** La risposta vera della banca non è stata provata. Gli ordini con carta nati prima del pagamento restano al controllo del negozio, perché il loro riferimento si ripete.
+**Prove.** `Test-CardStatusQuery.ps1`: 48 controlli e 15 mutazioni, con banca finta e MySQL privato. `Test-BancaSellaPayFirst.ps1` sul LAB: 52 controlli, ordine creato dalla domanda alla banca e una volta sola anche insieme alla notifica; impronte delle 304 tabelle uguali prima e dopo. PayPal 203 controlli, precompilazione PASS.
+**Limiti.** La risposta vera della banca non è stata provata. I pagamenti partiti prima della pubblicazione tengono il riferimento vecchio: il sito non li chiede alla banca e li segnala al negozio come oggi. Gli ordini con carta nati prima del pagamento restano al controllo del negozio, perché il loro riferimento si ripete.
 
 ## SITE-STALLED-PAYMENTS-1A — 01/01/2027 — SITO (pagamenti rimasti a metà, carta e PayPal)
 

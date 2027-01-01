@@ -48,6 +48,7 @@ Public NotInheritable Class KeepStoreStalledPayments
         Public Id As Long
         Public OrderFirst As Boolean
         Public Line As String = String.Empty
+        Public Unique As Boolean
         Public Reference As String = String.Empty
         Public ShopLogin As String = String.Empty
         Public State As String = String.Empty
@@ -197,13 +198,21 @@ Public NotInheritable Class KeepStoreStalledPayments
     ' SITE-CARD-STATUS-QUERY-1A: il sito chiede alla banca (15 minuti, 2 ore e 24 ore dopo l'avvio). Solo un incasso certo crea l'ordine; tutto il resto lo decide il negozio.
     Private Shared Sub AskBank(ByVal connectionString As String, ByVal companyId As Integer, ByVal ask As Func(Of String, String, CardBankAnswer), ByVal nowUtc As DateTime)
         If ask Is Nothing Then Return
-        Dim cards As New List(Of SilentCard)()
+        Dim due As New List(Of SilentCard)()
         Using connection As New MySqlConnection(connectionString)
             connection.Open()
-            ReadPayFirst(connection, companyId, cards, "SELECT " & PayFirstColumns & " FROM bancasella_checkout_tentativi WHERE AziendeId=@az AND Stato IN ('AVVIATO','KO') AND COALESCE(Motivo,'')='' " &
-                         "AND DataAvvio > DATE_SUB(NOW(), INTERVAL " & Number(BancaSellaPayFirst.QueryMaxHours) & " HOUR) AND DataAvvio <= DATE_SUB(NOW(), INTERVAL " & Number(FirstQueryMinutes) & " MINUTE) ORDER BY Id DESC LIMIT @max")
+            ' A blocchi, tutti: chi e gia stato chiesto non deve nascondere gli altri.
+            Dim before As Long = Long.MaxValue
+            Dim page As List(Of SilentCard)
+            Do
+                page = New List(Of SilentCard)()
+                ReadPayFirst(connection, companyId, page, "SELECT " & PayFirstColumns & " FROM bancasella_checkout_tentativi WHERE AziendeId=@az AND Id<@prima AND Stato IN ('AVVIATO','KO') AND COALESCE(Motivo,'')='' " &
+                         "AND DataAvvio > DATE_SUB(NOW(), INTERVAL " & Number(BancaSellaPayFirst.QueryMaxHours) & " HOUR) AND DataAvvio <= DATE_SUB(NOW(), INTERVAL " & Number(FirstQueryMinutes) & " MINUTE) ORDER BY Id DESC LIMIT @max", before)
+                If page.Count = 0 Then Exit Do
+                before = page(page.Count - 1).Id
+                due.AddRange(page.FindAll(Function(card) card.Unique AndAlso NoteOf(card).Round < RoundOf(card.Minutes)))
+            Loop While page.Count = MaxCards
         End Using
-        Dim due As List(Of SilentCard) = cards.FindAll(Function(card) NoteOf(card).Round < RoundOf(card.Minutes))
         due.Sort(Function(x, y)
                      Dim order As Integer = NoteOf(x).LastTry.CompareTo(NoteOf(y).LastTry)
                      Return If(order <> 0, order, x.Id.CompareTo(y.Id))
@@ -283,7 +292,7 @@ Public NotInheritable Class KeepStoreStalledPayments
 
     ' True = da segnalare adesso. Senza una risposta chiara si segnala sempre: al massimo si aspetta la domanda successiva.
     Private Shared Function MustNotify(ByVal companyId As Integer, ByVal card As SilentCard, ByVal canAsk As Boolean, ByVal nowUtc As DateTime) As Boolean
-        If Not canAsk Then Return Not card.Refused
+        If Not canAsk OrElse Not card.Unique Then Return Not card.Refused
         Dim note As QueryNote = NoteOf(card)
         card.Answer = note.Answer
         If card.Mark = BancaSellaPayFirst.MarkReserved OrElse card.Minutes >= BancaSellaPayFirst.QueryMaxHours * 60 Then Return True
@@ -394,16 +403,18 @@ Public NotInheritable Class KeepStoreStalledPayments
 
     Private Const PayFirstColumns As String = "Id, Chiave, ShopLogin, Importo, UtentiId, DataAvvio, Stato, COALESCE(RiferimentoBanca,''), COALESCE(Motivo,''), TIMESTAMPDIFF(MINUTE, DataAvvio, NOW())"
 
-    Private Shared Sub ReadPayFirst(ByVal connection As MySqlConnection, ByVal companyId As Integer, ByVal cards As List(Of SilentCard), ByVal sql As String)
+    Private Shared Sub ReadPayFirst(ByVal connection As MySqlConnection, ByVal companyId As Integer, ByVal cards As List(Of SilentCard), ByVal sql As String, Optional ByVal before As Long = 0)
         Try
             Using command As New MySqlCommand(sql, connection)
                 command.Parameters.Add("@az", MySqlDbType.Int32).Value = companyId
                 command.Parameters.Add("@max", MySqlDbType.Int32).Value = MaxCards
+                If before > 0 Then command.Parameters.Add("@prima", MySqlDbType.Int64).Value = before
                 Using reader As MySqlDataReader = command.ExecuteReader()
                     While reader.Read()
                         Dim id As Long = Convert.ToInt64(reader(0), CultureInfo.InvariantCulture)
-                        Dim reference As String = BancaSellaPayFirst.ShopTransactionId(id, Convert.ToString(reader(1), CultureInfo.InvariantCulture))
-                        cards.Add(New SilentCard With {.Id = id, .Reference = reference, .ShopLogin = Convert.ToString(reader(2), CultureInfo.InvariantCulture),
+                        Dim key As String = Convert.ToString(reader(1), CultureInfo.InvariantCulture)
+                        Dim reference As String = BancaSellaPayFirst.ShopTransactionId(id, key)
+                        cards.Add(New SilentCard With {.Id = id, .Unique = BancaSellaPayFirst.HasUniqueReference(key), .Reference = reference, .ShopLogin = Convert.ToString(reader(2), CultureInfo.InvariantCulture),
                             .State = Convert.ToString(reader(6), CultureInfo.InvariantCulture), .BankReference = Convert.ToString(reader(7), CultureInfo.InvariantCulture),
                             .Mark = Convert.ToString(reader(8), CultureInfo.InvariantCulture), .Minutes = Convert.ToInt64(reader(9), CultureInfo.InvariantCulture),
                             .Line = CardLine(reference & " (nessun ordine)", reader(3), reader(5), reader(4))})

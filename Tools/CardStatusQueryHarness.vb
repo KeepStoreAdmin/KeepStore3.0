@@ -143,8 +143,8 @@ Module CardStatusQuery
         End Using
     End Function
 
-    Private Function Row(ByVal minutes As Integer, Optional ByVal state As String = "AVVIATO", Optional ByVal company As Integer = 1, Optional ByVal shop As String = "KSTEST", Optional ByVal bank As String = "", Optional ByVal mark As String = "") As String
-        Dim key As String = Guid.NewGuid().ToString("N")
+    Private Function Row(ByVal minutes As Integer, Optional ByVal state As String = "AVVIATO", Optional ByVal company As Integer = 1, Optional ByVal shop As String = "KSTEST", Optional ByVal bank As String = "", Optional ByVal mark As String = "", Optional ByVal old As Boolean = False) As String
+        Dim key As String = If(old, Guid.NewGuid().ToString("N"), BancaSellaPayFirst.NewKey())
         customer += 1
         Sql("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati,DataAvvio,RiferimentoBanca,Motivo) VALUES ('" & key & "','" & Guid.NewGuid().ToString("N") & "'," & company & "," & customer & "," & customer & ",'" & shop &
             "',12.34,'242','" & state & "','-',NOW() - INTERVAL " & minutes & " MINUTE,NULLIF('" & bank & "',''),NULLIF('" & mark & "',''))")
@@ -334,7 +334,22 @@ Module CardStatusQuery
         draft.Fingerprint = CheckoutDraftService.ComputeFingerprint(draft)
         Dim fresh As CardPayFirstAttempt = BancaSellaPayFirst.StartOrReuse(cs, draft, "KSTEST")
         Check("G24 un tentativo segnalato non si riusa; quello nuovo si", fresh.Id.ToString() <> again AndAlso BancaSellaPayFirst.StartOrReuse(cs, draft, "KSTEST").Id = fresh.Id)
-        Check("G25 riferimento diverso in ogni installazione", Ref(again).StartsWith("PF" & again & "X") AndAlso Ref(again).Length = 15 + again.Length AndAlso BancaSellaPayFirst.ShopTransactionId(7, "a") <> BancaSellaPayFirst.ShopTransactionId(7, "b"))
+        Check("G25 riferimento diverso in ogni installazione", Ref(again).StartsWith("PF" & again & "X") AndAlso Ref(again).Length = 15 + again.Length AndAlso BancaSellaPayFirst.ShopTransactionId(7, BancaSellaPayFirst.NewKey()) <> BancaSellaPayFirst.ShopTransactionId(7, BancaSellaPayFirst.NewKey()))
+        Clear()
+
+        ' Partito prima di questo lavoro: nessuna domanda, nell'e-mail il riferimento che la banca conosce.
+        Dim older As String = Row(130, old:=True)
+        n = Run(1300)
+        Check("G26 tentativo partito con il riferimento vecchio: nessuna domanda, avviso con quello", n = 1 AndAlso asked.Count = 0 AndAlso Last().Contains("PF" & older & " (nessun ordine)"))
+        Clear()
+
+        Dim last1 As String = Row(20)
+        For i As Integer = 1 To 205
+            Row(20, shop:="KSNO")
+        Next
+        answers(Ref(last1)) = Answer(Ref(last1))
+        Run(1400)
+        Check("G27 oltre 200 tentativi: si arriva anche al piu vecchio", asked.Contains(Ref(last1)) AndAlso State(last1) <> "AVVIATO/")
     End Sub
 
     Function Main(ByVal args As String()) As Integer

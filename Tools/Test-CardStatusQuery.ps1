@@ -73,7 +73,9 @@ $mutants = @(
     @{ Id = 'M11_NON_TROVATO_TACIUTO'; File = $W; Old = 'Then Return note.Round >= LastRound'; New = 'Then Return False'; Kill = 'G05' },
     @{ Id = 'M12_SENZA_FRENO'; File = $W; Old = 'If asked >= MaxQueries OrElse'; New = 'If False OrElse'; Kill = 'G18' },
     @{ Id = 'M14_NEGATO_SENZA_PAUSA'; File = $W; Old = ' Else Deny(companyId, card.ShopLogin, nowUtc)'; New = ''; Kill = 'G15' },
-    @{ Id = 'M15_AVVISO_NON_PRENOTATO'; File = $W; Old = 'SetMark(connectionString, card, card.Mark, BancaSellaPayFirst.MarkReserved))'; New = 'True)'; Kill = 'G04' }
+    @{ Id = 'M15_AVVISO_NON_PRENOTATO'; File = $W; Old = 'SetMark(connectionString, card, card.Mark, BancaSellaPayFirst.MarkReserved))'; New = 'True)'; Kill = 'G04' },
+    @{ Id = 'M16_SOLO_IL_PRIMO_BLOCCO'; File = $W; Old = 'Loop While page.Count = MaxCards'; New = 'Loop While False'; Kill = 'G27' },
+    @{ Id = 'M17_RIFERIMENTO_VECCHIO_CHIESTO'; File = $W; Old = 'card.Unique AndAlso NoteOf'; New = 'NoteOf'; Kill = 'G26' }
 )
 $failed = 0
 try {

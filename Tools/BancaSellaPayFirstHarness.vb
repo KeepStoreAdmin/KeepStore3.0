@@ -52,7 +52,7 @@ Module BancaSellaPayFirstHarness
     End Function
 
     Private Sub Rules()
-        Dim a As New CardPayFirstAttempt() With {.Id = 12, .Key = New String("a"c, 32), .ShopLogin = "SHOP1", .Amount = 57.9D, .Currency = "242", .State = BancaSellaPayFirst.StateStarted}
+        Dim a As New CardPayFirstAttempt() With {.Id = 12, .Key = BancaSellaPayFirst.NewKey(), .ShopLogin = "SHOP1", .Amount = 57.9D, .Currency = "242", .State = BancaSellaPayFirst.StateStarted}
         Dim judge As Func(Of BancaSellaDecrypted, String, Boolean, CardPayFirstVerdict) =
             Function(f As BancaSellaDecrypted, login As String, ofCompany As Boolean) BancaSellaPayFirst.Judge(f, a, login, ofCompany)
         Check("R01 OK esatto", judge(Bank(a, "OK"), "SHOP1", True) = CardPayFirstVerdict.Paid)
@@ -74,7 +74,9 @@ Module BancaSellaPayFirstHarness
         a.BankReference = "77"
         Check("R15 stessa operazione della banca: mai un secondo incasso", judge(Bank(a, "OK", code:="auth-1"), "SHOP1", True) = CardPayFirstVerdict.Repeat AndAlso judge(Bank(a, "OK", code:="AUTH02"), "SHOP1", True) = CardPayFirstVerdict.SecondCharge)
         a.State = BancaSellaPayFirst.StateStarted
-        Check("R16 riferimento dei pagamenti gia partiti accettato dalla notifica", judge(Bank(a, "OK", reference:="PF12"), "SHOP1", True) = CardPayFirstVerdict.Paid)
+        Dim older As New CardPayFirstAttempt() With {.Id = 12, .Key = Guid.NewGuid().ToString("N"), .ShopLogin = "SHOP1", .Amount = 57.9D, .Currency = "242", .State = BancaSellaPayFirst.StateStarted}
+        Check("R16 un pagamento gia partito tiene il riferimento vecchio, uno nuovo non lo accetta", judge(Bank(a, "OK", reference:="PF12"), "SHOP1", True) = CardPayFirstVerdict.Reject AndAlso
+              BancaSellaPayFirst.ShopTransactionId(12, older.Key) = "PF12" AndAlso BancaSellaPayFirst.Judge(Bank(older, "OK", reference:="PF12"), older, "SHOP1", True) = CardPayFirstVerdict.Paid)
 
         Dim key As String = Nothing
         Dim site As String = Nothing
