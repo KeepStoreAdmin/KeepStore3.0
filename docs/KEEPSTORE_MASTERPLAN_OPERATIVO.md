@@ -19,7 +19,7 @@
 
 ## GESTIONALE-XML-SPECIFICHE-110-1A — 01/01/2027 — GESTIONALE (file XML della fattura elettronica)
 
-- **Esito A nel sorgente. Livello L; PR_NUM;** `KeepStoreRepo` `master` `598e255`, solo `HelpMe.vb`, **non rilasciato**, nessuno script. Sì del PO del 01/01/2027: «ok accetto i consigli, procedi». Esecutore Opus 5.6.
+- **Esito A nel sorgente. Livello L; [#1228](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1228);** `KeepStoreRepo` `master` `598e255`, solo `HelpMe.vb`, **non rilasciato**, nessuno script. Sì del PO del 01/01/2027: «ok accetto i consigli, procedi». Esecutore Opus 5.6.
 - **Fatto:** IVA vera su trasporto e assicurazione, norma di riferimento sulle righe senza IVA, fattura collegata nelle note di credito, contatti e banca dell'azienda. Codice SDI, partita IVA, conto della riga e date si controllano prima di creare il file; i clienti esteri hanno il loro identificativo.
 - **Revisioni:** ChatGPT Astra xhigh e Opus 5.5, eseguite. Gate di certezza: PASS coi limiti sotto.
 - **Prove:** 59 fatture inventate, zero errori con gli schemi 1.2.3 e 1.2.4; errori messi apposta tutti scoperti; compilazione completa senza errori.
