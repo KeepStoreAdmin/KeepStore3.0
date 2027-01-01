@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## REVIEW-EMAIL-PREFILL-1A — 01/01/2027 — SITO (recensioni: e-mail gia scritta per il cliente collegato)
+
+- **Esito A nel sorgente. Livello S; [#1244](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1244);** un file, **non pubblicato**, nessuno script. Mandato del PO del 01/01 («procedi come da tuoi consigli»). Esecutore Fable 5.2.
+- **Fatto:** la precompilazione leggeva sei chiavi di sessione mai impostate e non funzionava mai; ora l'e-mail e `Session("LoginEmail")` solo al primo caricamento, solo per il visitatore collegato su questo negozio e solo se valida. Il nome resta vuoto.
+- **Revisioni:** ChatGPT Astra high (senza lettura dei sorgenti) e Opus 5.5 high, eseguite. Scartati con prova i due blocchi di ChatGPT: la scheda non ha cache condivisa e la pagina del collegato non e compressa; `LoginEmail` si scrive sempre col suo `LoginId`. Gate di certezza: PASS.
+- **Misura (LAB, solo conteggi):** 14.221 accessi abilitati, 320 con e-mail diversa dall'anagrafica, su cui il gestionale cerca l'acquisto.
+- **Prove:** `Tools/Test-ReviewEmailPrefill.ps1` (nuovo), visto rosso prima: sorgente A1-A3, sito LAB P01-P05 (ospite vuoto, collegato con l'e-mail dell'accesso e nome vuoto, pagina non compressa), 2 mutazioni viste. `Test-ReviewModeration` (sorgente) e `Test-PdpReviewStars` verdi.
+- **Limiti:** prima di accendere il pixel TikTok l'abbinamento automatico va spento in Events Manager (`docs/TIKTOK_PIXEL.md`); nel gestionale la ricerca dell'acquisto per cliente resta una proposta.
+
 ## SITEMAP-INCOMPLETE-CACHE-1A — 01/01/2027 — SITO (mappa del sito mai incompleta)
 
 - **Esito A nel sorgente. Livello S; [#1242](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1242);** un file da pubblicare, `sitemap.aspx.vb`, **non pubblicato**, nessuno script. Mandato del PO del 01/01. Esecutore Opus 5.6.
