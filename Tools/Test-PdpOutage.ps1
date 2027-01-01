@@ -93,7 +93,7 @@ function Invoke-Checks([int]$id) {
     if ($halted.Status -ne 503 -or -not (Test-NoIndex $halted)) { $fail.Add('P13 pagina ferma: atteso 503 con noindex, avuto ' + $halted.Status) }
     $after = Invoke-Http $u
     if ($after.Status -ne 200 -or $after.Body -notmatch 'ks-product-detail-page') { $fail.Add('P12 dopo il guasto la scheda torna 200: avuto ' + $after.Status) }
-    , $fail
+    return $fail.ToArray()
 }
 
 $exit = 0
@@ -102,7 +102,7 @@ try {
     Set-LabCode $repoCode
     $id = Find-Article
     Write-Host ('  articolo di prova: ' + $id)
-    $result = Invoke-Checks $id
+    $result = @(Invoke-Checks $id)
     foreach ($f in $result) { Write-Host ('  FAIL ' + $f) }
     if ($result.Count -gt 0) { $exit = 1 } else { Write-Host '  ok   P01-P13' }
     $seen = 0
@@ -115,7 +115,7 @@ try {
             @('M2 senza Retry-After', 'articolo.aspx.vb', 'Response.AppendHeader("Retry-After", "120")', '', 'P03'),
             @('M3 risposta 404 al posto di 503', 'articolo.aspx.vb', 'Response.StatusCode = 503', 'Response.StatusCode = 404', 'P02'),
             @('M4 senza no-store', 'articolo.aspx.vb', 'Response.Cache.SetNoStore()', '', 'P07'),
-            @('M5 controllo spostato dopo i rinvii', 'articolo.aspx.vb', $check1, '        If _variantChoicePending AndAlso row IsNot Nothing Then', 'P08'),
+            @('M5 un solo controllo, dopo i rinvii', 'articolo.aspx.vb', $check1, '        If _variantChoicePending AndAlso row IsNot Nothing Then', 'P08'),
             @('M6 senza il controllo sulla lettura di ripiego', 'articolo.aspx.vb', $check2, '', 'P09'),
             @('M7 noindex rimesso sul 503', 'Global.asax', ' AndAlso Context.Items("KeepStoreTransientUnavailable") Is Nothing)', ')', 'P04'),
             @('M8 avviso del carrello durante il guasto', 'articolo.aspx.vb', "        If _productReadFailed Then Return`r`n", '', 'P10')
@@ -124,7 +124,7 @@ try {
             $src = if ($m[1] -eq 'Global.asax') { $repoGlobal } else { $repoCode }
             if (-not $src.Contains($m[2])) { Write-Host ('  FAIL ' + $m[0] + ': punto di mutazione non trovato'); $exit = 1; break }
             $mut = $src.Replace($m[2], $m[3])
-            if ($m[0].StartsWith('M5')) { $mut = $mut.Replace($notFound, "        If _productReadFailed Then`r`n            ShowUnavailable()`r`n            Return`r`n        End If`r`n" + $notFound) }
+            if ($m[0].StartsWith('M5')) { $mut = $mut.Replace($check2, '').Replace($notFound, "        If _productReadFailed Then`r`n            ShowUnavailable()`r`n            Return`r`n        End If`r`n" + $notFound) }
             if ($m[1] -eq 'Global.asax') { Write-SiteText 'Global.asax' $mut; Set-LabCode $repoCode } else { Write-Site 'Global.asax' $repoBytes['Global.asax']; Set-LabCode $mut }
             $r = @(Invoke-Checks $id)
             $hit = @($r | Where-Object { $_.StartsWith($m[4] + ' ') })
