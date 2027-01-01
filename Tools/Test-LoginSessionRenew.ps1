@@ -311,7 +311,7 @@ try {
 
     $bad = @(Invoke-Checks $sessionName $loginId $Cases)
     if ($bad.Count -eq 0) { Write-Host '  ok   accesso con sessione nuova (R01-R19)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
-    if ($Cases -eq '' -or $Cases -match 'R20') {
+    if ($Cases -eq '' -or $Cases -match 'R2[0235]') {
         $bad = @(Invoke-FailClosed $sessionName $loginId)
         if ($bad.Count -eq 0) { Write-Host '  ok   fallimento chiuso, un solo conteggio (R20-R22)' } else { $exit = 1; foreach ($x in $bad) { Write-Host ('  FAIL ' + $x) } }
         # R23: fallisce solo la PRIMA emissione della richiesta; un secondo giro del gestore farebbe entrare lo stesso
