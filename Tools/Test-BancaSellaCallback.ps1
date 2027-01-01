@@ -34,8 +34,9 @@ function Test-Source([hashtable]$f, [switch]$Quiet) {
     if (-not ($iKnown -gt 0 -and $iDec -gt $iKnown -and $iProc -gt $iDec)) { $fail.Add('B2 ordine controllo negozio, Decrypt, transazione') }
     if ($s -notmatch 'If Not BancaSellaCallback\.LoginIsConfigured\(connectionString, shopLogin\) Then\s+Response\.StatusCode = 200\s+BancaSellaCallback\.WriteLog\([^\r\n]+\)\s+Exit Sub') { $fail.Add('B2 negozio non configurato non esce') }
     if ($m -match 'Decrypt\(' -or $m -match 'it\.sella') { $fail.Add('B2 il modulo chiama la banca') }
-    # B3 ritorno del cliente: nessuna scrittura di stato, negozio configurato prima di Decrypt, destinazione solo dal modulo
+    # B3 ritorno del cliente: scrive solo con ProcessCustomerReturn (mai la regola della notifica) e un errore non ferma il cliente; negozio configurato prima di Decrypt, destinazione solo dal modulo
     if ($c -match 'ProcessServerCallback') { $fail.Add('B3 il ritorno del cliente scrive lo stato') }
+    if (([regex]::Matches($c, 'ProcessCustomerReturn\(')).Count -ne 1 -or $c -notmatch '(?s)Private Shared Sub RecordReturn\([^\r\n]+\s+Try\s+Dim decision[^\r\n]+ProcessCustomerReturn\(.*?Catch ex As Exception') { $fail.Add('B3 registrazione dal ritorno senza protezione') }
     $jKnown = $c.IndexOf('If BancaSellaCallback.IsKnownLogin(connectionString, shopLogin) Then'); $jDec = $c.IndexOf('objCrypt.Decrypt(shopLogin, encrypted)')
     if (-not ($jKnown -gt 0 -and $jDec -gt $jKnown)) { $fail.Add('B3 Decrypt senza controllo del negozio') }
     if ($c -match '"http://' -or $c -match 'sitoWeb') { $fail.Add('B3 destinazione costruita nella pagina') }

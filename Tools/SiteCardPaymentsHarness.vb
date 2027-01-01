@@ -27,6 +27,12 @@ Partial Class BancaSella_comunication
     End Sub
 End Class
 
+Partial Class BancaSella_responseClient
+    Public Sub RunLoad()
+        BancaSella_responseClientError_Load(Nothing, EventArgs.Empty)
+    End Sub
+End Class
+
 Public Class SessionBag
     Private ReadOnly values As New Dictionary(Of String, Object)()
     Default Public Property Item(ByVal key As String) As Object
@@ -78,7 +84,7 @@ Module SiteCardPayments
         Q("INSERT INTO pagamentitipo VALUES (47,3,0),(20,0,1),(12,2,1)")
         Q("INSERT INTO tipodocumenti VALUES (4,1,1,1),(2,1,1,0)")
         Q("INSERT INTO bancasella_impostazioni_azienda (AziendeId,PagamentiTipoId,shopLogin,Attivo) VALUES (1,47,'NEGOZIO',1),(2,47,'ALTRO',1)")
-        Dim rows As String() = {"7,109.80,1,4,47", "8,50,1,4,47", "9,50,1,4,47", "10,122,1,4,47", "11,50,1,4,47", "12,10.005,1,4,47", "13,50,1,2,47", "14,50,1,4,20", "15,50,2,4,47", "16,50,1,4,47", "17,50,1,4,47", "18,50,1,4,47", "19,50,1,4,47", "20,50,1,4,47"}
+        Dim rows As String() = {"7,109.80,1,4,47", "8,50,1,4,47", "9,50,1,4,47", "10,122,1,4,47", "11,50,1,4,47", "12,10.005,1,4,47", "13,50,1,2,47", "14,50,1,4,20", "15,50,2,4,47", "16,50,1,4,47", "17,50,1,4,47", "18,50,1,4,47", "19,50,1,4,47", "20,50,1,4,47", "21,50,1,4,12", "22,50,1,4,12", "23,50,1,4,47", "24,50,1,4,47", "25,50,1,4,47", "26,50,1,4,47", "27,50,1,4,47", "28,50,1,4,47", "29,50,1,4,47"}
         For Each row As String In rows
             Dim p As String() = row.Split(","c)
             Q("INSERT INTO documenti (id,AziendeId,UtentiId,TipoDocumentiId,NDocumento,DataDocumento,PagamentiTipoId,Pagato,StatiId,StatoPagamentoWeb,OrigineOrdine,Ordine_Web) VALUES (" &
@@ -138,6 +144,35 @@ Module SiteCardPayments
         Return context.Response.StatusCode.ToString()
     End Function
 
+    Private Sub Fill(ByVal target As Page, ByVal context As HttpContext)
+        For Each pair As KeyValuePair(Of String, Object) In New Dictionary(Of String, Object) From {{"_request", context.Request}, {"_response", context.Response}, {"_context", context}}
+            GetType(Page).GetField(pair.Key, BindingFlags.NonPublic Or BindingFlags.Instance).SetValue(target, pair.Value)
+        Next
+    End Sub
+
+    ' Tentativo di pagamento gia avviato; restituisce il riferimento che la banca rimanda.
+    Private Function Started(ByVal id As Integer, Optional ByVal amount As String = "50", Optional ByVal shop As String = "NEGOZIO") As String
+        Q("INSERT INTO bancasella_tentativi (DocumentiId,AziendeId,UtentiId,ShopLogin,Importo,Valuta,Stato,DataAvvio) VALUES (" & id.ToString() & ",1,5,'" & shop & "'," & amount & ",'242','AVVIATO',NOW())")
+        Return Info(id) & "*P1*tentativo=" & Q("SELECT MAX(id) FROM bancasella_tentativi")
+    End Function
+
+    ' La pagina vera del ritorno: dove finisce il cliente.
+    Private Function GoBack(ByVal xml As String, Optional ByVal login As String = "NEGOZIO") As String
+        it.sella.ecomms2s.WSCryptDecrypt.Xml = xml
+        Dim context As New HttpContext(New HttpRequest("responseClient.aspx", "http://prova.test/BancaSella/responseClient.aspx", "a=" & login & "&b=xx"), New HttpResponse(New System.IO.StringWriter()))
+        context.ApplicationInstance = New HttpApplication()
+        context.Request.ContentEncoding = System.Text.Encoding.UTF8
+        context.Request.Browser = New HttpBrowserCapabilities() With {.Capabilities = New System.Collections.Hashtable()}
+        GetType(HttpResponse).GetField("_context", BindingFlags.NonPublic Or BindingFlags.Instance).SetValue(context.Response, context)
+        HttpContext.Current = context
+        Dim target As New BancaSella_responseClient()
+        Fill(target, context)
+        target.RunLoad()
+        HttpContext.Current = Nothing
+        Dim place As String = If(context.Response.RedirectLocation, "")
+        Return If(place.Contains("documentidettaglio.aspx?id="), "ordine " & place.Substring(place.IndexOf("payreturn=") + 10), "fermo")
+    End Function
+
     Private Function State(ByVal id As Integer) As String
         Return " pagato=" & Q("SELECT Pagato FROM documenti WHERE id=" & id.ToString()) & " incassi=" & Q("SELECT COUNT(*) FROM bancasella_ordini_pagati WHERE DocumentiId=" & id.ToString())
     End Function
@@ -186,6 +221,10 @@ Module SiteCardPayments
             Check("C11 database assente: resta la conferma", Replay(8), "conferma")
             Use(okText)
 
+            Check("C12 PayPal con ordine creato prima, doppio invio: si va a PayPal", Replay(21), "paypal 21 contesto PAYPAL 21 0.00")
+            Q("UPDATE documenti SET Pagato=1 WHERE id=22")
+            Check("C13 PayPal gia pagato", Replay(22), "conferma")
+
             ' B: notifica della banca
             Check("B1 registrata", Notify(Reply(Info(8), "50.00", "C1")) & State(8), "200 pagato=1 incassi=1")
             Check("B2 ripetuta: una riga sola", Notify(Reply(Info(8), "50.00", "C1")) & State(8), "200 pagato=1 incassi=1")
@@ -215,11 +254,36 @@ Module SiteCardPayments
             Check("D10 altra operazione non collegata: avviso", Notice(Reply(Info(999), "1.00", "D1").Replace("<BankTransactionID>1<", "<BankTransactionID>2<"), "ALTRO"), "Rejected avviso azienda 2")
             Check("D7 coupon: nessun avviso", Notice(Reply("iddocumento=coupon-5*P1*sito=x", "1.00", "C3")), "Rejected senza avviso")
             Check("D8 carta rifiutata: nessun avviso", Notice(Reply(Info(999), "1.00", "", "KO")), "Rejected senza avviso")
+
+            ' E: ritorno del cliente con la notifica della banca persa
+            Dim r23 As String = Started(23)
+            Check("E1 la notifica si e persa: il ritorno registra il pagamento", GoBack(Reply(r23, "50.00", "E1")) & State(23), "ordine ok pagato=1 incassi=1")
+            Check("E2 la notifica arriva dopo: niente doppio e nessun avviso", Notice(Reply(r23, "50.00", "E1")) & State(23), "RecordOnlyAlreadyPaid senza avviso pagato=1 incassi=1")
+            Check("E3 ritorno ripetuto: niente doppio", GoBack(Reply(r23, "50.00", "E1")) & State(23), "ordine ok pagato=1 incassi=1")
+            Check("E4 senza un tentativo riconosciuto il ritorno non scrive", GoBack(Reply(Info(24), "50.00", "E4")) & State(24) & GoBack(Reply(Info(24) & "*P1*tentativo=1", "50.00", "E4")) & State(24), "ordine ok pagato=0 incassi=0ordine ok pagato=0 incassi=0")
+            Dim r24 As String = Started(24, "50", "ALTRO")
+            Check("E5 tentativo di un altro negozio: il ritorno non scrive", GoBack(Reply(r24, "50.00", "E5")) & State(24), "ordine ok pagato=0 incassi=0")
+            Check("E6 importo diverso: da verificare, mai pagato", GoBack(Reply(Started(25), "49.00", "E6")) & State(25) & Q("SELECT CONCAT(' ',UltimoEsitoPagamentoWeb) FROM documenti WHERE id=25"), "ordine ok pagato=0 incassi=1 " & BancaSellaCallback.ReviewOutcome)
+            Dim r26 As String = Started(26)
+            Q("UPDATE documenti SET StatiId=3 WHERE id IN (26,27)")
+            Check("E7 ordine annullato: incasso registrato, mai pagato", GoBack(Reply(r26, "50.00", "E7")) & State(26), "ordine ok pagato=0 incassi=1")
+            Check("E8 la notifica non scavalca il ritorno", Notice(Reply(r26, "50.00", "E7")) & State(26), "RecordForReview senza avviso pagato=0 incassi=1")
+            Check("E9 ordine annullato, solo notifica: avviso, mai pagato", Notice(Reply(Info(27), "50.00", "E9")) & State(27), "RecordForReview avviso azienda 1 pagato=0 incassi=1")
+            Check("E10 rifiuto dal ritorno: non scrive nulla", GoBack(Reply(Started(28), "50.00", "", "KO")) & State(28) & Q("SELECT CONCAT(' stato=',StatoPagamentoWeb) FROM documenti WHERE id=28"), "ordine ko pagato=0 incassi=0 stato=1")
+            Dim direct As BancaSellaCallbackDecision = BancaSellaCallback.ProcessCustomerReturn(okText, "NEGOZIO", New BancaSellaDecrypted() With {.TransactionResult = "KO", .CustomInfo = Info(28) & "*P1*tentativo=" & Q("SELECT MAX(id) FROM bancasella_tentativi")})
+            Check("E11 rifiuto passato direttamente: nessuna scrittura", direct.Action.ToString() & Q("SELECT CONCAT(' ',Stato) FROM bancasella_tentativi ORDER BY id DESC LIMIT 1"), "NoChange AVVIATO")
+            Dim r29 As String = Started(29)
+            Q("RENAME TABLE bancasella_ordini_pagati TO da_parte")
+            Dim landed As String = GoBack(Reply(r29, "50.00", "E12"))
+            Q("RENAME TABLE da_parte TO bancasella_ordini_pagati")
+            Check("E12 registrazione fallita: il cliente arriva comunque al suo ordine", landed & State(29), "ordine ok pagato=0 incassi=0")
+            Check("E13 poi la notifica paga una volta", Notify(Reply(r29, "50.00", "E12")) & State(29), "200 pagato=1 incassi=1")
+            Check("E14 importo illeggibile su un vecchio avvio: da verificare", Notice(Reply(Info(28), "", "E14")) & State(28), "RecordForReview avviso azienda 1 pagato=0 incassi=1")
         Catch ex As Exception
             failed += 1
             Console.WriteLine("HARNESS_ERROR " & ex.ToString())
         End Try
         Console.WriteLine("SITE_CARD_PAYMENTS CHECKS=" & total.ToString() & " FAIL=" & failed.ToString())
-        Return If(failed = 0 AndAlso total = 38, 0, 1)
+        Return If(failed = 0 AndAlso total = 54, 0, 1)
     End Function
 End Module

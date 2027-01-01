@@ -99,6 +99,8 @@ Public NotInheritable Class PayPalPayFirstFinishService
         If retry Then
             Dim known As PayFirstFinishResult = ReadAndDecide(attempt, info, cfg, client)
             If known IsNot Nothing Then Return known
+            ' Nessun incasso su PayPal: se nel frattempo l'ordine e stato annullato o pagato in altro modo non si incassa piu.
+            If Not PayPalPaymentAttempts.DocumentStillDue(attempt.Id, attempt.AziendeId) Then Return Done(PayFirstFinishOutcome.Manual, "DOCUMENT_INVALID", attempt.DocumentiId)
         End If
         Dim captured As PayPalPaymentsResult = client.CaptureAuthorization(attempt.PayPalAuthorizationId, attempt.CaptureRequestId, attempt.Importo, cfg.CurrencyCode, CaptureInvoiceId(attempt))
         Return EvaluateCapture(attempt, info, cfg, client, captured, allowInvoiceFallback:=True)

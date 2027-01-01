@@ -422,10 +422,11 @@ Public NotInheritable Class BancaSellaPayFirst
     End Sub
 
     ' Un solo avviso per tentativo: True solo per chi lo prende. Con release = True l'avviso torna da consegnare (invio non riuscito).
-    Public Shared Function ClaimNotice(ByVal connectionString As String, ByVal attemptId As Long, ByVal release As Boolean) As Boolean
+    Public Shared Function ClaimNotice(ByVal connectionString As String, ByVal attemptId As Long, ByVal release As Boolean, Optional ByVal state As String = "") As Boolean
         Using connection As New MySqlConnection(connectionString)
             connection.Open()
-            Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET AvvisoInviato=?nuovo WHERE Id=?id AND AvvisoInviato=?da", connection)
+            Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET AvvisoInviato=?nuovo WHERE Id=?id AND AvvisoInviato=?da AND (?stato='' OR Stato=?stato)", connection)
+                command.Parameters.Add("?stato", MySqlDbType.VarChar, 16).Value = state
                 command.Parameters.Add("?nuovo", MySqlDbType.Int32).Value = If(release, 0, 1)
                 command.Parameters.Add("?da", MySqlDbType.Int32).Value = If(release, 1, 0)
                 command.Parameters.Add("?id", MySqlDbType.Int64).Value = attemptId
@@ -543,12 +544,13 @@ Public NotInheritable Class BancaSellaPayFirst
         Return documentId
     End Function
 
+    ' AvvisoInviato torna a 0: l'avviso provvisorio («il sito riprova») non deve impedire quello definitivo.
     Private Shared Function MarkNoOrder(ByVal connectionString As String, ByVal attempt As CardPayFirstAttempt, ByVal reason As String) As CardPayFirstResult
         If attempt Is Nothing Then Return New CardPayFirstResult() With {.Outcome = CardPayFirstOutcome.Pending}
         Try
             Using connection As New MySqlConnection(connectionString)
                 connection.Open()
-                Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET Stato=?nuovo, Motivo=?motivo WHERE Id=?id AND Stato=?da", connection)
+                Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET Stato=?nuovo, Motivo=?motivo, AvvisoInviato=0 WHERE Id=?id AND Stato=?da", connection)
                     command.Parameters.Add("?nuovo", MySqlDbType.VarChar, 16).Value = StateNoOrder
                     command.Parameters.Add("?motivo", MySqlDbType.VarChar, 100).Value = Cut(reason, 100)
                     command.Parameters.Add("?id", MySqlDbType.Int64).Value = attempt.Id

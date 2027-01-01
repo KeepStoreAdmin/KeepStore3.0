@@ -54,6 +54,11 @@ Module BancaSellaCallbackLabHarness
         f.ErrorCode = If(result = "OK", "0", "1143")
         f.ErrorDescription = If(result = "OK", "Transazione correttamente effettuata", "Autorizzazione negata")
         f.CustomInfo = If(custom, "iddocumento=" & documentId.ToString() & "*P1*SITO=www.example.test")
+        ' La banca rimanda sempre l'importo: senza, l'incasso resta da verificare (SITE-STALLED-PAYMENTS-1A).
+        Using total As New MySqlConnection(connectionString)
+            total.Open()
+            f.Amount = Convert.ToString(Scalar(total, "SELECT COALESCE((SELECT FORMAT(TotaleDocumento,2,'en_US') FROM documentipie WHERE DocumentiId=" & documentId.ToString() & " LIMIT 1),'')")).Replace(",", "")
+        End Using
         Return f
     End Function
 

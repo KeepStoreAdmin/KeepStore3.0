@@ -322,15 +322,15 @@ Private Sub RedirectAfterCommit(ByVal requestId As String, ByVal identity As Ord
             RedirectToPayFirstFinish(identity, latest.AttemptKey)
             Return
         End If
-    ElseIf TryLaunchCardForCompletedOrder(requestId, identity) Then
+    ElseIf TryLaunchPaymentForCompletedOrder(requestId, identity) Then
         Return
     End If
     RedirectToOrderConfirmation(requestId, identity)
 End Sub
 
-' SITE-CARD-PAYMENTS-1A: ordine gia registrato ma carta non ancora avviata (doppio invio, errore dopo il commit): si va alla banca, non alla sola conferma.
+' SITE-CARD-PAYMENTS-1A: ordine gia registrato ma pagamento non ancora avviato (doppio invio, errore dopo il commit): si va alla banca o a PayPal, non alla sola conferma.
 ' Fatti riletti per cliente e azienda. Niente banca se l'ordine e pagato, annullato, gia avviato da poco, un preventivo o un coupon.
-Private Function TryLaunchCardForCompletedOrder(ByVal requestId As String, ByVal identity As OrderStorefrontIdentity) As Boolean
+Private Function TryLaunchPaymentForCompletedOrder(ByVal requestId As String, ByVal identity As OrderStorefrontIdentity) As Boolean
     If PayPalPayFirstPolicy.HasCoupon(Convert.ToString(Session("Coupon_Codice_Controllo"), CultureInfo.InvariantCulture), GetSessionInt("Coupon_idArticolo", 0)) Then Return False
     Dim target As String = String.Empty
     Try
@@ -342,11 +342,17 @@ Private Function TryLaunchCardForCompletedOrder(ByVal requestId As String, ByVal
         If completed Is Nothing OrElse completed.Status <> OrderDurableClaimStatus.CompletedReplay OrElse completed.DocumentiId <= 0 Then Return False
         Dim documentId As Integer = Convert.ToInt32(completed.DocumentiId)
         Dim facts As RemotePaymentFacts = KeepStoreRemotePaymentStore.LoadFacts(documentId, identity.UtentiId, identity.CompanyId)
-        If facts Is Nothing OrElse facts.OnlineMethod <> BancaSellaCallback.CardOnlineValue Then Return False
+        If facts Is Nothing OrElse (facts.OnlineMethod <> BancaSellaCallback.CardOnlineValue AndAlso facts.OnlineMethod <> PAYMENT_ONLINE_PAYPAL) Then Return False
         ' Nel giorno dell'ordine e ancora il primo pagamento, non un pagamento successivo.
         If facts.DocumentDate.Date = facts.Today.Date Then facts.AllowLater = 1
         If Not InternalOrderRemotePaymentPolicy.CanPayNow(facts, True, True) Then Return False
-        target = BuildCardLaunchUrl(documentId, completed.DocumentoMemorizzato, facts.DocumentDate.Year, facts.Total, identity, requestId)
+        If facts.OnlineMethod = PAYMENT_ONLINE_PAYPAL Then
+            ' paypalcheckout.aspx riusa il tentativo gia aperto: nessun secondo ordine PayPal.
+            PayPalWebLaunchContext.Issue(HttpContext.Current, documentId, identity, requestId)
+            target = "/paypalcheckout.aspx?id=" & documentId.ToString(CultureInfo.InvariantCulture)
+        Else
+            target = BuildCardLaunchUrl(documentId, completed.DocumentoMemorizzato, facts.DocumentDate.Year, facts.Total, identity, requestId)
+        End If
     Catch ex As Exception
         LogDurableCheckoutFailure(ex, "card-launch-after-commit")
         Return False

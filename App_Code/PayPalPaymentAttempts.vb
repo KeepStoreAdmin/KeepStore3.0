@@ -300,6 +300,28 @@ Public NotInheritable Class PayPalPaymentAttempts
         Return If(found.Count = 0, Nothing, found(0))
     End Function
 
+    ' SITE-STALLED-PAYMENTS-1A: l'ordine del tentativo e ancora da pagare (stesse condizioni di BeginCapture). Errore = no.
+    Public Shared Function DocumentStillDue(ByVal attemptId As Long, ByVal aziendeId As Integer) As Boolean
+        Return ReadMany("SELECT " & SelectColumns & " FROM paypal_checkout_tentativi t WHERE t.Id=@id AND t.AziendeId=@az AND EXISTS (SELECT 1 FROM documenti d WHERE d.id=t.DocumentiId " &
+            "AND d.AziendeId=t.AziendeId AND d.UtentiId=t.UtentiId AND d.PagamentiTipoId=t.PagamentiTipoId AND COALESCE(d.Pagato,0)=0 AND COALESCE(d.StatiId,0)<>3)",
+            Sub(cmd)
+                cmd.Parameters.Add("@id", MySqlDbType.Int64).Value = attemptId
+                cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
+            End Sub, "DocumentStillDue").Count = 1
+    End Function
+
+    ' Fondi bloccati o incasso non concluso di un ordine non pagato, da oltre 24 ore (la ripresa automatica si e fermata): anche ordini annullati.
+    Public Shared Function ListStalledToNotify(ByVal aziendeId As Integer, ByVal logKey As String, ByVal maxRows As Integer) As List(Of PayPalAttemptRecord)
+        If aziendeId <= 0 Then Return New List(Of PayPalAttemptRecord)()
+        Return ReadMany("SELECT " & SelectColumns & " FROM paypal_checkout_tentativi t WHERE t.AziendeId=@az AND t.Stato IN ('DOC_COMMITTED','CAPTURING','CAPTURE_REFUSED','VOIDING','UNKNOWN') " &
+            "AND t.CreatedAt < NOW() - INTERVAL 1 DAY AND EXISTS (SELECT 1 FROM documenti d WHERE d.id=t.DocumentiId AND d.AziendeId=t.AziendeId AND COALESCE(d.Pagato,0)=0) " &
+            "AND NOT EXISTS (SELECT 1 FROM bancasella_log l WHERE l.Log=CONCAT(@chiave, t.Id)) ORDER BY t.Id LIMIT " & Math.Max(1, maxRows).ToString(CultureInfo.InvariantCulture),
+            Sub(cmd)
+                cmd.Parameters.Add("@az", MySqlDbType.Int32).Value = aziendeId
+                cmd.Parameters.Add("@chiave", MySqlDbType.VarChar, 200).Value = logKey
+            End Sub, "ListStalledToNotify")
+    End Function
+
     ' SITE-STALLED-PAYMENTS-1A: un pagamento abbandonato dell'azienda (bozza scaduta da N minuti, nessun ordine). UpdatedAt fa da presa: chi lo prende lo mette in
     ' fondo alla fila per N minuti, quindi un solo esecutore per volta e nessun tentativo sempre in errore davanti agli altri. DraftExpiresAt e in ora UTC.
     Public Shared Function TakeAbandoned(ByVal aziendeId As Integer, ByVal minutes As Integer) As PayPalAttemptRecord

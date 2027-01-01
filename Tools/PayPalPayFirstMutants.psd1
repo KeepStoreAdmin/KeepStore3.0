@@ -148,5 +148,13 @@ Mutants = @(
     @{ Name='T10-card-mark-before-send'; File='KeepStoreStalledPayments.vb'; Find='If Not send("Pagamenti con carta da verificare nel pannello della banca", lines.ToArray()) Then Return'; Replace='send("Pagamenti con carta da verificare nel pannello della banca", lines.ToArray())'; ExpectedKill=@('T22') }
     @{ Name='T11-card-no-rotation'; File='BancaSellaPayFirst.vb'; Find='INTERVAL ?minuti MINUTE) ORDER BY (Id>?ultimo) DESC, Id LIMIT 3'; Replace='INTERVAL ?minuti MINUTE) ORDER BY (Id>?ultimo)*0, Id LIMIT 3'; ExpectedKill=@('T24') }
     @{ Name='T12-no-brake'; File='KeepStoreStalledPayments.vb'; Find='nowUtc < last.AddMinutes(IntervalMinutes) Then Return False'; Replace='False Then Return False'; ExpectedKill=@('T25') }
+    @{ Name='T13-no-resume'; File='KeepStoreStalledPayments.vb'; Find='Sub() PayPalPayFirstRecovery.ResumeStalled(companyId, configFor, clientFor))'; Replace='Sub() Return)'; ExpectedKill=@('T28') }
+    @{ Name='T14-stalled-too-soon'; File='PayPalPaymentAttempts.vb'; Find='AND t.CreatedAt < NOW() - INTERVAL 1 DAY AND EXISTS'; Replace='AND EXISTS'; ExpectedKill=@('T14') }
+    @{ Name='T15-stalled-marked-anyway'; File='KeepStoreStalledPayments.vb'; Find='If Not send("Ordini PayPal da controllare: incasso non concluso", lines.ToArray()) Then Return'; Replace='send("Ordini PayPal da controllare: incasso non concluso", lines.ToArray())'; ExpectedKill=@('T31') }
+    @{ Name='T16-stalled-resend'; File='KeepStoreStalledPayments.vb'; Find='Then Remember(StalledId(attempt))'; Replace='Then Forget(StalledId(attempt))'; ExpectedKill=@('T31') }
+    @{ Name='T17-cancelled-captured'; File='PayPalPayFirstFinish.vb'; Find='If Not PayPalPaymentAttempts.DocumentStillDue(attempt.Id, attempt.AziendeId) Then'; Replace='If False Then'; ExpectedKill=@('T32') }
+    @{ Name='T18-notice-not-reset'; File='BancaSellaPayFirst.vb'; Find='Motivo=?motivo, AvvisoInviato=0 WHERE'; Replace='Motivo=?motivo WHERE'; ExpectedKill=@('T33') }
+    @{ Name='T19-notice-any-state'; File='BancaSellaPayFirst.vb'; Find='OR Stato=?stato)'; Replace='OR 1=1)'; ExpectedKill=@('T34') }
+    @{ Name='T20-notice-not-released'; File='BancaSellaPayFirstEmail.vb'; Find='If Not sent Then BancaSellaPayFirst.ClaimNotice'; Replace='If False Then BancaSellaPayFirst.ClaimNotice'; ExpectedKill=@('T35') }
 )
 }

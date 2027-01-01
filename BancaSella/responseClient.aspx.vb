@@ -2,7 +2,8 @@ Imports System.Data
 Imports System.Xml
 Imports it.sella.ecomms2s
 
-' Ritorno del cliente dalla pagina della banca: non scrive mai lo stato del pagamento (lo fa solo la chiamata server-to-server), registra l'esito
+' Ritorno del cliente dalla pagina della banca: registra l'esito e, se la notifica server-to-server si e persa, un pagamento riuscito e riconosciuto
+' (SITE-STALLED-PAYMENTS-1A, regole in BancaSellaCallback.ProcessCustomerReturn),
 ' e riporta il cliente al dettaglio del suo ordine. Regole in App_Code/BancaSellaCallback.vb (BANCASELLA-CALLBACK-AUTH-1A): l'host indicato
 ' all'avvio vale solo se e un host dell'azienda del documento, altrimenti si resta sull'host corrente.
 Partial Class BancaSella_responseClient
@@ -47,6 +48,7 @@ Partial Class BancaSella_responseClient
                         controlCode = fields.ShopTransactionId
                         Dim decision As New BancaSellaCallbackDecision() With {.Action = BancaSellaCallbackAction.NoChange, .DocumentId = documentId}
                         BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("ritorno del cliente", decision, fields))
+                        If paid AndAlso parsed AndAlso Not isCoupon Then RecordReturn(connectionString, ipClient, shopLogin, fields)
                     End If
                 Else
                     BancaSellaCallback.WriteLog(connectionString, ipClient, "BancaSella ritorno del cliente rifiutato: negozio non configurato")
@@ -71,6 +73,18 @@ Partial Class BancaSella_responseClient
             Response.Redirect(BancaSellaCallback.BuildReturnUrl(host, documentId, paid), False)
         End If
         Context.ApplicationInstance.CompleteRequest()
+    End Sub
+
+    ' Un errore qui non toglie al cliente il ritorno al suo ordine: la notifica della banca o il controllo dei pagamenti fermi fanno il resto.
+    Private Shared Sub RecordReturn(ByVal connectionString As String, ByVal ipClient As String, ByVal shopLogin As String, ByVal fields As BancaSellaDecrypted)
+        Try
+            Dim decision As BancaSellaCallbackDecision = BancaSellaCallback.ProcessCustomerReturn(connectionString, shopLogin, fields)
+            BancaSellaCallback.WriteLog(connectionString, ipClient, BancaSellaCallback.DescribeForLog("ritorno registrato", decision, fields))
+            KeepStoreCardOrderEmail.TrySendAfterPayment(connectionString, decision)
+            BancaSellaPayFirstEmail.TrySendCallbackNotice(connectionString, decision, fields)
+        Catch ex As Exception
+            BancaSellaCallback.WriteLog(connectionString, ipClient, "Errore ritorno non registrato -> " & ex.GetType().Name & ": " & BancaSellaCallback.SanitizeOutcome(ex.Message))
+        End Try
     End Sub
 
     Private Sub ReturnFromPayFirst(ByVal connectionString As String, ByVal payFirst As CardPayFirstResult, ByVal site As String)

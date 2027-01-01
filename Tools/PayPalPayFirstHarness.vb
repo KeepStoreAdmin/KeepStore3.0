@@ -1452,7 +1452,7 @@ Public Module PayFirstHarness
     End Sub
 
     Private Sub ForgetStale()
-        Exec("UPDATE paypal_checkout_tentativi SET UpdatedAt=NOW() WHERE AziendeId IN (9301,9302)")
+        Exec("UPDATE paypal_checkout_tentativi SET UpdatedAt=NOW(),CreatedAt=NOW() WHERE AziendeId IN (9301,9302)")
     End Sub
 
     ' Autorizzato su PayPal, ma il sito e rimasto a CREATED (risposta e rilettura perse).
@@ -1590,7 +1590,7 @@ Public Module PayFirstHarness
         Exec("UPDATE documenti SET StatiId=3 WHERE Id=" & docC)
         Dim sent As Integer = RunAll(f)
         Dim text As String = If(sent = 1, _mails(_mails.Count - 1), "")
-        Check("T19 elenco dei pagamenti senza esito, anche vecchi; esclusi recenti, rifiutati, di altre aziende, ordini pagati o annullati", text.Split(ChrW(10)).Length = 5 AndAlso
+        Check("T19 elenco dei pagamenti senza esito, anche vecchi; esclusi recenti, rifiutati, di altre aziende e ordini pagati; l'ordine annullato e detto", text.Split(ChrW(10)).Length = 6 AndAlso text.Contains("(ordine annullato)") AndAlso
               text.Contains("PF" & c1 & " (nessun ordine)") AndAlso text.Contains("(ordine gia registrato, non pagato)"))
         Check("T20 segnati solo dopo l'invio", Scalar("SELECT Motivo FROM bancasella_checkout_tentativi WHERE Id=" & c1) = "AVVISATO" AndAlso Scalar("SELECT COUNT(*) FROM bancasella_log WHERE Log LIKE '%tentativo=" & o1 & "'") = "1" AndAlso
               Scalar("SELECT Stato FROM bancasella_checkout_tentativi WHERE Id=" & c1) = "AVVIATO")
@@ -1624,6 +1624,49 @@ Public Module PayFirstHarness
                                                                              End Sub)
         Check("T26 un solo esecutore per azienda, poi si libera", outer AndAlso Not inner AndAlso otherCompany AndAlso KeepStoreStalledPayments.RunLocked(_cs, 9301, Sub() Return))
         Exec("DELETE FROM bancasella_tentativi WHERE AziendeId=9301")
+        Exec("DELETE FROM bancasella_checkout_tentativi WHERE AziendeId IN (9301,9302)")
+
+        ' --- PayPal: ordine registrato, incasso rimasto a meta ---
+        ForgetStale()
+        Dim g As New FakePayPal()
+        Dim dr As Integer, dx As Integer, dy As Integer
+        Dim half As PayPalAttemptRecord = CommittedAttempt(g, dr)
+        Age(half.Id)
+        Check("T28 il controllo riprende un incasso a meta senza aspettare un altro ordine", RunAll(g) = 0 AndAlso Reload(half).Stato = "COMPLETED" AndAlso DocState(dr).StartsWith("1|2|TXN:", StringComparison.Ordinal) AndAlso g.Count("capture") = 1)
+        Dim late As PayPalAttemptRecord = CommittedAttempt(g, dx), annulled As PayPalAttemptRecord = CommittedAttempt(g, dy)
+        Exec("UPDATE documenti SET StatiId=3 WHERE Id=" & dy)
+        Check("T29 prima di 24 ore nessun avviso", RunAll(g) = 0)
+        Exec("UPDATE paypal_checkout_tentativi SET CreatedAt=NOW() - INTERVAL 2 DAY WHERE Id IN (" & late.Id & "," & annulled.Id & ")")
+        _mailOk = False
+        Check("T30 oltre 24 ore: avviso non partito, resta da inviare", RunAll(g) = 1)
+        _mailOk = True
+        Exec("CREATE TRIGGER ks_blocca_log BEFORE INSERT ON bancasella_log FOR EACH ROW SIGNAL SQLSTATE '45000'")
+        Dim told As Integer = RunAll(g), again As Integer = RunAll(g)
+        Dim stalledText As String = _mails(_mails.Count - 1)
+        Exec("DROP TRIGGER ks_blocca_log")
+        Check("T31 un solo avviso, anche per l'ordine annullato e anche se il segno non si scrive subito; nessun incasso", told = 1 AndAlso again = 0 AndAlso RunAll(g, 9302) = 0 AndAlso RunAll(g) = 0 AndAlso
+              stalledText.Contains(late.PayPalOrderId) AndAlso stalledText.Contains(annulled.PayPalOrderId) AndAlso g.Count("capture") = 1 AndAlso
+              Scalar("SELECT COUNT(*) FROM bancasella_log WHERE Log IN ('KeepStore avviso PayPal fermo tentativo=" & late.Id & "','KeepStore avviso PayPal fermo tentativo=" & annulled.Id & "')") = "2")
+        Dim dz As Integer
+        Dim running As PayPalAttemptRecord = CommittedAttempt(g, dz)
+        PayPalPaymentAttempts.BeginCapture(running.Id, running.AziendeId)
+        Age(running.Id)
+        Exec("UPDATE documenti SET StatiId=3 WHERE Id=" & dz)
+        Dim stopped As PayFirstFinishResult = FinishIt(Reload(running), g)
+        Dim captures As Integer = g.Count("capture")
+        Exec("UPDATE documenti SET StatiId=0 WHERE Id=" & dz)
+        Age(running.Id)
+        Check("T32 incasso avviato e ordine annullato: non si incassa; ordine valido: si", stopped.Outcome = PayFirstFinishOutcome.Manual AndAlso captures = 1 AndAlso FinishIt(Reload(running), g).Outcome = PayFirstFinishOutcome.Completed AndAlso g.Count("capture") = 2)
+
+        ' --- carta: avviso provvisorio e avviso definitivo ---
+        Dim n1 As Long = Long.Parse(CardRow("PAGATO", 1), CultureInfo.InvariantCulture)
+        Dim first As Boolean = BancaSellaPayFirst.ClaimNotice(_cs, n1, False, "PAGATO")
+        GetType(BancaSellaPayFirst).GetMethod("MarkNoOrder", BindingFlags.NonPublic Or BindingFlags.Static).Invoke(Nothing, New Object() {_cs, New CardPayFirstAttempt() With {.Id = n1}, "T"})
+        Check("T33 dopo l'avviso provvisorio parte anche quello definitivo", first AndAlso Scalar("SELECT CONCAT(Stato,AvvisoInviato) FROM bancasella_checkout_tentativi WHERE Id=" & n1) = "SENZA_ORDINE0")
+        Check("T34 l'avviso provvisorio in ritardo non prende il posto del definitivo", Not BancaSellaPayFirst.ClaimNotice(_cs, n1, False, "PAGATO") AndAlso BancaSellaPayFirst.ClaimNotice(_cs, n1, False, "SENZA_ORDINE") AndAlso
+              Not BancaSellaPayFirst.ClaimNotice(_cs, n1, True, "PAGATO") AndAlso BancaSellaPayFirst.ClaimNotice(_cs, n1, True, "SENZA_ORDINE"))
+        BancaSellaPayFirstEmail.Dispatch(_cs, New CardPayFirstResult() With {.Outcome = CardPayFirstOutcome.NoOrder, .AttemptId = n1, .CompanyId = 9301})
+        Check("T35 invio non riuscito: il segno si libera", Scalar("SELECT CONCAT(AvvisoInviato,'') FROM bancasella_checkout_tentativi WHERE Id=" & n1) = "0")
         Check("T27 indirizzo: solo POST, e senza HTTPS non parte nulla", Handle("GET") = "405" AndAlso Handle("POST") = "204")
     End Sub
 

@@ -20,6 +20,7 @@ Public NotInheritable Class KeepStoreStalledPayments
     Public Const AbandonedMinutes As Integer = 15
     Private Const MaxRows As Integer = 50
     Private Const SilentMark As String = "AVVISATO"
+    Private Const StalledKey As String = "KeepStore avviso PayPal fermo tentativo="
     Private Const OrderFirstKey As String = "KeepStore avviso carta senza esito tentativo="
 
     Private Shared ReadOnly LastRun As New Dictionary(Of Integer, DateTime)()
@@ -76,7 +77,9 @@ Public NotInheritable Class KeepStoreStalledPayments
         If companyId <= 0 Then Return
         [Step]("carta", companyId, Sub() BancaSellaPayFirstEmail.SweepAndDispatch(connectionString, companyId))
         [Step]("incassi", companyId, Sub() NotifyOrphans(companyId, send))
+        [Step]("incassi-fermi", companyId, Sub() NotifyStalled(connectionString, companyId, send))
         [Step]("senza-esito", companyId, Sub() NotifySilentCards(connectionString, companyId, send, nowUtc))
+        [Step]("ripresa", companyId, Sub() PayPalPayFirstRecovery.ResumeStalled(companyId, configFor, clientFor))
         [Step]("fondi", companyId, Sub() ReleaseOne(companyId, configFor, clientFor))
     End Sub
 
@@ -117,6 +120,38 @@ Public NotInheritable Class KeepStoreStalledPayments
         Return "P" & attempt.Id.ToString(CultureInfo.InvariantCulture)
     End Function
 
+    ' ----- PayPal: ordine registrato ma incasso non concluso da oltre 24 ore. Il segno sta nel registro: gli stati vivi non si toccano -----
+    Private Shared Sub NotifyStalled(ByVal connectionString As String, ByVal companyId As Integer, ByVal send As Func(Of String, String(), Boolean))
+        Dim fresh As New List(Of PayPalAttemptRecord)()
+        For Each attempt As PayPalAttemptRecord In PayPalPaymentAttempts.ListStalledToNotify(companyId, StalledKey, MaxRows)
+            If Not WasSent(StalledId(attempt)) Then
+                fresh.Add(attempt)
+            ElseIf MarkStalled(connectionString, attempt) Then
+                Forget(StalledId(attempt))
+            End If
+        Next
+        If fresh.Count = 0 Then Return
+        Dim lines As New List(Of String) From {
+            "Questi ordini PayPal non risultano pagati da oltre 24 ore: il sito non riprova piu da solo. L'importo potrebbe essere ancora bloccato sul conto del cliente.",
+            "Cerca ogni operazione nel tuo conto PayPal: se l'ordine e valido incassala, se e stato annullato annulla l'autorizzazione."}
+        For Each attempt As PayPalAttemptRecord In fresh
+            lines.Add("Ordine PayPal " & PayPalPaymentState.SanitizeExternalId(attempt.PayPalOrderId) & ", autorizzazione " & PayPalPaymentState.SanitizeExternalId(attempt.PayPalAuthorizationId) &
+                      ", " & Money(attempt.Importo) & ", codice interno dell'ordine " & attempt.DocumentiId.ToString(CultureInfo.InvariantCulture) & ", codice cliente " & attempt.UtentiId.ToString(CultureInfo.InvariantCulture))
+        Next
+        If Not send("Ordini PayPal da controllare: incasso non concluso", lines.ToArray()) Then Return
+        For Each attempt As PayPalAttemptRecord In fresh
+            If Not MarkStalled(connectionString, attempt) Then Remember(StalledId(attempt))
+        Next
+    End Sub
+
+    Private Shared Function MarkStalled(ByVal connectionString As String, ByVal attempt As PayPalAttemptRecord) As Boolean
+        Return BancaSellaCallback.TryWriteLog(connectionString, String.Empty, StalledKey & attempt.Id.ToString(CultureInfo.InvariantCulture))
+    End Function
+
+    Private Shared Function StalledId(ByVal attempt As PayPalAttemptRecord) As String
+        Return "F" & attempt.Id.ToString(CultureInfo.InvariantCulture)
+    End Function
+
     ' ----- PayPal: fondi bloccati di chi ha abbandonato, uno per giro -----
     Private Shared Sub ReleaseOne(ByVal companyId As Integer, ByVal configFor As Func(Of PayPalAttemptRecord, PayPalCheckoutConfig),
                                   ByVal clientFor As Func(Of PayPalCheckoutConfig, PayPalOrdersV2Client))
@@ -137,11 +172,11 @@ Public NotInheritable Class KeepStoreStalledPayments
             ReadCards(connection, companyId, False, cards,
                 "SELECT Id, '', Importo, UtentiId, DataAvvio FROM bancasella_checkout_tentativi WHERE AziendeId=@az AND Stato='AVVIATO' AND COALESCE(Motivo,'')<>@segno " &
                 "AND DataAvvio < DATE_SUB(NOW(), INTERVAL @ore HOUR) ORDER BY Id LIMIT @max")
-            ' Prima l'ordine: solo ordini ancora validi e non pagati; il segno sta nel registro.
+            ' Prima l'ordine: solo ordini non pagati, anche annullati (il cliente puo aver pagato lo stesso); il segno sta nel registro.
             ReadCards(connection, companyId, True, cards,
-                "SELECT t.id, CONCAT(COALESCE(d.NDocumento,0),'/',COALESCE(YEAR(d.DataDocumento),0)), t.Importo, t.UtentiId, t.DataAvvio FROM bancasella_tentativi t " &
+                "SELECT t.id, CONCAT(COALESCE(d.NDocumento,0),'/',COALESCE(YEAR(d.DataDocumento),0),IF(COALESCE(d.StatiId,0)=3,' (ordine annullato)',' (ordine gia registrato, non pagato)')), t.Importo, t.UtentiId, t.DataAvvio FROM bancasella_tentativi t " &
                 "JOIN documenti d ON d.id=t.DocumentiId AND d.AziendeId=t.AziendeId WHERE t.AziendeId=@az AND t.Stato='AVVIATO' AND t.DataAvvio < DATE_SUB(NOW(), INTERVAL @ore HOUR) " &
-                "AND COALESCE(d.Pagato,0)=0 AND COALESCE(d.StatiId,0)<>3 AND NOT EXISTS (SELECT 1 FROM bancasella_ordini_pagati p WHERE p.DocumentiId=t.DocumentiId AND COALESCE(p.codiceAutorizzazione,'')<>'') " &
+                "AND COALESCE(d.Pagato,0)=0 AND NOT EXISTS (SELECT 1 FROM bancasella_ordini_pagati p WHERE p.DocumentiId=t.DocumentiId AND COALESCE(p.codiceAutorizzazione,'')<>'') " &
                 "AND NOT EXISTS (SELECT 1 FROM bancasella_log l WHERE l.Log=CONCAT(@chiave, t.id)) ORDER BY t.id LIMIT @max")
         End Using
         Dim fresh As New List(Of SilentCard)()
@@ -184,7 +219,7 @@ Public NotInheritable Class KeepStoreStalledPayments
                     While reader.Read()
                         Dim id As Long = Convert.ToInt64(reader(0), CultureInfo.InvariantCulture)
                         cards.Add(New SilentCard With {.Id = id, .OrderFirst = orderFirst, .Line = "Riferimento " &
-                            If(orderFirst, Convert.ToString(reader(1), CultureInfo.InvariantCulture) & " (ordine gia registrato, non pagato)", BancaSellaPayFirst.ShopTransactionId(id) & " (nessun ordine)") &
+                            If(orderFirst, Convert.ToString(reader(1), CultureInfo.InvariantCulture), BancaSellaPayFirst.ShopTransactionId(id) & " (nessun ordine)") &
                             ", " & Money(Convert.ToDecimal(reader(2), CultureInfo.InvariantCulture)) & ", " &
                             Convert.ToDateTime(reader(4), CultureInfo.InvariantCulture).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture) &
                             ", codice cliente " & Convert.ToString(reader(3), CultureInfo.InvariantCulture)})

@@ -54,6 +54,8 @@ Public NotInheritable Class BancaSellaDocumentFacts
     Public Property OtherOpenAttempt As Boolean
     ' Il documento ha gia un incasso registrato (bancasella_ordini_pagati con codice).
     Public Property PaymentRecorded As Boolean
+    ' SITE-STALLED-PAYMENTS-1A: ordine annullato (StatiId 3).
+    Public Property Cancelled As Boolean
 End Class
 
 Public Enum BancaSellaCallbackAction
@@ -94,6 +96,7 @@ Public NotInheritable Class BancaSellaCallback
     Public Const PaidOutcome As String = "BancaSella pagamento autorizzato"
     Public Const ReviewOutcome As String = "BancaSella incasso da verificare"
     Public Const AttemptStarted As String = "AVVIATO"
+    Private Const CancelledReason As String = "ordine annullato"
     Private Const PartSeparator As String = "*P1*"
 
     ' ---------------------------------------------------------------- funzioni pure
@@ -218,8 +221,8 @@ Public NotInheritable Class BancaSellaCallback
         Dim currency As String = If(fields.Currency, String.Empty).Trim()
         If currency.Length > 0 AndAlso Not String.Equals(currency, CurrencyEuro, StringComparison.Ordinal) Then decision.Warnings.Add("valuta diversa da euro")
         Dim amount As Decimal
-        Dim amountDiffers As Boolean = Decimal.TryParse(If(fields.Amount, String.Empty).Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, amount) AndAlso
-           amount <> Math.Round(facts.TotalDocument, 2, MidpointRounding.AwayFromZero)
+        Dim amountRead As Boolean = Decimal.TryParse(If(fields.Amount, String.Empty).Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, amount)
+        Dim amountDiffers As Boolean = amountRead AndAlso amount <> Math.Round(facts.TotalDocument, 2, MidpointRounding.AwayFromZero)
         If amountDiffers Then decision.Warnings.Add("importo diverso dal totale del documento")
 
         Select Case If(fields.TransactionResult, String.Empty).Trim().ToUpperInvariant()
@@ -231,9 +234,12 @@ Public NotInheritable Class BancaSellaCallback
                     If facts.AttemptRef <> 0 AndAlso Not AttemptMatches(fields, facts) Then
                         decision.Action = BancaSellaCallbackAction.RecordForReview
                         decision.Reason = "incasso diverso dal tentativo o tentativo non riconosciuto"
-                    ElseIf amountDiffers Then
+                    ElseIf amountDiffers OrElse Not amountRead Then
                         decision.Action = BancaSellaCallbackAction.RecordForReview
                         decision.Reason = "importo diverso dal totale dell'ordine"
+                    ElseIf facts.Cancelled Then
+                        decision.Action = BancaSellaCallbackAction.RecordForReview
+                        decision.Reason = CancelledReason
                     Else
                         decision.Action = BancaSellaCallbackAction.MarkPaid
                     End If
@@ -289,6 +295,7 @@ Public NotInheritable Class BancaSellaCallback
         If Not String.Equals(If(fields.TransactionResult, String.Empty).Trim(), "OK", StringComparison.OrdinalIgnoreCase) Then Return String.Empty
         Select Case decision.Action
             Case BancaSellaCallbackAction.RecordForReview
+                If decision.NewCharge AndAlso decision.Reason = CancelledReason Then Return "La banca ha incassato un ordine che era stato annullato. L'ordine non risulta pagato: rimborsa il pagamento oppure riattiva l'ordine."
                 If decision.NewCharge Then Return "La banca ha incassato un importo che non corrisponde all'ordine. L'ordine non risulta pagato: controllalo prima di spedire."
             Case BancaSellaCallbackAction.RecordOnlyAlreadyPaid
                 If decision.NewCharge Then Return "La banca ha confermato un incasso su un ordine che risultava gia pagato: controlla se va rimborsato."
@@ -410,7 +417,7 @@ Public NotInheritable Class BancaSellaCallback
     Public Shared Function LoadFactsForUpdate(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal documentId As Integer) As BancaSellaDocumentFacts
         Dim facts As New BancaSellaDocumentFacts() With {.DocumentId = documentId}
         Dim paymentTypeId As Integer = 0
-        Using command As New MySqlCommand("SELECT COALESCE(AziendeId,0), COALESCE(Pagato,0), COALESCE(NDocumento,0), COALESCE(YEAR(DataDocumento),0), COALESCE(PagamentiTipoId,0) FROM documenti WHERE id=?id FOR UPDATE", connection, transaction)
+        Using command As New MySqlCommand("SELECT COALESCE(AziendeId,0), COALESCE(Pagato,0), COALESCE(NDocumento,0), COALESCE(YEAR(DataDocumento),0), COALESCE(PagamentiTipoId,0), COALESCE(StatiId,0) FROM documenti WHERE id=?id FOR UPDATE", connection, transaction)
             command.Parameters.Add("?id", MySqlDbType.Int32).Value = documentId
             Using reader As MySqlDataReader = command.ExecuteReader()
                 If Not reader.Read() Then Return facts
@@ -420,6 +427,7 @@ Public NotInheritable Class BancaSellaCallback
                 facts.DocumentNumber = Convert.ToInt64(reader(2), CultureInfo.InvariantCulture)
                 facts.DocumentYear = Convert.ToInt32(reader(3), CultureInfo.InvariantCulture)
                 paymentTypeId = Convert.ToInt32(reader(4), CultureInfo.InvariantCulture)
+                facts.Cancelled = Convert.ToInt32(reader(5), CultureInfo.InvariantCulture) = 3
             End Using
         End Using
         Using command As New MySqlCommand("SELECT COALESCE((SELECT MAX(COALESCE(OnLine,0)) FROM pagamentitipo WHERE id=?pagamento),0), COALESCE((SELECT MAX(TotaleDocumento) FROM documentipie WHERE DocumentiId=?id),0)", connection, transaction)
@@ -435,9 +443,20 @@ Public NotInheritable Class BancaSellaCallback
         Return facts
     End Function
 
-    ' Chiamata server-to-server: l'unica che scrive. Una transazione: blocco del documento, decisione sui fatti riletti, riga dell'incasso e stato
+    ' Chiamata server-to-server. Una transazione: blocco del documento, decisione sui fatti riletti, riga dell'incasso e stato
     ' del documento insieme. Il servizio della banca e gia stato chiamato PRIMA (mai dentro la transazione). Le eccezioni escono a chi chiama.
     Public Shared Function ProcessServerCallback(ByVal connectionString As String, ByVal receivedLogin As String, ByVal fields As BancaSellaDecrypted) As BancaSellaCallbackDecision
+        Return ProcessResult(connectionString, receivedLogin, fields, False)
+    End Function
+
+    ' SITE-STALLED-PAYMENTS-1A: ritorno del cliente, se la notifica della banca si e persa. Stessi dati cifrati dalla banca, stessa transazione e stesse regole;
+    ' in piu scrive solo un pagamento riuscito di un tentativo riconosciuto (id, documento, azienda, negozio). Un rifiuto lo registra solo la notifica.
+    ' La notifica che arriva dopo trova lo stesso codice: nessuna seconda riga, nessuna seconda conferma.
+    Public Shared Function ProcessCustomerReturn(ByVal connectionString As String, ByVal receivedLogin As String, ByVal fields As BancaSellaDecrypted) As BancaSellaCallbackDecision
+        Return ProcessResult(connectionString, receivedLogin, fields, True)
+    End Function
+
+    Private Shared Function ProcessResult(ByVal connectionString As String, ByVal receivedLogin As String, ByVal fields As BancaSellaDecrypted, ByVal customerReturn As Boolean) As BancaSellaCallbackDecision
         Dim documentId As Integer = 0
         Dim site As String = String.Empty
         Dim isCoupon As Boolean = False
@@ -455,6 +474,12 @@ Public NotInheritable Class BancaSellaCallback
                 facts.AttemptRef = attemptRef
                 If facts.Exists Then LoadAttemptFacts(connection, transaction, facts, receivedLogin)
                 Dim decision As BancaSellaCallbackDecision = Decide(known, ofCompany, fields, facts)
+                If customerReturn AndAlso Not (facts.AttemptFound AndAlso facts.AttemptShopMatches AndAlso String.Equals(If(fields.TransactionResult, String.Empty).Trim(), "OK", StringComparison.OrdinalIgnoreCase)) Then
+                    decision.Action = BancaSellaCallbackAction.NoChange
+                    decision.Reason = "ritorno senza un pagamento riuscito e riconosciuto"
+                    decision.DocumentId = 0
+                    Return decision
+                End If
                 decision.DocumentId = documentId
                 decision.NoticeCompanyId = If(ofCompany, facts.AziendeId, CompanyOfLogin(connection, transaction, receivedLogin))
                 Select Case decision.Action

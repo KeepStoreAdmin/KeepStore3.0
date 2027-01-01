@@ -85,6 +85,7 @@ Public Class OrderTail
     End Function
     Public Function Describe() As String
         If redirect = "" Then Return outcome
+        If redirect.StartsWith("/paypalcheckout.aspx?id=") Then Return "paypal " & redirect.Substring(24) & " contesto " & PayPalWebLaunchContext.Last
         Dim q As System.Collections.Specialized.NameValueCollection = HttpUtility.ParseQueryString(redirect.Substring(redirect.IndexOf("?"c) + 1))
         Dim c As String() = PayPalWebLaunchContext.Last.Split(" "c)
         Return outcome & "banca " & q("iddocumento") & " " & q("amount") & " " & q("shopTransactionId") & " contesto " & If(c(0) = "SELLA" AndAlso c(1) = q("iddocumento"), c(2), "assente")
@@ -122,7 +123,7 @@ function Build-Tail([string]$order) {
     $catch = Cut $order.Substring($b) "                If commitCompleted Then`n" "                    Return`n                End If`n" -WithEnd
     $routines = ''
     foreach ($s in 'Private Sub RedirectAfterCommit(', '    Private Sub set_check_documento_pie(', '    Private Sub set_porto_spedizione(') { $routines += Cut $order $s 'End Sub' -WithEnd }
-    foreach ($s in 'Private Function TryLaunchCardForCompletedOrder(', 'Private Function BuildCardLaunchUrl(', '    Private Function ReadDocumentTotal(') { $routines += Cut $order $s 'End Function' -WithEnd }
+    foreach ($s in 'Private Function TryLaunchPaymentForCompletedOrder(', 'Private Function BuildCardLaunchUrl(', '    Private Function ReadDocumentTotal(') { $routines += Cut $order $s 'End Function' -WithEnd }
     return $stub.Replace('@@TRANSACTION@@', $transaction).Replace('@@TAIL@@', $order.Substring($a, $b - $a)).Replace('@@CATCH@@', $catch).Replace('@@ROUTINES@@', $routines)
 }
 
@@ -140,17 +141,18 @@ function Start-Compile([string]$id, [string]$file, [string]$old, [string]$new) {
     $dir = Join-Path $work $id
     $null = New-Item -ItemType Directory -Path $dir -Force
     $text = @{}
-    foreach ($f in 'ordine.aspx.vb', 'BancaSella/comunication.aspx.vb', 'App_Code/BancaSellaCallback.vb') { $text[$f] = Read-Lf $f }
+    foreach ($f in 'ordine.aspx.vb', 'BancaSella/comunication.aspx.vb', 'BancaSella/responseClient.aspx.vb', 'App_Code/BancaSellaCallback.vb') { $text[$f] = Read-Lf $f }
     if ($file) {
         if (([regex]::Matches($text[$file], [regex]::Escape($old))).Count -ne 1) { throw "mutazione ${id}: punto non univoco" }
         $text[$file] = $text[$file].Replace($old, $new)
     }
     [IO.File]::WriteAllText((Join-Path $dir 'tail.vb'), (Build-Tail $text['ordine.aspx.vb']))
     [IO.File]::WriteAllText((Join-Path $dir 'page.vb'), $text['BancaSella/comunication.aspx.vb'].Replace('Handles form1.Load', ''))
+    [IO.File]::WriteAllText((Join-Path $dir 'return.vb'), $text['BancaSella/responseClient.aspx.vb'].Replace('Handles Me.Load', '').Replace('Context.ApplicationInstance.CompleteRequest()', ''))
     [IO.File]::WriteAllText((Join-Path $dir 'callback.vb'), $text['App_Code/BancaSellaCallback.vb'])
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'App_Code') -Filter *.vb -File | Where-Object { $_.Name -ne 'BancaSellaCallback.vb' } | ForEach-Object { '"' + $_.FullName + '"' })
     $list = @('/nologo', '/target:exe', '/optioninfer+', '/main:SiteCardPayments', ('/out:"' + (Join-Path $dir 'p.exe') + '"'), '/imports:System,System.Web,System.Collections.Generic,System.Configuration,Microsoft.VisualBasic') + $framework + $references +
-        @('"' + (Join-Path $PSScriptRoot 'SiteCardPaymentsHarness.vb') + '"') + @('tail.vb', 'page.vb', 'callback.vb' | ForEach-Object { '"' + (Join-Path $dir $_) + '"' }) + $sources
+        @('"' + (Join-Path $PSScriptRoot 'SiteCardPaymentsHarness.vb') + '"') + @('tail.vb', 'page.vb', 'return.vb', 'callback.vb' | ForEach-Object { '"' + (Join-Path $dir $_) + '"' }) + $sources
     [IO.File]::WriteAllLines((Join-Path $dir 'list.rsp'), [string[]]$list)
     $config = '<configuration><connectionStrings><clear/><add name="EntropicConnectionString" connectionString="x"/></connectionStrings><runtime><assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">' +
         '<probing privatePath="."/>' + $redirects + '</assemblyBinding></runtime></configuration>'
@@ -172,6 +174,8 @@ function Invoke-Variant($c) {
 
 $schema = @'
 CREATE TABLE documenti (id INT PRIMARY KEY, AziendeId INT, UtentiId INT, TipoDocumentiId INT, NDocumento INT, DataDocumento DATE, PagamentiTipoId INT, Pagato INT, StatiId INT, StatoPagamentoWeb INT, DataStatoPagamentoWeb DATETIME, UltimoEsitoPagamentoWeb VARCHAR(255), OrigineOrdine VARCHAR(20), Ordine_Web INT);
+CREATE TABLE aziende (id INT PRIMARY KEY, URL1 VARCHAR(100), URL2 VARCHAR(100), email VARCHAR(100));
+INSERT INTO aziende VALUES (1,'prova.test','',''),(2,'altro.test','','');
 CREATE TABLE documentipie (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, TotaleDocumento DOUBLE, CausaliPortoId INT, KEY (DocumentiId));
 CREATE TABLE documentiplus (id INT AUTO_INCREMENT PRIMARY KEY, DocumentiId INT, Assicurazione INT, Spedizione INT, Pagamento INT, KEY (DocumentiId));
 CREATE TABLE pagamentitipo (id INT PRIMARY KEY, OnLine INT, PermettiPagamentoSuccessivo INT);
@@ -184,19 +188,26 @@ CREATE TABLE paypal_checkout_transazioni (DocumentiId INT, Stato VARCHAR(20), Pa
 CREATE TABLE paypal_checkout_tentativi (DocumentiId INT);
 '@
 
-$O = 'ordine.aspx.vb'; $S = 'BancaSella/comunication.aspx.vb'; $K = 'App_Code/BancaSellaCallback.vb'
+$O = 'ordine.aspx.vb'; $S = 'BancaSella/comunication.aspx.vb'; $K = 'App_Code/BancaSellaCallback.vb'; $R = 'BancaSella/responseClient.aspx.vb'
 $mutants = @(
     @{ Id = 'M01_INDIRIZZO_ALTERATO'; File = $O; Old = '"&amount=" & HttpUtility.UrlEncode(amount.ToString('; New = '"&amount=" & HttpUtility.UrlEncode((amount + 2.2D).ToString(' },
     @{ Id = 'M02_CONTESTO_ALTERATO'; File = $O; Old = 'requestId, "SELLA", amount)'; New = 'requestId, "SELLA", amount + 2.2D)' },
     @{ Id = 'M03_TOTALE_NON_CONFRONTATO'; File = $O; Old = 'documentTotal <> Math.Round(checkoutDraft.Total, 2, MidpointRounding.AwayFromZero) Then'; New = 'False Then' },
-    @{ Id = 'M04_DOPPIO_INVIO_SOLO_CONFERMA'; File = $O; Old = 'ElseIf TryLaunchCardForCompletedOrder(requestId, identity) Then'; New = 'ElseIf False Then' },
+    @{ Id = 'M04_DOPPIO_INVIO_SOLO_CONFERMA'; File = $O; Old = 'ElseIf TryLaunchPaymentForCompletedOrder(requestId, identity) Then'; New = 'ElseIf False Then' },
     @{ Id = 'M05_DOPPIO_INVIO_SENZA_REGOLE'; File = $O; Old = 'If Not InternalOrderRemotePaymentPolicy.CanPayNow(facts, True, True) Then Return False'; New = '' },
     @{ Id = 'M06_DATABASE_ASSENTE_200'; File = $S; Old = 'BancaSellaCallback.LoginIsConfigured('; New = 'BancaSellaCallback.IsKnownLogin(' },
     @{ Id = 'M07_ERRORE_200'; File = $S; Old = "            Response.StatusCode = 500`n"; New = '' },
     @{ Id = 'M08_RISPOSTA_VUOTA_200'; File = $S; Old = 'If Not BancaSellaCallback.HasPaymentData(fields) Then'; New = 'If False Then' },
-    @{ Id = 'M09_IMPORTO_DIVERSO_PAGATO'; File = $K; Old = 'ElseIf amountDiffers Then'; New = 'ElseIf False Then' },
+    @{ Id = 'M09_IMPORTO_DIVERSO_PAGATO'; File = $K; Old = 'ElseIf amountDiffers OrElse Not amountRead Then'; New = 'ElseIf Not amountRead Then' },
     @{ Id = 'M10_AVVISO_RIPETUTO'; File = $K; Old = 'If Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L Then Return False'; New = 'If Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0L Then Return True' },
     @{ Id = 'M12_AVVISO_NON_COLLEGATO_RIPETUTO'; File = $K; Old = 'If String.IsNullOrEmpty(key) Then Return False'; New = 'If True Then Return False' },
+    @{ Id = 'M13_PAYPAL_SOLO_CONFERMA'; File = $O; Old = ' AndAlso facts.OnlineMethod <> PAYMENT_ONLINE_PAYPAL)'; New = ')' },
+    @{ Id = 'M14_RITORNO_NON_REGISTRATO'; File = $R; Old = 'If paid AndAlso parsed AndAlso Not isCoupon Then RecordReturn('; New = 'If False Then RecordReturn(' },
+    @{ Id = 'M15_RITORNO_SENZA_TENTATIVO'; File = $K; Old = 'If customerReturn AndAlso Not (facts.AttemptFound AndAlso facts.AttemptShopMatches AndAlso '; New = 'If customerReturn AndAlso Not (' },
+    @{ Id = 'M16_ANNULLATO_PAGATO'; File = $K; Old = 'ElseIf facts.Cancelled Then'; New = 'ElseIf False Then' },
+    @{ Id = 'M17_IMPORTO_ILLEGGIBILE_PAGATO'; File = $K; Old = 'ElseIf amountDiffers OrElse Not amountRead Then'; New = 'ElseIf amountDiffers Then' },
+    @{ Id = 'M18_RIFIUTO_DAL_RITORNO'; File = $K; Old = 'AndAlso String.Equals(If(fields.TransactionResult, String.Empty).Trim(), "OK", StringComparison.OrdinalIgnoreCase)) Then'; New = ') Then' },
+    @{ Id = 'M19_ERRORE_FERMA_IL_CLIENTE'; File = $R; Old = '"Errore ritorno non registrato -> " & ex.GetType().Name & ": " & BancaSellaCallback.SanitizeOutcome(ex.Message))'; New = '"x") : Throw' },
     @{ Id = 'M11_ARROTONDAMENTO_AL_PARI'; File = $O; Old = 'Return Math.Round(Convert.ToDecimal(value, CultureInfo.InvariantCulture), 2, MidpointRounding.AwayFromZero)'; New = 'Return Math.Round(Convert.ToDecimal(value, CultureInfo.InvariantCulture), 2)' }
 )
 

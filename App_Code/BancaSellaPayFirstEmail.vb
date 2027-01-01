@@ -18,8 +18,15 @@ Public NotInheritable Class BancaSellaPayFirstEmail
         Try
             If result.Outcome = CardPayFirstOutcome.Created Then SendConfirmation(connectionString, result)
             If result.Outcome = CardPayFirstOutcome.Pending OrElse result.Outcome = CardPayFirstOutcome.NoOrder Then
-                If result.AttemptId > 0 AndAlso BancaSellaPayFirst.ClaimNotice(connectionString, result.AttemptId, False) Then
-                    If Not SendShopNotice(connectionString, result, Explain(result)) Then BancaSellaPayFirst.ClaimNotice(connectionString, result.AttemptId, True)
+                ' Il segno vale per lo stato a cui si riferisce: provvisorio (PAGATO) e definitivo (SENZA_ORDINE) sono due avvisi diversi.
+                Dim state As String = If(result.Outcome = CardPayFirstOutcome.Pending, BancaSellaPayFirst.StatePaid, BancaSellaPayFirst.StateNoOrder)
+                If result.AttemptId > 0 AndAlso BancaSellaPayFirst.ClaimNotice(connectionString, result.AttemptId, False, state) Then
+                    Dim sent As Boolean = False
+                    Try
+                        sent = SendShopNotice(connectionString, result, Explain(result))
+                    Finally
+                        If Not sent Then BancaSellaPayFirst.ClaimNotice(connectionString, result.AttemptId, True, state)
+                    End Try
                 End If
             End If
             If result.SecondCharge Then SendShopNotice(connectionString, result, "La banca ha confermato un secondo incasso sullo stesso pagamento: uno dei due va rimborsato.")
