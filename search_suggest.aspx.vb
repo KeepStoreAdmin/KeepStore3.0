@@ -963,7 +963,8 @@ Partial Public Class search_suggest
             End If
             item.Score = If(row.Table.Columns.Contains("RankScore"), ReadInt(row("RankScore"), 0), 0)
             item.MatchKind = DetectMatchKind(code, ean, title, brand, query)
-            item.Availability = ReadDec(row("Disponibilita"), 0D)
+            ' SUGGEST-STOCK-WORDS-1A: quantita alla precisione del filtro SQL (5 decimali), non a quella dei prezzi (0,995 non e un pezzo).
+            item.Availability = Decimal.Round(Convert.ToDecimal(row("Disponibilita"), CultureInfo.InvariantCulture), 5, MidpointRounding.AwayFromZero)
             item.LowStock = AvailabilityDisplayHelper.IsLowStock(item.Availability, lowStockThreshold)
             item.IsOffer = ReadInt(row("InOfferta"), 0) <> 0 AndAlso Not PricesReserved
             item.IsRefurbished = ReadInt(row("Ricondizionato"), 0) = 1
@@ -996,9 +997,16 @@ Partial Public Class search_suggest
             {"id", item.Id}, {"TCId", ReadInt(item.TcId, -1)}, {"url", item.Url}, {"title", item.Title}, {"description", item.Description},
             {"code", item.Code}, {"ean", item.Ean}, {"brand", item.Brand}, {"category", item.Category}, {"department", item.Department},
             {"price", item.Price}, {"priceValue", item.PriceValue}, {"image", item.Image}, {"image_fallback", item.ImageFallback},
-            {"matchKind", item.MatchKind}, {"score", item.Score}, {"availability", item.Availability}, {"lowStock", item.LowStock},
+            {"matchKind", item.MatchKind}, {"score", item.Score}, {"availability", PublicAvailability(item.Availability)}, {"lowStock", item.LowStock},
             {"isOffer", item.IsOffer}, {"isRefurbished", item.IsRefurbished}, {"freeShipping", item.FreeShipping}, {"tcId", item.TcId}, {"reason", item.Reason}, {"badges", item.Badges}
         }
+    End Function
+
+    ' SUGGEST-STOCK-WORDS-1A: la quantita vera esce solo per chi vede i numeri anche nelle pagine (azienda coi numeri e visitatore
+    ' collegato su questo negozio); per tutti gli altri la risposta dice solo se c'e almeno un pezzo (1) oppure no (0).
+    Private Function PublicAvailability(ByVal availability As Decimal) As Decimal
+        If AvailabilityDisplayHelper.GetDisplayMode(HttpContext.Current) = 2 Then Return availability
+        Return If(availability >= 1D, 1D, 0D)
     End Function
 
     Private Function BuildBadges(ByVal item As SuggestItem, ByVal intent As QueryIntent) As List(Of String)
