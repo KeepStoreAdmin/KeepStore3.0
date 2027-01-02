@@ -2,7 +2,7 @@
 
 ## GESTIONALE-CLASSIFICAZIONE-RECENSIONI-1A — 02/01/2027 — GESTIONALE (Settori e simili, Recensioni, Vetrina interna nel modello Tratto)
 
-- **Esito A nel sorgente. Livello M; [#PR](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PR);** `KeepStoreRepo` `master` `d083436`, **non rilasciato**, nessuno script. Unione voluta da GERMANO il 02/01/2027.
+- **Esito A nel sorgente. Livello M; [#1253](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1253);** `KeepStoreRepo` `master` `d083436`, **non rilasciato**, nessuno script. Unione voluta da GERMANO il 02/01/2027.
 - **Fatto:** marche, settori, categorie, tipologie, gruppi, sottogruppi e unità di misura in una schermata sola a linguette; Recensioni nel modello Tratto; Vetrina interna sistemata a 24 pollici.
 - **Revisioni:** ChatGPT e Claude eseguite, punti accolti e scartati nella decisione del task.
 - **Prove:** 487 controlli su 487 con le maschere vere su un archivio usa e getta, ripetuti sulla versione unita.
