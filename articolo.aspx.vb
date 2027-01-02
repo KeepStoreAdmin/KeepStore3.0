@@ -207,7 +207,7 @@ Partial Class articolo
             Return
         End If
         _listino = _priceDisplayContext.PriceListId
-        _tcEnabled = (GetSessionInt("TC", 0) = 1)
+        _tcEnabled = KeepStoreVariantChoice.Enabled(HttpContext.Current)
 
         ResolveVariantSelection()
         If Not IsPostBack Then LoadPage()

@@ -886,11 +886,7 @@ list.Items.Insert(0, New ListItem(allValueString, "0"))
 End Sub
 
     Private Function IsTcEnabled() As Boolean
-        Dim tc As Integer = 0
-        If Session("TC") IsNot Nothing Then
-            Integer.TryParse(Convert.ToString(Session("TC")), tc)
-        End If
-        Return tc = 1
+        Return KeepStoreVariantChoice.Enabled(HttpContext.Current)
     End Function
 
     'FILTRI TAGLIA COLORE - FINE
