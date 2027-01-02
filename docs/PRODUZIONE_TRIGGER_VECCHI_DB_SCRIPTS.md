@@ -2,6 +2,8 @@
 
 Su `taikun` li ha già tolti lo [script della produzione](PRODUZIONE_DB_SCRIPTS.md). Negli altri database, se l'allineamento lascia commentate le istruzioni `DROP`, i tre trigger del 2010 restano e la schermata Produzione si ferma con un messaggio. Questo blocco toglie **solo quei tre**, dopo averli riconosciuti dal contenuto.
 
+**Serve il sì di GERMANO, non ancora dato.** La regola è che trigger e procedure si cambiano solo su `taikun` e agli altri database ci pensa il programma di allineamento. Il blocco del punto 2 è un'eccezione, limitata a questi tre trigger: senza il sì non si esegue. Il controllo del punto 1 è solo lettura e non cambia niente.
+
 **Quando.** In ogni database diverso da `taikun`, subito dopo l'allineamento, solo se nei risultati quel database è «OK» e il secondo «Confronta» è a posto, a gestionali chiusi e con tutte le postazioni aggiornate. Si può ripetere: se i trigger non ci sono non cambia niente.
 
 **Come.** In SQLyog, collegati col database del negozio e col **suo** utente, «Halt on error» attivo. Prima il controllo del punto 1. Poi, nel blocco del punto 2, cambiare solo le due righe in alto ed eseguirlo tutto. Deve uscire `PRODUZIONE_TRIGGER_OK`. Con **qualunque errore**, o senza quell'esito, fermarsi e mandare il risultato a Claude. Dopo uno stop chiudere e riaprire il collegamento: la finestra resta apposta in sola lettura. Se si ferma a metà, dopo aver risolto si riesegue tutto il blocco.
@@ -10,12 +12,24 @@ Non crea oggetti e non cambia giacenze o documenti. MySQL non accetta `DROP TRIG
 
 ## 1. Controllo dopo l'allineamento (sola lettura)
 
-Prima su `taikun`, poi in ogni altro database. Fermarsi se nel negozio una delle prime quattro colonne dopo il nome è diversa da `taikun`, oppure se una delle ultime due non è 0. Serve perché il programma di allineamento non confronta le regole `CHECK` delle tabelle già esistenti e non segnala una procedura che punta al database di un altro negozio.
+Prima su `taikun`, poi in ogni altro database, cambiando solo le due righe in alto. Con un errore `KEEPSTORE_STOP_...`, o senza la riga dei risultati, il controllo **non è fatto**: fermarsi. Fermarsi anche se nel negozio una delle prime quattro colonne dopo il nome è diversa da `taikun`, oppure se una delle ultime due non è 0. Serve perché il programma di allineamento non confronta le regole `CHECK` delle tabelle già esistenti e non segnala una procedura che punta al database di un altro negozio.
 
 ```sql
 -- Sola lettura. Si esegue su taikun e, dopo l'allineamento, in ogni altro database.
 -- Le prime quattro colonne devono essere uguali a quelle di taikun; RiferimentiATaikun e DefinizioniNonLeggibili devono essere 0.
+-- Cambiare solo le due righe qui sotto: nome del database e del suo utente.
+SET @ks_database_atteso = 'taikun';
+SET @ks_account_atteso = 'ks_taikun';
 SET SESSION group_concat_max_len = 1000000;
+SET @ks_base = IF(CAST(COALESCE(DATABASE(), '') AS BINARY) = CAST(@ks_database_atteso AS BINARY) AND CAST(SUBSTRING_INDEX(CURRENT_USER(), '@', 1) AS BINARY) = CAST(@ks_account_atteso AS BINARY), 1, 0);
+-- Senza questi permessi su tutto il database alcuni oggetti non si vedono e gli zeri sarebbero falsi.
+SET @ks_grantee = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''');
+SET @ks_priv = (SELECT COUNT(DISTINCT x.PRIVILEGE_TYPE) FROM (SELECT PRIVILEGE_TYPE FROM information_schema.USER_PRIVILEGES WHERE GRANTEE = @ks_grantee UNION ALL SELECT PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE = @ks_grantee AND DATABASE() LIKE TABLE_SCHEMA) x WHERE x.PRIVILEGE_TYPE IN ('SELECT', 'SHOW VIEW', 'EXECUTE', 'TRIGGER'));
+SELECT DATABASE() AS NomeDatabase, @ks_base AS DatabaseEUtenteOk, @ks_priv AS PermessiTrovatiSu4;
+SET @ks_s = IF(@ks_base = 1 AND @ks_priv = 4, 'DO 0', CONCAT('SELECT * FROM information_schema.', IF(@ks_base = 0, 'KEEPSTORE_STOP_DATABASE_O_ACCOUNT_NON_PRESCRITTI', 'KEEPSTORE_STOP_MANCANO_PERMESSI_DI_LETTURA')));
+PREPARE ks_st FROM @ks_s;
+EXECUTE ks_st;
+DEALLOCATE PREPARE ks_st;
 -- Nell'impronta dei CHECK si toglie il set di caratteri davanti ai testi: dipende dal programma usato per creare la tabella, non dalla regola.
 SET @ks_r = '(`taikun`|[^[:alnum:]_.@/-]taikun)[[:space:]]*[.][[:space:]]*[`[:alpha:]_]';
 SELECT DATABASE() AS NomeDatabase,
@@ -24,7 +38,8 @@ SELECT DATABASE() AS NomeDatabase,
  (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND ENFORCED = 'YES') AS RegoleCheck,
  (SELECT LEFT(SHA2(GROUP_CONCAT(CONCAT_WS('|', t.TABLE_NAME, t.CONSTRAINT_NAME, t.ENFORCED, REGEXP_REPLACE(c.CHECK_CLAUSE, '_(utf8mb4|utf8mb3|utf8|latin1)(?=[^[:alnum:]_])', '')) ORDER BY t.TABLE_NAME, t.CONSTRAINT_NAME), 256), 12) FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA = t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME = t.CONSTRAINT_NAME WHERE t.CONSTRAINT_SCHEMA = DATABASE() AND t.CONSTRAINT_TYPE = 'CHECK') AS ImprontaCheck,
  IF(CAST(DATABASE() AS BINARY) = CAST('taikun' AS BINARY), 0, (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND REGEXP_LIKE(CONCAT(' ', ROUTINE_DEFINITION), @ks_r)) + (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND REGEXP_LIKE(CONCAT(' ', ACTION_STATEMENT), @ks_r)) + (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND REGEXP_LIKE(CONCAT(' ', VIEW_DEFINITION), @ks_r))) AS RiferimentiATaikun,
- (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_DEFINITION IS NULL) + (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND COALESCE(VIEW_DEFINITION, '') = '') AS DefinizioniNonLeggibili;
+ (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_DEFINITION IS NULL) + (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND COALESCE(VIEW_DEFINITION, '') = '') AS DefinizioniNonLeggibili
+FROM DUAL WHERE @ks_base = 1 AND @ks_priv = 4;
 ```
 
 ## 2. 20270102_PRODUZIONE_TRIGGER_1A_altri_database.sql

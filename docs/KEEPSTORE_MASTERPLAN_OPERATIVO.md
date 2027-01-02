@@ -4,7 +4,7 @@
 
 - **Esito: pronto, non eseguito. Livello L; [#1251](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1251).** Solo documenti e uno script; esecutore Opus 5.6.
 - **Fatto:** script che toglie dagli altri database i tre trigger della produzione del 2010, riconosciuti dal contenuto; controllo in sola lettura dopo l'allineamento; [sezione 9](KEEPSTORE_GESTIONALE_RILASCIO.md) con «Commenta le istruzioni DROP», lettura dello script prima di eseguirlo, controlli sugli agenti, fattura di prova e solo compilazione Release.
-- **Revisioni:** ChatGPT Astra xhigh, con una replica accolta, e Opus 5.5, eseguite.
+- **Revisioni:** ChatGPT Astra xhigh, con una replica accolta, e Opus 5.5, eseguite. Dalla revisione sulla PR, accolti due punti: serve il sì di GERMANO, perché lo script si esegue fuori da `taikun`; anche il controllo in sola lettura si ferma con database, utente o permessi sbagliati.
 - **Prove:** 33 controlli su 33 e 5 mutazioni scoperte su un database di prova, tornato identico.
 - **Limiti:** non provati SQLyog, un utente senza il permesso sui trigger, il programma di allineamento vero e la sequenza intera. Non si rilascia prima delle correzioni della Distinta base e di quelle gravi dei documenti.
 
