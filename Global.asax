@@ -11,6 +11,8 @@ Sub Application_BeginRequest(ByVal sender As Object, ByVal e As EventArgs)
     KeepStoreTestIsolation.DemandRequestReady(Context)
     ' COOKIE-VALIDATION-SITE-1A: prima di qualunque lettura dei cookie (anche in locale), via i cookie che la convalida rifiuterebbe.
     KeepStoreRequestCookieFilter.RemoveRejectedCookies(Context)
+    ' SITE-DB-DOWN-503-1A: database irraggiungibile = 503 leggero con invito a riprovare, prima di sessione, azienda e pagina.
+    If KeepStoreDatabaseAvailability.TryReject(Context) Then Exit Sub
     Try
         If Context Is Nothing OrElse Request Is Nothing OrElse Request.Url Is Nothing Then Exit Sub
 
@@ -30,6 +32,11 @@ Sub Application_BeginRequest(ByVal sender As Object, ByVal e As EventArgs)
         ' azienda (url1/url2), mai da Host o X-Forwarded-Host non validati.
         Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(Context)
         If tenant Is Nothing Then
+            ' Elenco aziende non letto per un guasto del database: non e un host sconosciuto.
+            If KeepStoreDatabaseAvailability.ConfirmDown() Then
+                KeepStoreDatabaseAvailability.WriteUnavailable(Context)
+                Exit Sub
+            End If
             Response.Clear()
             Response.StatusCode = 421
             Response.StatusDescription = "Misdirected Request"
@@ -89,6 +96,20 @@ Sub Application_Error(ByVal sender As Object, ByVal e As EventArgs)
         Dim ex As Exception = Server.GetLastError()
         ' SITE-ERROR-STATUS-1A: pagina o gestore inesistente = 404 vero con FileNotFound.htm (prima 200 o 302 da customErrors).
         If KeepStoreErrorResponse.TryWrite(Context, ex) Then Exit Sub
+
+        ' SITE-DB-DOWN-503-1A: un errore del database anticipa la sonda; se conferma il guasto, le letture (GET, HEAD) rispondono 503
+        ' invece del rinvio alla pagina d'errore. Le scritture (POST) restano come prima: l'esito non si conosce.
+        If KeepStoreDatabaseAvailability.HasDatabaseError(ex) Then
+            KeepStoreDatabaseAvailability.ReportFailure()
+            Dim isRead As Boolean = String.Equals(Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase) OrElse
+                                    String.Equals(Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase)
+            If isRead AndAlso Context.IsCustomErrorEnabled AndAlso Not Response.HeadersWritten AndAlso KeepStoreDatabaseAvailability.IsDown() Then
+                KeepStoreLog.Error("database", "Errore del database con database non raggiungibile: " & Request.Url.AbsolutePath, ex, Context)
+                Server.ClearError()
+                KeepStoreDatabaseAvailability.WriteUnavailable(Context)
+                Exit Sub
+            End If
+        End If
 
         If Not String.Equals(Request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase) Then Exit Sub
         If Not IsViewStateMacError(ex) Then Exit Sub

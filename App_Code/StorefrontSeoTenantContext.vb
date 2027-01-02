@@ -51,6 +51,9 @@ Public NotInheritable Class StorefrontSeoTenantContext
         Return tenant.CompanyName.Trim()
     End Function
 
+    Private Shared _lastGoodTenants As IList(Of StorefrontSeoTenantIdentity)
+    Private Shared _lastGoodTicks As Long
+
     Private Shared Function LoadConfiguredTenants() As IList(Of StorefrontSeoTenantIdentity)
         Dim result As New List(Of StorefrontSeoTenantIdentity)()
         Try
@@ -92,8 +95,15 @@ Public NotInheritable Class StorefrontSeoTenantContext
                                      Nothing,
                                      DateTime.UtcNow.AddMinutes(10),
                                      System.Web.Caching.Cache.NoSlidingExpiration)
-        Catch
+            ' SITE-DB-DOWN-503-1A: ultimo elenco letto bene, da usare solo se la prossima lettura fallisce.
+            _lastGoodTenants = CType(result, IList(Of StorefrontSeoTenantIdentity))
+            _lastGoodTicks = DateTime.UtcNow.Ticks
+        Catch ex As Exception
             result.Clear()
+            If KeepStoreDatabaseAvailability.HasDatabaseError(ex) Then KeepStoreDatabaseAvailability.ReportFailure()
+            ' Lettura fallita: per un'ora vale l'ultimo elenco buono (la scelta resta per host), cosi un guasto non diventa «host sconosciuto».
+            Dim lastGood As IList(Of StorefrontSeoTenantIdentity) = _lastGoodTenants
+            If lastGood IsNot Nothing AndAlso DateTime.UtcNow.Ticks - _lastGoodTicks < TimeSpan.TicksPerHour Then Return lastGood
         End Try
         Return result
     End Function
