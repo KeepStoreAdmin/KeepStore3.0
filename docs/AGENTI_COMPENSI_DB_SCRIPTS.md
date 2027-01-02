@@ -350,7 +350,11 @@ Anche `Carrello_Documento`, la routine che salva l'ordine del sito, usa la regol
 
 Provato sul LAB il 02/01/2027, rimesso poi com'era: 33 ordini finti, 11 errori messi apposta e tutti scoperti, blocchi ripetuti e ritorno indietro. Non provato: il documento aperto dal gestionale dopo questa correzione e l'esecuzione su `taikun`.
 
-Il blocco **dati** sistema le righe del buono degli ordini già salvati: solo i campi vuoti, mai importi o totali. **Finché lo script non è stato eseguito non togliere la spunta alla riga del buono quando si preleva l'ordine in fattura:** la fattura uscirebbe a prezzo pieno.
+Il blocco **dati** sistema le righe del buono degli ordini già salvati: solo i campi vuoti, mai importi o totali.
+
+> **IMPORTANTE: il blocco dati va eseguito a parte in ogni negozio.** Cambia righe, non routine, quindi il programma di allineamento non lo porta negli altri database. In testa al blocco ci sono database e account attesi: si cambiano solo quelle due righe, e se non corrispondono a dove si è collegati il blocco si ferma senza scrivere niente.
+
+**Finché lo script non è stato eseguito non togliere la spunta alla riga del buono quando si preleva l'ordine in fattura:** la fattura uscirebbe a prezzo pieno.
 
 **Quando:** subito dopo i blocchi dei compensi, nella stessa serata, con il sito fermo per qualche secondo. Nell'ordine: **preflight**, **routine**, **verify**, **dati** qui sotto, poi l'allineamento. Se dopo l'allineamento un sito dà l'errore 1370 su `Carrello_Documento`, l'utente di quel sito ha perso il permesso di eseguirla: lo ridà Enzo. Il rollback dell'ordine del sito va sempre **prima** di quello dei compensi, che altrimenti si ferma da solo.
 
