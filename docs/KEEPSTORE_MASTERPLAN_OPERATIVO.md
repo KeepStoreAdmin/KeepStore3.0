@@ -1,5 +1,15 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-PRODUZIONE-UNICA-1A — 02/01/2027 — GESTIONALE (Produzione in una sola schermata, modello Tratto)
+
+- **Esito A nel sorgente. Livello L; [#1250](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1250);** `KeepStoreRepo` `master` `b653322`, **non rilasciato**. Unione voluta da GERMANO il 02/01/2027. Esecutore Opus 5.6.
+- **Fatto:** elenco dei lavori, lavoro aperto, numeri di serie e ordini da iniziare stanno in una schermata sola, al posto di quattro finestre: a sinistra si sceglie, a destra si vede che cosa fare adesso. Nuovo «Riapri» per un lavoro segnato «Finito» per sbaglio. Le quattro finestre di prima restano nel codice.
+- **Script:** [PRODUZIONE_RIAPRI_DB_SCRIPTS](PRODUZIONE_RIAPRI_DB_SCRIPTS.md), **non ancora eseguito**, nella serata finale ([sezione 9](KEEPSTORE_GESTIONALE_RILASCIO.md)). Senza lo script la schermata lavora e «Riapri» non compare.
+- **Revisioni:** ChatGPT Astra xhigh e Opus 5.5 xhigh, eseguite.
+- **Prove:** giro completo su archivio di prova col commit unito, 32 gruppi verdi su 33; il trentatreesimo controlla la correzione della Distinta base, che non è ancora in `master`. Sul LAB 75 controlli su 75 con «Riapri», LAB tornato identico: fatto sulla versione di prima, non ripetuto dopo il riporto sull'ultimo `master` e la modifica per i 14 pollici. Nessun testo tagliato nelle finestre da 14, 15,6, 22, 24 e 27 pollici.
+- **Deroga di stile:** sui 14 pollici la griglia dei componenti nasconde le righe «raggruppa» e «filtra» (sezione 8.5 delle [schermate](KEEPSTORE_GESTIONALE_SCHERMATE.md)).
+- **Limiti:** non si rilascia prima delle correzioni della Distinta base e dei suoi prezzi. Mai provati: due PC veri, lettore e stampante veri, Windows al 125 e 150 %, un operatore che non l'ha mai vista.
+
 ## GESTIONALE-RESI-TRATTO-2A — 01/01/2027 — GESTIONALE (Resi nel modello Tratto, passo 2 di 4: una porta sola)
 
 - **Esito A nel sorgente. Livello L; [#1249](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1249);** `KeepStoreRepo` `master` `49aa253`, **non rilasciato**, nessuno script. Unione voluta da GERMANO il 01/01/2027. Esecutore Opus 5.6.
