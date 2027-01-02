@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CLASSIFICAZIONE-RECENSIONI-1A — 02/01/2027 — GESTIONALE (Settori e simili, Recensioni, Vetrina interna nel modello Tratto)
+
+- **Esito A nel sorgente. Livello M; [#PR](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/PR);** `KeepStoreRepo` `master` `d083436`, **non rilasciato**, nessuno script. Unione voluta da GERMANO il 02/01/2027.
+- **Fatto:** marche, settori, categorie, tipologie, gruppi, sottogruppi e unità di misura in una schermata sola a linguette; Recensioni nel modello Tratto; Vetrina interna sistemata a 24 pollici.
+- **Revisioni:** ChatGPT e Claude eseguite, punti accolti e scartati nella decisione del task.
+- **Prove:** 487 controlli su 487 con le maschere vere su un archivio usa e getta, ripetuti sulla versione unita.
+- **Limiti:** non provati l'immagine caricata davvero sul sito, i salvataggi della Vetrina interna in questo giro e la schermata dentro la finestra principale vera.
+
 ## GESTIONALE-CONTABILITA-SCADENZE-1A e GESTIONALE-F9-BLOCCHI-1A — 01/01/2027 — GESTIONALE (Scadenze, blocco fra operatori)
 
 - **Problema:** dopo «Scollega» il resto restava aperto due volte; altri errori trovati provando la contabilità da operatore; due persone potevano aprire lo stesso documento.
