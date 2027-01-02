@@ -28,8 +28,8 @@ Module BancaSellaPayFirstHarness
                           Optional ByVal code As String = "AUTH01", Optional ByVal currency As String = "242", Optional ByVal reference As String = Nothing) As BancaSellaDecrypted
         Return New BancaSellaDecrypted() With {
             .TransactionResult = outcome,
-            .ShopTransactionId = If(reference, BancaSellaPayFirst.ShopTransactionId(attempt.Id)),
-            .BankTransactionId = "77",
+            .ShopTransactionId = If(reference, BancaSellaPayFirst.ShopTransactionId(attempt.Id, attempt.Key)),
+            .BankTransactionId = If(code = "AUTH02", "78", "77"),
             .AuthorizationCode = code,
             .Currency = currency,
             .Amount = If(amount, attempt.Amount.ToString("0.00", CultureInfo.InvariantCulture)),
@@ -52,7 +52,7 @@ Module BancaSellaPayFirstHarness
     End Function
 
     Private Sub Rules()
-        Dim a As New CardPayFirstAttempt() With {.Id = 12, .Key = New String("a"c, 32), .ShopLogin = "SHOP1", .Amount = 57.9D, .Currency = "242", .State = BancaSellaPayFirst.StateStarted}
+        Dim a As New CardPayFirstAttempt() With {.Id = 12, .Key = BancaSellaPayFirst.NewKey(), .ShopLogin = "SHOP1", .Amount = 57.9D, .Currency = "242", .State = BancaSellaPayFirst.StateStarted}
         Dim judge As Func(Of BancaSellaDecrypted, String, Boolean, CardPayFirstVerdict) =
             Function(f As BancaSellaDecrypted, login As String, ofCompany As Boolean) BancaSellaPayFirst.Judge(f, a, login, ofCompany)
         Check("R01 OK esatto", judge(Bank(a, "OK"), "SHOP1", True) = CardPayFirstVerdict.Paid)
@@ -71,6 +71,12 @@ Module BancaSellaPayFirstHarness
         Check("R12 KO dopo l'ordine", judge(Bank(a, "KO"), "SHOP1", True) = CardPayFirstVerdict.Ignore)
         Check("R13 OK ripetuto", judge(Bank(a, "OK"), "SHOP1", True) = CardPayFirstVerdict.Repeat)
         Check("R14 secondo incasso", judge(Bank(a, "OK", code:="AUTH02"), "SHOP1", True) = CardPayFirstVerdict.SecondCharge)
+        a.BankReference = "77"
+        Check("R15 stessa operazione della banca: mai un secondo incasso", judge(Bank(a, "OK", code:="auth-1"), "SHOP1", True) = CardPayFirstVerdict.Repeat AndAlso judge(Bank(a, "OK", code:="AUTH02"), "SHOP1", True) = CardPayFirstVerdict.SecondCharge)
+        a.State = BancaSellaPayFirst.StateStarted
+        Dim older As New CardPayFirstAttempt() With {.Id = 12, .Key = Guid.NewGuid().ToString("N"), .ShopLogin = "SHOP1", .Amount = 57.9D, .Currency = "242", .State = BancaSellaPayFirst.StateStarted}
+        Check("R16 un pagamento gia partito tiene il riferimento vecchio, uno nuovo non lo accetta", judge(Bank(a, "OK", reference:="PF12"), "SHOP1", True) = CardPayFirstVerdict.Reject AndAlso
+              BancaSellaPayFirst.ShopTransactionId(12, older.Key) = "PF12" AndAlso BancaSellaPayFirst.Judge(Bank(older, "OK", reference:="PF12"), older, "SHOP1", True) = CardPayFirstVerdict.Paid)
 
         Dim key As String = Nothing
         Dim site As String = Nothing
@@ -166,6 +172,11 @@ Module BancaSellaPayFirstHarness
 
     Private Function Confirm(ByVal a As CardPayFirstAttempt, ByVal outcome As String, Optional ByVal amount As String = Nothing, Optional ByVal code As String = "AUTH01") As CardPayFirstResult
         Return BancaSellaPayFirst.ProcessBankResult(cs, ShopLogin, Bank(a, outcome, amount, code))
+    End Function
+
+    Private Function Found(ByVal a As CardPayFirstAttempt) As CardBankAnswer
+        Return New CardBankAnswer() With {.Kind = CardBankAnswerKind.Paid, .Reference = BancaSellaPayFirst.ShopTransactionId(a.Id, a.Key), .BankTransactionId = "77",
+            .AuthorizationCode = "AUTH01", .Currency = "242", .Amount = a.Amount, .AuthorizedAt = DateTime.Now}
     End Function
 
     Private Function StateOf(ByVal a As CardPayFirstAttempt) As String
@@ -301,6 +312,41 @@ Module BancaSellaPayFirstHarness
         a = Attempt()
         r = BancaSellaPayFirst.ProcessBankResult(cs, "ALTRONEGOZIO", Bank(a, "OK"))
         Check("L25 negozio estraneo rifiutato", r.Outcome = CardPayFirstOutcome.Rejected AndAlso Documents() = before AndAlso StateOf(a) = "AVVIATO/")
+
+        ' S11 (SITE-CARD-STATUS-QUERY-1A): il pagamento trovato chiedendo alla banca crea lo stesso ordine della notifica, una volta sola.
+        a = Attempt()
+        r = BancaSellaPayFirst.ProcessBankAnswer(cs, 1, a.Id, Found(a))
+        doc = r.DocumentId.ToString(CultureInfo.InvariantCulture)
+        Check("L30 ordine creato dalla domanda alla banca, pagato e con l'importo giusto", r.Outcome = CardPayFirstOutcome.Created AndAlso Documents() = before + 1 AndAlso CartRows() = 0 AndAlso StateOf(a) = "CREATO/" AndAlso
+              Scalar("SELECT CONCAT(Pagato,'|',StatoPagamentoWeb) FROM documenti WHERE id=" & doc) = "1|2" AndAlso Decimal.Round(Decimal.Parse(Scalar("SELECT TotaleDocumento FROM documentipie WHERE DocumentiId=" & doc), CultureInfo.InvariantCulture), 2) = a.Amount)
+        r = Confirm(a, "OK", code:="auth-1")
+        Check("L31 notifica arrivata dopo, codice scritto in altro modo: un ordine e un incasso", r.Outcome = CardPayFirstOutcome.AlreadyCreated AndAlso Not r.SecondCharge AndAlso Documents() = before + 1 AndAlso Num("SELECT COUNT(*) FROM bancasella_ordini_pagati WHERE DocumentiId=" & doc) = 1)
+        Check("L32 domanda ripetuta: nulla", BancaSellaPayFirst.ProcessBankAnswer(cs, 1, a.Id, Found(a)) Is Nothing AndAlso Documents() = before + 1)
+
+        before = Documents()
+        a = Attempt()
+        outcomes.Clear()
+        workers.Clear()
+        For i As Integer = 1 To 4
+            Dim ask As Boolean = i Mod 2 = 0
+            Dim worker As New Thread(Sub()
+                                         Dim x As CardPayFirstResult = Nothing
+                                         Try
+                                             x = If(ask, BancaSellaPayFirst.ProcessBankAnswer(cs, 1, a.Id, Found(a)), Confirm(a, "OK"))
+                                         Catch
+                                         End Try
+                                         SyncLock outcomes
+                                             outcomes.Add(If(x Is Nothing, CardPayFirstOutcome.Ignored, x.Outcome))
+                                         End SyncLock
+                                     End Sub)
+            workers.Add(worker)
+            worker.Start()
+        Next
+        For Each worker As Thread In workers
+            worker.Join()
+        Next
+        Check("L33 domanda e notifica insieme: un solo ordine, un solo incasso", Documents() = before + 1 AndAlso outcomes.FindAll(Function(o) o = CardPayFirstOutcome.Created).Count = 1 AndAlso StateOf(a) = "CREATO/" AndAlso
+              Num("SELECT COUNT(*) FROM bancasella_ordini_pagati WHERE DocumentiId=(SELECT DocumentiId FROM bancasella_checkout_tentativi WHERE Id=" & a.Id.ToString(CultureInfo.InvariantCulture) & ")") = 1)
     End Sub
 
     Private Sub Cleanup()

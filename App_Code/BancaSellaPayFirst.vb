@@ -52,11 +52,13 @@ Public NotInheritable Class CardPayFirstAttempt
     Public Property State As String = String.Empty
     Public Property Data As String = String.Empty
     Public Property AuthorizationCode As String = String.Empty
+    Public Property BankReference As String = String.Empty
     Public Property DocumentId As Integer
     Public Property Reason As String = String.Empty
 End Class
 
 Public NotInheritable Class CardPayFirstResult
+    Public Property Reference As String = String.Empty
     Public Property Outcome As CardPayFirstOutcome = CardPayFirstOutcome.Ignored
     Public Property AttemptId As Long
     Public Property CompanyId As Integer
@@ -79,11 +81,16 @@ Public NotInheritable Class BancaSellaPayFirst
     Public Const StatePaid As String = "PAGATO"
     Public Const StateOrdered As String = "CREATO"
     Public Const StateNoOrder As String = "SENZA_ORDINE"
+    ' SITE-CARD-STATUS-QUERY-1A: segni in Motivo di un tentativo ancora aperto o rifiutato. Prenotato prima dell'invio dell'avviso, segnalato dopo.
+    Public Const MarkReserved As String = "IN_AVVISO"
+    Public Const MarkNotified As String = "AVVISATO"
+    Public Const ReasonNotified As String = "SEGNALATO"
+    Public Const QueryMaxHours As Integer = 48
     Public Const RetryAfterMinutes As Integer = 5
     Private Const ReferencePrefix As String = "PF"
     Private Const CustomInfoKey As String = "tentativopf"
     Private Const PartSeparator As String = "*P1*"
-    Private Const Columns As String = "Id, Chiave, RequestId, AziendeId, LoginId, UtentiId, ShopLogin, Importo, Valuta, Stato, Dati, CodiceAutorizzazione, COALESCE(DocumentiId,0), Motivo"
+    Private Const Columns As String = "Id, Chiave, RequestId, AziendeId, LoginId, UtentiId, ShopLogin, Importo, Valuta, Stato, Dati, CodiceAutorizzazione, COALESCE(DocumentiId,0), Motivo, COALESCE(RiferimentoBanca,'')"
 
     Private Shared ReadOnly LocalGate As New Object()
 
@@ -97,8 +104,21 @@ Public NotInheritable Class BancaSellaPayFirst
 
     ' ---------------------------------------------------------------- funzioni pure
 
-    Public Shared Function ShopTransactionId(ByVal attemptId As Long) As String
-        Return ReferencePrefix & attemptId.ToString(CultureInfo.InvariantCulture)
+    ' Il riferimento mandato alla banca: numero del tentativo e una parte casuale, diversa in ogni installazione (anche con lo stesso negozio in banca).
+    ' I tentativi nati prima di SITE-CARD-STATUS-QUERY-1A tengono quello con cui sono partiti: il solo numero.
+    Public Shared Function ShopTransactionId(ByVal attemptId As Long, ByVal attemptKey As String) As String
+        Dim number As String = ReferencePrefix & attemptId.ToString(CultureInfo.InvariantCulture)
+        Return If(HasUniqueReference(attemptKey), number & "X" & Cut(attemptKey, 12).ToUpperInvariant(), number)
+    End Function
+
+    ' Chiave casuale con un segno fisso: una chiave vecchia (Guid) in quella posizione ha sempre 4.
+    Public Shared Function NewKey() As String
+        Return Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture).Remove(12, 1).Insert(12, "f")
+    End Function
+
+    ' False = riferimento vecchio, che un'altra installazione con lo stesso negozio in banca potrebbe ripetere: non si chiede alla banca.
+    Public Shared Function HasUniqueReference(ByVal attemptKey As String) As Boolean
+        Return attemptKey IsNot Nothing AndAlso attemptKey.Length = 32 AndAlso attemptKey(12) = "f"c
     End Function
 
     Public Shared Function BuildCustomInfo(ByVal attemptKey As String, ByVal site As String) As String
@@ -125,13 +145,15 @@ Public NotInheritable Class BancaSellaPayFirst
                                  ByVal loginOfCompany As Boolean) As CardPayFirstVerdict
         If fields Is Nothing OrElse attempt Is Nothing Then Return CardPayFirstVerdict.Reject
         If Not loginOfCompany OrElse Not BancaSellaCallback.SameLogin(receivedLogin, attempt.ShopLogin) Then Return CardPayFirstVerdict.Reject
-        If Not String.Equals(If(fields.ShopTransactionId, String.Empty).Trim(), ShopTransactionId(attempt.Id), StringComparison.Ordinal) Then Return CardPayFirstVerdict.Reject
+        If Not String.Equals(If(fields.ShopTransactionId, String.Empty).Trim(), ShopTransactionId(attempt.Id, attempt.Key), StringComparison.Ordinal) Then Return CardPayFirstVerdict.Reject
         Dim result As String = If(fields.TransactionResult, String.Empty).Trim().ToUpperInvariant()
         If result = "KO" Then Return If(attempt.State = StateStarted, CardPayFirstVerdict.Refuse, CardPayFirstVerdict.Ignore)
         If result <> "OK" Then Return CardPayFirstVerdict.Ignore
         Dim code As String = If(fields.AuthorizationCode, String.Empty).Trim()
         If code.Length = 0 Then Return CardPayFirstVerdict.Ignore
         If attempt.State <> StateStarted AndAlso attempt.State <> StateRefused Then
+            ' La stessa operazione della banca e sempre lo stesso incasso, anche se il codice arriva scritto in un altro modo.
+            If attempt.BankReference.Length > 0 AndAlso String.Equals(Cut(If(fields.BankTransactionId, String.Empty).Trim(), 50), attempt.BankReference, StringComparison.Ordinal) Then Return CardPayFirstVerdict.Repeat
             Return If(String.Equals(Cut(code, 50), attempt.AuthorizationCode, StringComparison.Ordinal), CardPayFirstVerdict.Repeat, CardPayFirstVerdict.SecondCharge)
         End If
         Dim currency As String = If(fields.Currency, String.Empty).Trim()
@@ -177,7 +199,7 @@ Public NotInheritable Class BancaSellaPayFirst
            draft.Total <= 0D OrElse Not BancaSellaCallback.IsValidStartLogin(shopLogin) Then Return Nothing
         Using connection As New MySqlConnection(connectionString)
             connection.Open()
-            Using find As New MySqlCommand("SELECT " & Columns & " FROM bancasella_checkout_tentativi WHERE LoginId=?login AND AziendeId=?azienda AND Stato=?stato AND RequestId=?request AND Importo=?importo AND ShopLogin=?negozio ORDER BY Id DESC LIMIT 1", connection)
+            Using find As New MySqlCommand("SELECT " & Columns & " FROM bancasella_checkout_tentativi WHERE LoginId=?login AND AziendeId=?azienda AND Stato=?stato AND RequestId=?request AND Importo=?importo AND ShopLogin=?negozio AND COALESCE(Motivo,'')='' ORDER BY Id DESC LIMIT 1", connection)
                 find.Parameters.Add("?login", MySqlDbType.Int64).Value = draft.LoginId
                 find.Parameters.Add("?azienda", MySqlDbType.Int32).Value = draft.CompanyId
                 find.Parameters.Add("?stato", MySqlDbType.VarChar, 16).Value = StateStarted
@@ -187,7 +209,7 @@ Public NotInheritable Class BancaSellaPayFirst
                 Dim open As CardPayFirstAttempt = ReadOne(find)
                 If open IsNot Nothing Then Return open
             End Using
-            Dim key As String = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)
+            Dim key As String = NewKey()
             Using insert As New MySqlCommand("INSERT INTO bancasella_checkout_tentativi (Chiave,RequestId,AziendeId,LoginId,UtentiId,ShopLogin,Importo,Valuta,Stato,Dati) " &
                                              "VALUES (?chiave,?request,?azienda,?login,?utente,?negozio,?importo,?valuta,?stato,?dati)", connection)
                 insert.Parameters.Add("?chiave", MySqlDbType.VarChar, 32).Value = key
@@ -283,28 +305,19 @@ Public NotInheritable Class BancaSellaPayFirst
                     Case CardPayFirstVerdict.Reject
                         Return Rejected("risposta non corrispondente al tentativo", attempt)
                     Case CardPayFirstVerdict.Refuse
-                        Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET Stato=?nuovo WHERE Id=?id AND Stato=?da", connection, transaction)
+                        Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET Stato=?nuovo, RiferimentoBanca=?banca WHERE Id=?id AND Stato=?da", connection, transaction)
                             command.Parameters.Add("?nuovo", MySqlDbType.VarChar, 16).Value = StateRefused
+                            command.Parameters.Add("?banca", MySqlDbType.VarChar, 50).Value = Cut(If(fields.BankTransactionId, String.Empty).Trim(), 50)
                             command.Parameters.Add("?id", MySqlDbType.Int64).Value = attempt.Id
                             command.Parameters.Add("?da", MySqlDbType.VarChar, 16).Value = StateStarted
                             command.ExecuteNonQuery()
                         End Using
                         attempt.State = StateRefused
                     Case CardPayFirstVerdict.Paid, CardPayFirstVerdict.Mismatch
-                        Dim newState As String = If(verdict = CardPayFirstVerdict.Paid, StatePaid, StateNoOrder)
-                        Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET Stato=?nuovo, Motivo=?motivo, CodiceAutorizzazione=?codice, RiferimentoBanca=?banca, DataPagamento=NOW() " &
-                                                          "WHERE Id=?id AND Stato IN (?avviato, ?rifiutato)", connection, transaction)
-                            command.Parameters.Add("?nuovo", MySqlDbType.VarChar, 16).Value = newState
-                            command.Parameters.Add("?motivo", MySqlDbType.VarChar, 100).Value = If(newState = StateNoOrder, "IMPORTO", String.Empty)
-                            command.Parameters.Add("?codice", MySqlDbType.VarChar, 50).Value = code
-                            command.Parameters.Add("?banca", MySqlDbType.VarChar, 50).Value = Cut(If(fields.BankTransactionId, String.Empty).Trim(), 50)
-                            command.Parameters.Add("?id", MySqlDbType.Int64).Value = attempt.Id
-                            command.Parameters.Add("?avviato", MySqlDbType.VarChar, 16).Value = StateStarted
-                            command.Parameters.Add("?rifiutato", MySqlDbType.VarChar, 16).Value = StateRefused
-                            command.ExecuteNonQuery()
-                        End Using
-                        attempt.State = newState
-                        attempt.Reason = If(newState = StateNoOrder, "IMPORTO", String.Empty)
+                        ' Gia segnalato al negozio: l'ordine puo essere stato inserito a mano, il sito non ne crea un altro.
+                        Dim reason As String = If(verdict = CardPayFirstVerdict.Mismatch, "IMPORTO",
+                                                  If(attempt.Reason = MarkReserved OrElse attempt.Reason = MarkNotified, ReasonNotified, String.Empty))
+                        SavePayment(connection, transaction, attempt, reason, code, Cut(If(fields.BankTransactionId, String.Empty).Trim(), 50))
                     Case CardPayFirstVerdict.SecondCharge
                         secondCharge = True
                         ' Con il documento gia creato l'incasso in piu si registra come fa il resto del sito (serve per il rimborso).
@@ -325,6 +338,52 @@ Public NotInheritable Class BancaSellaPayFirst
         result.SecondCharge = secondCharge
         Return result
     End Function
+
+    ' SITE-CARD-STATUS-QUERY-1A: pagamento trovato chiedendo alla banca. Nothing = non registrato (la banca o il tentativo non danno certezza): decide il negozio.
+    ' Qui la banca non restituisce la chiave del tentativo, quindi i controlli sono piu stretti di quelli della notifica.
+    Public Shared Function ProcessBankAnswer(ByVal connectionString As String, ByVal companyId As Integer, ByVal attemptId As Long, ByVal answer As CardBankAnswer) As CardPayFirstResult
+        If answer Is Nothing OrElse answer.Kind <> CardBankAnswerKind.Paid Then Return Nothing
+        Using connection As New MySqlConnection(connectionString)
+            connection.Open()
+            Using transaction As MySqlTransaction = connection.BeginTransaction()
+                Dim attempt As CardPayFirstAttempt = LoadById(connection, transaction, attemptId, True)
+                If attempt Is Nothing OrElse attempt.CompanyId <> companyId OrElse attempt.Reason.Length > 0 OrElse
+                   (attempt.State <> StateStarted AndAlso attempt.State <> StateRefused) Then Return Nothing
+                If Not HasUniqueReference(attempt.Key) OrElse Not String.Equals(answer.Reference, ShopTransactionId(attempt.Id, attempt.Key), StringComparison.Ordinal) OrElse
+                   Not String.Equals(answer.Currency, attempt.Currency, StringComparison.Ordinal) OrElse answer.Amount <> attempt.Amount Then Return Nothing
+                If Not BancaSellaCallback.ContainsLogin(BancaSellaCallback.LoadLogins(connection, transaction, companyId), attempt.ShopLogin) Then Return Nothing
+                Using command As New MySqlCommand("SELECT COUNT(*) FROM bancasella_checkout_tentativi WHERE Id=?id AND DataAvvio >= DATE_SUB(NOW(), INTERVAL ?ore HOUR) " &
+                                                  "AND ?pagato BETWEEN DATE_SUB(DataAvvio, INTERVAL 1 DAY) AND DATE_ADD(DataAvvio, INTERVAL 3 DAY)", connection, transaction)
+                    command.Parameters.Add("?id", MySqlDbType.Int64).Value = attempt.Id
+                    command.Parameters.Add("?ore", MySqlDbType.Int32).Value = QueryMaxHours
+                    command.Parameters.Add("?pagato", MySqlDbType.DateTime).Value = answer.AuthorizedAt
+                    If Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) <> 1L Then Return Nothing
+                End Using
+                SavePayment(connection, transaction, attempt, String.Empty, Cut(answer.AuthorizationCode, 50), Cut(answer.BankTransactionId, 50))
+                transaction.Commit()
+            End Using
+        End Using
+        Return CreateOrder(connectionString, attemptId)
+    End Function
+
+    ' reason vuoto = PAGATO (segue l'ordine), altrimenti SENZA_ORDINE con quel motivo.
+    Private Shared Sub SavePayment(ByVal connection As MySqlConnection, ByVal transaction As MySqlTransaction, ByVal attempt As CardPayFirstAttempt,
+                                   ByVal reason As String, ByVal code As String, ByVal bankReference As String)
+        Dim newState As String = If(reason.Length = 0, StatePaid, StateNoOrder)
+        Using command As New MySqlCommand("UPDATE bancasella_checkout_tentativi SET Stato=?nuovo, Motivo=?motivo, CodiceAutorizzazione=?codice, RiferimentoBanca=?banca, DataPagamento=NOW() " &
+                                          "WHERE Id=?id AND Stato IN (?avviato, ?rifiutato)", connection, transaction)
+            command.Parameters.Add("?nuovo", MySqlDbType.VarChar, 16).Value = newState
+            command.Parameters.Add("?motivo", MySqlDbType.VarChar, 100).Value = reason
+            command.Parameters.Add("?codice", MySqlDbType.VarChar, 50).Value = code
+            command.Parameters.Add("?banca", MySqlDbType.VarChar, 50).Value = bankReference
+            command.Parameters.Add("?id", MySqlDbType.Int64).Value = attempt.Id
+            command.Parameters.Add("?avviato", MySqlDbType.VarChar, 16).Value = StateStarted
+            command.Parameters.Add("?rifiutato", MySqlDbType.VarChar, 16).Value = StateRefused
+            command.ExecuteNonQuery()
+        End Using
+        attempt.State = newState
+        attempt.Reason = reason
+    End Sub
 
     ' Crea il documento di un tentativo PAGATO: stessa sequenza e stessa routine del checkout, in una sola transazione. Non lancia mai.
     Public Shared Function CreateOrder(ByVal connectionString As String, ByVal attemptId As Long) As CardPayFirstResult
@@ -619,7 +678,7 @@ Public NotInheritable Class BancaSellaPayFirst
 
     Private Shared Function FromState(ByVal attempt As CardPayFirstAttempt) As CardPayFirstResult
         Dim result As New CardPayFirstResult() With {
-            .AttemptId = attempt.Id, .CompanyId = attempt.CompanyId, .LoginId = attempt.LoginId, .UtentiId = attempt.UtentiId,
+            .AttemptId = attempt.Id, .Reference = ShopTransactionId(attempt.Id, attempt.Key), .CompanyId = attempt.CompanyId, .LoginId = attempt.LoginId, .UtentiId = attempt.UtentiId,
             .Amount = attempt.Amount, .DocumentId = attempt.DocumentId, .Reason = attempt.Reason}
         Select Case attempt.State
             Case StateRefused
@@ -659,7 +718,8 @@ Public NotInheritable Class BancaSellaPayFirst
             .Data = Convert.ToString(reader(10), culture),
             .AuthorizationCode = Convert.ToString(reader(11), culture),
             .DocumentId = Convert.ToInt32(reader(12), culture),
-            .Reason = Convert.ToString(reader(13), culture)
+            .Reason = Convert.ToString(reader(13), culture),
+            .BankReference = Convert.ToString(reader(14), culture)
         }
     End Function
 

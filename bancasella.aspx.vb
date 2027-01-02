@@ -203,11 +203,11 @@ Partial Class BancaSella
                 attempt = BancaSellaPayFirst.LoadByKey(connection, Nothing, attemptKey, False)
             End Using
             If attempt Is Nothing OrElse attempt.CompanyId <> owner.CompanyId OrElse attempt.LoginId <> owner.LoginId OrElse
-               attempt.UtentiId <> owner.UtentiId OrElse attempt.State <> BancaSellaPayFirst.StateStarted Then
+               attempt.UtentiId <> owner.UtentiId OrElse attempt.State <> BancaSellaPayFirst.StateStarted OrElse attempt.Reason.Length > 0 Then
                 result = "Pagamento non disponibile."
                 Exit Sub
             End If
-            reference = BancaSellaPayFirst.ShopTransactionId(attempt.Id)
+            reference = BancaSellaPayFirst.ShopTransactionId(attempt.Id, attempt.Key)
             amount = attempt.Amount.ToString("0.00", CultureInfo.InvariantCulture)
             Dim hosts As List(Of String) = BancaSellaPayFirst.LoadCompanyHosts(connectionString, attempt.CompanyId)
             Dim site As String = BancaSellaCallback.ChooseReturnHost(Request.Url.Host, hosts)

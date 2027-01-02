@@ -51,6 +51,8 @@ Public NotInheritable Class BancaSellaPayFirstEmail
                 Return "Il carrello del cliente e cambiato mentre pagava."
             Case "TOTALE", "IMPORTO"
                 Return "L'importo pagato non corrisponde al totale dell'ordine."
+            Case BancaSellaPayFirst.ReasonNotified
+                Return "Il pagamento e stato confermato dopo che ti avevamo gia segnalato questo riferimento. Se hai gia inserito l'ordine dal gestionale non inserirlo di nuovo."
             Case "ACCOUNT"
                 Return "L'account del cliente non e piu valido."
             Case Else
@@ -103,7 +105,7 @@ Public NotInheritable Class BancaSellaPayFirstEmail
     End Sub
 
     Private Shared Function SendShopNotice(ByVal connectionString As String, ByVal result As CardPayFirstResult, ByVal explanation As String) As Boolean
-        Dim reference As String = BancaSellaPayFirst.ShopTransactionId(result.AttemptId)
+        Dim reference As String = If(result.Reference.Length > 0, result.Reference, "PF" & result.AttemptId.ToString(CultureInfo.InvariantCulture))
         Return DeliverShopNotice(connectionString, result, reference, {
             "Un pagamento con carta richiede un tuo controllo.",
             explanation,
