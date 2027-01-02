@@ -60,7 +60,7 @@ Public NotInheritable Class SearchSuggestCommercialSupport
         _batchLoader = If(batchLoader, AddressOf ProductPromotionEligibilityResolver.CreateBatch)
         Dim tenant As StorefrontSeoTenantIdentity = StorefrontSeoTenantContext.Resolve(context)
         PriceContext = InitializeContext(context, tenant, _query)
-        VariantsEnabled = StorefrontCommercialIsolationPolicy.PositiveInteger(context.Session("TC")) = 1
+        VariantsEnabled = KeepStoreVariantChoice.Enabled(context)
         Eligibility = ProductPromotionEligibilityResolver.CreateContext(context, PriceContext.CompanyId, PriceContext.PriceListId, ReadCampaign(context.Request))
         ' Same identity derivation as the canonical resolver, using the validated
         ' settings supplied to this request (also works with synthetic settings).

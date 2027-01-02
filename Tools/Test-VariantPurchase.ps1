@@ -101,7 +101,37 @@ function Invoke-Scenario($m) {
     Assert-That 'T13' ($rows.ContainsKey('E') -and $rows['E'].Contains('Non disponibile') -and $rows['C'] -match 'type="image"' -and -not $rows['C'].Contains($choose)) 'wishlist: esaurito non disponibile, senza varianti come prima'
 }
 
-$files = @('App_Code\CartPriceRevalidationHelper.vb', 'articoli.aspx.vb', 'articolo.aspx.vb', 'wishlist.aspx.vb')
+# VARIANT-CHOICE-LIVE-1A. Il cliente entra con taglie e colori spenti; poi si accendono dal gestionale (qui: SQL). La sua sessione
+# conserva il valore vecchio: carrello e pagine devono comunque seguire il database. Alla fine il valore torna acceso.
+function Set-Tc([int]$value) { $null = Invoke-Sql ('UPDATE aziende SET TC=' + $value + ' WHERE id=1 AND ' + $LAB + ';') -Write }
+function Invoke-StaleScenario($m) {
+    $choose = 'Scegli taglia e colore'
+    Set-Tc 0; Start-Sleep -Seconds 11
+    $jar = Join-Path $tmp ('jar' + [Guid]::NewGuid().ToString('N') + '.txt')
+    $cat = (Invoke-Http '/articoli.aspx?q=provataglie' $jar).Body
+    $c = (Invoke-Http ('/articolo.aspx?id=' + $m['C']) $jar).Body
+    Assert-That 'S0' (-not (Get-Card $cat 'Maglia provataglie B').Contains($choose)) 'partenza: sessione aperta con taglie e colori spenti'
+    Set-Tc 1
+    $r = Send-Cart '/cart_add.aspx' $jar (New-CartBody $c $m['B'] -1) ('/articolo.aspx?id=' + $m['C'])
+    Assert-That 'S1' ($r.Status -eq 303 -and $r.Location -match ('articolo\.aspx\?id=' + $m['B'] + '&')) ('sessione vecchia: il carrello rilegge il database e rifiuta (' + $r.Location + ')')
+    $bb = Get-MainButton (Invoke-Http ('/articolo.aspx?id=' + $m['B']) $jar).Body
+    Assert-That 'S2' ($bb -ne '' -and $bb -notmatch 'ksCartAction' -and $bb.Contains($choose)) 'sessione vecchia: dopo il rifiuto la scheda invita subito a scegliere'
+    $r = Send-Cart '/catalog_cart_async.aspx' $jar (New-CartBody $cat $m['B'] -1 'data-ks-async-cart-token="([^"]*)"') '/articoli.aspx?q=provataglie' 'cors'
+    Assert-That 'S3' ($r.Status -eq 422 -and $r.Body -match ('articolo\.aspx\?id=' + $m['B'])) 'sessione vecchia: carrello asincrono rifiutato con l''indirizzo della scheda'
+    Assert-That 'S4' ((Get-Scalar ('SELECT COUNT(*) AS ksval FROM carrello WHERE ArticoliId=' + $m['B'] + ';')) -eq '0') 'sessione vecchia: nessuna riga senza variante nel carrello'
+    $null = Send-Cart '/cart_add.aspx' $jar (New-CartBody $c $m['C'] -1) ('/articolo.aspx?id=' + $m['C'])
+    $null = Invoke-Sql ('SET @r=(SELECT MAX(ID) FROM carrello WHERE ArticoliId=' + $m['C'] + '); UPDATE carrello SET ArticoliId=' + $m['B'] + ', TCId=-1 WHERE ID=@r AND ' + $LAB + ';') -Write
+    $cart = [Net.WebUtility]::HtmlDecode((Invoke-Http '/carrello.aspx' $jar).Body)
+    Assert-That 'S5' ($cart.Contains('manca la taglia o il colore')) 'sessione vecchia: riga senza variante bloccata nel carrello (stesso controllo dell''ordine)'
+    $null = Invoke-Sql ('DELETE FROM carrello WHERE ArticoliId=' + $m['B'] + ' AND ' + $LAB + ';') -Write
+    Set-Tc 0
+    $null = Send-Cart '/cart_add.aspx' $jar (New-CartBody $c $m['B'] -1) ('/articolo.aspx?id=' + $m['C'])
+    Assert-That 'S6' ((Get-Scalar ('SELECT COUNT(*) AS ksval FROM carrello WHERE ArticoliId=' + $m['B'] + ' AND TCId=-1;')) -eq '1') 'spento dal gestionale: il carrello segue subito e accetta la riga senza variante'
+    $null = Invoke-Sql ('DELETE FROM carrello WHERE ArticoliId=' + $m['B'] + ' AND ' + $LAB + ';') -Write
+    Set-Tc 1
+}
+
+$files = @('App_Code\KeepStoreVariantChoice.vb', 'App_Code\CartPriceRevalidationHelper.vb', 'articoli.aspx.vb', 'articolo.aspx.vb', 'wishlist.aspx.vb')
 $mutantTable = [ordered]@{
     GuardiaTolta         = @{ File = 'App_Code\CartPriceRevalidationHelper.vb'; Red = 'T9'; Old = 'If requireVariantChoice AndAlso Not KeepStoreVariantChoice.SelectionAllowed('; New = 'If False AndAlso Not KeepStoreVariantChoice.SelectionAllowed(' }
     GuardiaNellaFusione  = @{ File = 'App_Code\CartPriceRevalidationHelper.vb'; Red = 'T15'; Old = 'listino, lockRows, propagateTransactionTransientErrors, enforceLineQuantityRule)'; New = 'listino, lockRows, propagateTransactionTransientErrors, True)' }
@@ -109,13 +139,18 @@ $mutantTable = [ordered]@{
     SchedaPreseleziona   = @{ File = 'articolo.aspx.vb'; Red = 'T3'; Old = 'If _variantOptions.Count = 1 Then
             _tcid'; New = 'If _variantOptions.Count >= 1 Then
             _tcid' }
+    CarrelloSullaSessione = @{ File = 'App_Code\KeepStoreVariantChoice.vb'; Red = 'S1'; Old = 'If Not EnabledLive(ctx) Then Return True'; New = 'If Not SessionValue(ctx) Then Return True' }
+    PagineSullaSessione  = @{ File = 'App_Code\KeepStoreVariantChoice.vb'; Red = 'S2'; Old = 'Dim remembered As Object = If(key.Length = 0, Nothing, HttpRuntime.Cache(key))'; New = 'Dim remembered As Object = SessionValue(ctx)' }
+    MemoriaNonRiscritta  = @{ File = 'App_Code\KeepStoreVariantChoice.vb'; Red = 'S2'; Old = 'Remember(SharedKey(ctx), value)'; New = 'Remember(String.Empty, value)' }
     WishlistRigaVecchia  = @{ File = 'wishlist.aspx.vb'; Red = 'T12'; Old = 'If KeepStoreVariantChoice.Enabled(HttpContext.Current) Then'; New = 'If False Then' }
 }
 $siteBytes = @{}; foreach ($f in $files) { $siteBytes[$f] = [IO.File]::ReadAllBytes((Join-Path $SitePath $f)) }
 $null = Remove-VariantFixture
 try {
     $map = New-VariantFixture
+    Start-Sleep -Seconds 11
     Invoke-Scenario $map
+    Invoke-StaleScenario $map
     if ($Mutants) {
         foreach ($name in $mutantTable.Keys) {
             if ($MutantFilter -ne '' -and $name -notmatch $MutantFilter) { continue }
@@ -126,7 +161,7 @@ try {
             # stato di partenza: nessuna riga di prova nel carrello, fatture e ordini mai toccati
             $null = Invoke-Sql ("DELETE FROM carrello WHERE ArticoliId IN (SELECT id FROM articoli WHERE Codice LIKE '" + $MARK + "%') AND " + $LAB + ';') -Write
             $script:quiet = $true; $script:failed = @()
-            try { Invoke-Scenario $map } catch { $script:failed += 'ERRORE' }
+            try { Invoke-Scenario $map; Invoke-StaleScenario $map } catch { $script:failed += 'ERRORE' }
             $script:quiet = $false
             [IO.File]::WriteAllBytes($path, $siteBytes[$mu.File])
             Assert-That ('M:' + $name) ($script:failed -contains $mu.Red -and $script:failed -notcontains 'ERRORE') ('mutazione vista da ' + $mu.Red + ' (rossi: ' + ($script:failed -join ' ') + ')')

@@ -46,8 +46,8 @@ function Invoke-Http([string]$path, [string]$Outage = '') {
 $anchor = '        If explicitListino <= 0 Then Return Nothing'
 $hv = 'HttpContext.Current.Request.Headers("' + $testHeader + '")'
 $inject = $anchor + "`r`n" + '        If ' + $hv + ' = "1" OrElse (' + $hv + ' = "2" AndAlso includeTcidFilter) OrElse (' + $hv + ' = "3" AndAlso Not includeTcidFilter) Then Throw New InvalidOperationException("guasto di prova")'
-$tcAnchor = '        _tcEnabled = (GetSessionInt("TC", 0) = 1)'
-$tcInject = '        _tcEnabled = (GetSessionInt("TC", 0) = 1) OrElse Not String.IsNullOrEmpty(' + $hv + ')'
+$tcAnchor = '        _tcEnabled = KeepStoreVariantChoice.Enabled(HttpContext.Current)'
+$tcInject = '        _tcEnabled = KeepStoreVariantChoice.Enabled(HttpContext.Current) OrElse Not String.IsNullOrEmpty(' + $hv + ')'
 $codeRel = 'articolo.aspx.vb'
 $repoCode = Get-Text $repoBytes[$codeRel]
 $repoGlobal = Get-Text $repoBytes['Global.asax']
