@@ -159,7 +159,7 @@ Module GoogleProductStructuredDataHarness
         AssertTrue("brand omitted", Not ProductNode(ProductStructuredDataBuilder.BuildJson(noBrand)).ContainsKey("brand"))
 
         Fixture("valid-gtin")
-        Dim gtinCases As String() = {"96385074", "036000291452", "4006381333931", "10012345000017"}
+        Dim gtinCases As String() = {"96385074", "036000291452", "4006381333931", "10012345000017", "0012345678905", "24006381333935", "04006381333931"}
         For Each gtin As String In gtinCases
             Dim validGtin As ProductStructuredDataInput = BaseInput()
             validGtin.Gtin = gtin
@@ -172,6 +172,22 @@ Module GoogleProductStructuredDataHarness
         invalidGtin.Gtin = "4006381333932"
         Dim invalidProduct As IDictionary(Of String, Object) = ProductNode(ProductStructuredDataBuilder.BuildJson(invalidGtin))
         AssertTrue("invalid GTIN omitted", Not invalidProduct.ContainsKey("gtin13") AndAlso Not invalidProduct.ContainsKey("gtin"))
+
+        ' PDP-GTIN-RESTRICTED-1A: i codici a uso interno (02, 04, 2), i coupon (98, 99) e il tutto zero non sono codici mondiali,
+        ' anche scritti a 12 cifre (0 davanti) o a 14 (senza la prima).
+        Fixture("restricted-gtin")
+        Dim restrictedCases As String() = {"0212345678909", "0412345678903", "2123456789010", "9812345678902", "9912345678909",
+                                           "212345678909", "412345678903", "10212345678906", "10412345678900", "12123456789017",
+                                           "0000000000000", "00000000", "19812345678909", Nothing}
+        For Each restricted As String In restrictedCases
+            Dim restrictedInput As ProductStructuredDataInput = BaseInput()
+            restrictedInput.Gtin = restricted
+            Dim restrictedProduct As IDictionary(Of String, Object) = ProductNode(ProductStructuredDataBuilder.BuildJson(restrictedInput))
+            AssertTrue("restricted GTIN omitted " & Convert.ToString(restricted),
+                       Not restrictedProduct.ContainsKey("gtin8") AndAlso Not restrictedProduct.ContainsKey("gtin12") AndAlso
+                       Not restrictedProduct.ContainsKey("gtin13") AndAlso Not restrictedProduct.ContainsKey("gtin14") AndAlso
+                       Not restrictedProduct.ContainsKey("gtin"))
+        Next
 
         Fixture("valid-image")
         Dim imageProduct As IDictionary(Of String, Object) = ProductNode(normalJson)
@@ -276,7 +292,7 @@ Module GoogleProductStructuredDataHarness
         taxonomy.BreadcrumbItems(2).Name = " "
         AssertEqual("empty name safe fallback", 3, DirectCast(NodesOfType(ParseRoot(ProductStructuredDataBuilder.BuildJson(taxonomy)), "BreadcrumbList")(0)("itemListElement"), Object()).Length)
 
-        AssertEqual("fixture coverage", 19, _fixtures)
+        AssertEqual("fixture coverage", 20, _fixtures)
         Console.WriteLine("PRODUCT_STRUCTURED_DATA_FIXTURES=" & _fixtures.ToString(CultureInfo.InvariantCulture))
         Console.WriteLine("PRODUCT_STRUCTURED_DATA_TESTS=" & _tests.ToString(CultureInfo.InvariantCulture))
         Console.WriteLine("PRODUCT_STRUCTURED_DATA_FAILURES=" & _failures.ToString(CultureInfo.InvariantCulture))
