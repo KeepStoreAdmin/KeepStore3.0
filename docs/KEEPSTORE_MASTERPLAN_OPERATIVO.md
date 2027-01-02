@@ -1,5 +1,13 @@
 # KeepStore Masterplan Operativo
 
+## AGENTI-ORDINE-SITO-2A — 02/01/2027 — DATABASE (ordine del sito senza campi vuoti)
+
+- **Richiesta di GERMANO (02/01/2027):** «correggi i NULL del db e anche il sito». Livello L; [#1255](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1255); solo script, **niente eseguito su `taikun`**, nessun file del sito cambia.
+- **Fatto in `Carrello_Documento`:** imponibile e IVA con il buono, imponibile con l'assicurazione (il totale non cambia); riga del buono completa; indirizzo che perde solo il dato mancante; indirizzo di un altro cliente mai usato. Blocco dati per le righe già salvate.
+- **Revisioni:** ChatGPT GPT-6.3 Astra xhigh e Claude Opus 5.5. Accolti confronto campo per campo, controllo di `Carrello_Totali`, filtro sul cliente, valori del buono come nel gestionale. Scartati, con accordo di ChatGPT, i rifiuti nella routine per buoni anomali e indirizzi spariti: fermerebbero ordini già pagati.
+- **Prove sul LAB, poi ripristinato identico:** 33 ordini finti, compensi degli agenti invariati, 11 mutazioni su 11 scoperte; blocchi ripetuti e ritorno indietro. Il primo giro si era fermato per due errori del banco, corretti.
+- **Limiti:** non provati l'apertura e il prelievo nel gestionale di un ordine nato con la routine nuova. Fuori da questo lavoro: conto scritto fisso nella riga del buono; con «Indirizzo principale» la routine usa l'indirizzo predefinito; cellulare non usato quando manca il telefono.
+
 ## GESTIONALE-CLASSIFICAZIONE-RECENSIONI-1A — 02/01/2027 — GESTIONALE (Settori e simili, Recensioni, Vetrina interna nel modello Tratto)
 
 - **Esito A nel sorgente. Livello M; [#1253](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1253);** `KeepStoreRepo` `master` `d083436`, **non rilasciato**, nessuno script. Unione voluta da GERMANO il 02/01/2027.
