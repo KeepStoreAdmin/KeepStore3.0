@@ -1,5 +1,14 @@
 # KeepStore Masterplan Operativo
 
+## GESTIONALE-CONTABILITA-SCADENZE-1A e GESTIONALE-F9-BLOCCHI-1A — 01/01/2027 — GESTIONALE (Scadenze, blocco fra operatori)
+
+- **Problema:** dopo «Scollega» il resto restava aperto due volte; altri errori trovati provando la contabilità da operatore; due persone potevano aprire lo stesso documento.
+- **Soluzione:** correzioni, schermata «Scadenze» con l'incasso a fianco, data proposta = oggi (GERMANO, 01/01/2027); blocco comune con nome del PC e ora.
+- **Revisioni:** ChatGPT (GPT-6.3 Astra, xhigh) e Claude (Opus 5.5). Ultimo giro: in «Modifica scadenza» con due PC 100 diventava 160, riprodotto e corretto.
+- **Prove:** 110 su 110 su MySQL usa e getta. LAB verde il 02/01/2027 sul candidato successivo, che contiene queste modifiche e non è ancora unito.
+- **Limiti:** nessuna stampa vera, nessuna prova con due PC veri. Livello L, esecutore Opus 5.6.
+- **Script:** [F9_BLOCCHI](F9_BLOCCHI_DB_SCRIPTS.md) e [voce «Scadenze»](GESTIONALE_SCADENZE_MENU_DB_SCRIPTS.md), nella serata finale.
+
 ## GESTIONALE-PRODUZIONE-TRIGGER-1A — 02/01/2027 — DATI e lista del rilascio finale
 
 - **Esito: pronto, non eseguito. Livello L; [#1251](https://github.com/KeepStoreAdmin/KeepStore3.0/pull/1251).** Solo documenti e uno script; esecutore Opus 5.6.
