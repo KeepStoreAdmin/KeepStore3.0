@@ -21,7 +21,7 @@ Seconda fase della «Distinta base» del gestionale ([progetto](decisioni/GESTIO
 2. In SQLyog collegarsi a `taikun` **con l'utente `ks_taikun`** (il titolo della finestra mostra `ks_taikun@...`), mai `ADMINROOT`. Attivare «Halt on error».
 3. Eseguire, uno alla volta e nell'ordine: **preflight** (sola lettura), **forward**, **routine**, **verify** (sola lettura). Ogni blocco finisce con un esito `PRODUZIONE_DB_..._OK`; con `STOP` o con un errore `KEEPSTORE_STOP_...` ci si ferma e si mandano a Claude le tabelle mostrate.
 4. **Riaprire i gestionali** (versione nuova): all'avvio il programma rilegge i parametri delle routine.
-5. Gli altri database si allineano da `taikun` col programma di allineamento. **Le istruzioni `DROP` dei tre trigger vanno eseguite, non lasciate commentate.** Se un trigger vecchio resta, la produzione si ferma con un messaggio e non cambia nessuna giacenza.
+5. Gli altri database si allineano da `taikun` col programma di allineamento. Le istruzioni `DROP` si lasciano commentate e i tre trigger si tolgono subito dopo con lo [script a parte](PRODUZIONE_TRIGGER_VECCHI_DB_SCRIPTS.md). Se un trigger vecchio resta, la produzione si ferma con un messaggio e non cambia nessuna giacenza.
 
 Ogni blocco controlla da solo database e utente (confronto esatto): se non sono quelli prescritti non scrive nulla. I blocchi sono ripetibili. Il blocco **rollback** rimette tutto com'era, trigger e routine vecchie compresi; chiede la conferma `SET @KeepStoreConfirmProduzioneRollback = 1;` e si rifiuta se esistono produzioni fatte col programma nuovo.
 
